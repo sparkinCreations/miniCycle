@@ -16,6 +16,7 @@
     "test:browser": "node tests/automated/run-browser-tests.cjs",
     "test:layout": "node tests/automated/run-layout-overlap-tests.cjs",
     "test:sw": "node tests/automated/run-sw-offline-tests.cjs",
+    "smoke:live": "node scripts/smoke-live.cjs",
     "test:meta": "node tests/automated/run-meta-tests.cjs",
     "test:journey": "node tests/automated/run-journey-tests.cjs",
     "test:a11y": "node tests/automated/run-a11y-tests.cjs",

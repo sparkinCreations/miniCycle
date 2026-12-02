@@ -1,0 +1,42 @@
+name: Live Site Check
+
+# Hourly look at https://minicycle.app (web/scripts/smoke-live.cjs): the product
+# page and the app answer, the redirect rules are applied, and the source tree
+# is not published. The deploy job in test.yml runs the same check right after
+# every upload; this one catches what happens to the site BETWEEN deploys — a
+# deploy published from somewhere other than CI (Dec 2 2026: a Netlify Git build
+# put v2.693 live without its redirect rules and / and /app answered 404 for
+# ~30 minutes), a rollback in the Netlify UI, or the host itself.
+#
+# No version check here: between a push and its deploy (~30 minutes of tests)
+# the live version is legitimately behind main.
+#
+# GitHub emails a failed SCHEDULED run to the person who last changed the cron
+# line below. Three attempts a minute apart, so a single network blip on the
+# runner does not send one.
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-check:
+    name: Check the live site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 20.x
+
+      - name: Check the live site
+        working-directory: ./web
+        run: node scripts/smoke-live.cjs --attempts 3 --wait 60
