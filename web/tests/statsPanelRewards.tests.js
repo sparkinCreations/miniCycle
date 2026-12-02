@@ -10,8 +10,8 @@
 export async function runStatsPanelRewardsTests(resultsDiv) {
     const cacheBuster = window.testCacheBuster || Date.now();
     const mod = await import(`../modules/features/statsPanelRewards.js?v=${cacheBuster}`);
-    const { StatsPanelRewards } = mod;
-    const { DOM_CLASSES } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+    const { StatsPanelRewards, nextThemeTierByCleared } = mod;
+    const { DOM_CLASSES, MILESTONES } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
 
     resultsDiv.innerHTML = '<h2>🏆 StatsPanelRewards Tests</h2><h3>Running tests...</h3>';
 
@@ -182,6 +182,107 @@ export async function runStatsPanelRewardsTests(resultsDiv) {
             if (typeof r[name] === 'function') {
                 throw new Error(name + '() is back — themeManager owns the themes buttons; two owners is the bug');
             }
+        }
+    });
+
+    // ── To-Do mode: themes are earned by CLEARING tasks (Dec 2026) ──────────
+    // Themes unlock on cycles OR cleared tasks, but the Milestones tab used to
+    // count only cycles, which To-Do mode never completes.
+    const THEME_DEFS = {
+        'habit-tracker': { id: 'habit-tracker', name: 'Habit Tracker', icons: { badge: '🔥' } },
+        fitness:  { id: 'fitness',  name: 'Fitness',  unlockAt: { cycles: 25 }, icons: { badge: '💪' } },
+        scholar:  { id: 'scholar',  name: 'Scholar',  unlockAt: { cycles: 50 }, icons: { badge: '📚' } },
+        cleaning: { id: 'cleaning', name: 'Cleaning', unlockAt: { cycles: 75 }, icons: { badge: '🧹' } }
+    };
+    const makeModeManager = ({ todo, cleared, unlocked = ['classic', 'habit-tracker'] }) => {
+        const m = makeManager({ MILESTONES: { TASK_ORDER_GAME: 100, TIERS: MILESTONES.TIERS } });
+        m.dependencies.AppState = makeAppState({
+            userProgress: { totalTasksCompleted: cleared },
+            appState: { activeRoutineId: 'r1' },
+            data: { routine: { r1: { id: 'r1', title: 'R', tasks: [], deleteCheckedTasks: todo } } },
+            settings: {}
+        });
+        m.dependencies.vocabThemeManager = {
+            getUnlockedThemeIds: () => unlocked,
+            getNextLockedTheme: (cycles) => Object.values(THEME_DEFS)
+                .find(t => t.unlockAt && !unlocked.includes(t.id) && cycles < t.unlockAt.cycles) || null,
+            getThemeDefinition: (id) => THEME_DEFS[id] || null
+        };
+        return m;
+    };
+
+    await test('To-Do mode: next theme counts cleared tasks, not cycles', () => {
+        const m = makeModeManager({ todo: true, cleared: 40 });
+        new StatsPanelRewards(m).updateThemeMessages(10, { taskOrderGame: false });
+        const text = m.elements.goldenUnlockMessage.textContent;
+        const fitness = MILESTONES.TIERS.find(t => t.reward === 'fitness');
+        const remaining = fitness.tasks - 40;
+        if (!text.includes('Fitness') || !text.includes(String(remaining)) || !/cleared/.test(text)) {
+            throw new Error(`Expected "Fitness — ${remaining} more cleared tasks", got: "${text}"`);
+        }
+        if (/cycle/i.test(text)) throw new Error(`To-Do mode must not count cycles, got: "${text}"`);
+    });
+
+    await test('cycle modes keep counting cycles with the tiers loaded', () => {
+        const m = makeModeManager({ todo: false, cleared: 40 });
+        new StatsPanelRewards(m).updateThemeMessages(10, { taskOrderGame: false });
+        const text = m.elements.goldenUnlockMessage.textContent;
+        if (!text.includes('Fitness') || !text.includes('15') || /cleared/.test(text)) {
+            throw new Error(`Expected "Fitness — 15 more cycles", got: "${text}"`);
+        }
+    });
+
+    await test('To-Do mode: game countdown reads the game tier\'s cleared-task threshold', () => {
+        const m = makeModeManager({
+            todo: true, cleared: 460,
+            unlocked: ['classic', 'habit-tracker', 'fitness', 'scholar', 'cleaning']
+        });
+        new StatsPanelRewards(m).updateThemeMessages(10, { taskOrderGame: false });
+        const game = MILESTONES.TIERS.find(t => t.rewardType === 'game');
+        const text = m.elements.gameUnlockMessage.textContent;
+        if (!text.includes(String(game.tasks - 460)) || !/cleared/.test(text)) {
+            throw new Error(`Expected ${game.tasks - 460} more cleared tasks to the game, got: "${text}"`);
+        }
+    });
+
+    await test('nextThemeTierByCleared skips unlocked themes and passed thresholds', () => {
+        const tiers = MILESTONES.TIERS;
+        const t1 = nextThemeTierByCleared(tiers, ['classic', 'habit-tracker'], 0);
+        if (t1?.reward !== 'fitness') throw new Error(`expected fitness, got ${t1?.reward}`);
+        const all = nextThemeTierByCleared(tiers, ['habit-tracker', 'fitness', 'scholar', 'cleaning'], 0);
+        if (all !== null) throw new Error('every theme unlocked should give null (the game tier is not a theme)');
+    });
+
+    await test('badge names follow the mode (cycles vs cleared tasks)', () => {
+        const container = document.createElement('div');
+        container.className = 'badges';
+        for (const tier of MILESTONES.TIERS) {
+            const b = document.createElement('div');
+            b.className = 'badge';
+            b.dataset.milestone = String(tier.cycles);
+            b.dataset.labelAriaKey = 'stats.milestoneBadgeAria';
+            b.dataset.labelCount = String(tier.cycles);
+            container.appendChild(b);
+        }
+        const m = makeManager({ MILESTONES: { TIERS: MILESTONES.TIERS } });
+        m.rawDeps.querySelectorAll = (sel) => container.querySelectorAll(sel);
+        const r = new StatsPanelRewards(m);
+        const tier25 = MILESTONES.TIERS.find(t => t.cycles === 25);
+        const badge25 = container.querySelector('[data-milestone="25"]');
+
+        r.updateBadgeLabels(true);
+        const todoName = badge25.getAttribute('aria-label') || '';
+        if (!todoName.includes(String(tier25.tasks)) || !/cleared/.test(todoName)) {
+            throw new Error(`To-Do badge should name ${tier25.tasks} cleared tasks, got "${todoName}"`);
+        }
+        if (badge25.dataset.labelCount !== String(tier25.tasks)) {
+            throw new Error('data-label-count must follow, or the theme label sweep puts the cycle count back');
+        }
+
+        r.updateBadgeLabels(false);
+        const cycleName = badge25.getAttribute('aria-label') || '';
+        if (!cycleName.includes('25') || !/cycle/.test(cycleName)) {
+            throw new Error(`Cycle-mode badge should name 25 cycles, got "${cycleName}"`);
         }
     });
 

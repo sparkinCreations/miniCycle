@@ -328,6 +328,7 @@ export const DEFAULT_LABELS = deepFreeze({
     stats: {
         // Static buttons in miniCycle.html (data-label-*-key; themeManager's label sweep)
         milestoneBadgeAria: '{count} cycles milestone',
+        milestoneBadgeAriaCleared: '{count} cleared tasks milestone',   // To-Do mode (statsPanelRewards.updateBadgeLabels)
         title:              'Stats',
         currentRoutine:     'Current Routine',
         completion:         '{completed} of {total} {taskWord}',
@@ -2278,6 +2279,7 @@ export const DEFAULT_LABELS = deepFreeze({
         // Vocabulary theme unlock status (used in stats panel)
         themeCurrentPrefix: 'Theme',
         nextThemeUnlock:    'Next theme: {name} — {count} more {cycleWord}',
+        nextThemeUnlockCleared: 'Next theme: {name} — {count} more cleared {taskWord}',   // To-Do mode
         allThemesUnlocked:  'All themes unlocked!',
 
         // Vocabulary theme section heading (used in Themes modal)
