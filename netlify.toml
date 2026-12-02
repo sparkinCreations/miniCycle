@@ -25,4 +25,7 @@
   publish = "dist"
   # Netlify's own builds are off: the free plan's build minutes ran out in Nov
   # 2026. The deploy job in .github/workflows/test.yml builds and uploads instead.
+  # This ignore let one Git build through on Dec 2 2026 (published without the
+  # redirect rules; / and /app 404 for ~30 min), so builds are ALSO set to
+  # Stopped in the Netlify UI. Keep both. CI checks the live site after deploy.
   ignore = "exit 0"

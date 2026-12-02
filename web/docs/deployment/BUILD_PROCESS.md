@@ -388,11 +388,22 @@ not change even when its source did.
 
 1. **Artifact shape first** (the CLAUDE.md rule) — HTML `src` points into `/build/`,
    `/package.json` 404s. This proves a real build, not a half-dark deploy.
-2. **Version** — `curl -s https://minicycle.app/ | grep -o 'version.js?v=[0-9.]*'`.
+2. **Version** — `curl -s https://minicycle.app/app | grep -o 'version.js?v=[0-9.]*'`
+   (the app lives at `/app`; the root is the product page since Nov 2026).
 3. **Content that lives in the HTML** — inlined `critical.css`, markup, labels. These
    are greppable directly and are the cheapest real evidence.
 4. **Module code** — follow the chain, or skip it: open the page and assert the
    behaviour. A browser check is faster and more honest than three hops of `curl`.
+
+**CI runs the first two for you, plus the redirect rules.** `npm run smoke:live`
+(`scripts/smoke-live.cjs`) checks that `/` serves the product page, `/app` the built
+app, `/minicycle` 301s to `/app`, an unknown path falls back to the app with a 404,
+`/package.json` 404s, and (with `--expect-version`) that live `version.js` is this
+checkout's version. The deploy job in `test.yml` runs it right after every upload,
+and `.github/workflows/live-check.yml` runs it hourly. Dec 2 2026 is why: a Netlify
+Git build slipped past `ignore = "exit 0"`, published v2.693 with no redirect rules
+processed, and `/` and `/app` answered 404 for ~30 minutes while CI was green.
+Netlify's builds are now also set to **Stopped** in the Netlify UI.
 
 Boot modules are the exception: they resolve through `__MC_MODULE_MAP` in
 `version.js` (`no-store`), so the map gives you their real hashed URLs directly:

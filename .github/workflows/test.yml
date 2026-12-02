@@ -269,6 +269,9 @@ jobs:
   # the repo-root netlify.toml) because the free plan's build minutes ran out in
   # Nov 2026. This job builds web/dist here and uploads the finished files, which
   # uses no Netlify build minutes. It runs only after the blocking checks pass.
+  # Since Dec 2 2026 Netlify's builds are also set to Stopped in the Netlify UI
+  # (Project configuration → Build & deploy): the ignore command let one Git
+  # build through that day, and its deploy went live without the redirect rules.
   deploy:
     name: Deploy to Netlify
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -304,3 +307,13 @@ jobs:
       env:
         NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
       run: npx --yes netlify-cli@27.16.2 deploy --no-build --prod --dir=web/dist --site "$NETLIFY_SITE_ID"
+
+    # The upload succeeding is not the site working. On Dec 2 2026 Netlify ran a
+    # Git build of its own (the ignore above did not hold that once) and published
+    # v2.693 without its redirect rules: / and /app answered 404 for ~30 minutes
+    # while every check here was green. Look at the live site instead: the pages
+    # answer, the redirect rules applied, and it is the version this job built.
+    # A failure turns the run red, and GitHub emails the person who pushed.
+    - name: Check the live site
+      working-directory: ./web
+      run: node scripts/smoke-live.cjs --expect-version --attempts 8 --wait 15
