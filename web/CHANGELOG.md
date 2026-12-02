@@ -1,3 +1,11 @@
+## [2.693] - 2026-12-02
+- fix(layout): Clear Completed Tasks / Complete Cycle wrap in the desktop side column
+- fix(stats): Milestones follow the mode: To-Do counts cleared tasks, not cycles
+- fix(footer): Feedback link reads in dark mode; contrast gate measures every footer item
+- docs(security): list the headers the site actually sends
+- test(journeys): WebKit keyboard paths and a Chromium-only skip
+
+
 ## [2.692] - 2026-11-25
 - fix: dialog contrast, legal-page top bar, restore reloads the app
 
