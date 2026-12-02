@@ -250,12 +250,20 @@ function measureHandChecks(opts) {
         const text = over(parse(cs.color) || WHITE, bg);
         out.push({ name: 'Focus View "Complete task" button text vs its background', ratio: ratio(text, bg), min: 4.5 });
     }
-    const link = document.querySelector('#footer-container .footer-links a');
+    // Every visible footer link AND button. Until Dec 2026 this measured only
+    // the first <a> (the copyright link), so the Feedback item, a <button>
+    // coloured by its own rule, read 1.0-1.2:1 in dark mode with the gate green.
+    const footerItems = Array.from(document.querySelectorAll('#footer-container .footer-links a, #footer-container .footer-links button'))
+        .filter(el => el.checkVisibility());
+    const link = footerItems[0];
     if (link) {
         // Effective text colour: its colour at the product of ancestor opacities.
-        let opacity = 1;
-        for (let el = link; el && el !== document.body; el = el.parentElement) opacity *= parseFloat(getComputedStyle(el).opacity) || 1;
-        const text = parse(getComputedStyle(link).color) || WHITE; text.a *= opacity;
+        const textOf = (item) => {
+            let opacity = 1;
+            for (let el = item; el && el !== document.body; el = el.parentElement) opacity *= parseFloat(getComputedStyle(el).opacity) || 1;
+            const text = parse(getComputedStyle(item).color) || WHITE; text.a *= opacity;
+            return text;
+        };
         const band = parse(getComputedStyle(link.closest('.footer-links')).backgroundColor) || { r: 0, g: 0, b: 0, a: 0 };
         // What is painted behind the footer is the body's computed background;
         // the --theme-bg-gradient token is only a fallback (dark mode paints its
@@ -293,11 +301,18 @@ function measureHandChecks(opts) {
         const stops = paintedSolid && paintedSolid.a > 0 ? [paintedSolid] : (behind || allStops);
         const solid = parse(getComputedStyle(document.documentElement).getPropertyValue('--theme-bg-solid'));
         const bgs = stops.length ? stops : (solid ? [solid] : [WHITE]);
-        let worst = Infinity;
-        for (const bg of bgs) { const surface = over(band, over(bg, WHITE)); worst = Math.min(worst, ratio(over(text, surface), surface)); }
+        let worst = Infinity, worstItem = '';
+        for (const item of footerItems) {
+            const text = textOf(item);
+            for (const bg of bgs) {
+                const surface = over(band, over(bg, WHITE));
+                const r = ratio(over(text, surface), surface);
+                if (r < worst) { worst = r; worstItem = item.textContent.trim(); }
+            }
+        }
         // Gated in every state since Nov 2026, when the default links went from
         // plain white (2.1-2.5:1, reported only as a design choice) to deep navy.
-        out.push({ name: 'footer text over the gradient behind it', ratio: worst, min: 4.5 });
+        out.push({ name: 'footer text over the gradient behind it', ratio: worst, min: 4.5, detail: worstItem });
     }
     return out;
 }
@@ -443,7 +458,7 @@ async function run() {
                     measured.forEach(m => handReported.add(m.name));
                     for (const m of measured) {
                         const ok = m.ratio >= m.min;
-                        const line = `${m.name}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
+                        const line = `${m.name}${m.detail ? ` (worst: ${m.detail})` : ""}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
                         if (ok) console.log(`   ${colors.green}✅${colors.reset} ${label.trim()} ${colors.gray}${line}${colors.reset}`);
                         else if (m.reportOnly) console.log(`   ${colors.yellow}▲${colors.reset} ${label.trim()} ${colors.gray}${line} — reported, not gated: ${m.reportOnly}${colors.reset}`);
                         else { console.log(`   ${colors.red}❌ ${label.trim()} ${line}${colors.reset}`); serious.push(`${label.trim()}: ${m.name} ${m.ratio.toFixed(2)}:1`); }
@@ -464,7 +479,7 @@ async function run() {
                     }
                     for (const m of checks) {
                         handReported.add(m.name);
-                        const line = `${m.name}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
+                        const line = `${m.name}${m.detail ? ` (worst: ${m.detail})` : ""}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
                         if (m.ratio >= m.min) console.log(`   ${colors.green}✅${colors.reset} ${label.trim()} ${colors.gray}${line}${colors.reset}`);
                         else { console.log(`   ${colors.red}❌ ${label.trim()} ${line}${colors.reset}`); serious.push(`${label.trim()}: ${m.name} ${m.ratio.toFixed(2)}:1`); }
                     }
@@ -535,7 +550,7 @@ async function run() {
                 const checks = await page.evaluate(measureGlass, BANNER_TARGETS);
                 if (checks.length !== BANNER_TARGETS.length) throw new Error(`measured ${checks.length} of ${BANNER_TARGETS.length} banner parts`);
                 for (const m of checks) {
-                    const line = `${m.name}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
+                    const line = `${m.name}${m.detail ? ` (worst: ${m.detail})` : ""}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
                     if (m.ratio >= m.min) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
                     else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${m.name} ${m.ratio.toFixed(2)}:1`); }
                 }
@@ -559,7 +574,7 @@ async function run() {
             await applyThemeState(page, theme);
             const label = `${theme.name} / phone`;
             for (const m of (await page.evaluate(measureHandChecks)).filter(x => /footer/.test(x.name))) {
-                const line = `${m.name}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
+                const line = `${m.name}${m.detail ? ` (worst: ${m.detail})` : ""}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
                 if (m.ratio >= m.min) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
                 else if (m.reportOnly) console.log(`   ${colors.yellow}▲${colors.reset} ${label} ${colors.gray}${line} — reported, not gated: ${m.reportOnly}${colors.reset}`);
                 else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${m.name} ${m.ratio.toFixed(2)}:1`); }
@@ -607,7 +622,7 @@ async function run() {
                 await applyThemeState(page, theme);
                 const label = `${theme.name} / ${width.name} / prefers-contrast: more`;
                 for (const m of (await page.evaluate(measureHandChecks, { moreContrast: true })).filter(x => /footer/.test(x.name))) {
-                    const line = `${m.name}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
+                    const line = `${m.name}${m.detail ? ` (worst: ${m.detail})` : ""}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
                     if (m.ratio >= m.min) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
                     else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${m.name} ${m.ratio.toFixed(2)}:1`); }
                 }
