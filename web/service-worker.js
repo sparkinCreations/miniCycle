@@ -1080,8 +1080,15 @@ self.addEventListener('fetch', function (event) {
             return preloaded || fetchWithTimeout(request, FETCH_TIMEOUT_MS);
           })
           .then(function (fresh) {
-            // Store clean copy for future cache-first serves
-            cacheNavResponse(fresh);
+            // Store a clean copy for future cache-first serves: a 200 only, the
+            // same rule as the revalidation above. This path used to store
+            // whatever came back, so a page answered with an error (Dec 2026:
+            // a deploy without its redirect rules returned 404 at /app for half
+            // an hour) was kept, and the next open served it cache-first even
+            // after the site was fixed.
+            if (fresh && fresh.status === 200) {
+              cacheNavResponse(fresh);
+            }
             return fresh;
           })
           .catch(function () {
