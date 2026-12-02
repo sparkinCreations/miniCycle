@@ -225,6 +225,28 @@ async function run() {
         const online = await reloadAndBoot(page, 20000);
         record('online boot works', online.ok, online.ok ? `(${online.ms}ms)` : online.err);
 
+        // ── Test 1a: a page the server answers with an error is not cached ──
+        // A navigation the cache has never seen goes to the network; until Dec
+        // 2026 the worker stored whatever came back. On v2.693 a deploy without
+        // its redirect rules answered /app with a 404 for half an hour, and an
+        // app reopened then kept that 404 and served it cache-first on the
+        // next open, after the site was fixed. This server 404s any missing file.
+        const missing = `/sw-404-probe-${Date.now()}`;
+        await page.goto(`${baseURL}${missing}`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+        // The worker's cache write is not awaited by the navigation; give it
+        // time to land so a pass means "not stored", not "not stored YET".
+        await page.waitForTimeout(500);
+        const kept404 = await page.evaluate(async (p) => {
+            for (const n of await caches.keys()) {
+                const hit = await (await caches.open(n)).match(p);
+                if (hit) return `${n}: ${hit.status}`;
+            }
+            return null;
+        }, missing);
+        record('a navigation answered 404 is not cached', kept404 === null, kept404 ? `cached as ${kept404}` : '');
+        await page.goto(`${baseURL}/miniCycle.html`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await page.waitForFunction(() => document.documentElement.dataset.appLoaded === 'true', { timeout: 20000 });
+
         // ── Test 1b: a RELEASE reaches the app ──────────────────────────────
         // Bump what the server hands out (version.js, the HTML's version stamps,
         // the worker's bytes) the way a deploy does, then open the app: it must
