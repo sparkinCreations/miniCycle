@@ -634,7 +634,16 @@ async function postScheduledNotification(kind, at) {
     // Optional permission: the user grants it from the app's notifications switch.
     if (!(await chrome.permissions.contains({ permissions: ['notifications'] }))) return;
     const options = { body: item.body, icon: NOTIFY_ICON };
-    if (stored.tag) options.tag = stored.tag;
+    if (stored.tag) {
+      // One notice of each kind at a time, and each one must alert. Posting
+      // over a notice with the same tag only swaps its text: no banner, no
+      // sound (measured on macOS, Dec 2026: every reminder after the first
+      // arrived silently). So clear the earlier one first; this one is new.
+      const earlier = await self.registration.getNotifications({ tag: stored.tag });
+      earlier.forEach((notification) => notification.close());
+      options.tag = stored.tag;
+      options.renotify = true;
+    }
     await self.registration.showNotification(item.title, options);
   } catch (e) {
     console.warn('[miniCycle-ext] scheduled notification failed:', e);

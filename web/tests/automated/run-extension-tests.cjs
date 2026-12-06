@@ -221,6 +221,30 @@ async function runGranted(extensionDir) {
             !!delivered && delivered.at >= closedAt && delivered.body === '~ Pay rent' && delivered.tag === 'minicycle-due-date',
             delivered ? `${delivered.at - closedAt} ms after close` : '');
         check('a set cancelled before its moment posted nothing', !shown.some((n) => n.title === stale));
+
+        // ── a second notice of the same kind must alert again ──
+        // Posting over a notice with the same tag only swaps its text: no
+        // banner, no sound. On macOS every reminder after the first arrived
+        // silently until the worker cleared the earlier one first.
+        const worker = context.serviceWorkers()[0];
+        await worker.evaluate(() => {
+            self.__closedByWorker = 0;
+            const close = Notification.prototype.close;
+            Notification.prototype.close = function () { self.__closedByWorker++; return close.call(this); };
+        });
+        const second = `miniCycle second ${Date.now()}`;
+        await reader.evaluate(async ({ fuse, second }) => {
+            const bridge = await import('./modules/platform/extensionBridge.js');
+            await bridge.scheduleExtensionNotifications({ kind: 'dueDate', items: [{ at: Date.now() + fuse, title: second, body: '~ Call Sam' }], maxCount: 3, tag: 'minicycle-due-date' });
+        }, { fuse: 3000, second });
+        await wait(7000);
+        const after = await reader.evaluate(async () => {
+            const registration = await navigator.serviceWorker.getRegistration();
+            return (await registration.getNotifications()).map((n) => n.title);
+        });
+        const closed = await worker.evaluate(() => self.__closedByWorker).catch(() => -1);
+        check('a later notice of the same kind clears the earlier one first, so it alerts instead of silently replacing it',
+            closed === 1 && after.length === 1 && after[0] === second, `closed ${closed}; showing ${JSON.stringify(after)}`);
         await reader.close();
         await keepAlive.close().catch(() => {});
     } finally {

@@ -217,6 +217,12 @@ Things worth knowing before changing any of it:
 - **Reminder text is the general line** ("You have unfinished tasks in your routine"), as on
   the phones: the tasks left at a future moment are not knowable when it is scheduled. Due-date
   notices do name their tasks, because those are known ahead.
+- **Each notice must alert, so the worker clears the earlier one of its kind first.** Posting
+  over a notification with the same tag only swaps its text: no banner, no sound. On macOS
+  every reminder after the first arrived silently (the system log shows `updatedExisting: true`;
+  found on a real install the day 2.696 shipped). The worker now closes the earlier notice
+  with that tag and then posts, which the system treats as new. `renotify` alone was not
+  enough to change that on macOS.
 - **Chrome has to be running.** An alarm missed while Chrome was closed fires when it next
   starts; the worker drops one that is more than 12 hours late rather than post stale news.
 - **Chrome can drop alarms** on a browser restart or an extension update, so the worker
