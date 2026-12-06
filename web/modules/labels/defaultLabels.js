@@ -2466,24 +2466,42 @@ export const DEFAULT_LABELS = deepFreeze({
         // { browser, app } platform variants: the iOS, Android and desktop apps
         // post real system notifications, so "browser" is wrong there; on the
         // web the browser is what asks for permission, so it is the right word.
+        // Two shells add a side of their own where their family's wording is
+        // wrong for them (labelResolver.js platformSides): `desktop`, whose
+        // reminders stop when its window closes (the phones' do not) and whose
+        // settings are the computer's, not a "device"; and `extension`, whose
+        // notifications arrive with the side panel closed (a tab's do not).
         browserNotifications:        { browser: 'Browser Notifications', app: 'System Notifications' },
         // The Privacy Notice under the Settings checkbox (reminders.js sets it;
         // the HTML carries the web wording as its fallback).
         privacyNotice: {
             browser: 'Task names will appear in your device\'s notification center and may be visible to others. Ensure notifications are enabled for your browser in your OS settings.',
-            app:     'Task names will appear in your device\'s notification center and may be visible to others. Ensure notifications are allowed for miniCycle in your device settings.'
+            app:     'Task names will appear in your device\'s notification center and may be visible to others. Ensure notifications are allowed for miniCycle in your device settings.',
+            desktop: 'Task names will appear in your computer\'s notification center and may be visible to others. Ensure notifications are allowed for miniCycle in your system\'s notification settings.'
         },
         browserNotificationsWarning: {
             browser: 'Enabling browser notifications will allow your task names to appear in your device\'s notification center. This data will be visible outside this app. Ensure notifications are enabled for your browser in your OS settings.',
-            app:     'Enabling system notifications will allow your task names to appear in your device\'s notification center. This data will be visible outside this app. Ensure notifications are allowed for miniCycle in your device settings.'
+            app:     'Enabling system notifications will allow your task names to appear in your device\'s notification center. This data will be visible outside this app. Ensure notifications are allowed for miniCycle in your device settings.',
+            desktop: 'Enabling system notifications will allow your task names to appear in your computer\'s notification center. This data will be visible outside this app. Ensure notifications are allowed for miniCycle in your system\'s notification settings.'
         },
         permissionGranted:           { browser: 'Browser notifications enabled', app: 'System notifications enabled' },
         // Desktop only: Electron cannot read whether macOS/Windows let the test
         // notification through, so the toast says where to check.
         permissionGrantedDesktop:    'System notifications enabled. A test notification was sent — if none appeared, allow miniCycle in your system\'s notification settings.',
         testNotificationTitle:       'miniCycle',
-        permissionDenied:            { browser: 'Notification permission was denied. You can change this in browser settings.', app: 'Notification permission was denied. You can change this in your device settings.' },
-        permissionBlocked:           { browser: 'Browser notifications are blocked for this site. To enable, click the lock icon in the address bar and allow notifications.', app: 'Notifications are blocked for miniCycle. Allow them in your device settings.' },
+        // extension: Chrome's own dialog was answered No (or closed). It asks
+        // again each time the switch is turned on; there is no browser setting.
+        permissionDenied:            {
+            browser:   'Notification permission was denied. You can change this in browser settings.',
+            extension: 'Notifications were not allowed. To allow them, turn Browser Notifications on again and choose Allow.',
+            app:       'Notification permission was denied. You can change this in your device settings.',
+            desktop:   'Notification permission was denied. You can change this in your system\'s notification settings.'
+        },
+        permissionBlocked:           {
+            browser: 'Browser notifications are blocked for this site. To enable, click the lock icon in the address bar and allow notifications.',
+            app:     'Notifications are blocked for miniCycle. Allow them in your device settings.',
+            desktop: 'Notifications are blocked for miniCycle. Allow them in your system\'s notification settings.'
+        },
         permissionUnsupported:       { browser: 'Browser notifications are not supported on this device', app: 'System notifications are not available on this device' },
         permissionTestFailed:        { browser: 'Permission was granted but the test notification failed. Your browser may be blocking notifications.', app: 'Permission was granted but the test notification failed. Your system may be blocking notifications for miniCycle.' },
         browserNotificationsDisabled: { browser: 'Browser notifications disabled', app: 'System notifications disabled' },
@@ -2494,8 +2512,19 @@ export const DEFAULT_LABELS = deepFreeze({
         minutes:         'Minutes',
         hours:           'Hours',
         days:            'Days',
-        webOnlySummary:  'Reminders on the web',
-        webOnlyNote:     'On the web, reminders fire only while miniCycle is open in a tab. The iOS and Android apps schedule them with the system, so they arrive even when the app is closed.',
+        // When reminders can reach you, said where the settings are. Shown on
+        // the web, in the desktop app and in the Chrome extension; the phone
+        // apps have nothing to explain (theirs arrive with the app closed).
+        webOnlySummary:  {
+            browser:   'Reminders on the web',
+            desktop:   'Reminders in the desktop app',
+            extension: 'Reminders in the Chrome extension'
+        },
+        webOnlyNote:     {
+            browser:   'On the web, reminders fire only while miniCycle is open in a tab. The iOS and Android apps schedule them with the system, so they arrive even when the app is closed.',
+            desktop:   'Reminders arrive only while the miniCycle window is open. The iOS and Android apps schedule them with the system, so they arrive even when the app is closed.',
+            extension: 'With Browser Notifications on, reminders and due-date notices arrive even when the side panel is closed, as long as Chrome is running. With it off, they show only while the panel is open.'
+        },
         bellNote:        'Reminders only cover tasks with the 🔔 button on.',
         // Folded under Enable Due Date Notifications. Describes dueDates.js as it
         // is: remindOverdueTasks runs once after boot (afterApp hook) and after a
@@ -2505,7 +2534,9 @@ export const DEFAULT_LABELS = deepFreeze({
         dueDatesNoteSummary: 'How these differ from task reminders',
         dueDatesNote:    {
             browser: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while miniCycle is open in a tab.',
-            app:     'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the app is closed.'
+            app:     'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the app is closed.',
+            desktop:   'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while the miniCycle window is open.',
+            extension: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the side panel is closed, as long as Chrome is running.'
         },
 
         // "Next reminder" summary line in the reminders modal (renderNextReminderSummary).

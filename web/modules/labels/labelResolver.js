@@ -27,6 +27,7 @@ import { DEFAULT_LABELS, LENS_SENSITIVE_KEYS } from './defaultLabels.js';
 // import here does not pull the app graph into the label layer.
 import { isNativeApp } from '../platform/capacitorBridge.js';
 import { isDesktopApp } from '../platform/desktopBridge.js';
+import { isExtensionApp } from '../platform/extensionBridge.js';
 
 // ============================================================================
 // DI SETUP
@@ -67,6 +68,34 @@ function isAppShell() {
     } catch {
         return false;
     }
+}
+
+/**
+ * Which sides of a platform-variant label to try, best first.
+ *
+ * Two shells may carry a side of their own where the shared wording is wrong
+ * for them: `desktop` (an app, but one whose reminders stop when its window
+ * closes, unlike the phones) and `extension` (a browser, but one whose
+ * notifications arrive with the side panel closed, unlike a tab). Both are
+ * optional; without one the shell reads its family's side (app / browser).
+ * @returns {string[]}
+ */
+function platformSides() {
+    const app = isAppShell();
+    try {
+        const deps = di.resolve();
+        // A test forcing app/browser gets exactly that pair.
+        if (typeof deps.isAppPlatform === 'function') return app ? ['app', 'browser'] : ['browser', 'app'];
+    } catch {
+        // torn-down DI container — fall through to the bridges
+    }
+    try {
+        if (isDesktopApp()) return ['desktop', 'app', 'browser'];
+        if (!app && isExtensionApp()) return ['extension', 'browser', 'app'];
+    } catch {
+        // no bridge to ask — the family's side below
+    }
+    return app ? ['app', 'browser'] : ['browser', 'app'];
 }
 
 /**
@@ -205,9 +234,11 @@ export function getLabel(key, options = {}) {
     // the shell ("Browser notifications" vs "System notifications"). Same
     // unwrap rules as the device variants; a variant may itself be a device
     // variant, so this runs after that unwrap would and before plural/vars.
+    // A label may add a `desktop` or `extension` side (see platformSides).
     if (typeof label === 'object' && label !== null && ('browser' in label || 'app' in label)) {
-        const picked = isAppShell() ? label.app : label.browser;
-        label = picked ?? label.browser ?? label.app;
+        const variants = label;
+        const side = platformSides().find((name) => variants[name] !== null && variants[name] !== undefined);
+        label = side ? variants[side] : (variants.browser ?? variants.app);
     }
 
     // Handle noun pluralization: { one: 'task', other: 'tasks' }

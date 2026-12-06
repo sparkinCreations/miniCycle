@@ -223,6 +223,10 @@ Things worth knowing before changing any of it:
   found on a real install the day 2.696 shipped). The worker now closes the earlier notice
   with that tag and then posts, which the system treats as new. `renotify` alone was not
   enough to change that on macOS.
+- **The extension has its own wording where a tab's is wrong.** The Reminders window says
+  when notices arrive ("even when the side panel is closed, as long as Chrome is running"),
+  and a declined permission says to turn the switch on again. These are the `extension`
+  side of the label variants in `web/modules/labels/defaultLabels.js`.
 - **Chrome has to be running.** An alarm missed while Chrome was closed fires when it next
   starts; the worker drops one that is more than 12 hours late rather than post stale news.
 - **Chrome can drop alarms** on a browser restart or an extension update, so the worker

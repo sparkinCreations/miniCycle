@@ -580,6 +580,7 @@ miniCycle-main.js (entrypoint)
 - `priorityLevel.js` - Task priority as a level (`getPriorityLevel()`, `hasPriority()`, …)
 - `schemaVersion.js` - Is a stored document current, older or newer than this build?
 - `dueDateUtils.js` - What a task's due date means, and the line that shows it
+- `systemNotifications.js` - Posts a system notification so it alerts (clears the earlier one of its kind first)
 - `taskSort.js` - The one comparator behind the task-search sort chips
 - `collapsibleSections.js` - Shared accordion helpers
 - `longPressHint.js` - Long-press hints for icon-only controls

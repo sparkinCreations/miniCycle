@@ -190,6 +190,7 @@ var BOOT_CRITICAL = [
   './modules/utils/priorityLevel.js',
   './modules/utils/taskSort.js',
   './modules/utils/dueDateUtils.js',
+  './modules/utils/systemNotifications.js',
   './modules/utils/schemaVersion.js',
   './modules/routine/schemaMigration26.js',
   './modules/ui/quickPresetData.js',          // static import of schemaMigration26 (legacy theme retirement)

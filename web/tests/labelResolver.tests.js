@@ -475,6 +475,56 @@ export async function runLabelResolverTests(resultsDiv) {
             if (wrong.length) throw new Error(`app=${app}: ${wrong.map(([k, v]) => `${k}="${v}"`).join('; ')}`);
         }
     });
+    await test('the desktop app and the Chrome extension read their own side where they have one, their family\'s where they do not', () => {
+        // Desktop is an app whose reminders stop when its window closes; the
+        // extension is a browser whose notifications arrive with its panel
+        // closed. Both read the shared wording everywhere else.
+        const had = { desktop: 'miniCycleDesktop' in globalThis, chrome: 'chrome' in globalThis };
+        const real = { desktop: globalThis.miniCycleDesktop, chrome: globalThis.chrome };
+        const restore = () => {
+            if (had.desktop) globalThis.miniCycleDesktop = real.desktop; else delete globalThis.miniCycleDesktop;
+            if (had.chrome) globalThis.chrome = real.chrome; else delete globalThis.chrome;
+        };
+        try {
+            delete globalThis.miniCycleDesktop;
+            delete globalThis.chrome;
+            const web = { note: getLabel('reminders.dueDatesNote'), label: getLabel('reminders.browserNotifications'), when: getLabel('reminders.webOnlyNote') };
+            if (!/open in a tab\.$/.test(web.note) || !/in a tab/.test(web.when)) throw new Error(`web: ${web.note.slice(-60)} / ${web.when}`);
+
+            globalThis.miniCycleDesktop = { platform: 'darwin' };
+            const desktop = { note: getLabel('reminders.dueDatesNote'), label: getLabel('reminders.browserNotifications'), when: getLabel('reminders.webOnlyNote'), summary: getLabel('reminders.webOnlySummary'), privacy: getLabel('reminders.privacyNotice') };
+            if (desktop.label !== 'System Notifications') throw new Error(`desktop switch: ${desktop.label}`);
+            if (/app is closed/.test(desktop.note)) throw new Error('desktop: due-date notices do not arrive with the app closed');
+            if (!/while the miniCycle window is open\.$/.test(desktop.note)) throw new Error(`desktop note: ${desktop.note.slice(-70)}`);
+            if (/\btab\b|On the web/.test(desktop.when) || !/window is open/.test(desktop.when)) throw new Error(`desktop: ${desktop.when}`);
+            if (/web/i.test(desktop.summary)) throw new Error(`desktop summary: ${desktop.summary}`);
+            if (/device/.test(desktop.privacy)) throw new Error(`desktop privacy: ${desktop.privacy}`);
+            delete globalThis.miniCycleDesktop;
+
+            globalThis.chrome = { runtime: { id: 'test-extension-id' } };
+            const ext = { note: getLabel('reminders.dueDatesNote'), label: getLabel('reminders.browserNotifications'), when: getLabel('reminders.webOnlyNote'), denied: getLabel('reminders.permissionDenied'), privacy: getLabel('reminders.privacyNotice') };
+            if (ext.label !== 'Browser Notifications') throw new Error(`extension switch: ${ext.label}`);
+            if (/in a tab/.test(ext.note) || !/side panel is closed, as long as Chrome is running\.$/.test(ext.note)) throw new Error(`extension note: ${ext.note.slice(-90)}`);
+            if (/in a tab|On the web/.test(ext.when) || !/side panel is closed/.test(ext.when)) throw new Error(`extension: ${ext.when}`);
+            if (/browser settings/.test(ext.denied)) throw new Error(`extension denied: ${ext.denied}`);
+            if (!/your browser/.test(ext.privacy)) throw new Error(`extension privacy should be the browser wording: ${ext.privacy}`);
+        } finally { restore(); }
+    });
+    await test('no desktop or extension side says the wrong thing for its family', () => {
+        // desktop is an app: never "browser". extension is a browser: never "tab".
+        const bad = [];
+        const walk = (node, path) => {
+            if (!node || typeof node !== 'object') return;
+            if ('browser' in node || 'app' in node) {
+                if (/\bbrowser\b/i.test(JSON.stringify(node.desktop ?? ''))) bad.push(`${path} (desktop side says browser)`);
+                if (/\btab\b/i.test(JSON.stringify(node.extension ?? ''))) bad.push(`${path} (extension side says tab)`);
+                return;
+            }
+            for (const [k, v] of Object.entries(node)) walk(v, path ? `${path}.${k}` : k);
+        };
+        walk(DEFAULT_LABELS, '');
+        if (bad.length) throw new Error(bad.join(', '));
+    });
     await test('missing variant side falls back to the other side', () => {
         setLabelResolverDependencies({ isTouchDevice: () => false });
         // modeManualShort has both sides; simulate one-sided by checking fallback logic

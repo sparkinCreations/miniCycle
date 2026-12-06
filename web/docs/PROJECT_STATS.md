@@ -21,8 +21,8 @@
 | **App Version** | 2.696 |
 | **Lite Version** | 2.097 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 178 |
-| **Total Tests** | 4335 |
+| **Total Modules** | 179 |
+| **Total Tests** | 4340 |
 | **CSS Files** | 45 |
 | **JSDoc Blocks** | 1796 |
 | **Documentation Files** | 263 |
@@ -42,14 +42,14 @@
 | `recurring/` | 18 | Recurring task scheduling, panel, activation |
 | `ui/` | 47 | Modals, menus, settings, onboarding, gestures |
 | `features/` | 13 | Themes, stats, achievements, history, reminders |
-| `utils/` | 34 | Notifications, device detection, utilities |
+| `utils/` | 35 | Notifications, device detection, utilities |
 | `labels/` | 4 | Default labels + label resolver |
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
 | `progress/` | 1 | Cycle completion tracking |
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 9 | Test infrastructure |
 | `other/` | 3 | Plugins, experimental |
-| **Total** | **178** | |
+| **Total** | **179** | |
 
 ---
 
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4335 |
+| Total Tests | 4340 |
 | Test Files | 154 |
 | Platforms Tested | Mac, iPad, iPhone |
 

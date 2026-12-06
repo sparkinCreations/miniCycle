@@ -46,7 +46,7 @@ getLabel('stats.completion', { vars: { completed: 3, total: 5, ...themeWordVars(
 
 **Important:** Keys are always 2-level. Pluralization is handled via `{ count }` option, NOT via `.one`/`.other` suffixes in the key.
 
-**Resolution order** (`getLabel()` in `labelResolver.js`): the active theme's override for the full key, else `DEFAULT_LABELS`; then a `{ touch, pointer }` device variant is unwrapped, then a `{ browser, app }` platform variant, then a `{ one, other }` plural; then `{vars}` are interpolated (`count` is always available as a var). `getLabel()` never throws: a missing key logs a warning and returns the key itself, which is what `validate:labels` (CI, gated at 0) exists to catch. Interpolation does not HTML-escape; escaping is the job of the sink that renders the string.
+**Resolution order** (`getLabel()` in `labelResolver.js`): the active theme's override for the full key, else `DEFAULT_LABELS`; then a `{ touch, pointer }` device variant is unwrapped, then a `{ browser, app }` platform variant (which may add a `desktop` or `extension` side for the desktop app or the Chrome extension, where its family's wording is wrong for it; without one, desktop reads `app` and the extension reads `browser`), then a `{ one, other }` plural; then `{vars}` are interpolated (`count` is always available as a var). `getLabel()` never throws: a missing key logs a warning and returns the key itself, which is what `validate:labels` (CI, gated at 0) exists to catch. Interpolation does not HTML-escape; escaping is the job of the sink that renders the string.
 
 `themeWordVars()` supplies the theme's nouns as vars: `tasks`, `taskWord`, `taskOne`, `taskTitle`, `cycleWord`, `cycleOne`, `completeButton`, `clearButton`.
 

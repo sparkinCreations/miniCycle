@@ -925,7 +925,8 @@ export async function runRemindersTests(resultsDiv, isPartOfSuite = false) {
                 if (w.posted.length !== 0) throw new Error('nothing may be posted without the permission');
                 if (w.form.browser.checked !== false) throw new Error('the box must stay unchecked');
                 if (w.state.customReminders.browserNotifications !== false) throw new Error('the setting must not be saved');
-                if (!w.notifications.some(n => /denied/i.test(n.msg))) throw new Error(`should say the permission was denied: ${JSON.stringify(w.notifications)}`);
+                if (!w.notifications.some(n => /not allowed/i.test(n.msg) && /turn Browser Notifications on again/i.test(n.msg))) throw new Error(`should say it was not allowed and how to be asked again: ${JSON.stringify(w.notifications)}`);
+                if (w.notifications.some(n => /browser settings/i.test(n.msg))) throw new Error('there is no browser setting for an extension\'s own permission');
             } finally { w.restore(); }
         });
 
@@ -1189,6 +1190,69 @@ export async function runRemindersTests(resultsDiv, isPartOfSuite = false) {
                 if (container) delete container.getRegistration;
                 window.Notification = RealNotification;
             }
+        });
+
+        // === POSTING A SYSTEM NOTIFICATION FROM THE PAGE (WEB, DESKTOP) ===
+        resultsDiv.innerHTML += '<h4>🔔 A system notification posted from the page must alert every time</h4>';
+
+        // Posting over a notification with the same tag only swaps its text:
+        // no banner, no sound. Reminders use one tag, so every reminder after
+        // the first arrived silently while the first sat in the notification
+        // centre (measured on macOS, Dec 2026).
+        async function withFakeNotifications({ showing = [], registration = true }, run) {
+            const { postSystemNotification } = await import(`../modules/utils/systemNotifications.js?v=${window.testCacheBuster || Date.now()}`);
+            const log = { shown: [], closed: [], constructed: [] };
+            const open = showing.map((n) => ({ ...n, close() { log.closed.push(n.title); } }));
+            const container = navigator.serviceWorker;
+            const RealNotification = window.Notification;
+            window.Notification = class {
+                static get permission() { return 'granted'; }
+                constructor(title, options) { this.title = title; log.constructed.push({ title, options }); }
+                close() { log.closed.push(this.title); }
+            };
+            if (container) {
+                container.getRegistration = async () => (registration ? {
+                    getNotifications: async ({ tag }) => open.filter((n) => n.tag === tag),
+                    showNotification: async (title, options) => { log.shown.push({ title, options }); }
+                } : undefined);
+            }
+            try { await run(postSystemNotification, log); }
+            finally {
+                if (container) delete container.getRegistration;
+                window.Notification = RealNotification;
+            }
+        }
+
+        await test('REGRESSION: a notice of the same kind still showing is cleared first, so the new one alerts', async () => {
+            const old = { title: 'earlier reminder', tag: 'minicycle-reminder', timestamp: Date.now() - 30 * 60000 };
+            const other = { title: 'a due-date notice', tag: 'minicycle-due-date', timestamp: Date.now() - 60000 };
+            await withFakeNotifications({ showing: [old, other] }, async (post, log) => {
+                const posted = await post({ title: 'miniCycle Reminder', body: '~ Water plants', tag: 'minicycle-reminder' });
+                if (posted !== true) throw new Error('should report that it posted');
+                if (log.closed.join() !== 'earlier reminder') throw new Error(`closed: ${JSON.stringify(log.closed)} (only the earlier reminder should go)`);
+                const sent = log.shown[0];
+                if (!sent || sent.title !== 'miniCycle Reminder' || sent.options.body !== '~ Water plants') throw new Error(`shown: ${JSON.stringify(log.shown)}`);
+                if (sent.options.tag !== 'minicycle-reminder' || sent.options.renotify !== true || !sent.options.icon) throw new Error(`options: ${JSON.stringify(sent.options)}`);
+            });
+        });
+
+        await test('two tabs open: the tab that comes second leaves the first tab\'s notice alone (one alert, not two)', async () => {
+            const justPosted = { title: 'from the other tab', tag: 'minicycle-reminder', timestamp: Date.now() - 200 };
+            await withFakeNotifications({ showing: [justPosted] }, async (post, log) => {
+                const posted = await post({ title: 'miniCycle Reminder', body: '', tag: 'minicycle-reminder' });
+                if (posted !== false) throw new Error('should report that another tab had just posted');
+                if (log.shown.length !== 0 || log.closed.length !== 0) throw new Error(`shown ${log.shown.length}, closed ${log.closed.length}`);
+            });
+        });
+
+        await test('with no service worker the page posts it itself, closing the one it posted before', async () => {
+            await withFakeNotifications({ registration: false }, async (post, log) => {
+                await post({ title: 'first', body: 'a', tag: 'test-fallback-tag' });
+                await post({ title: 'second', body: 'b', tag: 'test-fallback-tag' });
+                if (log.constructed.length !== 2) throw new Error(`${log.constructed.length} constructed`);
+                if (log.closed.join() !== 'first') throw new Error(`closed: ${JSON.stringify(log.closed)}`);
+                if (log.constructed[1].options.tag !== 'test-fallback-tag' || log.constructed[1].options.renotify !== true) throw new Error(`options: ${JSON.stringify(log.constructed[1].options)}`);
+            });
         });
 
         // === PER-TASK REMINDER NOTIFICATION HONESTY ===
