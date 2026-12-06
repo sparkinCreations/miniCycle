@@ -48,6 +48,12 @@ const THEMES = [
     { name: 'Ocean preset', classes: [], preset: 'darkOcean' },
     { name: 'Berry preset', classes: [], preset: 'berry' },
     { name: 'Forest preset', classes: [], preset: 'forest' },
+    // Added Dec 2026 with the preset sweep: Warm's white panel text read 2.3:1
+    // and Mono's corner buttons were navy on charcoal, and no run looked.
+    { name: 'Warm preset', classes: [], preset: 'warm' },
+    { name: 'Cool preset', classes: [], preset: 'cool' },
+    { name: 'Mono preset', classes: [], preset: 'monochrome' },
+    { name: 'Professional preset', classes: [], preset: 'professional' },
     // A colour the user typed into the app-background picker (the hard, mid-tone
     // case): the footer gets its strip and the derived text, and is GATED.
     { name: 'user colour #8a8a8a', classes: [], preset: 'default', custom: '#8a8a8a' },

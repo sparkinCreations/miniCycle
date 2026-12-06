@@ -818,7 +818,8 @@ body.quick-actions-open #quick-actions-window {
     top: 50%;
     transform: translateY(-50%);
     font-size: 32px;
-    color: var(--menu-text-effective);
+    /* On the page, not in the menu: white where the page is dark (--pref-chrome-ink). */
+    color: var(--pref-chrome-ink, var(--menu-text-effective));
     font-weight: bold;
     padding: var(--space-2-5) var(--space-3-75);
     border-radius: var(--radius-5);

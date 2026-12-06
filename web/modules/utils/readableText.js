@@ -29,7 +29,8 @@
 /** The custom properties this module owns on an element's inline style. */
 export const READABLE_TEXT_VARS = Object.freeze([
     '--footer-text', '--footer-text-contrast', '--footer-strip-bg', '--footer-strip-border', '--footer-strip-text',
-    '--pref-subtitle-color', '--pref-subtitle-opacity', '--pref-chrome-ink', '--pref-chrome-glass'
+    '--pref-subtitle-color', '--pref-subtitle-opacity', '--pref-chrome-ink', '--pref-chrome-glass',
+    '--pref-corner-auto-ink', '--pref-corner-auto-glass'
 ]);
 
 /** The corner buttons' derived colours (applyCornerButtonColors). */
@@ -72,6 +73,29 @@ export function contrastRatio(hexA, hexB) {
     if (a === null || b === null) return null;
     const [hi, lo] = a > b ? [a, b] : [b, a];
     return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * White or near-black, whichever reads on a solid colour (white where it
+ * clears 4.5:1). Null for an unreadable colour.
+ * @param {string|null} hex
+ * @returns {string|null}
+ */
+export function readableTextOn(hex) {
+    const white = contrastRatio(LIGHT_TEXT, hex);
+    if (white === null) return null;
+    return white >= AA_NORMAL_TEXT ? LIGHT_TEXT : DARK_TEXT;
+}
+
+/**
+ * Is this solid colour a dark one, i.e. does white text read on it (4.5:1)?
+ * False for an unreadable colour.
+ * @param {string|null} hex
+ * @returns {boolean}
+ */
+export function isDarkColor(hex) {
+    const white = contrastRatio(LIGHT_TEXT, hex);
+    return white !== null && white >= AA_NORMAL_TEXT;
 }
 
 /** Where along a top-to-bottom gradient the footer sits (0 = top end, 1 = bottom end). */
@@ -174,6 +198,18 @@ export function applyReadableTextColors(el, appBg) {
         el.style.removeProperty('--pref-chrome-ink');
         el.style.removeProperty('--pref-chrome-glass');
     }
+    // The two corner buttons sit at the page's bottom corners, beside the
+    // footer. Their navy on a white frost vanished on a dark page (Mono, Dark
+    // Ocean, Forest, the themes' dark ends: Dec 2026), so there they go white
+    // on the dark frost, like the header's buttons. A colour the user picked
+    // for them (--pref-corner-btn) still wins in the stylesheet.
+    if (whiteReads) {
+        el.style.setProperty('--pref-corner-auto-ink', LIGHT_TEXT);
+        el.style.setProperty('--pref-corner-auto-glass', CHROME_DARK_GLASS);
+    } else {
+        el.style.removeProperty('--pref-corner-auto-ink');
+        el.style.removeProperty('--pref-corner-auto-glass');
+    }
     return whiteReads;
 }
 
@@ -207,6 +243,22 @@ const LIGHT_ACTION_TEXT = 0.5;
 const ACTION_TEXT_KEEP = 0.4;
 /** The glass Complete / Clear button's frost: white at this alpha (buttons.css --glass-btn-bg). */
 const ACTION_GLASS_ALPHA = 0.25;
+/**
+ * …and on a page dark enough for white text: the lighter frost dark mode uses
+ * (--glass-btn-bg-dark). A quarter white over a dark mid-tone lands where
+ * neither white nor black reads: Forest's Complete Cycle could not pass 4.2:1
+ * in any colour (Dec 2026).
+ */
+const ACTION_GLASS_ALPHA_DARK_PAGE = 0.08;
+/** The buttons' own colours when the user picked none (--color-navy, --color-todo-btn). */
+const ACTION_DEFAULT_PICKS = Object.freeze({ complete: '#2c3270', clear: '#3b82f6' });
+/**
+ * What the words must reach on the MODELLED glass. Above 4.5 on purpose: the
+ * drawn glass also carries the page pattern, a white rim and a blur, and came
+ * out lighter than the model, so text tuned to exactly 4.5 measured 4.1-4.2
+ * on Forest, Mono and Dark Ocean (Dec 2026).
+ */
+const ACTION_TEXT_TARGET = 6;
 /** Steps tried between the pick and black / white when the usual colour does not read. */
 const ACTION_TEXT_STEPS = 40;
 
@@ -238,7 +290,7 @@ function mixRgb(a, b, t) {
  */
 function readableOnGlass(pick, glass) {
     const glassHex = rgbToHex(glass);
-    const reads = (rgb) => contrastRatio(rgbToHex(rgb), glassHex) >= AA_NORMAL_TEXT;
+    const reads = (rgb) => contrastRatio(rgbToHex(rgb), glassHex) >= ACTION_TEXT_TARGET;
     const usual = relativeLuminance(rgbToHex(pick)) >= LIGHT_ACTION_TEXT
         ? pick
         : mixRgb(pick, BLACK_RGB, ACTION_TEXT_KEEP);
@@ -272,7 +324,7 @@ export function actionTextColor(hex, appBgHex = null) {
     const luminance = relativeLuminance(hex);
     if (luminance === null) return null;
     const bg = hexToRgb(appBgHex);
-    if (bg) return readableOnGlass(hexToRgb(hex), mixRgb(WHITE_RGB, bg, ACTION_GLASS_ALPHA));
+    if (bg) return readableOnGlass(hexToRgb(hex), mixRgb(WHITE_RGB, bg, actionGlassAlpha(appBgHex)));
     if (luminance >= LIGHT_ACTION_TEXT) return hex;
     return globalThis.CSS?.supports?.('color', 'color-mix(in srgb, red, blue)')
         ? `color-mix(in srgb, ${hex} 40%, var(--color-black))`
@@ -280,7 +332,40 @@ export function actionTextColor(hex, appBgHex = null) {
 }
 
 /**
- * Set or clear `<prefix>-complete-text` and `<prefix>-clear-text` on `el`.
+ * The white frost the glass button wears over a solid page colour: the usual
+ * quarter, or the lighter dark-mode frost where the page is dark enough for
+ * white text.
+ * @param {string|null} appBgHex
+ * @returns {number} alpha
+ */
+function actionGlassAlpha(appBgHex) {
+    const white = appBgHex ? contrastRatio(LIGHT_TEXT, appBgHex) : null;
+    return white !== null && white >= AA_NORMAL_TEXT ? ACTION_GLASS_ALPHA_DARK_PAGE : ACTION_GLASS_ALPHA;
+}
+
+/**
+ * The text for a button the user picked no colour for, on a solid page colour:
+ * null where the stylesheet's own default already reads on the glass (navy
+ * for Complete Cycle, the darkened blue for Clear), so it is left alone.
+ * @param {'complete'|'clear'} name
+ * @param {string} appBgHex
+ * @returns {string|null} hex, or null to keep the stylesheet's default
+ */
+function defaultActionText(name, appBgHex) {
+    const glass = mixRgb(WHITE_RGB, hexToRgb(appBgHex), actionGlassAlpha(appBgHex));
+    const pick = hexToRgb(ACTION_DEFAULT_PICKS[name]);
+    const drawn = name === 'clear' ? mixRgb(pick, BLACK_RGB, ACTION_TEXT_KEEP) : pick;
+    if (contrastRatio(rgbToHex(drawn), rgbToHex(glass)) >= ACTION_TEXT_TARGET) return null;
+    return readableOnGlass(pick, glass);
+}
+
+/**
+ * Set or clear `<prefix>-complete-text`, `<prefix>-clear-text` and
+ * `<prefix>-action-glass` on `el`.
+ *
+ * With a solid page colour and no button colour picked, the buttons' own
+ * defaults are measured the same way: until Dec 2026 a dark page colour on its
+ * own left Complete Cycle navy on dark glass.
  * @param {HTMLElement} el - <html> (live) or the Personalization preview
  * @param {string} prefix - '--pref' or '--preview'
  * @param {{complete: (string|null), clear: (string|null)}} picks
@@ -288,8 +373,15 @@ export function actionTextColor(hex, appBgHex = null) {
  */
 export function applyActionTextColors(el, prefix, { complete, clear }, appBgHex = null) {
     if (!el?.style) return;
-    for (const [name, hex] of [['complete', complete], ['clear', clear]]) {
-        const color = actionTextColor(hex, appBgHex);
+    const onPage = relativeLuminance(appBgHex) !== null;
+    const glassVar = `${prefix}-action-glass`;
+    if (onPage && actionGlassAlpha(appBgHex) === ACTION_GLASS_ALPHA_DARK_PAGE) {
+        el.style.setProperty(glassVar, `rgba(255, 255, 255, ${ACTION_GLASS_ALPHA_DARK_PAGE})`);
+    } else {
+        el.style.removeProperty(glassVar);
+    }
+    for (const [name, pick] of [['complete', complete], ['clear', clear]]) {
+        const color = pick || !onPage ? actionTextColor(pick, appBgHex) : defaultActionText(name, appBgHex);
         const cssVar = `${prefix}-${name}-text`;
         if (color) el.style.setProperty(cssVar, color);
         else el.style.removeProperty(cssVar);

@@ -585,7 +585,8 @@ body.focus-mode #stats-panel {
 }
 
 .achievement-count-badge {
-    background: var(--color-primary, var(--color-primary));
+    /* White 12px digits: 3.8:1 on --color-primary, 5.8:1 on the darker blue. */
+    background: var(--color-primary-dark);
     color: var(--color-white);
     border-radius: var(--radius-10);
     padding: var(--space-px) var(--space-1-5);
@@ -787,6 +788,13 @@ body:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) #milestone-p
 body:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) .achievement-badges-btn,
 body:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) .history-btn {
     color: var(--pref-stats-text, var(--theme-stats-text, var(--color-neutral-333333)));
+}
+
+/* The doughnut's figure is SVG text: it is painted by `fill`, so the `color`
+   above never reached it and it kept the default dark gray whatever Stats
+   text colour was picked (Dark Ocean: dark on dark, Dec 2026). */
+body:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) .doughnut-text {
+    fill: var(--pref-stats-text, var(--theme-stats-text, var(--color-neutral-333333)));
 }
 
 /* Stats progress bar — pref override (gradient from chosen color to lighter tint) */
@@ -1001,6 +1009,32 @@ body.dark-mode .badge-container {
     background: var(--color-white-a45);
 }
 
+/* A light Stats text colour (Personalization; the Dark Ocean preset): the
+   cards above are a white frost made for dark text, and pale text on them
+   measured 3:1 (1.5 on the View all pill) until Dec 2026. They take a dark
+   frost instead. body.stats-text-light is set by preferencesManager. */
+body.stats-text-light:not(.dark-mode) .current-routine-status:has(.visible),
+body.stats-text-light:not(.dark-mode) .stats-tabs-card,
+body.stats-text-light:not(.dark-mode) .history-btn,
+body.stats-text-light:not(.dark-mode) .achievement-badges-btn {
+    background: var(--color-black-a25);
+}
+
+body.stats-text-light:not(.dark-mode) .history-btn:hover,
+body.stats-text-light:not(.dark-mode) .achievement-badges-btn:hover {
+    background: var(--color-black-a20);
+}
+
+/* …and the unfilled part of the doughnut and of the milestone bar, a faint
+   black on the white frost, turns to a faint white on the dark one. */
+body.stats-text-light:not(.dark-mode) .doughnut-bg {
+    stroke: var(--color-white-a15);
+}
+
+body.stats-text-light:not(.dark-mode) .stats-panel .progress-container {
+    background: var(--color-white-a15);
+}
+
 .stats-tabs {
     display: flex;
     flex-shrink: 0;
@@ -1020,7 +1054,9 @@ body.dark-mode .badge-container {
     font: inherit;
     font-size: var(--font-size-sm);
     font-weight: 600;
-    opacity: 0.65;
+    /* The tab that is not showing. 0.65 read 3.0-3.8:1 on the card in every
+       colour preset (Dec 2026); the underline marks the selected one. */
+    opacity: 0.85;
     cursor: pointer;
 }
 

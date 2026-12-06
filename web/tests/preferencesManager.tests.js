@@ -364,10 +364,15 @@ export async function runPreferencesManagerTests(resultsDiv) {
     await test('every quick preset keeps Complete Cycle and Clear readable on the glass button', async () => {
         const rt = await import(`../modules/utils/readableText.js?v=${cacheBuster}`);
         const { QUICK_PRESET_DATA } = await import(`../modules/ui/quickPresetData.js?v=${cacheBuster}`);
-        // The button's frost (buttons.css --glass-btn-bg): 25% white over the page colour.
-        const glassOver = (bg) => '#' + [1, 3, 5]
-            .map(i => Math.round(255 * 0.25 + parseInt(bg.slice(i, i + 2), 16) * 0.75).toString(16).padStart(2, '0'))
-            .join('');
+        // The button's frost: 25% white over the page colour (buttons.css
+        // --glass-btn-bg), or 8% on a dark page (--pref-action-glass, Dec 2026:
+        // a quarter-white frost over a dark page is a mid-tone nothing reads on).
+        const glassOver = (bg) => {
+            const alpha = rt.isDarkColor(bg) ? 0.08 : 0.25;
+            return '#' + [1, 3, 5]
+                .map(i => Math.round(255 * alpha + parseInt(bg.slice(i, i + 2), 16) * (1 - alpha)).toString(16).padStart(2, '0'))
+                .join('');
+        };
         let checked = 0;
         for (const [key, preset] of Object.entries(QUICK_PRESET_DATA)) {
             const c = preset.colors;
@@ -376,13 +381,96 @@ export async function runPreferencesManagerTests(resultsDiv) {
             for (const [name, pick] of [['Complete', c.completeBtn], ['Clear', c.clearBtn]]) {
                 const text = rt.actionTextColor(pick, c.appBg);
                 const ratio = rt.contrastRatio(text, glass);
-                if (!(ratio >= 4.5)) throw new Error(`${key} ${name}: ${text} on ${glass} is ${ratio?.toFixed(2)}:1, under 4.5:1`);
+                // 5.5 on the modelled glass: the drawn one is lighter (pattern,
+                // rim, blur), and words tuned to 4.5 here measured 4.1-4.4 for real.
+                if (!(ratio >= 5.5)) throw new Error(`${key} ${name}: ${text} on ${glass} is ${ratio?.toFixed(2)}:1, under 5.5:1`);
                 checked++;
             }
         }
         if (checked < 2) throw new Error('no presets were checked');
-        // A preset that already read keeps its usual darkened colour exactly.
-        if (rt.actionTextColor('#fd79a8', '#ff6b6b') !== '#653043') throw new Error('Warm Complete Cycle should be unchanged');
+        if (rt.actionTextColor('#fd79a8', '#ff6b6b') !== '#4c2432') throw new Error('Warm Complete Cycle: ' + rt.actionTextColor('#fd79a8', '#ff6b6b'));
+    });
+
+    // Dec 2026: a dark page colour with NO button colour picked left the
+    // stylesheet's navy on dark glass, and the dark presets' buttons sat on a
+    // mid-tone frost (4.1-4.2:1 measured).
+    await test('readableText: on a dark page the action buttons take the faint frost, and their default colours are measured too', async () => {
+        const rt = await import(`../modules/utils/readableText.js?v=${cacheBuster}`);
+        const el = document.createElement('div');
+        const read = (name) => el.style.getPropertyValue(name);
+        rt.applyActionTextColors(el, '--pref', { complete: null, clear: null }, '#0a2540');
+        if (read('--pref-action-glass') !== 'rgba(255, 255, 255, 0.08)') throw new Error('dark page should get the faint frost: ' + el.style.cssText);
+        for (const name of ['--pref-complete-text', '--pref-clear-text']) {
+            const ratio = rt.contrastRatio(read(name), '#0a2540');
+            if (!(ratio >= 4.5)) throw new Error(`${name} ${read(name)} on a navy page is ${ratio?.toFixed(2)}:1`);
+        }
+        // A light page keeps the stylesheet's own frost and colours.
+        rt.applyActionTextColors(el, '--pref', { complete: null, clear: null }, '#ffffff');
+        if (el.style.cssText !== '') throw new Error('a white page needs no overrides, left: ' + el.style.cssText);
+        // The preview takes the same vars under its own prefix.
+        rt.applyActionTextColors(el, '--preview', { complete: '#06b6d4', clear: null }, '#0a2540');
+        if (read('--preview-action-glass') === '' || read('--preview-complete-text') === '') throw new Error('preview vars missing: ' + el.style.cssText);
+        // No solid page colour (a theme gradient): nothing is guessed.
+        rt.applyActionTextColors(el, '--preview', { complete: null, clear: null }, null);
+        if (el.style.cssText !== '') throw new Error('no page colour should clear everything, left: ' + el.style.cssText);
+    });
+
+    // Dec 2026: with no corner-button colour picked, the buttons and their
+    // captions stayed navy on Mono's and Dark Ocean's dark page.
+    await test('readableText: a dark page hands the corner buttons a light ink until a colour is picked', async () => {
+        const rt = await import(`../modules/utils/readableText.js?v=${cacheBuster}`);
+        const el = document.createElement('div');
+        const read = (name) => el.style.getPropertyValue(name);
+        rt.applyReadableTextColors(el, '#2d3436');
+        if (read('--pref-corner-auto-ink') !== '#ffffff' || !read('--pref-corner-auto-glass')) throw new Error('dark page: ' + el.style.cssText);
+        rt.applyReadableTextColors(el, '#f4f4f4');
+        if (read('--pref-corner-auto-ink') !== '' || read('--pref-corner-auto-glass') !== '') throw new Error('a light page keeps the stylesheet navy: ' + el.style.cssText);
+        rt.applyReadableTextColors(el, '#2d3436');
+        rt.applyReadableTextColors(el, null);
+        if (el.style.cssText !== '') throw new Error('null should clear every var, left: ' + el.style.cssText);
+        if (rt.readableTextOn('#2d3436') !== '#ffffff' || rt.readableTextOn('#ffe8a1') !== '#111111' || rt.readableTextOn(null) !== null) throw new Error('readableTextOn');
+        if (rt.isDarkColor('#0d3156') !== true || rt.isDarkColor('#ffffff') !== false || rt.isDarkColor(null) !== false) throw new Error('isDarkColor');
+    });
+
+    // Dec 2026: preset colours are COPIED into settings when a preset is tapped,
+    // so corrected preset data never reached someone already on Warm or Berry.
+    await test('a saved quick preset is brought up to date; a hand-picked colour set is left alone', async () => {
+        const { QUICK_PRESET_DATA } = await import(`../modules/ui/quickPresetData.js?v=${cacheBuster}`);
+        const current = QUICK_PRESET_DATA.warm.colors;
+        if (mod.staleQuickPresetColors({ ...current, preset: 'warm' }) !== null) throw new Error('a current copy needs nothing');
+        const old = { ...current, preset: 'warm', panelText: '#ffffff', titleText: '#a85a32' };
+        const fresh = mod.staleQuickPresetColors(old);
+        if (!fresh || Object.keys(fresh).sort().join() !== 'panelText,titleText') throw new Error('only the changed colours: ' + JSON.stringify(fresh));
+        if (fresh.panelText !== current.panelText || fresh.titleText !== current.titleText) throw new Error('should carry the current colours: ' + JSON.stringify(fresh));
+        // Picking any colour by hand clears `preset`: those colours are the user's.
+        if (mod.staleQuickPresetColors({ ...old, preset: null }) !== null) throw new Error('no preset, no refresh');
+        if (mod.staleQuickPresetColors({ ...old, preset: 'toString' }) !== null) throw new Error('an unknown key is not a preset');
+        if (mod.staleQuickPresetColors(null) !== null) throw new Error('no colours, no refresh');
+
+        // On boot the stale copy is rewritten once, inside AppState.update.
+        const state = { settings: { customColors: { ...old } } };
+        let writes = 0;
+        mod.setPreferencesManagerDependencies({ AppState: { get: () => state, update: (fn) => { writes++; fn(state); } } });
+        const instance = new mod.PreferencesManager();
+        instance._refreshQuickPresetColors();
+        instance._refreshQuickPresetColors();
+        if (writes !== 1) throw new Error(`one write expected, got ${writes}`);
+        if (state.settings.customColors.panelText !== current.panelText || state.settings.customColors.preset !== 'warm') throw new Error('state not refreshed: ' + JSON.stringify(state.settings.customColors));
+    });
+
+    // Dec 2026: Cool's title read 3.4:1 on its bar, Warm's 4.1, Golden Glow's 4.3.
+    await test('every quick preset keeps its title readable on its title bar', async () => {
+        const rt = await import(`../modules/utils/readableText.js?v=${cacheBuster}`);
+        const { QUICK_PRESET_DATA } = await import(`../modules/ui/quickPresetData.js?v=${cacheBuster}`);
+        let checked = 0;
+        for (const [key, preset] of Object.entries(QUICK_PRESET_DATA)) {
+            const c = preset.colors;
+            if (!c?.titleBg) continue;
+            const ratio = rt.contrastRatio(c.titleText, c.titleBg);
+            if (!(ratio >= 4.5)) throw new Error(`${key} title ${c.titleText} on ${c.titleBg} is ${ratio?.toFixed(2)}:1`);
+            checked++;
+        }
+        if (checked < 2) throw new Error('no presets were checked');
     });
 
     await test('readableText: corner buttons keep a readable icon for any colour', async () => {

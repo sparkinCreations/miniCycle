@@ -23,7 +23,8 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { applyReadableTextColors, applyCornerButtonColors, applyActionTextColors } from '../utils/readableText.js';
+import { applyReadableTextColors, readableTextOn, isDarkColor, relativeLuminance, applyCornerButtonColors, applyActionTextColors } from '../utils/readableText.js';
+import { QUICK_PRESET_DATA } from './quickPresetData.js';
 import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, APP_VERSION, UI_TIMEOUTS, PREFERENCES } from '../core/constants.js';
 import { updateThemeColor } from '../features/themeManager.js';
 import { getLabel } from '../labels/labelResolver.js';
@@ -103,6 +104,50 @@ function setBodyClass(className, wanted) {
     const body = _deps.getBody?.();
     if (!body || body.classList.contains(className) === wanted) return;
     body.classList.toggle(className, wanted);
+}
+
+/** A Stats text colour at least this light sits on dark-frosted stats cards. */
+const LIGHT_STATS_TEXT = 0.5;
+
+/**
+ * Is this Stats text colour a light one? The stats cards are a white frost,
+ * made for dark text: Dark Ocean's pale text read 3:1 on them until Dec 2026.
+ * @param {string|null|undefined} statsTextHex
+ * @returns {boolean}
+ */
+function isLightStatsText(statsTextHex) {
+    const luminance = relativeLuminance(normalizeHex(statsTextHex));
+    return luminance !== null && luminance >= LIGHT_STATS_TEXT;
+}
+
+/**
+ * Is this title bar colour a dark one (white text reads on it)? The bar's
+ * glass sheen is half white at its top: over Dark Ocean's navy it drew a
+ * grey-blue bar and the preset's pale title read 1.5:1 until Dec 2026.
+ * @param {string|null|undefined} titleBgHex
+ * @returns {boolean}
+ */
+function isDarkTitleBar(titleBgHex) {
+    return isDarkColor(normalizeHex(titleBgHex));
+}
+
+/**
+ * The colours of the quick preset these settings still wear, where the saved
+ * copy differs from it: applying a preset COPIES its colours into
+ * settings.customColors, so a preset corrected in a later release (Dec 2026:
+ * Warm's white panel text, 2.3:1) would never reach someone already using it.
+ * Null when there is nothing to refresh: no preset, a colour changed by hand
+ * since (that clears `preset`), or the copy is current.
+ * @param {Object|null|undefined} customColors
+ * @returns {Object|null} colour key -> current preset hex
+ */
+export function staleQuickPresetColors(customColors) {
+    const key = customColors?.preset;
+    if (typeof key !== 'string' || !Object.prototype.hasOwnProperty.call(QUICK_PRESET_DATA, key)) return null;
+    const current = QUICK_PRESET_DATA[key].colors;
+    const stale = Object.keys(current).filter((colorKey) => customColors[colorKey] !== current[colorKey]);
+    if (!stale.length) return null;
+    return Object.fromEntries(stale.map((colorKey) => [colorKey, current[colorKey]]));
 }
 
 function hexToRgba(hex, alpha) {
@@ -357,6 +402,7 @@ export class PreferencesManager {
             }
 
             this.setupEventListeners();
+            this._refreshQuickPresetColors();
             this.loadSavedColors();
             this.applyCustomColors();
             this.applyCheckmarkStyle();
@@ -368,6 +414,20 @@ export class PreferencesManager {
         } catch (error) {
             console.warn('⚠️ PreferencesManager initialization failed:', error);
         }
+    }
+
+    /**
+     * Bring a saved quick preset up to date with its current colours (see
+     * staleQuickPresetColors). One write, only on the boot where they differ.
+     * @returns {void}
+     */
+    _refreshQuickPresetColors() {
+        const AppState = _deps.AppState;
+        const fresh = staleQuickPresetColors(AppState?.get?.()?.settings?.customColors);
+        if (!fresh) return;
+        AppState.update(state => {
+            Object.assign(state.settings.customColors, fresh);
+        });
     }
 
     /**
@@ -1770,6 +1830,12 @@ export class PreferencesManager {
         setBodyClass(DOM_CLASSES.CORNER_BTNS_NO_LABELS, customColors.cornerBtnLabels === false);
         setBodyClass(DOM_CLASSES.HIDE_DARK_MODE_BTN, customColors.showDarkModeBtn === false);
 
+        // Light Stats text → dark-frosted stats cards (stats-panel.css). Custom
+        // colours only paint in the default look, so it is off everywhere else.
+        setBodyClass(DOM_CLASSES.STATS_TEXT_LIGHT, this.isDefaultTheme() && isLightStatsText(customColors.statsText));
+        // Dark title bar → no white sheen over it (task-list.css).
+        setBodyClass(DOM_CLASSES.TITLE_BG_DARK, this.isDefaultTheme() && isDarkTitleBar(customColors.titleBg));
+
         if (!this.isDefaultTheme()) {
             // Only clear --pref-* vars for the dark-mode class override.
             // Vocab themes apply their own --pref-* vars directly — don't clear them.
@@ -1983,6 +2049,12 @@ export class PreferencesManager {
                 const previewSection = _deps.querySelector(DOM_SELECTORS.PREFERENCES_PREVIEW_SECTION);
                 if (previewSection) {
                     previewSection.style.setProperty('--preview-section-bg', safePreviewColor);
+                    // The "Live Preview" heading sits on that colour. Its fixed
+                    // dark gray was invisible on Mono (1.0:1) and under 2.3:1 on
+                    // Dark Ocean, Forest and Berry until Dec 2026.
+                    const heading = readableTextOn(safePreviewColor);
+                    if (heading) previewSection.style.setProperty('--preview-section-text', heading);
+                    else previewSection.style.removeProperty('--preview-section-text');
                 }
             }
         });
@@ -1991,6 +2063,7 @@ export class PreferencesManager {
             complete: normalizeHex(customColors.completeBtn) || null,
             clear: normalizeHex(customColors.clearBtn) || null
         }, normalizeHex(customColors.appBg) || null);
+        preview.classList.toggle(DOM_CLASSES.STATS_TEXT_LIGHT, isLightStatsText(customColors.statsText));
 
         // Handle checkbox fill visibility in preview
         const checkboxFillToggle = _deps.getElementById(DOM_IDS.TOGGLE_CHECKBOX_FILL);

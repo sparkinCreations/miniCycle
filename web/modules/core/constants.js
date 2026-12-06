@@ -1374,6 +1374,8 @@ export const DOM_CLASSES = Object.freeze({
     QUICK_ACTION_ITEM: 'quick-action-item',   /* a row in the light-blue header menus */
     QUICK_ACTION_TEXT: 'quick-action-text',
     SOLID_ACTION_BUTTONS: 'solid-action-buttons',   /* body: the user chose filled Complete Cycle / Clear buttons (Personalization) */
+    STATS_TEXT_LIGHT: 'stats-text-light',           /* body + the Personalization preview: the Stats text colour is light, so the stats cards wear a dark frost */
+    TITLE_BG_DARK: 'title-bg-dark',                 /* body: the title bar colour picked in Personalization is a dark one, so the bar drops its white sheen */
     CORNER_BTNS_SOLID: 'corner-btns-solid',   /* body: Personalization → Buttons & Progress → Corner Button Style "Solid" (filled circles) */
     CORNER_BTNS_EMOJI: 'corner-btns-emoji',   /* body: Corner Button Style "Emoji" (🎨 / 🌙 ☀️ in place of the SVGs) */
     CORNER_BTNS_NO_LABELS: 'corner-btns-no-labels',   /* body: desktop captions under the corner buttons turned off */
