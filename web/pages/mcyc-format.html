@@ -444,6 +444,7 @@
             color: var(--color-white);
             text-align: center;
             padding: 2rem;
+            font-size: 0.85rem; /* same as the home page footer */
         }
 
         footer a {
@@ -503,7 +504,7 @@
                 <div class="hero-actions">
                     <a href="#example" class="btn btn-primary">See a complete file</a>
                     <a href="../mcyc.schema.json" class="btn btn-ghost" data-track="schema-download">JSON&nbsp;Schema</a>
-                    <a href="https://docs.minicycle.app/#/reference/MCYC_FILE_FORMAT" class="btn btn-ghost" data-track="full-spec">Full specification</a>
+                    <a href="https://docs.minicycle.app/#/reference/MCYC_FILE_FORMAT" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" data-track="full-spec">Full specification</a>
                 </div>
             </div>
         </div>
@@ -708,7 +709,7 @@
                     <code>monthly.weekday</code>. A file written with those names imported without an error but
                     lost its repeat limit, its daily time and its monthly pattern. The importer now accepts the
                     old names too, so such files import as intended; write the names above. Full details are in
-                    the <a href="https://docs.minicycle.app/#/reference/MCYC_FILE_FORMAT">full specification</a>.
+                    the <a href="https://docs.minicycle.app/#/reference/MCYC_FILE_FORMAT" target="_blank" rel="noopener noreferrer">full specification</a>.
                 </p>
             </div>
         </section>
@@ -894,14 +895,14 @@ pipx run check-jsonschema \
                     day you pinned it.
                 </p>
                 <p>
-                    The <a href="https://docs.minicycle.app/#/reference/MCYC_FILE_FORMAT">full specification</a>
+                    The <a href="https://docs.minicycle.app/#/reference/MCYC_FILE_FORMAT" target="_blank" rel="noopener noreferrer">full specification</a>
                     carries the complete field-by-field reference, every recurring form, worked examples, security
                     notes, and generator scripts for Node and Python. This page is the short version.
                 </p>
 
                 <div class="hero-actions">
                     <a href="/app" class="btn btn-primary" data-track="app-launch-footer">Try miniCycle</a>
-                    <a href="https://docs.minicycle.app/#/reference/MCYC_FILE_FORMAT" class="btn btn-ghost" data-track="full-spec-footer">Read the full specification</a>
+                    <a href="https://docs.minicycle.app/#/reference/MCYC_FILE_FORMAT" target="_blank" rel="noopener noreferrer" class="btn btn-ghost" data-track="full-spec-footer">Read the full specification</a>
                 </div>
             </div>
         </section>

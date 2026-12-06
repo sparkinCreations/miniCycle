@@ -649,6 +649,7 @@
             color: var(--color-white);
             text-align: center;
             padding: 2rem;
+            font-size: 0.85rem; /* same as the home page footer */
         }
 
         footer a {
@@ -725,6 +726,14 @@
         }
 
         /* Responsive */
+        /* The seventh link only fits from 940px, the width the home page shows its
+           own links from; below that the footer still carries it. */
+        @media (max-width: 939px) {
+            .header-nav a.nav-wide {
+                display: none;
+            }
+        }
+
         @media (max-width: 768px) {
             .header-nav a:not(.cta-btn) {
                 display: none;
@@ -781,6 +790,7 @@
                 <a href="#features">Features</a>
                 <a href="#who-its-for">Who It's For</a>
                 <a href="#faq">FAQ</a>
+                <a href="mcyc-format.html" class="nav-wide">.mcyc Format</a>
                 <a href="/app" class="cta-btn" data-track="app-launch">Try Now</a>
             </nav>
         </div>
