@@ -715,6 +715,7 @@
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 491 978" class="cycle-demo-svg">
                   <defs>
                     <g id="check"><circle r="12.5" fill="#1e8e3e"/><path d="M-5.5,0.8 L-2.3,4 L5.5,-3.2" stroke="#1a1a1a" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+                    <radialGradient id="logo-glow"><stop offset="0" stop-color="#28a745" stop-opacity=".85"/><stop offset=".55" stop-color="#28a745" stop-opacity=".35"/><stop offset="1" stop-color="#28a745" stop-opacity="0"/></radialGradient>
                     <g id="big-check"><circle r="65" fill="#1e8e3e" opacity="0.9"/><path d="M-26,6 L-10,22 L28,-16" stroke="#1a1a1a" stroke-width="8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
                   </defs>
                   <style>
@@ -768,9 +769,13 @@
                     .s9{animation:s9 13s linear infinite}@keyframes s9{0%,75.9%{opacity:0}76%,97%{opacity:1}100%{opacity:0}}
                     .pl{animation:pl 13s ease infinite}@keyframes pl{0%,76%{transform:scale(1)}77.6%{transform:scale(1.07)}80%,100%{transform:scale(1)}}
                     .pg{animation:pg 13s ease infinite}@keyframes pg{0%,76%{opacity:0}77.6%{opacity:1}84%,100%{opacity:0}}
+                    .lg{transform-box:fill-box;transform-origin:center;animation:lg 13s linear infinite}@keyframes lg{0%{transform:scaleX(1)}52.7%{transform:scaleX(1.0)}53.28%{transform:scaleX(0.707)}53.85%{transform:scaleX(0.0)}54.43%{transform:scaleX(-0.707)}55.01%{transform:scaleX(-1.0)}55.58%{transform:scaleX(-0.707)}56.16%{transform:scaleX(-0.0)}56.74%{transform:scaleX(0.707)}57.32%{transform:scaleX(1.0)}76%{transform:scaleX(1.0)}76.58%{transform:scaleX(0.707)}77.15%{transform:scaleX(0.0)}77.73%{transform:scaleX(-0.707)}78.31%{transform:scaleX(-1.0)}78.88%{transform:scaleX(-0.707)}79.46%{transform:scaleX(-0.0)}80.04%{transform:scaleX(0.707)}80.62%{transform:scaleX(1.0)}100%{transform:scaleX(1)}}
+                    .lw{opacity:0;animation:lw 13s ease-in-out infinite}@keyframes lw{0%{opacity:0}52.7%{opacity:.35}55.01%{opacity:1}57.32%{opacity:.35}58.52%{opacity:0}76%{opacity:.35}78.31%{opacity:1}80.62%{opacity:.35}81.82%{opacity:0}100%{opacity:0}}
                     @media(prefers-reduced-motion:reduce){*{animation:none!important}}
                   </style>
-                  <image href="../assets/images/Product/cycle-demo-base.webp" x="0" y="0" width="491" height="978"/>
+                  <image href="../assets/images/Product/cycle-demo-base-2.webp" x="0" y="0" width="491" height="978"/>
+                  <circle class="lw" cx="245.5" cy="109.9" r="43.3" fill="url(#logo-glow)"/>
+                  <image class="lg" href="../assets/images/logo/logo.png" x="222.7" y="89.7" width="45.6" height="40.4"/>
                   <rect class="gb g1" x="67.7" y="229.9" width="355.5" height="44.9" rx="9" fill="#4c79ff" fill-opacity="0.3"/>
                   <circle class="tp t1" cx="95.8" cy="252.4" r="15" fill="#4c79ff"/>
                   <g class="ca c1"><use href="#check" x="95.8" y="252.4"/></g>
