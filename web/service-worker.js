@@ -312,6 +312,7 @@ var BOOT_CRITICAL = [
   './modules/utils/popoverUtils.js',
   './modules/platform/capacitorBridge.js',
   './modules/platform/desktopBridge.js',
+  './modules/platform/extensionBridge.js',
   './modules/ui/headerLayoutManager.js',
   './modules/ui/taskViewLayoutManager.js',
   './modules/ui/shareManager.js',

@@ -174,7 +174,7 @@ web/
 │   ├── utils/                           # Notifications, device detection, utilities
 │   ├── storage/                         # Backup manager, backup folder, storage persistence
 │   ├── progress/                        # Cycle completion tracking
-│   ├── platform/                        # capacitorBridge + desktopBridge (shell detection; no-op on web)
+│   ├── platform/                        # capacitorBridge + desktopBridge + extensionBridge (shell detection; no-op on web)
 │   ├── testing/                         # Test infrastructure
 │   └── other/                           # Plugins, experimental
 │
@@ -649,12 +649,13 @@ miniCycle-main.js (entrypoint)
 
 ---
 
-### `platform/` - Native Platform Bridge (2 modules)
-**Purpose:** Shell integration for the packaged builds — Capacitor (iOS/Android) and Electron (desktop)
+### `platform/` - Native Platform Bridge (3 modules)
+**Purpose:** Shell integration for the packaged builds — Capacitor (iOS/Android), Electron (desktop) and the Chrome extension
 **When to add here:** Platform-specific bridging code
 
 - `capacitorBridge.js` - Capacitor native shell bridge (no-op on web)
 - `desktopBridge.js` - Electron desktop shell detection (no-op on web)
+- `extensionBridge.js` - Chrome extension detection and its optional notifications permission (no-op on web)
 
 **Philosophy:** Platform-specific code is isolated so the web app stays platform-agnostic.
 

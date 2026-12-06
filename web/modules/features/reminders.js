@@ -21,6 +21,8 @@ import { UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, FREQUENCY_MS, LIMITS,
 import { getLabel } from '../labels/labelResolver.js';
 import { isClickOnNotification, restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.js';
 import { isDesktopApp } from '../platform/desktopBridge.js';
+// Pure leaf module, like the two bridges around it.
+import { isExtensionApp, requestExtensionNotificationPermission } from '../platform/extensionBridge.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
 import {
@@ -1450,7 +1452,15 @@ export class MiniCycleReminders {
                             if (!confirmed) return;
 
                             try {
-                                const permission = await Notification.requestPermission();
+                                // The Chrome extension's pages are not a website:
+                                // the web request has nothing to ask there. What
+                                // decides it is the extension's own (optional)
+                                // notifications permission, which Chrome asks for
+                                // in its own dialog — from this click, while the
+                                // user action still counts.
+                                const permission = isExtensionApp()
+                                    ? await requestExtensionNotificationPermission()
+                                    : await Notification.requestPermission();
                                 if (permission === 'granted') {
                                     // Verify with a test notification
                                     try {
@@ -1465,6 +1475,8 @@ export class MiniCycleReminders {
                                     }
                                 } else if (permission === 'denied') {
                                     this.deps.showNotification(getLabel('reminders.permissionDenied'), 'info', UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+                                } else if (permission === 'unsupported') {
+                                    this.deps.showNotification(getLabel('reminders.permissionUnsupported'), 'warning', UI_TIMEOUTS.NOTIFICATION_LONG);
                                 } else {
                                     // "default" — user dismissed the prompt without choosing
                                     this.deps.showNotification(getLabel('reminders.permissionDenied'), 'info', UI_TIMEOUTS.NOTIFICATION_EXTENDED);

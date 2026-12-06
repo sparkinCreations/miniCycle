@@ -55,7 +55,7 @@ build is the set of mechanical transforms that bridge those two worlds:
 | **Sample-routines listing** | `examples/sample-routines/manifest.json` | Renamed to `index.json` (fetch patched in the copied `routineManager.js`) | The Web Store rejects any package containing **more than one** `manifest.json` |
 | **Icons** | Favicon / PWA icons | Blue-background set from `chrome/full-icons/` | Distinct store/toolbar identity |
 | **External hosts** | `api.web3forms.com` (feedback) | Same — declared in `host_permissions` | Feedback form only |
-| **Permissions** | n/a (web) | `sidePanel` + `host_permissions` for web3forms (no `storage`/`tabs`) | See §5 launcher |
+| **Permissions** | n/a (web) | `sidePanel` + `host_permissions` for web3forms (no `tabs`); `notifications` as an **optional** permission | See §5 launcher and §5a notifications |
 | **Distribution** | Netlify deploy → minicycle.app | `chrome/full-<version>.zip` → Chrome Web Store, or load-unpacked | — |
 
 **Unchanged / shared verbatim:** `version.js`, `miniCycle-main.js`, the entire `modules/`
@@ -154,6 +154,30 @@ in `ext-overrides.css`) that calls `chrome.tabs.create({ url: runtime.getURL('in
 extension.
 
 ---
+
+## 5a. Notifications (the optional `notifications` permission)
+
+An extension page is not a website. On the web, turning on **Browser notifications**
+(Settings → Reminders) calls `Notification.requestPermission()` and the browser asks. On an
+extension page that call has nothing to ask: `Notification.permission` stays `"default"` and
+the request never answers (measured Dec 2026). What decides it is the extension's own
+`notifications` permission. With it, `Notification.permission` reads `"granted"` on the
+extension's pages and the app's ordinary web paths work unchanged.
+
+The manifest lists it under **`optional_permissions`**, not `permissions`, on purpose:
+
+- `notifications` carries an install warning ("Display notifications"). Adding a warned
+  permission as *required* makes Chrome **switch the extension off for every existing user**
+  on update until they approve it. An optional permission changes nothing for anyone until
+  they turn notifications on.
+- The ask then appears at the moment it makes sense: the app's own confirmation, then
+  Chrome's dialog, both from the click on the switch (`chrome.permissions.request` only works
+  inside a user action).
+
+The one module that touches `chrome.permissions` is `web/modules/platform/extensionBridge.js`
+(a pure leaf, like `capacitorBridge.js` and `desktopBridge.js`); `reminders.js` calls it in
+place of the web request when `isExtensionApp()` is true. Do not move `notifications` into
+`permissions` to "simplify" this: see the first bullet.
 
 ## 6. Output tree
 

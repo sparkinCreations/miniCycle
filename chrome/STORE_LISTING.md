@@ -101,6 +101,19 @@ Full changelog: https://minicycle.app/#changelog
 ---
 ---
 
+## Permission justifications (dashboard → Privacy practices)
+
+The dashboard asks for one line per permission, and a new permission in an
+upload is reviewed against it. Paste these; keep them in step with the manifest
+(`web/scripts/build-chrome-full.cjs`).
+
+- **sidePanel** — The toolbar button opens miniCycle in the browser side panel.
+- **notifications** (optional) — Shows the reminders and due-date notices the
+  user turns on in Settings → Reminders. Requested only when the user switches
+  notifications on; never at install.
+- **Host permission api.web3forms.com** — Sends the feedback form when the user
+  submits it. Nothing else is sent anywhere.
+
 # Chrome Web Store listing — miniCycle lite (Chrome Edition)
 
 Same rules as above: paste into the dashboard (Store listing → Description) when

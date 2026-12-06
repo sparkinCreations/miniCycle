@@ -554,6 +554,13 @@ function writeManifestAndBackground(version) {
     // needed anymore — the in-app "Open in full tab" escape hatch uses
     // chrome.tabs.create (no permission required).
     permissions: ['sidePanel'],
+    // Asked for when the user turns on "browser notifications" in the app
+    // (modules/platform/extensionBridge.js), never at install. OPTIONAL on
+    // purpose: "notifications" carries an install warning, and adding a warned
+    // permission as REQUIRED makes Chrome switch the extension off for every
+    // existing user until they approve it. Without it an extension page's
+    // Notification.permission stays "default" and the web request never answers.
+    optional_permissions: ['notifications'],
     // Global default side panel shown on the toolbar click.
     side_panel: { default_path: 'index.html' },
     icons: {

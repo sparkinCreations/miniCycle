@@ -848,6 +848,109 @@ export async function runRemindersTests(resultsDiv, isPartOfSuite = false) {
             } finally { w.restore(); }
         });
 
+        // === SYSTEM NOTIFICATIONS SWITCH (CHROME EXTENSION) ===
+        resultsDiv.innerHTML += '<h4>🧩 System notifications switch (Chrome extension)</h4>';
+
+        // An extension page is not a website: Notification.requestPermission()
+        // has nothing to ask there (measured Dec 2026: it never answers), and
+        // what decides it is the extension's own optional "notifications"
+        // permission, asked for through chrome.permissions.
+        function wireExtensionSwitch({ answer }) {
+            const form = buildUnhydratedReminderForm();
+            const state = { customReminders: { enabled: true, browserNotifications: false }, data: { routine: { c1: { tasks: [] } } }, appState: { activeRoutineId: 'c1' } };
+            const notifications = [];
+            setRemindersDependencies({
+                AppGlobalState: {},
+                AppState: { isReady: () => true, get: () => state, update: async (fn) => fn(state) },
+                appInit: { waitForCore: async () => {} },
+                showNotification: (msg, type) => { notifications.push({ msg: String(msg), type }); return null; },
+                showConfirmationModal: (opts) => { opts.callback(true); },
+                updateUndoRedoButtons: () => {}
+            });
+            const instance = new MiniCycleReminders();
+            instance.setupReminderInputListeners();
+            const posted = [];
+            const asked = { extension: [], web: 0 };
+            let granted = false;
+            const RealNotification = window.Notification;
+            window.Notification = class {
+                static get permission() { return granted ? 'granted' : 'default'; }
+                static async requestPermission() { asked.web++; return 'default'; }
+                constructor(title, options) { posted.push({ title, options }); }
+                close() {}
+            };
+            const realChrome = globalThis.chrome;
+            globalThis.chrome = {
+                runtime: { id: 'test-extension-id' },
+                permissions: {
+                    contains: async () => granted,
+                    request: async (what) => {
+                        asked.extension.push(what);
+                        if (answer instanceof Error) throw answer;
+                        granted = answer === true;
+                        return answer;
+                    }
+                }
+            };
+            const restore = () => {
+                window.Notification = RealNotification;
+                if (realChrome === undefined) delete globalThis.chrome; else globalThis.chrome = realChrome;
+                form.remove();
+            };
+            return { form, state, notifications, posted, asked, restore };
+        }
+        const turnOn = async (w) => {
+            w.form.browser.checked = true;
+            w.form.browser.dispatchEvent(new Event('change'));
+            await waitForAsyncOperations();
+        };
+
+        await test('extension: enabling asks Chrome for the extension\'s notifications permission, not the web one', async () => {
+            const w = wireExtensionSwitch({ answer: true });
+            try {
+                await turnOn(w);
+                if (w.asked.web !== 0) throw new Error('the web request never answers on an extension page and must not be used');
+                if (w.asked.extension.length !== 1 || w.asked.extension[0].permissions.join() !== 'notifications') throw new Error(`asked: ${JSON.stringify(w.asked.extension)}`);
+                if (w.posted.length !== 1) throw new Error(`${w.posted.length} test notification(s) posted`);
+                if (w.form.browser.checked !== true) throw new Error('the box should end up checked');
+                if (w.state.customReminders.browserNotifications !== true) throw new Error('the setting should be saved');
+            } finally { w.restore(); }
+        });
+
+        await test('extension: saying no in Chrome\'s dialog leaves the switch off and says why', async () => {
+            const w = wireExtensionSwitch({ answer: false });
+            try {
+                await turnOn(w);
+                if (w.posted.length !== 0) throw new Error('nothing may be posted without the permission');
+                if (w.form.browser.checked !== false) throw new Error('the box must stay unchecked');
+                if (w.state.customReminders.browserNotifications !== false) throw new Error('the setting must not be saved');
+                if (!w.notifications.some(n => /denied/i.test(n.msg))) throw new Error(`should say the permission was denied: ${JSON.stringify(w.notifications)}`);
+            } finally { w.restore(); }
+        });
+
+        await test('extension: a build that cannot ask (no optional permission) says notifications are unavailable', async () => {
+            const w = wireExtensionSwitch({ answer: new Error('Only permissions specified in the manifest may be requested.') });
+            try {
+                await turnOn(w);
+                if (w.form.browser.checked !== false || w.state.customReminders.browserNotifications !== false) throw new Error('the switch must stay off');
+                if (!w.notifications.some(n => n.type === 'warning' && /not supported|not available/i.test(n.msg))) throw new Error(`should say it is unavailable: ${JSON.stringify(w.notifications)}`);
+            } finally { w.restore(); }
+        });
+
+        await test('extensionBridge: off the extension it answers "not an extension" and asks nothing', async () => {
+            const bridge = await import(`../modules/platform/extensionBridge.js?v=${window.testCacheBuster || Date.now()}`);
+            if (bridge.isExtensionApp() !== false) throw new Error('a web page is not the extension');
+            if (await bridge.hasExtensionNotificationPermission() !== false) throw new Error('no extension, no permission');
+            if (await bridge.requestExtensionNotificationPermission() !== 'unsupported') throw new Error('no extension, nothing to ask');
+            const w = wireExtensionSwitch({ answer: true });
+            try {
+                if (bridge.isExtensionApp() !== true) throw new Error('chrome.runtime.id marks the extension');
+                if (await bridge.hasExtensionNotificationPermission() !== false) throw new Error('not granted yet');
+                if (await bridge.requestExtensionNotificationPermission() !== 'granted') throw new Error('granted when Chrome says yes');
+                if (await bridge.hasExtensionNotificationPermission() !== true) throw new Error('granted now');
+            } finally { w.restore(); }
+        });
+
         // === PER-TASK REMINDER NOTIFICATION HONESTY ===
         resultsDiv.innerHTML += '<h4>🔔 Per-task reminder: the notification must match what will happen</h4>';
 

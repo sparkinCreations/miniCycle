@@ -21,7 +21,7 @@
 | **App Version** | 2.695 |
 | **Lite Version** | 2.097 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 177 |
+| **Total Modules** | 178 |
 | **Total Tests** | 4305 |
 | **CSS Files** | 45 |
 | **JSDoc Blocks** | 1771 |
@@ -46,10 +46,10 @@
 | `labels/` | 4 | Default labels + label resolver |
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
 | `progress/` | 1 | Cycle completion tracking |
-| `platform/` | 2 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron); no-op on web |
+| `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 9 | Test infrastructure |
 | `other/` | 3 | Plugins, experimental |
-| **Total** | **177** | |
+| **Total** | **178** | |
 
 ---
 
