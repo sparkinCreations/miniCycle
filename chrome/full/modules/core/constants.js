@@ -322,14 +322,18 @@ export const FREQUENCY_MS = Object.freeze({
 });
 
 /**
- * System (OS / browser) notification assets and tags. A tag collapses repeats
- * of the same kind into one entry in the notification centre.
+ * System (OS / browser) notification assets and tags. A tag keeps one notice
+ * of each kind in the notification centre (utils/systemNotifications.js clears
+ * the earlier one before posting, so each still alerts).
  * @constant {Object}
  */
 export const SYSTEM_NOTIFICATIONS = Object.freeze({
     ICON: './assets/images/logo/taskcycle_logo_blackandwhite_transparent.png',
     TAG_REMINDER: 'minicycle-reminder',
-    TAG_DUE_DATE: 'minicycle-due-date'
+    TAG_DUE_DATE: 'minicycle-due-date',
+    // A notice of the same kind posted this recently came from another open
+    // tab firing for the same moment: leave it, rather than alert twice.
+    SAME_MOMENT_MS: 5000
 });
 
 // ============================================================================

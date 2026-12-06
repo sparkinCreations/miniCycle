@@ -1,3 +1,8 @@
+## [2.697] - 2026-12-06
+- Notifications: every one alerts on the web too, and each platform says what is true for it
+- Chrome extension: every reminder alerts, not only the first
+
+
 ## [2.696] - 2026-12-06
 - Chrome extension: reminders and due-date notices arrive with the side panel closed
 - Chrome extension: turning on notifications asks for the extension's own permission

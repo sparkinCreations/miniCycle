@@ -30,6 +30,7 @@ import {
     cancelExtensionNotifications,
     EXTENSION_NOTIFICATION_KINDS
 } from '../platform/extensionBridge.js';
+import { postSystemNotification } from '../utils/systemNotifications.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
 import {
@@ -828,23 +829,13 @@ export class MiniCycleReminders {
             // occurrence from the alarm Chrome holds, side panel open or not.
             if (!isNativeApp() && !canScheduleExtensionNotifications() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
                 try {
-                    // Try ServiceWorker notification first (more reliable, works when tab is in background)
-                    const registration = await navigator.serviceWorker?.getRegistration();
-                    if (registration) {
-                        await registration.showNotification(getLabel('notify.reminderNotificationTitle'), {
-                            body: notificationBody,
-                            icon: SYSTEM_NOTIFICATIONS.ICON,
-                            tag: SYSTEM_NOTIFICATIONS.TAG_REMINDER
-                        });
-                    } else {
-                        // Fallback to basic Notification API — same tag, so a second
-                        // open tab's reminder replaces this one instead of stacking.
-                        new Notification(getLabel('notify.reminderNotificationTitle'), {
-                            body: notificationBody,
-                            icon: SYSTEM_NOTIFICATIONS.ICON,
-                            tag: SYSTEM_NOTIFICATIONS.TAG_REMINDER
-                        });
-                    }
+                    // Clears the earlier reminder first so this one alerts
+                    // instead of silently replacing it (systemNotifications.js).
+                    await postSystemNotification({
+                        title: getLabel('notify.reminderNotificationTitle'),
+                        body: notificationBody,
+                        tag: SYSTEM_NOTIFICATIONS.TAG_REMINDER
+                    });
                 } catch (e) {
                     console.warn('⚠️ Browser notification failed:', e);
                 }
@@ -1585,8 +1576,9 @@ export class MiniCycleReminders {
      */
     wireOpenRemindersModalListener() {
         const openBtn = this.deps.getElementById(DOM_IDS.OPEN_REMINDERS_MODAL);
-        // The browser build has no background scheduler: say so where the
-        // settings are, instead of letting a closed tab's silence look like a bug.
+        // Say when reminders can arrive where the settings are, instead of
+        // letting a closed tab's (or a closed desktop window's) silence look
+        // like a bug. The wording is per shell: web, desktop app, extension.
         // It folds like the Privacy Notice: the summary names it, the text is
         // a tap away. The 🔔 note next to it stays open — it is the one thing a
         // user who sees no reminder needs to know.
@@ -1596,9 +1588,8 @@ export class MiniCycleReminders {
             if (summary) summary.textContent = getLabel('reminders.webOnlySummary');
             const text = this.deps.getElementById(DOM_IDS.REMINDERS_WEB_NOTE_TEXT);
             if (text) text.textContent = getLabel('reminders.webOnlyNote');
-            // …nor does the note apply in the Chrome extension, whose background
-            // worker delivers them with the side panel closed.
-            webNote.hidden = isNativeApp() || canScheduleExtensionNotifications();
+            // The phone apps have nothing to explain: theirs arrive with the app closed.
+            webNote.hidden = isNativeApp();
         }
         const bellNote = this.deps.getElementById(DOM_IDS.REMINDERS_BELL_NOTE);
         if (bellNote) bellNote.textContent = getLabel('reminders.bellNote');

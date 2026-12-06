@@ -195,9 +195,11 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     color: var(--theme-text-on-surface);
 }
 
+/* Same ink as its neighbours. It used the placeholder grey until Dec 2026,
+   which made this one button look switched off beside the others. */
 .set-due-date,
 .set-due-date .icon {
-    color: var(--theme-input-placeholder);
+    color: var(--theme-text-on-surface);
 }
 
 .task-btn.set-due-date.active {

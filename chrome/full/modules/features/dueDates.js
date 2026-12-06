@@ -37,6 +37,7 @@ import { getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.
 import { isNativeApp, scheduleNativeDueDateNotifications, cancelNativeDueDateNotifications } from '../platform/capacitorBridge.js';
 // The Chrome extension's twin of the three above: Chrome holds the moments and
 // the extension's background worker posts them while the side panel is closed.
+import { postSystemNotification } from '../utils/systemNotifications.js';
 import { canScheduleExtensionNotifications, scheduleExtensionNotifications, cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../platform/extensionBridge.js';
 
 /** AppState subscription key for re-planning the due-day system notifications. */
@@ -839,14 +840,9 @@ export class MiniCycleDueDates {
     async _postDueDateNotification(slot) {
         const { title, body } = this._dueDateSlotContent(slot);
         try {
-            const registration = await navigator.serviceWorker?.getRegistration();
-            if (registration) {
-                await registration.showNotification(title, { body, icon: SYSTEM_NOTIFICATIONS.ICON, tag: SYSTEM_NOTIFICATIONS.TAG_DUE_DATE });
-            } else {
-                // Same tag on the fallback: with two tabs open each posts this
-                // slot, and a shared tag makes the second replace the first.
-                new Notification(title, { body, icon: SYSTEM_NOTIFICATIONS.ICON, tag: SYSTEM_NOTIFICATIONS.TAG_DUE_DATE });
-            }
+            // One due-date notice showing at a time, and each one alerts; with
+            // two tabs open, the second tab leaves the first one's notice alone.
+            await postSystemNotification({ title, body, tag: SYSTEM_NOTIFICATIONS.TAG_DUE_DATE });
         } catch (e) {
             console.warn('⚠️ Due-date system notification failed:', e);
         }
