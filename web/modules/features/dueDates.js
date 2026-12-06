@@ -35,6 +35,9 @@ import { parseDateAsLocal } from '../recurring/recurringDateUtils.js';
 import { getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
 // Pure leaf module (no app imports) — the same static import reminders.js uses.
 import { isNativeApp, scheduleNativeDueDateNotifications, cancelNativeDueDateNotifications } from '../platform/capacitorBridge.js';
+// The Chrome extension's twin of the three above: Chrome holds the moments and
+// the extension's background worker posts them while the side panel is closed.
+import { canScheduleExtensionNotifications, scheduleExtensionNotifications, cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../platform/extensionBridge.js';
 
 /** AppState subscription key for re-planning the due-day system notifications. */
 const DUE_DATE_NOTIFY_SUBSCRIBER = 'dueDates:systemNotifications';
@@ -791,6 +794,7 @@ export class MiniCycleDueDates {
         const state = this._state();
         if (!state || !this._dueDateNotificationsOn(state)) {
             if (isNativeApp()) cancelNativeDueDateNotifications(LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX);
+            cancelExtensionNotifications(EXTENSION_NOTIFICATION_KINDS.DUE_DATE);   // no-op off the extension
             return;
         }
         const slots = computeDueDateNotificationSlots(state);
@@ -798,6 +802,17 @@ export class MiniCycleDueDates {
             scheduleNativeDueDateNotifications({
                 items: slots.slice(0, LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX).map(slot => ({ at: slot.at, ...this._dueDateSlotContent(slot) })),
                 maxCount: LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX
+            });
+            return;
+        }
+        // The Chrome extension: Chrome holds the moments and posts them itself,
+        // so no page timer here (it would post each one a second time).
+        if (canScheduleExtensionNotifications()) {
+            scheduleExtensionNotifications({
+                kind: EXTENSION_NOTIFICATION_KINDS.DUE_DATE,
+                items: slots.slice(0, LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX).map(slot => ({ at: slot.at, ...this._dueDateSlotContent(slot) })),
+                maxCount: LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX,
+                tag: SYSTEM_NOTIFICATIONS.TAG_DUE_DATE
             });
             return;
         }

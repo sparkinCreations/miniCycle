@@ -10,7 +10,8 @@ import {
     setupTestEnvironment,
     createMockAppState,
     createMockNotification,
-    waitForAsyncOperations
+    waitForAsyncOperations,
+    installFakeExtension
 } from './testHelpers.js';
 
 import {
@@ -24,6 +25,7 @@ import {
 // The module compares against LOCAL midnight (parseDateAsLocal), so tests must
 // build date strings the same way. See the yesterday computation below.
 import { formatLocalDate } from '../modules/recurring/recurringDateUtils.js';
+import { SYSTEM_NOTIFICATIONS } from '../modules/core/constants.js';
 import {
     createDueDateChip,
     formatDueLabel,
@@ -930,6 +932,63 @@ export async function runDueDatesTests(resultsDiv, isPartOfSuite = false) {
             instance.destroy();
             if (instance._dueDateTimerId) throw new Error('timer survived destroy');
             if (!unsubscribed) throw new Error('state subscription survived destroy');
+        });
+
+        // In the Chrome extension the side panel's page is usually closed, so a
+        // page timer would never fire: the moments are scheduled with Chrome and
+        // its background worker posts them (`npm run test:extension` covers the
+        // worker's half in real Chrome).
+        await test('extension: due-day moments are scheduled with Chrome, with no page timer', async () => {
+            const ext = installFakeExtension();
+            const tomorrow = formatLocalDate(new Date(Date.now() + 86400000));
+            const state = stateWith({ r1: { id: 'r1', tasks: [
+                { id: 'a', text: 'Pay rent', dueDate: tomorrow, completed: false },
+                { id: 'b', text: 'Call Sam', dueDate: tomorrow, completed: false }
+            ] } });
+            const instance = wireDueDateNotifications(state);
+            try {
+                instance.syncDueDateNotifications();
+                await waitForAsyncOperations();
+                if (instance._dueDateTimerId) throw new Error('a page timer would post each notice a second time while the side panel is open');
+                const expected = getDueMoment({ dueDate: tomorrow }).getTime();
+                if (ext.alarms.get(`minicycle:dueDate:${expected}`) !== expected) throw new Error(`alarms: ${JSON.stringify(Array.from(ext.alarms))}, expected one at ${expected}`);
+                const kept = ext.store['minicycleNotify:dueDate'];
+                if (!kept || kept.tag !== SYSTEM_NOTIFICATIONS.TAG_DUE_DATE) throw new Error(`stored: ${JSON.stringify(kept)}`);
+                if (!/2 tasks due today/.test(kept.items[0].title) || !/Pay rent/.test(kept.items[0].body) || !/Call Sam/.test(kept.items[0].body)) throw new Error(`words: ${JSON.stringify(kept.items[0])}`);
+            } finally { instance.destroy(); ext.restore(); }
+        });
+
+        await test('extension: switching the notices off, or finishing the task, clears what Chrome holds', async () => {
+            const ext = installFakeExtension();
+            const tomorrow = formatLocalDate(new Date(Date.now() + 86400000));
+            const state = stateWith({ r1: { id: 'r1', tasks: [{ id: 'a', text: 'T', dueDate: tomorrow, completed: false }] } });
+            const instance = wireDueDateNotifications(state);
+            const plan = async () => { instance.syncDueDateNotifications(); await waitForAsyncOperations(); };
+            try {
+                await plan();
+                if (ext.alarms.size !== 1) throw new Error('fixture: one alarm expected');
+                const on = state.customReminders;
+                state.customReminders = { dueDatesReminders: true, browserNotifications: false };
+                await plan();
+                if (ext.alarms.size !== 0) throw new Error('channel off: the alarm should be gone');
+                state.customReminders = on;
+                await plan();
+                if (ext.alarms.size !== 1) throw new Error('back on: the alarm should return');
+                state.data.routine.r1.tasks[0].completed = true;
+                await plan();
+                if (ext.alarms.size !== 0 || 'minicycleNotify:dueDate' in ext.store) throw new Error('a finished task must not keep its alarm');
+            } finally { instance.destroy(); ext.restore(); }
+        });
+
+        await test('extension: without the extension\'s notifications permission nothing is scheduled', async () => {
+            const ext = installFakeExtension({ granted: false });
+            const tomorrow = formatLocalDate(new Date(Date.now() + 86400000));
+            const instance = wireDueDateNotifications(stateWith({ r1: { id: 'r1', tasks: [{ id: 'a', text: 'T', dueDate: tomorrow, completed: false }] } }));
+            try {
+                instance.syncDueDateNotifications();
+                await waitForAsyncOperations();
+                if (ext.alarms.size !== 0 || instance._dueDateTimerId) throw new Error('nothing may be armed without the permission');
+            } finally { instance.destroy(); ext.restore(); }
         });
 
         // === OVERDUE WHILE THE APP SITS OPEN ===

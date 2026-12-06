@@ -10,9 +10,10 @@ import {
     setupTestEnvironment,
     createMockAppState,
     createMockNotification,
-    waitForAsyncOperations
+    waitForAsyncOperations,
+    installFakeExtension
 } from './testHelpers.js';
-import { LIMITS } from '../modules/core/constants.js';
+import { LIMITS, SYSTEM_NOTIFICATIONS } from '../modules/core/constants.js';
 
 // Module-level variable for dynamic import
 let MiniCycleReminders;
@@ -949,6 +950,245 @@ export async function runRemindersTests(resultsDiv, isPartOfSuite = false) {
                 if (await bridge.requestExtensionNotificationPermission() !== 'granted') throw new Error('granted when Chrome says yes');
                 if (await bridge.hasExtensionNotificationPermission() !== true) throw new Error('granted now');
             } finally { w.restore(); }
+        });
+
+        // === SCHEDULED WITH CHROME (CHROME EXTENSION) ===
+        resultsDiv.innerHTML += '<h4>🧩 Reminders scheduled with Chrome (extension, side panel closed)</h4>';
+
+        // The side panel's page (and its timers) is gone once the panel closes,
+        // so in the extension the upcoming moments are handed to Chrome:
+        // one alarm each, with what to say kept in chrome.storage.local, for
+        // the background worker to post. `npm run test:extension` drives real
+        // Chrome; these pin the page's half of that contract.
+        const REMINDER_KEY = 'minicycleNotify:reminder';
+        const DUE_KEY = 'minicycleNotify:dueDate';
+        const loadBridge = () => import(`../modules/platform/extensionBridge.js?v=${window.testCacheBuster || Date.now()}`);
+        const names = (ext) => Array.from(ext.alarms.keys()).sort();
+        // An alarm is named for its moment; the worker finds its words by it.
+        const reminderAlarm = (at) => `minicycle:reminder:${at}`;
+        const moments = (ext, prefix = 'minicycle:reminder:') => Array.from(ext.alarms.keys()).filter(n => n.startsWith(prefix)).map(n => Number(n.slice(prefix.length))).sort((a, b) => a - b);
+
+        await test('extensionBridge: off the extension nothing can be scheduled or cancelled', async () => {
+            const bridge = await loadBridge();
+            if (bridge.canScheduleExtensionNotifications() !== false) throw new Error('a web page cannot schedule with Chrome');
+            const kind = bridge.EXTENSION_NOTIFICATION_KINDS.REMINDER;
+            if (await bridge.scheduleExtensionNotifications({ kind, items: [{ at: Date.now() + 60000, title: 'a', body: 'b' }], maxCount: 5 }) !== false) throw new Error('schedule should answer false');
+            if (await bridge.cancelExtensionNotifications(kind) !== false) throw new Error('cancel should answer false');
+        });
+
+        await test('extensionBridge: one alarm per coming moment, earliest first, with the words stored for the worker', async () => {
+            const bridge = await loadBridge();
+            const ext = installFakeExtension();
+            try {
+                const now = Date.now();
+                const ok = await bridge.scheduleExtensionNotifications({
+                    kind: bridge.EXTENSION_NOTIFICATION_KINDS.REMINDER,
+                    items: [
+                        { at: now + 3 * 60000, title: 'third', body: 'c' },
+                        { at: now - 60000, title: 'already past', body: 'x' },
+                        { at: now + 60000, title: 'first', body: 'a' },
+                        { at: now + 2 * 60000, title: 'second', body: 'b' },
+                        { at: now + 4 * 60000, title: 'over the cap', body: 'd' }
+                    ],
+                    maxCount: 3,
+                    tag: 'tag-1'
+                });
+                if (ok !== true) throw new Error('schedule should answer true');
+                if (ext.alarms.size !== 3) throw new Error(`alarms: ${names(ext)}`);
+                const kept = ext.store[REMINDER_KEY];
+                if (!kept || kept.tag !== 'tag-1') throw new Error(`stored: ${JSON.stringify(kept)}`);
+                if (kept.items.map(i => i.title).join() !== 'first,second,third') throw new Error(`order/cap/past: ${JSON.stringify(kept.items)}`);
+                // The worker finds an alarm's words by the moment in its name.
+                kept.items.forEach((item) => {
+                    if (ext.alarms.get(reminderAlarm(item.at)) !== item.at) throw new Error(`no alarm named and timed for ${item.title}`);
+                });
+            } finally { ext.restore(); }
+        });
+
+        await test('extensionBridge: a new set replaces the old one, and the two kinds do not touch each other', async () => {
+            const bridge = await loadBridge();
+            const ext = installFakeExtension();
+            try {
+                const { REMINDER, DUE_DATE } = bridge.EXTENSION_NOTIFICATION_KINDS;
+                const at = (n) => Date.now() + n * 60000;
+                await bridge.scheduleExtensionNotifications({ kind: REMINDER, items: [1, 2, 3].map(n => ({ at: at(n), title: 'r', body: '' })), maxCount: 10 });
+                await bridge.scheduleExtensionNotifications({ kind: DUE_DATE, items: [{ at: at(9), title: 'd', body: '' }], maxCount: 10 });
+                await bridge.scheduleExtensionNotifications({ kind: REMINDER, items: [{ at: at(5), title: 'r2', body: '' }], maxCount: 10 });
+                if (moments(ext).length !== 1 || moments(ext, 'minicycle:dueDate:').length !== 1) throw new Error(`after replacing: ${names(ext)}`);
+                if (ext.store[REMINDER_KEY].items.length !== 1 || ext.store[REMINDER_KEY].items[0].title !== 'r2') throw new Error('the old reminder words should be gone');
+                if (await bridge.cancelExtensionNotifications(REMINDER) !== true) throw new Error('cancel should answer true');
+                if (moments(ext).length !== 0 || moments(ext, 'minicycle:dueDate:').length !== 1 || REMINDER_KEY in ext.store) throw new Error(`after cancel: ${names(ext)} / ${Object.keys(ext.store)}`);
+                if (!ext.store[DUE_KEY]) throw new Error('cancelling reminders must leave the due-date set alone');
+            } finally { ext.restore(); }
+        });
+
+        await test('extensionBridge: without the notifications permission nothing is scheduled, and an old set is dropped', async () => {
+            const bridge = await loadBridge();
+            const ext = installFakeExtension();
+            try {
+                const kind = bridge.EXTENSION_NOTIFICATION_KINDS.REMINDER;
+                const items = [{ at: Date.now() + 60000, title: 'r', body: '' }];
+                await bridge.scheduleExtensionNotifications({ kind, items, maxCount: 5 });
+                if (ext.alarms.size !== 1) throw new Error('fixture: one alarm expected');
+                ext.setGranted(false);   // the user took the permission back in Chrome
+                if (await bridge.scheduleExtensionNotifications({ kind, items, maxCount: 5 }) !== false) throw new Error('should answer false without the permission');
+                if (ext.alarms.size !== 0 || REMINDER_KEY in ext.store) throw new Error('an alarm with no permission behind it would wake the worker for nothing');
+            } finally { ext.restore(); }
+        });
+
+        await test('extensionBridge: a cancel made right after a schedule wins (changes run in turn)', async () => {
+            const bridge = await loadBridge();
+            const ext = installFakeExtension();
+            try {
+                const kind = bridge.EXTENSION_NOTIFICATION_KINDS.REMINDER;
+                const scheduling = bridge.scheduleExtensionNotifications({ kind, items: [{ at: Date.now() + 60000, title: 'r', body: '' }], maxCount: 5 });
+                const cancelling = bridge.cancelExtensionNotifications(kind);   // not awaited in between, as stopReminders() does
+                await Promise.all([scheduling, cancelling]);
+                if (ext.alarms.size !== 0 || REMINDER_KEY in ext.store) throw new Error(`left behind: ${names(ext)} / ${Object.keys(ext.store)}`);
+            } finally { ext.restore(); }
+        });
+
+        await test('REGRESSION: a re-plan at the moment a reminder comes due keeps that reminder for Chrome to post', async () => {
+            // The page's reminder timer and Chrome's alarm are set for the same
+            // moment, and the page re-plans the series when its timer fires.
+            // Replacing everything then wiped the words (and the alarm) for the
+            // reminder that was due right now, so the worker Chrome woke a few
+            // milliseconds later had nothing to post: with the side panel open,
+            // whether the reminder reached the system at all was a race.
+            const bridge = await loadBridge();
+            const ext = installFakeExtension();
+            try {
+                const kind = bridge.EXTENSION_NOTIFICATION_KINDS.REMINDER;
+                const dueAt = Date.now() + 40;
+                await bridge.scheduleExtensionNotifications({ kind, items: [{ at: dueAt, title: 'due now', body: '' }, { at: dueAt + 60000, title: 'old next', body: '' }], maxCount: 5 });
+                await waitForAsyncOperations(60);   // the moment arrives; the fake fires nothing, as if the worker were still waking
+                await bridge.scheduleExtensionNotifications({ kind, items: [{ at: dueAt + 120000, title: 'new next', body: '' }], maxCount: 5 });
+                const titles = ext.store[REMINDER_KEY].items.map(i => i.title).join();
+                if (titles !== 'due now,new next') throw new Error(`stored after the re-plan: ${titles}`);
+                if (moments(ext).join() !== [dueAt, dueAt + 120000].join()) throw new Error(`alarms after the re-plan: ${names(ext)}`);
+
+                // Chrome fires the alarm and removes it; the words stay while the worker reads them…
+                ext.alarms.delete(reminderAlarm(dueAt));
+                await bridge.scheduleExtensionNotifications({ kind, items: [{ at: dueAt + 120000, title: 'new next', body: '' }], maxCount: 5 });
+                if (!ext.store[REMINDER_KEY].items.some(i => i.title === 'due now')) throw new Error('the words must outlive the alarm for a moment');
+                // …and it is never scheduled again, which would post it twice.
+                if (ext.alarms.has(reminderAlarm(dueAt))) throw new Error('a due moment must not get a new alarm');
+
+                // Turning notifications off still clears everything, due or not.
+                await bridge.cancelExtensionNotifications(kind);
+                if (ext.alarms.size !== 0 || REMINDER_KEY in ext.store) throw new Error('cancel must leave nothing');
+            } finally { ext.restore(); }
+        });
+
+        await test('extensionBridge: two items at one moment become one alarm, and a bad moment is ignored', async () => {
+            const bridge = await loadBridge();
+            const ext = installFakeExtension();
+            try {
+                const at = Date.now() + 60000;
+                await bridge.scheduleExtensionNotifications({
+                    kind: bridge.EXTENSION_NOTIFICATION_KINDS.REMINDER,
+                    items: [{ at, title: 'one', body: '' }, { at, title: 'two', body: '' }, { at: NaN, title: 'no time', body: '' }, { title: 'missing', body: '' }],
+                    maxCount: 5
+                });
+                if (ext.alarms.size !== 1 || ext.store[REMINDER_KEY].items.length !== 1) throw new Error(`alarms: ${names(ext)}; stored: ${JSON.stringify(ext.store[REMINDER_KEY].items)}`);
+            } finally { ext.restore(); }
+        });
+
+        const extensionReminderState = (customReminders) => ({
+            customReminders: { enabled: true, browserNotifications: true, indefinite: true, frequencyValue: 30, frequencyUnit: 'minutes', ...customReminders },
+            appState: { activeRoutineId: 'c1' },
+            data: { routine: { c1: { tasks: [{ id: 't1', text: 'Water plants', remindersEnabled: true, completed: false }] } } }
+        });
+
+        await test('extension: the reminder series is handed to Chrome — every interval, up to the cap', async () => {
+            const ext = installFakeExtension();
+            try {
+                const next = Date.now() + 10 * 60000;
+                const { instance } = wireReminders({ state: extensionReminderState({ nextReminderTime: next }) });
+                await instance.syncNativeReminderSeries();
+                if (ext.alarms.size !== LIMITS.NATIVE_REMINDER_SCHEDULE_MAX) throw new Error(`${ext.alarms.size} alarms, expected ${LIMITS.NATIVE_REMINDER_SCHEDULE_MAX}`);
+                const when = moments(ext);
+                if (when[0] !== next) throw new Error('the first alarm should be the next reminder time');
+                if (when[1] - next !== 30 * 60000) throw new Error('alarms should be one interval apart');
+                const kept = ext.store[REMINDER_KEY];
+                if (kept.tag !== SYSTEM_NOTIFICATIONS.TAG_REMINDER) throw new Error(`tag: ${kept.tag}`);
+                if (!kept.items[0].title || !kept.items[0].body) throw new Error(`the worker needs words to post: ${JSON.stringify(kept.items[0])}`);
+            } finally { ext.restore(); }
+        });
+
+        await test('extension: a capped round schedules only the reminders still owed', async () => {
+            const ext = installFakeExtension();
+            try {
+                const { instance } = wireReminders({ state: extensionReminderState({ indefinite: false, repeatCount: 5, timesReminded: 3 }) });
+                await instance.syncNativeReminderSeries();
+                if (ext.alarms.size !== 2) throw new Error(`${ext.alarms.size} alarms, expected the 2 still owed`);
+            } finally { ext.restore(); }
+        });
+
+        await test('extension: turning reminders or system notifications off clears what Chrome holds', async () => {
+            const ext = installFakeExtension();
+            try {
+                for (const [why, off] of [['reminders off', { enabled: false }], ['system notifications off', { browserNotifications: false }]]) {
+                    const state = extensionReminderState({});
+                    const { instance } = wireReminders({ state });
+                    await instance.syncNativeReminderSeries();
+                    if (ext.alarms.size === 0) throw new Error(`${why}: fixture should have scheduled first`);
+                    Object.assign(state.customReminders, off);
+                    await instance.syncNativeReminderSeries();
+                    if (ext.alarms.size !== 0 || REMINDER_KEY in ext.store) throw new Error(`${why}: ${ext.alarms.size} alarm(s) left`);
+                }
+            } finally { ext.restore(); }
+        });
+
+        await test('extension: stopReminders() clears the series Chrome holds', async () => {
+            const ext = installFakeExtension();
+            try {
+                const { instance } = wireReminders({ state: extensionReminderState({}) });
+                await instance.syncNativeReminderSeries();
+                if (ext.alarms.size === 0) throw new Error('fixture should have scheduled first');
+                instance.stopReminders();
+                await waitForAsyncOperations();
+                if (ext.alarms.size !== 0) throw new Error(`${ext.alarms.size} alarm(s) survived stopReminders()`);
+            } finally { ext.restore(); }
+        });
+
+        await test('extension: a reminder that comes due is posted by Chrome\'s alarm only — the page does not post it again', async () => {
+            // On the web the page posts the system notification itself. In the
+            // extension the alarm for this same moment posts it, so a second
+            // one from the page would show every reminder twice while the side
+            // panel is open. Run the same send both ways to prove the check can
+            // see a post at all.
+            const posted = [];
+            const RealNotification = window.Notification;
+            window.Notification = class {
+                static get permission() { return 'granted'; }
+                constructor(title) { posted.push(title); }
+                close() {}
+            };
+            const container = navigator.serviceWorker;
+            if (container) container.getRegistration = async () => ({ showNotification: async (title) => { posted.push(title); } });
+            const send = async () => {
+                const { instance } = wireReminders({ state: extensionReminderState({ nextReminderTime: Date.now() - 1000 }) });
+                await instance.sendReminderNotificationIfNeeded();
+                await waitForAsyncOperations();
+                return instance;
+            };
+            let ext = null;
+            try {
+                (await send()).stopReminders();
+                if (posted.length !== 1) throw new Error(`control: on the web the page should post once, posted ${posted.length}`);
+                posted.length = 0;
+                ext = installFakeExtension();
+                const instance = await send();
+                if (posted.length !== 0) throw new Error(`the page posted ${posted.length} notification(s) in the extension`);
+                if (ext.alarms.size === 0) throw new Error('the next reminders should be scheduled with Chrome after a send');
+                instance.stopReminders();
+                await waitForAsyncOperations();
+            } finally {
+                if (ext) ext.restore();
+                if (container) delete container.getRegistration;
+                window.Notification = RealNotification;
+            }
         });
 
         // === PER-TASK REMINDER NOTIFICATION HONESTY ===

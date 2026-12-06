@@ -22,7 +22,14 @@ import { getLabel } from '../labels/labelResolver.js';
 import { isClickOnNotification, restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.js';
 import { isDesktopApp } from '../platform/desktopBridge.js';
 // Pure leaf module, like the two bridges around it.
-import { isExtensionApp, requestExtensionNotificationPermission } from '../platform/extensionBridge.js';
+import {
+    isExtensionApp,
+    requestExtensionNotificationPermission,
+    canScheduleExtensionNotifications,
+    scheduleExtensionNotifications,
+    cancelExtensionNotifications,
+    EXTENSION_NOTIFICATION_KINDS
+} from '../platform/extensionBridge.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
 import {
@@ -497,6 +504,8 @@ export class MiniCycleReminders {
         if (isNativeApp()) {
             cancelNativeReminderSeries(LIMITS.NATIVE_REMINDER_SCHEDULE_MAX);
         }
+        // The Chrome extension: the same for the alarms Chrome holds (no-op elsewhere).
+        cancelExtensionNotifications(EXTENSION_NOTIFICATION_KINDS.REMINDER);
 
     }
 
@@ -815,7 +824,9 @@ export class MiniCycleReminders {
             // (syncNativeReminderSeries) already has an occurrence at this exact
             // time, so an immediate send would double-notify on Android. The
             // series is re-anchored below via scheduleNextReminder().
-            if (!isNativeApp() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            // The Chrome extension likewise: its background worker posts this
+            // occurrence from the alarm Chrome holds, side panel open or not.
+            if (!isNativeApp() && !canScheduleExtensionNotifications() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
                 try {
                     // Try ServiceWorker notification first (more reliable, works when tab is in background)
                     const registration = await navigator.serviceWorker?.getRegistration();
@@ -914,6 +925,7 @@ export class MiniCycleReminders {
         // next call can never be cancelled by this one landing late.
         const clearNativeSeries = async () => {
             if (isNativeApp()) await cancelNativeReminderSeries(LIMITS.NATIVE_REMINDER_SCHEDULE_MAX);
+            await cancelExtensionNotifications(EXTENSION_NOTIFICATION_KINDS.REMINDER);
         };
 
         // State only
@@ -1031,13 +1043,17 @@ export class MiniCycleReminders {
      * series from current settings; stopReminders() clears it.
      */
     async syncNativeReminderSeries() {
-        if (!isNativeApp()) return;
+        // The Chrome extension schedules the same series with Chrome, whose
+        // background worker posts it while the side panel is closed.
+        const inExtension = canScheduleExtensionNotifications();
+        if (!isNativeApp() && !inExtension) return;
 
         const remindersSettings = this._state()?.customReminders || {};
 
         // Off, or system notifications not opted in — make sure nothing is pending.
         if (!remindersSettings.enabled || !remindersSettings.browserNotifications) {
-            await cancelNativeReminderSeries(LIMITS.NATIVE_REMINDER_SCHEDULE_MAX);
+            if (inExtension) await cancelExtensionNotifications(EXTENSION_NOTIFICATION_KINDS.REMINDER);
+            else await cancelNativeReminderSeries(LIMITS.NATIVE_REMINDER_SCHEDULE_MAX);
             return;
         }
 
@@ -1055,6 +1071,17 @@ export class MiniCycleReminders {
 
         // Content is static — future task state is unknowable at schedule time;
         // the series is re-anchored on every fire/change, so staleness is bounded.
+        if (inExtension) {
+            const title = getLabel('notify.reminderNotificationTitle');
+            const body = getLabel('notify.reminderBackgroundBody');
+            await scheduleExtensionNotifications({
+                kind: EXTENSION_NOTIFICATION_KINDS.REMINDER,
+                items: Array.from({ length: Math.min(count, LIMITS.NATIVE_REMINDER_SCHEDULE_MAX) }, (_, i) => ({ at: startAt + i * intervalMs, title, body })),
+                maxCount: LIMITS.NATIVE_REMINDER_SCHEDULE_MAX,
+                tag: SYSTEM_NOTIFICATIONS.TAG_REMINDER
+            });
+            return;
+        }
         await scheduleNativeReminderSeries({
             title: getLabel('notify.reminderNotificationTitle'),
             body: getLabel('notify.reminderBackgroundBody'),
@@ -1431,7 +1458,9 @@ export class MiniCycleReminders {
                     // Case 3: Permission already granted — skip confirmation, just enable
                     if (Notification.permission === 'granted') {
                         browserNotificationsCheckbox.checked = true;
-                        this.updateReminderSettings({ browserNotifications: true });
+                        // (the sync is the Chrome extension's: a no-op on the web)
+                        this.updateReminderSettings({ browserNotifications: true })
+                            .then(() => this.syncNativeReminderSeries());
                         this.deps.showNotification(getLabel('reminders.permissionGranted'), 'success', UI_TIMEOUTS.NOTIFICATION_MEDIUM);
                         return;
                     }
@@ -1467,7 +1496,10 @@ export class MiniCycleReminders {
                                         const test = new Notification(getLabel('reminders.testNotificationTitle'), { body: getLabel('reminders.permissionGranted'), silent: true });
                                         test.close();
                                         browserNotificationsCheckbox.checked = true;
-                                        this.updateReminderSettings({ browserNotifications: true });
+                                        // Then hand the upcoming reminders to Chrome (the
+                                        // extension only; a no-op on the web).
+                                        this.updateReminderSettings({ browserNotifications: true })
+                                            .then(() => this.syncNativeReminderSeries());
                                         this.deps.showNotification(getLabel('reminders.permissionGranted'), 'success', UI_TIMEOUTS.NOTIFICATION_MEDIUM);
                                     } catch (testErr) {
                                         console.warn('⚠️ Test notification failed:', testErr);
@@ -1564,7 +1596,9 @@ export class MiniCycleReminders {
             if (summary) summary.textContent = getLabel('reminders.webOnlySummary');
             const text = this.deps.getElementById(DOM_IDS.REMINDERS_WEB_NOTE_TEXT);
             if (text) text.textContent = getLabel('reminders.webOnlyNote');
-            webNote.hidden = isNativeApp();
+            // …nor does the note apply in the Chrome extension, whose background
+            // worker delivers them with the side panel closed.
+            webNote.hidden = isNativeApp() || canScheduleExtensionNotifications();
         }
         const bellNote = this.deps.getElementById(DOM_IDS.REMINDERS_BELL_NOTE);
         if (bellNote) bellNote.textContent = getLabel('reminders.bellNote');

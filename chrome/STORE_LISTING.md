@@ -111,6 +111,10 @@ upload is reviewed against it. Paste these; keep them in step with the manifest
 - **notifications** (optional) — Shows the reminders and due-date notices the
   user turns on in Settings → Reminders. Requested only when the user switches
   notifications on; never at install.
+- **alarms** — Wakes the extension at the time of a reminder or due-date notice
+  the user set, so it can be shown while the side panel is closed.
+- **storage** — Keeps the text of those upcoming notices on the user's device
+  so the extension can show them at the right time. Nothing is synced or sent.
 - **Host permission api.web3forms.com** — Sends the feedback form when the user
   submits it. Nothing else is sent anywhere.
 

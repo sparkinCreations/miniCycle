@@ -55,6 +55,19 @@ npm run test:sw         # online/offline/lying-network boot + precache drift gua
 npm run test:journey    # five real-app user journeys (port 8079)
 ```
 
+One more suite is **local only** (not in CI) and builds what it tests:
+
+```bash
+npm run test:extension  # the Chrome extension in real Chromium: permission switch, alarms, background delivery
+```
+
+It builds a throwaway copy of `chrome/full` (the tracked one and the release zip are not
+touched), loads it as an unpacked extension, and checks that nothing is asked or scheduled
+until notifications are turned on, that reminders and due dates become Chrome alarms, and
+that the background worker posts one with every miniCycle page closed. Automation cannot
+click Chrome's own permission dialog, so the granted half runs on a copy whose manifest
+lists `notifications` as required. Details: `chrome/BUILD_AND_DIFFERENCES.md` §5a.
+
 `test:journey` walks the paths a real user takes against the live app — the bug
 class that green module tests miss and only a device usually catches. Each journey
 runs in its own clean browser context and asserts on persisted state + live DOM:

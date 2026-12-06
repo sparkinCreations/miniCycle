@@ -517,3 +517,54 @@ export function restoreLocalStorage(saved) {
         localStorage.setItem(key, saved[key]);
     });
 }
+
+// =====================================================
+// CHROME EXTENSION SHELL
+// =====================================================
+
+/**
+ * Stand in for the Chrome extension shell: the parts of `chrome` that
+ * modules/platform/extensionBridge.js uses (runtime.id, permissions, alarms,
+ * storage.local). Real Chrome is driven by `npm run test:extension`; this is
+ * for the unit tests, which run on an ordinary page.
+ *
+ * @param {Object} [opts]
+ * @param {boolean} [opts.granted=true] - whether the extension holds "notifications"
+ * @returns {{alarms: Map<string, number>, store: Object, setGranted: function(boolean): void, restore: function(): void}}
+ *   alarms maps each alarm name to its moment (epoch ms); store is what
+ *   chrome.storage.local holds; restore() puts the page's own `chrome` back
+ */
+export function installFakeExtension({ granted = true } = {}) {
+    const alarms = new Map();
+    const store = {};
+    let holds = granted;
+    const had = Object.prototype.hasOwnProperty.call(globalThis, 'chrome');
+    const original = globalThis.chrome;
+    globalThis.chrome = {
+        runtime: { id: 'test-extension-id' },
+        permissions: {
+            contains: async () => holds,
+            request: async () => holds
+        },
+        alarms: {
+            create: async (name, info) => { alarms.set(name, info.when); },
+            getAll: async () => Array.from(alarms, ([name, scheduledTime]) => ({ name, scheduledTime })),
+            clear: async (name) => alarms.delete(name)
+        },
+        storage: {
+            local: {
+                set: async (items) => { Object.assign(store, JSON.parse(JSON.stringify(items))); },
+                get: async (key) => (Object.prototype.hasOwnProperty.call(store, key) ? { [key]: store[key] } : {}),
+                remove: async (key) => { delete store[key]; }
+            }
+        }
+    };
+    return {
+        alarms,
+        store,
+        setGranted: (value) => { holds = value === true; },
+        restore: () => {
+            if (had) globalThis.chrome = original; else delete globalThis.chrome;
+        }
+    };
+}

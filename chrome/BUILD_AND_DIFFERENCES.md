@@ -39,7 +39,7 @@ build is the set of mechanical transforms that bridge those two worlds:
 | **Boot-failure cache-clear failsafe** | Present (PWA self-heal) | **Dropped** | No SW cache to clear in an extension |
 | **Version-change `document.write` reload** | Present (PWA cache bust) | **Dropped** | No SW cache versioning |
 | **Service-worker registration** (~558 lines) | Present (`service-worker.js`) | **Dropped**; the feature-gate block before it is kept | Extensions don't use page SWs |
-| **`background.js`** | n/a | MV3 service worker that enables the side panel (`sidePanel.setPanelBehavior`) | Extension UX |
+| **`background.js`** | n/a | MV3 service worker that enables the side panel (`sidePanel.setPanelBehavior`) and posts scheduled notifications when their alarms fire | Extension UX; see §5a |
 | **Open mode** | Browser tab (served page) | **Side panel** (toolbar click) + in-app "Open in full tab" escape hatch | Mobile-first UI fits the panel; persists alongside the user's work; popups cap at 600px tall |
 | **Name** | "miniCycle" (PWA title) | "miniCycle: Routine Checklist Manager" (manifest name) | Keyword-rich Web Store listing |
 | **Lite fallback redirect** | 8-second fallback to `lite/miniCycle-lite.html` | **Neutralized** (no-op) | `lite/` isn't bundled; modern Chrome passes the feature gate |
@@ -55,7 +55,7 @@ build is the set of mechanical transforms that bridge those two worlds:
 | **Sample-routines listing** | `examples/sample-routines/manifest.json` | Renamed to `index.json` (fetch patched in the copied `routineManager.js`) | The Web Store rejects any package containing **more than one** `manifest.json` |
 | **Icons** | Favicon / PWA icons | Blue-background set from `chrome/full-icons/` | Distinct store/toolbar identity |
 | **External hosts** | `api.web3forms.com` (feedback) | Same — declared in `host_permissions` | Feedback form only |
-| **Permissions** | n/a (web) | `sidePanel` + `host_permissions` for web3forms (no `tabs`); `notifications` as an **optional** permission | See §5 launcher and §5a notifications |
+| **Permissions** | n/a (web) | `sidePanel`, `alarms`, `storage` + `host_permissions` for web3forms (no `tabs`); `notifications` as an **optional** permission | See §5 launcher and §5a notifications |
 | **Distribution** | Netlify deploy → minicycle.app | `chrome/full-<version>.zip` → Chrome Web Store, or load-unpacked | — |
 
 **Unchanged / shared verbatim:** `version.js`, `miniCycle-main.js`, the entire `modules/`
@@ -140,9 +140,9 @@ are never touched.
 The toolbar icon opens miniCycle in the browser **side panel**. The manifest declares the
 global panel (`side_panel.default_path: "index.html"`) and the background service worker calls
 `chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })` on install/update so the
-action click opens it (the setting persists, so that's all the background does). This needs the
-benign `sidePanel` permission — **no `storage` or `tabs`** (the previous full-tab launcher used
-`storage` to remember a tab id; that's gone).
+action click opens it (the setting persists). This needs the benign `sidePanel` permission and
+**no `tabs`**. The worker's other job is posting scheduled notifications (§5a), which is what
+`alarms` and `storage` are for; neither shows an install warning.
 
 **Why a side panel, not a tab/popup:** miniCycle's full UI is mobile-first, so it fits the
 panel's narrow width; the panel gives full browser height (a popup is capped at 600px) and
@@ -179,12 +179,64 @@ The one module that touches `chrome.permissions` is `web/modules/platform/extens
 place of the web request when `isExtensionApp()` is true. Do not move `notifications` into
 `permissions` to "simplify" this: see the first bullet.
 
+### Delivery while the side panel is closed (`alarms` + `storage`)
+
+The app's reminder and due-date timers live in the page, and the side panel's page is gone
+the moment the panel closes, which is most of the day. So in the extension the page does not
+post system notifications itself. It hands the coming moments to Chrome, the same way the
+phone apps hand them to the OS through `capacitorBridge.js`:
+
+| Piece | Where | What it does |
+|---|---|---|
+| `scheduleExtensionNotifications` / `cancelExtensionNotifications` | `extensionBridge.js` | Replace the coming moments of one *kind* (`reminder` or `dueDate`): one `chrome.alarms` alarm per moment and the words in `chrome.storage.local`. Cancel clears the kind entirely |
+| `syncNativeReminderSeries()` | `reminders.js` | Up to `LIMITS.NATIVE_REMINDER_SCHEDULE_MAX` reminders, one interval apart, re-anchored on every change and every fire |
+| `syncDueDateNotifications()` | `dueDates.js` | Up to `LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX` due-day moments, re-planned on every state change |
+| `chrome.alarms.onAlarm` | generated `background.js` | Wakes the worker, reads the words, checks the permission is still held, posts with `registration.showNotification` |
+
+The contract between the page and the worker is two names. Change them in both places
+(`extensionBridge.js` and the `background.js` template in `web/scripts/build-chrome-full.cjs`)
+or not at all:
+
+- alarm name `minicycle:<kind>:<moment>` (the moment in epoch ms; the worker finds the words by it)
+- storage key `minicycleNotify:<kind>` holding `{ tag, items: [{ at, title, body }] }`
+
+Things worth knowing before changing any of it:
+
+- **The page must not also post.** `canScheduleExtensionNotifications()` being true means the
+  alarm for that moment will post it, panel open or closed; a page post as well shows every
+  notice twice while the panel is open. Both callers are pinned by unit tests.
+- **A re-plan keeps a moment that has just come due.** The page's reminder timer and Chrome's
+  alarm are set for the same instant, and the page re-plans the series when its timer fires.
+  Replacing everything at that point wiped the words the worker was about to read, so with the
+  panel open the reminder reached the system only if the worker won the race (found Dec 2026,
+  before release). `justDue()` in the bridge keeps the words of a moment under a minute old,
+  or one whose alarm has not fired yet, and never gives a past moment a new alarm (it would
+  fire at once and post twice). Known gap: a computer that wakes from sleep more than a
+  minute after a reminder was due, with the panel open, can still lose that one system
+  notification; the app's own banner shows it and the next one is unaffected.
+- **Reminder text is the general line** ("You have unfinished tasks in your routine"), as on
+  the phones: the tasks left at a future moment are not knowable when it is scheduled. Due-date
+  notices do name their tasks, because those are known ahead.
+- **Chrome has to be running.** An alarm missed while Chrome was closed fires when it next
+  starts; the worker drops one that is more than 12 hours late rather than post stale news.
+- **Chrome can drop alarms** on a browser restart or an extension update, so the worker
+  re-creates them from the stored words on `onStartup` and `onInstalled`.
+- **No permission, no alarms.** Scheduling checks `chrome.permissions.contains` first and the
+  worker checks again before posting, so taking the permission back in Chrome stops delivery.
+- Clicking a notification focuses an open miniCycle page, or opens the app in a tab (a worker
+  cannot open the side panel without a user action on the toolbar button).
+
+`npm run test:extension` (local only) loads a throwaway build in real Chromium and checks the
+whole path, including a notification posted by the worker with every miniCycle page closed.
+It cannot click Chrome's own permission dialog, so the granted half runs on a copy whose
+manifest lists `notifications` as required. Try the real dialog by hand after touching §5a.
+
 ## 6. Output tree
 
 ```text
 chrome/full/
 ├── manifest.json        # MV3 manifest (version = APP_VERSION)
-├── background.js        # enables the side panel (sidePanel.setPanelBehavior)
+├── background.js        # enables the side panel; posts scheduled notifications (§5a)
 ├── index.html           # transformed miniCycle.html
 ├── ext-boot/NN.js       # externalized inline scripts (original order)
 ├── ext-boot/open-fulltab.js  # "Open in full tab" escape hatch (side panel → wide tab)

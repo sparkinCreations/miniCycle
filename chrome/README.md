@@ -34,7 +34,7 @@ MV3 extension pages forbid all inline `<script>` (`script-src 'self'`, no hashes
 - **Neutralizes** the lite-version fallback redirects (`lite/` isn't bundled; modern Chrome always passes the feature gate anyway).
 - **Bundles** the `legal/` pages (privacy/terms/security/accessibility/user-manual) into the extension and rewrites their back-links (`../miniCycle.html` → `../index.html`) so they open in-app instead of bouncing the user out to minicycle.app. Only `pages/` + `tests/` links (not bundled) are rewritten to absolute `https://minicycle.app/…` URLs.
 - **Copies** `version.js`, `miniCycle-main.js`, `modules/`, `styles/` verbatim, plus only the **referenced** assets (~0.4 MB of the 1.1 GB `web/assets/`).
-- **Generates** the MV3 `manifest.json` (side-panel config, `sidePanel` permission, name "miniCycle: Routine Checklist Manager") + `background.js` (enables the side panel) + `ext-boot/open-fulltab.js` (the escape hatch), and copies icons from `chrome/full-icons/` (the blue-background set).
+- **Generates** the MV3 `manifest.json` (side-panel config; `sidePanel`, `alarms` and `storage` permissions, `notifications` optional; name "miniCycle: Routine Checklist Manager") + `background.js` (enables the side panel and posts scheduled notifications) + `ext-boot/open-fulltab.js` (the escape hatch), and copies icons from `chrome/full-icons/` (the blue-background set).
 
 Only runtime external host is `api.web3forms.com` (feedback form) — covered by `host_permissions`. The default MV3 page CSP suffices otherwise.
 
