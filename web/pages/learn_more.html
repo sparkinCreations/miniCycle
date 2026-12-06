@@ -300,11 +300,12 @@
             line-height: 0;
         }
 
+        /* The video is the app's own viewport, edge to edge: nothing to crop. (The earlier
+           clip was an iPhone screen recording and hid its status bar and home area here.) */
         .phone-screen video {
             width: 100%;
+            height: auto;
             display: block;
-            margin-top: -52px;
-            margin-bottom: -80px;
         }
 
         .phone-home-bar {
@@ -823,8 +824,8 @@
                     <div class="phone-mockup">
                         <div class="phone-notch"></div>
                         <div class="phone-screen">
-                            <video autoplay loop muted playsinline aria-label="miniCycle auto-reset in action">
-                                <source src="../assets/images/Product/Screen_Recording_Auto_Reset_Focus_h264.mp4" type="video/mp4">
+                            <video autoplay loop muted playsinline width="780" height="1560" poster="../assets/images/Product/cycle-demo-focus-poster.jpg" aria-label="miniCycle in Focus View: eight tasks are checked off, the cycle completes, the tasks reset and the cycle count goes from 2 to 3">
+                                <source src="../assets/images/Product/cycle-demo-focus.mp4" type="video/mp4">
                             </video>
                         </div>
                         <div class="phone-home-bar"></div>
