@@ -17,6 +17,7 @@ import {
     MiniCycleDueDates,
     setDueDatesDependencies,
     computeDueDateNotificationSlots,
+    nextOverdueCheckMoment,
     sameOverdueStates
 } from '../modules/features/dueDates.js';
 
@@ -929,6 +930,110 @@ export async function runDueDatesTests(resultsDiv, isPartOfSuite = false) {
             instance.destroy();
             if (instance._dueDateTimerId) throw new Error('timer survived destroy');
             if (!unsubscribed) throw new Error('state subscription survived destroy');
+        });
+
+        // === OVERDUE WHILE THE APP SITS OPEN ===
+        resultsDiv.innerHTML += '<h4>⏱️ Overdue while the app sits open</h4>';
+
+        const MIDNIGHT = new Date(2026, 9, 14, 0, 0, 0).getTime();   // the one after NOW
+
+        await test('next look: just after the earliest due time still ahead in the active routine', () => {
+            const state = stateWith({
+                r1: { id: 'r1', tasks: [
+                    { id: 'a', text: 'Call', dueDate: '2026-10-13', dueTime: '15:00', completed: false },
+                    { id: 'b', text: 'Meds', dueDate: '2026-10-13', dueTime: '11:30', completed: false },
+                    { id: 'c', text: 'Gone', dueDate: '2026-10-13', dueTime: '07:00', completed: false },
+                    { id: 'd', text: 'Done', dueDate: '2026-10-13', dueTime: '09:00', completed: true }
+                ] },
+                r2: { id: 'r2', tasks: [{ id: 'e', text: 'Other routine', dueDate: '2026-10-13', dueTime: '08:30', completed: false }] }
+            });
+            const next = nextOverdueCheckMoment(state, NOW);
+            const want = new Date(2026, 9, 13, 11, 30, 0).getTime() + 1;
+            if (next !== want) throw new Error(`expected 11:30 and a millisecond, got ${next === null ? null : new Date(next).toString()}`);
+        });
+
+        await test('next look: local midnight when no due time is ahead (untimed tasks turn overdue, lines change wording)', () => {
+            const untimed = stateWith({ r1: { id: 'r1', tasks: [{ id: 'a', text: 'Rent', dueDate: '2026-10-13', completed: false }] } });
+            if (nextOverdueCheckMoment(untimed, NOW) !== MIDNIGHT) throw new Error('an untimed task due today is looked at again at midnight');
+            const pastOnly = stateWith({ r1: { id: 'r1', tasks: [{ id: 'a', text: 'Gone', dueDate: '2026-10-13', dueTime: '07:00', completed: false }] } });
+            if (nextOverdueCheckMoment(pastOnly, NOW) !== MIDNIGHT) throw new Error('a due time already past is not a moment to wait for');
+            const farTimed = stateWith({ r1: { id: 'r1', tasks: [{ id: 'a', text: 'Trip', dueDate: '2026-10-20', dueTime: '10:00', completed: false }] } });
+            if (nextOverdueCheckMoment(farTimed, NOW) !== MIDNIGHT) throw new Error('"in 7 days" becomes "in 6 days" at midnight, before the due time');
+        });
+
+        await test('next look: none when the active routine has no dated task', () => {
+            const state = stateWith({
+                r1: { id: 'r1', tasks: [{ id: 'a', text: 'Plain', dueDate: null, completed: false }, { id: 'b', text: 'Junk', dueDate: 'not-a-date', completed: false }] },
+                r2: { id: 'r2', tasks: [{ id: 'c', text: 'Elsewhere', dueDate: '2026-10-13', dueTime: '15:00', completed: false }] }
+            });
+            if (nextOverdueCheckMoment(state, NOW) !== null) throw new Error('only the routine on screen counts');
+            if (nextOverdueCheckMoment(null, NOW) !== null) throw new Error('no state, no moment');
+        });
+
+        await test('overdue timer: armed while a task has a due date, cleared when none does, gone after destroy', () => {
+            const state = stateWith({ r1: { id: 'r1', tasks: [{ id: 'a', text: 'T', dueDate: formatLocalDate(new Date()), completed: false }] } });
+            const instance = wireDueDateNotifications(state);
+            try {
+                instance._armOverdueTimer();
+                if (!instance._overdueTimerId) throw new Error('no timer armed for a task due today');
+                state.data.routine.r1.tasks[0].dueDate = null;
+                instance._armOverdueTimer();
+                if (instance._overdueTimerId) throw new Error('nothing dated: nothing to wait for');
+                state.data.routine.r1.tasks[0].dueDate = formatLocalDate(new Date());
+                instance._armOverdueTimer();
+            } finally { instance.destroy(); }
+            if (instance._overdueTimerId) throw new Error('timer survived destroy');
+        });
+
+        await test('overdue timer: when the due minute passes, the row turns overdue with nobody touching the app', async () => {
+            const now = new Date();
+            const dueTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            putTask({ id: 'timed', text: 'Take meds', completed: false, dueDate: localDay(0), dueTime });
+            const { row } = makeRow('timed', 'Take meds');
+            const notices = [];
+            const instance = new MiniCycleDueDates({
+                querySelectorAll: () => [row],
+                showNotification: (message) => notices.push(message),
+                AppState: createMockAppStateForDueDates()
+            });
+            // The due minute began a moment ago. Arm as if it were still 30 ms away.
+            const dueAt = getDueMoment({ dueDate: localDay(0), dueTime }).getTime();
+            const realNow = Date.now;
+            try {
+                Date.now = () => dueAt - 30;
+                instance._armOverdueTimer();
+            } finally { Date.now = realNow; }
+            try {
+                if (!instance._overdueTimerId) throw new Error('fixture: timer should be armed');
+                if (row.classList.contains('overdue-task')) throw new Error('fixture: not overdue before the timer fires');
+                await new Promise(resolve => setTimeout(resolve, 250));
+                if (!row.classList.contains('overdue-task')) throw new Error('the row should have turned overdue by itself');
+                if (!notices.some(m => /Take meds/.test(m))) throw new Error(`the overdue banner should name the task: ${JSON.stringify(notices)}`);
+                if (!instance._overdueTimerId) throw new Error('the next look (midnight) should be armed');
+            } finally { instance.destroy(); }
+        });
+
+        await test('overdue timer: coming back to the app looks again; destroy stops listening', async () => {
+            let checks = 0;
+            const added = [];
+            const state = stateWith({ r1: { id: 'r1', tasks: [] } });
+            const AppState = { isReady: () => true, get: () => state, update: async (fn) => fn(state), subscribe: () => {}, unsubscribe: () => true };
+            const instance = new MiniCycleDueDates({
+                AppState, showNotification: () => {},
+                safeAddEventListener: (el, type, handler) => { added.push(type); el.addEventListener(type, handler); }
+            });
+            instance.checkOverdueTasks = async () => { checks++; };
+            instance._watchForReturn();
+            instance._watchForReturn();
+            if (added.join() !== 'visibilitychange') throw new Error(`one listener expected, got ${added}`);
+            document.dispatchEvent(new Event('visibilitychange'));
+            await waitForAsyncOperations();
+            const seen = checks;
+            if (!document.hidden && seen !== 1) throw new Error(`a visible app should re-check once, got ${seen}`);
+            instance.destroy();
+            document.dispatchEvent(new Event('visibilitychange'));
+            await waitForAsyncOperations();
+            if (checks !== seen) throw new Error('still listening after destroy');
         });
 
         // === SUMMARY ===
