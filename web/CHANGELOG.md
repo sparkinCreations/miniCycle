@@ -1,3 +1,11 @@
+## [2.696] - 2026-12-06
+- Chrome extension: reminders and due-date notices arrive with the side panel closed
+- Chrome extension: turning on notifications asks for the extension's own permission
+- Stats: the heading reads on the panel on Forest, Mono and Berry
+- Personalization: readable text on every colour preset, in the app and its preview
+- Due dates: a task turns overdue while the app sits open
+
+
 ## [2.695] - 2026-12-06
 - test: count manifest after the gradient readable-text test
 - site(themes): the four theme pictures show the readable footers

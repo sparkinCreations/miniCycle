@@ -1323,6 +1323,15 @@ body.dark-mode .preferences-section-header.collapsible:hover {
 /* Preview label — transparent on the gradient, not overridden */
 body.dark-mode .preferences-preview-label.preferences-section-header.collapsible {
     background: transparent;
+    /* It sits on the page colour being previewed, not on the dark modal: the
+       dark-mode header gray read 1.5-2.3:1 on the light presets (Dec 2026). */
+    color: var(--preview-section-text, var(--dark-text-light));
+}
+
+/* The preview's Quick and Help chips with no panel text picked: dark mode's
+   own panel white is for the dark app, and the preview draws the light look. */
+body.dark-mode .preview-panel {
+    color: var(--preview-panel-text, var(--preview-section-text, var(--color-navy-deep)));
 }
 
 /* Expanded section content area */

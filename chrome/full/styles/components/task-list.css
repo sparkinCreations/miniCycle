@@ -252,7 +252,10 @@ body.all-tasks-complete .empty-state-hint-focus-visible {
     text-align: center;
     font-family: 'Inter', sans-serif;
     font-size: var(--font-size-xs);
-    color: var(--theme-text-secondary, var(--color-neutral-505050-a85));
+    /* Sits on the page itself, under the header buttons, so it takes their
+       ink: white on a dark page, else the footer's near-black navy. The old
+       85% gray measured 2.3:1 on the default blue and 1.1-1.7 on dark presets. */
+    color: var(--pref-chrome-ink, var(--theme-text-secondary, var(--color-navy-ink)));
     opacity: 0;
     visibility: hidden;
     transition: opacity var(--transition-fast) ease-out, visibility var(--transition-fast) ease-out;
@@ -1424,6 +1427,15 @@ body:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) .task.overdu
 body:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) .mini-cycle-title {
     background-color: var(--pref-title-bg, var(--task-list-title-bg));
     color: var(--pref-title-text, var(--task-list-title-text));
+}
+
+/* A dark title bar colour (Personalization; the Dark Ocean preset): the bar's
+   sheen is half white at its top, which drew a navy bar grey-blue and left
+   Dark Ocean's pale title at 1.5:1 outside Focus View until Dec 2026. The bar
+   drops the sheen and keeps the colour picked, as it does over a background
+   photo (background.css). body.title-bg-dark is set by preferencesManager. */
+body.title-bg-dark:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) .mini-cycle-title {
+    background-image: none;
 }
 
 /* Title bar - keep glassy background on mobile (same as desktop) */

@@ -429,7 +429,9 @@ body.dark-mode {
 .preferences-preview-label {
     font-size: var(--font-size-xs);
     font-weight: 600;
-    color: var(--modal-panel-text-effective);
+    /* --preview-section-text: white or near-black for the page colour this
+       heading sits on (preferencesManager.updatePreview). */
+    color: var(--preview-section-text, var(--modal-panel-text-effective));
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: var(--space-2);
@@ -440,6 +442,9 @@ body.dark-mode {
 .preferences-preview-label.preferences-section-header {
     cursor: default;
     pointer-events: none;
+    /* Here, with both classes: .preferences-section-header (below) sets its
+       own colour at the weight of .preferences-preview-label alone. */
+    color: var(--preview-section-text, var(--modal-text-effective));
 }
 
 .preferences-preview-label .preferences-section-toggle {
@@ -578,8 +583,18 @@ body.dark-mode {
     flex: 1;
 }
 
+/* The stats text sits on a CARD inside the stats panel (a white frost; a dark
+   one under light text: stats-panel.css), not on the panel itself, and the
+   preview draws that. The bare panel colour measured 3.3:1 under Mono's and
+   Forest's text where the real cards read 6:1. */
+.stats-text-light .preview-stats-panel {
+    --preview-stats-card: var(--color-black-a25);
+}
+
 .preview-stats-panel {
-    background: var(--preview-stats-bg, var(--overlay-white-medium));
+    background:
+        linear-gradient(var(--preview-stats-card, var(--color-white-a45)), var(--preview-stats-card, var(--color-white-a45))),
+        var(--preview-stats-bg, var(--overlay-white-medium));
     border-radius: var(--radius-6);
     padding: 6px var(--space-2);
     margin-top: var(--space-2);
@@ -1358,7 +1373,7 @@ body.dark-mode {
         display: inline;
         margin-left: auto;
         font-size: var(--font-size-xs);
-        color: var(--modal-panel-text-effective);
+        color: var(--preview-section-text, var(--modal-panel-text-effective));
         transition: transform var(--transition-normal) ease;
     }
 

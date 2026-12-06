@@ -46,7 +46,7 @@ export const QUICK_PRESET_DATA = Object.freeze({
             taskBg: '#ffffff',
             taskText: '#5c4033',
             titleBg: '#ffeaa7',
-            titleText: '#a85a32',
+            titleText: '#8f4521',            // 5.8:1 on the title bar (#a85a32 was 4.2)
             checkboxBg: '#e17055',
             checkboxIncompleteBg: '#e8d5c4',
             checkmark: '#ffffff',
@@ -57,7 +57,7 @@ export const QUICK_PRESET_DATA = Object.freeze({
             statsText: '#5c4033',
             statsProgress: '#e17055',
             statsDoughnut: '#fd79a8',
-            panelText: '#ffffff'
+            panelText: '#4f1717'             // deep maroon: 6:1 on the coral glass (white was 2.3)
         })
     }),
     cool: Object.freeze({
@@ -68,7 +68,7 @@ export const QUICK_PRESET_DATA = Object.freeze({
             taskBg: '#ffffff',
             taskText: '#2c3e50',
             titleBg: '#dfe6e9',
-            titleText: '#2980b9',
+            titleText: '#1b5a85',            // 5.8:1 on the title bar (#2980b9 was 3.4)
             checkboxBg: '#0984e3',
             checkboxIncompleteBg: '#b8d4e3',
             checkmark: '#ffffff',
@@ -158,7 +158,7 @@ export const QUICK_PRESET_DATA = Object.freeze({
             taskBg: '#fffff8',
             taskText: '#5c4a1f',
             titleBg: '#ffeeba',
-            titleText: '#8b6914',
+            titleText: '#735610',            // 5.9:1 on the title bar (#8b6914 was 4.4)
             checkboxBg: '#daa520',
             checkboxIncompleteBg: '#ead9a8',
             checkmark: '#ffffff',
@@ -195,9 +195,9 @@ export const QUICK_PRESET_DATA = Object.freeze({
         })
     }),
     berry: Object.freeze({
-        swatch: Object.freeze(['#7c3aed', '#faf5ff']),
+        swatch: Object.freeze(['#6927d3', '#faf5ff']),
         colors: Object.freeze({
-            appBg: '#7c3aed',
+            appBg: '#6927d3',                // a shade deeper: white panel text was 3.9-4.4:1 on #7c3aed's glass
             taskListBg: '#faf5ff',
             taskBg: '#ffffff',
             taskText: '#4c1d95',

@@ -35,6 +35,9 @@ import { parseDateAsLocal } from '../recurring/recurringDateUtils.js';
 import { getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
 // Pure leaf module (no app imports) — the same static import reminders.js uses.
 import { isNativeApp, scheduleNativeDueDateNotifications, cancelNativeDueDateNotifications } from '../platform/capacitorBridge.js';
+// The Chrome extension's twin of the three above: Chrome holds the moments and
+// the extension's background worker posts them while the side panel is closed.
+import { canScheduleExtensionNotifications, scheduleExtensionNotifications, cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../platform/extensionBridge.js';
 
 /** AppState subscription key for re-planning the due-day system notifications. */
 const DUE_DATE_NOTIFY_SUBSCRIBER = 'dueDates:systemNotifications';
@@ -73,6 +76,40 @@ export function computeDueDateNotificationSlots(state, now = Date.now(), hour = 
     return [...byMoment.entries()]
         .sort((a, b) => a[0] - b[0])
         .map(([at, slot]) => ({ at, tasks: slot.tasks, timed: slot.timed }));
+}
+
+/**
+ * The next moment the due-date lines of the ACTIVE routine need another look
+ * while the app sits open: a task with a due time turns overdue just after
+ * that minute, and at local midnight an untimed task turns overdue and every
+ * line's wording moves on ("Today" becomes "Yesterday"). Only the active
+ * routine's rows are on screen, so only its tasks count.
+ *
+ * Until Dec 2026 nothing looked at the clock between renders: a task due at
+ * 3:00 stayed "due" on an open app until something else redrew the list.
+ *
+ * @param {Object|null} state - Schema 2.6 state
+ * @param {number} [now=Date.now()] - epoch ms
+ * @returns {number|null} epoch ms, always after `now`; null when no task in
+ *   the active routine has a due date
+ */
+export function nextOverdueCheckMoment(state, now = Date.now()) {
+    const tasks = getRoutine(state, getActiveRoutineId(state))?.tasks || [];
+    let next = null;
+    let anyDated = false;
+    for (const task of tasks) {
+        if (!task?.dueDate || !parseDateAsLocal(task.dueDate)) continue;
+        anyDated = true;
+        if (task.completed || !normalizeDueTime(task.dueTime)) continue;
+        // isTaskOverdue asks for strictly past the due minute.
+        const at = getDueMoment(task).getTime() + 1;
+        if (at > now && (next === null || at < next)) next = at;
+    }
+    if (!anyDated) return null;
+    const midnight = new Date(now);
+    midnight.setHours(0, 0, 0, 0);
+    midnight.setDate(midnight.getDate() + 1);   // by date, so a DST day is not 24h off
+    return next === null ? midnight.getTime() : Math.min(next, midnight.getTime());
 }
 
 /**
@@ -192,6 +229,8 @@ export class MiniCycleDueDates {
             // posted at 9:00 or an hour later). Idempotent, and a no-op until
             // state is ready.
             this.syncDueDateNotifications();
+            this._armOverdueTimer();
+            this._watchForReturn();
 
             // ✅ Add hook to check overdue tasks after app is fully ready
             _deps.appInit?.addHook?.('afterApp', async () => {
@@ -207,6 +246,7 @@ export class MiniCycleDueDates {
                     await this.checkOverdueTasks();
                     this.remindOverdueTasks();
                     this.syncDueDateNotifications();
+                    this._armOverdueTimer();
                 }, 300);
             });
 
@@ -709,7 +749,10 @@ export class MiniCycleDueDates {
         if (!AppState?.subscribe || this._dueDateSubscribed) return;
         this._onStateForDueDateNotifications = () => {
             clearTimeout(this._dueDateSyncDebounce);
-            this._dueDateSyncDebounce = setTimeout(() => this.syncDueDateNotifications(), DEBOUNCE.DUE_DATE_NOTIFY_SYNC);
+            this._dueDateSyncDebounce = setTimeout(() => {
+                this.syncDueDateNotifications();
+                this._armOverdueTimer();
+            }, DEBOUNCE.DUE_DATE_NOTIFY_SYNC);
         };
         AppState.subscribe(DUE_DATE_NOTIFY_SUBSCRIBER, this._onStateForDueDateNotifications);
         this._dueDateSubscribed = true;
@@ -751,6 +794,7 @@ export class MiniCycleDueDates {
         const state = this._state();
         if (!state || !this._dueDateNotificationsOn(state)) {
             if (isNativeApp()) cancelNativeDueDateNotifications(LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX);
+            cancelExtensionNotifications(EXTENSION_NOTIFICATION_KINDS.DUE_DATE);   // no-op off the extension
             return;
         }
         const slots = computeDueDateNotificationSlots(state);
@@ -758,6 +802,17 @@ export class MiniCycleDueDates {
             scheduleNativeDueDateNotifications({
                 items: slots.slice(0, LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX).map(slot => ({ at: slot.at, ...this._dueDateSlotContent(slot) })),
                 maxCount: LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX
+            });
+            return;
+        }
+        // The Chrome extension: Chrome holds the moments and posts them itself,
+        // so no page timer here (it would post each one a second time).
+        if (canScheduleExtensionNotifications()) {
+            scheduleExtensionNotifications({
+                kind: EXTENSION_NOTIFICATION_KINDS.DUE_DATE,
+                items: slots.slice(0, LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX).map(slot => ({ at: slot.at, ...this._dueDateSlotContent(slot) })),
+                maxCount: LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX,
+                tag: SYSTEM_NOTIFICATIONS.TAG_DUE_DATE
             });
             return;
         }
@@ -795,6 +850,52 @@ export class MiniCycleDueDates {
         } catch (e) {
             console.warn('⚠️ Due-date system notification failed:', e);
         }
+    }
+
+    // ============================================
+    // OVERDUE WHILE THE APP SITS OPEN
+    // ============================================
+
+    /**
+     * Arm one timer for the next moment a row can turn overdue (or its line
+     * change wording) with nobody touching the app; when it fires, re-check
+     * the rows and arm the next. Idempotent: safe to call on every change.
+     * @returns {void}
+     */
+    _armOverdueTimer() {
+        clearTimeout(this._overdueTimerId);
+        this._overdueTimerId = null;
+        const at = nextOverdueCheckMoment(this._state());
+        if (at === null) return;
+        // Clamped like syncDueDateNotifications: a delay past 32 bits fires at once.
+        this._overdueTimerId = setTimeout(() => {
+            this._overdueTimerId = null;
+            if (Date.now() < at) {
+                this._armOverdueTimer();
+                return;
+            }
+            this._recheckOverdue();
+        }, Math.min(at - Date.now(), LIMITS.MAX_TIMEOUT_MS));
+    }
+
+    /** Look at the rows again now, then plan the next look. */
+    _recheckOverdue() {
+        return this.checkOverdueTasks()
+            .catch(error => console.warn('⚠️ Overdue re-check failed:', error))
+            .then(() => this._armOverdueTimer());
+    }
+
+    /**
+     * A sleeping laptop or a backgrounded phone holds timers back, so the
+     * moment can pass unseen: look again whenever the app comes back into view.
+     * @returns {void}
+     */
+    _watchForReturn() {
+        if (this._onVisibilityForOverdue) return;
+        this._onVisibilityForOverdue = () => {
+            if (!document.hidden) this._recheckOverdue();
+        };
+        this.deps.safeAddEventListener(document, 'visibilitychange', this._onVisibilityForOverdue);
     }
 
     remindOverdueTasks() {
@@ -906,6 +1007,12 @@ export class MiniCycleDueDates {
         clearTimeout(this._dueDateTimerId);
         clearTimeout(this._dueDateSyncDebounce);
         this._dueDateTimerId = null;
+        clearTimeout(this._overdueTimerId);
+        this._overdueTimerId = null;
+        if (this._onVisibilityForOverdue) {
+            document.removeEventListener('visibilitychange', this._onVisibilityForOverdue);
+            this._onVisibilityForOverdue = null;
+        }
         const AppState = typeof this.deps.AppState === 'function' ? this.deps.AppState() : this.deps.AppState;
         if (this._dueDateSubscribed && AppState?.unsubscribe) {
             AppState.unsubscribe(DUE_DATE_NOTIFY_SUBSCRIBER, this._onStateForDueDateNotifications);

@@ -516,13 +516,14 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    background: var(--pref-corner-glass, var(--overlay-white-light));
+    background: var(--pref-corner-glass, var(--pref-corner-auto-glass, var(--overlay-white-light)));
     box-shadow: var(--chrome-shadow);
     /* The soft white rim Focus View's round button and the glass Complete /
        Clear buttons wear (1px, 40%). */
     border: 1px solid var(--chrome-border-color);
-    /* --pref-corner-btn: Personalization → Buttons & Progress → Corner Button Color */
-    color: var(--pref-corner-btn, var(--color-navy));
+    /* --pref-corner-btn: Personalization → Buttons & Progress → Corner Button Color.
+       --pref-corner-auto-*: white on a dark frost where the page is dark (readableText.js). */
+    color: var(--pref-corner-btn, var(--pref-corner-auto-ink, var(--color-navy)));
     border-radius: 50%;
     width: 48px;
     height: 48px;
@@ -600,8 +601,8 @@
         font-weight: 600;
         line-height: 1.5;
         white-space: nowrap;
-        color: var(--pref-corner-btn, var(--color-navy));
-        background: var(--pref-corner-glass, var(--overlay-white-light));
+        color: var(--pref-corner-btn, var(--pref-corner-auto-ink, var(--color-navy)));
+        background: var(--pref-corner-glass, var(--pref-corner-auto-glass, var(--overlay-white-light)));
         /* The small radius: the pill is ~20px tall (see --chrome-blur-small). */
         -webkit-backdrop-filter: var(--chrome-blur-small);
         backdrop-filter: var(--chrome-blur-small);

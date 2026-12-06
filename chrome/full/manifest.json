@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "miniCycle: Routine Checklist Manager",
-  "version": "2.695",
-  "version_name": "Chrome Edition v2.695",
+  "version": "2.696",
+  "version_name": "Chrome Edition v2.696",
   "description": "Reusable checklists for routines that repeat. Build it once — it resets every time you finish. Private, offline, no account.",
   "author": "sparkinCreations",
   "homepage_url": "https://minicycleapp.com",
@@ -20,7 +20,12 @@
     "service_worker": "background.js"
   },
   "permissions": [
-    "sidePanel"
+    "sidePanel",
+    "alarms",
+    "storage"
+  ],
+  "optional_permissions": [
+    "notifications"
   ],
   "side_panel": {
     "default_path": "index.html"

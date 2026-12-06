@@ -373,7 +373,8 @@ body:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) .complete-al
    (body.solid-action-buttons).
    ============================================================================= */
 body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow) .complete-all-btn {
-    background: var(--glass-btn-bg);
+    /* --pref-action-glass: the lighter frost on a dark page colour (readableText.js) */
+    background: var(--pref-action-glass, var(--glass-btn-bg));
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
     border: 1px solid var(--glass-btn-rim);   /* Focus View's thin rim, a little brighter on this larger button */
@@ -438,20 +439,33 @@ html[data-vocab-theme] body:not(.solid-action-buttons):not(.high-contrast):not(.
     color: currentColor;
 }
 
-/* Personalization's live preview shows the same choice. */
-html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow):not(.dark-mode) .preview-complete-btn,
-html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow):not(.dark-mode) .preview-clear-btn {
-    background: var(--glass-btn-bg);
+/* Personalization's live preview shows the same choice. In dark mode too: the
+   preview draws the colours as they look with dark mode off, and until Dec
+   2026 its buttons alone switched to white words on the solid colour there
+   (1.5-2.5:1 on Warm, Cool, Golden Glow and Dark Ocean). */
+html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow) .preview-complete-btn,
+html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow) .preview-clear-btn {
+    background: var(--preview-action-glass, var(--glass-btn-bg));
     border: 1px solid var(--glass-btn-rim);
     color: var(--preview-action-text);
 }
 
-html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow):not(.dark-mode) .preview-complete-btn {
-    --preview-action-text: var(--preview-complete-text, var(--color-navy));
+html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow) .preview-complete-btn {
+    /* navy-deep, not the real button's navy: the preview sits on the darker
+       corner of the default gradient, where navy measured 4.4:1 at 9px. */
+    --preview-action-text: var(--preview-complete-text, var(--color-navy-deep));
 }
 
-html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow):not(.dark-mode) .preview-clear-btn {
+html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow) .preview-clear-btn {
     --preview-action-text: var(--preview-clear-text, var(--color-todo-btn));
+}
+
+/* Clear's default is the darkened blue the real button wears (--action-default
+   above). Until Dec 2026 the preview drew the plain blue: 1.4:1 on the glass. */
+@supports (color: color-mix(in srgb, red, blue)) {
+    html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast):not(.theme-dark-ocean):not(.theme-golden-glow) .preview-clear-btn {
+        --preview-action-text: var(--preview-clear-text, color-mix(in srgb, var(--color-todo-btn) 40%, var(--color-black)));
+    }
 }
 
 /* Complete All and Help Window Container */
