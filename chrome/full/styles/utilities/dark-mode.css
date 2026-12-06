@@ -1573,8 +1573,12 @@ body.dark-mode .footer-item {
     color: var(--overlay-white-strong);
 }
 
+/* The Feedback item is a <button> (it opens a dialog, not a page), and
+   footer.css colours `.footer-item button` itself, so it cannot inherit the
+   white above: until Dec 2026 it stayed light-mode navy here, 1.0-1.2:1. */
 body.dark-mode #copyright a,
-body.dark-mode .footer-item a {
+body.dark-mode .footer-item a,
+body.dark-mode .footer-item button {
     color: var(--overlay-white-strong);
 }
 

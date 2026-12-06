@@ -1,3 +1,10 @@
+## [2.694] - 2026-12-05
+- site(nav): the cross-page header link reads Learn More, not a second Features
+- site(nav): the home link to the other page says Features & FAQ; that page links to .mcyc Format; footers one size; the spec opens in a new tab
+- ci(deploy): check the live site after every deploy, and hourly
+- fix(sw): never cache a navigation the server answered with an error
+
+
 ## [2.693] - 2026-12-02
 - fix(layout): Clear Completed Tasks / Complete Cycle wrap in the desktop side column
 - fix(stats): Milestones follow the mode: To-Do counts cleared tasks, not cycles

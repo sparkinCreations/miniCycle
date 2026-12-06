@@ -920,6 +920,7 @@ export class StatsPanelManager {
             achievementsManager.updateBadges(globalCyclesCompleted, globalTasksCleared);
         }
         this._rewards?.updateThemeUnlockStatus(globalCyclesCompleted);
+        this._rewards?.updateBadgeLabels(isToDoMode);
 
         // Update feature buttons (History, Cleared Tasks, Achievements)
         this.updateFeatureButtons();

@@ -16,6 +16,24 @@ import { getLabel, getIcon } from '../labels/labelResolver.js';
 import { DOM_CLASSES, DOM_SELECTORS } from '../core/constants.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 
+/**
+ * The next vocabulary theme a To-Do user earns by CLEARING tasks: the first
+ * theme tier (MILESTONES.TIERS, rewardType 'vocab-theme') not unlocked yet
+ * whose cleared-task threshold is still ahead. Themes unlock on cycles OR
+ * cleared tasks (achievementsManager), but until Dec 2026 the Milestones tab
+ * only ever counted cycles, which To-Do mode never completes. Pure.
+ * @param {Array} tiers - MILESTONES.TIERS
+ * @param {string[]} unlockedIds - vocabThemeManager.getUnlockedThemeIds()
+ * @param {number} cleared - userProgress.totalTasksCompleted
+ * @returns {Object|null} the tier, or null when every theme tier is unlocked or passed
+ */
+export function nextThemeTierByCleared(tiers, unlockedIds, cleared) {
+    const unlocked = new Set(unlockedIds || []);
+    return (tiers || []).find(t =>
+        t.rewardType === 'vocab-theme' && !unlocked.has(t.reward) && cleared < t.tasks
+    ) || null;
+}
+
 export class StatsPanelRewards {
     constructor(manager) {
         this.m = manager;
@@ -53,6 +71,29 @@ export class StatsPanelRewards {
     }
 
     /**
+     * Name each milestone badge by the count that earns it in the current mode:
+     * "25 cycles milestone" in the cycle modes, "125 cleared tasks milestone" in
+     * To-Do (the same tier's cleared-task threshold). The key and count go on the
+     * badge's data attributes too, so themeManager's label sweep keeps them.
+     * @param {boolean} isToDoMode
+     * @returns {void}
+     */
+    updateBadgeLabels(isToDoMode) {
+        const tiers = this.m.MILESTONES?.TIERS;
+        if (!tiers) return;
+        const key = isToDoMode ? 'stats.milestoneBadgeAriaCleared' : 'stats.milestoneBadgeAria';
+        this.m.rawDeps.querySelectorAll(`${DOM_SELECTORS.BADGES_CONTAINER} ${DOM_SELECTORS.BADGE}`).forEach(badge => {
+            const tier = tiers.find(t => t.cycles === Number(badge.dataset.milestone));
+            if (!tier) return;
+            const count = String(isToDoMode ? tier.tasks : tier.cycles);
+            if (badge.dataset.labelAriaKey === key && badge.dataset.labelCount === count) return;
+            badge.dataset.labelAriaKey = key;
+            badge.dataset.labelCount = count;
+            badge.setAttribute('aria-label', getLabel(key, { vars: { count } }));
+        });
+    }
+
+    /**
      * Update theme unlock messages based on current mode
      * Shows cycle-based text in Cycle mode, task-based text in To-Do mode
      * @param {number} globalCyclesCompleted - Total cycles across all routines
@@ -75,10 +116,23 @@ export class StatsPanelRewards {
             isToDoMode = currentCycle?.deleteCheckedTasks || false;
         }
 
-        // Resolve vtm once — shared across all three message blocks
+        // Resolve vtm once — shared across all three message blocks.
+        // To-Do mode never completes a cycle, so there the next theme and the
+        // count still needed come from the cleared-task thresholds instead.
         const vtm = this.m.dependencies.vocabThemeManager;
-        const nextVocabTheme = vtm ? vtm.getNextLockedTheme(globalCyclesCompleted) : null;
+        const tiers = this.m.MILESTONES?.TIERS || null;
+        const byCleared = isToDoMode && !!vtm && !!tiers;
+        const clearedTier = byCleared
+            ? nextThemeTierByCleared(tiers, vtm.getUnlockedThemeIds(), totalTasksCleared)
+            : null;
+        let nextVocabTheme = null;
+        if (vtm) {
+            nextVocabTheme = byCleared
+                ? (clearedTier ? vtm.getThemeDefinition(clearedTier.reward) : null)
+                : vtm.getNextLockedTheme(globalCyclesCompleted);
+        }
         const allVocabUnlocked = vtm ? !nextVocabTheme : false;
+        const gameTier = tiers ? tiers.find(t => t.rewardType === 'game') : null;
 
         // All unlocked vocabulary theme rewards (excludes 'classic' — always available by default)
         // Updates immediately after checkThemeUnlocks() writes to state before updateStatsPanel() runs
@@ -111,10 +165,17 @@ export class StatsPanelRewards {
         if (goldenUnlockMessage) {
             if (vtm) {
                 if (nextVocabTheme) {
-                    const cyclesNeeded = Math.max(0, nextVocabTheme.unlockAt.cycles - globalCyclesCompleted);
                     const nextIcon = nextVocabTheme.icons?.badge ?? nextVocabTheme.icons?.celebrate ?? '';
-                    const cycleWord = getLabel('noun.cycle', { count: cyclesNeeded });
-                    const themeUnlockText = getLabel('unlock.nextThemeUnlock', { vars: { name: nextVocabTheme.name, count: cyclesNeeded, cycleWord } });
+                    let themeUnlockText;
+                    if (byCleared) {
+                        const tasksNeeded = Math.max(0, clearedTier.tasks - totalTasksCleared);
+                        const taskWord = getLabel('noun.task', { count: tasksNeeded });
+                        themeUnlockText = getLabel('unlock.nextThemeUnlockCleared', { vars: { name: nextVocabTheme.name, count: tasksNeeded, taskWord } });
+                    } else {
+                        const cyclesNeeded = Math.max(0, nextVocabTheme.unlockAt.cycles - globalCyclesCompleted);
+                        const cycleWord = getLabel('noun.cycle', { count: cyclesNeeded });
+                        themeUnlockText = getLabel('unlock.nextThemeUnlock', { vars: { name: nextVocabTheme.name, count: cyclesNeeded, cycleWord } });
+                    }
                     goldenUnlockMessage.textContent = nextIcon ? `${nextIcon} ${themeUnlockText}` : themeUnlockText;
                     goldenUnlockMessage.classList.remove(DOM_CLASSES.UNLOCKED_MESSAGE);
                     goldenUnlockMessage.classList.add(DOM_CLASSES.VISIBLE);
@@ -143,11 +204,11 @@ export class StatsPanelRewards {
                 gameUnlockMessage.classList.add(DOM_CLASSES.VISIBLE);
             } else {
                 if (isToDoMode) {
-                    const tasksNeeded = Math.max(0, 500 - totalTasksCleared);
+                    const tasksNeeded = Math.max(0, (gameTier?.tasks ?? 500) - totalTasksCleared);
                     const taskWord = getLabel('noun.task', { count: tasksNeeded });
                     gameUnlockMessage.textContent = `${getIcon('locked')} ${getLabel('unlock.game', { vars: { count: tasksNeeded, taskWord } })}`;
                 } else {
-                    const cyclesNeeded = Math.max(0, 100 - globalCyclesCompleted);
+                    const cyclesNeeded = Math.max(0, (gameTier?.cycles ?? 100) - globalCyclesCompleted);
                     const cycleWord = getLabel('noun.cycle', { count: cyclesNeeded });
                     gameUnlockMessage.textContent = `${getIcon('locked')} ${getLabel('unlock.gameCycles', { vars: { count: cyclesNeeded, cycleWord } })}`;
                 }

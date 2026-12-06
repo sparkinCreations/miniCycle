@@ -684,12 +684,18 @@ body.hide-help-window .help-window {
         margin-top: var(--space-3);
     }
 
+    /* Wraps: the column is narrower than "🧹 Clear Completed Tasks" from 1024px
+       to about 1280px. The drag-handle host rule (.tvl-handle-host,
+       task-view-layout.css) sets nowrap for a button sized to its text; this
+       one is sized to the column, and until Dec 2026 the label ran out of it. */
     body:not(.focus-mode):not(.auto-cycle-mode) #completeAll {
         box-sizing: border-box;
         width: 100%;
         margin-top: 0;
         padding-left: var(--space-3);
         padding-right: var(--space-3);
+        white-space: normal;
+        text-wrap: balance;
     }
 
     /* Status bubble turned off: the button alone, centred in the column. */
