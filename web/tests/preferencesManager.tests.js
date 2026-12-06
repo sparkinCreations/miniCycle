@@ -322,6 +322,28 @@ export async function runPreferencesManagerTests(resultsDiv) {
         if (el.style.cssText !== '') throw new Error('null should clear every var, left: ' + el.style.cssText);
     });
 
+    // Dec 2026: a vocab theme hands over a gradient string. It was read as "no
+    // colour", so every theme's footer kept dark navy on the dark end (1.6-2.1:1).
+    await test('readableText: a theme gradient picks the footer from its bottom end and the subtitle from its top', async () => {
+        const rt = await import(`../modules/utils/readableText.js?v=${cacheBuster}`);
+        const el = document.createElement('div');
+        const read = (name) => el.style.getPropertyValue(name);
+        // Habit Tracker: mid-tone amber on top, mahogany below.
+        if (rt.applyReadableTextColors(el, 'linear-gradient(160deg, #c87132 0%, #5c2800 100%)') !== true || read('--footer-text') !== '#ffffff') throw new Error('footer on the dark end should be white, got ' + read('--footer-text'));
+        if (read('--pref-subtitle-color') !== '' || read('--pref-subtitle-opacity') !== '1') throw new Error('subtitle on a mid-tone top stays dark, at full strength: ' + el.style.cssText);
+        // Study Planner: dark at both ends.
+        rt.applyReadableTextColors(el, 'linear-gradient(160deg, #3d35b5 0%, #0d3d4a 100%)');
+        if (read('--footer-text') !== '#ffffff' || read('--pref-subtitle-color') !== '#ffffff') throw new Error('dark at both ends should be white throughout: ' + el.style.cssText);
+        // The same gradient running upward puts the dark end under the header.
+        rt.applyReadableTextColors(el, 'linear-gradient(to top, #f4f4f4, #0a2540)');
+        if (read('--footer-text') !== '#111111' || read('--pref-subtitle-color') !== '#ffffff') throw new Error('"to top" should flip the ends: ' + el.style.cssText);
+        // A solid mid-tone keeps the softened subtitle where it still reads.
+        rt.applyReadableTextColors(el, '#8a8a8a');
+        if (read('--pref-subtitle-opacity') !== '') throw new Error('#8a8a8a reads at 0.8 and should keep it');
+        rt.applyReadableTextColors(el, null);
+        if (el.style.cssText !== '') throw new Error('null should clear every var, left: ' + el.style.cssText);
+    });
+
     // Nov 2026: a pale corner-button colour left a white icon on a pale circle.
     await test('a white Complete Cycle color stays white on the glass button', async () => {
         const rt = await import(`../modules/utils/readableText.js?v=${window.testCacheBuster || Date.now()}`);
