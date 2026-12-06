@@ -281,8 +281,30 @@ function mixRgb(a, b, t) {
 }
 
 /**
- * The pick, moved toward black or white only as far as it takes to clear 4.5:1
- * on `glass`. The usual darkened colour is kept wherever it already reads, so
+ * `rgb` moved toward black or white, in small steps, only as far as it takes
+ * to reach `target`:1 on `bgHex` (the better of the two directions at the first
+ * step where either gets there). Plain white or near-black when no step does.
+ * @param {number[]} rgb
+ * @param {string} bgHex
+ * @param {number} target
+ * @returns {string} hex
+ */
+function nudgedToRead(rgb, bgHex, target) {
+    const reads = (candidate) => contrastRatio(rgbToHex(candidate), bgHex) >= target;
+    for (let step = 1; step <= ACTION_TEXT_STEPS; step++) {
+        const keep = 1 - step / ACTION_TEXT_STEPS;
+        const passing = [mixRgb(rgb, BLACK_RGB, keep), mixRgb(rgb, WHITE_RGB, keep)].filter(reads);
+        if (passing.length) {
+            const hexes = passing.map(rgbToHex);
+            return hexes.sort((x, y) => contrastRatio(y, bgHex) - contrastRatio(x, bgHex))[0];
+        }
+    }
+    return contrastRatio(LIGHT_TEXT, bgHex) >= contrastRatio(DARK_TEXT, bgHex) ? LIGHT_TEXT : DARK_TEXT;
+}
+
+/**
+ * The pick, moved toward black or white only as far as it takes to read on
+ * `glass`. The usual darkened colour is kept wherever it already reads, so
  * a preset that was legible looks exactly as it did.
  * @param {number[]} pick
  * @param {number[]} glass - the button's frost composited over the page
@@ -290,20 +312,38 @@ function mixRgb(a, b, t) {
  */
 function readableOnGlass(pick, glass) {
     const glassHex = rgbToHex(glass);
-    const reads = (rgb) => contrastRatio(rgbToHex(rgb), glassHex) >= ACTION_TEXT_TARGET;
     const usual = relativeLuminance(rgbToHex(pick)) >= LIGHT_ACTION_TEXT
         ? pick
         : mixRgb(pick, BLACK_RGB, ACTION_TEXT_KEEP);
-    if (reads(usual)) return rgbToHex(usual);
-    for (let step = 1; step <= ACTION_TEXT_STEPS; step++) {
-        const keep = 1 - step / ACTION_TEXT_STEPS;
-        const passing = [mixRgb(pick, BLACK_RGB, keep), mixRgb(pick, WHITE_RGB, keep)].filter(reads);
-        if (passing.length) {
-            const hexes = passing.map(rgbToHex);
-            return hexes.sort((x, y) => contrastRatio(y, glassHex) - contrastRatio(x, glassHex))[0];
-        }
+    if (contrastRatio(rgbToHex(usual), glassHex) >= ACTION_TEXT_TARGET) return rgbToHex(usual);
+    return nudgedToRead(pick, glassHex, ACTION_TEXT_TARGET);
+}
+
+/** The "Stats" heading's colour, where the Stats text colour does not read on the panel itself. */
+export const STATS_HEADING_VAR = '--pref-stats-heading';
+
+/**
+ * Set or clear the "Stats" heading colour on `el`.
+ *
+ * Every other line of the stats panel sits on a card. The heading sits on the
+ * panel itself: the Stats background at `panelAlpha` over the page. Over a dark
+ * page that is a mid-tone, and the dark Stats text of Forest, Mono and Berry
+ * read 3.3-3.7:1 there until Dec 2026. The heading keeps the Stats text colour
+ * wherever that reads; otherwise it takes the nearest shade of it that does.
+ * @param {HTMLElement} el - <html>
+ * @param {{text?: (string|null), panel?: (string|null), page?: (string|null), panelAlpha?: number}} [colors]
+ *   hex colours; anything missing clears the var
+ */
+export function applyStatsHeadingColor(el, { text = null, panel = null, page = null, panelAlpha = 1 } = {}) {
+    if (!el?.style) return;
+    const known = [text, panel, page].every((hex) => relativeLuminance(hex) !== null);
+    if (!known) {
+        el.style.removeProperty(STATS_HEADING_VAR);
+        return;
     }
-    return contrastRatio(LIGHT_TEXT, glassHex) >= contrastRatio(DARK_TEXT, glassHex) ? LIGHT_TEXT : DARK_TEXT;
+    const behind = rgbToHex(mixRgb(hexToRgb(panel), hexToRgb(page), panelAlpha));
+    if (contrastRatio(text, behind) >= AA_NORMAL_TEXT) el.style.removeProperty(STATS_HEADING_VAR);
+    else el.style.setProperty(STATS_HEADING_VAR, nudgedToRead(hexToRgb(text), behind, ACTION_TEXT_TARGET));
 }
 
 /**

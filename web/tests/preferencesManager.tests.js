@@ -432,6 +432,45 @@ export async function runPreferencesManagerTests(resultsDiv) {
         if (rt.isDarkColor('#0d3156') !== true || rt.isDarkColor('#ffffff') !== false || rt.isDarkColor(null) !== false) throw new Error('isDarkColor');
     });
 
+    // Dec 2026: the "Stats" heading sits on the panel itself (the Stats
+    // background at 45% over the page), and over a dark page that is a mid-tone
+    // the dark Stats text of Forest, Mono and Berry read 3.3-3.7:1 on.
+    await test('readableText: the Stats heading takes a shade that reads on the panel, and keeps the Stats colour where that already does', async () => {
+        const rt = await import(`../modules/utils/readableText.js?v=${cacheBuster}`);
+        const { QUICK_PRESET_DATA } = await import(`../modules/ui/quickPresetData.js?v=${cacheBuster}`);
+        const el = document.createElement('div');
+        const read = () => el.style.getPropertyValue(rt.STATS_HEADING_VAR);
+        const behind = (panel, page, alpha) => '#' + [1, 3, 5]
+            .map(i => Math.round(parseInt(panel.slice(i, i + 2), 16) * alpha + parseInt(page.slice(i, i + 2), 16) * (1 - alpha)).toString(16).padStart(2, '0'))
+            .join('');
+        let nudged = 0;
+        for (const [key, preset] of Object.entries(QUICK_PRESET_DATA)) {
+            const c = preset.colors;
+            if (!c?.appBg) continue;
+            rt.applyStatsHeadingColor(el, { text: c.statsText, panel: c.statsBg, page: c.appBg, panelAlpha: 0.45 });
+            const bg = behind(c.statsBg, c.appBg, 0.45);
+            const ratio = rt.contrastRatio(read() || c.statsText, bg);
+            if (!(ratio >= 4.5)) throw new Error(`${key}: heading ${read() || c.statsText} on ${bg} is ${ratio?.toFixed(2)}:1`);
+            if (read()) nudged++;
+            else if (!(rt.contrastRatio(c.statsText, bg) >= 4.5)) throw new Error(`${key}: left alone at under 4.5:1`);
+        }
+        if (nudged < 3) throw new Error(`Forest, Mono and Berry should each get a shade, got ${nudged}`);
+        // Warm already read: it keeps its own colour exactly.
+        const warm = QUICK_PRESET_DATA.warm.colors;
+        rt.applyStatsHeadingColor(el, { text: warm.statsText, panel: warm.statsBg, page: warm.appBg, panelAlpha: 0.45 });
+        if (read() !== '') throw new Error('Warm should keep its Stats text colour, got ' + read());
+        // A solid Stats background is judged as itself, not through the page.
+        const forest = QUICK_PRESET_DATA.forest.colors;
+        rt.applyStatsHeadingColor(el, { text: forest.statsText, panel: forest.statsBg, page: forest.appBg, panelAlpha: 1 });
+        if (read() !== '') throw new Error('on a solid light panel the dark text reads as it is, got ' + read());
+        // No solid page colour (the default gradient, a theme): nothing is guessed.
+        rt.applyStatsHeadingColor(el, { text: forest.statsText, panel: forest.statsBg, page: forest.appBg, panelAlpha: 0.45 });
+        rt.applyStatsHeadingColor(el, { text: forest.statsText, panel: forest.statsBg, page: null, panelAlpha: 0.45 });
+        if (read() !== '') throw new Error('no page colour should clear the var');
+        rt.applyStatsHeadingColor(el);
+        if (el.style.cssText !== '') throw new Error('no colours should leave nothing: ' + el.style.cssText);
+    });
+
     // Dec 2026: preset colours are COPIED into settings when a preset is tapped,
     // so corrected preset data never reached someone already on Warm or Berry.
     await test('a saved quick preset is brought up to date; a hand-picked colour set is left alone', async () => {

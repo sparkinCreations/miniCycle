@@ -790,6 +790,14 @@ body:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) .history-btn
     color: var(--pref-stats-text, var(--theme-stats-text, var(--color-neutral-333333)));
 }
 
+/* The heading alone sits on the panel itself, not on a card: over a dark page
+   that is a mid-tone the Stats text colour may not read on (Forest, Mono and
+   Berry: 3.3-3.7:1 until Dec 2026). preferencesManager hands it the nearest
+   shade that does. Not under a theme: the var is Personalization's. */
+html:not([data-vocab-theme]) body:not(.dark-mode):not(.theme-dark-ocean):not(.theme-golden-glow) #stats-header {
+    color: var(--pref-stats-heading, var(--pref-stats-text, var(--theme-stats-text, var(--color-neutral-333333))));
+}
+
 /* The doughnut's figure is SVG text: it is painted by `fill`, so the `color`
    above never reached it and it kept the default dark gray whatever Stats
    text colour was picked (Dark Ocean: dark on dark, Dec 2026). */

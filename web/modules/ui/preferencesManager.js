@@ -23,7 +23,7 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { applyReadableTextColors, readableTextOn, isDarkColor, relativeLuminance, applyCornerButtonColors, applyActionTextColors } from '../utils/readableText.js';
+import { applyReadableTextColors, readableTextOn, isDarkColor, relativeLuminance, applyCornerButtonColors, applyActionTextColors, applyStatsHeadingColor } from '../utils/readableText.js';
 import { QUICK_PRESET_DATA } from './quickPresetData.js';
 import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, APP_VERSION, UI_TIMEOUTS, PREFERENCES } from '../core/constants.js';
 import { updateThemeColor } from '../features/themeManager.js';
@@ -1883,6 +1883,12 @@ export class PreferencesManager {
             complete: normalizeHex(customColors.completeBtn) || null,
             clear: normalizeHex(customColors.clearBtn) || null
         }, appBg);
+        applyStatsHeadingColor(root, {
+            text: normalizeHex(customColors.statsText) || DEFAULT_COLORS.statsText,
+            panel: normalizeHex(customColors.statsBg) || DEFAULT_COLORS.statsBg,
+            page: appBg,
+            panelAlpha: solidOverrides.statsBg ? 1 : TRANSLUCENT_BG_ALPHA.statsBg
+        });
         // A colour the user picked themselves (not a quick preset: handleColorChange
         // clears `preset`) gets the backing strip under the footer links, so any
         // colour works without the user having to think about it. A preset relies
@@ -1988,6 +1994,7 @@ export class PreferencesManager {
         applyReadableTextColors(root, null);
         applyCornerButtonColors(root, null);
         applyActionTextColors(root, '--pref', { complete: null, clear: null });
+        applyStatsHeadingColor(root);
         setBodyClass(DOM_CLASSES.CUSTOM_APP_BG, false);
 
         // Update status bar color back to default
