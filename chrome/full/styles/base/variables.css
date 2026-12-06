@@ -156,6 +156,10 @@
   --color-navy-deep: #1a2650;         /* side-panel text: the Recently Used panel's
                                          side of the gradient is darker, where
                                          --color-navy measured 4.3:1 (Nov 2026) */
+  --color-navy-ink: #080d1f;          /* the footer's small text on the default gradient:
+                                         the darkest navy that still reads as navy.
+                                         --color-navy-deep measured 5.4:1 at its weakest
+                                         pixel there; this clears 7:1 everywhere (Dec 2026) */
   /* Monospace / code viewer background */
   --color-code-bg: #282828;
   /* Charcoal surface for the name-entry prompt family and select-option hover.
@@ -172,17 +176,20 @@
      ═══════════════════════════════════════════════════════════════════════════ */
   --theme-bg-gradient: linear-gradient(135deg, #4c79ff, #74c0fc);
   /* Footer links: plain text over the page gradient, no strip, every width.
-     Deep navy since Nov 2026, measured 5.4-6.7:1 on the pixels behind them
-     (white was 2.1-2.5:1: the footer runs along the gradient's light end).
-     The contrast runner gates it. */
-  --footer-text: var(--color-navy-deep);
+     Navy ink since Dec 2026: 12px text, so it aims at WCAG's enhanced 7:1 and
+     not only the 4.5:1 minimum. Deep navy (Nov 2026) measured 5.4-6.7:1 on the
+     pixels behind the links; white before it 2.1-2.5:1 (the footer runs along
+     the gradient's light end). The contrast runner gates it. */
+  --footer-text: var(--color-navy-ink);
   /* Only when more contrast is asked for — the OS "Increase contrast" setting
      (prefers-contrast) or the app's own High Contrast mode — the links get
-     the navy glass strip on desktop (white at 4.6:1 over the gradient's light
-     end) and near-black text on phones; the dark themes set a light colour.
-     The strip carries its own text colour: a pair with --footer-strip-bg
-     (readableText.js sets both for a picked colour). */
-  --footer-strip-bg: rgba(10, 25, 60, 0.43);
+     the navy glass strip on desktop and near-black text on phones; the dark
+     themes set a light colour. The strip is 66% navy since Dec 2026: at 43%
+     white measured 4.96:1 over the gradient's light end, LESS than the plain
+     navy-ink links everyone else gets (7.2:1), in the one mode that exists to
+     raise contrast. The strip carries its own text colour: a pair with
+     --footer-strip-bg (readableText.js sets both for a picked colour). */
+  --footer-strip-bg: rgba(10, 25, 60, 0.66);
   --footer-strip-border: rgba(255, 255, 255, 0.35);
   --footer-strip-text: var(--color-white);
   --footer-text-contrast: #111111;

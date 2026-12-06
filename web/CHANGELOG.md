@@ -1,3 +1,19 @@
+## [2.695] - 2026-12-06
+- test: count manifest after the gradient readable-text test
+- site(themes): the four theme pictures show the readable footers
+- fix(themes): the footer and subtitle read on every vocabulary theme
+- fix(footer): the default footer reads at 7:1 or better, and High Contrast is no longer the weaker mode
+- site(demo): the logo flips and glows green on completion, as it does in the app
+- site(learn-more): the phone shows a new recording of the current app
+- site(hero): the phone picture is a 3D render of the current app on a desk
+- assets: full-size source of the updated desk photo, beside its web sizes
+- site(hero): the desk photo shows the current app
+- site(themes): the four theme pictures show the current app
+- site(demo): the animation shows the count falling and the cycle count going up
+- site(demo): the See It In Action animation runs on the current Focus View
+- site(hero): phone and monitor images show the current app
+
+
 ## [2.694] - 2026-12-05
 - site(nav): the cross-page header link reads Learn More, not a second Features
 - site(nav): the home link to the other page says Features & FAQ; that page links to .mcyc Format; footers one size; the spec opens in a new tab

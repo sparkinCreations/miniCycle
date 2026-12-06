@@ -10,7 +10,14 @@
  * 0.8 measured 1.3:1 on the Ocean preset (Oct 2026) — and the header's glass
  * buttons (the toolbar group and ☰), whose navy was near-unreadable on the
  * Dark Ocean and Forest presets until Nov 2026. The default blue gradient
- * is not a solid colour and keeps the stylesheets' fixed colours.
+ * keeps the stylesheets' fixed colours.
+ *
+ * A vocab theme paints a GRADIENT, not one colour ('linear-gradient(160deg,
+ * #c87132 0%, #5c2800 100%)'). Until Dec 2026 that string was treated as an
+ * unreadable colour, so every theme's footer kept the default dark navy on the
+ * gradient's dark end: 1.6-2.1:1 measured on all four. The footer sits at the
+ * bottom and the subtitle and header buttons at the top, so each is now chosen
+ * against its own end of the gradient.
  *
  * Pure: no DI, no state. preferencesManager sets these on <html> beside the
  * --pref-* vars; themeManager sets them on <body> for a vocab theme (body wins
@@ -67,22 +74,84 @@ export function contrastRatio(hexA, hexB) {
     return (hi + 0.05) / (lo + 0.05);
 }
 
+/** Where along a top-to-bottom gradient the footer sits (0 = top end, 1 = bottom end). */
+const FOOTER_SPAN = Object.freeze([0.6, 0.7, 0.8, 0.9, 1]);
+/** …and the header: subtitle, toolbar group and ☰. */
+const HEADER_SPAN = Object.freeze([0, 0.1, 0.2, 0.3, 0.35]);
+/** The dark subtitle's default opacity (header.css, critical.css). */
+const SUBTITLE_SOFT_OPACITY = 0.8;
+
+/**
+ * The colours a CSS background value names, top end first: one for a hex, the
+ * stops for a linear gradient (reversed when it runs upward). Evenly spaced
+ * stops are assumed, which is what every theme uses. `sideways` is true when
+ * the gradient runs left to right, where top and bottom see every stop.
+ * @param {string|null} bg
+ * @returns {{stops: string[], sideways: boolean}}
+ */
+export function backgroundStops(bg) {
+    const text = String(bg || '');
+    const stops = text.match(/#[0-9a-f]{6}(?![0-9a-f])/gi) || [];
+    if (stops.length < 2) return { stops, sideways: false };
+    // CSS angles: 0deg points up, 180deg down. No angle means "to bottom".
+    const angle = /linear-gradient\(\s*(-?[\d.]+)deg/i.exec(text);
+    const towardTop = /linear-gradient\(\s*to\s+top/i.test(text);
+    const down = angle ? -Math.cos(Number(angle[1]) * Math.PI / 180) : (towardTop ? -1 : 1);
+    return { stops: down < 0 ? stops.slice().reverse() : stops, sideways: Math.abs(down) < 0.2 };
+}
+
+/** The colour `t` of the way from the first stop to the last. */
+function colorAlong(stops, t) {
+    if (stops.length === 1) return stops[0];
+    const at = Math.min(Math.max(t, 0), 1) * (stops.length - 1);
+    const i = Math.min(Math.floor(at), stops.length - 2);
+    return rgbToHex(mixRgb(hexToRgb(stops[i + 1]), hexToRgb(stops[i]), at - i));
+}
+
+/**
+ * White or near-black for text over `colors`: white where it clears 4.5:1 on
+ * all of them, else the dark where that does, else whichever reads better at
+ * its worst. On one colour this is the rule it always was.
+ * @param {string[]} colors
+ * @returns {{white: boolean, clears: boolean}} clears = the choice reaches 4.5:1 everywhere
+ */
+function pickText(colors) {
+    const worst = (text) => Math.min(...colors.map((c) => contrastRatio(text, c)));
+    const white = worst(LIGHT_TEXT);
+    const dark = worst(DARK_TEXT);
+    if (white >= AA_NORMAL_TEXT) return { white: true, clears: true };
+    if (dark >= AA_NORMAL_TEXT) return { white: false, clears: true };
+    return { white: white >= dark, clears: false };
+}
+
 /**
  * Set the footer and subtitle colours for a solid app background on `el`'s
  * inline style, or clear them (null / unreadable colour) so the stylesheets'
  * defaults return.
  * @param {HTMLElement} el - <html> (preferences) or <body> (vocab theme)
- * @param {string|null} appBgHex
- * @returns {boolean} true when white is the readable choice (false when dark, or when cleared)
+ * @param {string|null} appBg - a hex colour, or a linear gradient of hex stops
+ * @returns {boolean} true when white is the footer's readable choice (false when dark, or when cleared)
  */
-export function applyReadableTextColors(el, appBgHex) {
+export function applyReadableTextColors(el, appBg) {
     if (!el?.style) return false;
-    const ratio = appBgHex ? contrastRatio(LIGHT_TEXT, appBgHex) : null;
-    if (ratio === null) {
+    const { stops, sideways } = backgroundStops(appBg);
+    if (!stops.length) {
         READABLE_TEXT_VARS.forEach((v) => el.style.removeProperty(v));
         return false;
     }
-    const whiteReads = ratio >= AA_NORMAL_TEXT;
+    const span = (ts) => (sideways ? stops : ts.map((t) => colorAlong(stops, t)));
+    const whiteReads = pickText(span(FOOTER_SPAN)).white;
+    // The header's own end of the gradient. White only where it clears 4.5:1
+    // there; otherwise the stylesheets' dark subtitle and navy buttons stay.
+    const headerColors = span(HEADER_SPAN);
+    const header = pickText(headerColors);
+    const headerWhite = header.white && header.clears;
+    // The stylesheets soften the dark subtitle to 0.8. On a mid-tone that
+    // drops it under 4.5:1 (3.8-4.6 on three vocab themes), so it goes solid.
+    const softReads = headerColors.every((c) => {
+        const soft = rgbToHex(mixRgb(BLACK_RGB, hexToRgb(c), SUBTITLE_SOFT_OPACITY));
+        return contrastRatio(soft, c) >= AA_NORMAL_TEXT;
+    });
     el.style.setProperty('--footer-text', whiteReads ? LIGHT_TEXT : DARK_TEXT);
     el.style.setProperty('--footer-text-contrast', whiteReads ? LIGHT_TEXT : DARK_TEXT);
     // The backing strip (prefers-contrast, High Contrast, a user-picked colour):
@@ -93,14 +162,15 @@ export function applyReadableTextColors(el, appBgHex) {
     el.style.setProperty('--footer-strip-text', whiteReads ? LIGHT_TEXT : DARK_TEXT);
     // The header's glass buttons keep their navy on a light frost unless the
     // background is dark enough for white; then white on a dark frost.
-    if (whiteReads) {
+    if (headerWhite) {
         el.style.setProperty('--pref-subtitle-color', LIGHT_TEXT);
         el.style.setProperty('--pref-subtitle-opacity', '1');
         el.style.setProperty('--pref-chrome-ink', LIGHT_TEXT);
         el.style.setProperty('--pref-chrome-glass', CHROME_DARK_GLASS);
     } else {
         el.style.removeProperty('--pref-subtitle-color');
-        el.style.removeProperty('--pref-subtitle-opacity');
+        if (softReads) el.style.removeProperty('--pref-subtitle-opacity');
+        else el.style.setProperty('--pref-subtitle-opacity', '1');
         el.style.removeProperty('--pref-chrome-ink');
         el.style.removeProperty('--pref-chrome-glass');
     }

@@ -11,7 +11,7 @@
     display: block;
     position: fixed;
     bottom: 18px;
-    color: var(--footer-text, var(--color-navy-deep));
+    color: var(--footer-text, var(--color-navy-ink));
     text-align: center;
     font-size: 12px;
     font-family: 'Poppins', 'Poppins Fallback', sans-serif;
@@ -24,9 +24,10 @@
    ============================================================================= */
 
 /* Plain links straight over the page gradient, no strip and no dimming, at
-   every width. Deep navy (--footer-text) since Nov 2026: the plain white they
-   were from Oct 2026 measured 2.1-2.5:1 along the gradient's light end. The
-   contrast runner gates them. */
+   every width. Navy ink (--footer-text) since Dec 2026, 7:1 or better on every
+   pixel behind them; deep navy before it measured 5.4:1 at its weakest, and the
+   plain white they were from Oct 2026 2.1-2.5:1 along the gradient's light end.
+   The contrast runner gates them. */
 .footer-links {
     list-style: none;
     margin: 0 auto;
@@ -73,11 +74,11 @@ body.custom-app-bg .footer-links {
     opacity: 1;
     transition: opacity var(--transition-normal) ease-in-out;
     align-items: center;
-    color: var(--footer-text, var(--color-navy-deep));
+    color: var(--footer-text, var(--color-navy-ink));
 }
 
 #copyright a {
-    color: var(--footer-text, var(--color-navy-deep));
+    color: var(--footer-text, var(--color-navy-ink));
     text-decoration: none;
 }
 
@@ -99,7 +100,7 @@ body.custom-app-bg .footer-links {
     opacity: 1;
     transition: opacity var(--transition-normal) ease-in-out;
     align-items: center;
-    color: var(--footer-text, var(--color-navy-deep));
+    color: var(--footer-text, var(--color-navy-ink));
     z-index: var(--z-content);
 }
 
@@ -109,7 +110,7 @@ body.custom-app-bg .footer-links {
 }
 
 .footer-item a {
-    color: var(--footer-text, var(--color-navy-deep));
+    color: var(--footer-text, var(--color-navy-ink));
     text-decoration: none;
 }
 
@@ -123,7 +124,7 @@ body.custom-app-bg .footer-links {
 .footer-item button {
     background: none;
     border: none;
-    color: var(--footer-text, var(--color-navy-deep));
+    color: var(--footer-text, var(--color-navy-ink));
     text-decoration: none;
     cursor: pointer;
     font: inherit;
