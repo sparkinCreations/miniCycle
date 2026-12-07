@@ -1,6 +1,6 @@
 # Plugin System & Task Timer Plan
 
-> **Status:** Proposed / future work — **not implemented**. Do not start until at least two miniCycle users have asked for timing (§1).
+> **Status:** In progress — started Dec 7 2026 on branch `plugin-task-timer` after the two-request gate (§1) was met (MJ, Dec 7 2026). Scope of the first push: Milestones A and B. Decisions taken so far are recorded in §11.
 
 **Last verified:** Nov 6 2026  
 **Priority:** One bounded feature initiative before focusing on Task Cycle; ship in independently testable stages  
@@ -170,6 +170,8 @@ No arbitrary JavaScript uploaded by users; no community marketplace, dynamic thi
 
 ### Design decision
 
+> **Superseded in part Dec 7 2026:** plugin data is stored as the optional `plugins` section of the 2.6 document (Milestone B note; SCHEMA_2_6.md → "Plugins"). Still true below: no per-install schema variants, no plugin fields on task objects, a per-plugin `dataVersion`, no version bump. The separate-store and IndexedDB paragraphs and the `pluginManifest` / `pluginData` envelope illustration describe the approach that was not taken.
+
 Keep the main miniCycle document under the existing `schemaVersion: "2.6"` contract unless a separately justified core migration is required. **Do not** invent per-install `2.6-task-timer` schema variants or add unvalidated fields to task objects that the `.mcyc` importer may drop.
 
 Use a **namespaced plugin data store**, preferably through a shared storage service backed by IndexedDB when suitable for growing session history. The storage service may serialize/backup plugin payloads separately from the core AppState. Avoid each plugin independently managing arbitrary `localStorage` keys.
@@ -284,23 +286,45 @@ Implement in this order to avoid a partial installation UI that promises backups
 
 ### Milestone A — Contracts and test scaffolding (no user-visible changes)
 
-- [ ] Reinspect relevant modules and lifecycle paths against the current branch.
-- [ ] Define plugin IDs, compatibility rules, enable/disable behavior, `dataVersion`, API boundaries, storage interface, and event payloads.
-- [ ] Document timer state machine and reset/undo/switch policies; decide open questions below.
-- [ ] Write failure-path tests for plugin manager event dispatch, registration idempotency, and unload cleanup.
-- [ ] Prove the core app behaves identically when no plugin is installed.
+- [x] Reinspect relevant modules and lifecycle paths against the current branch.
+- [x] Define enable/disable behavior, API boundaries and event payloads (below). Plugin ids, `dataVersion` and the storage interface are Milestone B.
+- [x] Reset/undo/switch policies decided (§11). The timer state machine itself is Milestone D.
+- [x] Failure-path tests for event dispatch, registration idempotency and unload cleanup (`tests/basicPluginSystem.tests.js`, 62 tests; two deliberate mutations turned three of them red).
+- [x] Core app unchanged with no plugin: `basicPluginSystem` stays deferred and is never fetched at boot; nothing subscribes to AppState until a plugin is enabled.
+
+**Gate — met Dec 7 2026** in the running app (dev server, browser pane): `ensureModuleLoaded('basicPluginSystem')` returned the shared manager; a probe plugin enabled → real checkbox click → Complete Cycle → Undo delivered `taskCompleted:user`, `taskUncompleted:reset`, `cycleCompleted:reset`, `taskCompleted:undo`, each once; disabling detached the host (0 AppState listeners); routine data unchanged.
+
+**What was built (Milestone A):**
+
+- **One event route — derived from state, not announced by core code.** `modules/other/pluginEvents.js` compares the state before and after each `AppState.update()` and returns `taskAdded`, `taskCompleted`, `taskUncompleted`, `taskRemoved` (`wasCompleted`), `cycleCompleted` (`cycleCount`), `routineRemoved`, `routineSwitched` (`fromRoutineId`, `toRoutineId`). Every event carries `routineId`, `occurredAt`, `eventId` and `source` (`user` / `reset` / `undo` / `external`, read from `AppGlobalState.isResetting` / `isPerformingUndoRedo` and AppState's `external` flag). Order within one update: task removed → completed/uncompleted → added → cycle completed → routine removed → routine switched. A new routine produces no task events. This covers every path that changes a routine without touching the completion → auto-reset seam (§2): no core module calls the plugin system.
+- **Host in `PluginManager`:** subscribes to AppState only while a plugin is enabled; derives events synchronously inside the update (while the state is exact) and delivers them in a microtask after it returns; isolates a throwing or rejecting plugin; drops a repeated `eventId`. Plugins override `onEvent(event)`.
+- **Cleanup contract:** `plugin.addDisposer(fn)`; the manager runs every disposer on disable (newest first), after a failed `onLoad`, and even when `onUnload` throws — the plugin always ends disabled.
+- **Loader:** `initBasicPluginSystem()` so `ensureModuleLoaded` wires deps (incl. `AppGlobalState`); `destroy()` detaches on boot retry.
+- **Removed:** the `pluginManager` dep in `taskCore` / `taskCycleReset` and its `triggerHook('cycleReset')` call. It could never fire — the dep is delivered as an accessor function, so `pluginManager?.triggerHook` was always undefined — and keeping it would have been a second route. The legacy `triggerHook` / `onTask*` methods remain on the manager for the old example plugin until Milestone D replaces it.
 
 **Gate:** Plugin subsystem can register a harmless test plugin on demand, disable it, and clean up all listeners without modifying routine data.
 
 ### Milestone B — Plugin-owned persistence + recoverable backups (before timer launch)
 
-- [ ] Add versioned namespaced plugin storage with a documented backup snapshot API.
-- [ ] Extend Settings backup creation and restore (`backupRestoreManager.js`).
-- [ ] Extend IndexedDB backups and portable export (`backupManager.js`).
-- [ ] Extend rescue-screen export/normalization (`orchestrator.js` / `backupRestoreManager.js`).
-- [ ] Preserve unknown namespaces, disabled-plugin data and orphaned data through restore-and-rebackup.
-- [ ] Stage writes with rollback/recovery strategy; test quota/partial failure; maintain old backup support.
-- [ ] Verify portable backups on web/PWA and native/mobile wrappers where applicable.
+> **Decided Dec 7 2026 (MJ): plugin data lives IN the 2.6 document**, as an optional top-level `plugins` section — not in a separate store. A first version used its own localStorage key with extra backup code; MJ pointed out the schema was built to take additions like this, and a check in the running app confirmed it (load, save, the restore validator, the sanitizer and the 2.5 → 2.6 migration all carry an unknown top-level section untouched). That version was replaced the same day. Reference: SCHEMA_2_6.md → "Plugins".
+
+- [x] Namespaced, versioned plugin data: `state.plugins[<id>] = { requestedEnabled, enabledRoutineIds, lastUsedPluginVersion, dataVersion, data }`, read/written only through `modules/utils/pluginData.js` inside `AppState.update()`; limits in `PLUGIN_STORAGE` (constants.js).
+- [x] Every backup path (Settings file, automatic / session / manual / safety records, export, backup folder, rescue screen) carries it with **no code of its own** — it is part of the document. Confirmed: a manual IndexedDB backup's `data.plugins` held the test namespace.
+- [x] Restore (`preparePluginsForRestore`, in `backupRestoreManager` before the write, and for the pre-migration copy): a backup without `plugins` keeps the device's section; one with it replaces the namespaces it carries and keeps device-only ones; unusable namespaces are dropped and reported (`notify.restorePluginDataSkipped`).
+- [x] Unknown namespaces, disabled-plugin data and data for missing routines are kept: nothing interprets `data`.
+- [x] Atomic with the routines: one document, one write — no partial plugin restore exists to recover from. Old backups restore as before.
+- [x] Pinned: `tests/pluginData.tests.js` (14) includes a "Carried by Core Paths" group, so an allowlist added to the validator, sanitizer or migration fails a test instead of silently deleting plugin data.
+- [ ] Verify portable backups on native/mobile wrappers — **not done** (web dev server only).
+
+**Gate — met Dec 7 2026 on the web dev server** (network not cut): a namespace for a plugin with no code (`fakeMissingPlugin`) → manual backup → namespace removed and routine renamed → restored through `restoreAutoBackup()` and the real dialog → routine back, plugin data identical. Then a backup taken *before* the namespace existed was restored → the device's plugin data was kept.
+
+**Trade-offs accepted with this choice:**
+
+- Every AppState save rewrites the document, plugin data included. Capped at `PLUGIN_STORAGE.MAX_BYTES` (1 MB); a timer segment is ~200 bytes. Milestone D must write a segment when it closes, never per tick; revisit if Milestone E shows saves slowing on the A509DL.
+- Plugin data is outside the undo signature on purpose (§4 "Task uncheck / undo").
+- Cross-tab sync comes from AppState's existing adoption of another tab's save.
+- Factory reset deletes it with the document; the explicit warning (§7) belongs with the plugin UI in Milestone C.
+- Not built yet: the preflight list of detected plugins (§7 step 3) needs the catalog from Milestone C.
 
 **Gate:** A backup containing fake missing-plugin data restores offline, retains all core routines, and exports a new backup with the fake plugin data unchanged.
 
@@ -436,6 +460,11 @@ If one of these is held back from v1, say so in this section and hide the plugin
 ## 11. Decisions still to confirm before coding
 
 These are **small product decisions**, not reasons to delay writing the tests or storage foundation:
+
+> **Decided Dec 7 2026 (MJ):**
+> - **#1 Routine switching — stop.** Switching routines closes the running task and routine segments with `routine_switched`. Accumulated time is kept; pressing Play on return continues from the total. Time spent in another routine never counts toward this one (the timer never ticks in the background in any design — elapsed time is always derived from stored timestamps — so the choice is only about what the away time belongs to).
+> - **#3 Interrupted sessions — ask to resume.** On the next open, show the unfinished session and let the user keep it running or close it at the last saved checkpoint (`interrupted`).
+> - #2, #4–#10: the recommended defaults below stand unless MJ says otherwise.
 
 1. **Routine switching:** Stop/pause active timers on switch (recommended v1) or allow timing to continue in background? Do not ship ambiguous behavior.
 2. **Routine Stop vs Reset:** Stop ends the active routine session without clearing historical time; Reset is a distinct checklist lifecycle event, not a history deletion command.
