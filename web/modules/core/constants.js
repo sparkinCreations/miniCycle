@@ -910,6 +910,18 @@ export const STORAGE_KEYS = Object.freeze({
 });
 
 /**
+ * Limits for plugin-owned data — the optional `plugins` section of the state
+ * document (utils/pluginData.js, SCHEMA_2_6.md "Plugins"). Checked when a
+ * plugin writes and when a backup's section is restored; never used to trim
+ * what a user already has.
+ */
+export const PLUGIN_STORAGE = Object.freeze({
+    MAX_NAMESPACES: 50,            // Plugin ids accepted in one document
+    MAX_DEPTH: 32,                 // Nesting depth allowed inside one plugin's data
+    MAX_BYTES: 1024 * 1024         // Serialized size of the whole section. Every AppState save rewrites the document, so this bounds what plugins add to each save; also keeps it well inside the ~5 MB localStorage quota
+});
+
+/**
  * Where AppState keeps the raw stored document, byte for byte, before migrating it
  * to a newer schema: `<DATA>_pre-migration_<timestamp>` (appState._migrateIfOlder),
  * beside the `<DATA>_corrupted_<ts>` copies dataRecovery keeps. Settings → Data

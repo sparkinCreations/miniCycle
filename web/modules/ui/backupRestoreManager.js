@@ -26,6 +26,9 @@ import { cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../p
 // appState's static import of it) — shared payload validation with the
 // testing modal's IndexedDB restore.
 import { validateStatePayloadString } from '../utils/dataRecovery.js';
+// The `plugins` section of the document: a restore keeps this device's plugin
+// data unless the backup carries its own (pure module, no DI).
+import { preparePluginsForRestore } from '../utils/pluginData.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -1023,6 +1026,24 @@ export function setupRestoreButton() {
 }
 
 /**
+ * The notice a restore ends with. It names what did not land rather than
+ * claiming a full restore: plugin data first (it can hold history the user
+ * cannot rebuild), then the display settings.
+ * @param {boolean} settingsOk - Lite snapshot and extra keys all written
+ * @param {string} pluginStatus - preparePluginsForRestore() status
+ * @returns {{message: string, type: string, duration: number}}
+ */
+function restoreNotice(settingsOk, pluginStatus) {
+    if (pluginStatus === 'partial') {
+        return { message: getLabel('notify.restorePluginDataSkipped'), type: 'warning', duration: UI_TIMEOUTS.NOTIFICATION_PERSISTENT };
+    }
+    if (!settingsOk) {
+        return { message: getLabel('notify.restorePartialSettings'), type: 'warning', duration: UI_TIMEOUTS.NOTIFICATION_PERSISTENT };
+    }
+    return { message: getLabel('notify.backupRestored'), type: 'success', duration: UI_TIMEOUTS.NOTIFICATION_EXTENDED };
+}
+
+/**
  * Process restore data from file
  * @param {string} fileContent - Raw file content
  * @returns {Promise<void>}
@@ -1162,6 +1183,18 @@ async function processRestoreData(fileContent, options = {}) {
                     console.warn('Could not clear undo history before the restore:', e);
                 }
 
+                // Plugin data (the document's `plugins` section): a backup
+                // made before a plugin existed must not wipe what this device
+                // has, and a backup's own section is checked before it lands.
+                // Read the device's state NOW — after the confirmation, before
+                // AppState is neutralised below.
+                const preparedPlugins = preparePluginsForRestore(
+                    backupData.miniCycleData,
+                    getAppStateInstance()?.get?.() ?? null
+                );
+                backupData.miniCycleData = preparedPlugins.payload;
+                const pluginStatus = preparedPlugins.status;
+
                 // Stop AppState from auto-saving
                 neutralizeAppState();
 
@@ -1190,11 +1223,7 @@ async function processRestoreData(fileContent, options = {}) {
                 // what landed instead of claiming a full restore.
                 const liteOk = restoreLiteStorageSnapshot(backupData.liteStorage);
                 const extrasOk = restoreExtraStorageKeys(backupData.extraStorageKeys);
-                const notice = (liteOk && extrasOk)
-                    ? { message: getLabel('notify.backupRestored'), type: 'success', duration: UI_TIMEOUTS.NOTIFICATION_EXTENDED }
-                    : { message: getLabel('notify.restorePartialSettings'), type: 'warning', duration: UI_TIMEOUTS.NOTIFICATION_PERSISTENT };
-
-                finishRestore('Restore', notice);
+                finishRestore('Restore', restoreNotice(liteOk && extrasOk, pluginStatus));
                 resolve();
             }
         });
@@ -1742,10 +1771,15 @@ export async function restorePreMigrationCopy() {
         console.warn('Could not clear undo history before the restore:', e);
     }
 
+    // The copy predates plugins: keep this device's `plugins` section rather
+    // than wiping it. Only that section changes; the rest stays the copy's
+    // bytes, and the 2.5 → 2.6 migration carries the section through.
+    const restoredRaw = preparePluginsForRestore(copy.raw, getAppStateInstance()?.get?.() ?? null).payload;
+
     // Stop the debounced save from writing the outgoing state over the copy.
     neutralizeAppState();
     try {
-        localStorage.setItem(STORAGE_KEYS.DATA, copy.raw);
+        localStorage.setItem(STORAGE_KEYS.DATA, restoredRaw);
         localStorage.removeItem(copy.key);
     } catch (e) {
         console.error('Could not write the pre-migration copy back:', e);

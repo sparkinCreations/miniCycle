@@ -187,6 +187,7 @@ var BOOT_CRITICAL = [
   './modules/utils/styleValidators.js',
   './modules/utils/readableText.js',
   './modules/utils/cycleMode.js',
+  './modules/utils/pluginData.js',
   './modules/utils/priorityLevel.js',
   './modules/utils/taskSort.js',
   './modules/utils/dueDateUtils.js',
