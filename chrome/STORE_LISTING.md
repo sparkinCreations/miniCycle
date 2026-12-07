@@ -19,15 +19,16 @@ Positioning mirrors `web/pages/product.html` (Oct 2026): reusable checklists for
 routines and repeatable procedures lead; "lightweight SOP" is a bridge one
 section down, never the identity. The body below is the dashboard's wording as
 synced from the live listing on 2026-10-28, plus the two FEATURES lines and the
-WHAT'S NEW block prepared for the 2.664 upload (2026-11-02). The Reminders line
-in FEATURES was reworded for the 2.700 upload: notices now arrive with the side
-panel closed.
+WHAT'S NEW block prepared for the 2.664 upload (2026-11-02).
 Published store builds so far: 2.602, then 2.647 (submitted 2026-10-28,
 confirmed live). 2.664 was submitted 2026-11-02 with a WHAT'S NEW covering
 2.648 - 2.664. The block below was written on 2026-12-07 for the 2.700 upload and
 covers 2.665 - 2.700, ASSUMING 2.664 is the last published build (not confirmed
 when it was written: if a later build went live, cut what that build's block
-already announced). Record each
+already announced). Its first bullet says notices "should" arrive with the side
+panel closed, and FEATURES does not claim it at all: MJ had not been able to
+confirm that by hand when the block was written. Firm both up once it is
+confirmed on a real install. Record each
 build here as it goes live — the block's boundary is the last PUBLISHED build, not
 the last release, and that is the one fact this file cannot derive on its own.
 
@@ -66,7 +67,7 @@ FEATURES
 • Multiple routines — create and switch between different checklists.
 • Browse Routines — open your routines one at a time, as cards or a grid, with search and sorting built in.
 • Recurring tasks — schedule tasks daily, weekly, monthly, or with a custom pattern.
-• Reminders and due dates — optional notifications that arrive even while the side panel is closed.
+• Reminders and due dates — optional nudges when you need them.
 • Priorities and customizable task controls.
 • Three modes — Auto Cycle, Manual Cycle, and To-Do Mode.
 • Focus View — a distraction-reduced workspace for running your routine.
@@ -94,7 +95,7 @@ Privacy focused so your information remains under your control.
 
 WHAT'S NEW (December 2026)
 
-• Reminders reach you with the side panel closed — reminders and due-date notices now arrive while miniCycle's panel is shut, and every reminder alerts, not only the first. Turn on Browser Notifications under Reminders in Settings and Chrome asks for its permission once.
+• Reminders with the side panel closed — reminders and due-date notices should now arrive while miniCycle's panel is shut, and every reminder alerts, not only the first. Turn on Browser Notifications under Reminders in Settings and Chrome asks for its permission once.
 • A more helpful help window — its messages take turns instead of replacing each other, the task count stays current while you work, and a tap on it brings the last message back. Now and then it shows a one-line tip about the app.
 • Browse Routines does more — create a new routine or delete one without leaving Browse, and the routine list has a New button.
 • Sound effects — a short sound when a cycle resets and when To-Do Mode clears its completed tasks. Switch them in Settings, under Behavior.
