@@ -405,11 +405,11 @@ export class RoutineManager {
     /**
      * Release temporary help-window content when the active routine changes.
      *
-     * showModeDescription() and showCustomizerTip() both hold
-     * isShowingModeDescription — for 30s and 10s respectively — and
-     * updateConstantMessage() early-returns for as long as it is set. Nothing
-     * released it on a routine change, so changing modes and then creating or
-     * switching a routine left the PREVIOUS routine's message on screen.
+     * showModeDescription() and showCustomizerTip() both put a temporary
+     * message in the help window for several seconds, and the status line is
+     * not redrawn while one shows. Nothing ended it on a routine change, so
+     * changing modes and then creating or switching a routine left the
+     * PREVIOUS routine's message on screen.
      *
      * Called from every refresh block in this file. Those blocks are hand-rolled
      * copies of routineLoader.updateDependentComponents() — only one of the three

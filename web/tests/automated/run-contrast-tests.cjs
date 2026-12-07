@@ -414,6 +414,23 @@ const GLASS_TARGETS = [
     { name: 'Focus View action caption', sel: '#focus-action-btn', pseudo: '::after', min: 4.5 },
     { name: 'routine title', sel: '#mini-cycle-title', min: 4.5 }
 ];
+// A mode's description, while the Help window shows it (see the pass in run()).
+const MODE_DESCRIPTION_TARGETS = [
+    { name: 'mode description title', sel: '#help-window .mode-help-content h4', min: 4.5 },
+    { name: 'mode description text', sel: '#help-window .mode-help-content p', min: 4.5 }
+];
+// Runs in the page. Picks `mode` in the real mode menu (null: only reports the
+// mode that is picked now). Returns the mode that was picked before.
+function switchMode(mode) {
+    const menu = document.getElementById('mode-selector');
+    if (!menu) return null;
+    const before = menu.value;
+    if (mode && mode !== before) {
+        menu.value = mode;
+        menu.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return before;
+}
 const BANNER_TARGETS = [
     { name: 'onboarding banner title', sel: '#first-run-welcome .first-run-welcome__title', min: 4.5 },
     { name: 'onboarding banner text', sel: '#first-run-welcome .first-run-welcome__message', min: 4.5 },
@@ -501,6 +518,44 @@ async function run() {
                     violations.slice(0, 8).forEach(v => console.log(`      ${colors.red}${v.impact}${colors.reset} ${v.target}${colors.gray} — ${v.summary.trim().slice(0, 140)}${colors.reset}`));
                     if (violations.length > 8) console.log(`      ${colors.gray}… ${violations.length - 8} more${colors.reset}`);
                     violations.forEach(v => { if (v.impact === 'serious' || v.impact === 'critical') serious.push(`${label.trim()}: ${v.target}`); });
+                }
+            }
+            // A mode's description in the Help window (Dec 2026). It is only on
+            // screen for ten seconds after a mode switch, so no pass above ever
+            // saw it: its title was the accent blue on the light glass, 1.8-2.4:1.
+            // Shown through the real mode menu, measured, and the mode put back.
+            // Gated in every theme; one that does not appear fails the gate.
+            {
+                await page.evaluate((viewOff) => document.body.classList.remove(...viewOff), allViewClasses);
+                await page.waitForTimeout(300);
+                const original = await page.evaluate(switchMode, null);
+                let shown = false;
+                if (original) {
+                    await page.evaluate(switchMode, original === 'manual-cycle' ? 'auto-cycle' : 'manual-cycle');
+                    shown = await page.waitForFunction(() => {
+                        const title = document.querySelector('#help-window .mode-help-content h4');
+                        return !!title && title.checkVisibility();
+                    }, null, { timeout: 5000 }).then(() => true, () => false);
+                }
+                const label = `${theme.name} / mode description`;
+                const measured = shown ? await page.evaluate(measureGlass, MODE_DESCRIPTION_TARGETS) : [];
+                if (measured.length !== MODE_DESCRIPTION_TARGETS.length) {
+                    console.log(`   ${colors.red}❌ ${label}: the description did not appear, so it was not measured${colors.reset}`);
+                    serious.push(`${label}: not shown`);
+                }
+                for (const m of measured) {
+                    const line = `${m.name}: ${m.ratio.toFixed(2)}:1 (min ${m.min}:1)`;
+                    if (m.ratio >= m.min) console.log(`   ${colors.green}✅${colors.reset} ${theme.name} ${colors.gray}${line}${colors.reset}`);
+                    else { console.log(`   ${colors.red}❌ ${theme.name} ${line}${colors.reset}`); serious.push(`${theme.name}: ${m.name} ${m.ratio.toFixed(2)}:1`); }
+                }
+                if (original) {
+                    await page.evaluate(switchMode, original);
+                    await page.waitForTimeout(200);
+                    // A tap on the Help window dismisses the message showing.
+                    await page.evaluate(() => {
+                        if (document.querySelector('#help-window .mode-help-content')) document.getElementById('help-window').click();
+                    });
+                    await page.waitForTimeout(200);
                 }
             }
         }

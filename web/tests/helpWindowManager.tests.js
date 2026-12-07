@@ -2,14 +2,19 @@
  * HelpWindowManager Tests
  * Tests for modules/ui/helpWindowManager.js
  *
- * Tests help window functionality:
- * - Module exports and DI
- * - HelpWindowManager class
- * - Show/hide functionality
- * - Status message generation
- * - Mode descriptions
- * - Cycle completion messages
- * - Event listeners
+ * The help window is a status line plus temporary messages that share one
+ * queue. These tests cover:
+ * - Module exports and construction
+ * - The status line: read from STATE, never from the page
+ * - Status rendering and escaping
+ * - The queue: who takes the window, who waits, who is dropped
+ * - The on-screen clock: a message's time starts when it can be seen
+ * - A task change ends a temporary message (the count is never stale)
+ * - Recall and dismiss (tap, and the button for keyboard / screen readers)
+ * - The customizer tip retiring after real use
+ * - First-use notices, and their notification when the window is off
+ * - Rotating tips, their limits, and the tips file they read
+ * - Announcements and teardown
  */
 
 import {
@@ -23,20 +28,34 @@ import {
     initHelpWindowManager,
     getHelpWindowManager
 } from '../modules/ui/helpWindowManager.js';
+import { UI_TIMEOUTS, LIMITS, DOM_CLASSES } from '../modules/core/constants.js';
+import { getLabel } from '../modules/labels/labelResolver.js';
+import { VALID_ACTION_IDS } from '../modules/ui/actionUsage.js';
 
 export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = false) {
     resultsDiv.innerHTML = '<h2>HelpWindowManager Tests</h2><h3>Setting up mocks...</h3>';
 
     const env = await setupTestEnvironment();
 
-    // Set up HelpWindowManager module dependencies
-    setHelpWindowManagerDependencies({
+    // The test page's help window is not laid out (display: none), so the real
+    // "can the user see it?" check would hold every message's clock forever.
+    // Every test runs with the window counted as on screen unless it says
+    // otherwise; the real check has its own tests further down.
+    const realIsOnScreen = HelpWindowManager.prototype._isOnScreen;
+    let onScreen = true;
+    HelpWindowManager.prototype._isOnScreen = () => onScreen;
+
+    const baseDeps = {
         safeAddEventListener: env.deps.safeAddEventListener,
         getModal: (name) => name === 'help' ? document.getElementById('help-window') : null
-    });
+    };
+    setHelpWindowManagerDependencies(baseDeps);
 
-    // Initialize HelpWindowManager to trigger dynamic imports (loads getObjectSizeBytes, formatBytes, etc.)
-    await initHelpWindowManager();
+    // Loads the storage helpers the status line needs. The singleton it makes
+    // is switched off again: only the managers each test builds may write to
+    // the shared element.
+    const singleton = await initHelpWindowManager();
+    singleton.destroy();
 
     resultsDiv.innerHTML = '<h2>HelpWindowManager Tests</h2><h3>Running tests...</h3>';
     let passed = { count: 0 }, total = { count: 0 };
@@ -62,91 +81,178 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         }
     }
 
-    // Create help window element for testing
     let helpWindowEl = null;
     let taskListEl = null;
+    let madeHelpWindow = false;
+    let madeTaskList = false;
 
     function setupTestDOM() {
-        // Create help window element
         helpWindowEl = document.getElementById('help-window');
         if (!helpWindowEl) {
             helpWindowEl = document.createElement('div');
             helpWindowEl.id = 'help-window';
             helpWindowEl.style.display = 'none';
             document.body.appendChild(helpWindowEl);
+            madeHelpWindow = true;
         }
 
-        // Create task list element
         taskListEl = document.getElementById('taskList');
         if (!taskListEl) {
             taskListEl = document.createElement('div');
             taskListEl.id = 'taskList';
             document.body.appendChild(taskListEl);
+            madeTaskList = true;
         }
 
-        // Clear contents
         helpWindowEl.innerHTML = '';
         helpWindowEl.className = '';
         taskListEl.innerHTML = '';
     }
 
     function cleanupTestDOM() {
-        if (helpWindowEl && helpWindowEl.parentNode) {
+        if (madeHelpWindow && helpWindowEl && helpWindowEl.parentNode) {
             helpWindowEl.parentNode.removeChild(helpWindowEl);
         }
-        if (taskListEl && taskListEl.parentNode) {
+        if (madeTaskList && taskListEl && taskListEl.parentNode) {
             taskListEl.parentNode.removeChild(taskListEl);
         }
     }
 
-    // Helper to create mock AppState
-    function createMockAppState(cycleCount = 0, activeRoutineId = 'cycle-main') {
-        return {
-            isReady: () => true,
-            get: () => ({
-                appState: { activeRoutineId },
-                data: { routine: {
-                        [activeRoutineId]: {
-                            id: activeRoutineId,
-                            name: 'Test Cycle',
-                            cycleCount: cycleCount,
-                            tasks: []
-                        }
-                    }
+    /** `count` tasks, the first `completed` of them done: what STATE holds. */
+    function makeTasks(count, completed = 0) {
+        const tasks = [];
+        for (let i = 0; i < count; i++) {
+            tasks.push({ id: `task-${i}`, text: `Task ${i}`, completed: i < completed });
+        }
+        return tasks;
+    }
+
+    /**
+     * A stand-in for AppState: one open routine, settings, working update()
+     * and subscribe(). Rotating tips are OFF unless a test turns them on, so
+     * the tip that follows the welcome line does not land in tests about
+     * something else.
+     */
+    function createMockAppState({ tasks = [], cycleCount = 0, settings = {}, routine = {}, ready = true } = {}) {
+        const state = {
+            appState: { activeRoutineId: 'routine-main' },
+            settings: Object.assign({ helpTipsEnabled: false }, settings),
+            data: {
+                routine: {
+                    'routine-main': Object.assign({
+                        id: 'routine-main',
+                        title: 'Test Routine',
+                        cycleCount,
+                        tasks
+                    }, routine)
                 }
-            })
+            }
+        };
+        const subscribers = [];
+        return {
+            state,
+            subscribers,
+            isReady: () => ready,
+            get: () => (ready ? state : null),
+            update: (producer) => { producer(state); },
+            subscribe: (name, fn) => { subscribers.push({ name, fn }); },
+            unsubscribe: (name, fn) => {
+                const at = subscribers.findIndex((entry) => entry.name === name && entry.fn === fn);
+                if (at !== -1) subscribers.splice(at, 1);
+            }
         };
     }
 
-    // Helper to add mock tasks to DOM
-    function addMockTasks(count, completedCount = 0) {
-        taskListEl.innerHTML = '';
-        for (let i = 0; i < count; i++) {
-            const task = document.createElement('div');
-            task.className = 'task';
-            const checkbox = document.createElement('input');
-            checkbox.type = 'checkbox';
-            checkbox.checked = i < completedCount;
-            task.appendChild(checkbox);
-            taskListEl.appendChild(task);
+    // Every manager a test builds is torn down when the test ends: each one
+    // holds document listeners and an interval.
+    let built = [];
+    let notifications = [];
+
+    /**
+     * Build a manager on a fresh mock state.
+     * @param {Object} [opts] - createMockAppState options, plus:
+     *   settle (default true): end the welcome line so the status line shows;
+     *   appState: use this mock instead of building one.
+     */
+    function makeManager(opts = {}) {
+        const appState = opts.appState || createMockAppState(opts);
+        notifications = [];
+        setHelpWindowManagerDependencies(Object.assign({}, baseDeps, {
+            AppState: appState,
+            showNotification: (message, type, duration) => { notifications.push({ message, type, duration }); }
+        }));
+        const manager = new HelpWindowManager();
+        built.push(manager);
+        if (opts.settle !== false) manager.dismissMessage();
+        return { manager, appState, state: appState.state };
+    }
+
+    /**
+     * Run `fn` with timers captured instead of scheduled, so a message's real
+     * end-of-time callback can be fired without waiting it out.
+     * clock.fire(ms) runs every pending timer set for exactly `ms`.
+     */
+    async function withFakeTimers(fn) {
+        const real = {
+            setTimeout: window.setTimeout,
+            clearTimeout: window.clearTimeout,
+            setInterval: window.setInterval
+        };
+        const timers = [];
+        let nextId = 5000000;
+        window.setTimeout = (cb, ms) => {
+            const timer = { id: ++nextId, cb, ms: ms || 0, done: false };
+            timers.push(timer);
+            return timer.id;
+        };
+        window.clearTimeout = (id) => {
+            const timer = timers.find((entry) => entry.id === id);
+            if (timer) timer.done = true;
+            else real.clearTimeout.call(window, id);
+        };
+        window.setInterval = () => ++nextId;
+        const clock = {
+            pending: (ms) => timers.filter((timer) => !timer.done && (ms === undefined || timer.ms === ms)),
+            fire: (ms) => {
+                const due = clock.pending(ms);
+                if (due.length === 0) throw new Error(`no ${ms}ms timer is pending`);
+                due.forEach((timer) => { timer.done = true; timer.cb(); });
+            }
+        };
+        try {
+            return await fn(clock);
+        } finally {
+            window.setTimeout = real.setTimeout;
+            window.clearTimeout = real.clearTimeout;
+            window.setInterval = real.setInterval;
         }
     }
+
+    const shownText = () => (helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_CONTENT}`)?.textContent || '')
+        .replace(/\s+/g, ' ').trim();
+    const assert = (condition, message) => { if (!condition) throw new Error(message); };
 
     async function test(name, testFn) {
         total.count++;
         try {
             localStorage.clear();
             setupTestDOM();
+            onScreen = true;
 
             const mockSchemaData = createMockData();
             localStorage.setItem('miniCycleData', JSON.stringify(mockSchemaData));
 
-            await testFn();
+            const result = testFn();
+            if (result instanceof Promise) await result;
             resultsDiv.innerHTML += `<div class="result pass">✅ ${name}</div>`;
             passed.count++;
         } catch (error) {
             resultsDiv.innerHTML += `<div class="result fail">❌ ${name}: ${error.message}</div>`;
             console.error(`Test failed: ${name}`, error);
+        } finally {
+            built.forEach((manager) => manager.destroy());
+            built = [];
+            document.body.classList.remove(DOM_CLASSES.FOCUS_MODE);
         }
     }
 
@@ -160,7 +266,8 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
     });
 
     await test('HelpWindowManager constructs an instance', () => {
-        if (!(new HelpWindowManager() instanceof HelpWindowManager)) {
+        const { manager } = makeManager();
+        if (!(manager instanceof HelpWindowManager)) {
             throw new Error('HelpWindowManager should construct an instance');
         }
     });
@@ -179,82 +286,37 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         }
     });
 
-    // === CLASS INSTANTIATION ===
-    resultsDiv.innerHTML += '<h4 class="test-section">🏗️ Class Instantiation</h4>';
+    // === CONSTRUCTION ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🏗️ Construction</h4>';
 
-    // NOTE: because the harness wires getModal('help') → the #help-window element,
-    // the constructor's init() actually RUNS. So a freshly-constructed manager already
-    // holds concrete state (initialized=true, isVisible=true, a rendered welcome message).
-    // These tests assert those concrete values instead of mere property presence.
-
-    await test('constructing a HelpWindowManager runs init() and marks it initialized', () => {
-        const manager = new HelpWindowManager();
-        if (!(manager instanceof HelpWindowManager)) throw new Error('should be a HelpWindowManager');
-        if (manager.initialized !== true) throw new Error('constructor init() should set initialized=true');
+    await test('constructing a manager runs init(): initialized, bound to #help-window, show class on', () => {
+        const { manager } = makeManager({ settle: false });
+        assert(manager.initialized === true, 'constructor init() should set initialized=true');
+        assert(manager.helpWindow === document.getElementById('help-window'), 'helpWindow should be the #help-window element');
+        assert(helpWindowEl.classList.contains(DOM_CLASSES.SHOW), 'init() should add the show class');
     });
 
-    await test('helpWindow references the #help-window element', () => {
-        const manager = new HelpWindowManager();
-        if (manager.helpWindow !== document.getElementById('help-window')) {
-            throw new Error('helpWindow should reference the resolved #help-window element');
-        }
+    await test('the window opens on the welcome line', () => {
+        const { manager } = makeManager({ settle: false });
+        assert(manager.activeMessageKind === 'welcome', `expected the welcome line, got ${manager.activeMessageKind}`);
+        assert(shownText() === getLabel('help.welcome'), `window shows "${shownText()}"`);
     });
-
-    await test('isVisible is true right after init() renders the welcome message', () => {
-        const manager = new HelpWindowManager();
-        if (manager.isVisible !== true) throw new Error('init() should leave the window visible');
-        if (!helpWindowEl.classList.contains('show')) throw new Error('init() should add the show class');
-    });
-
-    await test('currentMessage holds the rendered welcome text', () => {
-        const manager = new HelpWindowManager();
-        if (typeof manager.currentMessage !== 'string' || manager.currentMessage.trim() === '') {
-            throw new Error('init() should populate currentMessage with a non-empty welcome string');
-        }
-        // The welcome text is actually rendered into the help window.
-        if (!helpWindowEl.textContent.includes(manager.currentMessage)) {
-            throw new Error('the rendered help window should contain currentMessage');
-        }
-    });
-
-    await test('isShowingCycleComplete starts false', () => {
-        if (new HelpWindowManager().isShowingCycleComplete !== false) {
-            throw new Error('isShowingCycleComplete should initialize to false');
-        }
-    });
-
-    await test('isShowingModeDescription starts false', () => {
-        if (new HelpWindowManager().isShowingModeDescription !== false) {
-            throw new Error('isShowingModeDescription should initialize to false');
-        }
-    });
-
-    await test('initialized is true after construction', () => {
-        if (new HelpWindowManager().initialized !== true) {
-            throw new Error('a constructed manager should report initialized=true');
-        }
-    });
-
-    // === METHODS EXIST ===
-    resultsDiv.innerHTML += '<h4 class="test-section">🔧 Methods</h4>';
 
     await test('init is idempotent (guard prevents a second run)', () => {
-        const manager = new HelpWindowManager();   // init() already ran
-        manager.currentMessage = '__SENTINEL__';
-        manager.init();                            // guard at source:138 should return early
-        if (manager.currentMessage !== '__SENTINEL__') {
-            throw new Error('a second init() should no-op, not overwrite currentMessage with the welcome text');
-        }
+        const { manager } = makeManager();
+        const before = helpWindowEl.innerHTML;
+        manager.init();
+        assert(manager.activeMessageKind === null, 'a second init() must not queue another welcome line');
+        assert(helpWindowEl.innerHTML === before, 'a second init() must not redraw the window');
     });
 
     await test('setupEventListeners wires task handlers + a MutationObserver (once)', () => {
-        const manager = new HelpWindowManager();   // init() already called setupEventListeners()
+        const { manager } = makeManager();
         if (manager._eventListenersInitialized !== true) throw new Error('should flag listeners initialized');
         if (typeof manager._changeHandler !== 'function') throw new Error('_changeHandler should be wired');
         if (typeof manager._clickHandler !== 'function') throw new Error('_clickHandler should be wired');
         if (!(manager._taskListObserver instanceof MutationObserver)) throw new Error('_taskListObserver should be a MutationObserver');
 
-        // Idempotency: a repeat call must not replace the existing handlers (source:162 guard).
         const prevChange = manager._changeHandler;
         const prevObserver = manager._taskListObserver;
         manager.setupEventListeners();
@@ -262,311 +324,177 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         if (manager._taskListObserver !== prevObserver) throw new Error('repeat setup must not re-create the observer');
     });
 
-    await test('show method exists', () => {
-        const manager = new HelpWindowManager();
-        if (typeof manager.show !== 'function') {
-            throw new Error('show should be a function');
-        }
+    await test('the window keeps a message area and a recall button; a message rewrites only the area', () => {
+        const { manager } = makeManager();
+        const content = helpWindowEl.querySelector(`:scope > .${DOM_CLASSES.HELP_WINDOW_CONTENT}`);
+        const recall = helpWindowEl.querySelector(`:scope > .${DOM_CLASSES.HELP_WINDOW_RECALL}`);
+        assert(content && recall, 'the message area and the recall button should be direct children');
+        assert(recall.tagName === 'BUTTON' && recall.type === 'button', 'the recall control should be a real button');
+
+        // taskViewLayoutManager keeps its drag handle in here too.
+        const handle = document.createElement('button');
+        handle.className = DOM_CLASSES.TVL_HANDLE;
+        helpWindowEl.appendChild(handle);
+
+        manager.showModeDescription('todo-mode');
+        manager.dismissMessage();
+        manager.updateContent('plain line');
+
+        assert(handle.parentElement === helpWindowEl, 'a message threw the drag handle out of the window');
+        assert(helpWindowEl.querySelector(`:scope > .${DOM_CLASSES.HELP_WINDOW_RECALL}`) === recall, 'the recall button was replaced');
+        assert(helpWindowEl.querySelectorAll(`.${DOM_CLASSES.HELP_WINDOW_CONTENT}`).length === 1, 'there should be one message area');
     });
 
-    await test('hide method exists', () => {
-        const manager = new HelpWindowManager();
-        if (typeof manager.hide !== 'function') {
-            throw new Error('hide should be a function');
-        }
+    await test('markup written over the window is repaired without losing the drag handle', () => {
+        const { manager } = makeManager();
+        helpWindowEl.innerHTML = '<p>something else wrote here</p>';
+        const handle = document.createElement('button');
+        handle.className = DOM_CLASSES.TVL_HANDLE;
+        helpWindowEl.appendChild(handle);
+
+        manager.updateContent('back again');
+
+        assert(shownText() === 'back again', `window shows "${shownText()}"`);
+        assert(!helpWindowEl.textContent.includes('something else'), 'the stray markup is still there');
+        assert(handle.parentElement === helpWindowEl, 'the repair dropped the drag handle');
     });
 
-    await test('showConstantMessage renders status and makes the window visible', () => {
-        const manager = new HelpWindowManager();
-        // Put it in a hidden state so show() actually does something (source:651 early-returns if visible).
-        manager.hide();
-        manager.isVisible = false;
-        helpWindowEl.classList.remove('show', 'hide');
-
-        manager.showConstantMessage();
-
-        if (manager.isVisible !== true) throw new Error('showConstantMessage should show the window');
-        if (!helpWindowEl.classList.contains('show')) throw new Error('showConstantMessage should add the show class');
-        if (helpWindowEl.textContent.trim() === '') throw new Error('showConstantMessage should render status content');
-    });
-
-    await test('updateConstantMessage no-ops while a cycle-complete message is showing', () => {
-        const manager = new HelpWindowManager();
-        // Guard at source:259 — must not overwrite the cycle-complete message.
-        manager.isShowingCycleComplete = true;
-        manager.updateContent('__CYCLE_COMPLETE__');
-        const before = helpWindowEl.innerHTML;
-
-        manager.updateConstantMessage();
-
-        if (helpWindowEl.innerHTML !== before) {
-            throw new Error('updateConstantMessage should not re-render while isShowingCycleComplete is true');
-        }
-    });
-
-    await test('showModeDescription method exists', () => {
-        const manager = new HelpWindowManager();
-        if (typeof manager.showModeDescription !== 'function') {
-            throw new Error('showModeDescription should be a function');
-        }
-    });
-
-    await test('showCycleCompleteMessage method exists', () => {
-        const manager = new HelpWindowManager();
-        if (typeof manager.showCycleCompleteMessage !== 'function') {
-            throw new Error('showCycleCompleteMessage should be a function');
-        }
-    });
-
-    await test('getCurrentStatusMessage method exists', () => {
-        const manager = new HelpWindowManager();
-        if (typeof manager.getCurrentStatusMessage !== 'function') {
-            throw new Error('getCurrentStatusMessage should be a function');
-        }
-    });
-
-    await test('updateContent method exists', () => {
-        const manager = new HelpWindowManager();
-        if (typeof manager.updateContent !== 'function') {
-            throw new Error('updateContent should be a function');
-        }
-    });
-
-    await test('destroy method exists', () => {
-        const manager = new HelpWindowManager();
-        if (typeof manager.destroy !== 'function') {
-            throw new Error('destroy should be a function');
-        }
-    });
-
-    // === SHOW/HIDE FUNCTIONALITY ===
-    resultsDiv.innerHTML += '<h4 class="test-section">👁️ Show/Hide</h4>';
-
-    await test('show makes a hidden window visible again', () => {
-        const manager = new HelpWindowManager();
-        // init() leaves it visible, so show() would early-return (source:651). Hide first so
-        // this actually exercises show()'s state transition rather than trivially passing.
-        manager.hide();
-        manager.isVisible = false;
-        helpWindowEl.classList.remove('show', 'hide');
-
-        manager.show();
-
-        if (!manager.isVisible) throw new Error('isVisible should be true after show()');
-        if (!helpWindowEl.classList.contains('show')) throw new Error('show() should add the show class');
-    });
-
-    await test('show adds show class', () => {
-        const manager = new HelpWindowManager();
-        manager.show();
-
-        if (!helpWindowEl.classList.contains('show')) {
-            throw new Error('Should add show class');
-        }
-    });
-
-    await test('show does not manipulate display (uses opacity via CSS)', () => {
-        const manager = new HelpWindowManager();
-        manager.show();
-
-        // Implementation uses opacity via CSS classes, not display toggle (to prevent CLS)
-        // Just verify show class is added and isVisible is set
-        if (!helpWindowEl.classList.contains('show')) {
-            throw new Error('Should add show class');
-        }
-        if (!manager.isVisible) {
-            throw new Error('Should set isVisible to true');
-        }
-    });
-
-    await test('hide sets isVisible to false', () => {
-        const manager = new HelpWindowManager();
-        manager.show();
-        manager.hide();
-
-        if (manager.isVisible !== false) {
-            throw new Error('isVisible should be false after hide()');
-        }
-    });
-
-    await test('hide adds hide class', () => {
-        const manager = new HelpWindowManager();
-        manager.show();
-        manager.hide();
-
-        if (!helpWindowEl.classList.contains('hide')) {
-            throw new Error('Should add hide class');
-        }
-    });
-
-    await test('hide removes show class', () => {
-        const manager = new HelpWindowManager();
-        manager.show();
-        manager.hide();
-
-        if (helpWindowEl.classList.contains('show')) {
-            throw new Error('Should remove show class');
-        }
-    });
-
-    await test('show is a no-op when already visible (DOM untouched)', () => {
-        const manager = new HelpWindowManager();   // already visible after init()
-        manager.show();
-        const initialHTML = helpWindowEl.innerHTML;
-        manager.show(); // guard at source:651 should early-return
-
-        if (!manager.isVisible) throw new Error('Should still be visible');
-        // The captured HTML is the whole point — the guard must leave content unchanged.
-        if (helpWindowEl.innerHTML !== initialHTML) throw new Error('a redundant show() must not mutate the window');
-    });
-
-    await test('hide is a no-op when already hidden (guard untouched DOM)', () => {
-        const manager = new HelpWindowManager();
-        // Force the not-visible state so hide()'s guard (source:672) is the path under test.
-        manager.isVisible = false;
-        helpWindowEl.classList.remove('show', 'hide');
-        const initialHTML = helpWindowEl.innerHTML;
-
-        manager.hide();
-
-        if (manager.isVisible !== false) throw new Error('Should remain not visible');
-        if (helpWindowEl.classList.contains('hide')) throw new Error('guarded hide() must not add the hide class');
-        if (helpWindowEl.innerHTML !== initialHTML) throw new Error('guarded hide() must not mutate the window');
-    });
-
-    // === STATUS MESSAGES ===
-    resultsDiv.innerHTML += '<h4 class="test-section">📝 Status Messages</h4>';
+    // === STATUS LINE ===
+    resultsDiv.innerHTML += '<h4 class="test-section">📝 Status Line</h4>';
 
     await test('getCurrentStatusMessage returns parts object', () => {
-        const manager = new HelpWindowManager();
+        const { manager } = makeManager();
         const parts = manager.getCurrentStatusMessage();
 
         if (typeof parts !== 'object' || parts === null) {
             throw new Error('Should return a parts object, not a string');
         }
-        // The function always returns icon/body/size/cta (source:575-593); the old check
-        // omitted cta, so a dropped cta key would have slipped through.
         if (!('icon' in parts) || !('body' in parts) || !('size' in parts) || !('cta' in parts)) {
             throw new Error('Parts must have icon, body, size, and cta keys');
         }
     });
 
-    await test('status message shows no tasks message when empty', () => {
-        const manager = new HelpWindowManager();
-        // taskListEl is empty
+    await test('an empty routine asks for a first task, with the edit icon', () => {
+        const { manager } = makeManager({ tasks: [] });
         const parts = manager.getCurrentStatusMessage();
-
-        if (!parts.body.includes('Add your first task')) {
-            throw new Error('Should show add first task message in body');
-        }
+        assert(parts.body.includes('Add your first task'), `body was "${parts.body}"`);
+        assert(parts.icon === 'edit', `empty list icon should be 'edit', got: ${parts.icon}`);
     });
 
-    await test('status message uses 📝 icon when empty', () => {
-        const manager = new HelpWindowManager();
+    await test('status line counts remaining tasks from state', () => {
+        const { manager } = makeManager({ tasks: makeTasks(5, 2) });
         const parts = manager.getCurrentStatusMessage();
-
-        if (parts.icon !== 'edit') {
-            throw new Error(`Empty list icon should be 'edit', got: ${parts.icon}`);
-        }
+        assert(parts.body.includes('3 tasks remaining'), `body was "${parts.body}"`);
+        assert(parts.icon === 'list', `in-progress icon should be 'list', got: ${parts.icon}`);
     });
 
-    await test('status message shows remaining tasks count', () => {
-        addMockTasks(5, 2); // 5 tasks, 2 completed = 3 remaining
-        const manager = new HelpWindowManager();
+    await test('status line uses the singular for one task remaining', () => {
+        const { manager } = makeManager({ tasks: makeTasks(3, 2) });
         const parts = manager.getCurrentStatusMessage();
-
-        if (!parts.body.includes('3 tasks remaining')) {
-            throw new Error('Should show 3 tasks remaining in body');
-        }
+        assert(parts.body.includes('1 task remaining'), `body was "${parts.body}"`);
     });
 
-    await test('status message shows singular task remaining', () => {
-        addMockTasks(3, 2); // 3 tasks, 2 completed = 1 remaining
-        const manager = new HelpWindowManager();
+    await test('all tasks done reads as complete, with the trophy icon', () => {
+        const { manager } = makeManager({ tasks: makeTasks(3, 3) });
         const parts = manager.getCurrentStatusMessage();
-
-        if (!parts.body.includes('1 task remaining')) {
-            throw new Error('Should show 1 task remaining (singular) in body');
-        }
+        assert(parts.body.includes('All tasks complete'), `body was "${parts.body}"`);
+        assert(parts.icon === 'trophy', `all-complete icon should be 'trophy', got: ${parts.icon}`);
     });
 
-    await test('status message shows all tasks complete', () => {
-        addMockTasks(3, 3); // 3 tasks, all completed
-        const manager = new HelpWindowManager();
-        const parts = manager.getCurrentStatusMessage();
-
-        if (!parts.body.includes('All tasks complete')) {
-            throw new Error('Should show all tasks complete in body');
+    // The page holds only what is drawn right now: a filtered, collapsed or
+    // half-rendered list gave wrong numbers with no error (CLAUDE.md #14).
+    await test('the count ignores the page: rows in #taskList that state does not have are not counted', () => {
+        for (let i = 0; i < 4; i++) {
+            const row = document.createElement('div');
+            row.className = 'task';
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = true;
+            row.appendChild(checkbox);
+            taskListEl.appendChild(row);
         }
+        const { manager } = makeManager({ tasks: makeTasks(2, 0) });
+        const parts = manager.getCurrentStatusMessage();
+        assert(parts.body.includes('2 tasks remaining'), `the page's four checked rows leaked into the count: "${parts.body}"`);
     });
 
-    await test('status message uses 🎉 icon when all complete', () => {
-        addMockTasks(3, 3);
-        const manager = new HelpWindowManager();
+    await test('status line includes the cycle count from state', () => {
+        const { manager } = makeManager({ tasks: makeTasks(3, 1), cycleCount: 5 });
         const parts = manager.getCurrentStatusMessage();
-
-        if (parts.icon !== 'trophy') {
-            throw new Error(`All-complete icon should be 'trophy', got: ${parts.icon}`);
-        }
+        assert(parts.cta.includes('5 cycles completed'), `cta was "${parts.cta}"`);
+        assert(parts.ctaIcon === 'mode-auto', `cycle progress should carry the cycle arrows, got ${parts.ctaIcon}`);
     });
 
-    await test('status message uses the list icon when tasks remain', () => {
-        addMockTasks(3, 1); // 2 remaining
-        const manager = new HelpWindowManager();
+    await test('status line uses the singular for one cycle', () => {
+        const { manager } = makeManager({ tasks: makeTasks(3, 3), cycleCount: 1 });
         const parts = manager.getCurrentStatusMessage();
-
-        if (parts.icon !== 'list') {
-            throw new Error(`In-progress icon should be 'list', got: ${parts.icon}`);
-        }
+        assert(parts.cta.includes('1 cycle completed'), `cta was "${parts.cta}"`);
     });
 
-    await test('status message includes cycle count from AppState', () => {
-        setHelpWindowManagerDependencies({
-            AppState: createMockAppState(5)
+    await test('with no cycles yet the status line prompts for the first one, without a progress icon', () => {
+        const { manager } = makeManager({ tasks: makeTasks(3, 1), cycleCount: 0 });
+        const parts = manager.getCurrentStatusMessage();
+        assert(parts.cta.includes('Complete your first cycle'), `cta was "${parts.cta}"`);
+        assert(!parts.ctaIcon, 'a first-time prompt must not get the progress icon');
+    });
+
+    await test('To-Do mode reports tasks cleared, with the broom', () => {
+        const { manager } = makeManager({
+            tasks: makeTasks(3, 1),
+            routine: { deleteCheckedTasks: true, clearedTasks: { entries: [], totalCleared: 4 } }
         });
-
-        addMockTasks(3, 1);
-        const manager = new HelpWindowManager();
         const parts = manager.getCurrentStatusMessage();
-
-        if (!parts.cta.includes('5 cycles completed')) {
-            throw new Error('Should show 5 cycles completed in cta');
-        }
+        assert(/4 completed tasks cleared/i.test(parts.cta), `cta was "${parts.cta}"`);
+        assert(parts.ctaIcon === 'broom', `To-Do progress should carry the broom, got ${parts.ctaIcon}`);
     });
 
-    await test('status message shows singular cycle', () => {
-        setHelpWindowManagerDependencies({
-            AppState: createMockAppState(1)
-        });
-
-        addMockTasks(3, 3);
-        const manager = new HelpWindowManager();
+    await test('the storage size is whole kilobytes with a tilde', () => {
+        const { manager } = makeManager({ tasks: makeTasks(3, 1) });
         const parts = manager.getCurrentStatusMessage();
-
-        if (!parts.cta.includes('1 cycle completed')) {
-            throw new Error('Should show 1 cycle completed (singular) in cta');
-        }
+        assert(/^~\d+ (B|KB|MB)$/.test(parts.size), `size was "${parts.size}"`);
     });
 
-    await test('status message shows first cycle prompt when zero cycles', () => {
-        setHelpWindowManagerDependencies({
-            AppState: createMockAppState(0)
-        });
-
-        addMockTasks(3, 1);
-        const manager = new HelpWindowManager();
+    await test('before state is ready the figures stay at zero', () => {
+        const { manager } = makeManager({ tasks: makeTasks(3, 1), cycleCount: 9, ready: false });
         const parts = manager.getCurrentStatusMessage();
+        assert(parts.body.includes('Add your first task'), `expected the empty-routine line, got "${parts.body}"`);
+        assert(typeof parts.cta === 'string' && !/9 cycles/.test(parts.cta), `a cycle count leaked through: "${parts.cta}"`);
+        assert(parts.size === '', `no size should be shown before state is ready, got "${parts.size}"`);
+    });
 
-        if (!parts.cta.includes('Complete your first cycle')) {
-            throw new Error('Should prompt for first cycle in cta');
-        }
+    await test('updateConstantMessage redraws when the routine changes, and not when it has not', () => {
+        const { manager, state } = makeManager({ tasks: makeTasks(3, 0) });
+        assert(shownText().includes('3 tasks remaining'), `window shows "${shownText()}"`);
+
+        const untouched = helpWindowEl.querySelector('p');
+        manager.updateConstantMessage();
+        assert(helpWindowEl.querySelector('p') === untouched, 'an unchanged status line was redrawn');
+
+        state.data.routine['routine-main'].tasks[0].completed = true;
+        manager.updateConstantMessage();
+        assert(shownText().includes('2 tasks remaining'), `window shows "${shownText()}"`);
+    });
+
+    await test('a change to state reaches the status line through the AppState subscription', async () => {
+        await withFakeTimers(async (clock) => {
+            const { appState, state } = makeManager({ tasks: makeTasks(2, 0) });
+            assert(appState.subscribers.length === 1, 'the manager should subscribe to AppState once');
+
+            state.data.routine['routine-main'].tasks.push({ id: 'new', text: 'New', completed: false });
+            appState.subscribers[0].fn();
+            appState.subscribers[0].fn();   // a burst of saves is one re-read
+            assert(clock.pending(UI_TIMEOUTS.HELP_STATUS_AFTER_CHANGE).length === 1, 'a burst of saves should schedule one re-read');
+            clock.fire(UI_TIMEOUTS.HELP_STATUS_AFTER_CHANGE);
+
+            assert(shownText().includes('3 tasks remaining'), `window shows "${shownText()}"`);
+        });
     });
 
     // === PARTS RENDERING & XSS ESCAPING ===
     resultsDiv.innerHTML += '<h4 class="test-section">🛡️ Parts Rendering & XSS</h4>';
 
     await test('_renderStatusContent escapes script tags in body', () => {
-        const manager = new HelpWindowManager();
+        const { manager } = makeManager();
         manager._renderStatusContent({
             icon: 'list',
             body: '<script>alert(1)</script>',
@@ -581,7 +509,7 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
     });
 
     await test('_renderStatusContent escapes HTML in size', () => {
-        const manager = new HelpWindowManager();
+        const { manager } = makeManager();
         manager._renderStatusContent({
             icon: 'list',
             body: 'safe text',
@@ -593,7 +521,7 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
     });
 
     await test('_renderStatusContent escapes HTML in icon', () => {
-        const manager = new HelpWindowManager();
+        const { manager } = makeManager();
         manager._renderStatusContent({
             icon: '<img src=x onerror=alert(1)>',
             body: 'safe',
@@ -605,7 +533,7 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
     });
 
     await test('_renderStatusContent wraps icon in .help-window-icon span', () => {
-        const manager = new HelpWindowManager();
+        const { manager } = makeManager();
         manager._renderStatusContent({ icon: 'list', body: 'test', size: '' });
         if (!helpWindowEl.querySelector('.help-window-icon svg')) {
             throw new Error('Icon should be an SVG inside a .help-window-icon span');
@@ -613,37 +541,37 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
     });
 
     await test('_renderStatusContent puts the progress icon in front of the progress phrase', () => {
-        const manager = new HelpWindowManager();
+        const { manager } = makeManager();
         manager._renderStatusContent({ icon: 'list', body: '2 tasks remaining', cta: '3 cycles completed', ctaIcon: 'mode-auto', size: '' });
         if (!helpWindowEl.querySelector('.help-window-cta .help-window-cta-icon svg')) throw new Error('no icon in the CTA');
         manager._renderStatusContent({ icon: 'list', body: '2 tasks remaining', cta: 'Complete your first cycle!', size: '' });
         if (helpWindowEl.querySelector('.help-window-cta-icon')) throw new Error('a first-time prompt must not get the progress icon');
     });
 
-    await test('status parts: cycle modes pair the progress with the cycle arrows, To-Do with the broom', () => {
-        const manager = new HelpWindowManager();
-        const parts = manager.getCurrentStatusMessage();
-        if (parts.cta && parts.ctaIcon && !['mode-auto', 'broom'].includes(parts.ctaIcon)) throw new Error(`unexpected ctaIcon ${parts.ctaIcon}`);
-    });
-
     await test('_renderStatusContent draws nothing for a name not in ICONS', () => {
-        const manager = new HelpWindowManager();
+        const { manager } = makeManager();
         manager._renderStatusContent({ icon: 'not-an-icon', body: 'test', size: '' });
         if (helpWindowEl.querySelector('.help-window-icon')) {
             throw new Error('An unknown icon name should render no icon span');
         }
     });
 
-    await test('_renderStatusContent wraps size in .help-window-size span', () => {
-        const manager = new HelpWindowManager();
-        manager._renderStatusContent({ icon: 'list', body: 'test', size: '~1.2 KB' });
-        if (!helpWindowEl.querySelector('.help-window-size')) {
-            throw new Error('Size should be wrapped in .help-window-size span');
-        }
+    // The size is one unit for line breaking: its bullet travels with it, and
+    // the break opportunity (the space) sits in front of the span.
+    await test('_renderStatusContent keeps the size, its bullet and its icon in one .help-window-size span', () => {
+        const { manager } = makeManager();
+        manager._renderStatusContent({ icon: 'list', body: 'test', size: '~6 KB' });
+        const size = helpWindowEl.querySelector('.help-window-size');
+        if (!size) throw new Error('Size should be wrapped in .help-window-size span');
+        const text = size.textContent.replace(/\s+/g, ' ').trim();
+        assert(text === '• ~6 KB', `the size unit reads "${text}"`);
+        assert(size.querySelector('svg'), 'the size unit lost its icon');
+        assert(size.previousSibling && size.previousSibling.nodeType === Node.TEXT_NODE && /\s$/.test(size.previousSibling.textContent),
+            'there must be a space before the size span: it is where the line may break');
     });
 
     await test('_renderStatusContent omits icon span when icon is empty', () => {
-        const manager = new HelpWindowManager();
+        const { manager } = makeManager();
         manager._renderStatusContent({ icon: '', body: 'test', size: '~1 KB' });
         if (helpWindowEl.querySelector('.help-window-icon')) {
             throw new Error('Icon span should be omitted when icon is empty');
@@ -651,335 +579,832 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
     });
 
     await test('_renderStatusContent omits size span when size is empty', () => {
-        const manager = new HelpWindowManager();
+        const { manager } = makeManager();
         manager._renderStatusContent({ icon: 'list', body: 'test', size: '' });
         if (helpWindowEl.querySelector('.help-window-size')) {
             throw new Error('Size span should be omitted when size is empty');
         }
     });
 
-    await test('_renderStatusContent renders body text', () => {
-        const manager = new HelpWindowManager();
-        manager._renderStatusContent({ icon: 'list', body: 'hello world', size: '' });
-        if (!helpWindowEl.textContent.includes('hello world')) {
-            throw new Error('Body text should be visible in rendered content');
-        }
+    await test('updateContent shows plain text, escaped', () => {
+        const { manager } = makeManager();
+        manager.updateContent('<b>Test</b> message');
+        assert(shownText() === '<b>Test</b> message', `window shows "${shownText()}"`);
+        assert(!helpWindowEl.querySelector('b'), 'updateContent must not render markup from its text');
+    });
+
+    // === THE WELCOME LINE ===
+    resultsDiv.innerHTML += '<h4 class="test-section">👋 Welcome Line</h4>';
+
+    await test('the welcome line holds for HELP_WELCOME, then the status line takes over', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager({ tasks: makeTasks(2, 0), settle: false });
+            assert(clock.pending(UI_TIMEOUTS.HELP_WELCOME).length === 1, 'the welcome line should be on a HELP_WELCOME clock');
+            clock.fire(UI_TIMEOUTS.HELP_WELCOME);
+            assert(manager.activeMessageKind === null, `still showing ${manager.activeMessageKind}`);
+            assert(shownText().includes('2 tasks remaining'), `window shows "${shownText()}"`);
+        });
+    });
+
+    // Measured Dec 2026: its clock ran from boot, behind the loading screen,
+    // and it was on screen for about a tenth of a second.
+    await test('the welcome line\'s clock does not start until the window can be seen', async () => {
+        await withFakeTimers(async (clock) => {
+            onScreen = false;
+            const { manager } = makeManager({ settle: false });
+            assert(clock.pending(UI_TIMEOUTS.HELP_WELCOME).length === 0, 'the clock started behind the loading screen');
+
+            // Still hidden at the next look: keep waiting, however long.
+            clock.fire(UI_TIMEOUTS.HELP_ON_SCREEN_POLL);
+            assert(manager.activeMessageKind === 'welcome' && clock.pending(UI_TIMEOUTS.HELP_WELCOME).length === 0,
+                'the welcome line should still be waiting to be seen');
+
+            onScreen = true;
+            clock.fire(UI_TIMEOUTS.HELP_ON_SCREEN_POLL);
+            assert(clock.pending(UI_TIMEOUTS.HELP_WELCOME).length === 1, 'the clock should start once the window is on screen');
+        });
+    });
+
+    await test('a task changing does not cut the welcome line short', () => {
+        const { manager, state } = makeManager({ tasks: makeTasks(3, 0), settle: false });
+        state.data.routine['routine-main'].tasks[0].completed = true;
+        manager.updateConstantMessage();
+        assert(manager.activeMessageKind === 'welcome', 'a task change ended the welcome line');
     });
 
     // === MODE DESCRIPTIONS ===
     resultsDiv.innerHTML += '<h4 class="test-section">🎯 Mode Descriptions</h4>';
 
-    await test('showModeDescription sets isShowingModeDescription', () => {
-        const manager = new HelpWindowManager();
-        manager.showModeDescription('auto-cycle');
-
-        if (!manager.isShowingModeDescription) {
-            throw new Error('isShowingModeDescription should be true');
-        }
+    await test('showModeDescription shows each mode\'s title and description', () => {
+        const { manager } = makeManager();
+        const expected = {
+            'auto-cycle': getLabel('mode.autoTitle'),
+            'manual-cycle': getLabel('mode.manualTitle'),
+            'todo-mode': getLabel('mode.todoTitle')
+        };
+        Object.keys(expected).forEach((mode) => {
+            manager.showModeDescription(mode);
+            assert(manager.activeMessageKind === 'mode', `no mode description for ${mode}`);
+            const title = helpWindowEl.querySelector('.mode-help-content h4');
+            assert(title && title.textContent.includes(expected[mode]), `${mode} shows the title "${title && title.textContent}"`);
+            assert(helpWindowEl.querySelector('.mode-help-content p').textContent.trim().length > 10, `${mode} has no description`);
+        });
     });
 
-    await test('showModeDescription shows auto-cycle description', () => {
-        const manager = new HelpWindowManager();
-        manager.showModeDescription('auto-cycle');
-
-        if (!helpWindowEl.innerHTML.includes('Auto Cycle Mode')) {
-            throw new Error('Should show Auto Cycle Mode title');
-        }
-        if (!helpWindowEl.innerHTML.includes('automatically reset')) {
-            throw new Error('Should show auto-cycle description');
-        }
-    });
-
-    await test('showModeDescription shows manual-cycle description', () => {
-        const manager = new HelpWindowManager();
-        manager.showModeDescription('manual-cycle');
-
-        if (!helpWindowEl.innerHTML.includes('Manual Cycle Mode')) {
-            throw new Error('Should show Manual Cycle Mode title');
-        }
-    });
-
-    await test('showModeDescription shows todo-mode description', () => {
-        const manager = new HelpWindowManager();
-        manager.showModeDescription('todo-mode');
-
-        if (!helpWindowEl.innerHTML.includes('To-Do Mode')) {
-            throw new Error('Should show To-Do Mode title');
-        }
-    });
-
-    await test('showModeDescription defaults to auto-cycle for unknown mode', () => {
-        const manager = new HelpWindowManager();
+    await test('showModeDescription falls back to Auto Cycle for an unknown mode', () => {
+        const { manager } = makeManager();
         manager.showModeDescription('unknown-mode');
-
-        if (!helpWindowEl.innerHTML.includes('Auto Cycle Mode')) {
-            throw new Error('Should default to Auto Cycle Mode');
-        }
+        assert(helpWindowEl.textContent.includes(getLabel('mode.autoTitle')), `window shows "${shownText()}"`);
     });
 
-    await test('showModeDescription shows help window if hidden', () => {
-        const manager = new HelpWindowManager();
-        manager.isVisible = false;
+    // Under the routine the title is hidden by CSS and the mode's own icon
+    // leads the sentence instead; both are in the markup.
+    await test('a mode description carries the mode icon for the title and for the sentence', () => {
+        const { manager } = makeManager();
+        manager.showModeDescription('manual-cycle');
+        assert(helpWindowEl.querySelector('.mode-help-content h4 svg'), 'the title has no icon');
+        assert(helpWindowEl.querySelector('.mode-help-content p .help-window-mode-icon svg'), 'the sentence has no icon');
+    });
+
+    await test('a mode description lasts HELP_MODE_DESCRIPTION, then the status line returns', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager({ tasks: makeTasks(2, 0) });
+            const statusHTML = helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_CONTENT}`).innerHTML;
+
+            manager.showModeDescription('todo-mode');
+            assert(clock.pending(UI_TIMEOUTS.HELP_MODE_DESCRIPTION).length === 1, 'no HELP_MODE_DESCRIPTION clock');
+            clock.fire(UI_TIMEOUTS.HELP_MODE_DESCRIPTION);
+
+            assert(manager.activeMessageKind === null, 'the mode description is still active');
+            assert(helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_CONTENT}`).innerHTML === statusHTML,
+                'the status line was not restored as it was');
+        });
+    });
+
+    await test('switching mode again describes the new mode at once', () => {
+        const { manager } = makeManager();
         manager.showModeDescription('auto-cycle');
+        manager.showModeDescription('todo-mode');
+        assert(helpWindowEl.textContent.includes(getLabel('mode.todoTitle')), `window shows "${shownText()}"`);
+        assert(manager._queue.length === 0, 'the replaced description must not come back afterwards');
+    });
 
-        if (!manager.isVisible) {
-            throw new Error('Should show help window');
+    await test('a mode description marks #task-view while it shows, and unmarks it after', () => {
+        let taskView = document.getElementById('task-view');
+        const made = !taskView;
+        if (made) {
+            taskView = document.createElement('div');
+            taskView.id = 'task-view';
+            document.body.appendChild(taskView);
+        }
+        try {
+            const { manager } = makeManager();
+            manager.showModeDescription('auto-cycle');
+            assert(taskView.classList.contains(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE), '#task-view was not marked');
+            manager.dismissMessage();
+            assert(!taskView.classList.contains(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE), '#task-view is still marked');
+        } finally {
+            if (made) taskView.remove();
+            else taskView.classList.remove(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
         }
     });
 
-    // === CYCLE COMPLETION ===
-    resultsDiv.innerHTML += '<h4 class="test-section">🎉 Cycle Completion</h4>';
+    // === A TASK CHANGE ENDS A MESSAGE ===
+    resultsDiv.innerHTML += '<h4 class="test-section">✅ The count is never stale</h4>';
 
-    await test('showCycleCompleteMessage sets isShowingCycleComplete', () => {
-        const manager = new HelpWindowManager();
-        manager.showCycleCompleteMessage();
-
-        if (!manager.isShowingCycleComplete) {
-            throw new Error('isShowingCycleComplete should be true');
-        }
-    });
-
-    await test('showCycleCompleteMessage shows completion message', () => {
-        const manager = new HelpWindowManager();
-        manager.showCycleCompleteMessage();
-
-        if (!helpWindowEl.innerHTML.includes('Cycle Complete')) {
-            throw new Error('Should show Cycle Complete message');
-        }
-    });
-
-    await test('showCycleCompleteMessage clears mode description timeout', () => {
-        const manager = new HelpWindowManager();
+    // Measured Dec 2026: a mode description froze the count for 30s and a tip
+    // for 10s, however many tasks were checked under it.
+    await test('checking a task ends a mode description and shows the new count', () => {
+        const { manager, state } = makeManager({ tasks: makeTasks(3, 0) });
         manager.showModeDescription('auto-cycle');
-
-        // Should have a timeout set
-        if (!manager.modeDescriptionTimeout) {
-            throw new Error('Mode description timeout should be set');
-        }
-
-        manager.showCycleCompleteMessage();
-
-        if (manager.modeDescriptionTimeout) {
-            throw new Error('Mode description timeout should be cleared');
-        }
-        if (manager.isShowingModeDescription) {
-            throw new Error('isShowingModeDescription should be false');
-        }
-    });
-
-    // === UPDATE CONTENT ===
-    resultsDiv.innerHTML += '<h4 class="test-section">🔄 Update Content</h4>';
-
-    await test('updateContent sets innerHTML', () => {
-        const manager = new HelpWindowManager();
-        manager.updateContent('Test message');
-
-        if (!helpWindowEl.innerHTML.includes('Test message')) {
-            throw new Error('Should set content');
-        }
-    });
-
-    await test('updateConstantMessage does not update during cycle complete', () => {
-        const manager = new HelpWindowManager();
-        manager.showCycleCompleteMessage();
-        const cycleCompleteHTML = helpWindowEl.innerHTML;
 
         manager.updateConstantMessage();
+        assert(manager.activeMessageKind === 'mode', 'a re-read with nothing changed ended the message');
 
-        if (helpWindowEl.innerHTML !== cycleCompleteHTML) {
-            throw new Error('Should not update during cycle complete');
-        }
-    });
-
-    await test('updateConstantMessage does not update during mode description', () => {
-        const manager = new HelpWindowManager();
-        manager.showModeDescription('auto-cycle');
-        const modeHTML = helpWindowEl.innerHTML;
-
+        state.data.routine['routine-main'].tasks[0].completed = true;
         manager.updateConstantMessage();
+        assert(manager.activeMessageKind === null, 'the mode description outlived a task change');
+        assert(shownText().includes('2 tasks remaining'), `window shows "${shownText()}"`);
+    });
 
-        if (helpWindowEl.innerHTML !== modeHTML) {
-            throw new Error('Should not update during mode description');
+    await test('adding a task ends a tip', () => {
+        const { manager, state } = makeManager({ tasks: makeTasks(1, 0) });
+        manager.showCustomizerTip('three-dots');
+        assert(manager.activeMessageKind === 'tip', 'the customizer tip did not show');
+
+        state.data.routine['routine-main'].tasks.push({ id: 'added', text: 'Added', completed: false });
+        manager.updateConstantMessage();
+        assert(manager.activeMessageKind === null, 'the tip outlived a task being added');
+        assert(shownText().includes('2 tasks remaining'), `window shows "${shownText()}"`);
+    });
+
+    await test('a celebration holds its time through the reset that follows it', () => {
+        const { manager, state } = makeManager({ tasks: makeTasks(3, 3) });
+        manager.showCycleCompleteMessage();
+        state.data.routine['routine-main'].tasks.forEach((task) => { task.completed = false; });
+        manager.updateConstantMessage();
+        assert(manager.activeMessageKind === 'celebration', 'the reset ended "Cycle Complete!"');
+    });
+
+    // === THE QUEUE ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🚦 One queue</h4>';
+
+    await test('showCycleCompleteMessage shows the completion line for HELP_CELEBRATION', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showCycleCompleteMessage();
+            assert(shownText() === getLabel('help.cycleComplete'), `window shows "${shownText()}"`);
+            assert(clock.pending(UI_TIMEOUTS.HELP_CELEBRATION).length === 1, 'no HELP_CELEBRATION clock');
+            clock.fire(UI_TIMEOUTS.HELP_CELEBRATION);
+            assert(manager.activeMessageKind === null, 'the celebration did not end');
+        });
+    });
+
+    await test('showCycleCompleteMessage uses the completion line the user picked, and none when turned off', () => {
+        const picked = makeManager({ settings: { cycleCompletionToast: 'nailed' } });
+        picked.manager.showCycleCompleteMessage();
+        assert(shownText() === getLabel('prefs.toastNailed'), `window shows "${shownText()}"`);
+
+        const off = makeManager({ settings: { disableCompletionToast: true } });
+        off.manager.showCycleCompleteMessage();
+        assert(off.manager.activeMessageKind === null, 'a turned-off completion line still showed');
+    });
+
+    await test('showTasksClearedMessage counts the cleared tasks', () => {
+        const { manager } = makeManager();
+        manager.showTasksClearedMessage(3);
+        assert(/3 tasks cleared/i.test(shownText()), `window shows "${shownText()}"`);
+        manager.showTasksClearedMessage(1);
+        assert(manager.activeMessageKind === 'celebration', 'the celebration was lost');
+    });
+
+    await test('a celebration takes the window from a mode description, which does not come back', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showModeDescription('auto-cycle');
+            manager.showCycleCompleteMessage();
+            assert(manager.activeMessageKind === 'celebration', `showing ${manager.activeMessageKind}`);
+            assert(clock.pending(UI_TIMEOUTS.HELP_MODE_DESCRIPTION).length === 0, 'the replaced message kept its timer');
+
+            clock.fire(UI_TIMEOUTS.HELP_CELEBRATION);
+            assert(manager.activeMessageKind === null, `the replaced description came back as ${manager.activeMessageKind}`);
+        });
+    });
+
+    // Before Dec 2026 each message wrote the window directly: a mode switch
+    // right after a cycle completed replaced "Cycle Complete!".
+    await test('a mode description asked for during a celebration waits and follows it', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showCycleCompleteMessage();
+            manager.showModeDescription('todo-mode');
+            assert(shownText() === getLabel('help.cycleComplete'), 'the mode description overwrote the celebration');
+
+            clock.fire(UI_TIMEOUTS.HELP_CELEBRATION);
+            assert(manager.activeMessageKind === 'mode', `after the celebration: ${manager.activeMessageKind}`);
+            assert(helpWindowEl.textContent.includes(getLabel('mode.todoTitle')), `window shows "${shownText()}"`);
+        });
+    });
+
+    await test('"recurring tasks removed" follows the celebration it is raised with', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showCycleCompleteMessage();
+            manager.showRecurringRemovedMessage();
+            assert(manager.activeMessageKind === 'celebration', 'the follow-up jumped the celebration');
+
+            clock.fire(UI_TIMEOUTS.HELP_CELEBRATION);
+            assert(manager.activeMessageKind === 'follow-up', `after the celebration: ${manager.activeMessageKind}`);
+            clock.fire(UI_TIMEOUTS.HELP_TIP);
+            assert(manager.activeMessageKind === null, 'the follow-up did not end');
+        });
+    });
+
+    await test('a tip does not wait: with something more important showing it is dropped', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showModeDescription('auto-cycle');
+            manager.showCustomizerTip('three-dots');
+            assert(manager.activeMessageKind === 'mode', 'a tip took the window from a mode description');
+            assert(manager._queue.length === 0, 'a tip about a moment that has passed was queued');
+            clock.fire(UI_TIMEOUTS.HELP_MODE_DESCRIPTION);
+            assert(manager.activeMessageKind === null, `the dropped tip showed afterwards as ${manager.activeMessageKind}`);
+        });
+    });
+
+    // Measured Dec 2026: three presses of the three-dots button kept the tip
+    // up for 15s, each press restarting its 10s.
+    await test('asking for the message already showing does not restart its clock', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showCustomizerTip('three-dots');
+            const timer = clock.pending(UI_TIMEOUTS.HELP_TIP)[0];
+            manager.showCustomizerTip('three-dots');
+            manager.showCustomizerTip('three-dots');
+            const pending = clock.pending(UI_TIMEOUTS.HELP_TIP);
+            assert(pending.length === 1 && pending[0] === timer, 'a repeat press restarted the tip');
+        });
+    });
+
+    await test('the queue holds at most HELP_QUEUE_MAX waiting messages, the most important first', () => {
+        const { manager } = makeManager();
+        manager.showCycleCompleteMessage();
+        const base = { durationMs: 1000, waits: true, render: () => '<p>x</p>' };
+        for (let i = 0; i < LIMITS.HELP_QUEUE_MAX + 3; i++) {
+            manager._enqueue(Object.assign({}, base, { kind: 'notice', key: `n${i}`, rank: 5 }));
+        }
+        manager._enqueue(Object.assign({}, base, { kind: 'mode', key: 'important', rank: 3 }));
+        assert(manager._queue.length === LIMITS.HELP_QUEUE_MAX, `the queue holds ${manager._queue.length}`);
+        assert(manager._queue[0].key === 'important', `first in line is ${manager._queue[0].key}`);
+        assert(manager._queue[1].key === 'n0', 'messages of one rank should keep the order they arrived in');
+    });
+
+    await test('a message that never becomes visible is dropped after its longest wait', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            onScreen = false;
+            manager.showModeDescription('auto-cycle');
+            assert(manager.activeMessageKind === 'mode', 'the description should be waiting to be seen');
+
+            manager._active.shownAt = Date.now() - UI_TIMEOUTS.HELP_OFF_SCREEN_MAX_WAIT - 1000;
+            clock.fire(UI_TIMEOUTS.HELP_ON_SCREEN_POLL);
+            assert(manager.activeMessageKind === null, 'a description of a mode chosen a minute ago was still held');
+        });
+    });
+
+    await test('switching routine drops what was about the old one, and the recall with it', () => {
+        const { manager } = makeManager();
+        manager.showCycleCompleteMessage();
+        manager.showModeDescription('auto-cycle');      // waiting
+        manager.clearTemporaryMessage();
+        assert(manager.activeMessageKind === null, `still showing ${manager.activeMessageKind}`);
+        assert(manager._queue.length === 0, 'a message about the old routine is still waiting');
+
+        manager.showCustomizerTip('three-dots');
+        manager.dismissMessage();
+        assert(manager.hasRecallableMessage, 'precondition: the tip should be recallable');
+        manager.clearTemporaryMessage();
+        assert(!manager.hasRecallableMessage, 'the last routine\'s message can still be recalled');
+    });
+
+    await test('switching routine leaves the welcome line alone', () => {
+        const { manager } = makeManager({ settle: false });
+        manager.clearTemporaryMessage();
+        assert(manager.activeMessageKind === 'welcome', 'a routine switch ended the welcome line');
+    });
+
+    // === TIPS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">💡 Tips about what was touched</h4>';
+
+    await test('the customizer tip lasts HELP_TIP and gives the window back as it was', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager({ tasks: makeTasks(2, 0) });
+            const content = helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_CONTENT}`);
+            const statusHTML = content.innerHTML;
+
+            manager.showCustomizerTip('three-dots');
+            assert(content.textContent.includes('+/-') || content.textContent.includes('＋/－'), `the tip reads "${shownText()}"`);
+            clock.fire(UI_TIMEOUTS.HELP_TIP);
+
+            assert(content.innerHTML === statusHTML, 'the status line was not restored after the tip');
+        });
+    });
+
+    await test('the customizer tip shows once per page load on hover', () => {
+        const { manager } = makeManager();
+        manager.showCustomizerTip('hover');
+        assert(manager.activeMessageKind === 'tip', 'the first hover did not show the tip');
+        manager.dismissMessage();
+        manager.showCustomizerTip('hover');
+        assert(manager.activeMessageKind === null, 'a second hover showed the tip again');
+    });
+
+    // MJ, Dec 2026: someone who has never pressed +/- still needs the tip, so
+    // it does not retire by being shown. Using the button twice retires it.
+    await test('the customizer tip does not retire by being shown', () => {
+        const { manager } = makeManager();
+        for (let i = 0; i < 8; i++) {
+            manager.showCustomizerTip('three-dots');
+            assert(manager.activeMessageKind === 'tip', `showing ${i + 1} did not appear`);
+            manager.dismissMessage();
         }
     });
 
-    // === DESTROY ===
-    resultsDiv.innerHTML += '<h4 class="test-section">🗑️ Cleanup</h4>';
+    await test('the customizer tip retires once the +/- button has been used HELP_CUSTOMIZER_TIP_RETIRE_USES times', () => {
+        const { manager, state } = makeManager();
+        const row = document.createElement('div');
+        row.className = 'task';
+        const button = document.createElement('button');
+        button.className = 'customize-btn';
+        // The real button stops its click from bubbling (taskButtons.js).
+        button.addEventListener('click', (e) => e.stopPropagation());
+        row.appendChild(button);
+        taskListEl.appendChild(row);
 
-    await test('destroy clears mode description timeout', () => {
-        const manager = new HelpWindowManager();
+        for (let i = 1; i < LIMITS.HELP_CUSTOMIZER_TIP_RETIRE_USES; i++) button.click();
+        assert(state.settings.customizerOpenCount === LIMITS.HELP_CUSTOMIZER_TIP_RETIRE_USES - 1,
+            `counted ${state.settings.customizerOpenCount} opens`);
+        manager.showCustomizerTip('three-dots');
+        assert(manager.activeMessageKind === 'tip', 'the tip retired one use early');
+        manager.dismissMessage();
+
+        button.click();
+        manager.showCustomizerTip('three-dots');
+        assert(manager.activeMessageKind === null, 'the tip still shows after the button was used enough');
+
+        button.click();
+        assert(state.settings.customizerOpenCount === LIMITS.HELP_CUSTOMIZER_TIP_RETIRE_USES, 'opens are still being counted after the tip retired');
+    });
+
+    await test('a customize button outside a task does not count as using the customizer', () => {
+        const { state } = makeManager();
+        const stray = document.createElement('button');
+        stray.className = 'customize-btn';
+        document.body.appendChild(stray);
+        try {
+            stray.click();
+            assert(!state.settings.customizerOpenCount, 'a button outside a task was counted');
+        } finally {
+            stray.remove();
+        }
+    });
+
+    await test('the Focus View exit tip shows once per page load on hover', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showFocusExitTip('hover');
+            assert(shownText().includes('leaves Focus View'), `the tip reads "${shownText()}"`);
+            clock.fire(UI_TIMEOUTS.HELP_TIP);
+            assert(manager.activeMessageKind === null, 'the tip did not end');
+
+            manager.showFocusExitTip('hover');
+            assert(manager.activeMessageKind === null && clock.pending(UI_TIMEOUTS.HELP_TIP).length === 0,
+                'a second hover showed the tip again');
+        });
+    });
+
+    // === RECALL AND DISMISS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">↩️ Recall and dismiss</h4>';
+
+    await test('a tap on a showing message dismisses it', () => {
+        const { manager } = makeManager({ tasks: makeTasks(2, 0) });
         manager.showModeDescription('auto-cycle');
-
-        if (!manager.modeDescriptionTimeout) {
-            throw new Error('Should have timeout before destroy');
-        }
-
-        manager.destroy();
-
-        if (manager.modeDescriptionTimeout !== null) {
-            throw new Error('Should clear timeout on destroy');
-        }
+        helpWindowEl.click();
+        assert(manager.activeMessageKind === null, 'the tap did not dismiss the message');
+        assert(shownText().includes('2 tasks remaining'), `window shows "${shownText()}"`);
     });
 
-    await test('destroy tears down timers, listeners and observer (idempotently)', () => {
-        const manager = new HelpWindowManager();
-        manager.destroy();
-        manager.destroy();   // second call must be safe AND leave the cleared state
+    await test('a tap on the status line brings the last message back, for its normal time', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showModeDescription('todo-mode');
+            clock.fire(UI_TIMEOUTS.HELP_MODE_DESCRIPTION);
+            assert(manager.hasRecallableMessage, 'a mode description should be recallable');
 
-        // Source:680-733 — destroy nulls handlers/observer, empties pending timeouts, resets flags.
-        if (manager.modeDescriptionTimeout !== null) throw new Error('modeDescriptionTimeout should be cleared');
-        if (manager._pendingTimeouts.length !== 0) throw new Error('_pendingTimeouts should be emptied');
-        if (manager._changeHandler !== null) throw new Error('_changeHandler should be nulled');
-        if (manager._taskListObserver !== null) throw new Error('_taskListObserver should be disconnected + nulled');
-        if (manager._eventListenersInitialized !== false) throw new Error('_eventListenersInitialized should reset to false');
-        if (manager.sideLayoutEnabled !== false) throw new Error('sideLayoutEnabled should reset to false');
+            helpWindowEl.click();
+            assert(manager.activeMessageKind === 'mode', 'the tap did not bring the message back');
+            assert(helpWindowEl.textContent.includes(getLabel('mode.todoTitle')), `window shows "${shownText()}"`);
+            assert(clock.pending(UI_TIMEOUTS.HELP_MODE_DESCRIPTION).length === 1, 'the recalled message has no clock');
+
+            helpWindowEl.click();
+            assert(manager.activeMessageKind === null, 'a tap on the recalled message did not dismiss it');
+            assert(manager.hasRecallableMessage, 'the message should still be recallable after being recalled');
+        });
     });
 
-    // === DEPENDENCY INJECTION ===
-    resultsDiv.innerHTML += '<h4 class="test-section">💉 Dependency Injection</h4>';
-
-    await test('cycle count is read from AppState (no wrapper fallback)', () => {
-        setHelpWindowManagerDependencies({ AppState: createMockAppState(20) });
-
-        addMockTasks(3, 1);
-        const manager = new HelpWindowManager();
-        const message = manager.getCurrentStatusMessage();
-
-        if (!message.cta.includes('20 cycles')) {
-            throw new Error('Cycle count should come from AppState');
-        }
+    await test('with nothing to recall, a tap on the status line does nothing', () => {
+        const { manager } = makeManager({ tasks: makeTasks(1, 0) });
+        const before = helpWindowEl.innerHTML;
+        helpWindowEl.click();
+        assert(manager.activeMessageKind === null && helpWindowEl.innerHTML === before, 'a tap changed the window');
+        assert(!helpWindowEl.classList.contains(DOM_CLASSES.HELP_WINDOW_ACTIONABLE), 'the window looks tappable with nothing to do');
     });
 
-    await test('before state is ready the progress figures stay at zero', () => {
-        setHelpWindowManagerDependencies({ AppState: { isReady: () => false, get: () => null } });
-
-        addMockTasks(3, 1);
-        const manager = new HelpWindowManager();
-        const message = manager.getCurrentStatusMessage();
-
-        // No routine to count from: the first-cycle prompt, never a stale number.
-        if (typeof message.cta !== 'string' || /\d+ cycles/.test(message.cta)) {
-            throw new Error('Expected no cycle count before state is ready, got: ' + message.cta);
-        }
+    await test('the welcome line and celebrations are not what a tap brings back', () => {
+        const { manager } = makeManager();   // the welcome line has been and gone
+        assert(!manager.hasRecallableMessage, 'the welcome line became the last message');
+        manager.showCycleCompleteMessage();
+        manager.dismissMessage();
+        assert(!manager.hasRecallableMessage, 'a celebration became the last message');
     });
 
-    // === TEMPORARY MESSAGE RESTORE ===
-    resultsDiv.innerHTML += '<h4 class="test-section">⏱️ Temporary message auto-hide</h4>';
+    await test('a message that was never seen is not what a tap brings back', async () => {
+        await withFakeTimers(async () => {
+            const { manager } = makeManager();
+            onScreen = false;
+            manager.showModeDescription('auto-cycle');
+            manager.dismissMessage();
+            assert(!manager.hasRecallableMessage, 'a message nobody saw became the last message');
+        });
+    });
 
-    // Runs the REAL auto-hide callback a show*() method scheduled, instead of a
-    // hand-copy of it, by capturing the setTimeout callback rather than waiting
-    // out the 10s/30s/2s delay.
-    const runAutoHide = (manager, show) => {
-        const realSetTimeout = window.setTimeout;
-        const captured = [];
-        window.setTimeout = (cb) => { captured.push(cb); return 0; };
-        try { show(); } finally { window.setTimeout = realSetTimeout; }
-        if (captured.length === 0) throw new Error('no auto-hide timeout was scheduled');
-        captured.forEach(cb => cb());
+    // On a first visit the welcome line sits under the first-run screen: Tab
+    // must not reach a control under there.
+    await test('the recall button stays hidden while the message showing cannot be seen', async () => {
+        await withFakeTimers(async (clock) => {
+            onScreen = false;
+            makeManager({ settle: false });
+            const recall = helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_RECALL}`);
+            assert(recall.hidden === true, 'the recall button is offered for a message nobody can see');
+            assert(!helpWindowEl.classList.contains(DOM_CLASSES.HELP_WINDOW_ACTIONABLE), 'the window looks tappable under the screen on top');
+
+            onScreen = true;
+            clock.fire(UI_TIMEOUTS.HELP_ON_SCREEN_POLL);
+            assert(recall.hidden === false, 'the recall button stayed hidden once the message could be seen');
+        });
+    });
+
+    await test('the recall button is hidden with nothing to do, and names what it would do', () => {
+        const { manager } = makeManager();
+        const recall = helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_RECALL}`);
+        assert(recall.hidden === true, 'the recall button is offered with nothing to recall');
+
+        manager.showModeDescription('auto-cycle');
+        assert(recall.hidden === false, 'the recall button is hidden while a message shows');
+        assert(recall.getAttribute('aria-label') === getLabel('help.dismissAction'), `named "${recall.getAttribute('aria-label')}"`);
+
+        recall.click();
+        assert(manager.activeMessageKind === null, 'the button did not dismiss the message');
+        assert(recall.hidden === false, 'the recall button is hidden with a message to bring back');
+        assert(recall.getAttribute('aria-label') === getLabel('help.recallAction'), `named "${recall.getAttribute('aria-label')}"`);
+
+        recall.click();
+        assert(manager.activeMessageKind === 'mode', 'the button did not bring the message back');
+    });
+
+    await test('a click on the drag handle is not a tap on the window', () => {
+        const { manager } = makeManager();
+        const handle = document.createElement('button');
+        handle.className = DOM_CLASSES.TVL_HANDLE;
+        helpWindowEl.appendChild(handle);
+        manager.showModeDescription('auto-cycle');
+        handle.click();
+        assert(manager.activeMessageKind === 'mode', 'the drag handle dismissed the message');
+    });
+
+    // === NOTICES ===
+    resultsDiv.innerHTML += '<h4 class="test-section">📣 First-use notices</h4>';
+
+    await test('a notice shows for HELP_NOTICE', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showNotice('offline-ready');
+            assert(manager.activeMessageKind === 'notice', 'the notice did not show');
+            assert(shownText() === getLabel('help.noticeOfflineReady'), `window shows "${shownText()}"`);
+            clock.fire(UI_TIMEOUTS.HELP_NOTICE);
+            assert(manager.activeMessageKind === null, 'the notice did not end');
+        });
+    });
+
+    await test('an unknown notice kind shows nothing', () => {
+        const { manager } = makeManager();
+        manager.showNotice('toString');
+        manager.showNotice('nope');
+        assert(manager.activeMessageKind === null, 'an unknown notice kind showed something');
+    });
+
+    // The first visit's "works offline" arrives while the first-run screen
+    // covers the app. It is a one-time event, so it waits however long.
+    await test('a notice waits behind the welcome line and then waits to be seen', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager({ settle: false });
+            manager.showNotice('offline-ready');
+            assert(manager.activeMessageKind === 'welcome', 'the notice took the window from the welcome line');
+
+            clock.fire(UI_TIMEOUTS.HELP_WELCOME);
+            assert(manager.activeMessageKind === 'notice', `after the welcome line: ${manager.activeMessageKind}`);
+        });
+
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            onScreen = false;
+            manager.showNotice('install');
+            manager._active.shownAt = Date.now() - 10 * UI_TIMEOUTS.HELP_OFF_SCREEN_MAX_WAIT;
+            clock.fire(UI_TIMEOUTS.HELP_ON_SCREEN_POLL);
+            assert(manager.activeMessageKind === 'notice', 'a notice nobody has seen was given up on');
+            assert(clock.pending(UI_TIMEOUTS.HELP_NOTICE).length === 0, 'the notice\'s clock ran while it was hidden');
+        });
+    });
+
+    await test('a notice interrupted by a celebration comes back afterwards', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showNotice('offline-ready');
+            manager.showCycleCompleteMessage();
+            assert(manager.activeMessageKind === 'celebration', 'the celebration did not take the window');
+            clock.fire(UI_TIMEOUTS.HELP_CELEBRATION);
+            assert(manager.activeMessageKind === 'notice', `after the celebration: ${manager.activeMessageKind}`);
+        });
+    });
+
+    await test('two notices take turns', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showNotice('offline-ready');
+            manager.showNotice('install');
+            assert(shownText() === getLabel('help.noticeOfflineReady'), 'the second notice replaced the first');
+            clock.fire(UI_TIMEOUTS.HELP_NOTICE);
+            assert(shownText() === getLabel('help.noticeInstall'), `window shows "${shownText()}"`);
+        });
+    });
+
+    // Before Dec 2026 a user who had turned the Help window off never learned
+    // the app works offline: the notice was written into a hidden element.
+    await test('with the Help window turned off a notice is a notification instead', () => {
+        const { manager } = makeManager({ settings: { customColors: { showHelpWindow: false } } });
+        manager.showNotice('offline-ready');
+        assert(manager.activeMessageKind === null, 'a message was put in a window that is switched off');
+        assert(notifications.length === 1, `expected one notification, got ${notifications.length}`);
+        assert(notifications[0].message === getLabel('help.noticeOfflineReady'), `notified "${notifications[0].message}"`);
+        assert(notifications[0].duration === UI_TIMEOUTS.HELP_NOTICE, 'the notification should last as long as the notice would');
+    });
+
+    await test('with the Help window turned off other messages are not notifications, and its status line stays current', () => {
+        const { manager } = makeManager({ tasks: makeTasks(2, 0), settings: { customColors: { showHelpWindow: false } }, settle: false });
+        assert(manager.activeMessageKind === null, 'the welcome line was queued for a window that is off');
+        assert(shownText().includes('2 tasks remaining'), `the hidden window holds "${shownText()}"`);
+
+        manager.showModeDescription('auto-cycle');
+        manager.showCustomizerTip('three-dots');
+        manager.showCycleCompleteMessage();
+        assert(notifications.length === 0, `${notifications.length} notifications were raised`);
+    });
+
+    // === ROTATING TIPS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🔁 Rotating tips</h4>';
+
+    const tipsFile = await fetch('/modules/labels/loading-tips.json').then((response) => response.json());
+
+    await test('every Help window tip in loading-tips.json names an in-app tip word for word', () => {
+        const listed = tipsFile.helpWindow;
+        assert(Array.isArray(listed) && listed.length > 0, 'loading-tips.json has no helpWindow list');
+        const inApp = new Set(tipsFile.inApp);
+        const ids = new Set();
+        listed.forEach((entry) => {
+            assert(typeof entry.id === 'string' && entry.id, 'an entry has no id');
+            assert(!ids.has(entry.id), `the id "${entry.id}" is used twice`);
+            ids.add(entry.id);
+            assert(inApp.has(entry.tip), `"${entry.tip}" is not an inApp tip (the app would skip it)`);
+            assert(!entry.action || VALID_ACTION_IDS.has(entry.action), `"${entry.action}" is not a Quick Actions id, so "${entry.id}" could never retire by use`);
+            assert(!['recall', 'drag-notifications'].includes(entry.id), `the id "${entry.id}" belongs to a tip kept in labels`);
+        });
+    });
+
+    // Tips are turned on AFTER the welcome line has gone, so the tip that
+    // follows it on arrival does not get in the way of what a test asks for.
+    const makeManagerWithTips = async (opts = {}) => {
+        const made = makeManager(opts);
+        made.state.settings.helpTipsEnabled = true;
+        await made.manager._loadRotatingTips();
+        return made;
     };
 
-    await test('customizer tip clears itself when the status line has not changed', () => {
-        const manager = new HelpWindowManager();
-        manager.isVisible = true;
+    const idleLongEnough = (manager) => {
+        manager._lastInputAt = Date.now() - UI_TIMEOUTS.HELP_ROTATING_TIP_IDLE - 1000;
+        manager._lastRotatingTipAt = 0;
+    };
 
-        // Cache the status message, so _currentPartsKey describes it.
-        manager.updateConstantMessage();
-        const statusHTML = helpWindowEl.innerHTML;
-
-        // The tip writes innerHTML directly and never touches _currentPartsKey.
-        // Pressing three-dots changes nothing getCurrentStatusMessage() reports,
-        // so the recomputed key still matches — which is exactly the case that
-        // used to make updateConstantMessage() skip the re-render and strand the
-        // tip on screen indefinitely (measured: still up 25s after a 10s hide).
-        runAutoHide(manager, () => manager.showCustomizerTip('three-dots'));
-
-        if (helpWindowEl.innerHTML.includes('+/-')) {
-            throw new Error('the tip is still showing after its auto-hide ran');
-        }
-        if (helpWindowEl.innerHTML !== statusHTML) {
-            throw new Error('auto-hide did not restore the original status message');
-        }
-    });
-
-    // The Focus View exit tip rides the same transient-tip path: it replaces
-    // the status line, auto-hides back to it, and the 'hover' trigger fires
-    // once per page load (focusMode asks on every dwell; the manager gates).
-    await test('focus exit tip shows once per page load on hover and auto-hides', () => {
-        const manager = new HelpWindowManager();
-        manager.isVisible = true;
-        manager.updateConstantMessage();
-        const statusHTML = helpWindowEl.innerHTML;
-        const tipText = 'leaves Focus View'; // substring of help.focusExitTip
-
-        runAutoHide(manager, () => {
-            manager.showFocusExitTip('hover');
-            if (!helpWindowEl.innerHTML.includes(tipText)) {
-                throw new Error('the focus exit tip did not replace the status line');
-            }
+    await test('a rotating tip shows on arrival, right after the welcome line', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager, state } = makeManager({ settings: { helpTipsEnabled: true }, settle: false });
+            await manager._loadRotatingTips();
+            clock.fire(UI_TIMEOUTS.HELP_WELCOME);
+            assert(manager.activeMessageKind === 'rotating-tip', `after the welcome line: ${manager.activeMessageKind}`);
+            assert(shownText().length > 10, 'the tip is empty');
+            const counted = Object.keys(manager._unsavedTipShows);
+            assert(counted.length === 1 && manager._unsavedTipShows[counted[0]] === 1, 'the showing was not counted once');
         });
-        if (helpWindowEl.innerHTML !== statusHTML) {
-            throw new Error('auto-hide did not restore the original status message');
-        }
+    });
 
-        // Second hover in the same page load: a no-op, nothing scheduled.
-        const realSetTimeout = window.setTimeout;
-        let scheduled = 0;
-        window.setTimeout = () => { scheduled++; return 0; };
-        try { manager.showFocusExitTip('hover'); } finally { window.setTimeout = realSetTimeout; }
-        if (scheduled !== 0 || helpWindowEl.innerHTML !== statusHTML) {
-            throw new Error('a second hover re-showed the focus exit tip');
+    // A tip shows while the app sits idle, and an idle app must not save: a
+    // save moves lastModified and wakes every other open tab. The count is
+    // written the next time the user does something.
+    await test('showing a rotating tip saves nothing until the user next touches the app', async () => {
+        const { manager, appState, state } = await makeManagerWithTips();
+        let saves = 0;
+        const realUpdate = appState.update;
+        appState.update = (producer) => { saves++; realUpdate(producer); };
+
+        idleLongEnough(manager);
+        assert(manager._maybeShowRotatingTip() === true, 'no rotating tip showed');
+        const id = Object.keys(manager._unsavedTipShows)[0];
+        assert(saves === 0 && !state.settings.helpTipShows, 'showing a tip wrote to state while the app was idle');
+        // Counted all the same: it is already one showing nearer its limit.
+        state.settings.helpTipShows = { [id]: LIMITS.HELP_ROTATING_TIP_MAX_SHOWS - 1 };
+        assert(!manager._rotatingTipCandidates().some((tip) => tip.id === id), 'an unsaved showing was not counted towards the limit');
+        delete state.settings.helpTipShows;
+
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        assert(saves === 1 && state.settings.helpTipShows[id] === 1, `after a tap: ${saves} saves, stored ${JSON.stringify(state.settings.helpTipShows)}`);
+
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        assert(saves === 1, 'a second tap saved again with nothing new to save');
+    });
+
+    // NOT FOR PUBLIC USE YET (MJ, Dec 2026): there is no switch for this in
+    // the app. The setting exists so one can be added later.
+    await test('settings.helpTipsEnabled === false turns rotating tips off', async () => {
+        const { manager } = makeManager({ settings: { helpTipsEnabled: false } });
+        await manager._loadRotatingTips();
+        idleLongEnough(manager);
+        assert(manager._maybeShowRotatingTip() === false, 'a rotating tip showed with tips turned off');
+        assert(manager._maybeShowRotatingTip({ arrival: true }) === false, 'the arrival tip showed with tips turned off');
+    });
+
+    await test('rotating tips are on when the setting is absent', async () => {
+        const { manager, state } = makeManager();
+        delete state.settings.helpTipsEnabled;
+        await manager._loadRotatingTips();
+        idleLongEnough(manager);
+        assert(manager._maybeShowRotatingTip() === true, 'no rotating tip with the setting absent');
+    });
+
+    await test('a rotating tip waits for a pause, and for the gap since the last one', async () => {
+        const { manager } = await makeManagerWithTips();
+
+        manager._lastInputAt = Date.now();
+        manager._lastRotatingTipAt = 0;
+        assert(manager._maybeShowRotatingTip() === false, 'a tip showed while the user was busy');
+
+        idleLongEnough(manager);
+        manager._lastRotatingTipAt = Date.now() - 1000;
+        assert(manager._maybeShowRotatingTip() === false, 'a tip showed a second after the last one');
+
+        idleLongEnough(manager);
+        assert(manager._maybeShowRotatingTip() === true, 'no tip after a pause and a gap');
+    });
+
+    await test('a tap or a key press counts as the user being busy', async () => {
+        const { manager } = await makeManagerWithTips();
+        idleLongEnough(manager);
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        assert(Date.now() - manager._lastInputAt < 1000, 'a tap did not restart the wait');
+        idleLongEnough(manager);
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'a' }));
+        assert(Date.now() - manager._lastInputAt < 1000, 'a key press did not restart the wait');
+    });
+
+    await test('a rotating tip never takes the window from another message, or shows unseen', async () => {
+        const { manager } = await makeManagerWithTips();
+        idleLongEnough(manager);
+
+        manager.showModeDescription('auto-cycle');
+        assert(manager._maybeShowRotatingTip() === false && manager.activeMessageKind === 'mode', 'a rotating tip interrupted a message');
+        manager.dismissMessage();
+
+        onScreen = false;
+        assert(manager._maybeShowRotatingTip() === false, 'a rotating tip was spent on a window nobody can see');
+        onScreen = true;
+
+        document.body.classList.add(DOM_CLASSES.FIRST_RUN_WELCOME_ACTIVE);
+        try {
+            assert(manager._maybeShowRotatingTip() === false, 'a rotating tip showed during the first-run screen');
+        } finally {
+            document.body.classList.remove(DOM_CLASSES.FIRST_RUN_WELCOME_ACTIVE);
         }
     });
 
-    await test('mode description clears itself when the status line has not changed', () => {
-        const manager = new HelpWindowManager();
-        manager.isVisible = true;
-        manager.updateConstantMessage();
-        const statusHTML = helpWindowEl.innerHTML;
+    await test('a rotating tip stops after HELP_ROTATING_TIP_MAX_SHOWS showings', async () => {
+        const { manager, state } = await makeManagerWithTips();
+        const first = manager._rotatingTipCandidates()[0];
+        assert(first, 'there are no rotating tips at all');
 
-        runAutoHide(manager, () => manager.showModeDescription('todo-mode'));
+        state.settings.helpTipShows = { [first.id]: LIMITS.HELP_ROTATING_TIP_MAX_SHOWS };
+        assert(!manager._rotatingTipCandidates().some((tip) => tip.id === first.id), `"${first.id}" is still offered after its last showing`);
+    });
 
-        if (helpWindowEl.innerHTML.includes('To-Do Mode')) {
-            throw new Error('the mode description is still showing after its auto-hide ran');
-        }
-        if (helpWindowEl.innerHTML !== statusHTML) {
-            throw new Error('auto-hide did not restore the original status message');
+    await test('the least-shown tip goes first', async () => {
+        const { manager, state } = await makeManagerWithTips();
+        const all = manager._rotatingTipCandidates();
+        assert(all.length >= 3, `expected several tips, got ${all.length}`);
+
+        const shows = {};
+        all.forEach((tip) => { shows[tip.id] = 2; });
+        shows[all[all.length - 1].id] = 0;
+        state.settings.helpTipShows = shows;
+        assert(manager._rotatingTipCandidates()[0].id === all[all.length - 1].id, 'a tip shown twice went before one never shown');
+    });
+
+    await test('a tip about an action retires once the action has been used HELP_ROTATING_TIP_RETIRE_USES times', async () => {
+        const { manager, state } = await makeManagerWithTips();
+        const about = tipsFile.helpWindow.find((entry) => entry.action);
+        assert(manager._rotatingTipCandidates().some((tip) => tip.id === about.id), `precondition: "${about.id}" should be offered`);
+
+        state.settings.quickActions = { counts: { [about.action]: LIMITS.HELP_ROTATING_TIP_RETIRE_USES - 1 } };
+        assert(manager._rotatingTipCandidates().some((tip) => tip.id === about.id), `"${about.id}" retired one use early`);
+
+        state.settings.quickActions.counts[about.action] = LIMITS.HELP_ROTATING_TIP_RETIRE_USES;
+        assert(!manager._rotatingTipCandidates().some((tip) => tip.id === about.id), `"${about.id}" still shows to someone who uses the feature`);
+    });
+
+    // The tips in the file describe Home View's buttons.
+    await test('in Focus View only the tips kept in labels are offered', async () => {
+        const { manager } = await makeManagerWithTips();
+        document.body.classList.add(DOM_CLASSES.FOCUS_MODE);
+        const fileIds = new Set(tipsFile.helpWindow.map((entry) => entry.id));
+        const offered = manager._rotatingTipCandidates();
+        assert(offered.length > 0, 'no tips at all in Focus View');
+        assert(!offered.some((tip) => fileIds.has(tip.id)), 'a Home View tip was offered in Focus View');
+    });
+
+    await test('the "tap here to recall" tip is only offered once there is something to recall, and a tap on it recalls', async () => {
+        const { manager, state } = await makeManagerWithTips();
+        assert(!manager._rotatingTipCandidates().some((tip) => tip.id === 'recall'), 'the recall tip is offered with nothing to recall');
+
+        manager.showModeDescription('todo-mode');
+        manager.dismissMessage();
+        assert(manager._rotatingTipCandidates().some((tip) => tip.id === 'recall'), 'the recall tip is not offered');
+
+        // Make it the only tip left so it is the one shown.
+        const shows = {};
+        manager._rotatingTipCandidates().forEach((tip) => { if (tip.id !== 'recall') shows[tip.id] = LIMITS.HELP_ROTATING_TIP_MAX_SHOWS; });
+        state.settings.helpTipShows = shows;
+        idleLongEnough(manager);
+        assert(manager._maybeShowRotatingTip() === true, 'the recall tip did not show');
+        assert(/see the last one again/.test(shownText()), `the tip reads "${shownText()}"`);
+
+        helpWindowEl.click();
+        assert(manager.activeMessageKind === 'mode', `a tap on "tap here" showed ${manager.activeMessageKind}`);
+        assert(manager._last && manager._last.kind === 'mode', 'the recall tip replaced the message it points at');
+    });
+
+    await test('a rotating tip from the file is escaped', async () => {
+        const { manager } = makeManager();
+        manager._enqueue(manager._tipMessage(null, { icon: 'lightbulb', text: '<img src=x onerror=alert(1)> tip' }));
+        assert(!helpWindowEl.querySelector('img'), 'text from the tips file reached the page as markup');
+        assert(shownText().includes('<img'), `the tip reads "${shownText()}"`);
+    });
+
+    // === THE REAL ON-SCREEN CHECK ===
+    resultsDiv.innerHTML += '<h4 class="test-section">👁️ Is it on screen?</h4>';
+
+    await test('_isOnScreen: false with no size, true when laid out in view, false when covered or off the edge', () => {
+        const { manager } = makeManager();
+        const check = () => realIsOnScreen.call(manager);
+        const style = helpWindowEl.getAttribute('style');
+        const cover = document.createElement('div');
+        try {
+            assert(check() === false, 'a window with no size counts as on screen');
+
+            helpWindowEl.style.cssText = 'display:block;position:fixed;top:20px;left:20px;width:200px;height:40px;z-index:2147483000;';
+            assert(check() === true, 'a window laid out in view does not count as on screen');
+
+            cover.style.cssText = 'position:fixed;inset:0;z-index:2147483600;';
+            document.body.appendChild(cover);
+            assert(check() === false, 'a window under a full-screen layer counts as on screen');
+            cover.remove();
+
+            helpWindowEl.style.left = '-5000px';
+            assert(check() === false, 'a window off the edge counts as on screen');
+        } finally {
+            cover.remove();
+            if (style === null) helpWindowEl.removeAttribute('style');
+            else helpWindowEl.setAttribute('style', style);
         }
     });
 
-    await test('recurring-removed message clears itself when the status line has not changed', () => {
-        const manager = new HelpWindowManager();
-        manager.isVisible = true;
-        manager.updateConstantMessage();
-        const statusHTML = helpWindowEl.innerHTML;
-
-        runAutoHide(manager, () => manager.showRecurringRemovedMessage());
-
-        if (helpWindowEl.innerHTML !== statusHTML) {
-            throw new Error('auto-hide did not restore the original status message');
-        }
-    });
-
-    await test('_restoreConstantMessage drops the cached parts key', () => {
-        const manager = new HelpWindowManager();
-        manager.isVisible = true;
-        manager.updateConstantMessage();
-
-        if (manager._currentPartsKey === null) {
-            throw new Error('precondition failed: updateConstantMessage did not cache a parts key');
-        }
-
-        // Stand in for a temporary message having overwritten the DOM behind the
-        // cache's back. Without the key being dropped, the restore is a no-op.
-        helpWindowEl.innerHTML = '<p>temporary</p>';
-        manager.isShowingModeDescription = false;
-        manager.isShowingCycleComplete = false;
-        manager._restoreConstantMessage();
-
-        if (helpWindowEl.innerHTML.includes('temporary')) {
-            throw new Error('_restoreConstantMessage left the temporary content in place');
-        }
-    });
+    // === ANNOUNCEMENTS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🔊 Announcements</h4>';
 
     // Nov 2026: #help-window is role="note", not a live region — its status line
     // was re-spoken after nearly every action. The one-off messages are
@@ -996,28 +1421,117 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         try { region.textContent = ''; return await fn(); } finally { if (made) region.remove(); else region.textContent = before; }
     };
 
-    await test('a mode description is announced', async () => {
+    await test('a mode description is announced, as the window shows it', async () => {
         await withLiveRegion(async () => {
-            const manager = new HelpWindowManager();
+            const { manager } = makeManager();
             manager.showModeDescription('todo-mode');
             const spoken = await spokenAfterFrame();
             if (!spoken.trim()) throw new Error('the mode description was not announced');
-            if (spoken.trim() !== (manager.helpWindow.textContent || '').replace(/\s+/g, ' ').trim()) {
+            if (spoken.trim() !== shownText()) {
                 throw new Error(`announced text differs from what the window shows: "${spoken}"`);
             }
-            clearTimeout(manager.modeDescriptionTimeout);
-            manager.isShowingModeDescription = false;
+        });
+    });
+
+    await test('a message is not announced until it can be seen', async () => {
+        await withLiveRegion(async () => {
+            const { manager } = makeManager();
+            onScreen = false;
+            manager.showModeDescription('todo-mode');
+            if ((await spokenAfterFrame()).trim()) throw new Error('a message behind something else was announced');
         });
     });
 
     await test('a status-line refresh is not announced', async () => {
         await withLiveRegion(async () => {
-            const manager = new HelpWindowManager();
-            manager.isShowingModeDescription = false;
-            manager.isShowingCycleComplete = false;
+            const { manager } = makeManager({ tasks: makeTasks(2, 0) });
             manager._restoreConstantMessage();
             if (await spokenAfterFrame()) throw new Error('the status line was announced');
         });
+    });
+
+    await test('a celebration is not announced here (cycleCompletion announces it)', async () => {
+        await withLiveRegion(async () => {
+            const { manager } = makeManager();
+            manager.showCycleCompleteMessage();
+            if (await spokenAfterFrame()) throw new Error('the help window announced the celebration as well');
+        });
+    });
+
+    // === LABELS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🏷️ Labels</h4>';
+
+    await test('refreshLabels redraws the showing message and keeps its clock', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showModeDescription('auto-cycle');
+            const timer = clock.pending(UI_TIMEOUTS.HELP_MODE_DESCRIPTION)[0];
+            helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_CONTENT}`).innerHTML = '<p>stale words</p>';
+
+            manager.refreshLabels();
+
+            assert(helpWindowEl.textContent.includes(getLabel('mode.autoTitle')), `window shows "${shownText()}"`);
+            const pending = clock.pending(UI_TIMEOUTS.HELP_MODE_DESCRIPTION);
+            assert(pending.length === 1 && pending[0] === timer, 'a label refresh restarted the message');
+        });
+    });
+
+    await test('refreshLabels redraws the status line when no message is showing', () => {
+        const { manager } = makeManager({ tasks: makeTasks(2, 0) });
+        helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_CONTENT}`).innerHTML = '<p>stale words</p>';
+        manager.refreshLabels();
+        assert(shownText().includes('2 tasks remaining'), `window shows "${shownText()}"`);
+    });
+
+    await test('the app\'s markup names the window from the label system', async () => {
+        const html = await fetch('/miniCycle.html').then((response) => response.text());
+        const tag = (html.match(/<div[^>]*\bid="help-window"[^>]*>/) || [])[0];
+        assert(tag, 'miniCycle.html has no #help-window');
+        assert(tag.includes('data-label-aria-key="help.windowLabel"'), `the window is not named from a label: ${tag}`);
+        assert(tag.includes('role="note"'), 'the window should stay role="note": as a live region it re-spoke its status line');
+        const name = getLabel('help.windowLabel');
+        assert(name && name !== 'help.windowLabel', 'help.windowLabel does not resolve');
+    });
+
+    // === TEARDOWN ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🗑️ Cleanup</h4>';
+
+    await test('destroy ends the showing message\'s clock and empties the queue', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager } = makeManager();
+            manager.showCycleCompleteMessage();
+            manager.showModeDescription('auto-cycle');
+            manager.destroy();
+            assert(clock.pending(UI_TIMEOUTS.HELP_CELEBRATION).length === 0, 'the celebration\'s timer survived destroy()');
+            assert(manager.activeMessageKind === null && manager._queue.length === 0 && !manager.hasRecallableMessage,
+                'destroy() left messages behind');
+        });
+    });
+
+    await test('destroy tears down timers, listeners, the subscription and the observer (idempotently)', () => {
+        const { manager, appState, state } = makeManager();
+        manager.destroy();
+        if (manager._changeHandler !== null) throw new Error('_changeHandler should be null after destroy');
+        if (manager._clickHandler !== null) throw new Error('_clickHandler should be null after destroy');
+        if (manager._customizeClickHandler !== null) throw new Error('_customizeClickHandler should be null after destroy');
+        if (manager._taskListObserver !== null) throw new Error('observer should be disconnected/nulled after destroy');
+        if (manager._eventListenersInitialized !== false) throw new Error('should reset the listeners-initialized flag');
+        if (manager._rotatingTipInterval !== null) throw new Error('the rotating-tip interval should be cleared');
+        if (appState.subscribers.length !== 0) throw new Error('the AppState subscription survived destroy()');
+        if (helpWindowEl.classList.contains(DOM_CLASSES.HELP_WINDOW_ACTIONABLE)) throw new Error('the window still looks tappable');
+
+        // The listeners are really gone, not just forgotten.
+        helpWindowEl.click();
+        const row = document.createElement('div');
+        row.className = 'task';
+        const button = document.createElement('button');
+        button.className = 'customize-btn';
+        row.appendChild(button);
+        taskListEl.appendChild(row);
+        button.click();
+        if (state.settings.customizerOpenCount) throw new Error('a destroyed manager still counts customizer opens');
+
+        manager.destroy();   // a second teardown must be safe
     });
 
     // === SUMMARY ===
@@ -1030,6 +1544,8 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         resultsDiv.innerHTML += '<div class="result fail">⚠️ Some tests failed</div>';
     }
 
+    HelpWindowManager.prototype._isOnScreen = realIsOnScreen;
+    setHelpWindowManagerDependencies(baseDeps);
     cleanupTestDOM();
     restoreOriginalData();
 

@@ -745,11 +745,10 @@ export async function resetTasksImpl(deps = {}) {
             helpWindowMgr.showCycleCompleteMessage();
         }
 
-        // Step 8.5: Chain recurring-removed message after cycle complete message (if applicable)
+        // Step 8.5: Recurring-removed message (if applicable). The Help window
+        // queues it behind the cycle-complete message and shows it next.
         if (result.recurringRemovedCount > 0) {
-            trackTimeout(setTimeout(() => {
-                helpWindowMgr?.showRecurringRemovedMessage?.();
-            }, 2100)); // fires after 2s cycle-complete message ends
+            helpWindowMgr?.showRecurringRemovedMessage?.();
         }
 
         // Step 9: Update undo/redo buttons
@@ -927,11 +926,10 @@ export async function deleteCompletedTasksImpl(activeCycleId, cycleData, taskLis
         resolvedHelpMgr.showTasksClearedMessage(tasksToDelete.length);
     }
 
-    // Chain recurring-removed message after tasks-cleared message (if applicable)
+    // Recurring-removed message (if applicable): the Help window queues it
+    // behind the tasks-cleared message and shows it next.
     if (recurringDeleteCount > 0) {
-        trackTimeout(setTimeout(() => {
-            resolvedHelpMgr?.showRecurringRemovedMessage?.();
-        }, 2100)); // fires after 2s tasks-cleared message ends
+        resolvedHelpMgr?.showRecurringRemovedMessage?.();
     }
 
     // Animate and remove from DOM, collect IDs

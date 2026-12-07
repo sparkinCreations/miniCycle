@@ -3712,6 +3712,25 @@ async function journeyNewRoutineHintMatchesBar(browser, baseURL) {
 // no break opportunity at all and spilled past the right edge (reported Oct
 // 2026). Both shapes are pinned: a long preamble wraps inside the box, and a
 // short one still breaks at the bullet with the CTA intact on its own line.
+//
+// The window opens on its welcome line and may follow it with a tip (Dec
+// 2026), so the journey first brings the status line up the way a user would:
+// a tap on the window dismisses the message showing.
+async function helpWindowStatusLine(page) {
+    for (let i = 0; i < 40; i++) {
+        const showing = await page.evaluate(() => {
+            const h = document.getElementById('help-window');
+            if (!h) return 'missing';
+            if (h.querySelector('.help-window-body')) return 'status';
+            h.click();
+            return 'message';
+        });
+        if (showing !== 'message') return showing === 'status';
+        await page.waitForTimeout(250);
+    }
+    return false;
+}
+
 async function journeyHelpWindowWraps(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
@@ -3739,6 +3758,8 @@ async function journeyHelpWindowWraps(browser, baseURL) {
             };
         });
 
+        record('a tap on the help window dismisses its message and the status line returns',
+            await helpWindowStatusLine(page), 'the status line never came back');
         const short = await measure();
         record('fixture: the help window is the narrow desktop column', !!short && short.helpWidth <= 240,
             `help window is ${short && short.helpWidth}px wide — the column case is not being exercised`);
@@ -3756,6 +3777,7 @@ async function journeyHelpWindowWraps(browser, baseURL) {
         });
         await page.reload({ waitUntil: 'domcontentloaded', timeout: 25000 });
         await bootApp(page);
+        await helpWindowStatusLine(page);
         await page.waitForFunction(() => /first task/i.test(document.querySelector('#help-window p')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
         const long = await measure();
         record('fixture: the empty-routine message is showing', !!long && /first task/i.test(long.text),

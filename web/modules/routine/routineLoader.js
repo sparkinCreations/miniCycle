@@ -593,9 +593,9 @@ function updateDependentComponents() {
   _deps.updateStatsPanel?.();
   _deps.refreshThemeLabels?.();  // Apply vocab theme colors and labels for the newly active routine
   // Release any temporary help-window content (mode description, customizer
-  // tip). Both hold isShowingModeDescription for 10-30s, and while it is set
-  // updateConstantMessage() early-returns — so switching routines shortly after
-  // changing modes left the PREVIOUS routine's message on screen. Not
+  // tip). Each holds the window for several seconds, and the status line is
+  // not redrawn under it — so switching routines shortly after changing modes
+  // left the PREVIOUS routine's message on screen. Not
   // updateHelpWindow(): that routes to refreshLabels(), which deliberately
   // PRESERVES the temporary state (it exists for theme changes, where keeping
   // it is correct).

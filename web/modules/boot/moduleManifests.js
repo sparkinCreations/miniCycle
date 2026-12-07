@@ -643,6 +643,7 @@ export const MODULE_MANIFESTS = {
         path: '../ui/helpWindowManager.js',
         phase: PHASES.UI_MANAGERS,
         requires: ['appInit', 'AppState', 'safeAddEventListener', 'getModal'],
+        optionalDeps: ['showNotification'],
         provides: [],
         provideInstance: 'helpWindowManager',
         api: 'ui'

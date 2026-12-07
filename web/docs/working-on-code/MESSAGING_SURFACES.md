@@ -23,32 +23,58 @@ Does the message only make sense when the task list is empty?
 
 Is the message ambient status that updates as state changes
 (progress, counts, cycle state)?
-└── YES → Help window (helpWindowManager)
+├── YES → Help window status line (helpWindowManager)
+└── NO  → Continue ↓
+
+Is it ONE line that teaches something, with nothing for the user to decide?
+└── YES → Help window temporary message (helpWindowManager, through its queue)
 ```
 
 ---
 
-## 1. Help Window — Ambient Status
+## 1. Help Window — Status Line and One-Line Messages
 
 **Element:** `#help-window` (managed by `modules/ui/helpWindowManager.js`)
 
-**Purpose:** Always-visible status line that reflects the current state of the active routine. Updates automatically on task changes, mode changes, cycle completion, etc.
+**Purpose:** Two jobs in one pill.
 
-**Lifecycle:** Persistent. Visible whenever the user is on the task view (in normal mode and focus mode).
+1. **The status line.** Always there, read from state, redrawn when the open routine changes: tasks remaining, cycles completed (or tasks cleared in To-Do mode) and the routine's storage size.
+2. **Temporary messages**, one at a time, each for a set time, after which the status line returns. Since Dec 2026 they all go through one queue (`_enqueue`), most important first:
+
+| Order | Message | Stays | Notes |
+|---|---|---|---|
+| 1 | `Cycle Complete! Tasks reset.` / `3 tasks cleared!` | `HELP_CELEBRATION` (2s) | Holds its time through the reset that follows it |
+| 2 | `Welcome to miniCycle!` | `HELP_WELCOME` (2.5s) | Once per visit, from the moment it can be seen |
+| 3 | `Recurring tasks removed` | `HELP_TIP` (10s) | Waits behind the celebration it is raised with |
+| 4 | A mode's description | `HELP_MODE_DESCRIPTION` (10s) | Switching again describes the new mode at once |
+| 5 | A tip about what was just touched (customizer, Focus View exit) | `HELP_TIP` (10s) | Never waits: if something more important is showing it is dropped |
+| 6 | A first-use notice (`works offline`, `install`) | `HELP_NOTICE` (6s) | Waits its turn however long; a notification instead when the Help window is switched off |
+| 7 | A rotating tip | `HELP_TIP` (10s) | Only when nothing else is showing and the user has paused |
+
+**Lifecycle:** Persistent. Visible whenever the user is on the task view (in Home View and Focus View), unless they switched it off in Personalization.
+
+**Three rules every temporary message follows** (do not work around them by writing to the element yourself):
+
+- **Its clock starts when it can be seen.** Behind the loading screen, the first-run screen, a dialog or the other panel it waits. Measured before the queue: the welcome line was on screen for a tenth of a second, and the first visit's "works offline" played to the back of the first-run screen.
+- **The task count is never stale under it.** Checking, adding or removing a task ends the message and the status line returns. Only the welcome line and the two celebrations hold their time.
+- **The last one can be brought back.** A tap on the window (or its recall button, for keyboard and screen readers) dismisses the message showing, or shows the last informational one again. The welcome line and the celebrations are not recalled, and a routine switch forgets the last message.
 
 **Examples of good content:**
-- `📋 5 tasks remaining • 1 cycle completed • 💾 ~1.2 KB`
-- `🎉 All tasks complete! • 0 cycles completed`
-- `📝 Add your first task to get started! • 0 cycles completed`
-- `✅ Cycle Complete! Tasks reset.` (transient flash, 2s)
-- `🔄 Auto Cycle Mode — Tasks automatically reset...` (mode description, 30s)
+- `5 tasks remaining • 1 cycle completed • ~1 KB` (status line; each part has its icon)
+- `All tasks complete! • 3 cycles completed • ~2 KB`
+- `Tasks only reset when you click the Complete Cycle button.` (mode description)
+- `You can drag a notification anywhere, and miniCycle remembers the spot.` (rotating tip)
 
 **Don't put here:**
-- Action confirmations ("Tasks cleared!") — those are notifications
-- Step-by-step guidance ("Tap here, then tap there") — those go in the empty state or onboarding
-- Anything destructive — those need modals
+- Confirmation of something the user just did ("Routine renamed", "Task deleted") — those are notifications. The two celebrations are the exception because the window is where the count they change lives.
+- Step-by-step guidance ("Tap here, then tap there") — those go in the empty state or onboarding. A tip here is ONE line that is true wherever the window can be seen.
+- Anything the user has to answer or could lose data by missing — those need modals. A message here can be ended by checking a task.
 
-**How to update:** The help window watches AppState and DOM mutations automatically. To force a refresh (e.g., after vocab theme change), call `this.deps.updateHelpWindow?.()` (which is wired to `helpWindowManager.refreshLabels()`).
+**Adding a message:** build it in a `show*()` method and hand it to `_enqueue()`; never write `#help-window` directly (the window also holds the recall button and the task view's drag handle, and a direct write removes both). Put its duration in `UI_TIMEOUTS` and choose its place in `MESSAGE_RANK`.
+
+**Rotating tips** come from two places. Tips that need the device's wording ("Tap" / "Click"), a condition or a tap action are labels (`help.tip*`, listed in `LABEL_ROTATING_TIPS`). The rest are the `helpWindow` list in `modules/labels/loading-tips.json`: each entry names an `inApp` line word for word (a test fails if it does not), with an `id` and, where there is one, the Quick Actions `action` it teaches. A tip stops after `LIMITS.HELP_ROTATING_TIP_MAX_SHOWS` showings, or once its action has been used `LIMITS.HELP_ROTATING_TIP_RETIRE_USES` times. The customizer tip is different on purpose: it never retires by being shown, only once the +/- button has been used twice. `settings.helpTipsEnabled === false` turns rotating tips off; **not for public use yet**: nothing in the app sets it and there is no switch for it.
+
+**How to update:** The status line re-reads state on every AppState change and on task events. To force a refresh (e.g., after vocab theme change), call `this.deps.updateHelpWindow?.()` (which is wired to `helpWindowManager.refreshLabels()`).
 
 **Labels live in:** `defaultLabels.js` under the `help:` block. Themed via `LENS_SENSITIVE_KEYS`.
 
@@ -166,7 +192,7 @@ showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_OVERLAY, {
 
 | Surface | Persistent? | Reflects state? | User action? | Blocking? |
 |---|---|---|---|---|
-| **Help window** | Yes (always visible) | Yes (auto-updates) | No | No |
+| **Help window** | Status line: yes. Messages: seconds, and the last can be recalled | Yes (auto-updates) | No | No |
 | **#empty-state** | Yes (when empty) | Yes (visible iff 0 tasks) | No | No |
 | **Notification** | No (auto-dismiss) | No (one-shot) | Yes (response) | No |
 | **Modal** | Until dismissed | No | Sometimes (destructive op) | Yes |
@@ -177,7 +203,7 @@ showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_OVERLAY, {
 
 ### "Putting onboarding guidance in the help window"
 
-The help window is for ambient status, not step-by-step guidance. If a user needs to know *how* to do something specific to the current screen, that goes in `#empty-state` (or a tooltip / contextual help).
+The help window is for ambient status and one-line tips, not step-by-step guidance. If a user needs to know *how* to do something specific to the current screen, in more than one line or in order, that goes in `#empty-state` (or a tooltip / contextual help).
 
 > **Fix:** Wrong place — moved to `#empty-state` with a focus-mode-specific variant (CSS-swap pattern).
 
@@ -200,7 +226,8 @@ progress badge to see detailed completion stats"* (Sep 2026). Roughly two thirds
 of the pool pointed at things that did not exist yet.
 
 The file now carries **three audience-scoped lists** — `firstRun`, `inApp` and
-`useCases` — and each reader picks by audience. The boot rotator detects the
+`useCases` — and each reader picks by audience. (A fourth key, `helpWindow`, is
+not another audience: it marks which `inApp` lines the Help window also shows.) The boot rotator detects the
 first-run screen via `#first-run-restore`, an element that exists only there.
 
 **Check:** any message shown on more than one surface. Ask what is true for the

@@ -2919,7 +2919,17 @@ export const DEFAULT_LABELS = deepFreeze({
         // Help-window tip when the pointer rests on the Focus View exit button
         // (inward brackets): names what the icon does, once per page load.
         focusExitTip:      'This button leaves Focus View and returns to Home View.',
-        recurringRemoved:  'Recurring {taskWord} removed — they\'ll return on schedule'
+        recurringRemoved:  'Recurring {taskWord} removed — they\'ll return on schedule',
+        // The window's accessible name, and its recall control: a tap on the
+        // window (or this button, for keyboard and screen readers) dismisses the
+        // message showing, or brings the last one back.
+        windowLabel:       'Help information',
+        recallAction:      'Show the last message again',
+        dismissAction:     'Dismiss this message',
+        // Rotating tips (helpWindowManager): shown now and then while the user is
+        // idle. The rest of the pool is the "helpWindow" list in loading-tips.json.
+        tipRecall:         { touch: 'Missed a message? Tap here to see the last one again.', pointer: 'Missed a message? Click here to see the last one again.' },
+        tipDragNotifications: 'You can drag a notification anywhere, and miniCycle remembers the spot.'
     },
 
     // ========================================================================

@@ -218,28 +218,26 @@ radio.addEventListener('change', () => {
 
 ### 6. Help window guard blocks themed label updates (Fixed Feb 2026)
 
-`helpWindowManager.updateConstantMessage()` has a guard:
+`helpWindowManager.updateConstantMessage()` leaves the window alone while a
+temporary message is showing (a mode's description, a tip, "Cycle Complete!"),
+so when `refreshThemeLabels()` called `updateHelpWindow()` during one, the
+message stayed in the old theme's words.
 
-```javascript
-if (this.isShowingCycleComplete || this.isShowingModeDescription) return;
-```
-
-When `refreshThemeLabels()` calls `updateHelpWindow()`, the help window ignores the call if a mode description is being shown (30-second window after mode switch). The help text stays in the old theme.
-
-**Fix:** A `refreshLabels()` method was added that handles all three help window states:
+**Fix:** `refreshLabels()` handles both cases. Every temporary message carries a
+`render()` function, so the one showing is drawn again with the new labels and
+keeps its clock; with no message showing, the status line is redrawn from
+scratch (current code, since the Dec 2026 message queue):
 
 ```javascript
 refreshLabels() {
-    if (this.isShowingModeDescription && this.currentMode) {
-        this.showModeDescription(this.currentMode);  // Re-render with new theme
+    if (!this.helpWindow) return;
+
+    if (this._active) {
+        this._setContent(this._active.render());   // same message, new words, same clock
         return;
     }
-    if (this.isShowingCycleComplete) {
-        this.showCycleCompleteMessage();
-        return;
-    }
-    this.currentMessage = null;  // Clear cache
-    this.updateConstantMessage();
+
+    this._restoreConstantMessage();   // drops the cached parts key, then redraws
 }
 ```
 
