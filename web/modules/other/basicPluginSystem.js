@@ -11,14 +11,25 @@
 
 import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { derivePluginEvents, PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 
 const di = createDIModule('BasicPluginSystem', {
     appInit: optional(null),
     showNotification: optional(null),
-    AppState: optional(null)
+    AppState: optional(null),
+    // Read at event time to tell a reset or an undo apart from a user action
+    // (isResetting / isPerformingUndoRedo). Optional: without it every event
+    // is reported with source 'user'.
+    AppGlobalState: optional(null)
 });
 
 export const setBasicPluginSystemDependencies = di.setDependencies;
+
+/** AppState subscription key used by the plugin host. */
+const HOST_SUBSCRIPTION_KEY = 'pluginHost';
+
+/** How many recent event ids the manager remembers to drop duplicates. */
+const DISPATCHED_ID_MEMORY = 500;
 
 /**
  * Simple Event Bus for Plugin Communication
@@ -88,7 +99,50 @@ class MiniCyclePlugin {
         this.version = version;
         this.enabled = false;
         this.initialized = false;
+        /** @type {Function[]} Cleanups run by the manager whenever the plugin is disabled. */
+        this._disposers = [];
     }
+
+    /**
+     * Register a cleanup (remove a listener, clear a timer, drop a DOM node).
+     * The manager runs every registered cleanup when the plugin is disabled —
+     * even if onLoad() failed halfway or onUnload() throws — so a plugin cannot
+     * leave listeners behind by forgetting its own teardown.
+     * @param {Function} fn
+     * @returns {Function} The same function, for convenience
+     */
+    addDisposer(fn) {
+        if (typeof fn === 'function') this._disposers.push(fn);
+        return fn;
+    }
+
+    /**
+     * Run and forget every registered cleanup. Each runs in isolation.
+     * @returns {number} How many cleanups threw
+     */
+    _runDisposers() {
+        const disposers = this._disposers.splice(0);
+        let failures = 0;
+        // Reverse order: undo the most recent setup first.
+        for (let i = disposers.length - 1; i >= 0; i--) {
+            try {
+                disposers[i]();
+            } catch (error) {
+                failures++;
+                console.error(`Plugin ${this.name}: cleanup failed`, error);
+            }
+        }
+        return failures;
+    }
+
+    /**
+     * Receive a lifecycle event derived from an AppState change (see
+     * pluginEvents.js for the types, payloads and order). Override in
+     * subclasses. May return a Promise; a rejection is logged, never thrown
+     * into the app.
+     * @param {Object} _event
+     */
+    onEvent(_event) {}
 
     // Getter for accessing module-level deps via DI container
     get deps() {
@@ -218,6 +272,18 @@ class PluginManager {
         /** @type {Map<string, Array<{plugin: string, method: Function}>>} */
         this.hooks = new Map();
 
+        // Plugin host — attached to AppState only while at least one plugin is
+        // enabled, so an install with no plugin pays nothing.
+        /** @type {Object|null} The AppState instance we subscribed to */
+        this._hostAppState = null;
+        /** @type {Object[]} Events derived but not yet delivered */
+        this._eventQueue = [];
+        this._flushScheduled = false;
+        this._eventSeq = 0;
+        /** @type {Set<string>} Recently delivered event ids (duplicate guard) */
+        this._dispatchedIds = new Set();
+        this._onStateChange = this._onStateChange.bind(this);
+
         this.initEventHooks();
     }
 
@@ -273,23 +339,30 @@ class PluginManager {
 
         try {
             await plugin.onLoad();
-            plugin.enabled = true;
-            plugin.initialized = true;
-            
-            // Register plugin hooks
-            this.registerPluginHooks(plugin);
-            
-            return true;
         } catch (error) {
             console.error(`Failed to enable plugin ${pluginName}:`, error);
+            // Whatever onLoad set up before it threw must not outlive it.
+            plugin._runDisposers();
             return false;
         }
+
+        plugin.enabled = true;
+        plugin.initialized = true;
+        this.registerPluginHooks(plugin);
+        this._syncHost();
+        return true;
     }
 
     /**
-     * Disable an enabled plugin — calls onUnload() and unregisters hooks
+     * Disable an enabled plugin — calls onUnload(), unregisters hooks and runs
+     * every cleanup the plugin registered with addDisposer().
+     *
+     * The plugin ends up disabled even when onUnload() throws: a half-disabled
+     * plugin would keep receiving events while its UI says it is off. The
+     * return value reports whether its own teardown succeeded.
      * @param {string} pluginName - Name of the plugin to disable
-     * @returns {Promise<boolean>} True if disabled successfully
+     * @returns {Promise<boolean>} True if the plugin's teardown succeeded;
+     *   false if it was not enabled, or its onUnload/cleanups reported an error
      */
     async disable(pluginName) {
         const plugin = this.plugins.get(pluginName);
@@ -297,18 +370,164 @@ class PluginManager {
             return false;
         }
 
+        let ok = true;
         try {
             await plugin.onUnload();
-            plugin.enabled = false;
-            
-            // Unregister plugin hooks
-            this.unregisterPluginHooks(plugin);
-            
-            return true;
         } catch (error) {
-            console.error(`Failed to disable plugin ${pluginName}:`, error);
-            return false;
+            ok = false;
+            console.error(`Failed to disable plugin ${pluginName} cleanly:`, error);
         }
+
+        plugin.enabled = false;
+        this.unregisterPluginHooks(plugin);
+        if (plugin._runDisposers() > 0) ok = false;
+        this._syncHost();
+        return ok;
+    }
+
+    /**
+     * @returns {boolean} True if any registered plugin is enabled
+     */
+    hasEnabledPlugins() {
+        for (const plugin of this.plugins.values()) {
+            if (plugin.enabled) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Boot-retry teardown (moduleLoader.destroyAllModules). Detaches the host
+     * from the AppState it subscribed to; plugin state is left as is, because
+     * the retry boots a fresh AppState and the user's choice to enable a
+     * plugin is not a module's to undo.
+     */
+    destroy() {
+        if (this._hostAppState) {
+            this._hostAppState.unsubscribe(HOST_SUBSCRIPTION_KEY, this._onStateChange);
+            this._hostAppState = null;
+        }
+        this._eventQueue.length = 0;
+    }
+
+    /**
+     * @returns {boolean} True while the host is subscribed to AppState
+     */
+    isHostAttached() {
+        return this._hostAppState !== null;
+    }
+
+    // ------------------------------------------------------------------
+    // Plugin host: AppState change → derived events → plugin.onEvent()
+    // ------------------------------------------------------------------
+
+    /**
+     * Subscribe to AppState while any plugin is enabled; unsubscribe when the
+     * last one is disabled. Safe to call at any time.
+     * @private
+     */
+    _syncHost() {
+        const wanted = this.hasEnabledPlugins();
+        if (wanted && !this._hostAppState) {
+            const AppState = di.resolve().AppState;
+            if (AppState && typeof AppState.subscribe === 'function') {
+                AppState.subscribe(HOST_SUBSCRIPTION_KEY, this._onStateChange);
+                this._hostAppState = AppState;
+            } else {
+                console.warn('⚠️ Plugin host: AppState not injected — plugins will receive no events');
+            }
+        } else if (!wanted && this._hostAppState) {
+            this._hostAppState.unsubscribe(HOST_SUBSCRIPTION_KEY, this._onStateChange);
+            this._hostAppState = null;
+            // Nothing is listening any more; drop what was not delivered yet.
+            this._eventQueue.length = 0;
+        }
+    }
+
+    /**
+     * Where this change came from, read at the moment it happens.
+     * @param {Object} [meta] - The third argument AppState passes to subscribers
+     * @returns {string} One of PLUGIN_EVENT_SOURCE
+     * @private
+     */
+    _sourceFor(meta) {
+        if (meta && meta.external) return PLUGIN_EVENT_SOURCE.EXTERNAL;
+        const gs = di.resolve().AppGlobalState;
+        if (gs && gs.isPerformingUndoRedo) return PLUGIN_EVENT_SOURCE.UNDO;
+        if (gs && gs.isResetting) return PLUGIN_EVENT_SOURCE.RESET;
+        return PLUGIN_EVENT_SOURCE.USER;
+    }
+
+    /**
+     * AppState subscriber. Runs synchronously inside AppState.update(), so it
+     * only DERIVES the events here — while newState is still exactly the state
+     * this update produced — and delivers them in a microtask, after the update
+     * has returned. Plugins never run inside the core's update.
+     * @param {Object} newState
+     * @param {Object} oldState
+     * @param {Object} [meta]
+     * @private
+     */
+    _onStateChange(newState, oldState, meta) {
+        let events;
+        try {
+            events = derivePluginEvents(oldState, newState, {
+                source: this._sourceFor(meta),
+                makeId: () => `plugin-evt-${Date.now()}-${this._eventSeq++}`
+            });
+        } catch (error) {
+            console.error('Plugin host: could not derive events', error);
+            return;
+        }
+        if (events.length === 0) return;
+        this._eventQueue.push(...events);
+        this._scheduleFlush();
+    }
+
+    /** @private */
+    _scheduleFlush() {
+        if (this._flushScheduled) return;
+        this._flushScheduled = true;
+        queueMicrotask(() => {
+            this._flushScheduled = false;
+            const batch = this._eventQueue.splice(0);
+            for (const event of batch) this.dispatchEvent(event);
+        });
+    }
+
+    /**
+     * Deliver one event to every enabled plugin, in registration order.
+     * A plugin that throws or rejects is logged and skipped; the others still
+     * receive the event. An event id seen recently is not delivered twice.
+     * @param {Object} event - See pluginEvents.js
+     * @returns {number} How many plugins received it
+     */
+    dispatchEvent(event) {
+        if (!event || typeof event.type !== 'string') return 0;
+        if (event.eventId) {
+            if (this._dispatchedIds.has(event.eventId)) return 0;
+            this._dispatchedIds.add(event.eventId);
+            if (this._dispatchedIds.size > DISPATCHED_ID_MEMORY) {
+                // Sets iterate in insertion order: drop the oldest id.
+                this._dispatchedIds.delete(this._dispatchedIds.values().next().value);
+            }
+        }
+
+        let delivered = 0;
+        for (const plugin of this.plugins.values()) {
+            if (!plugin.enabled || typeof plugin.onEvent !== 'function') continue;
+            delivered++;
+            try {
+                const result = plugin.onEvent(event);
+                if (result && typeof result.then === 'function') {
+                    result.then(undefined, (error) => {
+                        console.error(`Plugin ${plugin.name} failed on '${event.type}':`, error);
+                    });
+                }
+            } catch (error) {
+                console.error(`Plugin ${plugin.name} failed on '${event.type}':`, error);
+            }
+        }
+        return delivered;
     }
 
     /**
@@ -413,5 +632,25 @@ class PluginManager {
 // Create plugin manager instance
 const pluginManager = new PluginManager();
 
+/**
+ * Module-loader entry point. The module is `deferred` in moduleManifests.js:
+ * nothing loads it at boot, so an install with no plugin enabled never parses
+ * it. Whatever enables a plugin first calls ensureModuleLoaded('basicPluginSystem'),
+ * which wires the deps below and returns the manager.
+ * @param {Object} [dependencies]
+ * @returns {PluginManager}
+ */
+export function initBasicPluginSystem(dependencies = {}) {
+    setBasicPluginSystemDependencies(dependencies);
+    return pluginManager;
+}
+
 // Export for module use
-export { PluginManager, MiniCyclePlugin, EventBus, pluginManager };
+export {
+    PluginManager,
+    MiniCyclePlugin,
+    EventBus,
+    pluginManager,
+    PLUGIN_EVENT,
+    PLUGIN_EVENT_SOURCE
+};

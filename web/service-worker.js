@@ -325,6 +325,7 @@ var BOOT_CRITICAL = [
   './modules/features/backupReminder.js',
   './modules/features/soundEffects.js',
   './modules/other/basicPluginSystem.js',
+  './modules/other/pluginEvents.js',
   // July 2026 drift fix (test:sw caught these missing):
   './modules/features/uxRatings.js',
   './modules/ui/focusTaskPanel.js',

@@ -701,7 +701,7 @@ export const MODULE_MANIFESTS = {
         // could not see this gap: its facade detection knows `this.deps` / `_deps` /
         // `this.m.dependencies` / `this._rawDeps`, but taskCore reads a local
         // `resolvedDeps` alias 41 times.
-        optionalDeps: ['AppGlobalState', 'showCompletionAnimation', 'showClearAnimation', 'handleTaskListMovement', 'logHistoryEvent', 'showMilestoneCelebrationOverlay', 'recordMultipleClearedTasks', 'triggerLogoScan', 'checkAchievements', 'startReminders', 'checkBackupReminderOnTaskClear', 'DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS', 'DEFAULT_TASK_OPTION_BUTTONS', 'animateProgressBarEmpty', 'animateProgressBarFill', 'checkCompleteAllButton', 'checkMiniCycle', 'checkOverdueTasks', 'enableDragAndDropOnTask', 'incrementCycleCount', 'isPerformingUndoRedo', 'isTouchDevice', 'pluginManager', 'recurringPanel', 'updateArrowsInDOM', 'updateMainMenuHeader', 'updateMoveArrowsVisibility', 'updateProgressBar', 'updateRecurringPanelButtonVisibility', 'updateStatsPanel', 'updateCompletedTasksCount', 'requestUIUpdate',
+        optionalDeps: ['AppGlobalState', 'showCompletionAnimation', 'showClearAnimation', 'handleTaskListMovement', 'logHistoryEvent', 'showMilestoneCelebrationOverlay', 'recordMultipleClearedTasks', 'triggerLogoScan', 'checkAchievements', 'startReminders', 'checkBackupReminderOnTaskClear', 'DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS', 'DEFAULT_TASK_OPTION_BUTTONS', 'animateProgressBarEmpty', 'animateProgressBarFill', 'checkCompleteAllButton', 'checkMiniCycle', 'checkOverdueTasks', 'enableDragAndDropOnTask', 'incrementCycleCount', 'isPerformingUndoRedo', 'isTouchDevice', 'recurringPanel', 'updateArrowsInDOM', 'updateMainMenuHeader', 'updateMoveArrowsVisibility', 'updateProgressBar', 'updateRecurringPanelButtonVisibility', 'updateStatsPanel', 'updateCompletedTasksCount', 'requestUIUpdate',
             'validateAndSanitizeTaskInput', 'loadTaskContext', 'createOrUpdateTaskData',
             'createTaskDOMElements', 'setupTaskInteractions', 'finalizeTaskCreation',
             'captureStateSnapshot', 'enableUndoSystemOnFirstInteraction', 'updateUndoRedoButtons',
@@ -907,12 +907,15 @@ export const MODULE_MANIFESTS = {
         path: '../other/basicPluginSystem.js',
         phase: PHASES.TESTING,
         requires: ['appInit', 'AppState', 'showNotification'],
+        optionalDeps: ['AppGlobalState'],
         provides: ['pluginManager'],
         api: 'plugins',
         optional: true,
-        // Deferred: inert plugin substrate — no plugins are registered at boot and
-        // every pluginManager consumer guards with ?. (taskCycleReset triggerHook).
-        // No UI entry point, so it simply stays unloaded (zero behavior change today).
+        // Deferred: nothing loads it at boot, so an install with no plugin
+        // enabled never parses it (zero behavior change). Enabling a plugin
+        // loads it via ensureModuleLoaded('basicPluginSystem'). No core module
+        // calls into it: the plugin host derives lifecycle events from
+        // AppState changes (pluginEvents.js) while a plugin is enabled.
         deferred: true
     }
 };

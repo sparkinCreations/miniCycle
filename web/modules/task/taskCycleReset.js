@@ -89,7 +89,6 @@ const di = createDIModule('TaskCycleReset', {
     showCompletionAnimation: optional(null),
     showClearAnimation: optional(null),
     helpWindowManager: optional(null),
-    pluginManager: optional(null),
     recurringCore: optional(null),
     removeRecurringTasksFromCycle: optional(null),
     checkMiniCycle: optional(null),
@@ -108,7 +107,7 @@ const di = createDIModule('TaskCycleReset', {
 });
 
 // Late-binding deps via Proxy
-/** @type {{appInit: Object|null, AppState: Object|null, autoSave: Function|null, isPerformingUndoRedo: Function|null, showNotification: Function|null, showConfirmationModal: Function|null, captureStateSnapshot: Function|null, updateUndoRedoButtons: Function|null, updateCompletedTasksCount: Function|null, incrementCycleCount: Function|null, animateProgressBarFill: Function|null, animateProgressBarEmpty: Function|null, showCompletionAnimation: Function|null, helpWindowManager: Object|null, pluginManager: Object|null, recurringCore: Object|null, removeRecurringTasksFromCycle: Function|null, checkMiniCycle: Function|null, querySelector: Function|null, querySelectorAll: Function|null, requestUIUpdate: Function|null}} */
+/** @type {{appInit: Object|null, AppState: Object|null, autoSave: Function|null, isPerformingUndoRedo: Function|null, showNotification: Function|null, showConfirmationModal: Function|null, captureStateSnapshot: Function|null, updateUndoRedoButtons: Function|null, updateCompletedTasksCount: Function|null, incrementCycleCount: Function|null, animateProgressBarFill: Function|null, animateProgressBarEmpty: Function|null, showCompletionAnimation: Function|null, helpWindowManager: Object|null, recurringCore: Object|null, removeRecurringTasksFromCycle: Function|null, checkMiniCycle: Function|null, querySelector: Function|null, querySelectorAll: Function|null, requestUIUpdate: Function|null}} */
 const _deps = new Proxy({}, {
     get(_, prop) {
         return di.resolve()[prop];
@@ -660,7 +659,6 @@ export async function resetTasksImpl(deps = {}) {
             helpWindowManager: deps.helpWindowManager || _deps.helpWindowManager,
             showCompletionAnimation: deps.showCompletionAnimation || _deps.showCompletionAnimation,
             updateUndoRedoButtons: deps.updateUndoRedoButtons || _deps.updateUndoRedoButtons,
-            pluginManager: deps.pluginManager || _deps.pluginManager,
             recurringCore: deps.recurringCore || _deps.recurringCore,
             autoSave: deps.autoSave || _deps.autoSave,
             updateStatsPanel: deps.updateStatsPanel || _deps.updateStatsPanel,
@@ -756,12 +754,7 @@ export async function resetTasksImpl(deps = {}) {
             mergedDeps.updateUndoRedoButtons();
         }
 
-        // Step 10: Trigger plugin hook (if pluginManager available)
-        if (mergedDeps.pluginManager?.triggerHook) {
-            mergedDeps.pluginManager.triggerHook('cycleReset', { cycleId: activeCycle });
-        }
-
-        // Step 11: Schedule cleanup and release lock
+        // Step 10: Schedule cleanup and release lock
         trackTimeout(setTimeout(() => {
             if (mergedDeps.recurringCore?.watchRecurringTasks) {
                 mergedDeps.recurringCore.watchRecurringTasks();
