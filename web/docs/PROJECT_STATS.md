@@ -22,7 +22,7 @@
 | **Lite Version** | 2.097 (frozen) |
 | **Schema Version** | 2.6 |
 | **Total Modules** | 179 |
-| **Total Tests** | 4340 |
+| **Total Tests** | 4343 |
 | **CSS Files** | 45 |
 | **JSDoc Blocks** | 1799 |
 | **Documentation Files** | 263 |
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4340 |
+| Total Tests | 4343 |
 | Test Files | 154 |
 | Platforms Tested | Mac, iPad, iPhone |
 

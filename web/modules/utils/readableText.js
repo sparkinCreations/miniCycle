@@ -19,12 +19,15 @@
  * bottom and the subtitle and header buttons at the top, so each is now chosen
  * against its own end of the gradient.
  *
- * Pure: no DI, no state. preferencesManager sets these on <html> beside the
+ * Pure: no DI, no state; it imports only core/constants.js (itself a leaf).
+ * preferencesManager sets these on <html> beside the
  * --pref-* vars; themeManager sets them on <body> for a vocab theme (body wins
  * while the vocab theme is active, and clears them when it ends).
  *
  * @module utils/readableText
  */
+
+import { COLORS } from '../core/constants.js';
 
 /** The custom properties this module owns on an element's inline style. */
 export const READABLE_TEXT_VARS = Object.freeze([
@@ -251,7 +254,7 @@ const ACTION_GLASS_ALPHA = 0.25;
  */
 const ACTION_GLASS_ALPHA_DARK_PAGE = 0.08;
 /** The buttons' own colours when the user picked none (--color-navy, --color-todo-btn). */
-const ACTION_DEFAULT_PICKS = Object.freeze({ complete: '#2c3270', clear: '#3b82f6' });
+const ACTION_DEFAULT_PICKS = Object.freeze({ complete: COLORS.ACTION_COMPLETE_DEFAULT, clear: COLORS.ACTION_CLEAR_DEFAULT });
 /**
  * What the words must reach on the MODELLED glass. Above 4.5 on purpose: the
  * drawn glass also carries the page pattern, a white rim and a blur, and came

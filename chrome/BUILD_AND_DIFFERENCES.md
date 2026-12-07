@@ -193,9 +193,12 @@ phone apps hand them to the OS through `capacitorBridge.js`:
 | `syncDueDateNotifications()` | `dueDates.js` | Up to `LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX` due-day moments, re-planned on every state change |
 | `chrome.alarms.onAlarm` | generated `background.js` | Wakes the worker, reads the words, checks the permission is still held, posts with `registration.showNotification` |
 
-The contract between the page and the worker is two names. Change them in both places
-(`extensionBridge.js` and the `background.js` template in `web/scripts/build-chrome-full.cjs`)
-or not at all:
+The contract between the page and the worker is two names. Both sides take them from
+`EXTENSION_NOTIFICATIONS` in `web/modules/core/constants.js`: `extensionBridge.js` imports the
+block, and `web/scripts/build-chrome-full.cjs` reads it at build time and writes the values into
+the generated `background.js` (the worker is not a module and cannot import it). Change a name
+there and both follow. The handover window (`DUE_HANDOVER_MS`) and the worker's too-late limit
+(`TOO_LATE_MS`) live in the same block.
 
 - alarm name `minicycle:<kind>:<moment>` (the moment in epoch ms; the worker finds the words by it)
 - storage key `minicycleNotify:<kind>` holding `{ tag, items: [{ at, title, body }] }`
@@ -231,6 +234,10 @@ Things worth knowing before changing any of it:
   starts; the worker drops one that is more than 12 hours late rather than post stale news.
 - **Chrome can drop alarms** on a browser restart or an extension update, so the worker
   re-creates them from the stored words on `onStartup` and `onInstalled`.
+- **A factory reset clears them first.** What Chrome holds includes each due-date notice's
+  words, task names among them. `cancelScheduledNotifications()` in `backupRestoreManager.js`
+  cancels both kinds before the reset deletes anything, as it does the phone's. Before that the
+  next boot cleared them, so closing the side panel between the wipe and the reload left them.
 - **No permission, no alarms.** Scheduling checks `chrome.permissions.contains` first and the
   worker checks again before posting, so taking the permission back in Chrome stops delivery.
 - Clicking a notification focuses an open miniCycle page, or opens the app in a tab (a worker

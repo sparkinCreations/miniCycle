@@ -19,6 +19,9 @@ import { getLabel } from '../labels/labelResolver.js';
 // and share already take.
 import { isNativeApp, getNativePlatform, shareRoutineFileNative, saveFileToDocumentsNative, saveFileAsNative, cancelNativeReminderSeries, cancelNativeDueDateNotifications } from '../platform/capacitorBridge.js';
 import { isDesktopApp } from '../platform/desktopBridge.js';
+// The Chrome extension holds scheduled notifications too (with Chrome, for its
+// background worker); the factory reset clears them like the phone's.
+import { cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../platform/extensionBridge.js';
 // Pure, DI-free module (same known-acceptable dual-instance pattern as
 // appState's static import of it) — shared payload validation with the
 // testing modal's IndexedDB restore.
@@ -1796,19 +1799,30 @@ export async function deletePreMigrationCopy() {
 // ============================================================================
 
 /**
- * Cancel every notification the phone apps scheduled ahead — the reminder
- * series and the due-day notifications. The phone keeps them through anything
- * the app deletes, so a factory reset that skipped this left the phone
- * delivering reminders after "everything" was gone. No-op on the web; the
- * bridge calls swallow their own errors.
+ * Cancel every notification scheduled ahead outside the page — the reminder
+ * series and the due-day notifications. The phone apps hand them to the OS and
+ * the Chrome extension hands them to Chrome (with each notice's words, task
+ * names included); both keep them through anything the app deletes, so a
+ * factory reset that skipped this left the phone delivering reminders after
+ * "everything" was gone. The extension's were cleared only by the next boot
+ * until Dec 2026, so closing the side panel between the wipe and the reload
+ * left them standing. No-op on the web and the desktop app; the bridge calls
+ * swallow their own errors.
  * @returns {Promise<void>}
  */
-export async function cancelPhoneNotifications() {
-    if (!isNativeApp()) return;
-    await Promise.all([
-        cancelNativeReminderSeries(LIMITS.NATIVE_REMINDER_SCHEDULE_MAX),
-        cancelNativeDueDateNotifications(LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX)
-    ]);
+export async function cancelScheduledNotifications() {
+    const pending = [
+        // Each is a no-op off the Chrome extension.
+        cancelExtensionNotifications(EXTENSION_NOTIFICATION_KINDS.REMINDER),
+        cancelExtensionNotifications(EXTENSION_NOTIFICATION_KINDS.DUE_DATE)
+    ];
+    if (isNativeApp()) {
+        pending.push(
+            cancelNativeReminderSeries(LIMITS.NATIVE_REMINDER_SCHEDULE_MAX),
+            cancelNativeDueDateNotifications(LIMITS.NATIVE_DUE_DATE_SCHEDULE_MAX)
+        );
+    }
+    await Promise.all(pending);
 }
 
 /**
@@ -1833,8 +1847,8 @@ export function setupFactoryResetButton() {
 
     const runFactoryReset = async () => {
 
-        // First, before anything is deleted (see cancelPhoneNotifications).
-        await cancelPhoneNotifications();
+        // First, before anything is deleted (see cancelScheduledNotifications).
+        await cancelScheduledNotifications();
 
         // Neutralize AppState
         neutralizeAppState();

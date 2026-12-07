@@ -3,7 +3,7 @@
  * Tests for modules/ui/backupRestoreManager.js
  */
 
-import { setupTestEnvironment, createProtectedTest } from './testHelpers.js';
+import { setupTestEnvironment, createProtectedTest, installFakeExtension } from './testHelpers.js';
 import { LIMITS } from '../modules/core/constants.js';
 
 export async function runBackupRestoreManagerTests(resultsDiv) {
@@ -435,7 +435,7 @@ export async function runBackupRestoreManagerTests(resultsDiv) {
             isPluginAvailable: () => true,
             registerPlugin: () => ({ cancel: async ({ notifications }) => { cancelled.push(notifications.map(n => n.id)); } })
         };
-        await withCapacitor(stub, () => mod.cancelPhoneNotifications());
+        await withCapacitor(stub, () => mod.cancelScheduledNotifications());
         const reminderIds = cancelled.find(ids => ids[0] === 100001) || [];
         const dueDateIds = cancelled.find(ids => ids[0] !== 100001) || [];
         if (reminderIds.length !== LIMITS.NATIVE_REMINDER_SCHEDULE_MAX) {
@@ -449,11 +449,37 @@ export async function runBackupRestoreManagerTests(resultsDiv) {
         // and reload the test page, so this reads the order from the source.
         const src = await (await fetch('/modules/ui/backupRestoreManager.js', { cache: 'no-store' })).text();
         const body = src.slice(src.indexOf('const runFactoryReset = async'));
-        const cancelAt = body.indexOf('await cancelPhoneNotifications()');
+        const cancelAt = body.indexOf('await cancelScheduledNotifications()');
         const wipeAt = Math.min(body.indexOf('neutralizeAppState()'), body.indexOf('localStorage.removeItem'));
         if (cancelAt < 0 || cancelAt > wipeAt) {
-            throw new Error('runFactoryReset must await cancelPhoneNotifications() before it deletes anything');
+            throw new Error('runFactoryReset must await cancelScheduledNotifications() before it deletes anything');
         }
+    });
+
+    // The Chrome extension hands its reminder and due-date moments to Chrome,
+    // with each notice's words (task names included). The reset cancelled the
+    // phone's and left these to the next boot, so closing the side panel
+    // between the wipe and the reload left Chrome holding them.
+    await test('factory reset also clears the reminders and due-day notices the Chrome extension scheduled with Chrome', async () => {
+        const ext = installFakeExtension();
+        try {
+            const soon = Date.now() + 60 * 60 * 1000;
+            for (const kind of ['reminder', 'dueDate']) {
+                ext.alarms.set(`minicycle:${kind}:${soon}`, soon);
+                ext.store[`minicycleNotify:${kind}`] = { tag: null, items: [{ at: soon, title: 'Due today', body: 'Pay rent' }] };
+            }
+            ext.alarms.set('somebody-else', soon);   // not ours: must be left alone
+            await mod.cancelScheduledNotifications();
+            const left = Array.from(ext.alarms.keys());
+            if (left.length !== 1 || left[0] !== 'somebody-else') throw new Error(`alarms left: ${JSON.stringify(left)}`);
+            if (Object.keys(ext.store).length !== 0) throw new Error(`notice text left in storage: ${JSON.stringify(ext.store)}`);
+        } finally { ext.restore(); }
+    });
+
+    await test('factory reset: cancelling scheduled notifications does nothing, and does not throw, on the plain web', async () => {
+        if (globalThis.chrome && globalThis.chrome.runtime && globalThis.chrome.runtime.id) return;   // a real extension page: not this case
+        const result = await mod.cancelScheduledNotifications();
+        if (result !== undefined) throw new Error(`expected no result, got ${JSON.stringify(result)}`);
     });
 
     await test('factory reset: cancelling the Save dialog deletes nothing and says so without an error tone', async () => {

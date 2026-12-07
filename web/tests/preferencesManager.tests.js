@@ -415,6 +415,27 @@ export async function runPreferencesManagerTests(resultsDiv) {
         if (el.style.cssText !== '') throw new Error('no page colour should clear everything, left: ' + el.style.cssText);
     });
 
+    // readableText measures the Complete Cycle and Clear buttons' default
+    // colours in JS, so they are held twice: as CSS tokens the buttons are
+    // drawn with, and as COLORS the contrast maths reads. If a token is
+    // retuned and the constant is not, the text is chosen for a colour that is
+    // no longer on screen, and nothing else would say so.
+    await test('readableText: the action buttons\' default colours in constants.js are the stylesheet\'s tokens', async () => {
+        const { COLORS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+        const css = await (await fetch('/styles/base/variables.css', { cache: 'no-store' })).text();
+        const token = (name) => {
+            const found = css.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{3,8})\\b`));
+            return found ? found[1].toLowerCase() : null;
+        };
+        const pairs = [['--color-navy', COLORS.ACTION_COMPLETE_DEFAULT], ['--color-todo-btn', COLORS.ACTION_CLEAR_DEFAULT]];
+        for (const [name, constant] of pairs) {
+            if (!token(name)) throw new Error(`${name} not found in variables.css`);
+            if (typeof constant !== 'string' || token(name) !== constant.toLowerCase()) {
+                throw new Error(`${name} is ${token(name)} in variables.css but ${constant} in COLORS`);
+            }
+        }
+    });
+
     // Dec 2026: with no corner-button colour picked, the buttons and their
     // captions stayed navy on Mono's and Dark Ocean's dark page.
     await test('readableText: a dark page hands the corner buttons a light ink until a colour is picked', async () => {
