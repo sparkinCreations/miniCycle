@@ -327,12 +327,12 @@ export class ModeManager {
      *
      * The selector is not the only way to change mode — the settings toggles are
      * a second path, and they used to leave the help window alone entirely. That
-     * matters more than a missing description, because showModeDescription()
-     * holds `isShowingModeDescription` for 30 seconds and updateConstantMessage()
-     * early-returns for that whole time: switch mode by selector, then switch
-     * again by toggle inside 30s, and the window kept showing the FIRST mode's
-     * description. Measured: the selector path itself is not stale — help,
-     * body class and selector value all land in the same animation frame.
+     * matters more than a missing description, because a mode's description
+     * holds the help window for UI_TIMEOUTS.HELP_MODE_DESCRIPTION: switch mode
+     * by selector, then switch again by toggle inside that time, and the window
+     * kept showing the FIRST mode's description. Measured: the selector path
+     * itself is not stale — help, body class and selector value all land in the
+     * same animation frame.
      *
      * Reads the mode from the selector rather than recomputing it: syncModeFromToggles()
      * has already written the canonical mode there, so this cannot disagree with

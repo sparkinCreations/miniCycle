@@ -10,7 +10,7 @@
 > Other sites should fetch that rather than scraping this page — both come from
 > the same counter, so they cannot disagree.
 
-**Last Updated**: December 06, 2026
+**Last Updated**: December 07, 2026
 
 ---
 
@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.699 |
+| **App Version** | 2.700 |
 | **Lite Version** | 2.097 (frozen) |
 | **Schema Version** | 2.6 |
 | **Total Modules** | 179 |
-| **Total Tests** | 4343 |
+| **Total Tests** | 4371 |
 | **CSS Files** | 45 |
-| **JSDoc Blocks** | 1800 |
+| **JSDoc Blocks** | 1801 |
 | **Documentation Files** | 263 |
 
 ---
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4343 |
+| Total Tests | 4371 |
 | Test Files | 154 |
 | Platforms Tested | Mac, iPad, iPhone |
 

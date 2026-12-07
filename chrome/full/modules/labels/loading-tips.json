@@ -1,5 +1,5 @@
 {
-  "_comment": "Three lists. firstRun: shown on the first-run choice screen, where the user has no routine, no tasks and no UI to point at — only statements that are TRUE for a stranger. inApp: shown on every later boot and on the Welcome Screen, free to reference UI. useCases: the rotating \"that's me\" hook. Not routed through getLabel(): the pre-boot rotator runs before labels exist. NOTE: miniCycle.html's first-run controller carries its OWN copy of useCases as an inline ES5 array (it must paint before any fetch resolves) — keep the two in sync.",
+  "_comment": "Three lists. firstRun: shown on the first-run choice screen, where the user has no routine, no tasks and no UI to point at — only statements that are TRUE for a stranger. inApp: shown on every later boot and on the Welcome Screen, free to reference UI. useCases: the rotating \"that's me\" hook. Not routed through getLabel(): the pre-boot rotator runs before labels exist. NOTE: miniCycle.html's first-run controller carries its OWN copy of useCases as an inline ES5 array (it must paint before any fetch resolves) — keep the two in sync. helpWindow: which inApp tips the Help window also shows now and then (helpWindowManager, rotating tips). \"tip\" must be an inApp line WORD FOR WORD (a test fails if it is not, and the app skips it); \"id\" keys its show count in settings.helpTipShows; \"action\" is the Quick Actions id whose use retires the tip. Only short lines that are true in Home View on every device belong here.",
   "firstRun": [
     "Auto Cycle mode resets tasks automatically when all are completed",
     "Manual Cycle mode lets you reset tasks at your own pace",
@@ -40,5 +40,41 @@
     "🌅 Morning routines",
     "💪 Workout circuits",
     "📦 Packing lists you reuse"
+  ],
+  "helpWindow": [
+    {
+      "id": "personalize",
+      "tip": "Tap the paintbrush button to personalize colors and themes",
+      "action": "personalization"
+    },
+    {
+      "id": "dark-mode",
+      "tip": "Tap the moon button to switch to dark mode",
+      "action": "dark-mode"
+    },
+    {
+      "id": "history",
+      "tip": "Check your task history for your routine in the stats modal",
+      "action": "history"
+    },
+    {
+      "id": "vocab-themes",
+      "tip": "Different vocabulary themes change how the app describes your tasks",
+      "action": "themes"
+    },
+    {
+      "id": "drag-reorder",
+      "tip": "Drag tasks to reorder them by priority"
+    },
+    {
+      "id": "recurring",
+      "tip": "Set up recurring tasks to auto-add them on a schedule",
+      "action": "recurring"
+    },
+    {
+      "id": "export",
+      "tip": "Export your routine as a .mcyc file to share with others",
+      "action": "export"
+    }
   ]
 }

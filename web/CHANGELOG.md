@@ -1,3 +1,7 @@
+## [2.700] - 2026-12-07
+- Help window: one message queue, recall, and occasional tips
+
+
 ## [2.699] - 2026-12-06
 - Rules pass: factory reset clears the extension's notices, and shared values move to constants.js
 

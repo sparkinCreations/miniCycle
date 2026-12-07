@@ -252,6 +252,9 @@
  * @property {boolean} [showTaskInput=true] - Show task input bar
  * @property {'list'|'browse'} [routineOpenView] - What opening routines shows: the Open Routine list or Browse Routines; absent = list
  * @property {boolean} [singleKeyShortcuts] - Opt-in single-key shortcuts (M, S, [, ], ?) besides the Alt+Shift ones; absent = off
+ * @property {number} [customizerOpenCount] - Times the customizer was opened from a task's +/- button; the Help window's customizer tip stops at LIMITS.HELP_CUSTOMIZER_TIP_RETIRE_USES, and counting stops there too
+ * @property {Object<string, number>} [helpTipShows] - Rotating Help-window tips: times each (by id) has been shown; a tip stops at LIMITS.HELP_ROTATING_TIP_MAX_SHOWS
+ * @property {boolean} [helpTipsEnabled] - false turns the rotating Help-window tips off. NOT FOR PUBLIC USE YET: nothing sets it and there is no switch for it (Dec 2026)
  * @property {number} [taskInputNoticeCount] - Times the task bar's "shown / hidden" notification has appeared; it stops at LIMITS.TASK_INPUT_NOTICE_SHOWS, and turning Tour Prompts on sets it back to 0
  * @property {boolean} [confirmUncheckedCycle] - Manual Cycle: Complete Cycle asks first when tasks are unchecked (on for data created since Nov 2026; older data without the field reads as off)
  * @property {boolean} [soundEffects] - Sounds when a cycle resets and when To-Do clears (features/soundEffects; on for data created since Nov 2026; older data without the field reads as off)

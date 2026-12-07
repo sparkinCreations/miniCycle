@@ -218,9 +218,19 @@ export const UI_TIMEOUTS = Object.freeze({
     CELEBRATION_DELAY: 1800,       // 1800ms - Delay before showing celebration overlay (lets reset animation play first)
     FOCUS_TASK_CELEBRATION: 2000,  // 2000ms - Focus task panel cycle-complete card celebration before showing task 1 (FOCUS_TASK_VIEW_PLAN D5)
     TOOLTIP_HIDE: 3000,            // 3000ms - Tooltip auto-hide delay
-    HELP_TIP: 10000,               // 10s - A one-line Help-window tip (customizer, Focus View exit) replaces the status line this long
+    HELP_TIP: 10000,               // 10s - A one-line Help-window tip (customizer, Focus View exit, a rotating tip) replaces the status line this long
     HELP_NOTICE: 6000,             // 6s - A first-use notice in the Help window ("works offline", "install") stays this long before the status line returns
-    HELP_NOTICE_DELAY: 1200,       // 1.2s - A notice held while the Help window was hidden waits this long after it appears, so it does not land mid-entrance
+    HELP_WELCOME: 2500,            // 2.5s - "Welcome to miniCycle!" stays this long, counted from when the Help window can actually be seen (MJ, Dec 2026: 2-3 seconds)
+    HELP_MODE_DESCRIPTION: 10000,  // 10s - A mode's description after switching modes (was 30s until Dec 2026, and the task count stood still under it)
+    HELP_CELEBRATION: 2000,        // 2s - "Cycle Complete!" / "3 tasks cleared!" in the Help window
+    HELP_ON_SCREEN_POLL: 400,      // 400ms - How often a Help-window message that is covered (loading screen, first-run screen, a dialog, the other panel) checks whether it can be seen yet; its clock starts then
+    HELP_OFF_SCREEN_MAX_WAIT: 60000, // 60s - A message about the moment (mode description, a tip) that has waited this long unseen is dropped; the welcome line and first-use notices wait as long as it takes
+    HELP_STATUS_AFTER_CHANGE: 50,  // 50ms - The Help window's status line re-reads the routine this long after a task checkbox changes or the state is saved
+    HELP_STATUS_AFTER_CLICK: 100,  // 100ms - ...after a click on a task
+    HELP_STATUS_AFTER_MUTATION: 200, // 200ms - ...after tasks are added to or removed from the list
+    HELP_SIDE_LAYOUT_SETTLE: 500,  // 500ms - First check of the desktop side layout after boot (tasks may still be drawing)
+    HELP_ROTATING_TIP_IDLE: 25000, // 25s - A rotating Help-window tip only appears after this long with no tap, click or key press
+    HELP_ROTATING_TIP_GAP: 240000, // 4min - Least time between two rotating tips (the one shown on arrival, after the welcome line, does not wait for it)
     HOVER_TIP_DWELL: 600,          // 600ms - A pointer must rest on a control this long before the Help window shows its tip (focusMode exit button); a pass-through sweep never fires it
     FIRST_RUN_WELCOME_SLIDE_HOLD: 8000,    // 8000ms - How long each first-run welcome banner slide is visible before auto-advance
     TITLE_SCREEN_USECASE_HOLD: 2800,       // 2800ms - Welcome Screen use-case crossfade. Matches the first-run screen's inline rotator: it is the same line doing the same job, and the two screens are meant to feel identical.
@@ -309,6 +319,7 @@ export const INTERVALS = Object.freeze({
     BACKUP_DAILY: 86400000,             // 24h - Default daily auto-backup interval
     BACKUP_SESSION_MIN: 300000,         // 5min - Minimum gap between auto-backups within a single session
     BACKUP_TEST_MIN: 300000,            // 5min - Minimum gap before re-running backup integrity tests
+    HELP_ROTATING_TIP_CHECK: 15000,     // 15s - How often the Help window checks whether a rotating tip may show (idle user, nothing else showing, UI_TIMEOUTS.HELP_ROTATING_TIP_GAP since the last)
     // Foreground cadence for the daily auto-uncheck. Only covers the app sitting
     // open ACROSS the scheduled minute — a backgrounded tab has its timers
     // throttled or suspended, and visibilitychange is the catch-up for that.
@@ -452,6 +463,10 @@ export const LIMITS = Object.freeze({
     MAX_TIMEOUT_MS: 2147483647,    // Largest setTimeout delay (~24.8 days). Above this the delay overflows a signed 32-bit int and the timer fires IMMEDIATELY — clamp and re-arm for anything longer (reminders.js scheduleNextReminder)
     UNDO_STACK: 20,                // Max items in undo/redo stack
     TASK_INPUT_NOTICE_SHOWS: 4,    // Times the "Task input shown / hidden" notification appears before it goes quiet (settings.taskInputNoticeCount); turning Tour Prompts on starts the count again (the user's call, Nov 2026) — modeManager, guidedTourManager
+    HELP_CUSTOMIZER_TIP_RETIRE_USES: 2, // Times the customizer is opened from a task's +/- button before the Help window stops showing its "Press the +/- button" tip (settings.customizerOpenCount). Twice, not once: one open can be an accident (MJ, Dec 2026)
+    HELP_ROTATING_TIP_RETIRE_USES: 2,  // A rotating Help-window tip about an action stops once that action has been used this many times (settings.quickActions.counts)
+    HELP_ROTATING_TIP_MAX_SHOWS: 3,    // ...and any rotating tip stops after it has been shown this many times (settings.helpTipShows)
+    HELP_QUEUE_MAX: 4,                 // Help-window messages that may wait their turn behind the one showing; beyond this the least important is dropped
     SLOW_BOOTS_BEFORE_LITE_OFFER: 2, // Slow boots in a row (BOOT_TIMEOUTS.SLOW_BOOT_LITE_OFFER) before the Lite version is offered; one is enough on a device with 2 or fewer cores. Asked once, the answer is kept (deviceDetection)
     UNDO_CACHE_MAX_BYTES: 1000000, // Byte cap on the localStorage undo cache (~1MB of the ~5MB quota shared with main state); oldest snapshots shed first. REAL bytes: consumers compare string length × 2 (UTF-16), matching storageUtils' quota metering
     TASKS_PER_CYCLE: 150,          // Max tasks per cycle/routine
@@ -1184,6 +1199,10 @@ export const DOM_CLASSES = Object.freeze({
     MODE_RADIO_ROW: 'mode-radio-row',
     MODE_RADIO_OPTION: 'mode-radio-option',
     HELP_WINDOW_SIDE: 'help-window-side',
+    HELP_WINDOW_CONTENT: 'help-window-content',      // the Help window's message area (helpWindowManager rewrites only this; the drag handle and the recall button beside it stay put)
+    HELP_WINDOW_FADE: 'help-window-fade',            // on the message area for one fade-in when the kind of message changes
+    HELP_WINDOW_RECALL: 'help-window-recall',        // the keyboard / screen-reader button for "show the last message again" (a tap on the window does the same)
+    HELP_WINDOW_ACTIONABLE: 'help-window--actionable', // on the Help window while a tap would do something (dismiss the message showing, or bring the last one back)
     ONBOARDING_ACTIVE: 'onboarding-active',
     FOCUS_MODE: 'focus-mode',
     // On <body> while the task search's sort chip is anything but Default.
@@ -2166,6 +2185,7 @@ export const DOM_SELECTORS = Object.freeze({
     RECURRING_BTN: '.recurring-btn',
     RECURRING_INDICATOR: '.recurring-indicator',
     THREE_DOTS_BTN: '.three-dots-btn',
+    CUSTOMIZE_BTN: '.customize-btn',   /* a task's +/- button (opens the task options customizer) */
     FOCUS_MODE_MENU_ITEM: '.focus-mode-menu-item',
     FOCUS_MODE_MODE_RADIO: '.focus-mode-mode-option input[type="radio"]',
     MODE_RADIO: '#mode-radio-group input[type="radio"]',

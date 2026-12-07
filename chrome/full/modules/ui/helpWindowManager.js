@@ -1,24 +1,49 @@
 /**
  * Help Window Manager Module (DI-Pure)
  *
- * Manages the help window that shows task status and cycle completion messages.
+ * The help window is the pill under the routine (beside it on desktop). It does
+ * two jobs:
+ *
+ *   1. THE STATUS LINE. "6 tasks remaining • 3 cycles completed • ~6 KB", read
+ *      from state and redrawn whenever the routine changes.
+ *
+ *   2. TEMPORARY MESSAGES, one at a time, each for a set time:
+ *      the welcome line, "Cycle Complete!", "3 tasks cleared!", a mode's
+ *      description, a tip about what the user just touched, a first-use notice,
+ *      and now and then a rotating tip. They go through ONE queue (_enqueue):
+ *      a more important message takes the window at once, a less important one
+ *      waits its turn or is dropped, and nothing overwrites anything else.
+ *
+ * Three rules every temporary message follows (Dec 2026 audit; before it each
+ * message wrote the window directly on its own timer):
+ *
+ *   - ITS CLOCK STARTS WHEN IT CAN BE SEEN. Behind the loading screen, the
+ *     first-run screen, a dialog or the other panel it waits (_isOnScreen).
+ *     Measured before: the welcome line lasted 0.1s, and "works offline" played
+ *     to the back of the first-run screen.
+ *   - THE TASK COUNT IS NEVER STALE UNDER IT. Checking, adding or removing a
+ *     task ends it and the status line returns. Only the welcome line and the
+ *     two celebrations hold their time.
+ *   - THE LAST ONE CAN BE BROUGHT BACK. A tap on the window (or the recall
+ *     button, for keyboard and screen readers) dismisses the message showing,
+ *     or shows the last informational one again.
  *
  * @module ui/helpWindowManager
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, BREAKPOINTS } from '../core/constants.js';
-
-// Vertical chrome above/below the task view — MUST match task-list.css
-// `max-height: calc(100vh - 385px)` (header + 200px bottom padding). The
-// side-layout hysteresis compares content height against the same budget.
-const VIEWPORT_CHROME_PX = 385;
+import { UI_TIMEOUTS, INTERVALS, LIMITS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, BREAKPOINTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon as getSvgIcon } from '../utils/icons.js';
 import { runsAsInstalledApp } from '../utils/userManualLink.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { themeWordVars } from '../labels/themeWords.js';
 import { announce } from '../utils/announce.js';
+
+// Vertical chrome above/below the task view — MUST match task-list.css
+// `max-height: calc(100vh - 385px)` (header + 200px bottom padding). The
+// side-layout hysteresis compares content height against the same budget.
+const VIEWPORT_CHROME_PX = 385;
 
 // First-use notices (showNotice): label + ICONS name.
 const HELP_NOTICES = Object.freeze({
@@ -32,10 +57,6 @@ function noticeApplies() {
     return !/-extension:$/.test(location.protocol);   // chrome- / moz-extension
 }
 
-// ============================================================================
-// DYNAMIC IMPORTS (loaded at init time with version cache-busting)
-// ============================================================================
-
 // Toast message label map for cycle completion
 const TOAST_LABEL_MAP = {
     'default': 'help.cycleComplete',
@@ -44,8 +65,45 @@ const TOAST_LABEL_MAP = {
     'finished': 'prefs.toastFinished',
 };
 
+// Who gets the window when two messages want it: the lower number wins. A
+// message that loses either waits its turn (`waits`) or is dropped.
+const MESSAGE_RANK = Object.freeze({
+    celebration: 0,   // "Cycle Complete!", "3 tasks cleared!"
+    welcome: 1,       // "Welcome to miniCycle!"
+    followUp: 2,      // "Recurring tasks removed", right after a celebration
+    mode: 3,          // a mode's description
+    tip: 4,           // about what the user just touched (customizer, Focus View exit)
+    notice: 5,        // first-use notices ("works offline", "install")
+    rotatingTip: 6    // now-and-then tips, only when nothing else is going on
+});
+
+// The rotating tips that are not in loading-tips.json: they need the device's
+// wording ("Tap" / "Click"), or a condition, or something to do when tapped.
+const LABEL_ROTATING_TIPS = Object.freeze([
+    {
+        id: 'recall',
+        labelKey: 'help.tipRecall',
+        when: (manager) => manager.hasRecallableMessage,   // only true once there is one
+        onTap: (manager) => manager.recallLastMessage(),   // "tap here" does what it says
+        recallable: false                                  // or it would become "the last message"
+    },
+    { id: 'drag-notifications', labelKey: 'help.tipDragNotifications' }
+]);
+
+// Same file the loading screen and the Tips archive read (features/tipArchive.js
+// explains why it is root-absolute and outside the label system). Its
+// "helpWindow" list names the inApp lines this window also shows.
+const TIPS_URL = '/modules/labels/loading-tips.json';
+let rotatingTipPool = null;      // [{ id, tip, action? }] once loaded; [] if the file could not be read
+let rotatingTipPoolLoading = null;
+
 // Storage utilities - dynamically loaded to avoid ES module cache issues
 let getObjectSizeBytes, formatBytes;
+
+function escapeHtml(str) {
+    if (typeof str !== 'string') return '';
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;').replace(/\//g, '&#x2F;');
+}
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -54,11 +112,12 @@ let getObjectSizeBytes, formatBytes;
 const di = createDIModule('HelpWindowManager', {
     AppState: optional(null),
     safeAddEventListener: optional(null),
-    getModal: optional(null)
+    getModal: optional(null),
+    showNotification: optional(null)
 });
 
 // Late-binding deps via Proxy (standard: _deps with underscore prefix)
-/** @type {{AppState: Object|null, safeAddEventListener: Function|null, getModal: Function|null}} */
+/** @type {{AppState: Object|null, safeAddEventListener: Function|null, getModal: Function|null, showNotification: Function|null}} */
 const _deps = new Proxy({}, {
     get(_, prop) {
         return di.resolve()[prop];
@@ -75,24 +134,59 @@ export function setHelpWindowManagerDependencies(dependencies) {
 }
 
 /**
+ * A temporary message, as _enqueue() takes it.
+ * @typedef {Object} HelpMessage
+ * @property {string} kind - what it is ('welcome', 'celebration', 'mode', …); see activeMessageKind
+ * @property {string} key - the same message asked for twice has the same key (the second ask is ignored)
+ * @property {number} rank - a MESSAGE_RANK value
+ * @property {number} durationMs - how long it stays once it can be seen
+ * @property {Function} render - () => trusted HTML for the message area (called again when labels change)
+ * @property {boolean} [sticky] - holds its time even when the task count changes (welcome, celebrations)
+ * @property {boolean} [waitsToBeSeen=true] - false: its clock starts at once (celebrations belong to the moment)
+ * @property {number} [maxWaitMs] - dropped after waiting this long unseen; absent = waits as long as it takes
+ * @property {boolean} [waits] - queues behind a more important message; absent = dropped
+ * @property {boolean} [replacesSameRank] - takes the window from a different message of its own rank
+ * @property {boolean} [requeue] - if a more important message takes the window, it comes back afterwards
+ * @property {boolean} [routineBound] - about the open routine: gone when the routine is switched
+ * @property {boolean} [recallable] - can be brought back with a tap after it has gone
+ * @property {boolean} [announce] - spoken to screen readers when it is seen
+ * @property {boolean} [marksTaskView] - puts MODE_DESCRIPTION_VISIBLE on #task-view while it shows
+ * @property {Function} [toastFallback] - () => text for a notification when the Help window is switched off
+ * @property {Function} [onSeen] - runs once, when its clock starts (not for a recalled copy)
+ * @property {Function} [onTap] - what a tap on the window does while it shows; absent = dismiss it
+ */
+
+/**
  * Manages the help window UI component.
  */
 export class HelpWindowManager {
     constructor() {
         this.helpWindow = _deps.getModal('help');
-        this.isVisible = false;
         this.currentMessage = null;
         this._currentPartsKey = null;
-        this.isShowingCycleComplete = false;
-        this.isShowingModeDescription = false;
-        this.currentMode = null;
-        this.modeDescriptionTimeout = null;
         this.initialized = false;
         this.sideLayoutEnabled = false;
         this._pendingTimeouts = [];
         this._customizerTipShownOnHover = false;
-        this._pendingNotices = new Set();
         this._focusExitTipShownOnHover = false;
+
+        // Temporary messages: the one showing, the ones waiting, and the last
+        // informational one (for recall).
+        /** @type {HelpMessage|null} */
+        this._active = null;
+        /** @type {HelpMessage[]} */
+        this._queue = [];
+        /** @type {HelpMessage|null} */
+        this._last = null;
+        this._activeTimer = null;
+        this._onScreenPoll = null;
+
+        // Rotating tips
+        this._lastInputAt = Date.now();
+        this._lastRotatingTipAt = 0;
+        this._rotatingTipInterval = null;
+        this._rotatingTipStart = Math.floor(Math.random() * 100);   // where this visit starts in the pool
+        this._unsavedTipShows = {};   // showings not yet written to settings.helpTipShows
 
         this.init();
     }
@@ -158,18 +252,92 @@ export class HelpWindowManager {
 
         this.initialized = true;
 
-        // Show welcome message immediately
-        this.currentMessage = getLabel('help.welcome');
-        this.updateContent(this.currentMessage);
+        this._ensureStructure();
         this.helpWindow.classList.add(DOM_CLASSES.SHOW);
-        this.isVisible = true;
-
-        // Switch to normal help message after delay
-        this._pendingTimeouts.push(setTimeout(() => {
-            this.showConstantMessage();
-        }, 3000));
-
         this.setupEventListeners();
+
+        // The welcome line holds the window until it has been ON SCREEN for
+        // UI_TIMEOUTS.HELP_WELCOME; the status line is drawn when it ends.
+        // (Until Dec 2026 its 3s ran from boot, behind the loading screen, and
+        // the first task to draw replaced it: measured 0.06-0.13s on screen.)
+        this.currentMessage = getLabel('help.welcome');
+        const welcomed = this._enqueue({
+            kind: 'welcome',
+            key: 'welcome',
+            rank: MESSAGE_RANK.welcome,
+            durationMs: UI_TIMEOUTS.HELP_WELCOME,
+            sticky: true,
+            render: () => `<p>${escapeHtml(getLabel('help.welcome'))}</p>`
+        });
+        if (!welcomed) this._restoreConstantMessage();   // the window is switched off: keep its status line current underneath
+
+        this._loadRotatingTips();
+    }
+
+    /**
+     * The window's fixed parts: the message area this module rewrites, and the
+     * recall button. Until Dec 2026 every message replaced the window's whole
+     * innerHTML, which also threw out the drag handle taskViewLayoutManager
+     * keeps in here (it re-added it each time; a keyboard user on it lost focus).
+     * @returns {HTMLElement|null} the message area
+     * @private
+     */
+    _ensureStructure() {
+        const el = this.helpWindow;
+        if (!el) return null;
+
+        const own = (cls) => Array.from(el.children).find((child) => child.classList.contains(cls)) || null;
+        let content = own(DOM_CLASSES.HELP_WINDOW_CONTENT);
+        let recall = own(DOM_CLASSES.HELP_WINDOW_RECALL);
+        const handle = own(DOM_CLASSES.TVL_HANDLE);
+
+        if (!content) {
+            // First run, or something replaced the window's markup: keep the
+            // handle and the recall button, drop the rest.
+            Array.from(el.childNodes).forEach((node) => {
+                if (node !== recall && node !== handle) node.remove();
+            });
+            content = document.createElement('div');
+            content.className = DOM_CLASSES.HELP_WINDOW_CONTENT;
+            el.insertBefore(content, el.firstChild);
+        }
+        if (!recall) {
+            recall = document.createElement('button');
+            recall.type = 'button';
+            recall.className = DOM_CLASSES.HELP_WINDOW_RECALL;
+            recall.hidden = true;
+            recall.innerHTML = `<span class="icon" aria-hidden="true">${getSvgIcon('history')}</span>`;
+            content.after(recall);
+        }
+
+        this._content = content;
+        this._recallBtn = recall;
+        return content;
+    }
+
+    /**
+     * Write the message area.
+     * @param {string} html - trusted markup (labels, ICONS, escaped text)
+     * @param {{fade?: boolean}} [opts] - fade the new message in: only when the
+     *   KIND of message changes, never for the status line recounting
+     * @returns {void}
+     * @private
+     */
+    _setContent(html, { fade = false } = {}) {
+        if (!this.helpWindow) return;
+        let content = this._content;
+        if (!content || content.parentElement !== this.helpWindow) content = this._ensureStructure();
+        if (!content) return;
+
+        content.innerHTML = html;
+        content.classList.remove(DOM_CLASSES.HELP_WINDOW_FADE);
+        if (fade) {
+            // Reading a layout value between the two class writes restarts the
+            // animation; its length is --transition-normal, so it is 0 under
+            // reduced motion.
+            void content.offsetWidth;
+            content.classList.add(DOM_CLASSES.HELP_WINDOW_FADE);
+        }
     }
 
     setupEventListeners() {
@@ -188,7 +356,7 @@ export class HelpWindowManager {
             if (e.target?.type === 'checkbox' && e.target?.closest?.(DOM_SELECTORS.TASK)) {
                 this._pendingTimeouts.push(setTimeout(() => {
                     this.updateConstantMessage();
-                }, 50));
+                }, UI_TIMEOUTS.HELP_STATUS_AFTER_CHANGE));
             }
         };
         safeAdd(document, 'change', this._changeHandler);
@@ -199,10 +367,20 @@ export class HelpWindowManager {
             if (e.target?.closest?.(DOM_SELECTORS.TASK)) {
                 this._pendingTimeouts.push(setTimeout(() => {
                     this.updateConstantMessage();
-                }, 100));
+                }, UI_TIMEOUTS.HELP_STATUS_AFTER_CLICK));
             }
         };
         safeAdd(document, 'click', this._clickHandler);
+
+        // A task's +/- button opens the customizer: that is what the customizer
+        // tip teaches, so its uses are what retire the tip. In the CAPTURE
+        // phase: the button's own handler stops the click from bubbling
+        // (taskButtons.js), so a listener like the one above never hears it.
+        this._customizeClickHandler = (e) => {
+            const button = e.target?.closest?.(DOM_SELECTORS.CUSTOMIZE_BTN);
+            if (button && button.closest(DOM_SELECTORS.TASK)) this._recordCustomizerOpen();
+        };
+        document.addEventListener('click', this._customizeClickHandler, true);
 
         // Listen for task list mutations (task additions/deletions)
         const taskList = document.getElementById(DOM_IDS.TASK_LIST);
@@ -226,7 +404,7 @@ export class HelpWindowManager {
                     this._pendingTimeouts.push(setTimeout(() => {
                         this.updateConstantMessage();
                         this.updateSideLayout();
-                    }, 200));
+                    }, UI_TIMEOUTS.HELP_STATUS_AFTER_MUTATION));
                 }
             });
 
@@ -250,7 +428,7 @@ export class HelpWindowManager {
         // Initial side layout check after a delay (tasks may still be loading)
         this._pendingTimeouts.push(setTimeout(() => {
             this.updateSideLayout();
-        }, 500));
+        }, UI_TIMEOUTS.HELP_SIDE_LAYOUT_SETTLE));
 
         // Listen for custom events
         this._taskCompletedHandler = () => {
@@ -262,72 +440,100 @@ export class HelpWindowManager {
             this.updateConstantMessage();
         };
         safeAdd(document, 'tasksReset', this._tasksResetHandler);
+
+        // The status line is read from state, so a change to state is the one
+        // trigger that cannot be missed (an undo, an import, a recurring task
+        // arriving). One re-read per burst of saves.
+        this._stateHandler = () => {
+            if (this._stateUpdateTimer) return;
+            this._stateUpdateTimer = setTimeout(() => {
+                this._stateUpdateTimer = null;
+                this.updateConstantMessage();
+            }, UI_TIMEOUTS.HELP_STATUS_AFTER_CHANGE);
+        };
+        const appState = _deps.AppState;
+        if (appState && typeof appState.subscribe === 'function') {
+            appState.subscribe('helpWindowManager', this._stateHandler);
+            this._subscribedTo = appState;
+        }
+
+        // A tap on the window dismisses the message showing, or brings the last
+        // one back. The recall button (keyboard, screen readers) is inside the
+        // window, so its click arrives here too. Not the drag handle: that is
+        // taskViewLayoutManager's, and it swallows the click that ends a drag.
+        this._activateHandler = (e) => {
+            if (e.target?.closest?.(`.${DOM_CLASSES.TVL_HANDLE}`)) return;
+            this._activate();
+        };
+        this.helpWindow.addEventListener('click', this._activateHandler);
+
+        // Rotating tips wait for the user to pause: any tap, click or key
+        // press restarts the wait.
+        this._inputHandler = () => {
+            this._lastInputAt = Date.now();
+            this._saveRotatingTipShows();
+        };
+        document.addEventListener('pointerdown', this._inputHandler, true);
+        document.addEventListener('keydown', this._inputHandler, true);
+        this._rotatingTipInterval = setInterval(() => this._maybeShowRotatingTip(), INTERVALS.HELP_ROTATING_TIP_CHECK);
     }
 
-    showConstantMessage() {
+    // ── the status line ──────────────────────────────────────────────────────
+
+    /**
+     * Redraw the status line from scratch (also after a temporary message).
+     *
+     * Dropping `_currentPartsKey` is the point: updateConstantMessage() skips
+     * the redraw when the recomputed key matches, and a temporary message
+     * leaves the key describing the status line from BEFORE it. Measured Oct
+     * 2026: the customizer tip was still up 25s after its 10s ran out, because
+     * pressing three-dots changes nothing the status line reports.
+     * @param {{fade?: boolean}} [opts]
+     * @returns {void}
+     */
+    _restoreConstantMessage({ fade = false } = {}) {
+        this.currentMessage = null;
+        this._currentPartsKey = null;
+        this._fadeNextStatus = fade;
         this.updateConstantMessage();
-        this.show();
+        this._fadeNextStatus = false;
     }
 
     /**
-     * Put the normal status message back after a temporary one.
-     *
-     * Clearing `currentMessage` is not enough on its own. updateConstantMessage()
-     * skips the re-render whenever the recomputed parts key matches
-     * `_currentPartsKey`, and every temporary message writes innerHTML directly
-     * without touching that key — so the key still describes the status message
-     * from BEFORE the temporary one. It matches, the render is skipped, and the
-     * temporary message stays on screen for good.
-     *
-     * Measured: the customizer tip was still up 25s after its 10s auto-hide,
-     * because pressing three-dots changes nothing the status line reports. The
-     * other temporary messages usually escaped this by luck rather than design —
-     * what they announce also moves the task counts, so the key happened to
-     * differ. Cycle-complete on an already-empty routine would have stuck too.
-     *
-     * Callers own their own flag resets (which one is showing, the task-view
-     * class, their timeout handle); this only forces the re-render.
+     * Re-read the routine. With the status line showing, redraw it if anything
+     * it reports changed. With a temporary message showing, end that message
+     * if the task count moved (so the count is never stale under it) — unless
+     * it is one that holds its time (the welcome line, a celebration).
      * @returns {void}
      */
-    _restoreConstantMessage() {
-        this.currentMessage = null;
-        this._currentPartsKey = null;
-        this.updateConstantMessage();
-    }
-
     updateConstantMessage() {
-        // Don't update if showing cycle completion message or mode description
-        if (this.isShowingCycleComplete || this.isShowingModeDescription) return;
+        if (this._active) {
+            if (!this._active.sticky && this._active.countsAtShow !== this._countsKey()) {
+                this._finishActive();
+            }
+            return;
+        }
 
         const parts = this.getCurrentStatusMessage();
-        const partsKey = `${parts.icon}|${parts.body}|${parts.ctaIcon}|${parts.size}`;
+        const partsKey = `${parts.icon}|${parts.body}|${parts.cta}|${parts.ctaIcon}|${parts.size}`;
 
         if (partsKey !== this._currentPartsKey) {
             this._currentPartsKey = partsKey;
             this.currentMessage = parts;
-            if (this.isVisible) {
-                this._renderStatusContent(parts);
-            }
+            this._renderStatusContent(parts, { fade: this._fadeNextStatus === true });
         }
     }
 
     /**
      * Re-render the current help window content with fresh labels.
      * Called when the vocabulary theme changes so themed labels update
-     * regardless of which state the help window is in (mode description,
-     * cycle complete, or normal status message).
+     * whichever message is showing. A temporary message keeps its clock.
      */
     refreshLabels() {
         if (!this.helpWindow) return;
 
-        if (this.isShowingModeDescription && this.currentMode) {
-            // Re-render mode description with new themed labels
-            this.showModeDescription(this.currentMode);
-            return;
-        }
-
-        if (this.isShowingCycleComplete) {
-            this.showCycleCompleteMessage();
+        if (this._active) {
+            this._setContent(this._active.render());
             return;
         }
 
@@ -336,292 +542,47 @@ export class HelpWindowManager {
     }
 
     /**
-     * Shows mode description temporarily.
-     * @param {string} mode - The mode to describe
-     * @returns {void}
-     */
-    showModeDescription(mode) {
-        if (!this.helpWindow) return;
-
-        // Clear any existing timeout
-        if (this.modeDescriptionTimeout) {
-            clearTimeout(this.modeDescriptionTimeout);
-            this.modeDescriptionTimeout = null;
-        }
-
-        this.isShowingModeDescription = true;
-        this.currentMode = mode;
-
-        // Add class to task-view for CSS to reduce task card height
-        const taskView = document.getElementById(DOM_IDS.TASK_VIEW);
-        taskView?.classList.add(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
-
-        // The active theme's words ("Habits", "Complete Check-in"). Vars are
-        // label / theme text only, never user text, so innerHTML-safe below.
-        const vars = themeWordVars();
-        const modeDescriptions = {
-            'auto-cycle': {
-                icon: 'mode-auto',
-                title: getLabel('mode.autoTitle'),
-                description: getLabel('help.modeAutoShort', { vars })
-            },
-            'manual-cycle': {
-                icon: 'mode-manual',
-                title: getLabel('mode.manualTitle'),
-                description: getLabel('help.modeManualShort', { vars })
-            },
-            'todo-mode': {
-                icon: 'mode-todo',
-                title: getLabel('mode.todoTitle'),
-                description: getLabel('help.modeTodoShort', { vars })
-            }
-        };
-
-        const modeInfo = modeDescriptions[mode] || modeDescriptions['auto-cycle'];
-
-        this.helpWindow.innerHTML = `
-            <div class="mode-help-content">
-                <h4 style="margin: 0 0 8px 0;"><span class="icon" aria-hidden="true">${getSvgIcon(modeInfo.icon)}</span> ${modeInfo.title}</h4>
-                <p style="margin: 0; line-height: 1.4;">${modeInfo.description}</p>
-            </div>
-        `;
-
-        // Show the help window if it's not already visible
-        if (!this.isVisible) {
-            this.show();
-        }
-        this._announceContent();
-
-        // Auto-hide after 30 seconds and return to normal message
-        this.modeDescriptionTimeout = setTimeout(() => {
-            this.isShowingModeDescription = false;
-            this.modeDescriptionTimeout = null;
-            // Remove class from task-view
-            const taskView = document.getElementById(DOM_IDS.TASK_VIEW);
-            taskView?.classList.remove(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
-            this._restoreConstantMessage();
-        }, 30000);
-
-    }
-
-    /**
-     * Shows cycle completion message.
-     */
-    showCycleCompleteMessage() {
-        if (!this.helpWindow) return;
-
-        // Check if toast is disabled
-        const state = _deps.AppState?.get?.();
-        if (state?.settings?.disableCompletionToast) return;
-
-        // Clear mode description if showing
-        if (this.modeDescriptionTimeout) {
-            clearTimeout(this.modeDescriptionTimeout);
-            this.modeDescriptionTimeout = null;
-            this.isShowingModeDescription = false;
-            // Remove class from task-view
-            const taskView = document.getElementById(DOM_IDS.TASK_VIEW);
-            taskView?.classList.remove(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
-        }
-
-        // Use selected toast message
-        const toastKey = state?.settings?.cycleCompletionToast || 'default';
-        const toastMessage = getLabel(TOAST_LABEL_MAP[toastKey] || 'help.cycleComplete');
-
-        this.isShowingCycleComplete = true;
-        this.helpWindow.innerHTML = `
-            <p><span class="icon help-window-icon" aria-hidden="true">${getSvgIcon('check-circle')}</span> ${toastMessage}</p>
-        `;
-
-        // Auto-hide after 2 seconds and return to normal message
-        this._pendingTimeouts.push(setTimeout(() => {
-            this.isShowingCycleComplete = false;
-            this._restoreConstantMessage();
-        }, 2000));
-    }
-
-    /**
-     * Shows tasks cleared message (for To-Do mode).
-     * @param {number} count - Number of tasks cleared
-     * @returns {void}
-     */
-    showTasksClearedMessage(count = 0) {
-        if (!this.helpWindow) return;
-
-        // Clear mode description if showing
-        if (this.modeDescriptionTimeout) {
-            clearTimeout(this.modeDescriptionTimeout);
-            this.modeDescriptionTimeout = null;
-            this.isShowingModeDescription = false;
-            const taskView = document.getElementById(DOM_IDS.TASK_VIEW);
-            taskView?.classList.remove(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
-        }
-
-        this.isShowingCycleComplete = true; // Reuse flag to prevent updates
-        const taskWord = getLabel('noun.task', { count });
-        this.helpWindow.innerHTML = `
-            <p><span class="icon help-window-icon" aria-hidden="true">${getSvgIcon('broom')}</span> ${getLabel('help.tasksCleared', { vars: { count, taskWord } })}</p>
-        `;
-
-        // Auto-hide after 2 seconds and return to normal message
-        this._pendingTimeouts.push(setTimeout(() => {
-            this.isShowingCycleComplete = false;
-            this._restoreConstantMessage();
-        }, 2000));
-    }
-
-    /**
-     * Shows a contextual tip about the task options customizer.
-     * @param {'three-dots'|'hover'} trigger - What triggered the tip
-     *   - 'three-dots': show every time (user pressed three-dots button)
-     *   - 'hover': show only once per page reload (first desktop hover)
-     * @returns {void}
-     */
-    showCustomizerTip(trigger) {
-        if (!this.helpWindow) return;
-
-        // Hover tip: only show once per page reload
-        if (trigger === 'hover') {
-            if (this._customizerTipShownOnHover) return;
-            this._customizerTipShownOnHover = true;
-        }
-
-        this._showTransientTip('help.customizerTip');
-    }
-
-    /**
-     * Shows a tip naming what the Focus View exit button does. Fired by
-     * focusMode when the pointer rests on the button (UI_TIMEOUTS.HOVER_TIP_DWELL),
-     * once per page load — the glyph changed from × to inward brackets in
-     * Oct 2026 and the one-time "moved" notice does not re-fire for users who
-     * already saw it, so this is where they learn the new icon.
-     * @param {'hover'} trigger - Only 'hover' today; shown once per page reload
-     * @returns {void}
-     */
-    showFocusExitTip(trigger) {
-        if (!this.helpWindow) return;
-
-        if (trigger === 'hover') {
-            if (this._focusExitTipShownOnHover) return;
-            this._focusExitTipShownOnHover = true;
-        }
-
-        this._showTransientTip('help.focusExitTip');
-    }
-
-    /**
-     * A first-use notice — "miniCycle now works offline", "Install miniCycle"
-     * — in the Help window for a few seconds (Nov 2026; they were toasts).
-     * Raised by boot-sw.js through the app:helpNotice event. Only in a plain
-     * browser tab: an installed PWA, the iOS / Android / desktop apps and the
-     * browser extension work offline already and cannot be installed again.
-     * Held until the window is on screen if it is not yet.
-     * @param {'offline-ready'|'install'} kind
-     * @returns {void}
-     */
-    showNotice(kind) {
-        const notice = HELP_NOTICES[kind];
-        if (!notice || !noticeApplies()) return;
-        if (!this.helpWindow || !this.isVisible) {
-            this._pendingNotices.add(kind);
-            return;
-        }
-        this._showTransientTip(notice.labelKey, { icon: notice.icon, durationMs: UI_TIMEOUTS.HELP_NOTICE });
-    }
-
-    /**
-     * Replace the status line with a one-line tip (UI_TIMEOUTS.HELP_TIP), then restore it.
-     * Shared by showCustomizerTip() and showFocusExitTip(); never interrupts
-     * the cycle-complete message. Holds the isShowingModeDescription lock the
-     * same way showModeDescription() does (see clearTemporaryMessage()).
-     * @param {string} labelKey - getLabel() key of the tip text
-     * @param {{icon?: string, durationMs?: number}} [opts] - an ICONS name
-     *   in front of the text; how long before the status line returns
-     * @returns {void}
+     * What the status line reports, read from state (never from the page: the
+     * page holds only what is drawn right now). Before state is ready every
+     * figure is zero.
+     * @returns {{total: number, completed: number, cycleCount: number, cleared: number, isToDo: boolean, size: string}}
      * @private
      */
-    _showTransientTip(labelKey, { icon = null, durationMs = UI_TIMEOUTS.HELP_TIP } = {}) {
-        // Don't interrupt cycle complete message
-        if (this.isShowingCycleComplete) return;
+    _statusFacts() {
+        const facts = { total: 0, completed: 0, cycleCount: 0, cleared: 0, isToDo: false, size: '' };
+        const routine = this._openRoutine();
+        if (!routine) return facts;
 
-        // Clear any existing mode description timeout
-        if (this.modeDescriptionTimeout) {
-            clearTimeout(this.modeDescriptionTimeout);
-            this.modeDescriptionTimeout = null;
-        }
-
-        this.isShowingModeDescription = true;
-        this.currentMode = null; // Not a mode description — refreshLabels() will fall through to updateConstantMessage()
-
-        const tipText = getLabel(labelKey, { vars: themeWordVars() });   // tips may name the theme's words
-        const iconSvg = icon ? getSvgIcon(icon) : '';
-        const iconHtml = iconSvg ? `<span class="icon help-window-icon" aria-hidden="true">${iconSvg}</span> ` : '';
-        this.helpWindow.innerHTML = `
-            <div class="mode-help-content">
-                <p style="margin: 0; line-height: 1.4;">${iconHtml}${tipText}</p>
-            </div>
-        `;
-        this._announceContent();
-
-        // Auto-hide after durationMs
-        this.modeDescriptionTimeout = setTimeout(() => {
-            this.isShowingModeDescription = false;
-            this.modeDescriptionTimeout = null;
-            const taskView = document.getElementById(DOM_IDS.TASK_VIEW);
-            taskView?.classList.remove(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
-            this._restoreConstantMessage();
-        }, durationMs);
+        Object.assign(facts, this._taskCounts(routine));
+        facts.cycleCount = routine.cycleCount || 0;
+        facts.cleared = routine.clearedTasks?.totalCleared || 0;
+        facts.isToDo = routine.deleteCheckedTasks === true;
+        // Routine size = routine data only (~ indicates estimate).
+        // Undo cache deliberately excluded — it's a separate transient
+        // store, and including it made this figure disagree with the
+        // manual's 1–5 KB claim (drift-review C-09).
+        facts.size = `~${formatBytes(getObjectSizeBytes(routine))}`;
+        return facts;
     }
 
-    /**
-     * Shows a message about recurring tasks being removed after cycle reset or task clearing.
-     * Chains after the 2-second cycle-complete or tasks-cleared message.
-     */
-    showRecurringRemovedMessage() {
-        if (!this.helpWindow) return;
-
-        // Don't interrupt cycle complete message (this should be called with a delay)
-        if (this.isShowingCycleComplete) return;
-
-        // Clear any existing mode description timeout
-        if (this.modeDescriptionTimeout) {
-            clearTimeout(this.modeDescriptionTimeout);
-            this.modeDescriptionTimeout = null;
-        }
-
-        this.isShowingModeDescription = true;
-        this.currentMode = null; // Not a mode description — refreshLabels() will fall through to updateConstantMessage()
-
-        const message = getLabel('help.recurringRemoved', { vars: themeWordVars() });
-        this.helpWindow.innerHTML = `
-            <div class="mode-help-content">
-                <p style="margin: 0; line-height: 1.4;">${message}</p>
-            </div>
-        `;
-        this._announceContent();
-
-        // Auto-hide after UI_TIMEOUTS.HELP_TIP
-        this.modeDescriptionTimeout = setTimeout(() => {
-            this.isShowingModeDescription = false;
-            this.modeDescriptionTimeout = null;
-            const taskView = document.getElementById(DOM_IDS.TASK_VIEW);
-            taskView?.classList.remove(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
-            this._restoreConstantMessage();
-        }, UI_TIMEOUTS.HELP_TIP);
+    /** The open routine as state has it, or null before state is ready. @private */
+    _openRoutine() {
+        const appState = _deps.AppState;
+        if (!appState || typeof appState.isReady !== 'function' || !appState.isReady()) return null;
+        const state = appState.get();
+        return (state && getRoutine(state, getActiveRoutineId(state))) || null;
     }
 
-    /**
-     * Speak what the window now shows. The window is role="note", not a live
-     * region (Nov 2026): as role="status" it re-spoke its status line after
-     * nearly every action. The one-off messages — a mode's description, a tip
-     * or notice, "recurring tasks were removed" — are announced here instead.
-     * Cycle-complete and tasks-cleared are not: cycleCompletion announces them.
-     * @returns {void}
-     * @private
-     */
-    _announceContent() {
-        const text = (this.helpWindow?.textContent || '').replace(/\s+/g, ' ').trim();
-        if (text) announce(text);
+    /** @private */
+    _taskCounts(routine) {
+        const tasks = routine && Array.isArray(routine.tasks) ? routine.tasks : [];
+        return { total: tasks.length, completed: tasks.filter((task) => task && task.completed === true).length };
+    }
+
+    /** The task count a temporary message was shown against. @private */
+    _countsKey() {
+        const counts = this._taskCounts(this._openRoutine());
+        return `${counts.total}|${counts.completed}`;
     }
 
     /**
@@ -629,37 +590,11 @@ export class HelpWindowManager {
      * Returns a structured object so the renderer can wrap the leading
      * icon and the storage-size suffix in their own spans (used by
      * focus mode to hide them via CSS).
-     * @returns {{icon: string, body: string, size: string}}
+     * @returns {{icon: string, body: string, cta: string, ctaIcon?: string, size: string}}
      */
     getCurrentStatusMessage() {
-        const totalTasks = document.querySelectorAll(DOM_SELECTORS.TASK).length;
-        const completedTasks = document.querySelectorAll(DOM_SELECTORS.TASK_INPUT_CHECKED).length;
+        const { total: totalTasks, completed: completedTasks, cycleCount, cleared: clearedTasksCount, isToDo: isToDoMode, size: routineSize } = this._statusFacts();
         const remaining = totalTasks - completedTasks;
-
-        // Get cycle count, cleared tasks, mode, and size from the state document (DI-pure, no window.* fallbacks)
-        let cycleCount = 0;
-        let clearedTasksCount = 0;
-        let isToDoMode = false;
-        let routineSize = '';
-
-        // Read from state only; before state is ready the figures stay at their zero values
-        if (_deps.AppState?.isReady?.()) {
-            const state = _deps.AppState.get();
-            if (state) {
-                const activeCycle = getActiveRoutineId(state);
-                const currentCycle = getRoutine(state, activeCycle);
-                cycleCount = currentCycle?.cycleCount || 0;
-                clearedTasksCount = currentCycle?.clearedTasks?.totalCleared || 0;
-                isToDoMode = currentCycle?.deleteCheckedTasks === true;
-                // Routine size = routine data only (~ indicates estimate).
-                // Undo cache deliberately excluded — it's a separate transient
-                // store, and including it made this figure disagree with the
-                // manual's 1–5 KB claim (drift-review C-09).
-                if (currentCycle) {
-                    routineSize = `~${formatBytes(getObjectSizeBytes(currentCycle))}`;
-                }
-            }
-        }
 
         // Mode-aware progress text: show cleared tasks in To-Do mode, cycles in other modes
         const progressText = isToDoMode
@@ -676,9 +611,9 @@ export class HelpWindowManager {
         // renderer looks it up, so only the trusted SVG set reaches innerHTML.
         // `body` is the preamble (e.g. "3 tasks remaining"); `cta` is the
         // post-bullet phrase (e.g. "Complete your first cycle!"). The
-        // renderer joins them with " • " and wraps `cta` in a nowrap span
-        // so when the line wraps it breaks at the bullet rather than
-        // splitting the call-to-action mid-phrase.
+        // renderer joins them with " • " and keeps `cta` together so when the
+        // line wraps it breaks at the bullet rather than splitting the
+        // call-to-action mid-phrase.
         if (totalTasks === 0) {
             return { icon: 'edit', body: getLabel('help.addFirstTask'), cta: progressText, ctaIcon: progressIcon, size: routineSize };
         }
@@ -708,139 +643,760 @@ export class HelpWindowManager {
      * Each dynamic part is escaped individually for XSS safety (Fix #40);
      * the icon is an ICONS name, looked up rather than escaped — a name not
      * in the registry draws nothing.
-     * @param {{icon: string, body: string, size: string}} parts
+     * @param {{icon: string, body: string, cta?: string, ctaIcon?: string, size: string}} parts
+     * @param {{fade?: boolean}} [opts]
      * @returns {void}
      */
-    _renderStatusContent(parts) {
+    _renderStatusContent(parts, { fade = false } = {}) {
         if (!this.helpWindow) return;
-
-        const escapeHtml = (str) => {
-            if (typeof str !== 'string') return '';
-            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;').replace(/\//g, '&#x2F;');
-        };
 
         const iconSvg = parts.icon ? getSvgIcon(parts.icon) : '';
         const iconHtml = iconSvg
             ? `<span class="icon help-window-icon" aria-hidden="true">${iconSvg}</span> `
             : '';
-        const sizeHtml = parts.size
-            ? `<span class="help-window-size"> • <span class="icon" aria-hidden="true">${getSvgIcon('save')}</span> ${escapeHtml(parts.size)}</span>`
-            : '';
-        // Preamble and CTA get their own inline spans. Only the CTA is
-        // white-space: nowrap (buttons.css), so when the line wraps the
-        // preferred break is the gap before the CTA — a clean
-        // preamble-on-line-1 / CTA-on-line-2 split. The preamble itself
-        // may wrap: in the 230px desktop column a long one has no other
-        // break opportunity and used to run past the box. The leading
-        // " • " is inside the CTA span so it travels with the CTA.
+        // Preamble, CTA and size each get their own span. The CTA and the
+        // size are single units for line breaking (buttons.css), so a line
+        // that wraps breaks BEFORE one of them, at its bullet, never inside
+        // it: "~6" and "KB" used to land on different lines (Dec 2026). The
+        // space before each is OUTSIDE its span — that space is the break
+        // opportunity — and the bullet is inside, so it travels with it.
+        // The preamble itself may wrap: in the 230px desktop column a long
+        // one has no other break opportunity and used to run past the box.
         const bodyHtml = `<span class="help-window-body">${escapeHtml(parts.body)}</span>`;
-        // Leading space lives OUTSIDE the CTA span — that is the break
-        // opportunity before the unbreakable CTA.
         const ctaSvg = parts.ctaIcon ? getSvgIcon(parts.ctaIcon) : '';
         const ctaIconHtml = ctaSvg ? `<span class="icon help-window-cta-icon" aria-hidden="true">${ctaSvg}</span> ` : '';
         const ctaHtml = parts.cta
             ? ` <span class="help-window-cta">• ${ctaIconHtml}${escapeHtml(parts.cta)}</span>`
             : '';
+        const sizeHtml = parts.size
+            ? ` <span class="help-window-size">• <span class="icon" aria-hidden="true">${getSvgIcon('save')}</span> ${escapeHtml(parts.size)}</span>`
+            : '';
 
-        this.helpWindow.innerHTML = `<p>${iconHtml}${bodyHtml}${ctaHtml}${sizeHtml}</p>`;
+        this._setContent(`<p>${iconHtml}${bodyHtml}${ctaHtml}${sizeHtml}</p>`, { fade });
     }
 
+    /**
+     * Put one plain line in the window.
+     * @param {string} message - plain text (escaped here)
+     * @returns {void}
+     */
     updateContent(message) {
         if (!this.helpWindow) return;
+        this._setContent(`<p>${escapeHtml(message)}</p>`);
+    }
 
-        // Fix #40: Escape message to prevent XSS
-        const escapeHtml = (str) => {
-            if (typeof str !== 'string') return '';
-            return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;').replace(/\//g, '&#x2F;');
+    // ── temporary messages: the queue ────────────────────────────────────────
+
+    /** What kind of temporary message is showing, or null for the status line. */
+    get activeMessageKind() {
+        return this._active ? this._active.kind : null;
+    }
+
+    /** Is there a message a tap would bring back? */
+    get hasRecallableMessage() {
+        return !!this._last;
+    }
+
+    /**
+     * Ask for a temporary message. The single way in: every show*() below
+     * builds a HelpMessage and hands it here.
+     * @param {HelpMessage} message
+     * @returns {boolean} true if it is showing or waiting its turn
+     * @private
+     */
+    _enqueue(message) {
+        if (!this.helpWindow) return false;
+
+        if (!this._windowEnabled()) {
+            // The user turned the Help window off. A first-use notice still
+            // has to reach them; everything else has no other home (a mode
+            // switch already raises its own notification).
+            if (message.toastFallback && typeof _deps.showNotification === 'function') {
+                _deps.showNotification(message.toastFallback(), 'info', message.durationMs);
+            }
+            return false;
+        }
+
+        const active = this._active;
+        if (!active) {
+            this._show(message);
+            return true;
+        }
+        if (message.key === active.key) return false;   // already showing: it keeps its clock
+
+        const takesOver = message.rank < active.rank ||
+            (message.rank === active.rank && message.replacesSameRank === true);
+        if (takesOver) {
+            this._clearActiveTimers();
+            this._unmarkTaskView(active);
+            if (active.requeue && message.rank < active.rank) this._queueInsert(active);
+            this._show(message);
+            return true;
+        }
+
+        if (!message.waits) return false;
+        this._queueInsert(message);
+        return true;
+    }
+
+    /** @private */
+    _queueInsert(message) {
+        const others = this._queue.filter((queued) => queued.key !== message.key);
+        others.push(message);
+        // Stable: the more important first, and the order they arrived within a rank.
+        others.sort((a, b) => a.rank - b.rank);
+        this._queue = others.slice(0, LIMITS.HELP_QUEUE_MAX);
+    }
+
+    /** @private */
+    _show(message) {
+        this._active = message;
+        message.seen = false;
+        message.shownAt = Date.now();
+        message.countsAtShow = this._countsKey();
+        if (message.marksTaskView) {
+            document.getElementById(DOM_IDS.TASK_VIEW)?.classList.add(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
+        }
+        this._setContent(message.render(), { fade: true });
+        this._syncRecallControl();
+        this._armClock();
+    }
+
+    /**
+     * Start the showing message's clock once it can be seen; until then look
+     * again every UI_TIMEOUTS.HELP_ON_SCREEN_POLL.
+     * @returns {void}
+     * @private
+     */
+    _armClock() {
+        const message = this._active;
+        if (!message) return;
+        clearTimeout(this._onScreenPoll);
+        this._onScreenPoll = null;
+
+        if (message.waitsToBeSeen === false || this._isOnScreen()) {
+            message.seen = true;
+            if (message.announce) this._announceContent();
+            if (message.recallable && !message.recalled) this._last = message;
+            if (message.onSeen && !message.recalled) message.onSeen();
+            this._syncRecallControl();
+            this._activeTimer = setTimeout(() => this._finishActive(), message.durationMs);
+            return;
+        }
+        if (message.maxWaitMs && Date.now() - message.shownAt > message.maxWaitMs) {
+            this._finishActive();   // its moment has passed
+            return;
+        }
+        this._onScreenPoll = setTimeout(() => this._armClock(), UI_TIMEOUTS.HELP_ON_SCREEN_POLL);
+    }
+
+    /**
+     * Can the user see the window right now? Not while the page is in the
+     * background, the window is switched off or has no size, it is off the
+     * edge (the other panel is open), or something lies on top of its middle:
+     * the loading screen, the first-run screen, a dialog and its backdrop.
+     * @returns {boolean}
+     * @private
+     */
+    _isOnScreen() {
+        const el = this.helpWindow;
+        if (!el || !el.isConnected) return false;
+        if (document.visibilityState === 'hidden') return false;
+
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return false;
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return false;
+
+        const top = document.elementFromPoint(x, y);
+        return !!top && el.contains(top);
+    }
+
+    /** @private */
+    _clearActiveTimers() {
+        clearTimeout(this._activeTimer);
+        clearTimeout(this._onScreenPoll);
+        this._activeTimer = null;
+        this._onScreenPoll = null;
+    }
+
+    /** @private */
+    _unmarkTaskView(message) {
+        if (message && message.marksTaskView) {
+            document.getElementById(DOM_IDS.TASK_VIEW)?.classList.remove(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
+        }
+    }
+
+    /**
+     * The showing message is over (its time ran out, the task count moved, the
+     * user tapped it): show the next one waiting, or the status line.
+     * @returns {void}
+     * @private
+     */
+    _finishActive() {
+        const done = this._active;
+        this._clearActiveTimers();
+        this._active = null;
+        this._unmarkTaskView(done);
+
+        const next = this._queue.shift();
+        if (next) {
+            this._show(next);
+            return;
+        }
+
+        this._restoreConstantMessage({ fade: true });
+        this._syncRecallControl();
+
+        // The one rotating tip that does not wait for a pause: on arriving,
+        // right after the welcome line.
+        if (done && done.kind === 'welcome') this._maybeShowRotatingTip({ arrival: true });
+    }
+
+    /**
+     * Drop what belongs to the routine that was open, and re-render for the
+     * one that is now. Called on routine switch. Measured Oct 2026: the
+     * customizer tip survived a switch, because nothing ended it.
+     *
+     * The welcome line, a first-use notice and a rotating tip are not about a
+     * routine and stay. Safe at any time: with the status line showing and
+     * nothing waiting it changes nothing on screen.
+     * @returns {void}
+     */
+    clearTemporaryMessage() {
+        this._last = null;
+        this._queue = this._queue.filter((message) => !message.routineBound);
+        if (this._active && this._active.routineBound) {
+            this._finishActive();
+            return;
+        }
+        this._syncRecallControl();
+    }
+
+    /**
+     * End the message showing (a tap on it, or the recall button).
+     * @returns {boolean} true if there was one
+     */
+    dismissMessage() {
+        if (!this._active) return false;
+        this._finishActive();
+        return true;
+    }
+
+    /**
+     * Show the last informational message again, for its normal time.
+     * @returns {boolean} true if there was one to show
+     */
+    recallLastMessage() {
+        if (!this._last || this._active) return false;
+        // A copy: it must not count as a new showing, and tapping it dismisses.
+        return this._enqueue(Object.assign({}, this._last, { recalled: true, onTap: null }));
+    }
+
+    /** A tap on the window, or the recall button. @private */
+    _activate() {
+        if (this._active) {
+            if (this._active.onTap) this._active.onTap();
+            else this.dismissMessage();
+            return;
+        }
+        this.recallLastMessage();
+    }
+
+    /**
+     * Keep the recall button and the window's "a tap does something" look in
+     * step with what a tap would do. A message whose clock has not started is
+     * behind something (the first-run screen, the loading screen): the button
+     * stays hidden until it can be seen, or Tab would reach a control under
+     * the screen on top (caught by the first-run journey, Dec 2026).
+     * @returns {void}
+     * @private
+     */
+    _syncRecallControl() {
+        if (!this.helpWindow) return;
+        const actionable = (!!this._active && this._active.seen === true) || !!this._last;
+        this.helpWindow.classList.toggle(DOM_CLASSES.HELP_WINDOW_ACTIONABLE, actionable);
+        if (this._recallBtn) {
+            this._recallBtn.hidden = !actionable;
+            const dismisses = !!this._active && !this._active.onTap;
+            this._recallBtn.setAttribute('aria-label', getLabel(dismisses ? 'help.dismissAction' : 'help.recallAction'));
+        }
+    }
+
+    /** Has the user left the Help window on? (Settings / Personalization switch.) @private */
+    _windowEnabled() {
+        const state = _deps.AppState?.get?.();
+        return state?.settings?.customColors?.showHelpWindow !== false;
+    }
+
+    // ── temporary messages: what can be shown ────────────────────────────────
+
+    /** @private */
+    _modeDescriptionHtml(mode) {
+        // The active theme's words ("Habits", "Complete Check-in"). Vars are
+        // label / theme text only, never user text, so innerHTML-safe below.
+        const vars = themeWordVars();
+        const modeDescriptions = {
+            'auto-cycle': {
+                icon: 'mode-auto',
+                title: getLabel('mode.autoTitle'),
+                description: getLabel('help.modeAutoShort', { vars })
+            },
+            'manual-cycle': {
+                icon: 'mode-manual',
+                title: getLabel('mode.manualTitle'),
+                description: getLabel('help.modeManualShort', { vars })
+            },
+            'todo-mode': {
+                icon: 'mode-todo',
+                title: getLabel('mode.todoTitle'),
+                description: getLabel('help.modeTodoShort', { vars })
+            }
         };
+        const modeInfo = modeDescriptions[mode] || modeDescriptions['auto-cycle'];
 
-        this.helpWindow.innerHTML = `
-            <p>${escapeHtml(message)}</p>
+        // Under 1024px the title is not drawn (buttons.css): the mode menu
+        // right above already names the mode, and without it the description
+        // fits the two lines the pill keeps, so the list does not jump. The
+        // mode's icon moves in front of the sentence there.
+        return `
+            <div class="mode-help-content">
+                <h4><span class="icon" aria-hidden="true">${getSvgIcon(modeInfo.icon)}</span> ${modeInfo.title}</h4>
+                <p><span class="icon help-window-mode-icon" aria-hidden="true">${getSvgIcon(modeInfo.icon)}</span> ${modeInfo.description}</p>
+            </div>
         `;
     }
 
     /**
-     * Drop any temporary content and re-render for the current routine.
-     *
-     * `isShowingModeDescription` is a lock, not a description: showModeDescription()
-     * holds it for 30s and showCustomizerTip() reuses the same flag for 10s, and
-     * updateConstantMessage() early-returns for as long as it is set. Nothing
-     * released it on a routine switch, so changing modes and then switching left
-     * the help window showing the PREVIOUS routine's temporary message — measured:
-     * the customizer tip survived the switch while the control run (no mode
-     * change) correctly showed the new routine's status.
-     *
-     * Called on routine switch. Safe at any time: a no-op when nothing temporary
-     * is showing.
+     * Shows mode description temporarily.
+     * @param {string} mode - The mode to describe
      * @returns {void}
      */
-    clearTemporaryMessage() {
-        if (this.modeDescriptionTimeout) {
-            clearTimeout(this.modeDescriptionTimeout);
-            this.modeDescriptionTimeout = null;
-        }
-        if (!this.isShowingModeDescription && !this.isShowingCycleComplete) return;
-
-        this.isShowingModeDescription = false;
-        this.isShowingCycleComplete = false;
-        this.currentMode = null;
-        document.getElementById(DOM_IDS.TASK_VIEW)
-            ?.classList.remove(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
-
-        // Clears the cache too — the parts key for the new routine can coincide
-        // with the old one (two empty routines read identically), and without
-        // that the re-render would be skipped as a no-change.
-        this._restoreConstantMessage();
+    showModeDescription(mode) {
+        this._enqueue({
+            kind: 'mode',
+            key: `mode:${mode}`,
+            rank: MESSAGE_RANK.mode,
+            durationMs: UI_TIMEOUTS.HELP_MODE_DESCRIPTION,
+            maxWaitMs: UI_TIMEOUTS.HELP_OFF_SCREEN_MAX_WAIT,
+            waits: true,
+            replacesSameRank: true,    // switching again describes the new mode
+            routineBound: true,
+            recallable: true,
+            announce: true,
+            marksTaskView: true,
+            render: () => this._modeDescriptionHtml(mode)
+        });
     }
 
-    show() {
-        if (!this.helpWindow || this.isVisible) return;
+    /**
+     * Shows cycle completion message.
+     */
+    showCycleCompleteMessage() {
+        // Check if toast is disabled
+        const state = _deps.AppState?.get?.();
+        if (state?.settings?.disableCompletionToast) return;
 
-        if (!this.isShowingModeDescription && !this.isShowingCycleComplete) {
-            // currentMessage is either a parts object (normal status) or a
-            // plain string (e.g. the welcome message during init).
-            if (this.currentMessage && typeof this.currentMessage === 'object') {
-                this._renderStatusContent(this.currentMessage);
-            } else if (typeof this.currentMessage === 'string') {
-                this.updateContent(this.currentMessage);
-            } else {
-                this._renderStatusContent(this.getCurrentStatusMessage());
+        this._enqueue({
+            kind: 'celebration',
+            key: 'cycle-complete',
+            rank: MESSAGE_RANK.celebration,
+            durationMs: UI_TIMEOUTS.HELP_CELEBRATION,
+            sticky: true,              // the reset itself moves the count
+            waitsToBeSeen: false,      // belongs to the moment
+            replacesSameRank: true,
+            routineBound: true,
+            render: () => {
+                // Use selected toast message
+                const toastKey = _deps.AppState?.get?.()?.settings?.cycleCompletionToast || 'default';
+                const toastMessage = getLabel(TOAST_LABEL_MAP[toastKey] || 'help.cycleComplete');
+                return `<p><span class="icon help-window-icon" aria-hidden="true">${getSvgIcon('check-circle')}</span> ${toastMessage}</p>`;
             }
-        }
-
-        this.helpWindow.classList.remove(DOM_CLASSES.HIDE);
-        this.helpWindow.classList.add(DOM_CLASSES.SHOW);
-        // Don't toggle display - use opacity only to prevent CLS
-        this.isVisible = true;
-
-        // A notice that arrived while the window was hidden (the first visit's
-        // "works offline" usually fires on the first-run screen) shows now.
-        const [held] = this._pendingNotices;
-        if (held) {
-            this._pendingNotices.delete(held);
-            this._pendingTimeouts.push(setTimeout(() => this.showNotice(held), UI_TIMEOUTS.HELP_NOTICE_DELAY));
-        }
+        });
     }
 
-    hide() {
-        if (!this.helpWindow || !this.isVisible) return;
-
-        this.helpWindow.classList.remove(DOM_CLASSES.SHOW);
-        this.helpWindow.classList.add(DOM_CLASSES.HIDE);
-        this.isVisible = false;
-        // Don't toggle display - use opacity only to prevent CLS
+    /**
+     * Shows tasks cleared message (for To-Do mode).
+     * @param {number} count - Number of tasks cleared
+     * @returns {void}
+     */
+    showTasksClearedMessage(count = 0) {
+        this._enqueue({
+            kind: 'celebration',
+            key: 'tasks-cleared',
+            rank: MESSAGE_RANK.celebration,
+            durationMs: UI_TIMEOUTS.HELP_CELEBRATION,
+            sticky: true,
+            waitsToBeSeen: false,
+            replacesSameRank: true,
+            routineBound: true,
+            render: () => {
+                const taskWord = getLabel('noun.task', { count });
+                return `<p><span class="icon help-window-icon" aria-hidden="true">${getSvgIcon('broom')}</span> ${getLabel('help.tasksCleared', { vars: { count, taskWord } })}</p>`;
+            }
+        });
     }
+
+    /**
+     * Shows a contextual tip about the task options customizer.
+     * Not once the user has opened the customizer from a task's +/- button
+     * LIMITS.HELP_CUSTOMIZER_TIP_RETIRE_USES times: by then they know the
+     * button. Until then it shows whenever the options open, however many
+     * times that is (MJ, Dec 2026: someone who has never pressed +/- still
+     * needs it).
+     * @param {'three-dots'|'hover'} trigger - What triggered the tip
+     *   - 'three-dots': show every time (user pressed three-dots button)
+     *   - 'hover': show only once per page reload (first desktop hover)
+     * @returns {void}
+     */
+    showCustomizerTip(trigger) {
+        if (!this.helpWindow) return;
+        if (this._customizerTipRetired()) return;
+
+        // Hover tip: only show once per page reload
+        if (trigger === 'hover') {
+            if (this._customizerTipShownOnHover) return;
+            this._customizerTipShownOnHover = true;
+        }
+
+        this._showTransientTip('help.customizerTip');
+    }
+
+    /** @private */
+    _customizerTipRetired() {
+        const opens = _deps.AppState?.get?.()?.settings?.customizerOpenCount || 0;
+        return opens >= LIMITS.HELP_CUSTOMIZER_TIP_RETIRE_USES;
+    }
+
+    /**
+     * Count one open of the customizer from a task's +/- button, until the
+     * tip retires (nothing reads the count past that).
+     * @returns {void}
+     * @private
+     */
+    _recordCustomizerOpen() {
+        const appState = _deps.AppState;
+        if (!appState || typeof appState.update !== 'function' || this._customizerTipRetired()) return;
+        appState.update((state) => {
+            if (!state.settings) return;
+            state.settings.customizerOpenCount = (state.settings.customizerOpenCount || 0) + 1;
+        });
+    }
+
+    /**
+     * Shows a tip naming what the Focus View exit button does. Fired by
+     * focusMode when the pointer rests on the button (UI_TIMEOUTS.HOVER_TIP_DWELL),
+     * once per page load — the glyph changed from × to inward brackets in
+     * Oct 2026 and the one-time "moved" notice does not re-fire for users who
+     * already saw it, so this is where they learn the new icon.
+     * @param {'hover'} trigger - Only 'hover' today; shown once per page reload
+     * @returns {void}
+     */
+    showFocusExitTip(trigger) {
+        if (!this.helpWindow) return;
+
+        if (trigger === 'hover') {
+            if (this._focusExitTipShownOnHover) return;
+            this._focusExitTipShownOnHover = true;
+        }
+
+        this._showTransientTip('help.focusExitTip');
+    }
+
+    /**
+     * A first-use notice — "miniCycle now works offline", "Install miniCycle"
+     * — in the Help window for a few seconds (Nov 2026; they were toasts).
+     * Raised by boot-sw.js through the app:helpNotice event. Only in a plain
+     * browser tab: an installed PWA, the iOS / Android / desktop apps and the
+     * browser extension work offline already and cannot be installed again.
+     *
+     * It waits its turn behind whatever is showing, its clock starts when the
+     * window can be seen (the first visit's "works offline" arrives under the
+     * first-run screen), and with the Help window switched off it is a
+     * notification instead.
+     * @param {'offline-ready'|'install'} kind
+     * @returns {void}
+     */
+    showNotice(kind) {
+        const notice = Object.prototype.hasOwnProperty.call(HELP_NOTICES, kind) ? HELP_NOTICES[kind] : null;
+        if (!notice || !noticeApplies()) return;
+
+        this._enqueue(Object.assign(this._tipMessage(notice.labelKey, { icon: notice.icon }), {
+            kind: 'notice',
+            key: `notice:${kind}`,
+            rank: MESSAGE_RANK.notice,
+            durationMs: UI_TIMEOUTS.HELP_NOTICE,
+            maxWaitMs: 0,              // a one-time event: it waits as long as it takes
+            waits: true,
+            replacesSameRank: false,   // two notices take turns
+            requeue: true,             // and comes back if something takes the window from it
+            routineBound: false,
+            toastFallback: () => getLabel(notice.labelKey)
+        }));
+    }
+
+    /**
+     * The shape shared by one-line tips: an optional icon, the label's text.
+     * @param {string} labelKey - getLabel() key of the tip text
+     * @param {{icon?: string|null, text?: string|null}} [opts] - an ICONS name
+     *   in front of the text; plain text to show instead of a label (escaped)
+     * @returns {HelpMessage}
+     * @private
+     */
+    _tipMessage(labelKey, { icon = null, text = null } = {}) {
+        return {
+            kind: 'tip',
+            key: `tip:${labelKey || text}`,
+            rank: MESSAGE_RANK.tip,
+            durationMs: UI_TIMEOUTS.HELP_TIP,
+            maxWaitMs: UI_TIMEOUTS.HELP_OFF_SCREEN_MAX_WAIT,
+            replacesSameRank: true,
+            routineBound: true,
+            recallable: true,
+            announce: true,
+            render: () => {
+                // Tips may name the theme's words; those vars are label / theme
+                // text, never user text. Text from the tips file is escaped.
+                const tipText = text !== null ? escapeHtml(text) : getLabel(labelKey, { vars: themeWordVars() });
+                const iconSvg = icon ? getSvgIcon(icon) : '';
+                const iconHtml = iconSvg ? `<span class="icon help-window-icon" aria-hidden="true">${iconSvg}</span> ` : '';
+                return `
+            <div class="mode-help-content">
+                <p>${iconHtml}${tipText}</p>
+            </div>
+        `;
+            }
+        };
+    }
+
+    /**
+     * Replace the status line with a one-line tip (UI_TIMEOUTS.HELP_TIP), then restore it.
+     * Shared by showCustomizerTip() and showFocusExitTip(). A tip is about
+     * what the user is touching right now, so it does not wait: if something
+     * more important has the window it is simply not shown this time.
+     * @param {string} labelKey - getLabel() key of the tip text
+     * @param {{icon?: string}} [opts] - an ICONS name in front of the text
+     * @returns {void}
+     * @private
+     */
+    _showTransientTip(labelKey, { icon = null } = {}) {
+        this._enqueue(this._tipMessage(labelKey, { icon }));
+    }
+
+    /**
+     * Shows a message about recurring tasks being removed after cycle reset or task clearing.
+     * Called right after showCycleCompleteMessage() / showTasksClearedMessage():
+     * it waits behind the celebration and follows it.
+     */
+    showRecurringRemovedMessage() {
+        this._enqueue({
+            kind: 'follow-up',
+            key: 'recurring-removed',
+            rank: MESSAGE_RANK.followUp,
+            durationMs: UI_TIMEOUTS.HELP_TIP,
+            maxWaitMs: UI_TIMEOUTS.HELP_OFF_SCREEN_MAX_WAIT,
+            waits: true,
+            routineBound: true,
+            recallable: true,
+            announce: true,
+            render: () => `
+            <div class="mode-help-content">
+                <p>${getLabel('help.recurringRemoved', { vars: themeWordVars() })}</p>
+            </div>
+        `
+        });
+    }
+
+    /**
+     * Speak what the window now shows. The window is role="note", not a live
+     * region (Nov 2026): as role="status" it re-spoke its status line after
+     * nearly every action. The one-off messages — a mode's description, a tip
+     * or notice, "recurring tasks were removed" — are announced here instead,
+     * when they can be seen. Cycle-complete and tasks-cleared are not:
+     * cycleCompletion announces them.
+     * @returns {void}
+     * @private
+     */
+    _announceContent() {
+        const text = (this._content?.textContent || '').replace(/\s+/g, ' ').trim();
+        if (text) announce(text);
+    }
+
+    // ── rotating tips ────────────────────────────────────────────────────────
+
+    /**
+     * Read the rotating-tip pool once: the "helpWindow" list in
+     * loading-tips.json, each entry naming an inApp line word for word (an
+     * entry that does not is skipped here and fails helpWindowManager's
+     * tests). Failure is silent on purpose, as for the other readers of that
+     * file: the tips kept in labels still rotate.
+     * @returns {Promise<void>}
+     * @private
+     */
+    _loadRotatingTips() {
+        if (rotatingTipPool) return Promise.resolve();
+        if (!rotatingTipPoolLoading) {
+            rotatingTipPoolLoading = fetch(TIPS_URL)
+                .then((response) => response.json())
+                .then((data) => {
+                    const inApp = new Set(Array.isArray(data?.inApp) ? data.inApp : []);
+                    const listed = Array.isArray(data?.helpWindow) ? data.helpWindow : [];
+                    rotatingTipPool = listed.filter((entry) => entry && typeof entry.id === 'string' &&
+                        typeof entry.tip === 'string' && inApp.has(entry.tip));
+                })
+                .catch(() => { rotatingTipPool = []; });
+        }
+        return rotatingTipPoolLoading;
+    }
+
+    /**
+     * May a rotating tip show at all right now?
+     *
+     * `settings.helpTipsEnabled === false` turns them off. NOT FOR PUBLIC USE
+     * YET (MJ, Dec 2026): nothing in the app sets it and there is no switch
+     * for it; it exists so one can be added later without touching this file.
+     * @returns {boolean}
+     * @private
+     */
+    _rotatingTipsAllowed() {
+        const appState = _deps.AppState;
+        if (!appState || typeof appState.isReady !== 'function' || !appState.isReady()) return false;
+        const settings = appState.get()?.settings || {};
+        if (settings.helpTipsEnabled === false) return false;
+        if (!this._windowEnabled()) return false;
+        // Not while the app is still introducing itself.
+        const body = document.body.classList;
+        if (body.contains(DOM_CLASSES.FIRST_RUN_WELCOME_ACTIVE) || body.contains(DOM_CLASSES.ONBOARDING_ACTIVE)) return false;
+        return this._isOnScreen();
+    }
+
+    /**
+     * The tips that may still show: not shown LIMITS.HELP_ROTATING_TIP_MAX_SHOWS
+     * times yet, and — for a tip about an action — the action not yet used
+     * LIMITS.HELP_ROTATING_TIP_RETIRE_USES times. The tips from the file
+     * describe Home View's buttons, so they stay out of Focus View.
+     * @returns {Array<Object>} least-shown first
+     * @private
+     */
+    _rotatingTipCandidates() {
+        const settings = _deps.AppState?.get?.()?.settings || {};
+        const saved = settings.helpTipShows || {};
+        const unsaved = this._unsavedTipShows;
+        const uses = settings.quickActions?.counts || {};
+        const count = (map, key) => (Object.prototype.hasOwnProperty.call(map, key) ? Number(map[key]) || 0 : 0);
+        const shown = (id) => count(saved, id) + count(unsaved, id);
+        const inFocusView = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
+
+        const all = LABEL_ROTATING_TIPS.filter((tip) => !tip.when || tip.when(this))
+            .concat(inFocusView ? [] : (rotatingTipPool || []));
+        const open = all.filter((tip) => shown(tip.id) < LIMITS.HELP_ROTATING_TIP_MAX_SHOWS &&
+            !(tip.action && count(uses, tip.action) >= LIMITS.HELP_ROTATING_TIP_RETIRE_USES));
+
+        // Least shown first; among equals, start somewhere different each visit.
+        const start = open.length ? this._rotatingTipStart % open.length : 0;
+        const rotated = open.slice(start).concat(open.slice(0, start));
+        return rotated.sort((a, b) => shown(a.id) - shown(b.id));
+    }
+
+    /**
+     * Show a rotating tip if this is a good moment: nothing else showing or
+     * waiting, tips allowed, and (unless this is the one on arrival) the user
+     * has paused for UI_TIMEOUTS.HELP_ROTATING_TIP_IDLE and the last tip was
+     * UI_TIMEOUTS.HELP_ROTATING_TIP_GAP ago.
+     * @param {{arrival?: boolean}} [opts]
+     * @returns {boolean} true if one was shown
+     * @private
+     */
+    _maybeShowRotatingTip({ arrival = false } = {}) {
+        if (!this.helpWindow || this._active || this._queue.length) return false;
+        if (!this._rotatingTipsAllowed()) return false;
+
+        const now = Date.now();
+        if (!arrival) {
+            if (now - this._lastInputAt < UI_TIMEOUTS.HELP_ROTATING_TIP_IDLE) return false;
+            if (now - this._lastRotatingTipAt < UI_TIMEOUTS.HELP_ROTATING_TIP_GAP) return false;
+        }
+
+        const tip = this._rotatingTipCandidates()[0];
+        if (!tip) return false;
+
+        this._lastRotatingTipAt = now;
+        const message = this._tipMessage(tip.labelKey || null, { icon: 'lightbulb', text: tip.labelKey ? null : tip.tip });
+        return this._enqueue(Object.assign(message, {
+            kind: 'rotating-tip',
+            key: `rotating:${tip.id}`,
+            rank: MESSAGE_RANK.rotatingTip,
+            replacesSameRank: false,
+            routineBound: false,
+            recallable: tip.recallable !== false,
+            onSeen: () => this._recordRotatingTipShown(tip.id),
+            onTap: tip.onTap ? () => { this.dismissMessage(); tip.onTap(this); } : null
+        }));
+    }
+
+    /**
+     * Count one showing of a rotating tip. Only in memory: a tip shows while
+     * the app sits idle, and an idle app must not save (a save moves the
+     * data's lastModified and wakes every other open tab; the "two idle tabs
+     * settle" journey caught the first version doing exactly that, Dec 2026).
+     * _saveRotatingTipShows() writes it the next time the user does something.
+     * @param {string} id
+     * @returns {void}
+     * @private
+     */
+    _recordRotatingTipShown(id) {
+        const unsaved = this._unsavedTipShows;
+        unsaved[id] = (Object.prototype.hasOwnProperty.call(unsaved, id) ? unsaved[id] : 0) + 1;
+    }
+
+    /**
+     * Write the showings counted since the last save into
+     * settings.helpTipShows. Called on the user's next tap or key press; if
+     * there is none this visit they are not kept, and a tip may show once more
+     * than its limit.
+     * @returns {void}
+     * @private
+     */
+    _saveRotatingTipShows() {
+        const unsaved = this._unsavedTipShows;
+        const ids = Object.keys(unsaved);
+        if (ids.length === 0) return;
+        const appState = _deps.AppState;
+        if (!appState || typeof appState.update !== 'function' ||
+            typeof appState.isReady !== 'function' || !appState.isReady()) return;
+
+        this._unsavedTipShows = {};
+        appState.update((state) => {
+            if (!state.settings) return;
+            const shows = Object.assign({}, state.settings.helpTipShows || {});
+            ids.forEach((id) => {
+                const before = Object.prototype.hasOwnProperty.call(shows, id) ? Number(shows[id]) || 0 : 0;
+                shows[id] = before + unsaved[id];
+            });
+            state.settings.helpTipShows = shows;
+        });
+    }
+
+    // ── teardown ─────────────────────────────────────────────────────────────
 
     destroy() {
         // Clear any active timeouts
-        if (this.modeDescriptionTimeout) {
-            clearTimeout(this.modeDescriptionTimeout);
-            this.modeDescriptionTimeout = null;
-            this.isShowingModeDescription = false;
-        }
+        this._clearActiveTimers();
+        this._active = null;
+        this._queue = [];
+        this._last = null;
         if (this._resizeTimeout) {
             clearTimeout(this._resizeTimeout);
             this._resizeTimeout = null;
+        }
+        if (this._stateUpdateTimer) {
+            clearTimeout(this._stateUpdateTimer);
+            this._stateUpdateTimer = null;
+        }
+        if (this._rotatingTipInterval) {
+            clearInterval(this._rotatingTipInterval);
+            this._rotatingTipInterval = null;
         }
         for (const id of this._pendingTimeouts) {
             clearTimeout(id);
@@ -860,6 +1416,10 @@ export class HelpWindowManager {
             document.removeEventListener('click', this._clickHandler);
             this._clickHandler = null;
         }
+        if (this._customizeClickHandler) {
+            document.removeEventListener('click', this._customizeClickHandler, true);
+            this._customizeClickHandler = null;
+        }
         if (this._taskCompletedHandler) {
             document.removeEventListener('taskCompleted', this._taskCompletedHandler);
             this._taskCompletedHandler = null;
@@ -868,6 +1428,20 @@ export class HelpWindowManager {
             document.removeEventListener('tasksReset', this._tasksResetHandler);
             this._tasksResetHandler = null;
         }
+        if (this._inputHandler) {
+            document.removeEventListener('pointerdown', this._inputHandler, true);
+            document.removeEventListener('keydown', this._inputHandler, true);
+            this._inputHandler = null;
+        }
+        if (this._activateHandler) {
+            this.helpWindow?.removeEventListener('click', this._activateHandler);
+            this._activateHandler = null;
+        }
+        if (this._subscribedTo && this._stateHandler) {
+            this._subscribedTo.unsubscribe('helpWindowManager', this._stateHandler);
+        }
+        this._subscribedTo = null;
+        this._stateHandler = null;
 
         // Disconnect mutation observer
         if (this._taskListObserver) {
@@ -881,6 +1455,8 @@ export class HelpWindowManager {
             taskView.classList.remove(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
             taskView.classList.remove(DOM_CLASSES.HELP_WINDOW_SIDE);
         }
+        this.helpWindow?.classList.remove(DOM_CLASSES.HELP_WINDOW_ACTIONABLE);
+        if (this._recallBtn) this._recallBtn.hidden = true;
 
         this.sideLayoutEnabled = false;
         this._eventListenersInitialized = false;

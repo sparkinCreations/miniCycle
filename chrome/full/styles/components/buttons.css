@@ -507,6 +507,9 @@ html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast)
     width: 100%;
     padding: var(--space-2-5) var(--space-2-5);
     z-index: var(--z-content);
+    /* Anchors the recall button and the drag handle. Beside the routine
+       (1024px and up) the rules below make it absolute instead. */
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -527,21 +530,108 @@ html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast)
     visibility: visible;
 }
 
-.help-window.hide {
-    opacity: 0;
-    visibility: hidden;
-}
-
 /* Hide help window when user preference is off */
 body.hide-help-window .help-window {
     display: none;
 }
 
+/* The message area: the one part helpWindowManager rewrites. The drag handle
+   and the recall button are its siblings and stay put. */
+.help-window-content {
+    max-width: 100%;
+}
+
+/* One fade-in when the KIND of message changes (status line to a tip and
+   back); never for the status line recounting. --transition-normal is 0 under
+   reduced motion. */
+.help-window-content.help-window-fade {
+    animation: help-window-fade var(--transition-normal) ease both;
+}
+
+@keyframes help-window-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* A tap would do something: dismiss the message showing, or bring the last
+   one back. */
+.help-window.help-window--actionable {
+    cursor: pointer;
+}
+
+/* The same action for keyboard and screen readers. Until the keyboard reaches
+   it, it is one clipped pixel INSIDE the pill that takes no clicks; with focus
+   it is a small round button on the pill's lower right corner.
+   Both halves matter. `#task-view *` (app-container.css) gives everything in
+   the view pointer-events: auto with one id, so a class-only "none" here loses
+   to it; and the first version sat full-size and invisible on the pill's upper
+   right corner, over the lower edge of the Focus View button, taking its
+   clicks (caught by test:layout before it shipped, Dec 2026). The lower corner
+   has nothing beside it. */
+.help-window-recall {
+    position: absolute;
+    bottom: calc(-1 * var(--space-3));
+    right: calc(-1 * var(--space-2));
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--pref-panel-border);
+    background: var(--color-navy);
+    color: var(--color-white);
+    cursor: pointer;
+}
+
+.help-window-recall[hidden] {
+    display: none;
+}
+
+#task-view .help-window-recall:not(:focus-visible),
+.help-window-recall:not(:focus-visible) {
+    bottom: 0;
+    right: var(--space-4);
+    width: 1px;
+    height: 1px;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.help-window-recall svg {
+    width: 14px;
+    height: 14px;
+}
+
+/* The mode's title takes the window's own text colour, in bold. Until Dec 2026
+   it fell back to the accent blue, which measured about 2:1 on the default
+   light glass. A panel accent the user picked still wins. */
 .help-window h4 {
     margin: 0 0 var(--space-2) 0;
     font-size: var(--font-size-base);
     font-weight: 600;
-    color: var(--pref-panel-accent, var(--accent-color, var(--color-accent)));
+    color: var(--pref-panel-accent, inherit);
+}
+
+/* A mode's description. Beside the routine (1024px and up) it has its title;
+   under the routine the mode menu right above already names the mode, so the
+   title is not drawn and the mode's icon leads the sentence instead: the
+   description then fits the two lines the pill keeps, and the list does not
+   jump when it appears. */
+@media (min-width: 1024px) {
+    .help-window .help-window-mode-icon {
+        display: none;
+    }
+}
+
+@media (max-width: 1023px) {
+    .help-window .mode-help-content h4 {
+        display: none;
+    }
 }
 
 .help-window p {
@@ -576,6 +666,14 @@ body.hide-help-window .help-window {
     max-width: 100%;
 }
 
+/* The storage size is one unit too, and never breaks inside: "~6" and "KB"
+   used to land on different lines, and on phones its bullet was left hanging
+   at the end of the line above (Dec 2026). */
+.help-window-size {
+    display: inline-block;
+    white-space: nowrap;
+}
+
 /* =============================================================================
    HELP WINDOW - MOBILE ADJUSTMENTS
    Ensure clearance from footer
@@ -587,6 +685,20 @@ body.hide-help-window .help-window {
         margin-bottom: var(--help-window-clearance);
         font-size: var(--font-size-sm);
         padding: var(--space-1-5) var(--space-2-5);
+    }
+}
+
+/* Under the routine the pill keeps room for two lines whatever it says, so the
+   list above does not move each time a message is one line shorter or longer
+   (measured Dec 2026: 28px, 46px and 71px by message). 2.8em is two lines at
+   the paragraph's 1.4 line height. Not on short screens: there the list needs
+   the height more (FOCUS_VIEW_LAYOUT.md, "Known gap"). */
+@media (max-width: 1023px) and (min-height: 600px) {
+    .help-window-content {
+        min-height: 2.8em;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
     }
 }
 
