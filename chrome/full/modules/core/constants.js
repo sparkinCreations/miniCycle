@@ -41,7 +41,13 @@ export const DEFAULT_RECURRING_DELETE_SETTINGS = Object.freeze({
  * @constant {Object}
  */
 export const COLORS = Object.freeze({
-    PRIORITY_DEFAULT: '#dc3545'  // Red — fallback when task.priorityColor and settings.priorityColor are both absent
+    PRIORITY_DEFAULT: '#dc3545', // Red — fallback when task.priorityColor and settings.priorityColor are both absent
+    // The Complete Cycle and Clear buttons' own colours when the user picked
+    // none: the values of --color-navy and --color-todo-btn (variables.css).
+    // utils/readableText.js works out the buttons' text from them, in JS, so
+    // they are repeated here; preferencesManager.tests.js fails if the two drift.
+    ACTION_COMPLETE_DEFAULT: '#2c3270',
+    ACTION_CLEAR_DEFAULT: '#3b82f6'
 });
 
 /**
@@ -334,6 +340,32 @@ export const SYSTEM_NOTIFICATIONS = Object.freeze({
     // A notice of the same kind posted this recently came from another open
     // tab firing for the same moment: leave it, rather than alert twice.
     SAME_MOMENT_MS: 5000
+});
+
+/**
+ * The Chrome extension's scheduled notifications: the names the page
+ * (platform/extensionBridge.js) and the extension's background worker agree
+ * on. The worker is generated text, not a module, so
+ * scripts/build-chrome-full.cjs reads this block at build time and writes the
+ * values into background.js; until Dec 2026 each side spelled them out itself.
+ *   alarm    <ALARM_PREFIX><kind>:<moment in epoch ms>
+ *   storage  <STORAGE_PREFIX><kind>  →  { tag, items: [{ at, title, body }] }
+ * Changing a name strands whatever an installed extension has already
+ * scheduled under the old one until the app is next opened and re-plans.
+ * @constant {Object}
+ */
+export const EXTENSION_NOTIFICATIONS = Object.freeze({
+    // The two sets of scheduled notifications. Each is replaced wholesale.
+    KINDS: Object.freeze({ REMINDER: 'reminder', DUE_DATE: 'dueDate' }),
+    ALARM_PREFIX: 'minicycle:',
+    STORAGE_PREFIX: 'minicycleNotify:',
+    // How long a moment that has come due keeps its words through a re-plan by
+    // the page, so the worker Chrome has just woken for it still finds them.
+    DUE_HANDOVER_MS: 60 * 1000,
+    // An alarm missed while Chrome was closed fires when it next starts. A
+    // notice older than this is noise: the app's own banner covers what is
+    // overdue when it is opened. Read by the worker only.
+    TOO_LATE_MS: 12 * 60 * 60 * 1000
 });
 
 // ============================================================================

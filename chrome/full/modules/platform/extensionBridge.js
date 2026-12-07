@@ -2,8 +2,8 @@
  * extensionBridge.js — the single point of contact with the Chrome extension shell.
  *
  * Pure leaf module, the extension twin of capacitorBridge.js and
- * desktopBridge.js: it imports nothing from other app modules and is injected
- * nowhere via DI. Import it directly. It ships verbatim in the web app and in
+ * desktopBridge.js: it imports only core/constants.js (itself a leaf) and is
+ * injected nowhere via DI. Import it directly. It ships verbatim in the web app and in
  * every packaged build (chrome/full is generated from web/ by
  * scripts/build-chrome-full.cjs), so this file is identical everywhere.
  *
@@ -27,6 +27,8 @@
  */
 
 'use strict';
+
+import { EXTENSION_NOTIFICATIONS } from '../core/constants.js';
 
 /** The extension permission that lets the extension's pages post notifications. */
 const NOTIFICATIONS_PERMISSION = Object.freeze({ permissions: ['notifications'] });
@@ -91,23 +93,17 @@ export async function requestExtensionNotificationPermission() {
 // wakes on each alarm and posts the notification. Chrome has to be running;
 // an alarm missed while it was closed fires when it next starts.
 //
-// The alarm name and the storage key are the contract with background.js:
-// change them in both places or not at all.
+// The alarm name and the storage key are the contract with background.js. Both
+// sides take them from EXTENSION_NOTIFICATIONS in core/constants.js (the build
+// script writes them into the worker), so they are changed in one place:
 //   alarm    minicycle:<kind>:<moment in epoch ms>
 //   storage  minicycleNotify:<kind>  →  { tag, items: [{ at, title, body }] }
 // The worker finds an alarm's words by its moment.
 
 /** The two sets of scheduled notifications. Each is replaced wholesale. */
-export const EXTENSION_NOTIFICATION_KINDS = Object.freeze({
-    REMINDER: 'reminder',
-    DUE_DATE: 'dueDate'
-});
+export const EXTENSION_NOTIFICATION_KINDS = EXTENSION_NOTIFICATIONS.KINDS;
 
-const ALARM_PREFIX = 'minicycle:';
-const STORAGE_PREFIX = 'minicycleNotify:';
-// How long a moment that has come due keeps its words through a re-plan, so
-// the worker Chrome has just woken for it still finds them (see justDue).
-const DUE_HANDOVER_MS = 60 * 1000;
+const { ALARM_PREFIX, STORAGE_PREFIX, DUE_HANDOVER_MS } = EXTENSION_NOTIFICATIONS;
 
 const alarmPrefix = (kind) => `${ALARM_PREFIX}${kind}:`;
 const alarmName = (kind, at) => `${alarmPrefix(kind)}${at}`;

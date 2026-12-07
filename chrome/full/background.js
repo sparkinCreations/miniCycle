@@ -18,17 +18,27 @@ chrome.runtime.onInstalled.addListener(() => {
 // The app's reminder and due-date timers live in the page, and the page is gone
 // while the side panel is closed. So the page hands the upcoming moments to
 // Chrome (web/modules/platform/extensionBridge.js): one alarm per moment, named
-// "minicycle:<kind>:<index>", with what to say in chrome.storage.local under
-// "minicycleNotify:<kind>" as { tag, items: [{ at, title, body }] }.
-// This worker wakes on each alarm and posts it. The names and the shape are the
-// contract with extensionBridge.js: change them in both places or not at all.
-const NOTIFY_KINDS = ['reminder', 'dueDate'];
-const NOTIFY_ALARM = /^minicycle:(reminder|dueDate):(\d+)$/;
-const NOTIFY_KEY = 'minicycleNotify:';
+// "<prefix><kind>:<moment in epoch ms>", with what to say in chrome.storage.local
+// under "<key><kind>" as { tag, items: [{ at, title, body }] }.
+// This worker wakes on each alarm and posts it. The names below are the
+// contract with extensionBridge.js; the build wrote them in from
+// EXTENSION_NOTIFICATIONS in web/modules/core/constants.js, which is where to
+// change them.
+const NOTIFY_KINDS = ["reminder","dueDate"];
+const NOTIFY_ALARM_PREFIX = "minicycle:";
+const NOTIFY_KEY = "minicycleNotify:";
 const NOTIFY_ICON = 'icons/icon-192.png';
 // An alarm missed while Chrome was closed fires when it next starts. A notice
 // that old is noise: the app's own banner covers what is overdue when opened.
-const NOTIFY_TOO_LATE_MS = 12 * 60 * 60 * 1000;
+const NOTIFY_TOO_LATE_MS = 43200000;
+
+// "<prefix><kind>:<moment>" → { kind, at }, or null for an alarm that is not ours.
+function parseNotifyAlarm(name) {
+  if (typeof name !== 'string' || !name.startsWith(NOTIFY_ALARM_PREFIX)) return null;
+  const parts = name.slice(NOTIFY_ALARM_PREFIX.length).split(':');
+  if (parts.length !== 2 || !NOTIFY_KINDS.includes(parts[0]) || !/^[0-9]+$/.test(parts[1])) return null;
+  return { kind: parts[0], at: Number(parts[1]) };
+}
 
 async function storedNotifications(kind) {
   const key = NOTIFY_KEY + kind;
@@ -64,8 +74,8 @@ async function postScheduledNotification(kind, at) {
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
-  const match = NOTIFY_ALARM.exec(alarm.name);
-  if (match) postScheduledNotification(match[1], Number(match[2]));
+  const mine = parseNotifyAlarm(alarm.name);
+  if (mine) postScheduledNotification(mine.kind, mine.at);
 });
 
 // Chrome does not promise to keep alarms through a restart or an extension
@@ -78,7 +88,7 @@ async function restoreNotificationAlarms() {
       if (!stored) continue;
       for (const item of stored.items) {
         if (!item || !(item.at > now)) continue;
-        const name = 'minicycle:' + kind + ':' + item.at;
+        const name = NOTIFY_ALARM_PREFIX + kind + ':' + item.at;
         if (await chrome.alarms.get(name)) continue;
         await chrome.alarms.create(name, { when: item.at });
       }

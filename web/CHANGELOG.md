@@ -1,3 +1,7 @@
+## [2.699] - 2026-12-06
+- Rules pass: factory reset clears the extension's notices, and shared values move to constants.js
+
+
 ## [2.698] - 2026-12-06
 - fix(home): the Focus View button takes clicks on its lower half in Manual Cycle and To-Do mode
 
