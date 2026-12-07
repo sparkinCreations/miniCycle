@@ -1,3 +1,7 @@
+## [2.698] - 2026-12-06
+- fix(home): the Focus View button takes clicks on its lower half in Manual Cycle and To-Do mode
+
+
 ## [2.697] - 2026-12-06
 - Notifications: every one alerts on the web too, and each platform says what is true for it
 - Chrome extension: every reminder alerts, not only the first
