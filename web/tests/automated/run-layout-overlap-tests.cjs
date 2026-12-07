@@ -1708,6 +1708,28 @@ async function run() {
                         const hm = await tp.evaluate(measureHome);
                         record(vp, 'home: a focus-mode leftover is not on <body>',
                             !(await tp.evaluate(() => document.body.classList.contains('focus-mode'))), 'focus-mode still set');
+                        // Hit-tested, not measured: a box check cannot see this. In
+                        // Manual Cycle and To-Do mode the Complete Cycle button's
+                        // container is as wide as the routine, starts above the Focus
+                        // View button's lower edge on phones, and paints later — its
+                        // EMPTY space took every click on the lower half of the
+                        // button (reported Dec 2026, shipped in 2.697). Nothing
+                        // overlapped that a rectangle comparison of visible things
+                        // would flag.
+                        const eyeHit = await tp.evaluate(() => {
+                            const btn = document.getElementById('focus-mode-btn');
+                            const b = btn ? btn.getBoundingClientRect() : null;
+                            if (!b || b.width === 0) return null;
+                            const blocked = [];
+                            for (const f of [0.15, 0.3, 0.5, 0.7, 0.85]) {
+                                const el = document.elementFromPoint(b.left + b.width / 2, b.top + b.height * f);
+                                if (!el || !btn.contains(el)) blocked.push(`${Math.round(f * 100)}%: ${el ? (el.id ? '#' + el.id : el.tagName.toLowerCase()) : 'nothing'}`);
+                            }
+                            return blocked;
+                        });
+                        record(vp, 'home: the Focus View button takes clicks over its whole height',
+                            !!eyeHit && eyeHit.length === 0,
+                            eyeHit ? `covered at ${eyeHit.join(', ')}` : 'Focus View button not found or not visible');
                         if (hm.titleTop !== null) {
                             record(vp, 'home: title clears header', hm.titleTop >= hm.headerBottom - TOL,
                                 `title.top ${hm.titleTop} < header.bottom ${hm.headerBottom}`);

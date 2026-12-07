@@ -479,6 +479,20 @@ html:not([data-vocab-theme]) body:not(.solid-action-buttons):not(.high-contrast)
     flex-shrink: 0; /* Never compress — task card shrinks instead */
 }
 
+/* Only the button inside the box is clickable, never the box's empty space.
+   The box is as wide as the routine with the button centred in it, and on
+   phones it starts above the Focus View button's lower edge (that button is
+   36px tall and hangs off the thin progress row). It comes later in the page
+   and is transformed there (task-view-layout.css), so its empty space sat
+   over the lower half of the Focus View button and took the clicks, in Manual
+   Cycle and To-Do mode, where the box has height (Dec 2026).
+   Two ids on purpose: `#task-view *` (app-container.css) sets pointer-events:
+   auto on everything in the view with one id, and that same rule is what
+   keeps the button inside clickable, so no child rule is needed here. */
+#task-view #complete-all-and-help-window-container {
+    pointer-events: none;
+}
+
 /* =============================================================================
    HELP WINDOW
    Inside #task-view - positioned below content on mobile, to the right on desktop

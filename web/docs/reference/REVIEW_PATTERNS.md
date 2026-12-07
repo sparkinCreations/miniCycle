@@ -266,6 +266,21 @@ hit-testing, so the handler tests clean while every real pointer misses. For any
 inside the Stats target and stayed unclickable for ~6 months. Full write-up:
 `docs/incidents/BUG_nav-dots-overlapping-touch-targets.md`.
 
+**Second precedent — an empty layout box, and only in two modes (Dec 2026).**
+The cover does not have to be a touch target. `#complete-all-and-help-window-container`
+is as wide as the routine with the Complete Cycle button centred in it; on phones
+it is transformed (its own layer), comes later in the page than the routine card,
+and starts above the lower edge of the Focus View button, which hangs off the
+progress row. Its empty space took every click on the lower half of that button
+— in Manual Cycle and To-Do mode only, because in Auto Cycle the box has no
+height. Three lessons: probe **several points down the control**, not just the
+centre (the centre was right on the edge here); probe **in every cycle mode**
+(the first five repro attempts all ran the default Auto Cycle and came back
+clean); and the fix is `pointer-events: none` on the box, which needed two ids to
+beat `#task-view * { pointer-events: auto }`. A one-class rule lost that fight
+silently — see the corollary below. Guarded in `npm run test:layout` ("the Focus
+View button takes clicks over its whole height").
+
 **Corollary — verify a repro before believing it.** The first attempt to
 reproduce the old geometry lost a CSS specificity fight, left the pseudo-element
 at its real size, and reported everything healthy. An unapplied override fails
