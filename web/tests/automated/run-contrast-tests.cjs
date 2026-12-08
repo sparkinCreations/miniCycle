@@ -408,6 +408,171 @@ function measureToastClose() {
     return { ratio: ratio(over(glyph, btnBg), btnBg), detail: `${getComputedStyle(btn).color} at ${opacity.toFixed(2)} on ${getComputedStyle(toast).backgroundColor}` };
 }
 
+// Empty states (Dec 2026). Each line's text colour, its alpha times every
+// ancestor's opacity, composited over the PIXELS under its line boxes, worst
+// pixel wins. The pixels are a screenshot taken with every glyph on the page
+// made transparent (and toasts hidden), so what is measured is the real
+// surface: the page colour or gradient, its pattern, the list frost, Focus
+// View's dimming, a dialog's glass. A model of that stack is what the old
+// colours were chosen on, and "Your routine is empty" read 1.6-2.1:1 on the
+// default gradient with no gate looking.
+const EMPTY_HIDE_TEXT = '#notification-container, .notification { visibility: hidden !important; } '
+    + '*, *::before, *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; '
+    + 'text-shadow: none !important; transition: none !important; caret-color: transparent !important; }';
+
+// Runs in the page: the visible matches of `sel`, each with its line boxes and colour.
+function probeTextLines(sel) {
+    const out = [];
+    for (const el of document.querySelectorAll(sel)) {
+        if (!el.checkVisibility({ checkVisibilityCSS: true })) continue;
+        const cs = getComputedStyle(el);
+        const m = cs.color.match(/rgba?\(([^)]+)\)/);
+        if (!m) continue;
+        const [r, g, b, a = 1] = m[1].split(',').map(Number);
+        let opacity = 1;
+        for (let n = el; n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity);
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const rects = [...range.getClientRects()]
+            .map(q => ({ x: Math.max(0, q.left), y: Math.max(0, q.top), right: Math.min(innerWidth, q.right), bottom: Math.min(innerHeight, q.bottom) }))
+            .map(q => ({ x: q.x, y: q.y, width: q.right - q.x, height: q.bottom - q.y }))
+            .filter(q => q.width > 1 && q.height > 1);
+        if (!rects.length) continue;
+        const size = parseFloat(cs.fontSize), weight = parseInt(cs.fontWeight, 10);
+        const large = size >= 24 || (size >= 18.66 && weight >= 700);
+        out.push({ text: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 44), fg: { r, g, b, a: (isNaN(a) ? 1 : a) * opacity }, rects, min: large ? 3 : 4.5 });
+    }
+    return out;
+}
+
+// Runs in the page: the worst ratio of `fg` over every pixel of a PNG (base64).
+async function worstTextOverPixels({ png, fg }) {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const canvas = new OffscreenCanvas(img.width, img.height);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const d = ctx.getImageData(0, 0, img.width, img.height).data;
+    const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    let worst = Infinity, at = null;
+    for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const lt = lum(fg.r * fg.a + r * (1 - fg.a), fg.g * fg.a + g * (1 - fg.a), fg.b * fg.a + b * (1 - fg.a));
+        const lb = lum(r, g, b);
+        const ratio = (Math.max(lt, lb) + 0.05) / (Math.min(lt, lb) + 0.05);
+        if (ratio < worst) { worst = ratio; at = `rgb(${r}, ${g}, ${b})`; }
+    }
+    return { worst, at };
+}
+
+async function measureEmptyLines(page, sel) {
+    await page.waitForTimeout(250);
+    const lines = await page.evaluate(probeTextLines, sel);
+    if (!lines.length) return [];
+    const tag = await page.addStyleTag({ content: EMPTY_HIDE_TEXT });
+    await page.waitForTimeout(80);
+    try {
+        for (const line of lines) {
+            line.ratio = Infinity;
+            for (const clip of line.rects) {
+                const png = (await page.screenshot({ clip })).toString('base64');
+                const w = await page.evaluate(worstTextOverPixels, { png, fg: line.fg });
+                if (w.worst < line.ratio) { line.ratio = w.worst; line.at = w.at; }
+            }
+        }
+    } finally {
+        await tag.evaluate(n => n.remove());
+    }
+    return lines;
+}
+
+// How each empty state comes on screen, and goes again. The routine is the
+// sample one, so its tasks are lifted out of #taskList (the list goes :empty,
+// which is all the stylesheet keys on) and put back; Focus View is entered and
+// left through its own buttons. All-done is the body class the app sets from
+// state. Achievements has no reachable empty state for a new user (the
+// upcoming badges fill it), so its markup is put in the real dialog.
+const liftTasks = () => { const l = document.getElementById('taskList'); window.__liftedTasks = [...l.children]; window.__liftedTasks.forEach(c => c.remove()); };
+const restoreTasks = () => { const l = document.getElementById('taskList'); (window.__liftedTasks || []).forEach(c => l.appendChild(c)); window.__liftedTasks = null; };
+const enterFocus = async (page) => { await page.evaluate(() => document.getElementById('focus-mode-btn')?.click()); await page.waitForTimeout(900); };
+const leaveFocus = async (page) => { await page.evaluate(() => document.getElementById('focus-mode-exit-btn')?.click()); await page.waitForTimeout(900); };
+const EMPTY_LIST_LINES = '#empty-state :is(.empty-state-text, .empty-state-pitch, .empty-state-hint, .empty-state-hint-visible, .empty-state-hint-focus, .empty-state-hint-focus-visible, .empty-state-alldone-text, .empty-state-alldone-hint)';
+const EMPTY_STATES = [
+    { name: 'empty routine, Home', sel: EMPTY_LIST_LINES, phone: true,
+      on: async (p) => p.evaluate(liftTasks), off: async (p) => p.evaluate(restoreTasks) },
+    { name: 'empty routine, Home, task bar open', sel: EMPTY_LIST_LINES,
+      on: async (p) => { await p.evaluate(liftTasks); await p.evaluate(() => document.body.classList.add('input-bar-visible')); },
+      off: async (p) => { await p.evaluate(() => document.body.classList.remove('input-bar-visible')); await p.evaluate(restoreTasks); } },
+    { name: 'routine all done, Home', sel: EMPTY_LIST_LINES,
+      on: async (p) => { await p.evaluate(liftTasks); await p.evaluate(() => document.body.classList.add('all-tasks-complete')); },
+      off: async (p) => { await p.evaluate(() => document.body.classList.remove('all-tasks-complete')); await p.evaluate(restoreTasks); } },
+    { name: 'empty routine, Focus View', sel: EMPTY_LIST_LINES, phone: true,
+      on: async (p) => { await p.evaluate(liftTasks); await enterFocus(p); },
+      off: async (p) => { await leaveFocus(p); await p.evaluate(restoreTasks); } },
+    { name: 'routine all done, Focus View', sel: EMPTY_LIST_LINES,
+      on: async (p) => { await p.evaluate(liftTasks); await enterFocus(p); await p.evaluate(() => document.body.classList.add('all-tasks-complete')); },
+      off: async (p) => { await p.evaluate(() => document.body.classList.remove('all-tasks-complete')); await leaveFocus(p); await p.evaluate(restoreTasks); } },
+    // The Task panel drops its card for an empty routine (focus-task-panel.css):
+    // the lines sit on the dimmed page itself.
+    { name: 'empty routine, Focus View Task panel', sel: '.focus-task-card.focus-task-empty :is(.focus-task-alldone-text, .focus-task-alldone-hint)', phone: true,
+      on: async (p) => {
+          await enterFocus(p);
+          await p.evaluate(() => document.querySelector('.focus-task-dot')?.click());
+          await p.waitForTimeout(700);
+          await p.evaluate(() => {
+              const card = document.querySelector('.focus-task-card');
+              card.classList.add('focus-task-empty');
+              card.querySelectorAll(':scope > *').forEach(e => { e.dataset.contrastHidden = e.classList.contains('hidden') ? '1' : ''; e.classList.add('hidden'); });
+              const done = card.querySelector('.focus-task-alldone');
+              done.classList.remove('hidden');
+              done.querySelector('.focus-task-alldone-text').textContent = 'Your routine is empty';
+              done.querySelector('.focus-task-alldone-hint').textContent = 'Swipe to Routine to add your first task';
+          });
+      },
+      off: async (p) => {
+          await p.evaluate(() => {
+              const card = document.querySelector('.focus-task-card');
+              card.classList.remove('focus-task-empty');
+              card.querySelectorAll(':scope > *').forEach(e => { if (!e.dataset.contrastHidden) e.classList.remove('hidden'); delete e.dataset.contrastHidden; });
+          });
+          await leaveFocus(p);
+      } },
+    { name: 'History, no history yet', sel: '.history-empty-state :is(.history-empty-text, .history-empty-hint)',
+      on: async (p) => { await p.evaluate(() => document.getElementById('history-btn')?.click()); await p.waitForTimeout(900); },
+      off: closeAllDialogs },
+    { name: 'Achievements, none yet', sel: '.achievements-empty-state .achievements-empty-text',
+      on: async (p) => {
+          await p.evaluate(() => document.getElementById('achievement-badges-btn')?.click());
+          await p.waitForTimeout(900);
+          await p.evaluate(() => { const c = document.querySelector('.achievements-modal-content'); if (c) c.innerHTML = '<div class="achievements-empty-state"><div class="achievements-empty-emoji">🏆</div><p class="achievements-empty-text">No achievements yet</p></div>'; });
+      },
+      off: closeAllDialogs },
+    { name: 'Recurring, none yet', sel: '#recurring-empty-state p',
+      on: async (p) => { await p.evaluate(() => document.getElementById('open-recurring-panel')?.click()); await p.waitForTimeout(900); },
+      off: closeAllDialogs },
+    { name: 'routine search, no match', sel: '.routine-search-empty',
+      on: async (p) => {
+          await p.evaluate(() => document.getElementById('open-mini-cycle')?.click());
+          await p.waitForTimeout(900);
+          await p.evaluate(() => { const i = document.querySelector('#routine-switcher-modal input'); i.value = 'zzzq no such routine'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+          await p.waitForTimeout(400);
+      },
+      off: closeAllDialogs },
+    // Recent and Frequent are empty for a new user: the panel's own arrow, on
+    // the desktop window and (phone) the menu's top row.
+    { name: 'Quick Actions, nothing recent', sel: '.quick-actions-empty-msg', phone: true,
+      on: async (p) => {
+          await p.evaluate(() => { document.body.classList.add('reduced-motion'); document.querySelector('#quick-actions-window .quick-actions-next, .quick-actions-menu-row .quick-actions-next')?.click(); });
+          await p.waitForTimeout(400);
+          if (await p.evaluate(() => innerWidth < 1024)) { await p.evaluate(() => document.querySelector('.menu-button')?.click()); await p.waitForTimeout(500); }
+      },
+      off: async (p) => {
+          if (await p.evaluate(() => innerWidth < 1024)) { await p.evaluate(() => document.getElementById('close-main-menu')?.click()); await p.waitForTimeout(300); }
+          await p.evaluate(() => { const prev = document.querySelector('#quick-actions-window .quick-actions-prev, .quick-actions-menu-row .quick-actions-prev'); prev?.click(); document.body.classList.remove('reduced-motion'); });
+          await p.waitForTimeout(300);
+      } }
+];
+
 function measurePriorityEdge() {
     const row = document.querySelector('#taskList .task');
     if (!row) return null;
@@ -757,6 +922,37 @@ async function run() {
             }
             await page.evaluate(() => document.querySelectorAll('#notification-container .notification').forEach(n => n.remove()));
         }
+
+        // Empty-state pass (Dec 2026): every "nothing here" line, in every
+        // theme state, on the pixels actually under it (measureEmptyLines).
+        // Desktop for all of them; at phone width the ones whose surface
+        // changes there (the routine card, the menu's Quick Actions row). An
+        // empty state that does not come on screen fails: a pass that quietly
+        // measures nothing is how these went unseen.
+        for (const size of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+            await page.setViewportSize(size);
+            await page.waitForTimeout(400);
+            for (const theme of THEMES) {
+                await applyThemeState(page, theme);
+                for (const state of EMPTY_STATES.filter(e => size.name === 'desktop' || e.phone)) {
+                    const label = `${theme.name} / ${size.name} / ${state.name}`;
+                    let lines = [];
+                    try {
+                        await state.on(page);
+                        lines = await measureEmptyLines(page, state.sel);
+                    } finally {
+                        await state.off(page);
+                    }
+                    if (!lines.length) { console.log(`   ${colors.red}❌ ${label}: not shown${colors.reset}`); serious.push(`${label}: not shown`); continue; }
+                    for (const l of lines) {
+                        const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                        if (l.ratio >= l.min) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
+                        else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
+                    }
+                }
+            }
+        }
+        await page.setViewportSize({ width: 1280, height: 900 });
     } catch (e) {
         console.error(`${colors.red}❌ contrast run errored: ${e.message}${colors.reset}`);
         serious.push(`harness error: ${e.message}`);

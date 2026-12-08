@@ -23,7 +23,7 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { applyReadableTextColors, readableTextOn, isDarkColor, relativeLuminance, applyCornerButtonColors, applyActionTextColors, applyStatsHeadingColor } from '../utils/readableText.js';
+import { applyReadableTextColors, readableTextOn, isDarkColor, relativeLuminance, applyCornerButtonColors, applyActionTextColors, applyStatsHeadingColor, applyEmptyStateInk } from '../utils/readableText.js';
 import { QUICK_PRESET_DATA } from './quickPresetData.js';
 import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, APP_VERSION, UI_TIMEOUTS, PREFERENCES } from '../core/constants.js';
 import { updateThemeColor } from '../features/themeManager.js';
@@ -1883,6 +1883,8 @@ export class PreferencesManager {
             complete: normalizeHex(customColors.completeBtn) || null,
             clear: normalizeHex(customColors.clearBtn) || null
         }, appBg);
+        // The empty routine's lines, on the list's frost as it was just applied.
+        applyEmptyStateInk(root, { page: appBg, list: root.style.getPropertyValue('--pref-task-list-bg') || null });
         applyStatsHeadingColor(root, {
             text: normalizeHex(customColors.statsText) || DEFAULT_COLORS.statsText,
             panel: normalizeHex(customColors.statsBg) || DEFAULT_COLORS.statsBg,
@@ -1995,6 +1997,7 @@ export class PreferencesManager {
         applyCornerButtonColors(root, null);
         applyActionTextColors(root, '--pref', { complete: null, clear: null });
         applyStatsHeadingColor(root);
+        applyEmptyStateInk(root);
         setBodyClass(DOM_CLASSES.CUSTOM_APP_BG, false);
 
         // Update status bar color back to default

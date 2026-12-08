@@ -322,6 +322,34 @@ export async function runPreferencesManagerTests(resultsDiv) {
         if (el.style.cssText !== '') throw new Error('null should clear every var, left: ' + el.style.cssText);
     });
 
+    // Dec 2026: "Your routine is empty" was white at 55-90% over every surface
+    // and read 1.6-4.3:1 on the presets. The text is now chosen from the modelled
+    // surface: the list frost over the page, in Focus View over the dimmed page.
+    await test('readableText: the empty routine reads on the list frost in Home and Focus View, and clears with nothing picked', async () => {
+        const rt = await import(`../modules/utils/readableText.js?v=${cacheBuster}`);
+        const el = document.createElement('div');
+        const read = (name) => el.style.getPropertyValue(name);
+        // Ocean: a dark page under the default 15% white frost reads white everywhere.
+        rt.applyEmptyStateInk(el, { page: '#1a3a5c', list: 'rgba(26, 58, 92, 0.15)' });
+        if (read('--empty-state-ink') !== '#ffffff' || read('--empty-state-ink-focus') !== '#ffffff' || read('--empty-state-ink-dimmed') !== '#ffffff') throw new Error('a dark page should read white: ' + el.style.cssText);
+        // A light page: black in Home View, and white once Focus View dims it enough.
+        rt.applyEmptyStateInk(el, { page: '#4c79ff', list: null });
+        if (read('--empty-state-ink') !== '#000000' || read('--empty-state-ink-focus') !== '#ffffff') throw new Error('the blue page should be black at home, white in Focus View: ' + el.style.cssText);
+        // Every choice clears 4.5:1 on its own modelled surface, mid-tones included
+        // (Golden in Focus View, where white and #111 both fall short).
+        for (const page of ['#d4a017', '#8a8a8a', '#ffffff', '#000000', '#b5651d', '#7f7f7f']) {
+            rt.applyEmptyStateInk(el, { page, list: 'rgba(255, 255, 255, 0.15)' });
+            const dimmed = '#' + page.slice(1).match(/../g).map(h => Math.round(parseInt(h, 16) * 0.6).toString(16).padStart(2, '0')).join('');
+            const r = rt.contrastRatio(read('--empty-state-ink-dimmed'), dimmed);
+            if (r < 4.5) throw new Error(`${page}: the dimmed-page ink reads ${r.toFixed(2)}:1`);
+        }
+        // A solid list colour (the "solid" switch) is the whole surface.
+        rt.applyEmptyStateInk(el, { page: '#1a3a5c', list: '#fff9e6' });
+        if (read('--empty-state-ink') !== '#000000') throw new Error('a solid light list should read black: ' + read('--empty-state-ink'));
+        rt.applyEmptyStateInk(el, {});
+        if (el.style.cssText !== '') throw new Error('nothing picked should clear every var, left: ' + el.style.cssText);
+    });
+
     // Dec 2026: a vocab theme hands over a gradient string. It was read as "no
     // colour", so every theme's footer kept dark navy on the dark end (1.6-2.1:1).
     await test('readableText: a theme gradient picks the footer from its bottom end and the subtitle from its top', async () => {

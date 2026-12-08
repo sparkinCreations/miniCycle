@@ -209,6 +209,12 @@
   --theme-text-secondary: inherit;
   --theme-text-on-surface: #333333;
   --theme-text-muted: #717171;
+  /* A dialog's "nothing here" line (no recurring tasks, no history, no
+     routine matched). Dialogs are translucent glass over the page, so the
+     muted grey above read 2.6-3.3:1 on them, and 4.2:1 on Ocean (Dec 2026);
+     this is the darker grey that clears 4.5:1 on all of them. A theme's own
+     dialog text colour wins. Dark mode sets its own (dark-mode.css). */
+  --modal-empty-text: var(--pref-modal-text, var(--color-gray-700));
 
   /* ═══════════════════════════════════════════════════════════════════════════
      THEME VARIABLES - Semantic (themeable)
@@ -451,8 +457,11 @@
      --pref-chrome-ink goes white), dark mode, a photo, Focus View. The Recently
      Used panel opposite it is the same glass and reads it too: its white title
      and arrows measured 2.4:1 on the default gradient. A deeper navy than the
-     corner buttons': that panel sits on the darker end of the gradient. */
-  --help-window-text: var(--pref-chrome-ink, var(--color-navy-deep));
+     corner buttons': that panel sits on the darker end of the gradient.
+     The footer's ink since Dec 2026: deep navy measured 3.8-4.3:1 at the
+     Recently Used panel's weakest pixels (its title, arrows and "No recent
+     actions yet") on the default gradient, Golden and a grey page colour. */
+  --help-window-text: var(--pref-chrome-ink, var(--color-navy-ink));
   --pref-panel-bg:    rgba(255, 255, 255, 0.12);
   --pref-panel-border: rgba(255, 255, 255, 0.25);
   --pref-panel-blur:  8px;

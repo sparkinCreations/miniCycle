@@ -803,7 +803,6 @@ body.focus-mode #focus-mode-mode-item::after {
 .empty-state-hint-focus-visible {
     display: none;
     font-size: var(--font-size-sm);
-    color: var(--color-white-a70);
     max-width: 250px;
     line-height: 1.4;
 }

@@ -47,7 +47,7 @@ npm run test:meta     # static: every test must assert and await its async body
 npm run test:journey  # end-to-end user journeys on the real app
 JOURNEY_FILTER="factory reset" npm run test:journey  # only the journeys whose name contains the text
 npm run test:a11y     # custom controls must be keyboard-operable and named — the class no label gate can see
-npm run test:contrast # axe color-contrast on the real app, per theme and view, AND every dialog opened through its real button in light + dark (gated at zero serious violations; text over image backgrounds is reported, not judged)
+npm run test:contrast # axe color-contrast on the real app, per theme and view, AND every dialog opened through its real button in light + dark, AND every empty state on the pixels under it (gated at zero serious violations; text over image backgrounds is reported, not judged)
 npm run test:webkit   # the browser suite on WebKit (the iOS app is a WKWebView) — CI runs it non-blocking
 npm run test:extension # the Chrome extension loaded in real Chromium (notification permission switch, alarms, delivery by the background worker with the side panel closed) — LOCAL ONLY, run after touching extensionBridge.js, the reminder/due-date notification paths, or build-chrome-full.cjs
 npm run test:journey:webkit  # the journeys on WebKit — LOCAL ONLY, run before an iOS release (dropped from CI Oct 2026: the Ubuntu WebKit port failed a different timing check most runs while macOS WebKit passed them all)

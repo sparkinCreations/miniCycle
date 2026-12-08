@@ -524,7 +524,7 @@
 .storage-empty-state {
     text-align: center;
     padding: var(--space-10);
-    color: var(--color-gray-500);
+    color: var(--modal-empty-text);
     font-style: italic;
 }
 

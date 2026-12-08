@@ -1002,7 +1002,7 @@ button.add-recurring-task-btn:hover {
 .recurring-no-matches {
     text-align: center;
     padding: var(--space-4) var(--space-2-5);
-    color: var(--theme-text-muted, var(--color-gray-600));
+    color: var(--modal-empty-text);
     font-style: italic;
 }
 
@@ -1010,7 +1010,7 @@ button.add-recurring-task-btn:hover {
 .recurring-empty-state {
     text-align: center;
     padding: var(--space-5);
-    color: var(--theme-text-muted, var(--color-gray-600));
+    color: var(--modal-empty-text);
     font-style: italic;
 }
 

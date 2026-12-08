@@ -16,6 +16,8 @@ body.dark-mode {
     --footer-text-contrast: #ffffff;
     /* The side panels (Help, Recently Used) are dark here: their default text is white. */
     --help-window-text: var(--panel-text-default);
+    /* A dialog's "nothing here" line: the muted grey that reads on dark glass. */
+    --modal-empty-text: var(--theme-text-muted);
     /* Phones show the copyright bare on the dark gradient: light text there. */
     background: linear-gradient(135deg, var(--dark-bg-start), var(--dark-surface-primary));
     color: var(--theme-text-primary);
