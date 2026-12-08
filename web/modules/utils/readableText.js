@@ -444,6 +444,8 @@ const DEFAULT_PAGE_STOPS = Object.freeze(['#4c79ff', '#74c0fc']);
 const DEFAULT_LIST_FROST = Object.freeze({ rgb: WHITE_RGB, alpha: 0.15 });
 /** Focus View dims the page under the card with black at this alpha (body.focus-mode::after, focus-mode.css). */
 const FOCUS_DIM_ALPHA = 0.4;
+/** …and thins the card's frost when no list colour is picked (--task-list-panel-bg, focus-mode.css). */
+const FOCUS_LIST_FROST_ALPHA = 0.08;
 /**
  * Pure black, not DARK_TEXT: over any one colour either white or black reaches
  * 4.58:1 (the worst case is the luminance where the two tie), while white or
@@ -498,7 +500,7 @@ export function applyEmptyStateInk(el, { page = null, list = null } = {}) {
     const { rgb, alpha } = frost || DEFAULT_LIST_FROST;
     const dimmed = pages.map((p) => mixRgb(BLACK_RGB, p, FOCUS_DIM_ALPHA));
     const home = pages.map((p) => rgbToHex(mixRgb(rgb, p, alpha)));
-    const focus = dimmed.map((p) => rgbToHex(mixRgb(rgb, p, alpha)));
+    const focus = dimmed.map((p) => rgbToHex(mixRgb(rgb, p, frost ? alpha : FOCUS_LIST_FROST_ALPHA)));
     el.style.setProperty(EMPTY_STATE_INK_VARS[0], bestInk(home));
     el.style.setProperty(EMPTY_STATE_INK_VARS[1], bestInk(focus));
     el.style.setProperty(EMPTY_STATE_INK_VARS[2], bestInk(dimmed.map(rgbToHex)));

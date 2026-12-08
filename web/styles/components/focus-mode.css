@@ -434,6 +434,12 @@ body.focus-mode:not(.dark-mode) {
 
 body.focus-mode:not(.dark-mode):not(.has-bg-image) {
     --task-list-title-text: var(--color-gray-800);
+    /* The card's frost, thinner than Home View's 15%: over the dimmed page it
+       lifted the empty routine's lines into the mid-tones, where white read
+       4.4:1 at a phone's width (Dec 2026). The task rows are opaque, so only
+       the frame changes. A picked list colour still wins. Mirrored in
+       utils/readableText.js (FOCUS_LIST_FROST_ALPHA). */
+    --task-list-panel-bg: var(--color-white-a8);
 }
 
 body.focus-mode #help-window {
