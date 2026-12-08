@@ -351,15 +351,19 @@ html.mc-first-run #app-loader .first-run-art {
   display: block;
   position: relative;
   z-index: -1;
-  flex: 0 1 calc(clamp(120px, 25vh, 220px) + var(--first-run-art-reach));
+  --first-run-art-sink: 44px;
+  flex: 0 1 calc(clamp(120px, 25vh, 220px) + var(--first-run-art-reach) + var(--first-run-art-sink));
   min-height: var(--first-run-art-reach);
   width: 100vw;
-  margin: calc(-1 * var(--first-run-art-reach)) 0 14px;
+  /* The sink: the box also runs 44px down behind the top of the white
+     primary button (its fade ends there), so the papers sit lower without
+     moving anything else. A negative bottom margin of the same size. */
+  margin: calc(-1 * var(--first-run-art-reach)) 0 calc(14px - var(--first-run-art-sink));
   /* 24px below bottom-aligned, and the clear part of the mask starts 24px
      later: the papers sit a little lower, clear of the use case line. */
   background: url('../../assets/images/first-run/first-run-art-phone.webp') center calc(100% + 24px) / cover no-repeat;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) + 14px), #000 calc(var(--first-run-art-reach) + 74px), #000 calc(100% - 36px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) + 14px), #000 calc(var(--first-run-art-reach) + 74px), #000 calc(100% - 36px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) + 14px), #000 calc(var(--first-run-art-reach) + 74px), #000 calc(100% - 70px), transparent calc(100% - 6px));
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) + 14px), #000 calc(var(--first-run-art-reach) + 74px), #000 calc(100% - 70px), transparent calc(100% - 6px));
   pointer-events: none;
 }
 /* The rotating tip, in the column under the buttons. In flow, so it cannot
@@ -748,9 +752,10 @@ html[data-app-loaded="true"] .first-run-lite {
     justify-content: center;
     width: auto;
     margin: 0 0 0 0;
-    /* Centred on the divider, then nudged down: level with the buttons'
-       middle it read as riding high against the art above it. */
-    padding-top: 36px;
+    /* At the BOTTOM of the divider, level with "Create My First Routine":
+       centred on the buttons it read as riding high against the art. */
+    justify-content: flex-end;
+    padding-bottom: 4px;
     padding-left: 44px;
     border-left: 1px solid rgba(255, 255, 255, 0.35);
     text-align: left;
