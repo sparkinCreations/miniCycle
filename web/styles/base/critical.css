@@ -305,6 +305,15 @@ html:not(.mc-first-run) .first-run-choice,
    opacity, the idle one at 0. On each rotation the roles swap, so the incoming
    line fades in WHILE the outgoing fades out — a line is always visible (no
    blank frame). nowrap keeps each to a single line inside the clipped window. */
+/* On the startup screen the use case sits under "Complete. Cycle. Repeat.",
+   and at the same bold white it read as a second headline (Dec 2026 review;
+   on a 320px screen the two were 17px and 18px, both 600). Medium weight and
+   a step smaller mark it as one example among several. Only here: the
+   Welcome Screen shares the class and has no headline above it. */
+html.mc-first-run #app-loader .first-run-usecase {
+  font-size: 16px;
+  font-weight: 500;
+}
 .first-run-usecase-text {
   grid-area: 1 / 1;
   white-space: nowrap;
