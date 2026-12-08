@@ -902,7 +902,8 @@ export class MiniCycleDueDates {
             return;
         }
 
-        const remindersSettings = AppState.get().customReminders || DEFAULT_REMINDERS;
+        const state = AppState.get();
+        const remindersSettings = state.customReminders || DEFAULT_REMINDERS;
 
         const dueDatesRemindersEnabled = remindersSettings.dueDatesReminders;
 
@@ -911,10 +912,15 @@ export class MiniCycleDueDates {
             return;
         }
 
-        const overdueTasks = [...this.deps.querySelectorAll(DOM_SELECTORS.TASK)]
-            .filter(task => task.classList.contains(DOM_CLASSES.OVERDUE_TASK))
-            .map(task => task.querySelector(DOM_SELECTORS.TASK_TEXT)?.textContent)
-            .filter(Boolean);
+        // From state, the same test that marks the rows (isTaskOverdue). Until
+        // Dec 2026 this collected the rows carrying the overdue class, so the
+        // banner named only what happened to be rendered at that moment and
+        // depended on checkOverdueTasks having marked them first. Scope is
+        // unchanged: the active routine, the one on screen.
+        const now = new Date();
+        const overdueTasks = (getRoutine(state, getActiveRoutineId(state))?.tasks || [])
+            .filter(task => isTaskOverdue(task, now))
+            .map(task => task.text || getLabel('notify.dueDateUnnamed'));
 
         if (overdueTasks.length > 0) {
             this.deps.showNotification(getLabel('notify.dueDateOverdue') + `\n~ ${overdueTasks.join("\n~ ")}`, "error");

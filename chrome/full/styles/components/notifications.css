@@ -118,7 +118,9 @@
 
 /* Recurring notification style */
 .notification.recurring {
-    background: var(--color-info);
+    /* Was --color-info (#17a2b8): white text on it measured 3.04:1, and the
+       close (x) with it (Dec 2026). The darker teal clears AA. */
+    background: var(--theme-notify-recurring);
     color: var(--color-white);
     border: 3px solid var(--color-green-5d8663-a8);
     border-radius: var(--radius-10);
@@ -216,6 +218,24 @@
 
 .notification .close-btn:active {
     transform: scale(0.95);
+}
+
+/* The close (x) is drawn in the toast's OWN text colour, at full strength,
+   on every toast type, in every mode, hovered or not. Each type's text colour
+   is the one chosen to clear AA on its fill (black on the amber warning,
+   white elsewhere), so the x passes wherever its message does. Until Dec 2026
+   the x was forced white — inline in notifications.js and by `.notification
+   button` — and faded to 70% by the generic `.close-btn` rule in buttons.css
+   (80% on hover via `.notification button:hover`): 1.73:1 on a warning toast,
+   3.15-3.55:1 on success, error, info and the dark-mode grey. */
+.notification .close-btn,
+.notification .notification-close {
+    color: inherit;
+    opacity: 1;
+}
+.notification .close-btn:hover,
+.notification .notification-close:hover {
+    opacity: 1;
 }
 
 /* Ensure notification text doesn't overlap the close button */

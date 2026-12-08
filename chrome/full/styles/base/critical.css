@@ -20,7 +20,12 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Loading screen */
+/* Loading screen.
+   One look across the three branded screens (Dec 2026): this splash, the
+   first-run choice screen and the in-app Welcome Screen share the deep blue
+   below and the checklist art. Until then this one kept the desk photo
+   (Routine_Lists.webp) under a blue wash, and a returning user met a different
+   picture here than on the other two. Hardcoded, not var(): pre-paint CSS. */
 #app-loader {
   position: fixed;
   top: 0;
@@ -28,8 +33,8 @@ html, body {
   width: 100%;
   height: 100%;
   background:
-    linear-gradient(135deg, rgba(76, 121, 255, 0.5), rgba(116, 192, 252, 0.45)),
-    url('../../assets/images/Stock/Routine_Lists.webp') center/cover no-repeat;
+    radial-gradient(ellipse 70% 55% at 15% 0%, rgba(78, 130, 214, 0.32), rgba(78, 130, 214, 0) 70%),
+    linear-gradient(165deg, #2c5aa6 0%, #244f93 48%, #2a5dab 100%);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -42,43 +47,78 @@ html, body {
   opacity: 0;
   pointer-events: none;
 }
+/* The checklist art on the returning-user splash. The first-run screen draws
+   its own (.first-run-art, below), so this is for every other boot. Same file
+   and the same two placements as there: faint behind the whole screen on a
+   phone, clear in the top-right corner on a wide screen (the file carries its
+   own alpha). The loader is a stacking context, so -1 is still above its
+   background. */
+html:not(.mc-first-run) #app-loader::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.12;
+  background: url('../../assets/images/first-run/first-run-art-wide.webp') right top / 150vw auto no-repeat;
+  pointer-events: none;
+}
+@media (min-width: 960px) and (min-height: 640px) {
+  html:not(.mc-first-run) #app-loader::before {
+    inset: 0 0 auto auto;
+    width: min(62vw, 96vh);
+    aspect-ratio: 546 / 430;
+    opacity: 1;
+    background-size: cover;
+  }
+}
+/* The loading tip: plain text under the progress bar, as the tip sits under
+   the buttons on the other two screens (it was a frosted chip above the logo
+   while the background was a photo). Out of flow, at a fixed distance below
+   the centre, so a tip arriving or changing length moves nothing: the logo,
+   text and bar are ~170px tall and centred, so their foot is ~85px below the
+   middle. 85% white on the blue measures 5:1 or better, as on the first-run
+   screen. */
 .loader-tip {
   position: absolute;
-  top: 15%;
+  top: calc(50% + 118px);
   left: 50%;
   transform: translateX(-50%);
-  width: 300px;
-  max-width: 80vw;
-  padding: 10px 24px;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: white;
-  font-size: var(--font-size-base, 15px);
-  font-weight: 500;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--font-size-sm, 13px);
+  font-weight: 400;
   font-family: 'Poppins', 'Poppins Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   text-align: center;
-  line-height: 1.4;
+  text-wrap: balance;
+  line-height: 1.45;
   opacity: 0;
   transition: opacity 0.4s ease;
-  text-shadow: var(--text-shadow-lg);
 }
 .loader-tip.visible {
-  opacity: 0.85;
+  opacity: 1;
 }
-.loader-tip-header {
-  font-size: 17px;
-  font-weight: 600;
-  margin-bottom: 6px;
+@media (min-width: 960px) and (min-height: 640px) {
+  .loader-tip {
+    width: 420px;
+    font-size: 15px;
+  }
 }
-.loader-tip-text {
-  font-weight: 400;
+/* A screen too short to fit it under the bar (a phone on its side). */
+@media (max-height: 520px) {
+  .loader-tip {
+    display: none;
+  }
 }
 .loader-logo {
   width: 120px;
   height: 96px;
   object-fit: contain;
+  /* Rounded like an app icon (Dec 2026). The image is a solid blue 5:4
+     rectangle edge to edge, so this rounds the logo itself. 15% of the width
+     over 18.75% of the height is the same length on both axes (18px at
+     120x96), so the corners stay circular at every size the logo is drawn. */
+  border-radius: 15% / 18.75%;
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.2));
 }
 .loader-text {
@@ -136,6 +176,15 @@ body.app-loading #undo-redo-buttons {
 }
 
 /* ── First-run choice screen (splash variant for brand-new users) ──
+   TWIN SELECTORS: every rule below scoped `html.mc-first-run #app-loader …`
+   also names `#title-screen-stage …`, the in-app Welcome Screen
+   (modules/ui/titleScreen.js builds the same markup inside that element). One
+   declaration block styles both, so the two cannot drift apart: when you add
+   or change a rule for this screen, give it the twin. Two classes differ on
+   that screen: .title-screen-inner stands for .first-run-choice and
+   .title-screen-logo for .loader-logo. What only this screen has (the loading
+   text and bar, the Lite link, the boot status line) has no twin.
+
    Revealed by the inline controller in miniCycle.html; reuses the splash
    background/logo/tips. The centered loading text + bar are replaced by the
    tagline + three frosted-pill buttons and a thin bottom progress strip. */
@@ -145,92 +194,43 @@ html.mc-first-run #app-loader .loader-bar-container {
 }
 /* Top-anchor the header (logo + brand + tagline) near the top; the choice
    container then fills the rest of the height so the buttons can center in it. */
-html.mc-first-run #app-loader {
+html.mc-first-run #app-loader,
+#title-screen-stage {
+  /* Clear of the status bar / notch: when the column fills the screen, the
+     logo otherwise sits against the top edge. */
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
   /* Centre logo + brand + actions AS ONE GROUP. Previously top-pinned at 8vh
      with the actions auto-centred in the leftover height, which on a tall screen
      parked the buttons far below the brand AND left the whole block riding high
      with dead space beneath it. */
   justify-content: center;
-  padding-top: 0;
 }
-/* Soft scrim behind the header text so white is legible over the LIGHT areas of
-   the photo (the clipboard paper). Concentrated near the top now that the brand
-   sits there; transparent edges keep the airy look. Buttons are white cards. */
-html.mc-first-run #app-loader::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  /* Taller and stronger than it was. MEASURED against the photo composited with
-     the blue overlay: the old ellipse (48% tall, 0.42 peak) left the tagline at
-     2.94:1, the use-case line at 3.42:1 and "Restore from a backup file" at
-     1.56:1 — the last because the falloff hit zero by 70% and that link sits at
-     78%. WCAG AA wants 4.5:1. Edges still fade out, so the photo keeps its airy
-     look; only the column the text occupies is anchored. */
-  /* Tight scrim: only the column the text actually occupies. A broad ellipse
-     dimmed the whole photo, which is the thing worth keeping. Sized in % of the
-     viewport and centred on the content group. Shaped to match the COLUMN: it is
-     narrow (a FIXED 300px, max 84vw) and tall (spans roughly 18%-82%), so the
-     ellipse is tall and narrow too — a wide, short one both missed the top and
-     bottom text AND dimmed photo nobody needs to read.
-     Radii are in % of the VIEWPORT and generous. A px radius sized to the text
-     column (430px) held the numbers but read as a distinct OVAL on a wide
-     display — at 3440px that is only 25% of the width, so the shape is obvious.
-     A small % (34%) failed the other way: 133px on a 390px phone, narrower than
-     the text it was meant to sit behind (1.77:1). 62% satisfies both — wide
-     enough on a large screen that there is no perceptible horizontal edge, and
-     still wider than the column on the narrowest phone.
-     SIXTEEN stops on a (1-t^4)^2 curve, not four linear ones. With few stops the
-     eye picks out the ellipse as a shape — linear interpolation between stops
-     produces Mach banding, and what reads as "an oval" is the falloff RATE
-     changing, not the darkness itself. This curve reaches zero with zero slope,
-     so there is no boundary to latch onto; the radius is generous for the same
-     reason (a longer falloff spread over more pixels). Verified by sampling REAL rendered pixels beside each text
-     run, not by modelling the gradient. */
-  background: radial-gradient(ellipse 62% 78% at 50% 50%,
-              rgba(0, 0, 0, 0.58) 0%,
-              rgba(0, 0, 0, 0.58) 10%,
-              rgba(0, 0, 0, 0.578) 20%,
-              rgba(0, 0, 0, 0.571) 30%,
-              rgba(0, 0, 0, 0.551) 40%,
-              rgba(0, 0, 0, 0.51) 50%,
-              rgba(0, 0, 0, 0.479) 55%,
-              rgba(0, 0, 0, 0.439) 60%,
-              rgba(0, 0, 0, 0.391) 65%,
-              rgba(0, 0, 0, 0.335) 70%,
-              rgba(0, 0, 0, 0.271) 75%,
-              rgba(0, 0, 0, 0.202) 80%,
-              rgba(0, 0, 0, 0.133) 85%,
-              rgba(0, 0, 0, 0.069) 90%,
-              rgba(0, 0, 0, 0.02) 95%,
-              rgba(0, 0, 0, 0) 100%);
-  pointer-events: none;
+/* A plain deep blue, not a photo (Dec 2026 redesign). The desk photo these
+   screens used needed a dark scrim behind every line of text and still
+   measured near the AA floor in places; the blue carries the white text at
+   6:1 or better everywhere, and the checklist art below is placed where no
+   text sits on it. The base colours are the ones in the mockups. Hardcoded,
+   not var(): pre-paint CSS. Same value as #app-loader's base above, stated
+   again because the Welcome Screen's stage takes it from this rule. */
+html.mc-first-run #app-loader,
+#title-screen-stage {
+  background:
+    radial-gradient(ellipse 70% 55% at 15% 0%, rgba(78, 130, 214, 0.32), rgba(78, 130, 214, 0) 70%),
+    linear-gradient(165deg, #2c5aa6 0%, #244f93 48%, #2a5dab 100%);
 }
-/* Raise the text block above the scrim (these are static flex items; the tip,
-   status, and bottom bar are already position:absolute so sit above it). */
+/* Keep the text block above the art (these are static flex items; the
+   status and bottom bar are position:absolute). */
 html.mc-first-run #app-loader .loader-logo,
-html.mc-first-run #app-loader .first-run-choice {
+#title-screen-stage .title-screen-logo,
+html.mc-first-run #app-loader .first-run-choice,
+#title-screen-stage .title-screen-inner {
   position: relative;
   z-index: 1;
 }
-/* In choice mode the tip is demoted to a small, quiet strip just above the
-   bottom progress bar — the buttons and tagline own the screen. (Its top-15%
-   pin also collided with the centered column on short/wide viewports.) */
+/* The choice screen shows its tip in the column (.first-run-tip below), so
+   the loader's strip stays out of it. Until Dec 2026 the strip sat over the
+   photo at the bottom edge and had to dodge the footer links on short screens. */
 html.mc-first-run #app-loader .loader-tip {
-  top: auto;
-  bottom: 26px;
-  width: auto;
-  max-width: 78vw;
-  padding: 7px 16px;
-  font-size: var(--font-size-sm, 13px);
-  /* Dark enough for white text to read at AA over the photo's brightest
-     parts. 0.18 with the strip at 0.7 opacity measured under 2:1 there
-     (Nov 2026 screenshot) — quiet had become unreadable. */
-  background: rgba(0, 0, 0, 0.5);
-}
-html.mc-first-run #app-loader .loader-tip.visible {
-  opacity: 1;
-}
-html.mc-first-run #app-loader .loader-tip-header {
   display: none;
 }
 .first-run-choice {
@@ -244,11 +244,12 @@ html.mc-first-run #app-loader .loader-tip-header {
 /* In choice mode the container fills the height below the logo so the actions
    group can vertically center in the leftover space (brand + tagline stay at the
    top of this zone, right under the logo). */
-html.mc-first-run #app-loader .first-run-choice {
+html.mc-first-run #app-loader .first-run-choice,
+#title-screen-stage .title-screen-inner {
   flex: 0 1 auto;
   margin-top: 14px;
   min-height: 0;
-  padding-bottom: 56px; /* clear the bottom tip strip / progress bar */
+  padding-bottom: 28px; /* clear the boot status line and progress bar */
 }
 /* Actions = buttons + lite link, centered in the space beneath the header. */
 .first-run-actions {
@@ -258,6 +259,12 @@ html.mc-first-run #app-loader .first-run-choice {
   width: 100%;
   margin-top: auto;
   margin-bottom: auto;
+}
+/* The secondary group (tip, restore, About links): no box of its own here,
+   so they stack in the actions column as before. The wide grid makes it the
+   right-hand column. */
+.first-run-side {
+  display: contents;
 }
 /* Hidden by DEFAULT and revealed by the pre-paint `mc-first-run` class on
    <html> (set by the head's first-run reader). Previously the markup carried
@@ -295,6 +302,21 @@ html:not(.mc-first-run) .first-run-choice,
   opacity: 0.9;
   text-shadow: var(--text-shadow-lg);
 }
+/* The three words the product is named for, between the brand and the
+   tagline that explains them. Only on the choice screen; the Welcome Screen
+   shares the brand and tagline classes but has no headline. 600 is the
+   heaviest weight self-hosted (assets/fonts). */
+.first-run-headline {
+  margin: 0 0 4px;
+  color: white;
+  text-align: center;
+  font-family: 'Poppins', 'Poppins Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.1px;
+  text-shadow: var(--text-shadow-lg);
+}
 .first-run-tagline {
   /* Context line: one size under the use-case hook below and lighter weight,
      so the hook still leads. Was 12px with a second clause ("— not
@@ -325,6 +347,10 @@ html:not(.mc-first-run) .first-run-choice,
   margin: 0 0 16px;
   height: 1.6em;
   overflow: hidden;
+  /* overflow:hidden makes a flex item's minimum height 0, so when the
+     first-run column is squeezed this line was the first thing to vanish
+     (measured at 375x667, Dec 2026). The art band is the one that gives. */
+  flex-shrink: 0;
   color: white;
   font-size: var(--font-size-base, 15px);
   font-weight: 600;
@@ -335,6 +361,16 @@ html:not(.mc-first-run) .first-run-choice,
    opacity, the idle one at 0. On each rotation the roles swap, so the incoming
    line fades in WHILE the outgoing fades out — a line is always visible (no
    blank frame). nowrap keeps each to a single line inside the clipped window. */
+/* On the startup screen the use case sits under "Complete. Cycle. Repeat.",
+   and at the same bold white it read as a second headline (Dec 2026 review;
+   on a 320px screen the two were 17px and 18px, both 600). Medium weight and
+   a step smaller mark it as one example among several. Only here: the
+   Welcome Screen shares the class and has no headline above it. */
+html.mc-first-run #app-loader .first-run-usecase,
+#title-screen-stage .first-run-usecase {
+  font-size: 16px;
+  font-weight: 500;
+}
 .first-run-usecase-text {
   grid-area: 1 / 1;
   white-space: nowrap;
@@ -348,6 +384,99 @@ html:not(.mc-first-run) .first-run-choice,
   /* Instant swap — still gap-free (incoming appears the same frame the
      outgoing disappears), just no fade. */
   .first-run-usecase-text { transition: none; }
+}
+/* Decorative checklist art. On a phone it is a full-width band between the
+   use case and the buttons: 100vw wide inside the 300px column (the column
+   centres it, so it lines up with the screen edges). It does not stop at
+   the use case: the same picture carries on UP behind the text, at 10%,
+   so the words sit faintly on the checklist and the band is where it is
+   seen properly. That reach is a negative top margin of the same size as
+   the extra height, so it takes no room in the column; z-index -1 inside
+   the column's stacking context keeps it under the text.
+   The fades are a mask on the box, not baked into the image: cover crops
+   the picture differently on every screen. From the bottom of the use case
+   down, the mask is one eased swell, its stops placed as FRACTIONS of
+   what is left of the box: fixed-px ramps collided on a phone where the
+   band is short and drew a hard line (Dec 2026). 10% is the strongest the text
+   allows at AA on real pixels.
+   The height is a flex BASIS with a minimum of the reach, so on a short
+   screen the CLEAR part is what gives up room: the text and buttons keep
+   their size. Below 830px tall the band would be a sliver, so the faint
+   picture moves behind the whole screen instead (max-height: 829px rule). */
+.first-run-art {
+  display: none;
+}
+html.mc-first-run #app-loader .first-run-art,
+#title-screen-stage .first-run-art {
+  --first-run-art-reach: 170px;
+  display: block;
+  position: relative;
+  z-index: -1;
+  --first-run-art-sink: 44px;
+  /* Where the clear picture starts: AT the bottom of the use case's margin
+     (lead 0). It started 30px higher, which put a clearly drawn checkbox
+     right behind the use case's emoji (Dec 2026 review). Above this line
+     only the faint 10% layer shows. */
+  --first-run-art-lead: 0px;
+  flex: 0 1 calc(clamp(120px, 25vh, 220px) + var(--first-run-art-reach) + var(--first-run-art-sink));
+  min-height: var(--first-run-art-reach);
+  width: 100vw;
+  /* The sink: the box also runs 44px down behind the top of the white
+     primary button (its fade ends there), so the papers sit lower without
+     moving anything else. A negative bottom margin of the same size. */
+  margin: calc(-1 * var(--first-run-art-reach)) 0 calc(14px - var(--first-run-art-sink));
+  /* 24px below bottom-aligned, and the clear part of the mask starts 24px
+     later: the papers sit a little lower, clear of the use case line. */
+  background: url('../../assets/images/first-run/first-run-art-phone.webp') center calc(100% + 24px) / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0), rgba(0, 0, 0, 0.3) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.12), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.24), rgba(0, 0, 0, 0.88) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.36), #000 calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.46), #000 calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.56), rgba(0, 0, 0, 0.85) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.66), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.76), rgba(0, 0, 0, 0.32) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.86), rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.94), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0), rgba(0, 0, 0, 0.3) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.12), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.24), rgba(0, 0, 0, 0.88) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.36), #000 calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.46), #000 calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.56), rgba(0, 0, 0, 0.85) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.66), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.76), rgba(0, 0, 0, 0.32) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.86), rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.94), transparent 100%);
+  pointer-events: none;
+}
+/* The rotating tip, in the column under the buttons. In flow, so it cannot
+   collide with anything; it RESERVES two lines of text whether or not a tip is
+   showing (the column is centred, so a growing tip would move every line above
+   it). Quieter than the buttons: smaller, at 85% white, which measures 5:1 or
+   better on the darkest and lightest parts of the background. */
+.first-run-tip {
+  display: none;
+}
+html.mc-first-run #app-loader .first-run-tip,
+#title-screen-stage .first-run-tip {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  color: rgba(255, 255, 255, 0.85);
+  font-family: 'Poppins', 'Poppins Fallback', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: var(--font-size-sm, 13px);
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: var(--text-shadow-lg);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+html.mc-first-run #app-loader .first-run-tip.visible,
+#title-screen-stage .first-run-tip.visible {
+  opacity: 1;
+}
+.first-run-tip-header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 2px;
+  color: white;
+  font-weight: 600;
+}
+.first-run-tip-icon {
+  flex: none;
+}
+.first-run-tip-text {
+  min-height: 2.9em; /* two lines of 1.45 */
+}
+@media (prefers-reduced-motion: reduce) {
+  html.mc-first-run #app-loader .first-run-tip,
+  #title-screen-stage .first-run-tip { transition: none; }
 }
 .first-run-buttons {
   display: flex;
@@ -536,6 +665,329 @@ html[data-app-loaded="true"] .first-run-lite {
   }
 }
 
+/* Short screens (iPhone SE 1st gen, 320x568, runs iOS 15): the column is
+   taller than the screen, and centring it cut the logo off at the top, with the
+   footer links one line from the bottom edge (Dec 2026). Win the room back
+   here, not from the content: a smaller logo, tighter buttons (still over the
+   44px touch minimum), and less space above the Lite link, which keeps its
+   space while hidden so its reveal moves nothing. */
+@media (max-height: 600px) {
+  html.mc-first-run #app-loader .loader-logo,
+  #title-screen-stage .title-screen-logo {
+    width: 80px;
+    height: 64px;
+  }
+  html.mc-first-run .first-run-buttons,
+  #title-screen-stage .first-run-buttons {
+    gap: 8px;
+  }
+  html.mc-first-run .first-run-btn,
+  #title-screen-stage .first-run-btn {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  html.mc-first-run .first-run-btn-primary,
+  #title-screen-stage .first-run-btn-primary {
+    padding-top: 14px;
+    padding-bottom: 14px;
+  }
+  html.mc-first-run .first-run-lite {
+    margin-top: 8px;
+  }
+  /* The headline costs a line; win it back from the air around it. */
+  html.mc-first-run #app-loader,
+  #title-screen-stage {
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+  }
+  html.mc-first-run #app-loader .first-run-headline,
+  #title-screen-stage .first-run-headline {
+    font-size: 18px;
+    margin-bottom: 2px;
+  }
+  html.mc-first-run #app-loader .first-run-usecase,
+  #title-screen-stage .first-run-usecase {
+    margin-bottom: 10px;
+  }
+}
+/* Phone layout (everything that is not the wide grid), Dec 2026 review:
+   - more air between the tagline and the rotating use case, so the
+     example reads as its own line, not the tagline's last;
+   - shorter buttons, same width. 11px/13px padding keeps them at or over
+     the 44px touch minimum (measured 50px and 51px);
+   - the name a clear step above the headline: both were 21px;
+   - the tip a step quieter (Dec 2026): 13px text, from 15px, and a 15px
+     bulb, from 18px. It is a footnote here, not a third block of copy. */
+@media (max-width: 959px), (max-height: 639px) {
+  html.mc-first-run #app-loader .first-run-tip,
+  #title-screen-stage .first-run-tip {
+    font-size: 13px;
+  }
+  html.mc-first-run #app-loader .first-run-tip-icon,
+  #title-screen-stage .first-run-tip-icon {
+    width: 15px;
+    height: 15px;
+  }
+  html.mc-first-run #app-loader .first-run-wordmark,
+  #title-screen-stage .first-run-wordmark {
+    font-size: 28px;
+  }
+  html.mc-first-run #app-loader .first-run-tagline,
+  #title-screen-stage .first-run-tagline {
+    margin-bottom: 16px;
+  }
+  html.mc-first-run #app-loader .first-run-btn,
+  #title-screen-stage .first-run-btn {
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+  html.mc-first-run #app-loader .first-run-btn-primary,
+  #title-screen-stage .first-run-btn-primary {
+    padding-top: 13px;
+    padding-bottom: 13px;
+  }
+}
+/* ...but the name at 25px on the shortest phones (320x568), where every line
+   counts. Its own block, AFTER the one above so it wins: this rule once
+   closed that block early and carried the button and tagline rules into a
+   600px-tall-only query, and phones got the tall buttons back (Dec 2026). */
+@media (max-height: 600px) {
+  html.mc-first-run #app-loader .first-run-wordmark,
+  #title-screen-stage .first-run-wordmark {
+    font-size: 25px;
+  }
+}
+@media (max-height: 829px) and (max-width: 959px), (max-height: 639px) {
+  /* No room for the band: the picture sits behind the text alone, faded
+     until it is barely there. The wide layout's file, anchored top-right as
+     there: its left edge and bottom fade out in the file and its other two
+     edges are the screen's, so no edge shows as a line across the text. */
+  html.mc-first-run #app-loader .first-run-art,
+  #title-screen-stage .first-run-art {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    flex: none;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    opacity: 0.12;
+    background: url('../../assets/images/first-run/first-run-art-wide.webp') right top / 150vw auto no-repeat;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+/* The tip goes next, under 720px tall (a 360x640 Android, an iPhone in
+   Safari with its toolbars): with it the column measured ~713px and the
+   footer links ran off the bottom. */
+@media (max-height: 719px) and (max-width: 959px), (max-height: 639px) {
+  html.mc-first-run #app-loader .first-run-tip,
+  #title-screen-stage .first-run-tip {
+    display: none;
+  }
+}
+
+/* Wide screens: two columns, as in the Dec 2026 mockup. The left column is
+   the brand, the message and the three start buttons; everything secondary
+   (the tip, the restore link, the About links) is one column beside the
+   buttons, behind a thin divider, every line starting on the same left edge.
+   Until Dec 2026 the restore and About links were centred on the whole page
+   under both columns: a second centre line that matched neither column.
+   One grid on #app-loader, with the choice wrapper and the actions wrapper
+   set to display:contents so their children place straight into it — the
+   logo is a sibling of the choice wrapper in the markup, yet needs its own
+   place here. The secondary column is one element (.first-run-side), so its
+   divider is one border. The art fills the top-right corner and reaches in
+   under the text at 12%, clear only in the top-right. */
+@media (min-width: 960px) and (min-height: 640px) {
+  html.mc-first-run #app-loader,
+  #title-screen-stage {
+    display: grid;
+    /* minmax(0, 1fr), not 1fr: a plain 1fr track takes its share of a wide
+       item's width as a MINIMUM, which squeezed the text column to 326px at
+       960 wide (when the footer rows still spanned every column). */
+    /* Symmetric about the divider at every width, so the two columns sit
+       centred on the page: buttons (480) + a 40px gap on the left of it, a
+       40px gap + the secondary column (480) on the right. The side column's
+       area takes both right-hand tracks and pads the gap, so the divider is
+       its border. Both 480 tracks shrink alike when the screen is narrow. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px) 40px 40px minmax(0, 480px) minmax(0, 1fr);
+    grid-template-areas:
+      ". logo     . .    .    ."
+      ". brand    . .    .    ."
+      ". headline . .    .    ."
+      ". tagline  . .    .    ."
+      ". usecase  . .    .    ."
+      ". buttons  . side side ."
+      ". lite     . .    .    .";
+    align-content: center;
+    justify-items: center;
+    /* 24px at the sides, or at 960-1024 wide the buttons ran to the edge. */
+    padding: 24px 24px 40px;
+  }
+  html.mc-first-run #app-loader .first-run-choice,
+  #title-screen-stage .title-screen-inner,
+  html.mc-first-run #app-loader .first-run-actions,
+  #title-screen-stage .first-run-actions {
+    display: contents;
+  }
+  html.mc-first-run #app-loader .loader-logo,
+  #title-screen-stage .title-screen-logo { grid-area: logo; margin-bottom: 14px; }
+  html.mc-first-run #app-loader .first-run-brand,
+  #title-screen-stage .first-run-brand { grid-area: brand; }
+  html.mc-first-run #app-loader .first-run-headline,
+  #title-screen-stage .first-run-headline { grid-area: headline; }
+  html.mc-first-run #app-loader .first-run-tagline,
+  #title-screen-stage .first-run-tagline { grid-area: tagline; }
+  html.mc-first-run #app-loader .first-run-usecase,
+  #title-screen-stage .first-run-usecase { grid-area: usecase; margin-bottom: 22px; }
+  html.mc-first-run #app-loader .first-run-buttons,
+  #title-screen-stage .first-run-buttons { grid-area: buttons; }
+  html.mc-first-run #app-loader .first-run-lite { grid-area: lite; }
+  /* Text sizes up a step; the column is wider than the phone's 300px. */
+  html.mc-first-run #app-loader .first-run-wordmark,
+  #title-screen-stage .first-run-wordmark { font-size: 44px; }
+  html.mc-first-run #app-loader .first-run-descriptor,
+  #title-screen-stage .first-run-descriptor { font-size: 18px; font-weight: 400; margin-top: 6px; }
+  html.mc-first-run #app-loader .first-run-brand,
+  #title-screen-stage .first-run-brand { margin-bottom: 14px; }
+  html.mc-first-run #app-loader .first-run-headline,
+  #title-screen-stage .first-run-headline { font-size: 28px; margin-bottom: 6px; }
+  /* Body text a step up as well (Dec 2026 review: the tagline read small
+     under a 28px headline on a wide screen). */
+  html.mc-first-run #app-loader .first-run-tagline,
+  #title-screen-stage .first-run-tagline { font-size: 18px; margin-bottom: 14px; }
+  html.mc-first-run #app-loader .first-run-usecase,
+  #title-screen-stage .first-run-usecase { font-size: 20px; }
+  html.mc-first-run #app-loader .first-run-btn,
+  #title-screen-stage .first-run-btn { font-size: 17px; }
+  /* The footer a step up as well (Dec 2026 review: the links read small
+     under 17px buttons). */
+  html.mc-first-run #app-loader .first-run-restore,
+  #title-screen-stage .first-run-restore { font-size: 17px; }
+  html.mc-first-run #app-loader .first-run-links,
+  #title-screen-stage .first-run-links { font-size: 16px; gap: 4px 12px; }
+  /* Art: out of flow, top-right, behind the text (the loader is a stacking
+     context, so -1 is still above its background). */
+  html.mc-first-run #app-loader .first-run-art,
+  #title-screen-stage .first-run-art {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: -1;
+    width: min(62vw, 96vh);
+    height: auto;
+    min-height: 0;
+    flex: none;
+    aspect-ratio: 546 / 430;
+    margin: 0;
+    background: url('../../assets/images/first-run/first-run-art-wide.webp') right top / cover no-repeat;
+    /* Big enough to reach in under the text column. The file carries its own
+       alpha: clear in the top-right, the same picture at 12% under the text
+       and the tip, nothing at its left edge and bottom (long smootherstep
+       ramps), and the desk in the top-right washed toward the background
+       blue. The whole picture also carries a light blue filter (a multiply
+       by rgb(190, 210, 252), Dec 2026), so even the clear spotlight reads
+       as blue paper, not white. The box matches
+       its aspect ratio, so none of that is cropped off. */
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  /* The secondary column: beside the buttons, the divider its left border.
+     It stretches to the buttons' height so the divider is as tall as they
+     are, and its stack sits at the BOTTOM, so the About links end level
+     with "Create My First Routine": one bottom line across both columns. */
+  html.mc-first-run #app-loader .first-run-side,
+  #title-screen-stage .first-run-side {
+    grid-area: side;
+    align-self: stretch;
+    justify-self: stretch;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding-left: 40px;
+    border-left: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  html.mc-first-run #app-loader .first-run-tip,
+  #title-screen-stage .first-run-tip {
+    width: auto;
+    margin: 0;
+    text-align: left;
+    font-size: 15px;
+  }
+  /* 22px clear of the tip, so "Restore" does not read as the tip's action. */
+  html.mc-first-run #app-loader .first-run-restore,
+  #title-screen-stage .first-run-restore {
+    margin-top: 22px;
+    text-align: left;
+  }
+  html.mc-first-run #app-loader .first-run-links,
+  #title-screen-stage .first-run-links {
+    justify-content: flex-start;
+    margin-top: 10px;
+  }
+  html.mc-first-run #app-loader .first-run-tip-text,
+  #title-screen-stage .first-run-tip-text {
+    max-width: 320px; /* the column is wider than a tip should run */
+  }
+  html.mc-first-run #app-loader .first-run-tip-header,
+  #title-screen-stage .first-run-tip-header {
+    justify-content: flex-start;
+    font-size: 16px;
+    margin-bottom: 4px;
+  }
+}
+/* A laptop with the browser's toolbars: wide but not tall. Same layout,
+   smaller logo and less air, so the footer stays on screen. */
+@media (min-width: 960px) and (min-height: 640px) and (max-height: 760px) {
+  html.mc-first-run #app-loader .loader-logo,
+  #title-screen-stage .title-screen-logo { width: 96px; height: 77px; margin-bottom: 8px; }
+  html.mc-first-run #app-loader .first-run-wordmark,
+  #title-screen-stage .first-run-wordmark { font-size: 38px; }
+  html.mc-first-run #app-loader .first-run-brand,
+  #title-screen-stage .first-run-brand { margin-bottom: 10px; }
+  html.mc-first-run #app-loader .first-run-usecase,
+  #title-screen-stage .first-run-usecase { margin-bottom: 16px; }
+  html.mc-first-run #app-loader .first-run-btn,
+  #title-screen-stage .first-run-btn { padding-top: 12px; padding-bottom: 12px; }
+  html.mc-first-run #app-loader .first-run-btn-primary,
+  #title-screen-stage .first-run-btn-primary { padding-top: 14px; padding-bottom: 14px; }
+}
+
+/* No text shadows on the choice screen (Dec 2026 polish review): the heavy
+   --text-shadow-lg halo read as dated. Every line here measures 4.5:1 or
+   better on real pixels WITHOUT a shadow (the contrast check hides shadows
+   before sampling), so the shadow was only ever decoration on this screen.
+   The supporting lines step back by colour instead: the tagline at 90%
+   white, like the descriptor. Scoped to the first-run screen: the in-app
+   title screen (titleScreen.js) shares these classes over a different
+   background and keeps its shadows. */
+html.mc-first-run #app-loader .first-run-wordmark,
+#title-screen-stage .first-run-wordmark,
+html.mc-first-run #app-loader .first-run-descriptor,
+#title-screen-stage .first-run-descriptor,
+html.mc-first-run #app-loader .first-run-headline,
+#title-screen-stage .first-run-headline,
+html.mc-first-run #app-loader .first-run-tagline,
+#title-screen-stage .first-run-tagline,
+html.mc-first-run #app-loader .first-run-usecase,
+#title-screen-stage .first-run-usecase,
+html.mc-first-run #app-loader .first-run-tip,
+#title-screen-stage .first-run-tip,
+html.mc-first-run #app-loader .first-run-lite,
+html.mc-first-run #app-loader .first-run-restore,
+#title-screen-stage .first-run-restore,
+html.mc-first-run #app-loader .first-run-links,
+#title-screen-stage .first-run-links,
+html.mc-first-run #app-loader .first-run-status {
+  text-shadow: none;
+}
+html.mc-first-run #app-loader .first-run-tagline,
+#title-screen-stage .first-run-tagline {
+  color: rgba(255, 255, 255, 0.9);
+}
+
 /* Keyboard focus on the choice screen. The global ring is 2px of brand blue,
    which all but vanished on this blue-tinted photo (review, Oct 2026) — and
    the photo varies, so no single colour is safe on it. A white ring between
@@ -611,11 +1063,6 @@ html.mc-first-run #app-loader .first-run-status {
 
 /* Mobile loading screen optimizations */
 @media (max-width: 768px) {
-  #app-loader {
-    background:
-      linear-gradient(135deg, rgba(76, 121, 255, 0.55), rgba(116, 192, 252, 0.5)),
-      url('../../assets/images/Stock/Routine_Lists.webp') left center/cover no-repeat;
-  }
   .loader-logo {
     width: 100px;
     height: 80px;

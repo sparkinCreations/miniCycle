@@ -1,44 +1,66 @@
 (function() {
-    var el = document.getElementById('loader-tip');
-    if (!el) return;
-    var text = el.querySelector('.loader-tip-text');
-    if (!text) return;
+    // Two places a tip can show. The first-run choice screen carries its own
+    // in the column (#first-run-tip, under the buttons, or beside them on a
+    // wide screen); every other boot uses the loader's strip (#loader-tip).
+    // Which one is decided per show, from the same mc-first-run class the
+    // screen's CSS keys off: an in-place factory reset puts the choice screen
+    // back without a page load, and a pick takes it away.
+    var stripEl = document.getElementById('loader-tip');
+    var columnEl = document.getElementById('first-run-tip');
+    if (!stripEl) return;
 
-    // Suppress the tip when it would sit on top of (or crowd) the bottom of
-    // the first-run column ("Restore from a backup file" and the About links
-    // under it). On a short viewport the tip's
-    // bottom-anchored strip and the bottom of the choice column meet, and the
-    // two render over each other. Measured rather than guessed at a breakpoint:
-    // whether they collide depends on the viewport, the browser's own chrome,
-    // and how many lines the current tip wraps to — a media query cannot see
-    // any of that. The tip is decorative, so it yields.
+    function onChoiceScreen() {
+      return document.documentElement.classList.contains('mc-first-run');
+    }
+    function tipEl() {
+      return (onChoiceScreen() && columnEl) ? columnEl : stripEl;
+    }
+    function textOf(box) {
+      return box.querySelector('.first-run-tip-text') || box.querySelector('.loader-tip-text');
+    }
+
+    // The strip is position:absolute at the bottom of the loader, and on a
+    // short viewport it can land on whatever sits lowest above it. Measured
+    // rather than guessed at a breakpoint: whether they collide depends on the
+    // viewport, the browser's own chrome, and how many lines the current tip
+    // wraps to — a media query cannot see any of that. The tip is decorative,
+    // so it yields. (The column tip is in flow and cannot collide; the
+    // choice screen's CSS hides it outright where the screen is too short.)
     //
-    // Measuring is safe before showing: the tip is position:absolute and only
-    // opacity-hidden, so it is laid out and has a real rect either way, which
-    // is what lets this decide without a visible flash.
-    var MIN_TIP_GAP = 8; // px of clear air required below the choice column
+    // Measuring is safe before showing: the strip is only opacity-hidden, so
+    // it is laid out and has a real rect either way, which is what lets this
+    // decide without a visible flash.
+    var MIN_TIP_GAP = 8; // px of clear air required below the content above
 
-    function tipWouldCollide() {
+    function stripWouldCollide() {
       var restore = document.getElementById('first-run-restore');
-      if (!restore) return false;              // not the first-run screen
+      if (!restore) return false;
       // The About links (sparkinCreations · miniCycle · User Manual) sit
-      // BELOW the restore link, so they are the column's lowest edge. Measuring
-      // only the restore link let a three-line tip land on them (Nov 2026).
+      // BELOW the restore link, so they are the column's lowest edge.
       var lowest = document.querySelector('.first-run-links') || restore;
       var rr = lowest.getBoundingClientRect();
       if (rr.height <= 0) rr = restore.getBoundingClientRect();
       if (rr.height <= 0) return false;        // present but not rendered
-      var tr = el.getBoundingClientRect();
+      var tr = stripEl.getBoundingClientRect();
       if (tr.height <= 0) return false;
       return tr.top < rr.bottom + MIN_TIP_GAP;
     }
 
     function showTip() {
-      if (tipWouldCollide()) {
-        el.classList.remove('visible');
+      var box = tipEl();
+      var other = box === stripEl ? columnEl : stripEl;
+      if (other) other.classList.remove('visible');
+      if (box === stripEl && stripWouldCollide()) {
+        box.classList.remove('visible');
         return;
       }
-      el.classList.add('visible');
+      box.classList.add('visible');
+    }
+
+    function setTip(str) {
+      var box = tipEl();
+      var t = textOf(box);
+      if (t) t.textContent = str;
     }
 
     // Rotation, orientation and the browser hiding its own toolbar all change
@@ -62,7 +84,7 @@
       window.addEventListener('resize', onViewportChange);
       window.addEventListener('orientationchange', onViewportChange);
       var i = Math.floor(Math.random() * tips.length);
-      text.textContent = tips[i];
+      setTip(tips[i]);
       showTip();
       rotation = setInterval(function() {
         // Stop rotating once the app has booted (loader is gone) — otherwise this
@@ -76,12 +98,12 @@
           stopTipRotation();
           return;
         }
-        el.classList.remove('visible');
+        tipEl().classList.remove('visible');
         setTimeout(function() {
           i = (i + 1) % tips.length;
-          text.textContent = tips[i];
+          setTip(tips[i]);
           // Re-measure per tip: a three-line tip collides where a one-line
-          // tip does not, which is visible in the reported screenshots.
+          // tip does not.
           showTip();
         }, 400);
       }, 4000);
@@ -93,13 +115,13 @@
         // Shape is { firstRun: [...], inApp: [...] }, NOT a bare array.
         // Audience matters: on the first-run choice screen the user has no
         // routine, no tasks and no UI to point at, so an instructional tip
-        // ("click your progress badge") is simply false there. Reuse the same
-        // #first-run-restore probe tipWouldCollide() already does — that
-        // element exists ONLY on the choice screen, so it is a free signal.
+        // ("click your progress badge") is simply false there. Until Dec 2026
+        // this asked whether #first-run-restore EXISTS — but that markup is in
+        // every page load (critical.css only hides it), so returning users got
+        // the first-run pool too. The mc-first-run class is the real signal.
         // A missing pool just yields no tips; these are decorative.
         tipPools = data;
-        var onFirstRun = !!document.getElementById('first-run-restore');
-        var tips = data && (onFirstRun ? data.firstRun : data.inApp);
+        var tips = data && (onChoiceScreen() ? data.firstRun : data.inApp);
         if (!tips || !tips.length) return;
         startTipRotation(tips);
       })

@@ -1308,6 +1308,7 @@ export const DOM_CLASSES = Object.freeze({
     // returning user never carries that class — the surface would be invisible
     // to exactly the audience it is built for, with nothing thrown.
     TITLE_SCREEN: 'title-screen',
+    TITLE_SCREEN_STAGE: 'title-screen-stage',   // plays #app-loader's part; critical.css twins target its id
     TITLE_SCREEN_INNER: 'title-screen-inner',
     TITLE_SCREEN_LOGO: 'title-screen-logo',
     TITLE_SCREEN_TIP: 'title-screen-tip',
@@ -1320,6 +1321,8 @@ export const DOM_CLASSES = Object.freeze({
     TITLE_SCREEN_ACTIONS: 'title-screen-actions',
     TITLE_SCREEN_LINKS: 'title-screen-links',   // the quiet text links under the buttons
     TITLE_SCREEN_LEGAL: 'title-screen-legal',
+    // The tip's text line, shared with the first-run screen (critical.css).
+    FIRST_RUN_TIP_TEXT: 'first-run-tip-text',
     TIP_ARCHIVE_STAGE: 'tip-archive-stage',
     TIP_ARCHIVE_TEXT: 'tip-archive-text',
     TIP_ARCHIVE_KICKER: 'tip-archive-kicker',
@@ -1578,6 +1581,7 @@ export const DOM_IDS = Object.freeze({
     OPEN_TIP_ARCHIVE: 'open-tip-archive',
     MENU_OPEN_TITLE_SCREEN: 'menu-open-title-screen',
     TITLE_SCREEN: 'title-screen',
+    TITLE_SCREEN_STAGE: 'title-screen-stage',
     TITLE_SCREEN_CLOSE: 'title-screen-close',
     TITLE_SCREEN_CREATE_ROUTINE: 'title-screen-create-routine',
     TITLE_SCREEN_OPEN_ROUTINE: 'title-screen-open-routine',

@@ -430,3 +430,78 @@ export function applyActionTextColors(el, prefix, { complete, clear }, appBgHex 
         else el.style.removeProperty(cssVar);
     }
 }
+
+/**
+ * The empty routine's text colours: on the list frost in Home View, on the
+ * frost over the dimmed page in Focus View, and on the dimmed page alone (the
+ * Focus View Task panel, which drops its card when the routine is empty).
+ */
+export const EMPTY_STATE_INK_VARS = Object.freeze(['--empty-state-ink', '--empty-state-ink-focus', '--empty-state-ink-dimmed']);
+
+/** The default page gradient's stops (--theme-bg-gradient, variables.css), for a list colour picked over it. */
+const DEFAULT_PAGE_STOPS = Object.freeze(['#4c79ff', '#74c0fc']);
+/** The routine card's frost when no list colour is picked (--task-list-panel-bg, variables.css). */
+const DEFAULT_LIST_FROST = Object.freeze({ rgb: WHITE_RGB, alpha: 0.15 });
+/** Focus View dims the page under the card with black at this alpha (body.focus-mode::after, focus-mode.css). */
+const FOCUS_DIM_ALPHA = 0.4;
+/** …and thins the card's frost when no list colour is picked (--task-list-panel-bg, focus-mode.css). */
+const FOCUS_LIST_FROST_ALPHA = 0.08;
+/**
+ * Pure black, not DARK_TEXT: over any one colour either white or black reaches
+ * 4.58:1 (the worst case is the luminance where the two tie), while white or
+ * #111 can both fall to 4.35:1 on a mid-tone, and the page, the list frost and
+ * Focus View's dimming make mid-tones common (Golden in Focus View: white
+ * 4.3:1, #111 4.4:1).
+ */
+const BLACK_TEXT = '#000000';
+
+/** A hex or rgb()/rgba() colour as { rgb, alpha }, or null. */
+function parseColor(value) {
+    const text = String(value || '').trim();
+    const rgb = hexToRgb(text);
+    if (rgb) return { rgb, alpha: 1 };
+    const m = /^rgba?\(([^()]*)\)$/i.exec(text);
+    const parts = m ? m[1].split(',').map((v) => Number(v.trim())) : [];
+    if ((parts.length !== 3 && parts.length !== 4) || !parts.every(Number.isFinite)) return null;
+    return { rgb: parts.slice(0, 3), alpha: parts.length === 4 ? parts[3] : 1 };
+}
+
+/** White or black, whichever reads better at its worst over `hexes`. */
+function bestInk(hexes) {
+    const worst = (text) => Math.min(...hexes.map((c) => contrastRatio(text, c)));
+    return worst(LIGHT_TEXT) >= worst(BLACK_TEXT) ? LIGHT_TEXT : BLACK_TEXT;
+}
+
+/**
+ * Set or clear the empty routine's text colours on `el`.
+ *
+ * "Your routine is empty" and its lines sit with no card of their own on the
+ * routine's list frost, over the page (and in Focus View over the page's black
+ * dimming too). The stylesheet's navy (Home) and white (Focus) are measured on
+ * the default gradient only. On a preset or a picked colour they read
+ * 1.6-4.3:1 (Dec 2026), and a mid-tone defeats any fixed colour, so the
+ * surface is modelled here and the text is whichever of white and black reads
+ * better on it. With nothing picked the vars are cleared and the stylesheet's
+ * colours stand.
+ * @param {HTMLElement} el - <html> (Personalization) or <body> (a vocab theme)
+ * @param {{page?: (string|null), list?: (string|null)}} [colors] - the page
+ *   colour (hex, or a linear gradient of hex stops) and the list's background
+ *   as applied (hex, or rgba() with its frost alpha)
+ */
+export function applyEmptyStateInk(el, { page = null, list = null } = {}) {
+    if (!el?.style) return;
+    const picked = backgroundStops(page).stops;
+    const frost = parseColor(list);
+    if (!picked.length && !frost) {
+        EMPTY_STATE_INK_VARS.forEach((v) => el.style.removeProperty(v));
+        return;
+    }
+    const pages = (picked.length ? picked : DEFAULT_PAGE_STOPS).map(hexToRgb);
+    const { rgb, alpha } = frost || DEFAULT_LIST_FROST;
+    const dimmed = pages.map((p) => mixRgb(BLACK_RGB, p, FOCUS_DIM_ALPHA));
+    const home = pages.map((p) => rgbToHex(mixRgb(rgb, p, alpha)));
+    const focus = dimmed.map((p) => rgbToHex(mixRgb(rgb, p, frost ? alpha : FOCUS_LIST_FROST_ALPHA)));
+    el.style.setProperty(EMPTY_STATE_INK_VARS[0], bestInk(home));
+    el.style.setProperty(EMPTY_STATE_INK_VARS[1], bestInk(focus));
+    el.style.setProperty(EMPTY_STATE_INK_VARS[2], bestInk(dimmed.map(rgbToHex)));
+}

@@ -105,11 +105,28 @@ body:not(.focus-mode) #nav-dots .dot[aria-controls="focus-task-panel"] {
     box-shadow: none;
 }
 
-.focus-task-card.focus-task-empty .focus-task-alldone-text {
+/* On the dimmed page with no card: white by default, or the white or black
+   utils/readableText.js picks for a preset or picked colour. Solid, not faded:
+   the old 90% / 70% white read 3.2-4.3:1 on the lighter presets (Dec 2026).
+   The hint's own fade (below) is cancelled for the same reason. */
+.focus-task-card.focus-task-empty .focus-task-alldone-text,
+.focus-task-card.focus-task-empty .focus-task-alldone-hint {
+    color: var(--empty-state-ink-dimmed, var(--color-white));
+    opacity: 1;
+}
+
+/* A photo: white with the dark ring, like all text on a photo (background.css). */
+body.has-bg-image:not(.dark-mode) .focus-task-card.focus-task-empty .focus-task-alldone-text,
+body.has-bg-image:not(.dark-mode) .focus-task-card.focus-task-empty .focus-task-alldone-hint {
+    color: var(--color-white);
+    text-shadow: var(--text-shadow-photo);
+}
+
+body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-text {
     color: var(--color-white-a90);
 }
 
-.focus-task-card.focus-task-empty .focus-task-alldone-hint {
+body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     color: var(--color-white-a70);
 }
 

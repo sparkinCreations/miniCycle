@@ -248,7 +248,7 @@ input.routine-search-input:focus {
     margin: var(--space-3) 0 0;
     text-align: center;
     font-size: var(--font-size-sm);
-    color: var(--theme-text-muted, var(--color-neutral-555555));
+    color: var(--modal-empty-text);
 }
 
 /* Search match highlighting */

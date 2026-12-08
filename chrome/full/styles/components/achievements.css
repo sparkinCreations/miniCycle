@@ -258,7 +258,7 @@
 .achievements-empty-state {
     text-align: center;
     padding: var(--space-10) var(--space-5);
-    color: var(--color-gray-600);
+    color: var(--modal-empty-text);
 }
 
 .achievements-empty-emoji {

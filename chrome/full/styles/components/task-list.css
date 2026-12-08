@@ -105,7 +105,17 @@ body.first-run-picking .empty-state {
     justify-content: center;
     padding: 15px var(--space-5);
     text-align: center;
-    color: var(--overlay-white-strong);
+    /* Every line takes one colour that reads on the surface behind it: the
+       list's frost over the page, with no card of its own (a card around
+       "your routine is empty" calls attention to its own emptiness; see
+       focus-task-panel.css). On the default gradient that is the help
+       window's deep navy. A preset, a picked colour or a vocab theme gets
+       white or black from utils/readableText.js (applyEmptyStateInk), which
+       models the surface: the white-at-55-90% this used to be read 1.6-2.1:1
+       on the default gradient and down to 1.6:1 on the presets (Dec 2026).
+       The lines differ by size and weight, not by fading: a faded line is
+       what failed. Dark mode keeps its white family (dark-mode block below). */
+    color: var(--empty-state-ink, var(--color-navy-deep));
 }
 
 .empty-state-icon {
@@ -118,7 +128,6 @@ body.first-run-picking .empty-state {
     font-size: var(--font-size-lg);
     font-weight: 600;
     margin-bottom: var(--space-2-5);
-    color: var(--color-white-a90);
 }
 
 /* The "what is this app" line. Sits between the headline and whichever hint is
@@ -127,7 +136,6 @@ body.first-run-picking .empty-state {
    actionable line stays the one that reads first. */
 .empty-state-pitch {
     font-size: var(--font-size-sm);
-    color: var(--color-white-a55);
     max-width: 250px;
     line-height: 1.4;
     margin-bottom: var(--space-2);
@@ -139,7 +147,6 @@ body.first-run-picking .empty-state {
 .empty-state-hint,
 .empty-state-hint-visible {
     font-size: var(--font-size-sm);
-    color: var(--color-white-a70);
     max-width: 250px;
     line-height: 1.4;
 }
@@ -167,12 +174,10 @@ body.first-run-picking .empty-state {
     font-size: var(--font-size-lg);
     font-weight: 600;
     margin-bottom: var(--space-2-5);
-    color: var(--color-white-a90);
 }
 
 .empty-state-alldone-hint {
     font-size: var(--font-size-sm);
-    color: var(--color-white-a70);
     max-width: 250px;
     line-height: 1.4;
 }
@@ -197,10 +202,46 @@ body.all-tasks-complete .empty-state-hint-focus-visible {
 
 .empty-state-hint strong,
 .empty-state-hint-visible strong {
+    /* A tint of the line's own colour, so the chip shows under navy, black or
+       white text alike (a white chip vanished behind white-on-light). */
     background: var(--overlay-white-light);
+    background: color-mix(in srgb, currentColor 12%, transparent);
     padding: 2px var(--space-2);
     border-radius: var(--radius-sm);
     font-weight: 600;
+}
+
+/* Focus View dims the page under the card, so there the default is white. */
+body.focus-mode .empty-state {
+    color: var(--empty-state-ink-focus, var(--color-white));
+}
+
+/* On a photo the card is dark glass and the photo can be light or dark under
+   it, so the lines take the treatment of all text on a photo: white with the
+   dark ring (background.css). */
+body.has-bg-image:not(.dark-mode) .empty-state {
+    color: var(--color-white);
+    text-shadow: var(--text-shadow-photo);
+}
+
+/* Dark mode has its own dark card, and keeps the white family it has always
+   had (5.5-12:1 measured, Dec 2026), the pitch the faintest. */
+body.dark-mode .empty-state,
+body.dark-mode .empty-state-text,
+body.dark-mode .empty-state-alldone-text {
+    color: var(--color-white-a90);
+}
+
+body.dark-mode .empty-state-pitch {
+    color: var(--color-white-a55);
+}
+
+body.dark-mode .empty-state-hint,
+body.dark-mode .empty-state-hint-visible,
+body.dark-mode .empty-state-hint-focus,
+body.dark-mode .empty-state-hint-focus-visible,
+body.dark-mode .empty-state-alldone-hint {
+    color: var(--color-white-a70);
 }
 
 /* "+ Actions" names the header button as it looks. When the header shows the

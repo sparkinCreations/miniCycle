@@ -142,6 +142,10 @@ export const THEME_DEFINITIONS = {
             statsProgress:        '#b04e12',  // deep orange arc
             statsDoughnut:        '#d79a00',  // medium orange track
             panelText:            '#ffffff',  // on appBg — 4.71:1 ✓
+            // Under that white text, the dark frost a dark preset and a photo give the
+            // side panels (Recently Used, the help line): on the default white frost
+            // the gradient's lighter end read 4.0-4.4:1 (Dec 2026).
+            panelBg:              'rgba(10, 25, 60, 0.35)',
             celebrationBg:        'rgba(192, 82, 21, 0.97)',   // fiery orange popup
             celebrationShadow:    'rgba(192, 82, 21, 0.4)',
             priorityColor:        '#8b1a1a',                    // = this theme's High swatch (priorityColors below); a test keeps them equal
@@ -246,6 +250,10 @@ export const THEME_DEFINITIONS = {
             statsProgress:        '#a3e635',                    // lime — matches progress bar
             statsDoughnut:        '#2dab67',
             panelText:            '#ffffff',
+            // Under that white text, the dark frost a dark preset and a photo give the
+            // side panels (Recently Used, the help line): on the default white frost
+            // the gradient's lighter end read 4.0-4.4:1 (Dec 2026).
+            panelBg:              'rgba(10, 25, 60, 0.35)',
             celebrationBg:        'rgba(30, 140, 82, 0.97)',
             celebrationShadow:    'rgba(30, 140, 82, 0.4)',
             priorityColor:        '#c0392b',                    // = this theme's High swatch; was a green that contradicted green = Low
@@ -350,6 +358,10 @@ export const THEME_DEFINITIONS = {
             statsProgress:        '#c084fc',                    // matches progress bar
             statsDoughnut:        '#6d28d9',
             panelText:            '#ffffff',
+            // Under that white text, the dark frost a dark preset and a photo give the
+            // side panels (Recently Used, the help line): on the default white frost
+            // the gradient's lighter end read 4.0-4.4:1 (Dec 2026).
+            panelBg:              'rgba(10, 25, 60, 0.35)',
             celebrationBg:        'rgba(61, 53, 181, 0.97)',
             celebrationShadow:    'rgba(61, 53, 181, 0.4)',
             priorityColor:        '#c0392b',                    // = this theme's High swatch
@@ -454,6 +466,10 @@ export const THEME_DEFINITIONS = {
             statsProgress:        '#67e8f9',                    // matches progress bar
             statsDoughnut:        '#06b6d4',
             panelText:            '#ffffff',
+            // Under that white text, the dark frost a dark preset and a photo give the
+            // side panels (Recently Used, the help line): on the default white frost
+            // the gradient's lighter end read 4.0-4.4:1 (Dec 2026).
+            panelBg:              'rgba(10, 25, 60, 0.35)',
             celebrationBg:        'rgba(10, 141, 181, 0.97)',
             celebrationShadow:    'rgba(10, 141, 181, 0.4)',
             priorityColor:        '#c0392b',                    // = this theme's High swatch

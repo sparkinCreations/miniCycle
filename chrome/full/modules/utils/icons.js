@@ -44,7 +44,7 @@ const ICONS = {
     // Lightbulb - the Tips entry. Built from primitives (circle + two rounded
     // base bands) rather than a traced glyph, same approach as play/pause below:
     // exact at any size, nothing to get subtly wrong from memory. The app already
-    // brands tips with 💡 (the boot strip reads "💡 Tip:"), so the metaphor is
+    // brands tips with a bulb (the boot strip's "Tip" header), so the metaphor is
     // established. fa-info-circle was used here first and collided with the
     // About trigger, which is the same icon.
     'lightbulb': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="currentColor"><circle cx="256" cy="196" r="124"/><rect x="192" y="300" width="128" height="44" rx="14"/><rect x="210" y="358" width="92" height="40" rx="18"/></svg>',

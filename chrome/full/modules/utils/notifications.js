@@ -487,7 +487,9 @@ export class MiniCycleNotifications {
           border: "none",
           fontSize: "16px",
           cursor: "pointer",
-          color: "var(--theme-notification-text, #fff)",
+          // The toast's own text colour (see notifications.css: the x
+          // must pass on every toast type, and white failed on warning).
+          color: "inherit",
           lineHeight: "1",
           padding: "0"
         });
