@@ -210,6 +210,12 @@ html.mc-first-run #app-loader .first-run-choice {
   margin-top: auto;
   margin-bottom: auto;
 }
+/* The secondary group (tip, restore, About links): no box of its own here,
+   so they stack in the actions column as before. The wide grid makes it the
+   right-hand column. */
+.first-run-side {
+  display: contents;
+}
 /* Hidden by DEFAULT and revealed by the pre-paint `mc-first-run` class on
    <html> (set by the head's first-run reader). Previously the markup carried
    `hidden` and JS removed it in the body — that reveal landed AFTER first
@@ -337,7 +343,7 @@ html.mc-first-run #app-loader .first-run-usecase {
    the extra height, so it takes no room in the column; z-index -1 inside
    the column's stacking context keeps it under the text.
    The fades are a mask on the box, not baked into the image: cover crops
-   the picture differently on every screen. From just above the use case
+   the picture differently on every screen. From the bottom of the use case
    down, the mask is one eased swell, its stops placed as FRACTIONS of
    what is left of the box: fixed-px ramps collided on a phone where the
    band is short and drew a hard line (Dec 2026). 10% is the strongest the text
@@ -355,6 +361,11 @@ html.mc-first-run #app-loader .first-run-art {
   position: relative;
   z-index: -1;
   --first-run-art-sink: 44px;
+  /* Where the clear picture starts: AT the bottom of the use case's margin
+     (lead 0). It started 30px higher, which put a clearly drawn checkbox
+     right behind the use case's emoji (Dec 2026 review). Above this line
+     only the faint 10% layer shows. */
+  --first-run-art-lead: 0px;
   flex: 0 1 calc(clamp(120px, 25vh, 220px) + var(--first-run-art-reach) + var(--first-run-art-sink));
   min-height: var(--first-run-art-reach);
   width: 100vw;
@@ -365,8 +376,8 @@ html.mc-first-run #app-loader .first-run-art {
   /* 24px below bottom-aligned, and the clear part of the mask starts 24px
      later: the papers sit a little lower, clear of the use case line. */
   background: url('../../assets/images/first-run/first-run-art-phone.webp') center calc(100% + 24px) / cover no-repeat;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0), rgba(0, 0, 0, 0.3) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.12), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.24), rgba(0, 0, 0, 0.88) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.36), #000 calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.46), #000 calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.56), rgba(0, 0, 0, 0.85) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.66), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.76), rgba(0, 0, 0, 0.32) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.86), rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.94), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0), rgba(0, 0, 0, 0.3) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.12), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.24), rgba(0, 0, 0, 0.88) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.36), #000 calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.46), #000 calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.56), rgba(0, 0, 0, 0.85) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.66), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.76), rgba(0, 0, 0, 0.32) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.86), rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.94), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0), rgba(0, 0, 0, 0.3) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.12), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.24), rgba(0, 0, 0, 0.88) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.36), #000 calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.46), #000 calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.56), rgba(0, 0, 0, 0.85) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.66), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.76), rgba(0, 0, 0, 0.32) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.86), rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.94), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0), rgba(0, 0, 0, 0.3) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.12), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.24), rgba(0, 0, 0, 0.88) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.36), #000 calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.46), #000 calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.56), rgba(0, 0, 0, 0.85) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.66), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.76), rgba(0, 0, 0, 0.32) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.86), rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - var(--first-run-art-lead) + (100% - var(--first-run-art-reach) + var(--first-run-art-lead)) * 0.94), transparent 100%);
   pointer-events: none;
 }
 /* The rotating tip, in the column under the buttons. In flow, so it cannot
@@ -640,8 +651,18 @@ html[data-app-loaded="true"] .first-run-lite {
    - more air between the tagline and the rotating use case, so the
      example reads as its own line, not the tagline's last;
    - shorter buttons, same width. 11px/13px padding keeps them at or over
-     the 44px touch minimum (measured 44.5px and 50px). */
+     the 44px touch minimum (measured 44.5px and 50px);
+   - the name a clear step above the headline: both were 21px. */
 @media (max-width: 959px), (max-height: 639px) {
+  html.mc-first-run #app-loader .first-run-wordmark {
+    font-size: 28px;
+  }
+}
+/* ...but 25px on the shortest phones (320x568), where every line counts. */
+@media (max-height: 600px) {
+  html.mc-first-run #app-loader .first-run-wordmark {
+    font-size: 25px;
+  }
   html.mc-first-run #app-loader .first-run-tagline {
     margin-bottom: 16px;
   }
@@ -683,40 +704,42 @@ html[data-app-loaded="true"] .first-run-lite {
   }
 }
 
-/* Wide screens: two columns, as in the Dec 2026 mockup. The brand, headline,
-   tagline, use case and buttons make a left column; the tip sits beside the
-   buttons behind a thin divider; the restore link and About links centre on
-   the whole screen under both; the art fills the top-right corner.
+/* Wide screens: two columns, as in the Dec 2026 mockup. The left column is
+   the brand, the message and the three start buttons; everything secondary
+   (the tip, the restore link, the About links) is one column beside the
+   buttons, behind a thin divider, every line starting on the same left edge.
+   Until Dec 2026 the restore and About links were centred on the whole page
+   under both columns: a second centre line that matched neither column.
    One grid on #app-loader, with the choice wrapper and the actions wrapper
    set to display:contents so their children place straight into it — the
-   logo is a sibling of the choice wrapper in the markup, and the footer
-   belongs to the actions wrapper, yet each needs its own place here.
-   The divider between the buttons and the tip sits on the page's centre
-   line, so the text column above the buttons is left of centre. The art reaches in under
-   the text at 12%, clear only in the top-right. */
+   logo is a sibling of the choice wrapper in the markup, yet needs its own
+   place here. The secondary column is one element (.first-run-side), so its
+   divider is one border. The art fills the top-right corner and reaches in
+   under the text at 12%, clear only in the top-right. */
 @media (min-width: 960px) and (min-height: 640px) {
   html.mc-first-run #app-loader {
     display: grid;
-    /* minmax(0, 1fr), not 1fr: the footer rows span every column, and a
-       plain 1fr track takes its share of their width as a MINIMUM, which
-       squeezed the text column to 326px at 960 wide. */
-    /* Symmetric about the divider, so it sits on the page's centre line
-       like the footer links: buttons (440) + gap (44) on the left of it,
-       the tip column (484, its 44px padding included) on the right. */
-    grid-template-columns: minmax(0, 1fr) minmax(0, 440px) 44px minmax(0, 484px) minmax(0, 1fr);
+    /* minmax(0, 1fr), not 1fr: a plain 1fr track takes its share of a wide
+       item's width as a MINIMUM, which squeezed the text column to 326px at
+       960 wide (when the footer rows still spanned every column). */
+    /* Symmetric about the divider at every width, so the two columns sit
+       centred on the page: buttons (480) + a 40px gap on the left of it, a
+       40px gap + the secondary column (480) on the right. The side column's
+       area takes both right-hand tracks and pads the gap, so the divider is
+       its border. Both 480 tracks shrink alike when the screen is narrow. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 480px) 40px 40px minmax(0, 480px) minmax(0, 1fr);
     grid-template-areas:
-      ". logo     .   .   ."
-      ". brand    .   .   ."
-      ". headline .   .   ."
-      ". tagline  .   .   ."
-      ". usecase  .   .   ."
-      ". buttons  .   tip ."
-      ". lite     .   .   ."
-      "restore restore restore restore restore"
-      "links links links links links";
+      ". logo     . .    .    ."
+      ". brand    . .    .    ."
+      ". headline . .    .    ."
+      ". tagline  . .    .    ."
+      ". usecase  . .    .    ."
+      ". buttons  . side side ."
+      ". lite     . .    .    .";
     align-content: center;
     justify-items: center;
-    padding: 24px 0 40px;
+    /* 24px at the sides, or at 960-1024 wide the buttons ran to the edge. */
+    padding: 24px 24px 40px;
   }
   html.mc-first-run #app-loader .first-run-choice,
   html.mc-first-run #app-loader .first-run-actions {
@@ -729,15 +752,15 @@ html[data-app-loaded="true"] .first-run-lite {
   html.mc-first-run #app-loader .first-run-usecase { grid-area: usecase; margin-bottom: 22px; }
   html.mc-first-run #app-loader .first-run-buttons { grid-area: buttons; }
   html.mc-first-run #app-loader .first-run-lite { grid-area: lite; }
-  html.mc-first-run #app-loader .first-run-restore { grid-area: restore; margin-top: 18px; }
-  html.mc-first-run #app-loader .first-run-links { grid-area: links; }
   /* Text sizes up a step; the column is wider than the phone's 300px. */
   html.mc-first-run #app-loader .first-run-wordmark { font-size: 44px; }
   html.mc-first-run #app-loader .first-run-descriptor { font-size: 18px; font-weight: 400; margin-top: 6px; }
   html.mc-first-run #app-loader .first-run-brand { margin-bottom: 14px; }
   html.mc-first-run #app-loader .first-run-headline { font-size: 28px; margin-bottom: 6px; }
-  html.mc-first-run #app-loader .first-run-tagline { font-size: 16px; margin-bottom: 12px; }
-  html.mc-first-run #app-loader .first-run-usecase { font-size: 18px; }
+  /* Body text a step up as well (Dec 2026 review: the tagline read small
+     under a 28px headline on a wide screen). */
+  html.mc-first-run #app-loader .first-run-tagline { font-size: 18px; margin-bottom: 14px; }
+  html.mc-first-run #app-loader .first-run-usecase { font-size: 20px; }
   html.mc-first-run #app-loader .first-run-btn { font-size: 17px; }
   /* The footer a step up as well (Dec 2026 review: the links read small
      under 17px buttons). */
@@ -766,26 +789,35 @@ html[data-app-loaded="true"] .first-run-lite {
     -webkit-mask-image: none;
     mask-image: none;
   }
-  /* Tip: beside the buttons, left-aligned, the divider its left border. It
-     stretches to the buttons' height so the divider is as tall as they are,
-     and centres its text in that height. */
-  html.mc-first-run #app-loader .first-run-tip {
-    grid-area: tip;
+  /* The secondary column: beside the buttons, the divider its left border.
+     It stretches to the buttons' height so the divider is as tall as they
+     are, and its stack sits at the BOTTOM, so the About links end level
+     with "Create My First Routine": one bottom line across both columns. */
+  html.mc-first-run #app-loader .first-run-side {
+    grid-area: side;
     align-self: stretch;
     justify-self: stretch;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    width: auto;
-    margin: 0 0 0 0;
-    /* At the BOTTOM of the divider, level with "Create My First Routine":
-       centred on the buttons it read as riding high against the art. */
+    align-items: flex-start;
     justify-content: flex-end;
-    padding-bottom: 4px;
-    padding-left: 44px;
+    padding-left: 40px;
     border-left: 1px solid rgba(255, 255, 255, 0.35);
+  }
+  html.mc-first-run #app-loader .first-run-tip {
+    width: auto;
+    margin: 0;
     text-align: left;
     font-size: 15px;
+  }
+  /* 22px clear of the tip, so "Restore" does not read as the tip's action. */
+  html.mc-first-run #app-loader .first-run-restore {
+    margin-top: 22px;
+    text-align: left;
+  }
+  html.mc-first-run #app-loader .first-run-links {
+    justify-content: flex-start;
+    margin-top: 10px;
   }
   html.mc-first-run #app-loader .first-run-tip-text {
     max-width: 320px; /* the column is wider than a tip should run */
