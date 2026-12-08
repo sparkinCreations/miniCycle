@@ -382,6 +382,32 @@ function measureGlass(targets) {
 // Contrast's 2px task outline out-ranked .high-priority's coloured left edge, so
 // a flagged task looked like every other one (measured `2px solid #333`). Flags
 // the first rendered task for the measurement and restores it.
+// The close (x) on the newest toast, composited the way the screen does it:
+// the glyph (its colour's alpha times every ancestor's opacity) over the
+// button's own fill over the toast's fill. Toast fills are solid.
+function measureToastClose() {
+    const parse = (str) => {
+        const m = String(str).match(/rgba?\(([^)]+)\)/);
+        if (!m) return null;
+        const [r, g, b, a = 1] = m[1].split(',').map(Number);
+        return { r, g, b, a: isNaN(a) ? 1 : a };
+    };
+    const over = (fg, bg) => ({ r: fg.r * fg.a + bg.r * (1 - fg.a), g: fg.g * fg.a + bg.g * (1 - fg.a), b: fg.b * fg.a + bg.b * (1 - fg.a), a: 1 });
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+    const ratio = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+    const toast = document.querySelector('#notification-container .notification:last-child');
+    const btn = toast && toast.querySelector(':scope > .close-btn, :scope > .notification-close, .close-btn, .notification-close');
+    if (!btn) return null;
+    const toastBg = parse(getComputedStyle(toast).backgroundColor);
+    if (!toastBg || toastBg.a < 1) return { ratio: 0, detail: `toast fill is not solid (${getComputedStyle(toast).backgroundColor})` };
+    const btnBg = over(parse(getComputedStyle(btn).backgroundColor) || { r: 0, g: 0, b: 0, a: 0 }, toastBg);
+    const glyph = parse(getComputedStyle(btn).color);
+    let opacity = 1;
+    for (let n = btn; n && n.nodeType === 1; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity);
+    glyph.a *= opacity;
+    return { ratio: ratio(over(glyph, btnBg), btnBg), detail: `${getComputedStyle(btn).color} at ${opacity.toFixed(2)} on ${getComputedStyle(toast).backgroundColor}` };
+}
+
 function measurePriorityEdge() {
     const row = document.querySelector('#taskList .task');
     if (!row) return null;
@@ -690,6 +716,47 @@ async function run() {
             }
         }
         await page.emulateMedia({ contrast: null });
+
+        // Toast close (x) pass: on every toast type, from both builders, in
+        // every mode, resting AND hovered, the x clears 4.5:1 on its own toast.
+        // Until Dec 2026 it was forced white and faded to 70%: 1.73:1 on the
+        // amber warning, 3.15-3.55:1 on success, error, info and the dark grey.
+        // Presets do not repaint toasts, so the four mode states cover them.
+        await page.setViewportSize({ width: 1280, height: 900 });
+        const toastUrl = await page.evaluate(() => performance.getEntriesByType('resource').map(e => e.name).find(n => /\/utils\/notifications\.js/.test(n)));
+        if (!toastUrl) serious.push('toast close: notifications.js was not found among the loaded modules');
+        const TOAST_TYPES = ['default', 'success', 'error', 'info', 'warning', 'recurring'];
+        for (const theme of toastUrl ? THEMES.filter(t => t.preset === 'default' && !t.custom) : []) {
+            await applyThemeState(page, theme);
+            for (const builder of ['show', 'showWithTip', 'recurring task']) {
+                for (const type of builder === 'recurring task' ? ['recurring'] : TOAST_TYPES) {
+                    const label = `${theme.name} / toast close / ${builder} ${type}`;
+                    await page.evaluate(async ({ url, builder, type }) => {
+                        document.querySelectorAll('#notification-container .notification').forEach(n => n.remove());
+                        const m = await import(url);
+                        const n = new m.MiniCycleNotifications();
+                        const text = 'Toast message for the close-button contrast check';
+                        if (builder === 'show') n.show(text, type, 0);
+                        else if (builder === 'showWithTip') n.showWithTip(`<p>${text}</p>`, type, 0, null, {});
+                        else n.showWithTip(n.createRecurringNotificationWithTip('t1', 'daily', 'Repeats daily', 'Water the plants'), 'recurring', 0, 'recurring-cycle-explanation', { trusted: true });
+                    }, { url: toastUrl, builder, type });
+                    await page.waitForTimeout(450);
+                    for (const state of ['resting', 'hovered']) {
+                        if (state === 'hovered') {
+                            await page.hover('#notification-container .notification:last-child :is(.close-btn, .notification-close)', { timeout: 3000 }).catch(() => {});
+                            await page.waitForTimeout(300);
+                        }
+                        const m = await page.evaluate(measureToastClose);
+                        if (!m) { console.log(`   ${colors.red}❌ ${label} has no close button${colors.reset}`); serious.push(`${label}: no close button`); break; }
+                        const line = `x ${state}: ${m.ratio.toFixed(2)}:1 (min 4.5:1; ${m.detail})`;
+                        if (m.ratio >= 4.5) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
+                        else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
+                    }
+                    await page.mouse.move(1, 1);
+                }
+            }
+            await page.evaluate(() => document.querySelectorAll('#notification-container .notification').forEach(n => n.remove()));
+        }
     } catch (e) {
         console.error(`${colors.red}❌ contrast run errored: ${e.message}${colors.reset}`);
         serious.push(`harness error: ${e.message}`);

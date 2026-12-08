@@ -43,6 +43,8 @@
   --color-notify-success: #1e8449;    /* 4.72:1 */
   --color-notify-info:    #2471a3;    /* 5.30:1 */
   --color-notify-warning: #f39c12;    /* black text: 9.58:1 */
+  --color-notify-recurring: #117a8b;  /* 5.02:1 — the recurring toast's teal;
+                                         it was --color-info #17a2b8, 3.04:1 */
 
   /* Theme-overridable aliases. Consumers use these, NOT --theme-info /
      --theme-success: those stay bright because they're also used as borders,
@@ -51,6 +53,7 @@
   --theme-notify-error:   var(--color-notify-error);
   --theme-notify-success: var(--color-notify-success);
   --theme-notify-info:    var(--color-notify-info);
+  --theme-notify-recurring: var(--color-notify-recurring);
 
   /* App-specific action colors */
   --color-complete-btn: #08c352;
