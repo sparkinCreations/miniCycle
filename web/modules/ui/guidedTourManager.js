@@ -93,6 +93,8 @@ export class GuidedTourManager {
         this._overlayElement = null;
         this._spotlightElement = null;
         this._tooltipElement = null;
+        /** Zero-size fixed marker at (0, 0): where fixed positioning starts (see _positionCurrentStep). */
+        this._originProbe = null;
         this._previousFocus = null;
         this._windowResizeHandler = null;
         this._documentKeydownHandler = null;
@@ -898,6 +900,18 @@ export class GuidedTourManager {
             container.appendChild(this._overlayElement);
         }
 
+        if (!this._originProbe) {
+            // Inline styles, not guided-tour.css: the reading must not depend
+            // on a stylesheet having loaded.
+            this._originProbe = document.createElement('div');
+            this._originProbe.setAttribute('aria-hidden', 'true');
+            Object.assign(this._originProbe.style, {
+                position: 'fixed', left: '0', top: '0', width: '0', height: '0',
+                visibility: 'hidden', pointerEvents: 'none'
+            });
+            container.appendChild(this._originProbe);
+        }
+
         if (!this._spotlightElement) {
             this._spotlightElement = document.createElement('div');
             this._spotlightElement.className = 'tour-spotlight';
@@ -1004,8 +1018,21 @@ export class GuidedTourManager {
         const spotlightWidth = Math.max(0, spotlightRight - spotlightLeft);
         const spotlightHeight = Math.max(0, spotlightBottom - spotlightTop);
 
-        this._spotlightElement.style.top = `${spotlightTop}px`;
-        this._spotlightElement.style.left = `${spotlightLeft}px`;
+        // Everything above is in client coordinates (getBoundingClientRect);
+        // the spotlight and tooltip are position: fixed. Desktop browsers put
+        // fixed (0, 0) at client (0, 0), but the iOS app did not: in the Dec
+        // 2026 report's screenshots the ring and the tooltip drew ~12px left
+        // of where they were placed, the ring half off the screen at the left
+        // edge and the tooltip flush with it (it is kept 12px clear). So ask
+        // where fixed (0, 0) really lands — a zero-size fixed marker there
+        // reports it in client coordinates — and place the ring and tooltip
+        // relative to that. 0 wherever the two agree.
+        const origin = this._originProbe?.getBoundingClientRect();
+        const originX = origin ? origin.left : 0;
+        const originY = origin ? origin.top : 0;
+
+        this._spotlightElement.style.top = `${spotlightTop - originY}px`;
+        this._spotlightElement.style.left = `${spotlightLeft - originX}px`;
         this._spotlightElement.style.width = `${spotlightWidth}px`;
         this._spotlightElement.style.height = `${spotlightHeight}px`;
 
@@ -1014,8 +1041,8 @@ export class GuidedTourManager {
         const { top, left } = this._computeTooltipCoordinates(rect, tooltipRect.width, tooltipRect.height, position);
 
         this._tooltipElement.dataset.position = position;
-        this._tooltipElement.style.top = `${top}px`;
-        this._tooltipElement.style.left = `${left}px`;
+        this._tooltipElement.style.top = `${top - originY}px`;
+        this._tooltipElement.style.left = `${left - originX}px`;
 
         // Point the arrow at the target's centre. It sat at a fixed offset from
         // the tooltip's corner, so when the tooltip was pushed sideways to stay
@@ -1111,6 +1138,14 @@ export class GuidedTourManager {
 
         document.addEventListener('keydown', this._documentKeydownHandler);
         window.addEventListener('resize', this._windowResizeHandler);
+        // The same re-measure on any scroll (capture: scroll does not bubble,
+        // so this is how an inner scroller's reaches the document) and on the
+        // visual viewport's. The ring was measured once, two frames after a
+        // SMOOTH scrollIntoView, and never again: a target still moving then,
+        // or a page that panned afterwards, left the ring where it had been.
+        document.addEventListener('scroll', this._windowResizeHandler, { capture: true, passive: true });
+        window.visualViewport?.addEventListener('resize', this._windowResizeHandler);
+        window.visualViewport?.addEventListener('scroll', this._windowResizeHandler);
     }
 
     _removeRuntimeListeners() {
@@ -1121,6 +1156,9 @@ export class GuidedTourManager {
 
         if (this._windowResizeHandler) {
             window.removeEventListener('resize', this._windowResizeHandler);
+            document.removeEventListener('scroll', this._windowResizeHandler, { capture: true });
+            window.visualViewport?.removeEventListener('resize', this._windowResizeHandler);
+            window.visualViewport?.removeEventListener('scroll', this._windowResizeHandler);
             this._windowResizeHandler = null;
         }
     }
@@ -1175,10 +1213,12 @@ export class GuidedTourManager {
         this._overlayElement?.remove();
         this._spotlightElement?.remove();
         this._tooltipElement?.remove();
+        this._originProbe?.remove();
 
         this._overlayElement = null;
         this._spotlightElement = null;
         this._tooltipElement = null;
+        this._originProbe = null;
         this._currentTarget = null;
         this._active = false;
         this._currentStepIndex = 0;

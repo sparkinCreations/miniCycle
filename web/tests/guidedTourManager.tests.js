@@ -351,6 +351,38 @@ export async function runGuidedTourManagerTests(resultsDiv) {
         manager.endTour?.();
     });
 
+    await test('ring and tooltip land on the target when fixed (0, 0) is not client (0, 0)', async () => {
+        // The iOS app drew the ring and tooltip ~12px left of their target
+        // (Dec 2026 report): fixed positioning there did not start at client
+        // (0, 0). A transform on body recreates that here — it makes body the
+        // containing block for the tour's fixed elements, 12px to the left.
+        setupTargets();
+        const manager = await createManager({ appReady: false, settings: { onboardingCompleted: true, guidedTourStep: null } });
+        const previousTransform = document.body.style.transform;
+        document.body.style.transform = 'translateX(-12px)';
+        try {
+            manager.startTour();
+            // This page does not load guided-tour.css, which is what makes the
+            // ring and tooltip position: fixed in the app.
+            document.querySelector('.tour-spotlight').style.position = 'fixed';
+            document.querySelector('.tour-tooltip').style.position = 'fixed';
+            const target = document.getElementById('mode-picker-btn') || document.querySelector('[id]');
+            assignRect(target, { left: 100, top: 200, width: 40, height: 40 });
+            manager._positionCurrentStep();
+            const spot = document.querySelector('.tour-spotlight').getBoundingClientRect();
+            const centreX = (spot.left + spot.right) / 2;
+            const centreY = (spot.top + spot.bottom) / 2;
+            if (Math.abs(centreX - 120) > 0.5 || Math.abs(centreY - 220) > 0.5) {
+                throw new Error(`ring centred at (${centreX}, ${centreY}), target at (120, 220)`);
+            }
+            const tip = document.querySelector('.tour-tooltip').getBoundingClientRect();
+            if (tip.left < 11.5) throw new Error(`tooltip ${tip.left}px from the left edge (kept 12px clear)`);
+        } finally {
+            manager.endTour?.();
+            document.body.style.transform = previousTransform;
+        }
+    });
+
     await test('startTour resumes from the persisted step', async () => {
         setupTargets();
         const manager = await createManager({
