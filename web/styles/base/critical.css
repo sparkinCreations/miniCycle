@@ -79,6 +79,11 @@ html, body {
   width: 120px;
   height: 96px;
   object-fit: contain;
+  /* Rounded like an app icon (Dec 2026). The image is a solid blue 5:4
+     rectangle edge to edge, so this rounds the logo itself. 15% of the width
+     over 18.75% of the height is the same length on both axes (18px at
+     120x96), so the corners stay circular at every size the logo is drawn. */
+  border-radius: 15% / 18.75%;
   filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.2));
 }
 .loader-text {

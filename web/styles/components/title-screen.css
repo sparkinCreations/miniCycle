@@ -97,6 +97,8 @@
 .title-screen-logo {
     display: block;
     margin: 0 auto var(--space-3);
+    /* Rounded like the startup screen's logo (.loader-logo, critical.css). */
+    border-radius: 15% / 18.75%;
     filter: drop-shadow(0 4px 10px var(--overlay-backdrop));
 }
 
