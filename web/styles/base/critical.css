@@ -652,8 +652,17 @@ html[data-app-loaded="true"] .first-run-lite {
      example reads as its own line, not the tagline's last;
    - shorter buttons, same width. 11px/13px padding keeps them at or over
      the 44px touch minimum (measured 50px and 51px);
-   - the name a clear step above the headline: both were 21px. */
+   - the name a clear step above the headline: both were 21px;
+   - the tip a step quieter (Dec 2026): 13px text, from 15px, and a 15px
+     bulb, from 18px. It is a footnote here, not a third block of copy. */
 @media (max-width: 959px), (max-height: 639px) {
+  html.mc-first-run #app-loader .first-run-tip {
+    font-size: 13px;
+  }
+  html.mc-first-run #app-loader .first-run-tip-icon {
+    width: 15px;
+    height: 15px;
+  }
   html.mc-first-run #app-loader .first-run-wordmark {
     font-size: 28px;
   }
