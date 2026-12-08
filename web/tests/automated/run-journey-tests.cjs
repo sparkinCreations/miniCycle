@@ -1582,7 +1582,9 @@ async function journeyFactoryResetRepeat(browser, baseURL) {
         // in-place path.
         const rotationSnapshot = () => page.evaluate(() => ({
             useCase: document.querySelector('.first-run-usecase-text.is-active')?.textContent || '',
-            tip: document.querySelector('.loader-tip-text')?.textContent || ''
+            // The choice screen's tip is in its column since Dec 2026; the
+            // loader's #loader-tip strip is for returning-user boots.
+            tip: document.querySelector('#first-run-tip .first-run-tip-text')?.textContent || ''
         }));
         for (const pass of [1, 2]) {
             // A token on the OLD window: appLoaded alone is true on a fresh
@@ -1613,7 +1615,7 @@ async function journeyFactoryResetRepeat(browser, baseURL) {
                 }
                 record('pass 1: the use-case line rotates after the in-place re-arm', seen.useCase.size > 1,
                     `stuck on "${[...seen.useCase][0]}" — the inline timer was not restarted`);
-                record('pass 1: the bottom tip rotates after the in-place re-arm', seen.tip.size > 1,
+                record('pass 1: the tip rotates after the in-place re-arm', seen.tip.size > 1,
                     `stuck on "${[...seen.tip][0]}" — the inline timer was not restarted`);
             }
 

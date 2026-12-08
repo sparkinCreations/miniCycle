@@ -2757,7 +2757,9 @@ export const DEFAULT_LABELS = deepFreeze({
     firstRun: {
         wordmark:    'miniCycle',
         descriptor:  'Routine Checklist Manager',
+        headline:    'Complete. Cycle. Repeat.',
         tagline:     'Reusable checklists that reset on completion.',
+        tipHeader:   'Tip',
         createBtn:   'Create My First Routine',
         sampleBtn:   'Load a Sample',
         learnBtn:    'Show How Cycles Work',

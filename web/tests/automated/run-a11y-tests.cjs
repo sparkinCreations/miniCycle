@@ -267,11 +267,28 @@ async function run() {
         {
             const fail = (msg) => { console.log(`   ${colors.red}❌ keyboard priority picker: ${msg}${colors.reset}`); failures.push(`keyboard priority picker: ${msg}`); };
             await page.waitForTimeout(2500);   // boot-time focus restoration settles
-            const ready = await page.evaluate(() => {
+            // Pointer off the list first. This check used to pass only because
+            // the click on "Show How Cycles Work" left the mouse over a task row,
+            // whose :hover had already shown its buttons; when the startup screen
+            // was redesigned (Dec 2026) that button moved, and so did the mouse.
+            await page.mouse.move(1, 1);
+            const shown = await page.evaluate(() => {
                 document.querySelectorAll('#notification-container .notification').forEach(n => n.remove());
                 const btn = document.querySelector('#taskList li .priority-btn');
                 if (!btn) return 'no priority button in the routine';
                 btn.closest('li').querySelector('.task-options')?.classList.add('task-options-visible');
+                return 'ok';
+            });
+            // .task-options transitions `visibility`, so for the first frame after
+            // the class lands the button is still hidden and focus() is refused.
+            if (shown === 'ok') {
+                await page.waitForFunction(() => {
+                    const btn = document.querySelector('#taskList li .priority-btn');
+                    return !!btn && getComputedStyle(btn).visibility === 'visible';
+                }, null, { timeout: 3000 }).catch(() => {});
+            }
+            const ready = shown !== 'ok' ? shown : await page.evaluate(() => {
+                const btn = document.querySelector('#taskList li .priority-btn');
                 btn.tabIndex = 0;
                 btn.focus();
                 return document.activeElement === btn ? 'ok' : 'could not focus the priority button';
