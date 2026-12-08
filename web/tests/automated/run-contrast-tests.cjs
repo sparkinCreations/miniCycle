@@ -97,6 +97,46 @@ async function applyThemeState(page, theme) {
     await page.evaluate((classes) => document.body.classList.add(...classes), theme.classes);
     await page.waitForTimeout(350);
 }
+// The four vocab themes (Dec 2026, empty-state pass). They paint their own
+// gradient, list frost, dialogs and menu, and unlock with milestones, so no
+// pass had ever seen one. Unlocked in the saved settings once (unlockVocabThemes,
+// then a reload), and picked through the real Themes panel.
+const VOCAB_THEMES = ['habit-tracker', 'fitness', 'scholar', 'cleaning']
+    .flatMap(id => [{ name: `${id} theme`, vocab: id, dark: false }, { name: `${id} theme + dark`, vocab: id, dark: true }]);
+
+async function unlockVocabThemes(page) {
+    await page.evaluate((ids) => {
+        const d = JSON.parse(localStorage.getItem('miniCycleData'));
+        d.settings = d.settings || {};
+        d.settings.unlockedThemes = ['classic', ...ids];
+        localStorage.setItem('miniCycleData', JSON.stringify(d));
+    }, [...new Set(VOCAB_THEMES.map(t => t.vocab))]);
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
+    await page.waitForFunction(() => document.documentElement.dataset.appLoaded === 'true', null, { timeout: 25000 });
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => document.body.classList.remove('first-run-welcome-active', 'onboarding-active'));
+}
+
+async function applyVocabTheme(page, theme) {
+    await page.evaluate((modes) => document.body.classList.remove(...modes), MODE_CLASSES);
+    await page.evaluate(() => document.querySelector('.menu-button')?.click());
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+        document.querySelectorAll('.menu-section.collapsed').forEach(s => s.classList.remove('collapsed'));
+        document.getElementById('open-themes-panel')?.click();
+    });
+    await page.waitForSelector(`input[name="vocab-theme-selection"][value="${theme.vocab}"]`, { state: 'attached', timeout: 10000 });
+    await page.evaluate((id) => document.querySelector(`input[name="vocab-theme-selection"][value="${id}"]`).click(), theme.vocab);
+    await page.waitForTimeout(500);
+    await closeAllDialogs(page);
+    await page.evaluate(() => document.getElementById('close-main-menu')?.click());
+    await page.waitForTimeout(300);
+    const applied = await page.evaluate(() => document.documentElement.dataset.vocabTheme || 'classic');
+    if (applied !== theme.vocab) throw new Error(`vocab theme ${theme.vocab} did not apply (${applied})`);
+    if (theme.dark) await page.evaluate(() => document.body.classList.add('dark-mode'));
+    await page.waitForTimeout(350);
+}
+
 // `activate` runs in the page after the classes are applied, for views that
 // need a click to come on screen (axe skips what is not rendered on screen —
 // the Focus View Task panel lives on the carousel's first tab and its
@@ -538,7 +578,17 @@ const EMPTY_STATES = [
           await leaveFocus(p);
       } },
     { name: 'History, no history yet', sel: '.history-empty-state :is(.history-empty-text, .history-empty-hint)',
-      on: async (p) => { await p.evaluate(() => document.getElementById('history-btn')?.click()); await p.waitForTimeout(900); },
+      // A theme switch is logged, so under a vocab theme the history is not
+      // empty: the panel's own empty markup goes in its real content instead.
+      on: async (p) => {
+          await p.evaluate(() => document.getElementById('history-btn')?.click());
+          await p.waitForTimeout(900);
+          await p.evaluate(() => {
+              if (document.querySelector('.history-empty-state')) return;
+              const c = document.querySelector('.history-modal-content');
+              if (c) c.innerHTML = '<div class="history-empty-state"><div class="history-empty-emoji">📜</div><p class="history-empty-text">No history yet</p><p class="history-empty-hint">Complete cycles or clear tasks to see history here</p></div>';
+          });
+      },
       off: closeAllDialogs },
     { name: 'Achievements, none yet', sel: '.achievements-empty-state .achievements-empty-text',
       on: async (p) => {
@@ -940,11 +990,13 @@ async function run() {
         // changes there (the routine card, the menu's Quick Actions row). An
         // empty state that does not come on screen fails: a pass that quietly
         // measures nothing is how these went unseen.
+        await unlockVocabThemes(page);
         for (const size of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
             await page.setViewportSize(size);
             await page.waitForTimeout(400);
-            for (const theme of THEMES) {
-                await applyThemeState(page, theme);
+            for (const theme of [...THEMES, ...VOCAB_THEMES]) {
+                if (theme.vocab) await applyVocabTheme(page, theme);
+                else await applyThemeState(page, theme);
                 for (const state of EMPTY_STATES.filter(e => size.name === 'desktop' || e.phone)) {
                     const label = `${theme.name} / ${size.name} / ${state.name}`;
                     let lines = [];
@@ -962,6 +1014,8 @@ async function run() {
                     }
                 }
             }
+            // Back to Classic, so the next size's presets are not painted under a vocab theme.
+            await applyVocabTheme(page, { vocab: 'classic', dark: false });
         }
         await page.setViewportSize({ width: 1280, height: 900 });
     } catch (e) {
