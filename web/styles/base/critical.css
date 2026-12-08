@@ -784,7 +784,9 @@ html[data-app-loaded="true"] .first-run-lite {
        alpha: clear in the top-right, the same picture at 12% under the text
        and the tip, nothing at its left edge and bottom (long smootherstep
        ramps), and the desk in the top-right washed toward the background
-       blue. The box matches
+       blue. The whole picture also carries a light blue filter (a multiply
+       by rgb(214, 228, 255), Dec 2026), so even the clear spotlight reads
+       as blue paper, not white. The box matches
        its aspect ratio, so none of that is cropped off. */
     -webkit-mask-image: none;
     mask-image: none;
