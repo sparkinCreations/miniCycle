@@ -1468,7 +1468,6 @@ export const DEFAULT_LABELS = deepFreeze({
         close:           'Close',
         closeAria:       'Close the Welcome Screen',
         openAria:        'Open the Welcome Screen',
-        headline:        'Complete. Cycle. Repeat.',
         tagline:         'Reusable checklists that reset on completion.',
         tipAria:         'Open all tips',
         actionFailed:    'That option is unavailable right now.',
@@ -2758,7 +2757,6 @@ export const DEFAULT_LABELS = deepFreeze({
     firstRun: {
         wordmark:    'miniCycle',
         descriptor:  'Routine Checklist Manager',
-        headline:    'Complete. Cycle. Repeat.',
         tagline:     'Reusable checklists that reset on completion.',
         createBtn:   'Create My First Routine',
         sampleBtn:   'Load a Sample',
