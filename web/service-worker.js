@@ -76,6 +76,8 @@ var MAX_CACHE_AGE_MS = 7 * 24 * 60 * 60 * 1000; // dynamic entries expire after 
 //   bypass   non-GET · non-http(s) · /tests/ · version.js?_cb= (heal probes)
 //   §7-games /games/… → NETWORK-FIRST, offline from GAMES_CACHE — which only
 //            exists once a game is unlocked (CACHE_UNLOCKED_GAMES, §8)
+//   §7-examples /examples/… (sample routines + their manifest) → NETWORK-FIRST,
+//            cache fallback offline
 //   §7-nav   navigations → CACHE-FIRST + background revalidation
 //            (instant open; staleness is healed page-side by verifyVersionFresh)
 //   §7a      /build/… (dist only) → CACHE-FIRST, immutable, no revalidation
@@ -913,6 +915,33 @@ self.addEventListener('fetch', function (event) {
             });
           }
           return new Response('', { status: 503, statusText: 'Offline' });
+        });
+      })
+    );
+    return;
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // §7-examples SAMPLE ROUTINES: network-first, cache only as offline fallback
+  // ═══════════════════════════════════════════════════════════════════════
+  // These are DATA the app copies into a new routine, under fixed names, so a
+  // cached copy is a wrong routine, not just an old page. Through §7d they were
+  // cache-first with no revalidation, and caches.match() also searches the
+  // previous release's kept cache, so a sample edit took up to two releases to
+  // arrive (Dec 2026: a reset phone still loaded the pre-Sep Getting Started).
+  if (url.pathname.indexOf(new URL(fromScope('examples/')).pathname) === 0) {
+    event.respondWith(
+      fetchWithTimeout(request, FETCH_TIMEOUT_MS).then(function (fresh) {
+        if (fresh && fresh.status === 200) {
+          var toCache = fresh.clone();
+          event.waitUntil(caches.open(DYNAMIC_CACHE).then(function (cache) {
+            return safeCachePut(cache, request, toCache);
+          }));
+        }
+        return fresh;
+      }).catch(function () {
+        return caches.match(request).then(function (cached) {
+          return cached || new Response('', { status: 503, statusText: 'Offline' });
         });
       })
     );

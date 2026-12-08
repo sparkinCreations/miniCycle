@@ -48,6 +48,11 @@ const ESTIMATED_NEW_CYCLE_SIZE = 800; // ~400 chars * 2 bytes
 // Cached sample manifest (fetched once per session from manifest.json)
 let _sampleManifestCache = null;
 
+/** Test hook: forget the cached manifest so the next call fetches it again. */
+export function _resetForTesting() {
+    _sampleManifestCache = null;
+}
+
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
 // ============================================================================
@@ -613,7 +618,11 @@ export class RoutineManager {
         } = options;
 
         try {
-            const response = await fetch(`examples/${folder}/${filename}`);
+            // cache: 'no-cache' asks the server every time. Until Aug 2026 these files
+            // were served with a one-year cache (the `/*` catch-all), so a device that
+            // fetched one then still holds it in its HTTP cache, which no factory reset
+            // reaches: it kept loading the pre-Sep-2026 Getting Started (Dec 2026).
+            const response = await fetch(`examples/${folder}/${filename}`, { cache: 'no-cache' });
 
             if (!response.ok) {
                 throw new Error(`HTTP error! status: ${response.status}`);
@@ -744,7 +753,8 @@ export class RoutineManager {
         }
 
         try {
-            const response = await fetch('/examples/sample-routines/manifest.json');
+            // Revalidate for the same reason as loadSampleRoutine's fetch.
+            const response = await fetch('/examples/sample-routines/manifest.json', { cache: 'no-cache' });
             if (!response.ok) {
                 console.warn('⚠️ Failed to load sample manifest:', response.status);
                 return [];

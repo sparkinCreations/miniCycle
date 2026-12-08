@@ -112,7 +112,9 @@ class TipArchive {
     async _loadTips() {
         if (this._tips) return this._tips;
 
-        const response = await fetch(TIPS_URL);
+        // Revalidate: this file was served with a one-year cache until Dec 2026, so
+        // without it a device can keep last year's tips in its HTTP cache.
+        const response = await fetch(TIPS_URL, { cache: 'no-cache' });
         const data = await response.json();
 
         const firstRun = Array.isArray(data?.firstRun) ? data.firstRun : [];

@@ -316,6 +316,15 @@
   [headers.values]
     Cache-Control = "public, max-age=86400"
 
+# Runtime data the app fetch()es by a fixed, un-hashed name (the loading tips).
+# Without a rule it inherits the `/*` catch-all's one-year cache, so an edit
+# never reached a device that had fetched it (measured live Dec 2026). no-cache,
+# not no-store: the browser may keep it, but asks the server before using it.
+[[headers]]
+  for = "/modules/labels/*.json"
+  [headers.values]
+    Cache-Control = "no-cache"
+
 # Hashed build output (entries + chunks + CSS bundle, entry-hashing phase) —
 # content-addressed filenames, safe to cache forever.
 #

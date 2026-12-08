@@ -29,7 +29,8 @@ import {
     RoutineManager,
     setRoutineManagerDependencies,
     initRoutineManager,
-    getRoutineManager
+    getRoutineManager,
+    _resetForTesting
 } from '../modules/routine/routineManager.js';
 import { LIMITS } from '../modules/core/constants.js';
 
@@ -1378,6 +1379,42 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
             if (toastShown) throw new Error('silent option should suppress success toast');
         } finally {
             window.fetch = originalFetch;
+        }
+    });
+
+    await test('sample routines and their manifest are fetched past the HTTP cache', async () => {
+        // Until Aug 2026 /examples/ was served with a one-year cache, so a device that
+        // fetched a sample then kept it through factory resets (Dec 2026: the old
+        // Getting Started). A default-mode fetch would be served that copy unasked.
+        const originalFetch = window.fetch;
+        const calls = [];
+        window.fetch = async (url, init) => {
+            calls.push({ url: String(url), cache: init && init.cache });
+            if (String(url).includes('manifest.json')) {
+                return new Response('[]', { status: 200 });
+            }
+            return new Response(JSON.stringify({
+                title: 'Sample', tasks: [{ id: 't1', text: 'x', completed: false, schemaVersion: 2 }], cycleCount: 0
+            }), { status: 200 });
+        };
+        try {
+            const instance = new RoutineManager(createValidDeps({
+                showNotification: () => {}, loadMiniCycle: () => {}, hideMainMenu: () => {},
+                updateMainMenuHeader: () => {}, updateProgressBar: () => {},
+                checkCompleteAllButton: () => {}, refreshThemeLabels: () => {}
+            }));
+            await instance.preloadInitialRunCycle();
+            _resetForTesting();
+            await instance._fetchSampleManifest();
+            const sampleCall = calls.find(c => c.url.includes('initial-run/'));
+            const manifestCall = calls.find(c => c.url.includes('manifest.json'));
+            if (!sampleCall) throw new Error(`no sample fetch: ${JSON.stringify(calls)}`);
+            if (!manifestCall) throw new Error(`no manifest fetch: ${JSON.stringify(calls)}`);
+            if (sampleCall.cache !== 'no-cache') throw new Error(`sample fetch cache mode is ${sampleCall.cache}`);
+            if (manifestCall.cache !== 'no-cache') throw new Error(`manifest fetch cache mode is ${manifestCall.cache}`);
+        } finally {
+            window.fetch = originalFetch;
+            _resetForTesting(); // don't leave the stub's empty manifest cached for later tests
         }
     });
 
