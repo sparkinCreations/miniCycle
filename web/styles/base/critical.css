@@ -337,7 +337,10 @@ html.mc-first-run #app-loader .first-run-usecase {
    the extra height, so it takes no room in the column; z-index -1 inside
    the column's stacking context keeps it under the text.
    The fades are a mask on the box, not baked into the image: cover crops
-   the picture differently on every screen. 10% is the strongest the text
+   the picture differently on every screen. From just above the use case
+   down, the mask is one eased swell, its stops placed as FRACTIONS of
+   what is left of the box: fixed-px ramps collided on a phone where the
+   band is short and drew a hard line (Dec 2026). 10% is the strongest the text
    allows at AA on real pixels.
    The height is a flex BASIS with a minimum of the reach, so on a short
    screen the CLEAR part is what gives up room: the text and buttons keep
@@ -362,8 +365,8 @@ html.mc-first-run #app-loader .first-run-art {
   /* 24px below bottom-aligned, and the clear part of the mask starts 24px
      later: the papers sit a little lower, clear of the use case line. */
   background: url('../../assets/images/first-run/first-run-art-phone.webp') center calc(100% + 24px) / cover no-repeat;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) + 14px), #000 calc(var(--first-run-art-reach) + 74px), #000 calc(100% - 70px), transparent calc(100% - 6px));
-  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) + 14px), #000 calc(var(--first-run-art-reach) + 74px), #000 calc(100% - 70px), transparent calc(100% - 6px));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0), rgba(0, 0, 0, 0.3) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.12), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.24), rgba(0, 0, 0, 0.88) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.36), #000 calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.46), #000 calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.56), rgba(0, 0, 0, 0.85) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.66), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.76), rgba(0, 0, 0, 0.32) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.86), rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.94), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0), rgba(0, 0, 0, 0.3) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.12), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.24), rgba(0, 0, 0, 0.88) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.36), #000 calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.46), #000 calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.56), rgba(0, 0, 0, 0.85) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.66), rgba(0, 0, 0, 0.6) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.76), rgba(0, 0, 0, 0.32) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.86), rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 30px + (100% - var(--first-run-art-reach) + 30px) * 0.94), transparent 100%);
   pointer-events: none;
 }
 /* The rotating tip, in the column under the buttons. In flow, so it cannot
