@@ -670,8 +670,8 @@ html[data-app-loaded="true"] .first-run-lite {
    set to display:contents so their children place straight into it — the
    logo is a sibling of the choice wrapper in the markup, and the footer
    belongs to the actions wrapper, yet each needs its own place here.
-   The left column is 440px and the tip column 320px, so the pair centres on
-   the screen with the text column left of centre. The art reaches in under
+   The divider between the buttons and the tip sits on the page's centre
+   line, so the text column above the buttons is left of centre. The art reaches in under
    the text at 12%, clear only in the top-right. */
 @media (min-width: 960px) and (min-height: 640px) {
   html.mc-first-run #app-loader {
@@ -679,7 +679,10 @@ html[data-app-loaded="true"] .first-run-lite {
     /* minmax(0, 1fr), not 1fr: the footer rows span every column, and a
        plain 1fr track takes its share of their width as a MINIMUM, which
        squeezed the text column to 326px at 960 wide. */
-    grid-template-columns: minmax(0, 1fr) minmax(0, 440px) 64px minmax(0, 320px) minmax(0, 1fr);
+    /* Symmetric about the divider, so it sits on the page's centre line
+       like the footer links: buttons (440) + gap (44) on the left of it,
+       the tip column (484, its 44px padding included) on the right. */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 440px) 44px minmax(0, 484px) minmax(0, 1fr);
     grid-template-areas:
       ". logo     .   .   ."
       ". brand    .   .   ."
@@ -760,6 +763,9 @@ html[data-app-loaded="true"] .first-run-lite {
     border-left: 1px solid rgba(255, 255, 255, 0.35);
     text-align: left;
     font-size: 15px;
+  }
+  html.mc-first-run #app-loader .first-run-tip-text {
+    max-width: 320px; /* the column is wider than a tip should run */
   }
   html.mc-first-run #app-loader .first-run-tip-header {
     justify-content: flex-start;
