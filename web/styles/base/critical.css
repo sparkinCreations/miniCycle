@@ -355,6 +355,27 @@ html.mc-first-run #app-loader .first-run-art {
   mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 64%, transparent 100%);
   pointer-events: none;
 }
+/* A faint checklist BEHIND the text, on every layout: the words sit on
+   the checklist, barely there, and the clear art (the band on a phone, the
+   corner on a wide screen) is where it is seen properly. The wide layout's
+   corner image, because its left edge and bottom fade out in the file:
+   anchored to a corner, its other two edges are the screen's, so there is
+   no hard edge anywhere (the band, stretched to fill a phone, showed its
+   top and bottom as lines across the text).
+   As strong as AA allows, measured on real pixels: 10% on a phone (at 12%
+   "Routine Checklist Manager" measured 4.42:1 on a 430x932 screen), 12% on
+   a wide screen, where the text is larger and the papers sit further off.
+   z-index -1 in the loader's stacking context: under the text, over the
+   blue, and under the clear art (which comes later in the DOM). */
+html.mc-first-run #app-loader::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.1;
+  background: url('../../assets/images/first-run/first-run-art-wide.webp') right top / min(150vw, 620px) auto no-repeat;
+  pointer-events: none;
+}
 /* The rotating tip, in the column under the buttons. In flow, so it cannot
    collide with anything; it RESERVES two lines of text whether or not a tip is
    showing (the column is centred, so a growing tip would move every line above
@@ -623,26 +644,8 @@ html[data-app-loaded="true"] .first-run-lite {
   }
 }
 @media (max-height: 829px) and (max-width: 959px), (max-height: 639px) {
-  /* No room for the band: the checklist sits BEHIND the text instead,
-     faded until it is barely there — the wide layout's corner art, at the
-     same corner, at 12%: the most that keeps every line at AA (at 15% the
-     descriptor measured 4.31:1 on real pixels; at 12%, 4.5:1 or better). That image, not the band: its left edge and bottom
-     fade out in the file, and anchored top-right its other two edges are
-     the screen's, so there is no hard edge anywhere (the band, stretched
-     to fill a phone, showed its top and bottom as lines across the text).
-     Out of flow, so it costs no height; z-index -1 inside the column's
-     stacking context puts it under the text and over the blue. */
   html.mc-first-run #app-loader .first-run-art {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    width: auto;
-    height: auto;
-    margin: 0;
-    opacity: 0.12;
-    background: url('../../assets/images/first-run/first-run-art-wide.webp') right top / 150vw auto no-repeat;
-    -webkit-mask-image: none;
-    mask-image: none;
+    display: none;
   }
 }
 /* The tip goes next, under 720px tall (a 360x640 Android, an iPhone in
@@ -727,6 +730,14 @@ html[data-app-loaded="true"] .first-run-lite {
        matches its aspect ratio, so nothing is cropped off them. */
     -webkit-mask-image: none;
     mask-image: none;
+  }
+  /* The faint layer, mirrored into the top-LEFT corner, so it sits behind
+     the text column and fades out toward the centre, where the clear art
+     starts fading in from the right. */
+  html.mc-first-run #app-loader::before {
+    background-size: min(60vw, 95vh) auto;
+    transform: scaleX(-1);
+    opacity: 0.12;
   }
   /* Tip: beside the buttons, left-aligned, the divider its left border. It
      stretches to the buttons' height so the divider is as tall as they are,
