@@ -10,6 +10,11 @@
  *      `mc-first-run` — invisible to exactly the returning users it is for.
  *   3. The label overwriting iconInit's <span class="icon"> and eating the glyph.
  *   4. Listeners surviving close() on a detached dialog.
+ *   5. This screen and the first-run startup screen drifting apart. They share
+ *      one set of rules in critical.css through twin selectors, and this
+ *      screen's markup mirrors the startup screen's. A startup rule added
+ *      without its twin, or a startup element with no counterpart here, is how
+ *      the Welcome Screen was left on the old photo for a release (Dec 2026).
  */
 
 import { createProtectedTest } from './testHelpers.js';
@@ -184,6 +189,186 @@ export async function runTitleScreenTests(resultsDiv) {
             || dialog.classList.contains('first-run-choice');
         titleScreen.close();
         if (usesHiddenClass) throw new Error('.first-run-choice is hidden without html.mc-first-run');
+    });
+
+    // ============================================
+    // 🪞 ONE LOOK WITH THE STARTUP SCREEN
+    // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">🪞 One look with the startup screen</h4>';
+
+    await test('the markup mirrors the startup screen inside the stage', () => {
+        titleScreen.open();
+        const dialog = document.getElementById(DOM_IDS.TITLE_SCREEN);
+        try {
+            const stage = document.getElementById(DOM_IDS.TITLE_SCREEN_STAGE);
+            if (!stage || stage.parentElement !== dialog) throw new Error('the stage is not the dialog\'s child');
+            const logo = stage.querySelector('.title-screen-logo');
+            const inner = stage.querySelector('.title-screen-inner');
+            // The wide grid places the logo on its own row: it has to be the
+            // column's sibling, as .loader-logo is #first-run-choice's.
+            if (!logo || logo.parentElement !== stage) throw new Error('the logo is not a child of the stage');
+            if (!inner || inner.parentElement !== stage) throw new Error('the column is not a child of the stage');
+            const order = [...inner.children].map((el) => el.classList[0]);
+            const expected = ['first-run-brand', 'first-run-headline', 'first-run-tagline', 'first-run-usecase', 'first-run-art', 'first-run-actions'];
+            if (order.join() !== expected.join()) throw new Error(`column order is ${order.join(', ')}`);
+            if (!inner.querySelector('.first-run-headline').textContent.trim()) throw new Error('the headline is empty');
+            if (inner.querySelector('.first-run-art').getAttribute('aria-hidden') !== 'true') {
+                throw new Error('the art is decorative and must be aria-hidden');
+            }
+        } finally {
+            titleScreen.close();
+        }
+    });
+
+    await test('one solid button, two outlined, as on the startup screen', () => {
+        titleScreen.open();
+        const dialog = document.getElementById(DOM_IDS.TITLE_SCREEN);
+        try {
+            const primary = dialog.querySelectorAll('.first-run-btn.first-run-btn-primary');
+            const secondary = dialog.querySelectorAll('.first-run-btn.first-run-btn-secondary');
+            if (primary.length !== 1) throw new Error(`expected 1 solid button, got ${primary.length}`);
+            if (secondary.length !== 2) throw new Error(`expected 2 outlined buttons, got ${secondary.length}`);
+            if (primary[0].id !== DOM_IDS.TITLE_SCREEN_CREATE_ROUTINE) throw new Error(`the solid button is ${primary[0].id}`);
+        } finally {
+            titleScreen.close();
+        }
+    });
+
+    await test('Close follows the buttons, then the secondary group, in Tab order', () => {
+        // What is seen (buttons, Close, tip, links, legal, credit on a phone;
+        // Close under the buttons and the rest beside them on a wide screen)
+        // has to be the order in the markup, or Tab jumps about the screen.
+        titleScreen.open();
+        const dialog = document.getElementById(DOM_IDS.TITLE_SCREEN);
+        try {
+            const actions = dialog.querySelector('.first-run-actions');
+            const kids = [...actions.children].map((el) => el.id || el.classList[0]);
+            const expected = ['first-run-buttons', DOM_IDS.TITLE_SCREEN_CLOSE, 'first-run-side'];
+            if (kids.join() !== expected.join()) throw new Error(`actions hold ${kids.join(', ')}`);
+            const side = [...actions.querySelector('.first-run-side').children].map((el) => el.id || el.classList[0]);
+            const sideExpected = [DOM_IDS.TITLE_SCREEN_TIP_BTN, 'title-screen-links', 'title-screen-footer'];
+            if (side.join() !== sideExpected.join()) throw new Error(`the secondary group holds ${side.join(', ')}`);
+        } finally {
+            titleScreen.close();
+        }
+    });
+
+    await test('the legal row comes before the credit line, which closes the screen', () => {
+        titleScreen.open();
+        const dialog = document.getElementById(DOM_IDS.TITLE_SCREEN);
+        try {
+            const rows = [...dialog.querySelector('.title-screen-footer').children];
+            if (rows.length !== 2) throw new Error(`expected 2 rows, got ${rows.length}`);
+            if (!rows[0].classList.contains('title-screen-legal')) throw new Error('the legal row is not first');
+            if (!rows[1].classList.contains('title-screen-credit')) throw new Error('the credit line is not last');
+            // Both take the startup screen's About-row look, dots and focus ring.
+            if (!rows.every((r) => r.classList.contains('first-run-links'))) throw new Error('a row is not .first-run-links');
+            if (!rows[0].getAttribute('aria-label')) throw new Error('the legal nav has no name');
+        } finally {
+            titleScreen.close();
+        }
+    });
+
+    await test('the tip is a button with the bulb header, shown once a tip loads', async () => {
+        titleScreen.open();
+        try {
+            const tip = document.getElementById(DOM_IDS.TITLE_SCREEN_TIP_BTN);
+            if (!tip || tip.tagName !== 'BUTTON') throw new Error('the tip is not a button');
+            if (!tip.classList.contains('first-run-tip')) throw new Error('the tip lacks the shared .first-run-tip look');
+            if (!tip.getAttribute('aria-label')) throw new Error('the tip button has no name');
+            const header = tip.querySelector('.first-run-tip-header');
+            if (!header || !header.querySelector('svg.first-run-tip-icon')) throw new Error('the bulb is missing');
+            if (!header.textContent.trim()) throw new Error('the header has no label');
+            const text = tip.querySelector('.first-run-tip-text');
+            if (!text) throw new Error('the text line is missing');
+            // The pool is fetched; the tip fades in when there is one to read.
+            const deadline = Date.now() + 3000;
+            while (!text.textContent.trim() && Date.now() < deadline) {
+                await new Promise((r) => setTimeout(r, 50));
+            }
+            if (!text.textContent.trim()) throw new Error('no tip was written into the text line');
+            if (!tip.classList.contains('visible')) throw new Error('a tip is written but the button was not made visible');
+            if (!header.querySelector('svg')) throw new Error('writing the tip wiped the header');
+        } finally {
+            titleScreen.close();
+        }
+    });
+
+    /** critical.css as selector lists, comments stripped. */
+    const loadCriticalSelectorLists = async () => {
+        const css = (await (await fetch(`../styles/base/critical.css?v=${cacheBuster}`)).text())
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const lists = [];
+        const re = /([^{}]+)\{/g;
+        let m;
+        while ((m = re.exec(css)) !== null) {
+            const head = m[1].trim();
+            if (!head || head.startsWith('@') || /^(from|to|\d+%)/.test(head)) continue;
+            lists.push(head.split(',').map((sel) => sel.trim().replace(/\s+/g, ' ')).filter(Boolean));
+        }
+        return lists;
+    };
+
+    // What the startup screen has and this one does not: no twin wanted.
+    const NO_TWIN = /\.loader-text|\.loader-bar-container|\.loader-tip\b|\.first-run-status|\.first-run-lite/;
+    const twinOf = (sel) => {
+        let rest;
+        if (sel.startsWith('html.mc-first-run #app-loader')) rest = sel.slice('html.mc-first-run #app-loader'.length);
+        else if (sel.startsWith('html.mc-first-run ')) rest = sel.slice('html.mc-first-run'.length);
+        else return null;
+        if (NO_TWIN.test(rest)) return null;
+        return (`#${DOM_IDS.TITLE_SCREEN_STAGE}${rest}`)
+            .replace(/\.first-run-choice\b/g, '.title-screen-inner')
+            .replace(/\.loader-logo\b/g, '.title-screen-logo');
+    };
+
+    await test('every startup-screen rule in critical.css names the Welcome Screen too', async () => {
+        const lists = await loadCriticalSelectorLists();
+        const missing = [];
+        let checked = 0;
+        lists.forEach((list) => {
+            list.forEach((sel) => {
+                const twin = twinOf(sel);
+                if (!twin) return;
+                checked++;
+                if (!list.includes(twin)) missing.push(`${sel}  →  needs  ${twin}`);
+            });
+        });
+        // A parse that finds nothing would pass every time; the screen has ~60 rules.
+        if (checked < 40) throw new Error(`only ${checked} startup-screen selectors found: is critical.css still shaped this way?`);
+        if (missing.length) {
+            throw new Error(`${missing.length} startup-screen rule(s) without their Welcome Screen twin:\n${missing.join('\n')}`);
+        }
+    });
+
+    await test('every startup-screen element has its counterpart here', async () => {
+        // The startup screen is static markup in miniCycle.html. A class that
+        // appears there and not here is an element the shared rules style on
+        // one screen only.
+        const html = await (await fetch(`../miniCycle.html?v=${cacheBuster}`)).text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const choice = doc.getElementById('first-run-choice');
+        if (!choice) throw new Error('#first-run-choice not found in miniCycle.html');
+        const theirs = new Set();
+        [choice, ...choice.querySelectorAll('*')].forEach((el) => {
+            [...el.classList].filter((c) => c.startsWith('first-run-')).forEach((c) => theirs.add(c));
+        });
+        // The wrapper has its own class here (see the .first-run-choice test);
+        // the Lite link is a slow-boot escape hatch, which a running app has no use for.
+        const STARTUP_ONLY = new Set(['first-run-choice', 'first-run-lite']);
+        titleScreen.open();
+        const dialog = document.getElementById(DOM_IDS.TITLE_SCREEN);
+        try {
+            const ours = new Set();
+            dialog.querySelectorAll('*').forEach((el) => {
+                [...el.classList].forEach((c) => ours.add(c));
+            });
+            const missing = [...theirs].filter((c) => !STARTUP_ONLY.has(c) && !ours.has(c));
+            if (theirs.size < 10) throw new Error(`only ${theirs.size} startup classes found: has the markup moved?`);
+            if (missing.length) throw new Error(`on the startup screen but not here: ${missing.join(', ')}`);
+        } finally {
+            titleScreen.close();
+        }
     });
 
     await test('the credit line links to the company and the product page', () => {
