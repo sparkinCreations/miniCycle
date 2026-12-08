@@ -326,8 +326,9 @@ html:not(.mc-first-run) .first-run-choice,
    blue). Its height is a flex BASIS with min-height 0, so on a short
    screen it is the one thing in the column that gives up room: the text and
    buttons keep their size and the column stops growing past the screen.
-   Below 830px tall it is hidden outright: there it would get under ~100px,
-   a sliver (measured: the rest of the column is ~725px on a phone). */
+   Below 830px tall it would get under ~100px, a sliver (measured: the rest
+   of the column is ~725px on a phone), so it moves behind the text instead
+   (see the max-height: 829px rule). */
 .first-run-art {
   display: none;
 }
@@ -613,8 +614,26 @@ html[data-app-loaded="true"] .first-run-lite {
   }
 }
 @media (max-height: 829px) and (max-width: 959px), (max-height: 639px) {
+  /* No room for the band: the checklist sits BEHIND the text instead,
+     faded until it is barely there — the wide layout's corner art, at the
+     same corner, at 12%: the most that keeps every line at AA (at 15% the
+     descriptor measured 4.31:1 on real pixels; at 12%, 4.5:1 or better). That image, not the band: its left edge and bottom
+     fade out in the file, and anchored top-right its other two edges are
+     the screen's, so there is no hard edge anywhere (the band, stretched
+     to fill a phone, showed its top and bottom as lines across the text).
+     Out of flow, so it costs no height; z-index -1 inside the column's
+     stacking context puts it under the text and over the blue. */
   html.mc-first-run #app-loader .first-run-art {
-    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    width: auto;
+    height: auto;
+    margin: 0;
+    opacity: 0.12;
+    background: url('../../assets/images/first-run/first-run-art-wide.webp') right top / 150vw auto no-repeat;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }
 /* The tip goes next, under 720px tall (a 360x640 Android, an iPhone in
