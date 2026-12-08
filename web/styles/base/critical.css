@@ -330,50 +330,34 @@ html.mc-first-run #app-loader .first-run-usecase {
 }
 /* Decorative checklist art. On a phone it is a full-width band between the
    use case and the buttons: 100vw wide inside the 300px column (the column
-   centres it, so it lines up with the screen edges), its top and bottom fade
-   into the background (a mask, below, so the primary button sits on plain
-   blue). Its height is a flex BASIS with min-height 0, so on a short
-   screen it is the one thing in the column that gives up room: the text and
-   buttons keep their size and the column stops growing past the screen.
-   Below 830px tall it would get under ~100px, a sliver (measured: the rest
-   of the column is ~725px on a phone), so it moves behind the text instead
-   (see the max-height: 829px rule). */
+   centres it, so it lines up with the screen edges). It does not stop at
+   the use case: the same picture carries on UP behind the text, at 10%,
+   so the words sit faintly on the checklist and the band is where it is
+   seen properly. That reach is a negative top margin of the same size as
+   the extra height, so it takes no room in the column; z-index -1 inside
+   the column's stacking context keeps it under the text.
+   The fades are a mask on the box, not baked into the image: cover crops
+   the picture differently on every screen. 10% is the strongest the text
+   allows at AA on real pixels.
+   The height is a flex BASIS with a minimum of the reach, so on a short
+   screen the CLEAR part is what gives up room: the text and buttons keep
+   their size. Below 830px tall the band would be a sliver, so the faint
+   picture moves behind the whole screen instead (max-height: 829px rule). */
 .first-run-art {
   display: none;
 }
 html.mc-first-run #app-loader .first-run-art {
+  --first-run-art-reach: 170px;
   display: block;
-  flex: 0 1 clamp(120px, 25vh, 220px);
-  min-height: 0;
-  width: 100vw;
-  margin: 0 0 14px;
-  background: url('../../assets/images/first-run/first-run-band.webp') center / cover no-repeat;
-  /* The fade is a mask on the box, not baked into the image: cover crops the
-     image top and bottom whenever the band is wider than the picture, and a
-     baked fade was cut off with it (a hard edge above the primary button). */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 64%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 28%, #000 64%, transparent 100%);
-  pointer-events: none;
-}
-/* A faint checklist BEHIND the text, on every layout: the words sit on
-   the checklist, barely there, and the clear art (the band on a phone, the
-   corner on a wide screen) is where it is seen properly. The wide layout's
-   corner image, because its left edge and bottom fade out in the file:
-   anchored to a corner, its other two edges are the screen's, so there is
-   no hard edge anywhere (the band, stretched to fill a phone, showed its
-   top and bottom as lines across the text).
-   As strong as AA allows, measured on real pixels: 10% on a phone (at 12%
-   "Routine Checklist Manager" measured 4.42:1 on a 430x932 screen), 12% on
-   a wide screen, where the text is larger and the papers sit further off.
-   z-index -1 in the loader's stacking context: under the text, over the
-   blue, and under the clear art (which comes later in the DOM). */
-html.mc-first-run #app-loader::before {
-  content: '';
-  position: absolute;
-  inset: 0;
+  position: relative;
   z-index: -1;
-  opacity: 0.1;
-  background: url('../../assets/images/first-run/first-run-art-wide.webp') right top / min(150vw, 620px) auto no-repeat;
+  flex: 0 1 calc(clamp(120px, 25vh, 220px) + var(--first-run-art-reach));
+  min-height: var(--first-run-art-reach);
+  width: 100vw;
+  margin: calc(-1 * var(--first-run-art-reach)) 0 14px;
+  background: url('../../assets/images/first-run/first-run-art-phone.webp') center bottom / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 10px), #000 calc(var(--first-run-art-reach) + 50px), #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, rgba(0, 0, 0, 0.1) 50px, rgba(0, 0, 0, 0.1) calc(var(--first-run-art-reach) - 10px), #000 calc(var(--first-run-art-reach) + 50px), #000 calc(100% - 36px), transparent 100%);
   pointer-events: none;
 }
 /* The rotating tip, in the column under the buttons. In flow, so it cannot
@@ -644,8 +628,23 @@ html[data-app-loaded="true"] .first-run-lite {
   }
 }
 @media (max-height: 829px) and (max-width: 959px), (max-height: 639px) {
+  /* No room for the band: the picture sits behind the text alone, faded
+     until it is barely there. The wide layout's file, anchored top-right as
+     there: its left edge and bottom fade out in the file and its other two
+     edges are the screen's, so no edge shows as a line across the text. */
   html.mc-first-run #app-loader .first-run-art {
-    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    flex: none;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    opacity: 0.12;
+    background: url('../../assets/images/first-run/first-run-art-wide.webp') right top / 150vw auto no-repeat;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }
 /* The tip goes next, under 720px tall (a 360x640 Android, an iPhone in
@@ -666,10 +665,8 @@ html[data-app-loaded="true"] .first-run-lite {
    logo is a sibling of the choice wrapper in the markup, and the footer
    belongs to the actions wrapper, yet each needs its own place here.
    The left column is 440px and the tip column 320px, so the pair centres on
-   the screen with the text column left of centre. The art is sized against
-   BOTH axes so its solid part (the right 55%; its left edge and bottom are
-   faded in the image) stays clear of the text column at every size this
-   applies to. */
+   the screen with the text column left of centre. The art reaches in under
+   the text at 12%, clear only in the top-right. */
 @media (min-width: 960px) and (min-height: 640px) {
   html.mc-first-run #app-loader {
     display: grid;
@@ -721,23 +718,19 @@ html[data-app-loaded="true"] .first-run-lite {
     top: 0;
     right: 0;
     z-index: -1;
-    width: min(52vw, 80vh);
+    width: min(62vw, 96vh);
     height: auto;
+    min-height: 0;
+    flex: none;
     aspect-ratio: 546 / 430;
     margin: 0;
     background: url('../../assets/images/first-run/first-run-art-wide.webp') right top / cover no-repeat;
-    /* This image carries its own fades (left edge and bottom), and the box
-       matches its aspect ratio, so nothing is cropped off them. */
+    /* Big enough to reach in under the text column. The file carries its own
+       alpha: clear in the top-right, the same picture at 12% under the text
+       and the tip, and nothing at its left edge and bottom. The box matches
+       its aspect ratio, so none of that is cropped off. */
     -webkit-mask-image: none;
     mask-image: none;
-  }
-  /* The faint layer, mirrored into the top-LEFT corner, so it sits behind
-     the text column and fades out toward the centre, where the clear art
-     starts fading in from the right. */
-  html.mc-first-run #app-loader::before {
-    background-size: min(60vw, 95vh) auto;
-    transform: scaleX(-1);
-    opacity: 0.12;
   }
   /* Tip: beside the buttons, left-aligned, the divider its left border. It
      stretches to the buttons' height so the divider is as tall as they are,
