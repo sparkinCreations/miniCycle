@@ -1,6 +1,6 @@
 # Plugin System & Task Timer Plan
 
-> **Status:** In progress — started Dec 7 2026 on branch `plugin-task-timer` after the two-request gate (§1) was met (MJ, Dec 7 2026). Scope of the first push: Milestones A and B. Decisions taken so far are recorded in §11.
+> **Status:** In progress — started Dec 7 2026 on branch `plugin-task-timer` after the two-request gate (§1) was met (MJ, Dec 7 2026). Scope of the first push: Milestones A and B. Milestone C followed on Dec 8 2026. Decisions taken so far are recorded in §11.
 
 **Last verified:** Nov 6 2026  
 **Priority:** One bounded feature initiative before focusing on Task Cycle; ship in independently testable stages  
@@ -323,21 +323,41 @@ Implement in this order to avoid a partial installation UI that promises backups
 - Every AppState save rewrites the document, plugin data included. Capped at `PLUGIN_STORAGE.MAX_BYTES` (1 MB); a timer segment is ~200 bytes. Milestone D must write a segment when it closes, never per tick; revisit if Milestone E shows saves slowing on the A509DL.
 - Plugin data is outside the undo signature on purpose (§4 "Task uncheck / undo").
 - Cross-tab sync comes from AppState's existing adoption of another tab's save.
-- Factory reset deletes it with the document; the explicit warning (§7) belongs with the plugin UI in Milestone C.
-- Not built yet: the preflight list of detected plugins (§7 step 3) needs the catalog from Milestone C.
+- Factory reset deletes it with the document. The explicit warning (§7) was added in Milestone C.
+- Not built yet: the preflight list of detected plugins (§7 step 3). The catalog it needs exists since Milestone C; the list itself moved to Milestone D, when there is a released plugin to list.
 
 **Gate:** A backup containing fake missing-plugin data restores offline, retains all core routines, and exports a new backup with the fake plugin data unchanged.
 
 ### Milestone C — Real plugin integration + Task Options UI
 
-- [ ] Add a trusted first-party plugin registry/activation path to the deferred loader and DI manifest.
-- [ ] Connect task completion/reset/deletion/switch events to plugins with deterministic ordering and no duplicate dispatch.
-- [ ] Add plugin-supplied task button definitions to `taskButtons.js`; support icon, label, pressed state and accessibility.
-- [ ] Add **Task Button Plugins → Task Timer → Add/Enable** to `taskOptionsCustomizer.js`.
-- [ ] Persist installation state separately from per-routine button visibility.
-- [ ] Verify plugin disabled/uninstalled returns UI to its previous form without deleting data.
+- [x] Trusted first-party catalog and activation path: `modules/other/pluginCatalog.js` (the only list of plugins the app will ever start) and `modules/other/pluginController.js` (loads at boot, reads the stored choices, loads plugin code only when one is asked for).
+- [x] Task completion / reset / deletion / switch events reach plugins through the Milestone A host (derived from state changes, one dispatch each). Nothing new was needed here.
+- [x] Plugin-supplied task buttons: `modules/task/taskOptionRegistry.js` holds the definitions; `taskButtons.js` draws them after the built-in buttons with icon, name, `aria-pressed`, the row's keyboard order and the long-press hint.
+- [x] **Task Button Plugins** section in `taskOptionsCustomizer.js`: **Add**, then a per-routine checkbox and **Remove**. The row for Task Timer itself arrives with the plugin in Milestone D.
+- [x] Installation and visibility are stored apart: `requestedEnabled` (added on this device) and `enabledRoutineIds` (shown in which routines), both in the plugin's namespace.
+- [x] Removing a plugin stops it, takes its buttons away and keeps its data and its routines; adding it again brings both back.
+- [x] Factory reset says so when a plugin has saved data (`modal.factoryResetMessageWithPlugins`, chosen by `buildFactoryResetMessage`).
 
-**Gate:** User enables and disables a test plugin from the customizer with no altered behavior in non-enabled routines.
+**Gate — met Dec 8 2026 on the web dev server.** With the sample plugin: Customize Task Buttons showed *Task Button Plugins → Sample Button → Add*; adding it put a star button on both tasks of that routine; a press was stored, survived a reload and marked only that task; the second routine showed no plugin button and its row had the same ten buttons as before; Remove returned the row to **Add**, the task rows to ten buttons, stopped the plugin and left `plugins.sampleButton.data` in place. With nothing added, boot fetched no plugin code (`basicPluginSystem.js` and the plugin module were not requested).
+
+**What was built (Milestone C):**
+
+- **Plugins are plain definition objects**, not subclasses: `{ id, onLoad(host), onUnload(host), onEvent(event, host) }`, wrapped by `PluginManager.definePlugin()`. A plugin module must not statically import `basicPluginSystem.js`: the loader imports manifest modules as `path?v=<version>`, so a bare static import is a second copy of the module with its own manager.
+- **The host** a plugin receives: `getState()`, `getData()`, `updateData(producer)` (its own namespace only; refuses when the plugin was never added, the producer throws, or the result is not JSON), `registerTaskOption(def)` (removed again on disable), `refreshTaskOption(optionId, taskId)`, `notify()`.
+- **A task option** is `{ id, icon, labelKey, isPressed?, onClick }`, where `icon` and `labelKey` may be functions of `{ taskId, routineId }`. A callback that throws falls back to a plain button; it cannot break the task row.
+- **Shared-state modules are static-only**: `taskOptionRegistry.js` and `pluginCatalog.js` are imported statically everywhere and are **not** in the manifest, so every importer sees the same instance. Both are in `BOOT_CRITICAL`.
+- **The test plugin** is `modules/other/sampleButtonPlugin.js` (a star button per task). Its catalog entry is `devOnly`: it is offered only on plain `http://` on localhost or a LAN address, so no released build (web, Chrome, iOS, Android, desktop) lists it, and until Milestone D a released build shows no plugins section at all.
+- **Controller results** (`PLUGIN_RESULT`): `ok`, `unknown` (id not in the catalog — nothing loaded, nothing stored), `newer-data` (stored `dataVersion` is higher than this build's — not started, data untouched), `load-failed` (the choice is rolled back), `not-saved`, `not-added`.
+- **Boot and restore**: the controller syncs on the `afterApp` hook, which also runs after an in-place restore or import, so a restored document's choices take effect without a reload.
+- **Fixed on the way:** the boot container in `orchestrator.js` had no `plugins` bucket. The loader writes a module's instance only into a bucket that exists, so anything with `api: 'plugins'` was initialised and then unreachable through DI, with no error. Found in the running app (every unit test passed); now pinned by a test.
+- **Tests:** `tests/pluginController.tests.js` (35: catalog, registry, host, controller, task row, customizer), two more in `tests/pluginData.tests.js` (16). Three deliberate breakages (plugin checkbox swept into `taskOptionButtons`, per-routine opt-in ignored, Remove not stopping the plugin) each failed a test.
+
+**Not done in Milestone C:**
+
+- A second open tab does not start or stop a plugin when the first one adds or removes it; it is correct after a reload.
+- The restore preflight list of detected plugins (§7 step 3) — moved to Milestone D.
+- Checked on the web dev server only: not on the Chrome extension, iOS, Android or desktop builds. The release build was run and contains the new modules, but was not opened.
+- Only the test files for the touched modules were run (plus `test:sw`, `test:meta`, the validators and lint), not the full suites.
 
 ### Milestone D — Implement Task Timer v1
 

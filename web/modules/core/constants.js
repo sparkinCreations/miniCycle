@@ -1424,6 +1424,7 @@ export const DOM_CLASSES = Object.freeze({
     TASK_OPTIONS: 'task-options',
     TASK_BTN: 'task-btn',
     CUSTOMIZE_BTN: 'customize-btn',
+    PLUGIN_TASK_BTN: 'plugin-task-btn',   /* a task option drawn from a plugin's definition (task/taskOptionRegistry.js) */
     PRIORITY_ACTIVE: 'priority-active',
 
     // ---- Mode Buttons ----
@@ -1735,6 +1736,7 @@ export const DOM_IDS = Object.freeze({
     CLOSE_TASK_OPTIONS_BTN: 'close-task-options-btn',
     RESET_TASK_OPTIONS_BTN: 'reset-task-options-btn',
     OPTION_PREVIEW_CONTENT: 'option-preview-content',
+    TASK_OPTIONS_PLUGINS: 'task-options-plugins',   /* holds the customizer's Task Button Plugins section (redrawn on add / remove) */
 
     // ---- Preferences ----
     PREFERENCES_MODAL: 'preferences-modal',
@@ -2477,6 +2479,7 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_OPTIONS_MODAL: '.task-options-modal',
     TASK_OPTION_ITEM: '.task-option-item',
     TASK_OPTION_ITEM_SELECTED: '.task-option-item.selected',
+    PLUGIN_OPTION_ITEM: '.task-option-item.plugin-option-item',   /* a plugin's row in the customizer */
     TASK_OPTION_PREVIEW: '.task-option-preview',
     OPTION_CHECKBOX: '.option-checkbox',
     OPTION_CHECKBOX_CONTAINER: '.option-checkbox-container',
@@ -2532,6 +2535,9 @@ export const DATA_SELECTORS = Object.freeze({
     taskById: (id) => `.task[data-task-id="${CSS.escape(id)}"]`,
     recurringTaskById: (id) => `.recurring-task-item[data-task-id="${CSS.escape(id)}"]`,
     elementByTaskId: (id) => `[data-task-id="${CSS.escape(id)}"]`,
+    // A plugin-supplied task option button, by its registered option id
+    // (task/taskOptionRegistry.js). Escaped for the same reason as the ids above.
+    pluginTaskOptionById: (id) => `.task-btn[data-plugin-option="${CSS.escape(id)}"]`,
     TASK_ID_ELEMENT: '[data-task-id]',
     menuSectionByName: (name) => `.menu-section[data-section="${name}"]`,
     settingsSectionByName: (name) => `.settings-section[data-section="${name}"]`,

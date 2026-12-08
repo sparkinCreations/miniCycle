@@ -159,6 +159,24 @@ export function getPluginNamespace(state, pluginId) {
 }
 
 /**
+ * Ids of the plugins that have saved something on this device — the namespaces
+ * whose `data` is not empty. A namespace holding only the user's choices
+ * (added, shown in which routines) does not count. Says nothing about whether
+ * the plugin's code exists: a namespace kept for a missing plugin counts too.
+ * @param {Object|null|undefined} state
+ * @returns {string[]}
+ */
+export function listPluginIdsWithData(state) {
+    const section = getPlugins(state);
+    if (!section) return [];
+    return Object.keys(section).filter(id => {
+        const data = section[id]?.data;
+        if (data === null || data === undefined) return false;
+        return typeof data !== 'object' || Object.keys(data).length > 0;
+    });
+}
+
+/**
  * Write one plugin's namespace. Call inside an AppState.update() producer.
  * Refuses (returns false, changes nothing) an invalid id or namespace, or a
  * write that would take the section past PLUGIN_STORAGE limits.

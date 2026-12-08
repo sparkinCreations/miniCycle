@@ -24,6 +24,7 @@ import { getActiveRoutine, getActiveRoutineId, getAutoClearMode, getAutoClearSet
 import { createIconElement } from '../utils/icons.js';
 import { attachLongPressHint } from '../utils/longPressHint.js';
 import { setTaskRecurringState } from './taskUtils.js';
+import { applyTaskOptionState, getTaskOptionLabel, getTaskOptionsForRoutine } from './taskOptionRegistry.js';
 
 // SVG icons for task buttons (Font Awesome style)
 // Colors controlled by CSS via fill="currentColor" - see task-options.css
@@ -132,7 +133,58 @@ export class TaskButtons {
             buttonContainer.appendChild(button);
         });
 
+        // Buttons supplied by plugins the user turned on for this routine
+        // (task/taskOptionRegistry.js). Empty unless a plugin is running, so a
+        // routine without one gets exactly the row above.
+        const state = this.deps.AppState?.get?.();
+        const routineId = getActiveRoutineId(state);
+        getTaskOptionsForRoutine(state, routineId).forEach(definition => {
+            buttonContainer.appendChild(
+                this.createPluginTaskButton(definition, { taskId: assignedTaskId, routineId }, buttonContainer)
+            );
+        });
+
         return buttonContainer;
+    }
+
+    /**
+     * Create one plugin-supplied task option from its registered definition.
+     * It joins the row's shared keyboard handling (arrows, Space, Escape) and
+     * long-press hint; its icon, name and pressed state come from the
+     * definition's callbacks, re-read whenever the plugin asks for a refresh.
+     * @param {Object} definition - From taskOptionRegistry
+     * @param {{taskId: string, routineId: string}} ctx - The task this button belongs to
+     * @param {HTMLElement} buttonContainer - The .task-options row
+     * @returns {HTMLButtonElement}
+     */
+    createPluginTaskButton(definition, ctx, buttonContainer) {
+        const button = document.createElement("button");
+        button.classList.add(DOM_CLASSES.TASK_BTN, DOM_CLASSES.PLUGIN_TASK_BTN);
+        button.setAttribute("type", "button");
+        button.dataset.pluginOption = definition.id;
+        // Which task this is, for refreshTaskOption(). Identity only — the
+        // button's state is never read back from the DOM.
+        button._pluginOptionContext = ctx;
+
+        this.setupButtonAccessibility(button, DOM_CLASSES.PLUGIN_TASK_BTN, buttonContainer, {
+            resolveLabel: () => getTaskOptionLabel(definition, ctx)
+        });
+        applyTaskOptionState(button, definition, ctx);
+
+        const safeAdd = this.deps.safeAddEventListener || ((el, ev, fn) => el.addEventListener(ev, fn));
+        button._clickHandler = async (e) => {
+            e.stopPropagation();
+            try {
+                await definition.onClick(ctx);
+            } catch (error) {
+                // A failing plugin must not break the task row.
+                console.error(`Task option '${definition.id}' failed`, error);
+            }
+            if (button.isConnected) applyTaskOptionState(button, definition, ctx);
+        };
+        safeAdd(button, "click", button._clickHandler);
+
+        return button;
     }
 
     /**
@@ -239,9 +291,12 @@ export class TaskButtons {
      * @param {HTMLButtonElement} button - The button element
      * @param {string} btnClass - Button class name
      * @param {HTMLElement} buttonContainer - Parent container
+     * @param {Object} [options]
+     * @param {Function} [options.resolveLabel] - Supplies the button's name instead of the
+     *   built-in map (plugin-supplied options, whose labels live in their definition)
      * @returns {void}
      */
-    setupButtonAccessibility(button, btnClass, buttonContainer) {
+    setupButtonAccessibility(button, btnClass, buttonContainer, options = {}) {
         button.setAttribute("tabindex", "-1");
 
         const safeAdd = this.deps.safeAddEventListener || ((el, ev, fn) => el.addEventListener(ev, fn));
@@ -314,7 +369,7 @@ export class TaskButtons {
         // follows the locale and, for delete-when-complete, the routine's
         // current mode. A captured string would show a stale name after a mode
         // switch that did not rebuild this button.
-        const resolveLabel = () => {
+        const resolveLabel = options.resolveLabel || (() => {
             let labelKey = ariaLabelKeys[btnClass];
             if (btnClass === 'delete-when-complete-btn') {
                 const state = this.deps.AppState?.get?.();
@@ -323,7 +378,7 @@ export class TaskButtons {
                 labelKey = isToDoMode ? 'taskOption.markedForClearing' : 'taskOption.clearOnReset';
             }
             return labelKey ? getLabel(labelKey) : getLabel('taskOption.showOptions');
-        };
+        });
 
         const label = resolveLabel();
         button.setAttribute("aria-label", label);

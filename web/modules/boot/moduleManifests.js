@@ -349,8 +349,9 @@ export const MODULE_MANIFESTS = {
         path: '../ui/taskOptionsCustomizer.js',
         phase: PHASES.TASK_MANAGEMENT,
         requires: ['appInit', 'AppState', 'showNotification', 'renderTaskList', 'updateMoveArrowsVisibility', 'startReminders', 'stopReminders', 'DEFAULT_TASK_OPTION_BUTTONS', 'safeAddEventListener', 'getModal'],
-        // modeManager is Phase 5 (CYCLE) but taskOptionsCustomizer is Phase 3 - must be lazy
-        lazyRequires: ['modeManager'],
+        // modeManager is Phase 5 (CYCLE) but taskOptionsCustomizer is Phase 3 - must be lazy.
+        // pluginController is Phase 7 and only read when the modal opens.
+        lazyRequires: ['modeManager', 'pluginController'],
         optionalDeps: ['showTaskOptionsTourNotification', 'hideMainMenu'],
         provides: [],
         provideInstance: 'taskOptionsCustomizer',
@@ -900,6 +901,34 @@ export const MODULE_MANIFESTS = {
         api: 'testing',
         optional: true,
         // Deferred: loaded alongside testingModal via the #open-testing-modal stub.
+        deferred: true
+    },
+
+    pluginController: {
+        path: '../other/pluginController.js',
+        phase: PHASES.FEATURES,
+        requires: ['appInit', 'AppState', 'ensureModuleLoaded', 'renderTaskList'],
+        provides: [],
+        provideInstance: 'pluginController',
+        api: 'plugins',
+        // The always-loaded half of the plugin feature: reads the catalog
+        // (other/pluginCatalog.js) and the stored choices, and loads the two
+        // deferred modules below only when a plugin is turned on. With no
+        // plugin requested its whole boot cost is one read of state.plugins.
+        // optional: a failure here must cost the plugins section, not the boot.
+        optional: true
+    },
+
+    sampleButtonPlugin: {
+        path: '../other/sampleButtonPlugin.js',
+        phase: PHASES.TESTING,
+        provides: [],
+        api: 'plugins',
+        optional: true,
+        // Deferred: a catalog plugin (dev-only — pluginCatalog.js). Loaded by
+        // pluginController when the user adds it; never at boot. It declares
+        // no deps on purpose: a plugin reaches the app only through the host
+        // object the plugin system hands it.
         deferred: true
     },
 

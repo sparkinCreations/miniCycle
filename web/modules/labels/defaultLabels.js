@@ -207,7 +207,26 @@ export const DEFAULT_LABELS = deepFreeze({
         previewHover:             'Hover or select',
         previewTap:               'Tap',
         previewInstruction:       'an option to see details',
-        alwaysBadge:              'Always'
+        alwaysBadge:              'Always',
+        // Plugins section (first-party plugins from other/pluginCatalog.js). A
+        // plugin is ADDED to the device once, then shown per routine; "Add",
+        // never "Install" — the code already shipped with the app (plan §11 #8).
+        plugins:                  'Task Button Plugins',
+        pluginAdd:                'Add',
+        pluginRemove:             'Remove',
+        pluginAddAria:            'Add {name}',
+        pluginRemoveAria:         'Remove {name}'
+    },
+
+    // ========================================================================
+    // 5b. PLUGINS — names and button labels of catalog plugins
+    // ========================================================================
+    plugin: {
+        // Dev-only sample (other/sampleButtonPlugin.js); never listed in a release.
+        sampleButtonName:         'Sample Button',
+        sampleButtonDescription:  'A test plugin, shown on the dev server only. Adds a star button to each task.',
+        sampleButtonStar:         'Star task',
+        sampleButtonUnstar:       'Remove star'
     },
 
     // ========================================================================
@@ -677,6 +696,13 @@ export const DEFAULT_LABELS = deepFreeze({
         taskOptionEnabled:       '{option} enabled',
         taskOptionDisabled:      '{option} disabled',
         taskOptionsReset:        'Task options reset to defaults',
+        // Plugins (Customize Task Buttons → Task Button Plugins). {name} is the
+        // plugin's catalog name, never user text.
+        pluginAdded:             '{name} added. Its button now shows on tasks in this routine.',
+        pluginRemoved:           '{name} removed. Its data was kept.',
+        pluginStartFailed:       '{name} could not be started. Nothing was changed.',
+        pluginNotSaved:          'That change could not be saved.',
+        pluginNewerData:         '{name} has data saved by a newer version of miniCycle. Update the app to use it. The data is kept.',
         threeDotsDisabledTip:    'Long press a task to access options',
         menuSectionsTip:         { touch: 'Tap any section header to expand it', pointer: 'Click any section header to expand it' },
         routinePreviewTip:       { touch: 'Double-tap to expand', pointer: 'Double-click to expand' },
@@ -1142,6 +1168,8 @@ export const DEFAULT_LABELS = deepFreeze({
         restoreNoSafetyBackupConfirm: 'Restore Anyway',
         factoryResetTitle:        'Factory Reset',
         factoryResetMessage:      'This will DELETE ALL data, settings, and progress. A backup file will be saved first. Are you sure?',
+        // Shown instead when a plugin has saved data on this device (backupRestoreManager.buildFactoryResetMessage).
+        factoryResetMessageWithPlugins: 'This will DELETE ALL data, settings, and progress, including everything your task button plugins have saved. A backup file will be saved first. Are you sure?',
         factoryResetConfirm:      'Delete Everything',
         factoryResetSkipBackup:   'Skip the backup. I understand my data cannot be recovered.',
         resetProgressMessage:     'This will reset this routine\'s cycle count and cleared tasks count to 0. History and cleared task entries will NOT be deleted. Global achievement progress will NOT be affected.',
@@ -3352,6 +3380,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'modal.deleteAllMessage',
     'modal.factoryResetTitle',
     'modal.factoryResetMessage',
+    'modal.factoryResetMessageWithPlugins',
     'modal.factoryResetConfirm',
     'modal.createRoutineTitle',
     'modal.createRoutineMessage',

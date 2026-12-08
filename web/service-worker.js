@@ -204,6 +204,7 @@ var BOOT_CRITICAL = [
   './modules/task/taskValidation.js',
   './modules/task/dragDropManager.js',
   './modules/task/taskButtons.js',
+  './modules/task/taskOptionRegistry.js',
   './modules/task/taskCompletion.js',
   './modules/task/taskCRUD.js',
   './modules/task/taskCycleReset.js',
@@ -327,6 +328,9 @@ var BOOT_CRITICAL = [
   './modules/features/soundEffects.js',
   './modules/other/basicPluginSystem.js',
   './modules/other/pluginEvents.js',
+  './modules/other/pluginCatalog.js',
+  './modules/other/pluginController.js',
+  './modules/other/sampleButtonPlugin.js',
   // July 2026 drift fix (test:sw caught these missing):
   './modules/features/uxRatings.js',
   './modules/ui/focusTaskPanel.js',

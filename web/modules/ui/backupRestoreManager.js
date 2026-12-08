@@ -28,7 +28,7 @@ import { cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../p
 import { validateStatePayloadString } from '../utils/dataRecovery.js';
 // The `plugins` section of the document: a restore keeps this device's plugin
 // data unless the backup carries its own (pure module, no DI).
-import { preparePluginsForRestore } from '../utils/pluginData.js';
+import { listPluginIdsWithData, preparePluginsForRestore } from '../utils/pluginData.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -453,6 +453,19 @@ async function reloadAfterReset() {
 
 function getAppStateInstance() {
     return typeof _deps.AppState === 'function' ? _deps.AppState() : _deps.AppState;
+}
+
+/**
+ * The factory reset question. When a plugin has saved something on this device
+ * the question says so: a full wipe deletes that too, which is not what
+ * removing a plugin does (removing keeps its data).
+ * @param {Object|null|undefined} state - The current document
+ * @returns {string}
+ */
+export function buildFactoryResetMessage(state) {
+    return listPluginIdsWithData(state).length > 0
+        ? getLabel('modal.factoryResetMessageWithPlugins')
+        : getLabel('modal.factoryResetMessage');
 }
 
 function collectLiteStorageSnapshot() {
@@ -2139,7 +2152,7 @@ export function setupFactoryResetButton() {
     resetBtn._clickHandler = () => {
         showConfirmationModal({
             title: getLabel('modal.factoryResetTitle'),
-            message: getLabel('modal.factoryResetMessage'),
+            message: buildFactoryResetMessage(getAppStateInstance()?.get?.()),
             confirmText: getLabel('modal.factoryResetConfirm'),
             cancelText: getLabel('button.cancel'),
             destructive: true,

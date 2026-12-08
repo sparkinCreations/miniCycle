@@ -17,6 +17,7 @@ import {
     getPluginNamespace,
     setPluginNamespace,
     removePluginNamespace,
+    listPluginIdsWithData,
     preparePluginsForRestore
 } from '../modules/utils/pluginData.js';
 import { PLUGIN_STORAGE } from '../modules/core/constants.js';
@@ -137,6 +138,16 @@ export async function runPluginDataTests(resultsDiv, isPartOfSuite = false) {
         if (JSON.stringify(state) !== before) throw new Error('state changed by a refused write');
     });
 
+    await test('listPluginIdsWithData: counts saved data, not choices, and includes plugins with no code', () => {
+        if (listPluginIdsWithData(null).length !== 0 || listPluginIdsWithData(sampleDocument()).length !== 0) throw new Error('found data in an empty document');
+        const plugins = samplePlugins();
+        plugins.onlyChoices = { requestedEnabled: true, enabledRoutineIds: ['routine-a'], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null };
+        plugins.emptyData = { requestedEnabled: true, enabledRoutineIds: [], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: {} };
+        plugins.scalar = { requestedEnabled: false, enabledRoutineIds: [], lastUsedPluginVersion: null, dataVersion: 1, data: 0 };
+        const got = listPluginIdsWithData(sampleDocument(plugins)).sort().join(',');
+        if (got !== 'futurePlugin,scalar,taskTimer') throw new Error(`got ${got}`);
+    });
+
     // === RESTORE ===
     resultsDiv.innerHTML += '<h4 class="test-section">♻️ Restore</h4>';
 
@@ -209,6 +220,19 @@ export async function runPluginDataTests(resultsDiv, isPartOfSuite = false) {
         const migrated = migrateSchema_2_5_to_2_6(doc25, { makeId: () => `routine-t${n++}` });
         if (JSON.stringify(migrated.plugins) !== JSON.stringify(samplePlugins())) throw new Error('migration dropped plugins');
         if (migrated.schemaVersion !== '2.6') throw new Error('not migrated');
+    });
+
+    await test('core: the factory reset question says plugin data goes too, only when there is some', async () => {
+        const { buildFactoryResetMessage } = await import('../modules/ui/backupRestoreManager.js');
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const plain = getLabel('modal.factoryResetMessage');
+        const withPlugins = getLabel('modal.factoryResetMessageWithPlugins');
+        if (plain === withPlugins || withPlugins === 'modal.factoryResetMessageWithPlugins') throw new Error('fixture: the two questions must differ and resolve');
+        if (buildFactoryResetMessage(sampleDocument(samplePlugins())) !== withPlugins) throw new Error('saved plugin data was not mentioned');
+        if (buildFactoryResetMessage(sampleDocument()) !== plain) throw new Error('mentioned plugins on a device with none');
+        if (buildFactoryResetMessage(null) !== plain) throw new Error('a first-run device got the plugin wording');
+        const choicesOnly = { sampleButton: { requestedEnabled: true, enabledRoutineIds: ['routine-a'], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null } };
+        if (buildFactoryResetMessage(sampleDocument(choicesOnly)) !== plain) throw new Error('a plugin with nothing saved changed the question');
     });
 
     // === SUMMARY ===

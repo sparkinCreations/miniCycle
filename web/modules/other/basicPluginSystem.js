@@ -11,6 +11,8 @@
 
 import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { getPluginNamespace, isValidPluginId, setPluginNamespace } from '../utils/pluginData.js';
+import { registerTaskOption, refreshTaskOption } from '../task/taskOptionRegistry.js';
 import { derivePluginEvents, PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 
 const di = createDIModule('BasicPluginSystem', {
@@ -101,6 +103,13 @@ class MiniCyclePlugin {
         this.initialized = false;
         /** @type {Function[]} Cleanups run by the manager whenever the plugin is disabled. */
         this._disposers = [];
+        /**
+         * What the plugin may do to the app, set by the manager on register()
+         * (see PluginManager._createHost): read state, read and write its own
+         * data, add a task button. Null until registered.
+         * @type {Object|null}
+         */
+        this.host = null;
     }
 
     /**
@@ -316,8 +325,139 @@ class PluginManager {
             return false;
         }
 
+        plugin.host = this._createHost(plugin);
         this.plugins.set(plugin.name, plugin);
         return true;
+    }
+
+    /**
+     * Build a plugin from a plain definition instead of a subclass:
+     *
+     *   { id, version, onLoad(host), onUnload(host), onEvent(event, host) }
+     *
+     * This is how catalog plugins are written (pluginCatalog.js). A plugin
+     * module is loaded through the module loader under a `?v=` URL, so it
+     * cannot import MiniCyclePlugin from this file: it would get a second copy
+     * of the module, and with it a second manager. A definition needs no
+     * import at all — everything it may touch arrives as `host`.
+     * The result still has to be register()ed and enable()d.
+     * @param {Object} definition
+     * @returns {MiniCyclePlugin}
+     * @throws {Error} On an unusable definition
+     */
+    definePlugin(definition) {
+        if (!definition || typeof definition !== 'object') {
+            throw new Error('Plugin definition must be an object');
+        }
+        if (!isValidPluginId(definition.id)) {
+            throw new Error('Plugin definition needs a valid id');
+        }
+        for (const hook of ['onLoad', 'onUnload', 'onEvent']) {
+            if (definition[hook] !== undefined && typeof definition[hook] !== 'function') {
+                throw new Error(`Plugin ${definition.id}: ${hook} must be a function`);
+            }
+        }
+        const version = typeof definition.version === 'string' ? definition.version : '1.0.0';
+
+        class DefinedPlugin extends MiniCyclePlugin {
+            async onLoad() {
+                await super.onLoad();
+                if (definition.onLoad) await definition.onLoad(this.host);
+            }
+            async onUnload() {
+                if (definition.onUnload) await definition.onUnload(this.host);
+            }
+            onEvent(event) {
+                return definition.onEvent ? definition.onEvent(event, this.host) : undefined;
+            }
+        }
+        return new DefinedPlugin(definition.id, version);
+    }
+
+    /**
+     * The host object handed to one plugin: the whole surface a plugin has on
+     * the app. It reads state, reads and writes only its OWN namespace of the
+     * document's `plugins` section (pluginData.js), and adds task buttons
+     * through the task option registry — never by touching task DOM.
+     * @param {MiniCyclePlugin} plugin
+     * @returns {Object}
+     * @private
+     */
+    _createHost(plugin) {
+        const pluginId = plugin.name;
+        const getAppState = () => di.resolve().AppState;
+        const readState = () => {
+            const AppState = getAppState();
+            return AppState && typeof AppState.get === 'function' ? AppState.get() : null;
+        };
+
+        return Object.freeze({
+            pluginId,
+
+            /** @returns {Object|null} The live document. Read only: write through updateData(). */
+            getState: readState,
+
+            /** @returns {*} This plugin's stored data, or null when it has none yet */
+            getData: () => {
+                const ns = getPluginNamespace(readState(), pluginId);
+                return ns ? ns.data : null;
+            },
+
+            /**
+             * Change this plugin's stored data. `producer` receives a COPY of
+             * the data (an empty object when there is none) and either mutates
+             * it or returns the new value. Nothing is written when the plugin
+             * has not been turned on here, the producer throws, or the result
+             * is not plain JSON or would exceed PLUGIN_STORAGE limits.
+             * @param {Function} producer
+             * @param {boolean} [immediate=true] - Save now rather than debounced
+             * @returns {Promise<boolean>} True when the data was written
+             */
+            updateData: async (producer, immediate = true) => {
+                const AppState = getAppState();
+                if (!AppState || typeof AppState.update !== 'function' || typeof producer !== 'function') return false;
+                let written = false;
+                await AppState.update(state => {
+                    const ns = getPluginNamespace(state, pluginId);
+                    if (!ns) return;
+                    let next;
+                    try {
+                        const copy = ns.data && typeof ns.data === 'object'
+                            ? JSON.parse(JSON.stringify(ns.data))
+                            : {};
+                        const result = producer(copy);
+                        next = result === undefined ? copy : result;
+                    } catch (error) {
+                        console.error(`Plugin ${pluginId}: data update failed`, error);
+                        return;
+                    }
+                    written = setPluginNamespace(state, pluginId, {
+                        ...ns,
+                        data: next,
+                        lastUsedPluginVersion: plugin.version
+                    });
+                    if (!written) console.warn(`Plugin ${pluginId}: data was not saved (invalid or over the size limit)`);
+                }, immediate);
+                return written;
+            },
+
+            /**
+             * Add a button to every task of the routines this plugin is shown
+             * in. Removed automatically when the plugin is disabled.
+             * @param {Object} definition - See task/taskOptionRegistry.js (pluginId is filled in)
+             * @returns {Function} Removes it earlier
+             */
+            registerTaskOption: (definition) => plugin.addDisposer(registerTaskOption({ ...definition, pluginId })),
+
+            /** Re-draw a registered button from the plugin's current state. */
+            refreshTaskOption: (optionId, taskId) => refreshTaskOption(optionId, taskId),
+
+            /** Show a notification. `message` must already be through getLabel(). */
+            notify: (message, type = 'info') => {
+                const show = di.resolve().showNotification;
+                if (typeof show === 'function') show(message, type);
+            }
+        });
     }
 
     /**
