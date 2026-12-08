@@ -389,6 +389,12 @@ class TitleScreen {
         brand.append(wordmark, descriptor);
         inner.appendChild(brand);
 
+        // Headline + tagline, as on the first-run screen (same classes).
+        const headline = document.createElement('p');
+        headline.className = 'first-run-headline';
+        headline.textContent = getLabel('titleScreen.headline');
+        inner.appendChild(headline);
+
         const tagline = document.createElement('p');
         tagline.className = 'first-run-tagline';
         tagline.textContent = getLabel('titleScreen.tagline');
