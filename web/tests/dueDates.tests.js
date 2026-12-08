@@ -669,57 +669,79 @@ export async function runDueDatesTests(resultsDiv, isPartOfSuite = false) {
             }
         });
 
-        await test('remindOverdueTasks shows notification for overdue tasks', () => {
-            const mockToggle = { checked: false };
-            let notificationMessage = null;
-
-            // Create mock overdue task
-            const mockTask = document.createElement('div');
-            mockTask.classList.add('task', 'overdue-task');
-            const taskText = document.createElement('span');
-            taskText.classList.add('task-text');
-            taskText.textContent = 'Overdue Task 1';
-            mockTask.appendChild(taskText);
-
+        // The banner reads state, not the rows: until Dec 2026 it collected the
+        // rows carrying the overdue class, so it named only what was rendered.
+        const remindState = (tasksByRoutine, active = 'r1') => ({
+            customReminders: { dueDatesReminders: true },
+            appState: { activeRoutineId: active },
+            data: { routine: Object.fromEntries(Object.entries(tasksByRoutine)
+                .map(([id, tasks]) => [id, { id, title: id, tasks }])) }
+        });
+        const runRemind = (state, querySelectorAll = () => []) => {
+            let message = null;
             const instance = new MiniCycleDueDates({
-                AppState: { isReady: () => true, get: () => ({ customReminders: { dueDatesReminders: true } }) },
-                querySelectorAll: (selector) => {
-                    if (selector === '.task') return [mockTask];
-                    return [];
-                },
-                showNotification: (msg) => { notificationMessage = msg; }
+                AppState: { isReady: () => true, get: () => state },
+                querySelectorAll,
+                showNotification: (msg) => { message = msg; }
             });
-            instance.toggleAutoReset = mockToggle;
-
             instance.remindOverdueTasks();
+            return message;
+        };
 
-            if (!notificationMessage || !notificationMessage.includes('Overdue Task 1')) {
-                throw new Error('Should show notification with overdue task name');
+        await test('remindOverdueTasks names the overdue tasks in state', () => {
+            const msg = runRemind(remindState({ r1: [
+                { id: 'a', text: 'Overdue Task 1', dueDate: '2020-01-15', completed: false },
+                { id: 'b', text: 'Overdue Task 2', dueDate: '2020-01-16', dueTime: '09:00', completed: false },
+                { id: 'c', text: 'Future Task', dueDate: '2999-01-01', completed: false },
+                { id: 'd', text: 'No Date Task', completed: false }
+            ] }));
+            if (!msg || !msg.includes('Overdue Task 1') || !msg.includes('Overdue Task 2')) {
+                throw new Error(`Should name both overdue tasks, got: ${msg}`);
+            }
+            if (msg.includes('Future Task') || msg.includes('No Date Task')) {
+                throw new Error(`Should name only overdue tasks, got: ${msg}`);
             }
         });
 
         await test('remindOverdueTasks does not show notification when no overdue tasks', () => {
-            const mockToggle = { checked: false };
-            let notificationShown = false;
+            const msg = runRemind(remindState({ r1: [
+                { id: 'a', text: 'Future Task', dueDate: '2999-01-01', completed: false },
+                { id: 'b', text: 'Done Late', dueDate: '2020-01-15', completed: true }
+            ] }));
+            if (msg !== null) throw new Error(`Should not notify, got: ${msg}`);
+        });
 
-            // Create mock non-overdue task
-            const mockTask = document.createElement('div');
-            mockTask.classList.add('task'); // Not overdue
+        await test('remindOverdueTasks ignores the rows: an overdue-marked row that state does not back is not named', () => {
+            // A stale row (state changed, page not redrawn yet) still carries the class.
+            const row = document.createElement('div');
+            row.classList.add('task', 'overdue-task');
+            const text = document.createElement('span');
+            text.classList.add('task-text');
+            text.textContent = 'Stale Row';
+            row.appendChild(text);
+            const msg = runRemind(
+                remindState({ r1: [{ id: 'a', text: 'Stale Row', dueDate: '2999-01-01', completed: false }] }),
+                (selector) => (selector === '.task' ? [row] : [])
+            );
+            if (msg !== null) throw new Error(`Should read state, not the row's class, got: ${msg}`);
+        });
 
-            const instance = new MiniCycleDueDates({
-                AppState: { isReady: () => true, get: () => ({ customReminders: { dueDatesReminders: true } }) },
-                querySelectorAll: (selector) => {
-                    if (selector === '.task') return [mockTask];
-                    return [];
-                },
-                showNotification: () => { notificationShown = true; }
-            });
-            instance.toggleAutoReset = mockToggle;
+        await test('remindOverdueTasks names an overdue task that has no row on the page', () => {
+            const msg = runRemind(remindState({ r1: [
+                { id: 'a', text: 'Not Rendered', dueDate: '2020-01-15', completed: false }
+            ] }));
+            if (!msg || !msg.includes('Not Rendered')) {
+                throw new Error(`Should name the task from state, got: ${msg}`);
+            }
+        });
 
-            instance.remindOverdueTasks();
-
-            if (notificationShown) {
-                throw new Error('Should not show notification when no overdue tasks');
+        await test('remindOverdueTasks covers the active routine only', () => {
+            const msg = runRemind(remindState({
+                r1: [{ id: 'a', text: 'Active Overdue', dueDate: '2020-01-15', completed: false }],
+                r2: [{ id: 'b', text: 'Other Routine Overdue', dueDate: '2020-01-15', completed: false }]
+            }));
+            if (!msg || !msg.includes('Active Overdue') || msg.includes('Other Routine Overdue')) {
+                throw new Error(`Should name the active routine's tasks only, got: ${msg}`);
             }
         });
 
