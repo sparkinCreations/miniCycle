@@ -636,6 +636,24 @@ html[data-app-loaded="true"] .first-run-lite {
     margin-bottom: 10px;
   }
 }
+/* Phone layout (everything that is not the wide grid), Dec 2026 review:
+   - more air between the tagline and the rotating use case, so the
+     example reads as its own line, not the tagline's last;
+   - shorter buttons, same width. 11px/13px padding keeps them at or over
+     the 44px touch minimum (measured 44.5px and 50px). */
+@media (max-width: 959px), (max-height: 639px) {
+  html.mc-first-run #app-loader .first-run-tagline {
+    margin-bottom: 16px;
+  }
+  html.mc-first-run #app-loader .first-run-btn {
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+  html.mc-first-run #app-loader .first-run-btn-primary {
+    padding-top: 13px;
+    padding-bottom: 13px;
+  }
+}
 @media (max-height: 829px) and (max-width: 959px), (max-height: 639px) {
   /* No room for the band: the picture sits behind the text alone, faded
      until it is barely there. The wide layout's file, anchored top-right as
@@ -721,8 +739,10 @@ html[data-app-loaded="true"] .first-run-lite {
   html.mc-first-run #app-loader .first-run-tagline { font-size: 16px; margin-bottom: 12px; }
   html.mc-first-run #app-loader .first-run-usecase { font-size: 18px; }
   html.mc-first-run #app-loader .first-run-btn { font-size: 17px; }
-  html.mc-first-run #app-loader .first-run-restore { font-size: 15px; }
-  html.mc-first-run #app-loader .first-run-links { font-size: 14px; }
+  /* The footer a step up as well (Dec 2026 review: the links read small
+     under 17px buttons). */
+  html.mc-first-run #app-loader .first-run-restore { font-size: 17px; }
+  html.mc-first-run #app-loader .first-run-links { font-size: 16px; gap: 4px 12px; }
   /* Art: out of flow, top-right, behind the text (the loader is a stacking
      context, so -1 is still above its background). */
   html.mc-first-run #app-loader .first-run-art {
