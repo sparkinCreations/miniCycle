@@ -558,18 +558,29 @@ const EMPTY_STATES = [
           await p.waitForTimeout(400);
       },
       off: closeAllDialogs },
-    // Recent and Frequent are empty for a new user: the panel's own arrow, on
-    // the desktop window and (phone) the menu's top row.
+    // Recent and Frequent are empty for a new user, but by the time this pass
+    // runs the theme switching above has been recorded as recent use. The line
+    // the panel renders (quickActionsManager) is put in its real slots row,
+    // the desktop window's and (phone) the menu's top row, and the row put back.
     { name: 'Quick Actions, nothing recent', sel: '.quick-actions-empty-msg', phone: true,
       on: async (p) => {
-          await p.evaluate(() => { document.body.classList.add('reduced-motion'); document.querySelector('#quick-actions-window .quick-actions-next, .quick-actions-menu-row .quick-actions-next')?.click(); });
-          await p.waitForTimeout(400);
           if (await p.evaluate(() => innerWidth < 1024)) { await p.evaluate(() => document.querySelector('.menu-button')?.click()); await p.waitForTimeout(500); }
+          await p.evaluate(() => {
+              const row = document.getElementById(innerWidth < 1024 ? 'quick-actions-menu-slots' : 'quick-actions-slots');
+              window.__quickActionsSlots = [...row.childNodes];
+              const msg = document.createElement('div');
+              msg.className = 'quick-actions-empty-msg';
+              msg.textContent = 'No recent actions yet';
+              row.replaceChildren(msg);
+          });
       },
       off: async (p) => {
+          await p.evaluate(() => {
+              const row = document.getElementById(innerWidth < 1024 ? 'quick-actions-menu-slots' : 'quick-actions-slots');
+              row.replaceChildren(...(window.__quickActionsSlots || []));
+              window.__quickActionsSlots = null;
+          });
           if (await p.evaluate(() => innerWidth < 1024)) { await p.evaluate(() => document.getElementById('close-main-menu')?.click()); await p.waitForTimeout(300); }
-          await p.evaluate(() => { const prev = document.querySelector('#quick-actions-window .quick-actions-prev, .quick-actions-menu-row .quick-actions-prev'); prev?.click(); document.body.classList.remove('reduced-motion'); });
-          await p.waitForTimeout(300);
       } }
 ];
 
