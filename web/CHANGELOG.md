@@ -1,3 +1,35 @@
+## [2.701] - 2026-12-08
+- Vocab themes: dark frost under the side panels' white text
+- Contrast gate: measure the empty states under the four vocab themes too
+- Focus View: thinner card frost, so the empty routine reads at phone width
+- Contrast gate: measure Quick Actions' empty line in its real row
+- Make every empty state readable in every theme, and gate it
+- Toasts: the close (x) clears 4.5:1 on every toast type
+- Guided tour: ring and tooltip land on the target on iOS
+- Startup screen: drop the text shadows
+- Startup screen: quieter tip on phones
+- Startup screen: restore the shorter phone buttons, stronger blue on desktop art
+- Startup screen: light blue filter over the whole desktop picture
+- Startup screen: secondary column on desktop, bigger phone name, art clear of the use case
+- Startup screen: larger desktop footer, roomier phone tagline, shorter phone buttons
+- first-run: phone band fades in and out as one smooth swell
+- first-run: wide layout centred on the divider
+- first-run: tip level with the last button, phone papers lower still
+- first-run: tip lower, papers lower on phones, smoother fade, bluer corner
+- first-run: one checklist picture that carries on faintly under the text
+- first-run: a faint checklist behind the text on every layout
+- first-run: the rotating use case in medium weight, a step smaller
+- first-run: the checklist stays on small screens, faded behind the text
+- first-run: redesigned startup screen for phone and wide screens
+- style(logo): round the startup and Welcome Screen logo like an app icon
+- first-run: drop the "Complete. Cycle. Repeat." headline
+- first-run: "Complete. Cycle. Repeat." heads the startup screen
+- fix(due-dates): the overdue banner reads state, not the rows
+- docs(chrome), site(product): notices 'should' arrive with the side panel closed until that is confirmed by hand
+- site(product): What's New gains December and November 2026 - help window, notifications, readable themes, sound effects, refreshed look, keyboard shortcuts, Browse Routines
+- docs(chrome): store listing for the 2.700 upload - December What's New, reminders arrive with the side panel closed
+
+
 ## [2.700] - 2026-12-07
 - Help window: one message queue, recall, and occasional tips
 
