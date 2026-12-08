@@ -853,6 +853,30 @@ html[data-app-loaded="true"] .first-run-lite {
   html.mc-first-run #app-loader .first-run-btn-primary { padding-top: 14px; padding-bottom: 14px; }
 }
 
+/* No text shadows on the choice screen (Dec 2026 polish review): the heavy
+   --text-shadow-lg halo read as dated. Every line here measures 4.5:1 or
+   better on real pixels WITHOUT a shadow (the contrast check hides shadows
+   before sampling), so the shadow was only ever decoration on this screen.
+   The supporting lines step back by colour instead: the tagline at 90%
+   white, like the descriptor. Scoped to the first-run screen: the in-app
+   title screen (titleScreen.js) shares these classes over a different
+   background and keeps its shadows. */
+html.mc-first-run #app-loader .first-run-wordmark,
+html.mc-first-run #app-loader .first-run-descriptor,
+html.mc-first-run #app-loader .first-run-headline,
+html.mc-first-run #app-loader .first-run-tagline,
+html.mc-first-run #app-loader .first-run-usecase,
+html.mc-first-run #app-loader .first-run-tip,
+html.mc-first-run #app-loader .first-run-lite,
+html.mc-first-run #app-loader .first-run-restore,
+html.mc-first-run #app-loader .first-run-links,
+html.mc-first-run #app-loader .first-run-status {
+  text-shadow: none;
+}
+html.mc-first-run #app-loader .first-run-tagline {
+  color: rgba(255, 255, 255, 0.9);
+}
+
 /* Keyboard focus on the choice screen. The global ring is 2px of brand blue,
    which all but vanished on this blue-tinted photo (review, Oct 2026) — and
    the photo varies, so no single colour is safe on it. A white ring between
