@@ -651,17 +651,11 @@ html[data-app-loaded="true"] .first-run-lite {
    - more air between the tagline and the rotating use case, so the
      example reads as its own line, not the tagline's last;
    - shorter buttons, same width. 11px/13px padding keeps them at or over
-     the 44px touch minimum (measured 44.5px and 50px);
+     the 44px touch minimum (measured 50px and 51px);
    - the name a clear step above the headline: both were 21px. */
 @media (max-width: 959px), (max-height: 639px) {
   html.mc-first-run #app-loader .first-run-wordmark {
     font-size: 28px;
-  }
-}
-/* ...but 25px on the shortest phones (320x568), where every line counts. */
-@media (max-height: 600px) {
-  html.mc-first-run #app-loader .first-run-wordmark {
-    font-size: 25px;
   }
   html.mc-first-run #app-loader .first-run-tagline {
     margin-bottom: 16px;
@@ -673,6 +667,15 @@ html[data-app-loaded="true"] .first-run-lite {
   html.mc-first-run #app-loader .first-run-btn-primary {
     padding-top: 13px;
     padding-bottom: 13px;
+  }
+}
+/* ...but the name at 25px on the shortest phones (320x568), where every line
+   counts. Its own block, AFTER the one above so it wins: this rule once
+   closed that block early and carried the button and tagline rules into a
+   600px-tall-only query, and phones got the tall buttons back (Dec 2026). */
+@media (max-height: 600px) {
+  html.mc-first-run #app-loader .first-run-wordmark {
+    font-size: 25px;
   }
 }
 @media (max-height: 829px) and (max-width: 959px), (max-height: 639px) {
@@ -785,7 +788,7 @@ html[data-app-loaded="true"] .first-run-lite {
        and the tip, nothing at its left edge and bottom (long smootherstep
        ramps), and the desk in the top-right washed toward the background
        blue. The whole picture also carries a light blue filter (a multiply
-       by rgb(214, 228, 255), Dec 2026), so even the clear spotlight reads
+       by rgb(190, 210, 252), Dec 2026), so even the clear spotlight reads
        as blue paper, not white. The box matches
        its aspect ratio, so none of that is cropped off. */
     -webkit-mask-image: none;
