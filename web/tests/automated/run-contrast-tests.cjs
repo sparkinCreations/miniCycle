@@ -641,9 +641,12 @@ const EMPTY_STATES = [
     // container.
     { name: 'recurring toast', sel: '.contrast-probe-toast :is(.recurring-task-name, .recurring-info-note, .show-quick-actions, [id^="contrast-probe-settings"])', phone: true, toast: true,
       // It slides and fades in (notificationSlideIn): measured mid-animation,
-      // its text read faded and its line boxes landed partly off the toast,
-      // over the page, so the pass waits for the toast's own animations.
+      // its text read faded, so the pass waits for the toast's own animations.
+      // The app's other toasts are hidden while it is measured: they stack
+      // above it and dismiss on timers, and one leaving between finding the
+      // lines and the screenshot moved the toast out from under them.
       on: async (p) => p.evaluate(async () => {
+          document.querySelectorAll('#notification-container > .notification').forEach(o => { o.dataset.contrastHiddenToast = '1'; o.style.display = 'none'; });
           const n = document.createElement('div');
           n.className = 'notification show recurring contrast-probe-toast';
           n.innerHTML = '<div class="main-notification-content"><div class="recurring-task-name">"Call light in reach"</div>'
@@ -653,7 +656,10 @@ const EMPTY_STATES = [
           document.getElementById('notification-container').appendChild(n);
           await Promise.all(n.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})));
       }),
-      off: async (p) => p.evaluate(() => document.querySelectorAll('.contrast-probe-toast').forEach(n => n.remove())) },
+      off: async (p) => p.evaluate(() => {
+          document.querySelectorAll('.contrast-probe-toast').forEach(n => n.remove());
+          document.querySelectorAll('[data-contrast-hidden-toast]').forEach(o => { o.style.display = ''; delete o.dataset.contrastHiddenToast; });
+      }) },
     // Recent and Frequent are empty for a new user, but by the time this pass
     // runs the theme switching above has been recorded as recent use. The line
     // the panel renders (quickActionsManager) is put in its real slots row,
