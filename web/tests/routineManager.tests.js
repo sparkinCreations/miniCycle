@@ -787,6 +787,33 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         if ('showTaskInput' in home) throw new Error('Home View: the bar stays hidden by default (v2.529)');
     });
 
+    // The onboarding create path (the tour's "All Set!" → "Create your own
+    // routine", the Home View help window) is a separate onCreateBlank, and
+    // until Dec 2026 it never set showTaskInput: a routine created there IN
+    // Focus View landed with no input bar, unlike the menu's.
+    await test('showCycleCreationModal in Focus View opens the new routine\'s input bar; Home View does not', async () => {
+        const create = async (focusModeActive, name) => {
+            const mockData = createMockSchemaData();
+            mockData.settings = { ...(mockData.settings || {}), focusModeActive };
+            let done = false;
+            const deps = createValidDeps({
+                AppState: { isReady: () => true, get: () => mockData, update: async (fn) => { fn(mockData); } },
+                sanitizeInput: (input) => input.trim(),
+                completeInitialSetup: () => { done = true; }
+            });
+            new RoutineManager(deps).showCycleCreationModal();
+            await fillAndConfirmCreationDialog(name);
+            await waitForCondition(() => done, 3000);
+            return routineByTitle(mockData.data, name);
+        };
+        const focus = await create(true, 'Tour Focus Created');
+        if (!focus) throw new Error('routine not created in Focus View');
+        if (focus.showTaskInput !== true) throw new Error(`Focus View: showTaskInput should be true, got ${focus.showTaskInput}`);
+        const home = await create(false, 'Tour Home Created');
+        if (!home) throw new Error('routine not created in Home View');
+        if ('showTaskInput' in home) throw new Error('Home View: the bar stays hidden by default (v2.529)');
+    });
+
     await test('createNewMiniCycle handles duplicate title with numbered suffix', async () => {
         const notifications = [];
         const mockData = createMockSchemaData();

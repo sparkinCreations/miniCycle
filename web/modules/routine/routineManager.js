@@ -234,6 +234,16 @@ export class RoutineManager {
                         this.deps.showNotification(getLabel('notify.nameExists', { vars: { name: finalTitle } }), "warning", UI_TIMEOUTS.NOTIFICATION_LONG);
                     }
 
+                    // Same rule as the menu's Create New Routine (createNewMiniCycle):
+                    // created in Focus View, the empty routine opens its input bar.
+                    // This path is reached from Focus View too — the tour's "All Set!"
+                    // banner ("Create your own routine") and the Home View help
+                    // window — and until Dec 2026 it never set it, so a routine
+                    // created there landed on "Open the ⋯ menu… to show the task bar".
+                    // Set inside the update, before completeInitialSetup renders:
+                    // modeManager reads showTaskInput once during that render.
+                    const inFocusView = appState.get()?.settings?.focusModeActive === true;
+
                     await appState.update(state => {
                         getRoutines(state)[cycleId] = {
                             id: cycleId,
@@ -252,7 +262,8 @@ export class RoutineManager {
                                 repeatCount: 0,
                                 frequencyValue: 30,
                                 frequencyUnit: "minutes"
-                            }
+                            },
+                            ...(inFocusView ? { showTaskInput: true } : {})
                         };
 
                         setActiveRoutineId(state, cycleId);
