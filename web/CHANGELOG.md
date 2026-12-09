@@ -1,3 +1,12 @@
+## [2.703] - 2026-12-09
+- feat(focus-view): mark the active Task | Routine | Stats tab with a pill
+- fix(contrast): High Contrast menu badge and arrows
+- fix(contrast): main menu faded text and the recurring panel
+- test(contrast): hide the app's other toasts while the recurring toast is measured
+- test(contrast): wait for the recurring toast's slide-in before measuring
+- fix(contrast): recurring line, recurring toast and header chrome ink
+
+
 ## [2.702] - 2026-12-08
 - feat(welcome): Welcome Screen and loading screen take the startup screen's look
 
