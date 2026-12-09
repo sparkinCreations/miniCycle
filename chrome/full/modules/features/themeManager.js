@@ -33,7 +33,7 @@ import { renderCompleteAllButton } from '../ui/completeAllButton.js';
 import { isClickOnNotification } from '../ui/modalUtils.js';
 import { announce } from '../utils/announce.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
-import { applyReadableTextColors } from '../utils/readableText.js';
+import { applyReadableTextColors, applyEmptyStateInk } from '../utils/readableText.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -98,6 +98,7 @@ const VOCAB_THEME_CSS_VARS = {
     statsProgress:        '--pref-stats-progress',
     statsDoughnut:        '--pref-stats-doughnut',
     panelText:            '--pref-panel-text',
+    panelBg:              '--pref-panel-bg',
     resetFlash:           '--pref-reset-flash',
     celebrationBg:        '--pref-celebration-bg',
     celebrationShadow:    '--pref-celebration-shadow',
@@ -191,6 +192,8 @@ function _refreshLiveLensLabels() {
         // Footer and subtitle colours that read on this preset's background —
         // on body so they win over Personalization's root-level ones.
         applyReadableTextColors(body, activeTheme.colorPreset.appBg || null);
+        // The empty routine's lines on this theme's list frost and gradient.
+        applyEmptyStateInk(body, { page: activeTheme.colorPreset.appBg || null, list: activeTheme.colorPreset.taskListBg || null });
         root.dataset.vocabTheme = themeId;
         root.dataset.vocabThemeName = activeTheme.name;
     } else {
@@ -203,6 +206,7 @@ function _refreshLiveLensLabels() {
         // Remove the direct background override so Classic CSS / user colors take over.
         body.style.removeProperty('background');
         applyReadableTextColors(body, null);
+        applyEmptyStateInk(body);
         delete root.dataset.vocabTheme;
         delete root.dataset.vocabThemeName;
         _deps.applyCustomColors?.();

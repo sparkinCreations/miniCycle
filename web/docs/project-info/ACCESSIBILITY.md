@@ -252,8 +252,32 @@ over the part of the gradient behind it (gated in every state since Nov 2026, wh
 the default links went from plain white, 2.1-2.5:1, to deep navy, 5.5:1 desktop and
 6.2:1 phone), the Focus View "Complete task" button, and the task checkbox
 edge (reported only, a design choice). Text over the photographic backgrounds is
-reported as "incomplete", never failed; the two branded screens over the desk
-photo were measured by hand (below).
+reported as "incomplete", never failed. The Welcome Screen is measured on real
+pixels in the same runner (Dec 2026, below); the branded screens' earlier life
+over the desk photo was measured by hand (further below).
+
+#### Measured: the branded screens on deep blue (Dec 2026)
+
+None of the three branded screens sits on the desk photo any more. The startup
+(first-run) screen moved to a deep blue gradient with a drawn illustration in
+2.701; the in-app Welcome Screen and the returning-user loading screen followed
+in the next release. The startup screen and the Welcome Screen share one set of
+declarations in `styles/base/critical.css` (every `html.mc-first-run #app-loader …`
+selector is paired with a `#title-screen-stage …` twin, and `titleScreen.tests.js`
+fails if a pair is missing), so a contrast fix to one is a fix to both.
+
+| Surface | Measured | How |
+|---|---|---|
+| Welcome Screen, desktop 1280×900 (19 text lines) | **5.60–7.53:1** | gated: `run-contrast-tests.cjs`, "Welcome Screen" pass |
+| Welcome Screen, phone 390×844 (19 text lines) | **4.99–7.20:1** | gated, same pass |
+| Loading screen ("Tip", tip text, loading text) at 390×844, 1440×900, 1024×768, 320×568 | **5.49–7.44:1** | by hand, same method |
+
+The lowest line is the use-case sentence on a phone (4.99:1), where it crosses
+the faint illustration. The gate hides each text line, screenshots its rect and
+takes the worst pixel behind it, so it follows the art if the art changes.
+
+The section below is kept as history, and for its method and its scrim notes,
+which still apply to anything placed over a photograph.
 
 #### Measured: the branded screens over the desk photo (Sep 2026)
 

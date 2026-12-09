@@ -564,10 +564,6 @@ body.high-contrast:not(.dark-mode) .completed-tasks-header {
 }
 
 /* Empty state */
-body.high-contrast:not(.dark-mode) .empty-state-hint {
-    color: var(--color-white-a95);
-}
-
 body.high-contrast:not(.dark-mode) .empty-state-icon {
     opacity: 1;
 }

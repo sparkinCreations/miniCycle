@@ -1468,8 +1468,12 @@ export const DEFAULT_LABELS = deepFreeze({
         close:           'Close',
         closeAria:       'Close the Welcome Screen',
         openAria:        'Open the Welcome Screen',
+        // Same line as the first-run screen (firstRun.headline, baked in miniCycle.html).
+        headline:        'Complete. Cycle. Repeat.',
         tagline:         'Reusable checklists that reset on completion.',
+        tipHeader:       'Tip',
         tipAria:         'Open all tips',
+        legalAria:       'Legal pages',
         actionFailed:    'That option is unavailable right now.',
     },
 

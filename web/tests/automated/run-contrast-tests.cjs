@@ -768,6 +768,9 @@ function switchMode(mode) {
     }
     return before;
 }
+// Every line of text on the Welcome Screen (modules/ui/titleScreen.js).
+const WELCOME_SCREEN_LINES = '#title-screen :is(.first-run-wordmark, .first-run-descriptor, .first-run-headline, .first-run-tagline, .first-run-btn, #title-screen-close, .first-run-tip-header, .first-run-tip-text, .first-run-restore, .first-run-links a, .first-run-links span:not(.first-run-links-sep))';
+
 const BANNER_TARGETS = [
     { name: 'onboarding banner title', sel: '#first-run-welcome .first-run-welcome__title', min: 4.5 },
     { name: 'onboarding banner text', sel: '#first-run-welcome .first-run-welcome__message', min: 4.5 },
@@ -1101,6 +1104,43 @@ async function run() {
             }
             // Back to Classic, so the next size's presets are not painted under a vocab theme.
             await applyVocabTheme(page, { vocab: 'classic', dark: false });
+        }
+        await page.setViewportSize({ width: 1280, height: 900 });
+
+        // ── The Welcome Screen, on real pixels ──
+        // White text on the deep blue it shares with the startup screen, with
+        // the checklist art behind part of it: clear in a corner on a wide
+        // screen, a band under the use case on a phone. Each line is measured
+        // over what is actually painted behind it, at both sizes. The screen
+        // sets its own colours, so one theme covers it. The rotating use case
+        // is left out: it is the headline's white, and mid-crossfade its
+        // opacity is not the one it is read at.
+        console.log(`\n${colors.bold}— Welcome Screen —${colors.reset}`);
+        for (const size of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+            await page.setViewportSize(size);
+            await page.waitForTimeout(400);
+            await closeAllDialogs(page);
+            const label = `Welcome Screen / ${size.name}`;
+            let lines = [];
+            try {
+                await page.evaluate(() => document.getElementById('menu-open-title-screen')?.click());
+                await page.waitForSelector('#title-screen[open] .first-run-tip.visible', { timeout: 8000 });
+                await page.waitForTimeout(500);
+                lines = await measureEmptyLines(page, WELCOME_SCREEN_LINES);
+            } catch (e) {
+                console.log(`   ${colors.red}❌ ${label}: ${e.message.split('\n')[0]}${colors.reset}`);
+            } finally {
+                await page.evaluate(() => document.getElementById('title-screen-close')?.click());
+                await page.waitForTimeout(200);
+            }
+            // Brand 2, headline, tagline, three buttons, Close, tip 2, two quiet
+            // links, four legal links, the credit's three pieces: 19 lines.
+            if (lines.length < 19) { console.log(`   ${colors.red}❌ ${label}: ${lines.length} of 19 lines shown${colors.reset}`); serious.push(`${label}: ${lines.length} of 19 lines shown`); continue; }
+            for (const l of lines) {
+                const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                if (l.ratio >= l.min) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
+                else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
+            }
         }
         await page.setViewportSize({ width: 1280, height: 900 });
     } catch (e) {

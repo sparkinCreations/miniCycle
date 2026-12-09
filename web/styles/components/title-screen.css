@@ -2,18 +2,38 @@
    WELCOME SCREEN  (modules/ui/titleScreen.js — code name: titleScreen)
    =============================================================================
 
+   ONE LOOK, WRITTEN ONCE (Dec 2026)
+   This screen and the first-run startup screen are meant to be one place. The
+   startup screen's rules live in critical.css (pre-paint), each scoped
+   `html.mc-first-run #app-loader …`; every one of them carries a twin selector,
+   `#title-screen-stage …`, so the SAME declaration block styles this screen:
+   the blue background, the checklist art, the type sizes, the two-column wide
+   layout and every short-screen step. titleScreen.js builds the same markup
+   inside #title-screen-stage for those twins to land on.
+
+   So this file holds only:
+     1. the <dialog> shell and the stage's own box;
+     2. the base of the two wrappers whose class differs from the startup
+        screen's (.title-screen-inner for .first-run-choice, .title-screen-logo
+        for .loader-logo — see below);
+     3. what this screen has and the startup screen lacks: Close, the tip as a
+        button, two quiet links on one row, the credit and legal rows.
+
+   To change how BOTH screens look, edit critical.css. A rule added here for
+   something the startup screen also has is how the two drifted apart before.
+
    Deliberately NOT reusing .first-run-choice from critical.css. That class is
    hidden by `html:not(.mc-first-run) .first-run-choice { display: none }`, and a
    returning user never carries `mc-first-run` — the surface would be invisible
    to exactly the audience it exists for, silently.
 
-   The INNER classes from critical.css (.first-run-wordmark, .first-run-descriptor,
-   .first-run-btn, .first-run-buttons) ARE reused: they are self-contained, and
-   sharing them is what keeps this screen and the first-run screen visually
-   identical instead of drifting into two half-matching designs. That is why this
-   surface repeats #app-loader's background treatment below — those classes are
-   white-on-dark and need it.
+   CASCADE NOTE: main.css is linked BEFORE critical.css in miniCycle.html, so at
+   equal specificity critical.css wins. Base rules here are class-only (the
+   twins, one id, sit above them on purpose); a rule here that must beat a twin
+   is written `#title-screen #title-screen-stage …`.
    ============================================================================= */
+
+/* ── 1. Shell ─────────────────────────────────────────────────────────────── */
 
 #title-screen.title-screen {
     /* A <dialog> is UA-sized to its content; override to fill the viewport. */
@@ -24,55 +44,17 @@
     margin: 0;
     padding: 0;
     border: none;
-    overflow: auto;
+    /* The stage scrolls, not the dialog: the background is the stage's, and a
+       scrolling box keeps its own background still behind what scrolls. */
+    overflow: hidden;
+    background: transparent;
     color: var(--color-white);
-    /* Same treatment as #app-loader in critical.css, so the two screens read as
-       one place. Routine_Lists.webp is not precached, so an offline visit falls
-       back to the gradient alone — same as the first-run screen does today. */
-    background:
-        /* Readability scrim, MEASURED not eyeballed: the desk photo composited
-           with the blue overlay below is rgb(174, 200, 248) under the centre
-           column — nearly white. White text on that reaches only 1.69:1 even at
-           FULL opacity, against WCAG AA's 4.5:1, so raising text opacity cannot
-           fix it; the backdrop has to come down. Sized in % of the VIEWPORT and
-           painted on this full-screen element so it fades to nothing with no box
-           edge to clip against — an ellipse on the narrow centre column left
-           visible vertical seams. The photo still reads at the edges; the
-           content is anchored without sitting in a card. */
-        radial-gradient(ellipse 70% 65% at 50% 45%,
-            var(--color-black-a55) 0%,
-            var(--color-black-a46) 40%,
-            var(--color-black-a20) 75%,
-            var(--color-black-a0) 100%),
-        linear-gradient(135deg, var(--color-blue-4c79ff-a50), var(--color-blue-74c0fc-a45)),
-        url('../../assets/images/Stock/Routine_Lists.webp') center/cover no-repeat;
-}
-
-/* Match the first-run loader on narrow screens.
-   critical.css anchors that screen's photo `left center` under 768px while both
-   screens use `center` above it, so the Welcome Screen — which had no mobile
-   override at all — showed a different crop of the same image on phones. Same
-   photo, same scrim, same treatment; only the anchor differed. */
-@media (max-width: 768px) {
-    #title-screen.title-screen {
-        background:
-            radial-gradient(ellipse 70% 65% at 50% 45%,
-                var(--color-black-a55) 0%,
-                var(--color-black-a46) 40%,
-                var(--color-black-a20) 75%,
-                var(--color-black-a0) 100%),
-            linear-gradient(135deg, var(--color-blue-4c79ff-a50), var(--color-blue-74c0fc-a45)),
-            url('../../assets/images/Stock/Routine_Lists.webp') left center/cover no-repeat;
-    }
 }
 
 /* modals.css enumerates which dialog classes flip to flex; this one is not in
    that list, so state its own open/closed display. */
 #title-screen.title-screen[open] {
-    display: flex;
-    /* Column so .title-screen-inner can centre in the remaining space while the
-       footer holds the bottom edge. */
-    flex-direction: column;
+    display: block;
 }
 #title-screen.title-screen:not([open]) {
     display: none;
@@ -82,138 +64,88 @@
     background: rgba(0, 0, 0, 0.4);
 }
 
-.title-screen-inner {
+/* The stage: what #app-loader is to the startup screen. A FIXED height, not a
+   minimum: the art band between the use case and the buttons is a flex basis
+   that gives up its room when the screen is short, and it can only do that in
+   a box whose height is settled. Where even that is not enough the stage
+   scrolls (the startup screen cannot; it has less in it).
+   position + z-index make it a stacking context, so the art's z-index -1
+   stays above this box's own background. */
+.title-screen-stage {
     position: relative;
-    margin: auto;
+    z-index: 0;
+    box-sizing: border-box;
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+/* Centre the column with auto margins (below), not justify-content: when the
+   column is taller than the screen, `center` pushes its top out of reach above
+   the scroll area; auto margins fall to zero and it starts at the top.
+   The wide grid centres its rows itself and is left alone. */
+@media (max-width: 959px), (max-height: 639px) {
+    #title-screen #title-screen-stage {
+        justify-content: flex-start;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    #title-screen #title-screen-stage .title-screen-logo {
+        margin-top: auto;
+    }
+
+    #title-screen #title-screen-stage .title-screen-inner {
+        margin-bottom: auto;
+    }
+}
+
+/* ── 2. The two wrappers with their own class ─────────────────────────────── */
+
+/* .loader-logo's base (critical.css), which is not scoped and so has no twin. */
+.title-screen-logo {
+    display: block;
+    flex: none;
+    width: 120px;
+    height: 96px;
+    object-fit: contain;
+    /* Rounded like the startup screen's logo (.loader-logo, critical.css). */
+    border-radius: 15% / 18.75%;
+    filter: drop-shadow(0 4px 12px var(--overlay-backdrop));
+}
+
+@media (max-width: 768px) {
+    .title-screen-logo {
+        width: 100px;
+        height: 80px;
+    }
+}
+
+/* .first-run-choice's base (critical.css). */
+.title-screen-inner {
     display: flex;
     flex-direction: column;
     align-items: center;
     width: 300px;
     max-width: 84vw;
-    padding: var(--space-6) 0 0;
 }
 
-/* Matches #app-loader's .loader-logo placement so the two screens line up. */
-.title-screen-logo {
-    display: block;
-    margin: 0 auto var(--space-3);
-    /* Rounded like the startup screen's logo (.loader-logo, critical.css). */
-    border-radius: 15% / 18.75%;
-    filter: drop-shadow(0 4px 10px var(--overlay-backdrop));
+/* The twin leaves 28px under the column for the startup screen's boot status
+   line and progress bar, which this screen does not have. */
+#title-screen #title-screen-stage .title-screen-inner {
+    padding-bottom: var(--space-4);
 }
 
-.title-screen-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-    margin-top: var(--space-5);
-}
+/* ── 3. What only this screen has ─────────────────────────────────────────── */
 
-/* The quiet text links ("How cycles work", "Restore from a backup file"). They
-   share a line where it fits; in the 300px button column they need ~317px, so
-   they stack, each keeping .first-run-restore's own top margin. */
-.title-screen-links {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    column-gap: var(--space-5);
-}
-
-/* Credit line, mirroring the app footer's #copyright. Sits with the legal row as
-   the reference tier, beneath the actions. */
-.title-screen-credit {
-    margin: 0;
-    text-align: center;
-    color: var(--color-white);
-    opacity: 0.92;
-    font-size: var(--font-size-xs);
-    text-shadow: var(--text-shadow-lg);
-}
-
-.title-screen-credit a {
-    color: var(--color-white);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
-.title-screen-credit a:hover,
-.title-screen-credit a:focus-visible {
-    opacity: 1;
-}
-
-.title-screen-credit sup {
-    font-size: 0.7em;
-}
-
-/* Secondary tier: reference links, not destinations you act on. Small, quiet,
-   and wrapping so four of them survive a narrow viewport. */
-.title-screen-legal {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: var(--space-2) var(--space-3);
-    margin-top: 0;
-}
-
-.title-screen-legal a {
-    color: var(--color-white);
-    opacity: 0.92;
-    font-size: var(--font-size-xs);
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
-.title-screen-legal a:hover,
-.title-screen-legal a:focus-visible {
-    opacity: 1;
-}
-
-/* An <a> styled as .first-run-btn does NOT inherit a button's default centring —
-   .first-run-btn sets no text-align, and buttons only centre because the UA
-   stylesheet says so. Without this the "Official website" link sits left. */
-.title-screen-inner a.first-run-btn {
-    display: block;
-    text-align: center;
-    text-decoration: none;
-}
-
-/* Rotating tip. Occupies the slot the first-run screen gives its use-case line,
-   with the same unhurried rhythm — the audience differs, the cadence should not.
-   Chip treatment copied from .loader-tip in critical.css so the tip reads the
-   same on both screens; a fixed min-height stops the layout shifting as tips of
-   different lengths swap in. */
-.title-screen-tip {
-    display: block;
-    width: 300px;
-    max-width: 80vw;
-    min-height: 2.6em;
-    margin: var(--space-4) auto 0;
-    padding: 10px 24px;
-    border: none;
-    border-radius: 12px;
-    background: var(--color-black-a25);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    color: var(--color-white);
-    opacity: 0.85;
-    font-size: var(--font-size-sm);
-    line-height: 1.4;
-    text-align: center;
-    cursor: pointer;
-    transition: background var(--transition-fast) ease, opacity var(--transition-fast) ease;
-}
-
-.title-screen-tip:hover,
-.title-screen-tip:focus-visible {
-    background: var(--color-black-a38);
-    opacity: 1;
-}
-
-/* Quieter than the white action buttons — leaving is not the primary act here. */
+/* Close: with the actions, straight under the three buttons. Quieter than
+   they are — leaving is not the primary act here. */
 #title-screen-close {
-    margin-top: var(--space-5);
-    padding: var(--space-2-5) var(--space-5);
+    flex: none;
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-5);
     border: 1px solid var(--color-white-a55);
     border-radius: var(--radius-md);
     background: transparent;
@@ -228,34 +160,131 @@
     background: var(--color-white-a16);
 }
 
-/* Reference footer: credit + legal, pinned to the bottom of the overlay.
-   Narrow viewports stack the two rows — the credit line alone is ~250px, so
-   forcing one line on a phone would wrap mid-list and read worse. */
+/* The tip is a button here (it opens the tip archive); on the startup screen
+   it is plain text. .first-run-tip's twin gives it the look, this takes the
+   button off it. */
+.title-screen-tip {
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+/* This screen's tips are the in-app pool, which runs longer than the startup
+   screen's six (up to ~120 characters against ~65). Three lines are reserved,
+   not two, and the text may run wider than the 300px button column, so a long
+   tip neither wraps to a fourth line nor moves the buttons when it swaps in. */
+#title-screen #title-screen-stage .title-screen-tip {
+    width: 360px;
+    max-width: calc(100vw - 32px);
+}
+
+#title-screen #title-screen-stage .title-screen-tip .first-run-tip-text {
+    min-height: 4.35em; /* three lines of 1.45 */
+}
+
+.title-screen-tip:hover .first-run-tip-header,
+.title-screen-tip:focus-visible .first-run-tip-header {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+/* The same white ring between two dark bands as the startup screen's buttons
+   and links (critical.css), for the two controls only this screen has. */
+.title-screen-tip:focus-visible,
+#title-screen-close:focus-visible {
+    outline: 3px solid var(--color-white);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 9px var(--color-black-a60);
+}
+
+.title-screen-tip:focus-visible {
+    border-radius: var(--radius-sm);
+}
+
+/* The quiet text links ("How cycles work", "Restore from a backup file"): one
+   row. Wider than the button column it sits in, as .first-run-links is, so the
+   two fit on a line wherever the screen has room; each keeps
+   .first-run-restore's own top margin. */
+.title-screen-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: var(--space-4);
+    width: max-content;
+    max-width: calc(100vw - 32px);
+}
+
+/* Legal, then credit: two .first-run-links rows. The wrapper only groups them. */
 .title-screen-footer {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: var(--space-2);
-    width: 100%;
-    padding: 0 var(--space-4) var(--space-5);
 }
 
-/* Desktop: one row, and a step up in size. Being an overlay-level sibling (not
-   inside the 300px column) is what makes a single row possible. */
-@media (min-width: 1024px) {
+.title-screen-credit {
+    margin-bottom: 0;
+}
+
+.title-screen-credit sup {
+    font-size: 0.7em;
+}
+
+/* The credit line sits close under the legal row: one block of reference
+   links, the copyright closing it. */
+#title-screen #title-screen-stage .title-screen-credit {
+    margin-top: var(--space-1);
+}
+
+/* A phone under 770px tall (a 360x740 Android): the tip goes, 50px sooner than
+   on the startup screen, which has two rows fewer under it. The archive it
+   opens is still one tap away in the menu (Tips). */
+@media (max-height: 769px) and (max-width: 959px) {
+    #title-screen #title-screen-stage .title-screen-tip {
+        display: none;
+    }
+}
+
+/* Wide screens: the secondary group is the right-hand column, every line on
+   the same left edge (the twins move the tip, the restore link and the About
+   row; these are the pieces with this screen's own class). Close takes the row
+   under the buttons, the slot the startup screen keeps for its Lite link. */
+@media (min-width: 960px) and (min-height: 640px) {
+    #title-screen-close {
+        grid-area: lite;
+        margin-top: var(--space-4);
+        font-size: var(--font-size-base);
+    }
+
+    /* The secondary column runs the height of the buttons AND the Close row
+       under them, so its last line ends level with Close: one bottom line
+       across both columns, as on the startup screen, with room for a
+       three-line tip above the links. */
+    #title-screen #title-screen-stage .first-run-side {
+        grid-row: buttons / lite;
+    }
+
+    #title-screen #title-screen-stage .title-screen-tip {
+        width: auto;
+        max-width: none;
+    }
+
+    /* Wider than the startup screen's 320px, for the longer tips, and still
+       short of the clear part of the art in the top-right. */
+    #title-screen #title-screen-stage .title-screen-tip .first-run-tip-text {
+        max-width: 400px;
+    }
+
+    .title-screen-links {
+        justify-content: flex-start;
+    }
+
     .title-screen-footer {
-        flex-direction: row;
-        flex-wrap: wrap;
-        justify-content: center;
-        gap: var(--space-2) var(--space-5);
+        align-items: flex-start;
     }
 
-    .title-screen-footer .title-screen-credit,
-    .title-screen-footer .title-screen-legal a {
-        font-size: var(--font-size-sm);
-    }
-
-    .title-screen-footer .title-screen-legal {
-        gap: var(--space-2) var(--space-5);
+    /* As far under the links as they are under the tip. */
+    #title-screen #title-screen-stage .title-screen-legal {
+        margin-top: var(--space-5);
     }
 }

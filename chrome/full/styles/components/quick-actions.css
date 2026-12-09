@@ -313,8 +313,10 @@ body.hide-quick-actions .quick-actions-menu-row {
     font-size: 15px;
 }
 
+/* The row title's colour: the half-black this was measured 3.8:1 on the
+   menu's light top (Dec 2026). */
 .quick-actions-menu-row .quick-actions-empty-msg {
-    color: var(--overlay-heavy);
+    color: var(--color-black-a70);
     font-size: var(--font-size-xs);
 }
 
@@ -527,5 +529,5 @@ body.dark-mode .quick-actions-menu-row .quick-actions-slot.empty {
 }
 
 body.dark-mode .quick-actions-menu-row .quick-actions-empty-msg {
-    color: var(--color-white-a45);
+    color: var(--color-white-a70);
 }

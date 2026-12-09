@@ -19,6 +19,15 @@
  * <script> whose CSP hash changes on every edit. Do NOT merge them; share the
  * stylesheet instead.
  *
+ * HOW THE LOOK IS SHARED (Dec 2026)
+ * The markup below mirrors the first-run screen's, element for element, inside
+ * #title-screen-stage. Every first-run rule in critical.css carries a twin
+ * selector for that stage, so one declaration block styles both screens: the
+ * blue background, the checklist art, the two-column wide layout, the sizes.
+ * Change the startup screen there and this screen follows. Only what this
+ * screen has and that one lacks (Close, the credit and legal rows, the tip as
+ * a button) is styled in title-screen.css.
+ *
  * DELEGATION, NOT REIMPLEMENTATION
  * Each action clicks the menu button that already owns that behaviour, using the
  * same shape quickActionsManager uses. Reimplementing routine creation or import
@@ -71,6 +80,10 @@ const LEGAL_LINKS = [
     { href: 'legal/accessibility.html', labelKey: 'titleScreen.accessibility' },
     { href: 'legal/security.html', labelKey: 'titleScreen.security' }
 ];
+
+/** The bulb beside "Tip": the same drawing as the first-run screen's (miniCycle.html). */
+const TIP_ICON_PATH = 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2V17h5v-1.2c.1-.8.5-1.5 1.1-2A6 6 0 0 0 12 3z';
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
 class TitleScreen {
     constructor() {
@@ -261,10 +274,10 @@ class TitleScreen {
      * Same loading-tips.json both readers share; failure is silent on purpose —
      * a missing tip line costs nothing, and this surface's job is the buttons.
      *
-     * @param {HTMLElement} el - The element whose text rotates
+     * @param {HTMLElement} tipBtn - The tip button; its text line rotates
      * @returns {Promise<void>}
      */
-    async _startTips(el) {
+    async _startTips(tipBtn) {
         try {
             const data = await (await fetch('/modules/labels/loading-tips.json')).json();
             this._tips = Array.isArray(data?.inApp) ? data.inApp : [];
@@ -276,8 +289,14 @@ class TitleScreen {
         this._startUseCases();
         if (!this._tips.length || !this.overlay) return;
 
+        const el = tipBtn.querySelector(`.${DOM_CLASSES.FIRST_RUN_TIP_TEXT}`);
+        if (!el) return;
+
         this._tipIndex = Math.floor(Math.random() * this._tips.length);
         el.textContent = this._tips[this._tipIndex];
+        // The tip is laid out from the start (it reserves its two lines) and
+        // fades in once there is a tip to read, as on the first-run screen.
+        tipBtn.classList.add(DOM_CLASSES.VISIBLE);
 
         if (this._tips.length < 2) return;
         this._tipTimer = setInterval(() => {
@@ -363,19 +382,26 @@ class TitleScreen {
         this.overlay.setAttribute('aria-label', getLabel('titleScreen.name'));
         this.overlay.setAttribute('aria-modal', 'true');
 
-        const inner = document.createElement('div');
-        inner.className = DOM_CLASSES.TITLE_SCREEN_INNER;
+        // The stage plays the part #app-loader plays on the first-run screen:
+        // critical.css's first-run rules carry a twin selector for it.
+        const stage = document.createElement('div');
+        stage.id = DOM_IDS.TITLE_SCREEN_STAGE;
+        stage.className = DOM_CLASSES.TITLE_SCREEN_STAGE;
 
-        // Logo above the wordmark, matching #app-loader's .loader-logo. Decorative
-        // here: the wordmark beneath already names the app, so alt is empty and
-        // a screen reader is not told "miniCycle" twice.
+        // Logo above the wordmark, a sibling of the column as .loader-logo is on
+        // the first-run screen (the wide grid places it on its own row).
+        // Decorative here: the wordmark beneath already names the app, so alt is
+        // empty and a screen reader is not told "miniCycle" twice.
         const logo = document.createElement('img');
         logo.src = 'assets/images/logo/minicycle_logo_icon.png';
         logo.alt = '';
-        logo.width = 96;
-        logo.height = 77;
+        logo.width = 120;
+        logo.height = 96;
         logo.className = DOM_CLASSES.TITLE_SCREEN_LOGO;
-        inner.appendChild(logo);
+        stage.appendChild(logo);
+
+        const inner = document.createElement('div');
+        inner.className = DOM_CLASSES.TITLE_SCREEN_INNER;
 
         // Brand block — same classes as the first-run screen so the two match.
         const brand = document.createElement('div');
@@ -388,6 +414,11 @@ class TitleScreen {
         descriptor.textContent = getLabel('titleScreen.descriptor');
         brand.append(wordmark, descriptor);
         inner.appendChild(brand);
+
+        const headline = document.createElement('p');
+        headline.className = 'first-run-headline';
+        headline.textContent = getLabel('titleScreen.headline');
+        inner.appendChild(headline);
 
         const tagline = document.createElement('p');
         tagline.className = 'first-run-tagline';
@@ -409,16 +440,79 @@ class TitleScreen {
         useCase.append(useCaseA, useCaseB);
         inner.appendChild(useCase);
 
+        // The checklist picture (critical.css paints it): a band under the use
+        // case on a phone, the top-right corner on a wide screen.
+        const art = document.createElement('div');
+        art.className = 'first-run-art';
+        art.setAttribute('aria-hidden', 'true');
+        inner.appendChild(art);
+
         const actions = document.createElement('div');
-        actions.className = DOM_CLASSES.TITLE_SCREEN_ACTIONS;
+        actions.className = `first-run-actions ${DOM_CLASSES.TITLE_SCREEN_ACTIONS}`;
+        // One solid button and two outlined ones, as on the first-run screen.
+        // Creating a routine leads: it is the one act with no other short way in.
         const buttons = document.createElement('div');
         buttons.className = 'first-run-buttons';
         buttons.append(
-            this._buildAction(DOM_IDS.TITLE_SCREEN_CREATE_ROUTINE, 'titleScreen.createRoutine', DOM_IDS.NEW_MINI_CYCLE),
-            this._buildAction(DOM_IDS.TITLE_SCREEN_OPEN_ROUTINE, 'titleScreen.openRoutine', DOM_IDS.OPEN_MINI_CYCLE),
-            this._buildAction(DOM_IDS.TITLE_SCREEN_USER_MANUAL, 'titleScreen.userManual', DOM_IDS.OPEN_USER_MANUAL)
+            this._buildAction(DOM_IDS.TITLE_SCREEN_CREATE_ROUTINE, 'titleScreen.createRoutine', DOM_IDS.NEW_MINI_CYCLE, 'first-run-btn first-run-btn-primary'),
+            this._buildAction(DOM_IDS.TITLE_SCREEN_OPEN_ROUTINE, 'titleScreen.openRoutine', DOM_IDS.OPEN_MINI_CYCLE, 'first-run-btn first-run-btn-secondary'),
+            this._buildAction(DOM_IDS.TITLE_SCREEN_USER_MANUAL, 'titleScreen.userManual', DOM_IDS.OPEN_USER_MANUAL, 'first-run-btn first-run-btn-secondary')
         );
         actions.appendChild(buttons);
+
+        // Close sits with the actions, straight under the three buttons: the
+        // slot the first-run screen keeps for its "Try the Lite version" link.
+        // It comes before the secondary group in the markup so the Tab order
+        // matches what is seen on a phone and on a wide screen alike.
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.id = DOM_IDS.TITLE_SCREEN_CLOSE;
+        closeBtn.textContent = getLabel('titleScreen.close');
+        closeBtn.setAttribute('aria-label', getLabel('titleScreen.closeAria'));
+        this._bind(closeBtn, 'click', () => this.close());
+        actions.appendChild(closeBtn);
+
+        // The secondary group: tip, quiet links, credit and legal. Stacked
+        // under the buttons on a phone; the right-hand column behind the
+        // divider on a wide screen (.first-run-side in critical.css).
+        const side = document.createElement('div');
+        side.className = 'first-run-side';
+
+        // The tip line doubles as the way into the full archive — this surface was
+        // meant to be where a user catches tips they missed, not just a menu.
+        const tipBtn = document.createElement('button');
+        tipBtn.type = 'button';
+        tipBtn.id = DOM_IDS.TITLE_SCREEN_TIP_BTN;
+        tipBtn.className = `first-run-tip ${DOM_CLASSES.TITLE_SCREEN_TIP}`;
+        tipBtn.setAttribute('aria-label', getLabel('titleScreen.tipAria'));
+        const tipHeader = document.createElement('div');
+        tipHeader.className = 'first-run-tip-header';
+        const tipIcon = document.createElementNS(SVG_NS, 'svg');
+        tipIcon.setAttribute('class', 'first-run-tip-icon');
+        tipIcon.setAttribute('aria-hidden', 'true');
+        tipIcon.setAttribute('viewBox', '0 0 24 24');
+        tipIcon.setAttribute('width', '18');
+        tipIcon.setAttribute('height', '18');
+        tipIcon.setAttribute('fill', 'none');
+        tipIcon.setAttribute('stroke', 'currentColor');
+        tipIcon.setAttribute('stroke-width', '1.8');
+        tipIcon.setAttribute('stroke-linecap', 'round');
+        tipIcon.setAttribute('stroke-linejoin', 'round');
+        const tipIconPath = document.createElementNS(SVG_NS, 'path');
+        tipIconPath.setAttribute('d', TIP_ICON_PATH);
+        tipIcon.appendChild(tipIconPath);
+        tipHeader.append(tipIcon, getLabel('titleScreen.tipHeader'));
+        const tipText = document.createElement('div');
+        tipText.className = DOM_CLASSES.FIRST_RUN_TIP_TEXT;
+        tipBtn.append(tipHeader, tipText);
+        this._bind(tipBtn, 'click', () => {
+            // Optional + cross-phase: if the archive never loaded, the tip line is
+            // still readable, it just does not expand.
+            this.close();
+            setTimeout(() => this.deps.openTipArchive?.(), 0);
+        });
+        side.appendChild(tipBtn);
+        this._startTips(tipBtn);
 
         // Restoring a backup is a RECOVERY path, not a daily action — same tier
         // and same treatment as "Restore from a backup file" on the first-run
@@ -453,19 +547,27 @@ class TitleScreen {
             DOM_IDS.RESTORE_MINI_CYCLES,
             'first-run-restore'
         ));
-        actions.appendChild(links);
+        side.appendChild(links);
 
-        inner.appendChild(actions);
-
-        // Credit line, same shape as #copyright in the app footer:
-        //   © <year> sparkinCreations • miniCycle™
+        // Credit line, after #copyright in the app footer:
+        //   © <year> sparkinCreations · miniCycle™
         // The website lives here rather than as a primary button — it is
         // reference material, the same tier as the legal links beneath it.
+        // Both rows are .first-run-links, the first-run screen's About row, so
+        // they take its size, its dots and its focus ring.
+        const sep = () => {
+            const dot = document.createElement('span');
+            dot.className = 'first-run-links-sep';
+            dot.setAttribute('aria-hidden', 'true');
+            dot.textContent = '·';
+            return dot;
+        };
+
         const credit = document.createElement('p');
-        credit.className = DOM_CLASSES.TITLE_SCREEN_CREDIT;
-        credit.append(
-            `${getLabel('titleScreen.copyright', { vars: { year: new Date().getFullYear() } })} `
-        );
+        credit.className = `first-run-links ${DOM_CLASSES.TITLE_SCREEN_CREDIT}`;
+        const year = document.createElement('span');
+        year.textContent = getLabel('titleScreen.copyright', { vars: { year: new Date().getFullYear() } });
+        credit.appendChild(year);
 
         const company = document.createElement('a');
         company.id = DOM_IDS.TITLE_SCREEN_WEBSITE;
@@ -476,7 +578,7 @@ class TitleScreen {
         company.textContent = getLabel('titleScreen.company');
         credit.appendChild(company);
 
-        credit.append(' \u2022 ');
+        credit.appendChild(sep());
 
         const product = document.createElement('a');
         product.href = 'pages/product.html';
@@ -485,13 +587,15 @@ class TitleScreen {
         product.title = getLabel('titleScreen.productTitle');
         product.textContent = getLabel('titleScreen.product');
         const tm = document.createElement('sup');
-        tm.textContent = '\u2122';
+        tm.textContent = '™';
         product.appendChild(tm);
         credit.appendChild(product);
 
-        const legal = document.createElement('div');
-        legal.className = DOM_CLASSES.TITLE_SCREEN_LEGAL;
-        LEGAL_LINKS.forEach(({ href, labelKey }) => {
+        const legal = document.createElement('nav');
+        legal.className = `first-run-links ${DOM_CLASSES.TITLE_SCREEN_LEGAL}`;
+        legal.setAttribute('aria-label', getLabel('titleScreen.legalAria'));
+        LEGAL_LINKS.forEach(({ href, labelKey }, index) => {
+            if (index > 0) legal.appendChild(sep());
             const a = document.createElement('a');
             a.href = href;
             a.target = '_blank';
@@ -500,43 +604,23 @@ class TitleScreen {
             legal.appendChild(a);
         });
 
-        // The tip line doubles as the way into the full archive — this surface was
-        // meant to be where a user catches tips they missed, not just a menu.
-        const tipBtn = document.createElement('button');
-        tipBtn.type = 'button';
-        tipBtn.id = DOM_IDS.TITLE_SCREEN_TIP_BTN;
-        tipBtn.className = DOM_CLASSES.TITLE_SCREEN_TIP;
-        tipBtn.setAttribute('aria-label', getLabel('titleScreen.tipAria'));
-        this._bind(tipBtn, 'click', () => {
-            // Optional + cross-phase: if the archive never loaded, the tip line is
-            // still readable, it just does not expand.
-            this.close();
-            setTimeout(() => this.deps.openTipArchive?.(), 0);
-        });
-        inner.appendChild(tipBtn);
-        this._startTips(tipBtn);
-
-        const closeBtn = document.createElement('button');
-        closeBtn.type = 'button';
-        closeBtn.id = DOM_IDS.TITLE_SCREEN_CLOSE;
-        closeBtn.textContent = getLabel('titleScreen.close');
-        closeBtn.setAttribute('aria-label', getLabel('titleScreen.closeAria'));
-        this._bind(closeBtn, 'click', () => this.close());
-        inner.appendChild(closeBtn);
-
-        // Reference tier LAST, below the close action — the conventional footer
-        // position. Order matches the app's own footer (#copyright in
-        // miniCycle.html): credit first, then the legal pages. Wrapped so desktop
-        // can lay the two out as a single row; narrow viewports stack them.
-        // NOT a child of .title-screen-inner: that column is capped at 300px, so a
-        // footer inside it could never form one row. It is a sibling pinned to the
-        // bottom of the overlay, which is also where "footer" belongs.
+        // Reference tier LAST: the legal pages, then the credit line closing the
+        // screen, where a copyright line conventionally sits (MJ, Dec 2026; it
+        // was credit first until then, after the app footer's #copyright).
+        // Part of the secondary group, as the first-run screen's About row is:
+        // under everything on a phone, the foot of the right-hand column on a
+        // wide screen. (Until Dec 2026 it was a row pinned to the bottom of the
+        // overlay, centred under a single column.)
         const footer = document.createElement('div');
         footer.className = DOM_CLASSES.TITLE_SCREEN_FOOTER;
-        footer.append(credit, legal);
+        footer.append(legal, credit);
+        side.appendChild(footer);
 
-        this.overlay.appendChild(inner);
-        this.overlay.appendChild(footer);
+        actions.appendChild(side);
+        inner.appendChild(actions);
+
+        stage.appendChild(inner);
+        this.overlay.appendChild(stage);
         document.body.appendChild(this.overlay);
 
         this.overlay._previousFocus = document.activeElement;

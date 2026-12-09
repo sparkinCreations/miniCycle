@@ -1,3 +1,7 @@
+## [2.702] - 2026-12-08
+- feat(welcome): Welcome Screen and loading screen take the startup screen's look
+
+
 ## [2.701] - 2026-12-08
 - Vocab themes: dark frost under the side panels' white text
 - Contrast gate: measure the empty states under the four vocab themes too
