@@ -1,3 +1,12 @@
+## [2.704] - 2026-12-09
+- test: update test count (Task Timer suite)
+- Plugin system Milestone D: Task Timer v1
+- Plugins: catalog, controller and Task Button Plugins section (Task Timer plan, Milestone C)
+- Task Timer plan: record decisions and Milestones A and B
+- Schema 2.6: optional plugins section for plugin-owned data (Task Timer plan, Milestone B)
+- Plugin host: derive lifecycle events from AppState changes (Task Timer plan, Milestone A)
+
+
 ## [2.703] - 2026-12-09
 - feat(focus-view): mark the active Task | Routine | Stats tab with a pill
 - fix(contrast): High Contrast menu badge and arrows

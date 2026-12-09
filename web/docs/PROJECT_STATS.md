@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.703 |
+| **App Version** | 2.704 |
 | **Lite Version** | 2.097 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 179 |
-| **Total Tests** | 4383 |
-| **CSS Files** | 45 |
-| **JSDoc Blocks** | 1811 |
+| **Total Modules** | 186 |
+| **Total Tests** | 4492 |
+| **CSS Files** | 46 |
+| **JSDoc Blocks** | 1903 |
 | **Documentation Files** | 263 |
 
 ---
@@ -37,19 +37,19 @@
 |-----------|-------|---------|
 | `boot/` | 7 | Boot sequence, orchestration, module loading |
 | `core/` | 8 | AppState, appInit, appContext, DI base, constants |
-| `task/` | 13 | Task CRUD, DOM, events, drag-drop, validation |
+| `task/` | 14 | Task CRUD, DOM, events, drag-drop, validation |
 | `routine/` | 15 | Routine management, switching, migration |
 | `recurring/` | 18 | Recurring task scheduling, panel, activation |
-| `ui/` | 47 | Modals, menus, settings, onboarding, gestures |
+| `ui/` | 48 | Modals, menus, settings, onboarding, gestures |
 | `features/` | 13 | Themes, stats, achievements, history, reminders |
-| `utils/` | 35 | Notifications, device detection, utilities |
+| `utils/` | 36 | Notifications, device detection, utilities |
 | `labels/` | 4 | Default labels + label resolver |
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
 | `progress/` | 1 | Cycle completion tracking |
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 9 | Test infrastructure |
-| `other/` | 3 | Plugins, experimental |
-| **Total** | **179** | |
+| `other/` | 7 | Plugins, experimental |
+| **Total** | **186** | |
 
 ---
 
@@ -58,11 +58,11 @@
 | File | Lines | Purpose |
 |------|-------|---------|
 | `miniCycle-main.js` | ~50 | Entrypoint |
-| `modules/boot/orchestrator.js` | ~1331 | Sequence control + boot UI + early coordination |
+| `modules/boot/orchestrator.js` | ~1336 | Sequence control + boot UI + early coordination |
 | `modules/boot/coreBoot.js` | ~770 | Core state & init |
 | `modules/boot/featureBoot.js` | ~631 | DI wiring hub |
 | `modules/boot/uiBoot.js` | ~1562 | UI handlers |
-| **Total** | **~4344** | |
+| **Total** | **~4349** | |
 
 ---
 
@@ -70,8 +70,8 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4383 |
-| Test Files | 154 |
+| Total Tests | 4492 |
+| Test Files | 157 |
 | Platforms Tested | Mac, iPad, iPhone |
 
 > **Note:** Test file count is `.tests.js` files only. The `tests/` directory also contains a few helper/utility files (testHelpers.js, testContext.js, performance.benchmark.js, etc.).
