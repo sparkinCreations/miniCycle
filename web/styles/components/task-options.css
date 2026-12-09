@@ -185,6 +185,23 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     filter: brightness(0.85);
 }
 
+/* A plugin-supplied task option (task/taskOptionRegistry.js). Resting, it reads
+   like the other neutral options; pressed (a toggle that is on), it takes the
+   app blue with white, the same pairing as the other active options. */
+.plugin-task-btn,
+.plugin-task-btn .icon {
+    color: var(--theme-text-on-surface);
+}
+
+.task-btn.plugin-task-btn.active {
+    background-color: var(--color-primary-dark);
+    color: var(--color-white);
+}
+
+.task-btn.plugin-task-btn.active .icon {
+    color: var(--color-white);
+}
+
 .edit-btn,
 .edit-btn .icon {
     color: var(--theme-text-on-surface);
@@ -859,6 +876,28 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     margin: 0 auto;
 }
 
+/* Task Button Plugins section (rows built by taskOptionsCustomizer.buildPluginsSection).
+   Placement only: the Add / Remove buttons take their look from the button system. */
+#task-options-plugins:empty {
+    display: none;
+}
+
+.plugin-option-item .option-compact-content {
+    flex-wrap: nowrap;
+}
+
+/* The name shares its line with a button, so it may wrap rather than be cut
+   off ("Sample Butt…" in the 220px column, Dec 2026). */
+.plugin-option-item .option-label {
+    min-width: 0;
+    white-space: normal;
+}
+
+.plugin-option-item .plugin-row-btn {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
 /* Customize button */
 .task-btn.customize-btn {
     font-weight: bold;
@@ -943,7 +982,8 @@ body.dark-mode .recurring-btn .icon {
 body.dark-mode .task-btn.priority-btn.priority-active .icon,
 body.dark-mode .task-btn.recurring-btn.active .icon,
 body.dark-mode .task-btn.enable-task-reminders.reminder-active .icon,
-body.dark-mode .task-btn.set-due-date.active .icon {
+body.dark-mode .task-btn.set-due-date.active .icon,
+body.dark-mode .task-btn.plugin-task-btn.active .icon {
     color: var(--color-white);
 }
 

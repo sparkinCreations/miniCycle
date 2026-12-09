@@ -1,7 +1,7 @@
 # miniCycle Schema 2.6 Documentation
 
 **Version**: See [PROJECT_STATS.md](../PROJECT_STATS.md)
-**Last verified:** Nov 10 2026
+**Last verified:** Nov 10 2026 · `plugins` section added Dec 7 2026
 
 Schema 2.6 (shipped with v2.573, Sep 19 2026): routines keyed by a generated id under `data.routine`, priority as a level, one `autoClear` map. Checked field by field against `createInitialSchemaData()`, `schemaMigration26.js` and the modules that write each field.
 
@@ -298,6 +298,16 @@ colours of the user's own, the Golden or Ocean preset is written into `settings.
     // keeps `nextReminderTime`, `reminderStartTime` and `timesReminded` here.
     // NOT here: `customMessages`. Nothing reads one; the only write is the
     // .mcyc importer copying it into a routine's own `reminders` object.
+  },
+
+  plugins: {                               // OPTIONAL — absent until a plugin stores data
+    taskTimer: {                           // keyed by plugin id; see "Plugins" below
+      requestedEnabled: true,
+      enabledRoutineIds: ["routine-…"],
+      lastUsedPluginVersion: "1.0.0",
+      dataVersion: 1,                      // the plugin's own version, not the schema's
+      data: { /* owned by the plugin */ }
+    }
   }
 }
 ```
@@ -665,6 +675,49 @@ The reminders form also saves `privacyNoticeOpen`, and the scheduler keeps
 `nextReminderTime`, `reminderStartTime` and `timesReminded` on this object. Defaults
 are `DEFAULT_REMINDERS` (`core/constants.js`), which readers substitute when
 `customReminders` is absent.
+
+### Plugins
+
+Optional data owned by first-party plugins (the first is Task Timer —
+`docs/future-work/MINICYCLE_PLUGIN_SYSTEM_AND_TASK_TIMER_PLAN.md`). **Absent** until a
+plugin stores something; a document without it is complete.
+
+**Adding it needed no migration and no version bump.** The 2.6 document carries an
+unknown top-level section through every core path — load, save, the restore
+validator (`validateStatePayloadString`), the import sanitizer and the 2.5 → 2.6
+migration. Verified Dec 7 2026 and pinned by `tests/pluginData.tests.js` ("Carried by
+Core Paths"): add an allowlist to any of those paths and that group fails.
+
+| Field (per plugin id) | Type | Description |
+|-------|------|-------------|
+| `requestedEnabled` | boolean | The user turned the plugin on. A request, not proof the code exists on this device |
+| `enabledRoutineIds` | string[] | Routines that show the plugin's controls (per-routine opt-in) |
+| `lastUsedPluginVersion` | string \| null | Plugin version that last wrote the namespace |
+| `dataVersion` | integer ≥ 1 | The plugin's own data version. A third, independent stamp: not the document's `schemaVersion`, not a task's `schemaVersion` |
+| `data` | any JSON | Owned by the plugin; nothing else reads it |
+
+Rules (`modules/utils/pluginData.js`):
+
+- **Read and write only through the helpers** — `getPlugins`, `getPluginNamespace`,
+  `setPluginNamespace`, `removePluginNamespace` — inside an `AppState.update()`
+  producer, the same rule as `cycleMode.js` for routines.
+- **Ids** match `^[A-Za-z][A-Za-z0-9_-]{0,63}$` and are never `__proto__`,
+  `constructor` or `prototype`. `data` must be plain JSON (no prototype keys, depth
+  ≤ `PLUGIN_STORAGE.MAX_DEPTH`); the whole section ≤ `PLUGIN_STORAGE.MAX_BYTES`
+  (1 MB — every save rewrites the document), at most `PLUGIN_STORAGE.MAX_NAMESPACES` ids.
+- **Unknown ids are kept**, opaque and inert: a namespace whose plugin is not
+  installed here is never run and never dropped.
+- **Restore** (`preparePluginsForRestore`, called by every whole-document restore —
+  Restore All Routines, automatic backups, backup-folder files, the first-run screen,
+  the pre-migration copy): a backup **without** `plugins` keeps this device's section
+  (a backup made before a plugin existed is not a request to delete its history); a
+  backup **with** one replaces the namespaces it carries and keeps device-only ones;
+  anything unusable is left out and the restore says so
+  (`notify.restorePluginDataSkipped`).
+- **Not in undo.** Plugin data is outside `buildSnapshotSignature()` on purpose: undo
+  is for routine edits, and a recorded time is not rolled back by unchecking a task.
+- **Not in `.mcyc`.** A routine file stays core-only; plugin data travels in full
+  backups.
 
 ## Undo Snapshots — new state surfaces must join the signature
 

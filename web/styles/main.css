@@ -56,6 +56,7 @@
 
 /* Task action buttons and options */
 @import './components/task-options.css?v=2.703';
+@import './components/task-timer.css?v=2.703';
 
 /* Generic button styles */
 @import './components/buttons.css?v=2.703';

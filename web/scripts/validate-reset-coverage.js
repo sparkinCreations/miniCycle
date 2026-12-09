@@ -14,9 +14,12 @@
  *
  * This is not hypothetical. backupRestoreManager.js carries the comment
  * "Add new plugin keys HERE" above STORAGE_KEYS.TIME_TRACKER precisely because
- * pluginIntegrationGuide.js tells plugin authors to name keys like
+ * the plugin guide of the time told plugin authors to name keys like
  * `timeTrackerData` — no "miniCycle" anywhere in it. That instruction plus an
- * unguarded list is a standing invitation to add key #26 and never notice.
+ * unguarded list was a standing invitation to add key #26 and never notice.
+ * (The guide and its example tracker were removed in Dec 2026: plugin data now
+ * lives in the document's `plugins` section. The key stays swept for any
+ * device that ran the example.)
  *
  * Coverage means one of:
  *   DYNAMIC    the key matches the sweep's substring rule (checked against the

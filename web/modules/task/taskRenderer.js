@@ -25,6 +25,7 @@ import { createDIModule, required, optional } from '../core/diBase.js';
 import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
+import { renderRoutineFooters } from '../ui/routineFooterRegistry.js';
 // NOTE: taskToAddTaskOptions injected via DI to avoid duplicate module loading
 
 // ============================================================================
@@ -323,6 +324,11 @@ export class TaskRenderer {
         // (uiOrchestrator._fullRender) does not await it, so anything that
         // re-filters from there runs against the pre-render DOM.
         this.deps.reapplyActiveFilter?.();
+
+        // Plugin strips at the bottom of the routine card (the Task Timer's).
+        // Nothing is registered, and nothing is added to the page, unless the
+        // user turned a plugin on for this routine.
+        renderRoutineFooters(this.deps.AppState.isReady() ? this.deps.AppState.get() : null);
 
     }
 

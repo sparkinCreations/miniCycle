@@ -1548,6 +1548,9 @@ function buildModuleDependencies(manifest, deps, coreResult) {
         reapplyActiveFilter: (...args) => deps.ui?.reapplyActiveFilter?.(...args),
         // Provided by basicPluginSystem module — instance accessor
         pluginManager: () => deps.plugins?.pluginManager,
+        // Provided by pluginController module — instance accessor (call it to get
+        // the controller; undefined until Phase 7 has run)
+        pluginController: () => deps.plugins?.pluginController,
         // Provided by dataValidator module — utils API category
         DataValidator: () => deps.utils?.DataValidator,
         // Registered by coreBoot at deps.core (migration module export) — utils/cycle kept as legacy fallbacks

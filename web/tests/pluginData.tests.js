@@ -1,0 +1,246 @@
+/**
+ * PluginData Tests
+ * Tests for modules/utils/pluginData.js — the optional `plugins` section of
+ * the 2.6 state document — and for the core paths that must carry it.
+ *
+ * The section relies on the document being adaptable: nothing in the load,
+ * validate, sanitize or migrate paths may drop an unknown top-level section.
+ * The "carried by core paths" group pins that, so an allowlist added to any
+ * of them later fails here instead of silently deleting plugin data.
+ */
+
+import {
+    isValidPluginId,
+    isJsonSafe,
+    normalizePluginsSection,
+    getPlugins,
+    getPluginNamespace,
+    setPluginNamespace,
+    removePluginNamespace,
+    listPluginIdsWithData,
+    preparePluginsForRestore
+} from '../modules/utils/pluginData.js';
+import { PLUGIN_STORAGE } from '../modules/core/constants.js';
+
+/** A timer namespace and one for a plugin this build does not have. */
+function samplePlugins() {
+    return {
+        taskTimer: {
+            requestedEnabled: true,
+            enabledRoutineIds: ['routine-a'],
+            lastUsedPluginVersion: '1.0.0',
+            dataVersion: 1,
+            data: { sessions: [{ id: 'seg-1', routineId: 'routine-a', taskId: 'task-1', elapsedMs: 125000, endReason: 'task_completed' }] }
+        },
+        futurePlugin: {
+            requestedEnabled: false,
+            enabledRoutineIds: [],
+            lastUsedPluginVersion: '3.2.0',
+            dataVersion: 7,
+            data: { anything: ['the', { shape: 'is theirs' }] }
+        }
+    };
+}
+
+/** A minimal 2.6 document, optionally with a plugins section. */
+function sampleDocument(plugins) {
+    const doc = {
+        schemaVersion: '2.6',
+        metadata: { schemaVersion: '2.6', lastModified: 1000 },
+        settings: {},
+        appState: { activeRoutineId: 'routine-a' },
+        data: { routine: { 'routine-a': { id: 'routine-a', title: 'A', cycleCount: 0, tasks: [] } } },
+        userProgress: { cyclesCompleted: 0 }
+    };
+    if (plugins) doc.plugins = plugins;
+    return doc;
+}
+
+export async function runPluginDataTests(resultsDiv, isPartOfSuite = false) {
+    resultsDiv.innerHTML = '<h2>PluginData Tests</h2><h3>Running tests...</h3>';
+    let passed = 0, total = 0;
+
+    async function test(name, testFn) {
+        total++;
+        try {
+            await testFn();
+            resultsDiv.innerHTML += `<div class="result pass">✅ ${name}</div>`;
+            passed++;
+        } catch (error) {
+            resultsDiv.innerHTML += `<div class="result fail">❌ ${name}: ${error.message}</div>`;
+            console.error(`Test failed: ${name}`, error);
+        }
+    }
+
+    // === VALIDATION ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🛡️ Validation</h4>';
+
+    await test('ids: ordinary ids pass; prototype names, spaces and empties fail', () => {
+        for (const ok of ['taskTimer', 'a', 'plugin_2', 'x-y']) if (!isValidPluginId(ok)) throw new Error(`${ok} rejected`);
+        for (const bad of ['__proto__', 'constructor', 'prototype', '', 'bad id', '1abc', 5, null, 'a'.repeat(65)]) {
+            if (isValidPluginId(bad)) throw new Error(`${String(bad)} accepted`);
+        }
+    });
+
+    await test('data: plain JSON passes; functions, NaN, Dates, prototype keys and deep nesting fail', () => {
+        if (!isJsonSafe({ a: [1, 'x', null, true, { b: 2 }] })) throw new Error('plain JSON rejected');
+        const deep = {}; let cur = deep;
+        for (let i = 0; i < PLUGIN_STORAGE.MAX_DEPTH + 2; i++) { cur.n = {}; cur = cur.n; }
+        const bad = [() => 1, NaN, Infinity, new Date(), JSON.parse('{"__proto__":{"x":1}}'), { constructor: 1 }, deep, undefined];
+        bad.forEach((v, i) => { if (isJsonSafe(v)) throw new Error(`case ${i} accepted`); });
+    });
+
+    await test('section: hostile ids and prototype keys are dropped, the rest kept, nothing polluted', () => {
+        const section = JSON.parse(`{
+            "__proto__": { "dataVersion": 1, "data": { "polluted": true } },
+            "bad id": { "dataVersion": 1 },
+            "sneaky": { "dataVersion": 1, "data": { "a": { "__proto__": { "polluted": true } } } },
+            "good": { "dataVersion": 2, "data": { "ok": true } }
+        }`);
+        const { section: out, rejected } = normalizePluginsSection(section);
+        if (Object.keys(out).join() !== 'good' || rejected.length !== 3) throw new Error(`kept ${Object.keys(out)} rejected ${rejected}`);
+        if ({}.polluted !== undefined) throw new Error('prototype polluted');
+    });
+
+    await test('section: not an object → null; past MAX_NAMESPACES → the rest rejected', () => {
+        if (normalizePluginsSection([1]).section !== null || normalizePluginsSection('x').section !== null) throw new Error('non-object accepted');
+        const many = {};
+        for (let i = 0; i < PLUGIN_STORAGE.MAX_NAMESPACES + 3; i++) many[`p${i}`] = { dataVersion: 1, data: i };
+        const { section, rejected } = normalizePluginsSection(many);
+        if (Object.keys(section).length !== PLUGIN_STORAGE.MAX_NAMESPACES || rejected.length !== 3) {
+            throw new Error(`kept ${Object.keys(section).length} rejected ${rejected.length}`);
+        }
+    });
+
+    // === ACCESSORS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🔑 Accessors</h4>';
+
+    await test('set/get/remove: writes a normalized namespace, reads it back, drops the empty section', () => {
+        const state = sampleDocument();
+        if (!setPluginNamespace(state, 'taskTimer', samplePlugins().taskTimer)) throw new Error('set refused');
+        const ns = getPluginNamespace(state, 'taskTimer');
+        if (ns?.data?.sessions?.length !== 1 || ns.dataVersion !== 1) throw new Error('read back wrong');
+        if (getPluginNamespace(state, 'constructor') !== null) throw new Error('prototype name found');
+        if (!removePluginNamespace(state, 'taskTimer') || 'plugins' in state) throw new Error('section not dropped');
+        if (getPlugins(state) !== null) throw new Error('getPlugins not null');
+    });
+
+    await test('set: refuses invalid ids, unsafe data and writes past MAX_BYTES, changing nothing', () => {
+        const state = sampleDocument(samplePlugins());
+        const before = JSON.stringify(state);
+        const refused = [
+            setPluginNamespace(state, '__proto__', { dataVersion: 1, data: 1 }),
+            setPluginNamespace(state, 'x', { dataVersion: 1, data: new Date() }),
+            setPluginNamespace(state, 'x', { dataVersion: 0 }),
+            setPluginNamespace(state, 'big', { dataVersion: 1, data: 'x'.repeat(PLUGIN_STORAGE.MAX_BYTES) })
+        ];
+        if (refused.some(Boolean)) throw new Error(`accepted: ${refused}`);
+        if (JSON.stringify(state) !== before) throw new Error('state changed by a refused write');
+    });
+
+    await test('listPluginIdsWithData: counts saved data, not choices, and includes plugins with no code', () => {
+        if (listPluginIdsWithData(null).length !== 0 || listPluginIdsWithData(sampleDocument()).length !== 0) throw new Error('found data in an empty document');
+        const plugins = samplePlugins();
+        plugins.onlyChoices = { requestedEnabled: true, enabledRoutineIds: ['routine-a'], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null };
+        plugins.emptyData = { requestedEnabled: true, enabledRoutineIds: [], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: {} };
+        plugins.scalar = { requestedEnabled: false, enabledRoutineIds: [], lastUsedPluginVersion: null, dataVersion: 1, data: 0 };
+        const got = listPluginIdsWithData(sampleDocument(plugins)).sort().join(',');
+        if (got !== 'futurePlugin,scalar,taskTimer') throw new Error(`got ${got}`);
+    });
+
+    // === RESTORE ===
+    resultsDiv.innerHTML += '<h4 class="test-section">♻️ Restore</h4>';
+
+    await test('restore: a backup without plugins keeps this device\'s plugin data', () => {
+        const backup = JSON.stringify(sampleDocument());
+        const { payload, status } = preparePluginsForRestore(backup, sampleDocument(samplePlugins()));
+        const doc = JSON.parse(payload);
+        if (status !== 'carried') throw new Error(`status ${status}`);
+        if (JSON.stringify(doc.plugins) !== JSON.stringify(samplePlugins())) throw new Error('device plugins not carried');
+        if (doc.data.routine['routine-a'].title !== 'A') throw new Error('core data changed');
+    });
+
+    await test('restore: neither side has plugins → the original bytes, untouched', () => {
+        const backup = JSON.stringify(sampleDocument());
+        const { payload, status } = preparePluginsForRestore(backup, sampleDocument());
+        if (status !== 'none' || payload !== backup) throw new Error(`status ${status}, bytes changed: ${payload !== backup}`);
+    });
+
+    await test('restore: the backup\'s namespaces replace the device\'s; device-only ones stay', () => {
+        const device = sampleDocument({
+            taskTimer: { dataVersion: 1, data: { sessions: [] } },
+            deviceOnly: { dataVersion: 1, data: 'keep me' }
+        });
+        const { payload, status } = preparePluginsForRestore(JSON.stringify(sampleDocument(samplePlugins())), device);
+        const p = JSON.parse(payload).plugins;
+        if (status !== 'restored') throw new Error(`status ${status}`);
+        if (p.taskTimer.data.sessions.length !== 1) throw new Error('backup namespace not taken');
+        if (p.deviceOnly?.data !== 'keep me') throw new Error('device-only namespace lost');
+        if (p.futurePlugin?.dataVersion !== 7) throw new Error('unknown plugin lost');
+    });
+
+    await test('restore: an unusable section is left out, the device\'s kept, and reported partial', () => {
+        const backup = sampleDocument();
+        backup.plugins = [1, 2, 3];
+        const { payload, status, rejected } = preparePluginsForRestore(JSON.stringify(backup), sampleDocument(samplePlugins()));
+        if (status !== 'partial' || rejected[0] !== 'plugins') throw new Error(`status ${status} rejected ${rejected}`);
+        if (JSON.stringify(JSON.parse(payload).plugins) !== JSON.stringify(samplePlugins())) throw new Error('device data lost');
+    });
+
+    await test('restore: unparsable input is returned as is (the restore gates own that case)', () => {
+        const r = preparePluginsForRestore('{not json', sampleDocument(samplePlugins()));
+        if (r.status !== 'none' || r.payload !== '{not json') throw new Error(JSON.stringify(r));
+    });
+
+    // === CARRIED BY CORE PATHS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🚚 Carried by Core Paths</h4>';
+
+    await test('core: the restore validator accepts a document with a plugins section', async () => {
+        const { validateStatePayloadString } = await import('../modules/utils/dataRecovery.js');
+        if (!validateStatePayloadString(JSON.stringify(sampleDocument(samplePlugins())))) throw new Error('rejected');
+    });
+
+    await test('core: the import sanitizer keeps the plugins section intact', async () => {
+        const { sanitizeImportedData } = await import('../modules/utils/dataSanitizer.js');
+        const backup = { schemaVersion: '2.6', miniCycleData: JSON.stringify(sampleDocument(samplePlugins())) };
+        sanitizeImportedData(backup);
+        const kept = JSON.parse(backup.miniCycleData).plugins;
+        if (JSON.stringify(kept) !== JSON.stringify(samplePlugins())) throw new Error('sanitizer changed or dropped plugins');
+    });
+
+    await test('core: the 2.5 → 2.6 migration carries the plugins section through', async () => {
+        const { migrateSchema_2_5_to_2_6 } = await import('../modules/routine/schemaMigration26.js');
+        const doc25 = {
+            schemaVersion: '2.5', metadata: { schemaVersion: '2.5' }, settings: {},
+            appState: { activeCycleId: 'A' },
+            data: { cycles: { A: { title: 'A', tasks: [], cycleCount: 0 } } },
+            userProgress: {}, plugins: samplePlugins()
+        };
+        let n = 0;
+        const migrated = migrateSchema_2_5_to_2_6(doc25, { makeId: () => `routine-t${n++}` });
+        if (JSON.stringify(migrated.plugins) !== JSON.stringify(samplePlugins())) throw new Error('migration dropped plugins');
+        if (migrated.schemaVersion !== '2.6') throw new Error('not migrated');
+    });
+
+    await test('core: the factory reset question says plugin data goes too, only when there is some', async () => {
+        const { buildFactoryResetMessage } = await import('../modules/ui/backupRestoreManager.js');
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const plain = getLabel('modal.factoryResetMessage');
+        const withPlugins = getLabel('modal.factoryResetMessageWithPlugins');
+        if (plain === withPlugins || withPlugins === 'modal.factoryResetMessageWithPlugins') throw new Error('fixture: the two questions must differ and resolve');
+        if (buildFactoryResetMessage(sampleDocument(samplePlugins())) !== withPlugins) throw new Error('saved plugin data was not mentioned');
+        if (buildFactoryResetMessage(sampleDocument()) !== plain) throw new Error('mentioned plugins on a device with none');
+        if (buildFactoryResetMessage(null) !== plain) throw new Error('a first-run device got the plugin wording');
+        const choicesOnly = { sampleButton: { requestedEnabled: true, enabledRoutineIds: ['routine-a'], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null } };
+        if (buildFactoryResetMessage(sampleDocument(choicesOnly)) !== plain) throw new Error('a plugin with nothing saved changed the question');
+    });
+
+    // === SUMMARY ===
+    const percentage = Math.round((passed / total) * 100);
+    resultsDiv.innerHTML += `<h3>Results: ${passed}/${total} tests passed (${percentage}%)</h3>`;
+    resultsDiv.innerHTML += passed === total
+        ? '<div class="result pass">✅ All tests passed!</div>'
+        : '<div class="result fail">⚠️ Some tests failed</div>';
+
+    return { passed, total };
+}

@@ -503,7 +503,6 @@ updateStatsPanel: () => window.updateStatsPanel?.()
 | `modeManager.js` | `setModeManagerDependencies` |
 | `notifications.js` | `setNotificationsDependencies` |
 | `onboardingManager.js` | `setOnboardingManagerDependencies` |
-| `pluginIntegrationGuide.js` | `setPluginIntegrationGuideDependencies` |
 | `pullToRefresh.js` | `setPullToRefreshDependencies` |
 | `recurringCore.js` | `setRecurringCoreDependencies` |
 | `recurringIntegration.js` | `setRecurringIntegrationDependencies` |
@@ -529,7 +528,6 @@ These are pure utilities or static configuration with no dependencies:
 
 - `appInit.js` - Singleton initialization coordinator
 - `constants.js` - Static constants
-- `exampleTimeTrackerPlugin.js` - Example plugin
 - `recurringPanel.js` - Uses constructor DI only
 
 ---

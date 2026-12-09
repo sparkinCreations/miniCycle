@@ -26,6 +26,10 @@ import { cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../p
 // appState's static import of it) — shared payload validation with the
 // testing modal's IndexedDB restore.
 import { validateStatePayloadString } from '../utils/dataRecovery.js';
+// The `plugins` section of the document: a restore keeps this device's plugin
+// data unless the backup carries its own (pure module, no DI).
+import { describePluginsInBackup, listPluginIdsWithData, preparePluginsForRestore } from '../utils/pluginData.js';
+import { listAvailablePlugins } from '../other/pluginCatalog.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -450,6 +454,49 @@ async function reloadAfterReset() {
 
 function getAppStateInstance() {
     return typeof _deps.AppState === 'function' ? _deps.AppState() : _deps.AppState;
+}
+
+/**
+ * The factory reset question. When a plugin has saved something on this device
+ * the question says so: a full wipe deletes that too, which is not what
+ * removing a plugin does (removing keeps its data).
+ * @param {Object|null|undefined} state - The current document
+ * @returns {string}
+ */
+export function buildFactoryResetMessage(state) {
+    return listPluginIdsWithData(state).length > 0
+        ? getLabel('modal.factoryResetMessageWithPlugins')
+        : getLabel('modal.factoryResetMessage');
+}
+
+/** describePluginsInBackup() status → the label that words it. */
+const RESTORE_PLUGIN_LABELS = Object.freeze({
+    restores: 'modal.restorePluginRestores',
+    notAdded: 'modal.restorePluginNotAdded',
+    newer: 'modal.restorePluginNewer',
+    unknown: 'modal.restorePluginUnknown',
+    unreadable: 'modal.restorePluginUnreadable'
+});
+
+/**
+ * The restore question, with the plugins found in the backup and what will
+ * happen to each one's data. Worked out from the file alone, before anything
+ * is changed and without running plugin code. A plugin this version offers is
+ * named by its label; any other by the id in the file (the confirmation modal
+ * escapes its message, so the id is shown as text).
+ * @param {string} message - The question for this kind of restore
+ * @param {string} payload - The document being restored, as a JSON string
+ * @param {ReadonlyArray<Object>} [offered] - Override the catalog (tests)
+ * @returns {string} `message`, unchanged when the backup holds no plugin data
+ */
+export function buildRestoreMessage(message, payload, offered = listAvailablePlugins()) {
+    const found = describePluginsInBackup(payload, offered);
+    if (found.length === 0) return message;
+    const list = found.map(({ id, status }) => {
+        const entry = offered.find(item => item.id === id);
+        return getLabel(RESTORE_PLUGIN_LABELS[status], { vars: { name: entry ? getLabel(entry.nameKey) : id } });
+    }).join(', ');
+    return `${message} ${getLabel('modal.restorePluginsFound', { vars: { list } })}`;
 }
 
 function collectLiteStorageSnapshot() {
@@ -1023,6 +1070,24 @@ export function setupRestoreButton() {
 }
 
 /**
+ * The notice a restore ends with. It names what did not land rather than
+ * claiming a full restore: plugin data first (it can hold history the user
+ * cannot rebuild), then the display settings.
+ * @param {boolean} settingsOk - Lite snapshot and extra keys all written
+ * @param {string} pluginStatus - preparePluginsForRestore() status
+ * @returns {{message: string, type: string, duration: number}}
+ */
+function restoreNotice(settingsOk, pluginStatus) {
+    if (pluginStatus === 'partial') {
+        return { message: getLabel('notify.restorePluginDataSkipped'), type: 'warning', duration: UI_TIMEOUTS.NOTIFICATION_PERSISTENT };
+    }
+    if (!settingsOk) {
+        return { message: getLabel('notify.restorePartialSettings'), type: 'warning', duration: UI_TIMEOUTS.NOTIFICATION_PERSISTENT };
+    }
+    return { message: getLabel('notify.backupRestored'), type: 'success', duration: UI_TIMEOUTS.NOTIFICATION_EXTENDED };
+}
+
+/**
  * Process restore data from file
  * @param {string} fileContent - Raw file content
  * @returns {Promise<void>}
@@ -1101,7 +1166,7 @@ async function processRestoreData(fileContent, options = {}) {
     return new Promise((resolve) => {
         showConfirmationModal({
             title: options.title || getLabel('modal.restoreBackupTitle'),
-            message: options.message || getLabel('modal.restoreBackupMessage'),
+            message: buildRestoreMessage(options.message || getLabel('modal.restoreBackupMessage'), backupData.miniCycleData),
             confirmText: getLabel('modal.restoreBackupConfirm'),
             cancelText: getLabel('button.cancel'),
             destructive: true,
@@ -1162,6 +1227,18 @@ async function processRestoreData(fileContent, options = {}) {
                     console.warn('Could not clear undo history before the restore:', e);
                 }
 
+                // Plugin data (the document's `plugins` section): a backup
+                // made before a plugin existed must not wipe what this device
+                // has, and a backup's own section is checked before it lands.
+                // Read the device's state NOW — after the confirmation, before
+                // AppState is neutralised below.
+                const preparedPlugins = preparePluginsForRestore(
+                    backupData.miniCycleData,
+                    getAppStateInstance()?.get?.() ?? null
+                );
+                backupData.miniCycleData = preparedPlugins.payload;
+                const pluginStatus = preparedPlugins.status;
+
                 // Stop AppState from auto-saving
                 neutralizeAppState();
 
@@ -1190,11 +1267,7 @@ async function processRestoreData(fileContent, options = {}) {
                 // what landed instead of claiming a full restore.
                 const liteOk = restoreLiteStorageSnapshot(backupData.liteStorage);
                 const extrasOk = restoreExtraStorageKeys(backupData.extraStorageKeys);
-                const notice = (liteOk && extrasOk)
-                    ? { message: getLabel('notify.backupRestored'), type: 'success', duration: UI_TIMEOUTS.NOTIFICATION_EXTENDED }
-                    : { message: getLabel('notify.restorePartialSettings'), type: 'warning', duration: UI_TIMEOUTS.NOTIFICATION_PERSISTENT };
-
-                finishRestore('Restore', notice);
+                finishRestore('Restore', restoreNotice(liteOk && extrasOk, pluginStatus));
                 resolve();
             }
         });
@@ -1742,10 +1815,15 @@ export async function restorePreMigrationCopy() {
         console.warn('Could not clear undo history before the restore:', e);
     }
 
+    // The copy predates plugins: keep this device's `plugins` section rather
+    // than wiping it. Only that section changes; the rest stays the copy's
+    // bytes, and the 2.5 → 2.6 migration carries the section through.
+    const restoredRaw = preparePluginsForRestore(copy.raw, getAppStateInstance()?.get?.() ?? null).payload;
+
     // Stop the debounced save from writing the outgoing state over the copy.
     neutralizeAppState();
     try {
-        localStorage.setItem(STORAGE_KEYS.DATA, copy.raw);
+        localStorage.setItem(STORAGE_KEYS.DATA, restoredRaw);
         localStorage.removeItem(copy.key);
     } catch (e) {
         console.error('Could not write the pre-migration copy back:', e);
@@ -1890,8 +1968,10 @@ export function setupFactoryResetButton() {
                 "__t",
                 // Plugin storage. The dynamic rule below matches on the app's own
                 // name, so any key that does not carry it survives a "factory"
-                // reset — and pluginIntegrationGuide.js tells plugin authors to
-                // name keys exactly like this one. Add new plugin keys HERE.
+                // reset — and the example tracker plugin (removed Dec 2026)
+                // named its key exactly like this one. Add any such key HERE.
+                // (Plugin data proper lives in the document's `plugins`
+                // section and goes with the document.)
                 // `npm run validate:reset` now gates this: every STORAGE_KEYS
                 // entry must be swept, listed here, or explicitly preserved, so
                 // key #26 fails CI instead of silently outliving the reset.
@@ -2105,7 +2185,7 @@ export function setupFactoryResetButton() {
     resetBtn._clickHandler = () => {
         showConfirmationModal({
             title: getLabel('modal.factoryResetTitle'),
-            message: getLabel('modal.factoryResetMessage'),
+            message: buildFactoryResetMessage(getAppStateInstance()?.get?.()),
             confirmText: getLabel('modal.factoryResetConfirm'),
             cancelText: getLabel('button.cancel'),
             destructive: true,

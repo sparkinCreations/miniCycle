@@ -923,7 +923,12 @@ async function runBootSequence() {
   if (!deps) {
     deps = {
       utils: {}, features: {}, ui: {}, core: {}, task: {},
-      cycle: {}, recurring: {}, progress: {}, storage: {}, testing: {}
+      cycle: {}, recurring: {}, progress: {}, storage: {}, testing: {},
+      // Modules with `api: 'plugins'` register here. The loader only writes
+      // into a bucket that exists, so without this one pluginController and
+      // pluginManager were initialised but never reachable through DI — no
+      // error, the accessor just returned undefined (found Dec 2026).
+      plugins: {}
     };
   } else {
     // ✅ Destroy all module instances before clearing cache (listeners, timers, etc.)

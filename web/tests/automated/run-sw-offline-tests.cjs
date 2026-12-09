@@ -35,8 +35,6 @@ const WEB_ROOT = path.join(__dirname, '..', '..');
 // modules/ must be in the SW precache (see assertPrecacheCoversModules).
 const PRECACHE_EXEMPT = [
     /^modules\/testing\//,                            // dev testing modal (lazy)
-    /^modules\/other\/example/,                       // example plugin(s)
-    /^modules\/other\/pluginIntegrationGuide\.js$/,   // docs plugin
 ];
 
 // Deterministic drift guard. A boot-graph module missing from the SW precache
