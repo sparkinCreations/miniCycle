@@ -13,7 +13,8 @@ import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { getPluginNamespace, isValidPluginId, setPluginNamespace } from '../utils/pluginData.js';
 import { registerTaskOption, refreshTaskOption } from '../task/taskOptionRegistry.js';
-import { derivePluginEvents, PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
+import { registerRoutineFooter, renderRoutineFooters } from '../ui/routineFooterRegistry.js';
+import { derivePluginEvents, derivePluginVisibilityEvents, PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 
 const di = createDIModule('BasicPluginSystem', {
     appInit: optional(null),
@@ -22,10 +23,20 @@ const di = createDIModule('BasicPluginSystem', {
     // Read at event time to tell a reset or an undo apart from a user action
     // (isResetting / isPerformingUndoRedo). Optional: without it every event
     // is reported with source 'user'.
-    AppGlobalState: optional(null)
+    AppGlobalState: optional(null),
+    // For host.confirm(): a plugin asks before it deletes its own data.
+    showConfirmationModal: optional(null)
 });
 
 export const setBasicPluginSystemDependencies = di.setDependencies;
+
+/**
+ * Options for a plugin's AppState writes. `system` tells the undo wrapper
+ * (undoRedoManager.wrapAppStateForUndo) not to take a snapshot: plugin data is
+ * outside what Undo restores, so a snapshot here would be a step that undoes
+ * nothing — and the timer writes on every Play and Pause.
+ */
+const PLUGIN_WRITE = Object.freeze({ system: true });
 
 /** AppState subscription key used by the plugin host. */
 const HOST_SUBSCRIPTION_KEY = 'pluginHost';
@@ -437,7 +448,7 @@ class PluginManager {
                         lastUsedPluginVersion: plugin.version
                     });
                     if (!written) console.warn(`Plugin ${pluginId}: data was not saved (invalid or over the size limit)`);
-                }, immediate);
+                }, immediate, PLUGIN_WRITE);
                 return written;
             },
 
@@ -451,6 +462,106 @@ class PluginManager {
 
             /** Re-draw a registered button from the plugin's current state. */
             refreshTaskOption: (optionId, taskId) => refreshTaskOption(optionId, taskId),
+
+            /**
+             * Add a strip at the bottom of the routine card, in the routines
+             * this plugin is shown in. Removed automatically, and taken off
+             * the page, when the plugin is disabled.
+             * @param {Object} definition - See ui/routineFooterRegistry.js (pluginId is filled in)
+             * @returns {Function} Removes it earlier
+             */
+            registerRoutineFooter: (definition) => {
+                const unregister = registerRoutineFooter({ ...definition, pluginId });
+                return plugin.addDisposer(() => {
+                    unregister();
+                    renderRoutineFooters(readState());
+                });
+            },
+
+            /** Re-draw the routine footers from the plugins' current state. */
+            refreshRoutineFooters: () => renderRoutineFooters(readState()),
+
+            /**
+             * Register a cleanup the manager runs when the plugin is disabled,
+             * even if its own onUnload() throws: remove a listener, clear a timer.
+             * @param {Function} fn
+             * @returns {Function} The same function
+             */
+            addDisposer: (fn) => plugin.addDisposer(fn),
+
+            /**
+             * @param {string} routineId
+             * @returns {boolean} True when the user has this plugin shown in that routine
+             */
+            isShownInRoutine: (routineId) => {
+                const ns = getPluginNamespace(readState(), pluginId);
+                return !!ns && ns.requestedEnabled === true
+                    && Array.isArray(ns.enabledRoutineIds) && ns.enabledRoutineIds.includes(routineId);
+            },
+
+            /** @returns {number|null} The `dataVersion` of the stored data, or null when the plugin was never added */
+            getDataVersion: () => {
+                const ns = getPluginNamespace(readState(), pluginId);
+                return ns ? ns.dataVersion : null;
+            },
+
+            /**
+             * Convert stored data written by an older version of this plugin.
+             * `migrate` receives a COPY of the data and the version it was
+             * saved at, and returns the data for `toVersion`. Data and
+             * `dataVersion` are written together, or not at all: when
+             * `migrate` throws or returns something that cannot be stored, the
+             * old data stays exactly as it was. Does nothing (returns true)
+             * when the stored data is already at `toVersion`, and refuses to
+             * go backwards.
+             * @param {number} toVersion
+             * @param {(data: *, fromVersion: number) => *} migrate
+             * @returns {Promise<boolean>} True when the data is at `toVersion` afterwards
+             */
+            migrateData: async (toVersion, migrate) => {
+                const AppState = getAppState();
+                if (!AppState || typeof AppState.update !== 'function' || typeof migrate !== 'function') return false;
+                if (!Number.isInteger(toVersion) || toVersion < 1) return false;
+                const current = getPluginNamespace(readState(), pluginId);
+                if (!current) return false;
+                if (current.dataVersion === toVersion) return true;
+                if (current.dataVersion > toVersion) return false;
+                let written = false;
+                await AppState.update(state => {
+                    const ns = getPluginNamespace(state, pluginId);
+                    if (!ns || ns.dataVersion >= toVersion) return;
+                    let next;
+                    try {
+                        const copy = ns.data === null || ns.data === undefined ? null : JSON.parse(JSON.stringify(ns.data));
+                        next = migrate(copy, ns.dataVersion);
+                    } catch (error) {
+                        console.error(`Plugin ${pluginId}: data migration failed; the stored data was left as it was`, error);
+                        return;
+                    }
+                    written = setPluginNamespace(state, pluginId, {
+                        ...ns,
+                        data: next === undefined ? null : next,
+                        dataVersion: toVersion,
+                        lastUsedPluginVersion: plugin.version
+                    });
+                }, true, PLUGIN_WRITE);
+                return written;
+            },
+
+            /**
+             * Ask the user to confirm something. Resolves false when they
+             * cancel, and when no dialog is available.
+             * @param {Object} options - title, message, confirmText, cancelText, destructive (texts through getLabel())
+             * @returns {Promise<boolean>}
+             */
+            confirm: (options = {}) => new Promise(resolve => {
+                const show = di.resolve().showConfirmationModal;
+                if (typeof show !== 'function') {
+                    resolve(false);
+                    return;
+                }
+                show({ ...options, callback: (confirmed) => resolve(confirmed === true) });
+            }),
 
             /** Show a notification. `message` must already be through getLabel(). */
             notify: (message, type = 'info') => {
@@ -618,6 +729,15 @@ class PluginManager {
             console.error('Plugin host: could not derive events', error);
             return;
         }
+        try {
+            const enabledIds = [...this.plugins.values()].filter(p => p.enabled).map(p => p.name);
+            events.push(...derivePluginVisibilityEvents(oldState, newState, enabledIds, {
+                source: this._sourceFor(meta),
+                makeId: () => `plugin-evt-${Date.now()}-${this._eventSeq++}`
+            }));
+        } catch (error) {
+            console.error('Plugin host: could not derive visibility events', error);
+        }
         if (events.length === 0) return;
         this._eventQueue.push(...events);
         this._scheduleFlush();
@@ -655,6 +775,8 @@ class PluginManager {
         let delivered = 0;
         for (const plugin of this.plugins.values()) {
             if (!plugin.enabled || typeof plugin.onEvent !== 'function') continue;
+            // An event about one plugin (pluginShown / pluginHidden) goes to it alone.
+            if (event.pluginId && event.pluginId !== plugin.name) continue;
             delivered++;
             try {
                 const result = plugin.onEvent(event);

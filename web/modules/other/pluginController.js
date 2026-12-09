@@ -22,6 +22,14 @@ import { getActiveRoutineId } from '../utils/cycleMode.js';
 import { getPluginNamespace, setPluginNamespace } from '../utils/pluginData.js';
 import { getCatalogEntry, listAvailablePlugins, PLUGIN_RESULT } from './pluginCatalog.js';
 
+/**
+ * Options for every AppState write of the plugins section. `system` tells the
+ * undo wrapper (undoRedoManager.wrapAppStateForUndo) not to take a snapshot:
+ * plugin data is outside what Undo restores, so a snapshot here would be a
+ * step that undoes nothing.
+ */
+const PLUGIN_WRITE = Object.freeze({ system: true });
+
 const di = createDIModule('PluginController', {
     AppState: required(),
     // Loads the deferred plugin system and plugin modules on demand.
@@ -112,7 +120,7 @@ export class PluginController {
                 requestedEnabled: true,
                 enabledRoutineIds: [...shownIn]
             });
-        }, true);
+        }, true, PLUGIN_WRITE);
         if (!saved) return PLUGIN_RESULT.NOT_SAVED;
 
         try {
@@ -162,7 +170,7 @@ export class PluginController {
             if (shown) shownIn.add(routineId);
             else shownIn.delete(routineId);
             saved = setPluginNamespace(state, pluginId, { ...ns, enabledRoutineIds: [...shownIn] });
-        }, true);
+        }, true, PLUGIN_WRITE);
         if (!saved) return PLUGIN_RESULT.NOT_SAVED;
 
         await this._redraw();
@@ -293,7 +301,7 @@ export class PluginController {
             const ns = getPluginNamespace(state, pluginId);
             if (!ns) return;
             saved = setPluginNamespace(state, pluginId, { ...ns, requestedEnabled: requested });
-        }, true);
+        }, true, PLUGIN_WRITE);
         return saved;
     }
 

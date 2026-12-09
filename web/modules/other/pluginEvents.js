@@ -21,6 +21,7 @@
  */
 
 import { getRoutines, getRoutine, getActiveRoutineId } from '../utils/cycleMode.js';
+import { getPluginNamespace } from '../utils/pluginData.js';
 
 /** Event types a plugin can receive through `onEvent(event)`. */
 export const PLUGIN_EVENT = Object.freeze({
@@ -30,7 +31,10 @@ export const PLUGIN_EVENT = Object.freeze({
     TASK_REMOVED: 'taskRemoved',
     CYCLE_COMPLETED: 'cycleCompleted',
     ROUTINE_REMOVED: 'routineRemoved',
-    ROUTINE_SWITCHED: 'routineSwitched'
+    ROUTINE_SWITCHED: 'routineSwitched',
+    // Sent only to the plugin they are about (derivePluginVisibilityEvents).
+    PLUGIN_SHOWN: 'pluginShown',
+    PLUGIN_HIDDEN: 'pluginHidden'
 });
 
 /**
@@ -170,5 +174,60 @@ export function derivePluginEvents(oldState, newState, context = {}) {
         emit(PLUGIN_EVENT.ROUTINE_SWITCHED, { fromRoutineId, toRoutineId });
     }
 
+    return events;
+}
+
+/**
+ * The routines a plugin is shown in: it is added on this device
+ * (`requestedEnabled`) and the routine is in its `enabledRoutineIds`.
+ * @param {Object|null} state
+ * @param {string} pluginId
+ * @returns {Set<string>}
+ */
+function visibleRoutines(state, pluginId) {
+    const ns = getPluginNamespace(state, pluginId);
+    if (!ns || ns.requestedEnabled !== true || !Array.isArray(ns.enabledRoutineIds)) return new Set();
+    return new Set(ns.enabledRoutineIds.filter(id => typeof id === 'string'));
+}
+
+/**
+ * Derive `pluginHidden` / `pluginShown` for the given plugins: the user
+ * unticked (or ticked) the plugin for a routine, or removed (or added) it on
+ * this device. Each event carries `pluginId` and is delivered to that plugin
+ * only. Hidden events come before shown ones.
+ *
+ * A plugin needs this to finish what it was doing in a routine it is leaving:
+ * the timer closes a running session there instead of timing a routine that
+ * no longer shows it.
+ *
+ * @param {Object|null} oldState
+ * @param {Object|null} newState
+ * @param {string[]} pluginIds - The enabled plugins
+ * @param {Object} [context] - As for derivePluginEvents
+ * @returns {Array<Object>} Events, possibly empty. Never throws on odd shapes.
+ */
+export function derivePluginVisibilityEvents(oldState, newState, pluginIds, context = {}) {
+    const source = context.source || PLUGIN_EVENT_SOURCE.USER;
+    const occurredAt = typeof context.now === 'function' ? context.now() : Date.now();
+    let counter = 0;
+    const makeId = typeof context.makeId === 'function'
+        ? context.makeId
+        : () => `evt-vis-${occurredAt}-${counter++}`;
+
+    const events = [];
+    for (const pluginId of Array.isArray(pluginIds) ? pluginIds : []) {
+        const before = visibleRoutines(oldState, pluginId);
+        const after = visibleRoutines(newState, pluginId);
+        for (const routineId of before) {
+            if (!after.has(routineId)) {
+                events.push({ type: PLUGIN_EVENT.PLUGIN_HIDDEN, pluginId, routineId, source, occurredAt, eventId: makeId() });
+            }
+        }
+        for (const routineId of after) {
+            if (!before.has(routineId)) {
+                events.push({ type: PLUGIN_EVENT.PLUGIN_SHOWN, pluginId, routineId, source, occurredAt, eventId: makeId() });
+            }
+        }
+    }
     return events;
 }

@@ -20,10 +20,10 @@
  *   descriptionKey defaultLabels.js key for the one-line description
  *   devOnly        listed only on the local dev server (see isDevHost)
  *
- * Task Timer joins this list in Milestone D of
- * docs/future-work/MINICYCLE_PLUGIN_SYSTEM_AND_TASK_TIMER_PLAN.md. Until then
- * the only entry is the dev-only sample, so a released build lists nothing and
- * Customize Task Buttons shows no plugins section.
+ * Task Timer (other/taskTimerPlugin.js) is the first released entry
+ * (docs/future-work/MINICYCLE_PLUGIN_SYSTEM_AND_TASK_TIMER_PLAN.md, Milestone
+ * D). The sample button stays dev-only, as the small plugin to debug the
+ * plumbing with.
  *
  * Pure: no DOM, no DI, no storage access.
  *
@@ -31,6 +31,15 @@
  */
 
 export const FIRST_PARTY_PLUGINS = Object.freeze([
+    Object.freeze({
+        id: 'taskTimer',
+        moduleName: 'taskTimerPlugin',
+        version: '1.0.0',
+        dataVersion: 1,             // TIMER_DATA_VERSION in taskTimerModel.js; a test keeps the two equal
+        icon: 'clock',
+        nameKey: 'plugin.taskTimerName',
+        descriptionKey: 'plugin.taskTimerDescription'
+    }),
     Object.freeze({
         id: 'sampleButton',
         moduleName: 'sampleButtonPlugin',

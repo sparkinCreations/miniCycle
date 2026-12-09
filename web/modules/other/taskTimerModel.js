@@ -1,0 +1,541 @@
+/**
+ * Task Timer — the timing rules, as pure functions over the plugin's data.
+ *
+ * No DOM, no AppState, no clock of its own: every function takes the data
+ * (the `data` of `state.plugins.taskTimer`, see utils/pluginData.js) and the
+ * time `now` in milliseconds since the epoch, and changes the data in place.
+ * taskTimerPlugin.js calls these inside host.updateData(), which hands them a
+ * copy and saves the result.
+ *
+ * Shape (TIMER_DATA_VERSION 1):
+ *
+ *   {
+ *     running: null | {          // the one run in progress, app-wide
+ *       routineId,
+ *       startedAt,               // when this run of the routine clock began
+ *       checkpointAt,            // last moment the app is known to have been open
+ *       task: null | { taskId, text, startedAt }
+ *     },
+ *     open: {                    // timing of the cycle in progress, per routine
+ *       [routineId]: { startedAt, elapsedMs, tasks: { [taskId]: text }, segments: [segment] }
+ *     },
+ *     cycles: {                  // finished cycle timings, oldest first
+ *       [routineId]: [{ startedAt, endedAt, closedAt, elapsedMs, endReason, cycleNumber, tasks, segments }]
+ *     }
+ *   }
+ *
+ *   segment = { taskId: string|null, startedAt, elapsedMs, endReason }
+ *             taskId null = a run of the routine clock itself
+ *
+ * The unit is the CYCLE: a routine's clock runs from the first Play to Stop,
+ * a routine switch, or the cycle's end, and the runs of one cycle add up to
+ * that cycle's time. Task segments are the detail underneath.
+ *
+ * Rules the functions keep (MINICYCLE_PLUGIN_SYSTEM_AND_TASK_TIMER_PLAN.md §4):
+ * - one task runs at a time, in one routine at a time;
+ * - a closed segment is never rewritten; the same segment is never added twice
+ *   (a segment is identified by its taskId and startedAt);
+ * - elapsed time is always `end - start` from stored timestamps, never a count
+ *   of ticks; a negative result (the device clock moved back) is saved as 0 and
+ *   one longer than MAX_SEGMENT_MS is saved as MAX_SEGMENT_MS.
+ *
+ * @module other/taskTimerModel
+ */
+
+/** Version of the shape above. Independent of SCHEMA.CURRENT and of a task's schemaVersion. */
+export const TIMER_DATA_VERSION = 1;
+
+/** Longest time one segment may record: 24 hours. Guards against a device clock that jumped forward. */
+export const MAX_SEGMENT_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long after a reset a raised cycle count still belongs to it
+ * (completeJustResetCycle). The app writes the two a few milliseconds apart;
+ * this allows for a slow device and no more.
+ */
+export const COUNT_FOLLOWS_RESET_MS = 5000;
+
+/** Longest task name kept in the timing records. */
+const MAX_TEXT_LENGTH = 80;
+
+/** Why a segment or a cycle's timing ended. */
+export const END_REASON = Object.freeze({
+    MANUAL_PAUSE: 'manual_pause',
+    TASK_COMPLETED: 'task_completed',
+    SWITCHED_TASK: 'switched_task',
+    TASK_DELETED: 'task_deleted',
+    ROUTINE_STOPPED: 'routine_stopped',
+    ROUTINE_SWITCHED: 'routine_switched',
+    ROUTINE_RESET: 'routine_reset',
+    ROUTINE_DELETED: 'routine_deleted',
+    CYCLE_COMPLETED: 'cycle_completed',
+    PLUGIN_DISABLED: 'plugin_disabled',
+    INTERRUPTED: 'interrupted'
+});
+
+const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+const isTime = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+/**
+ * `end - start`, kept inside [0, MAX_SEGMENT_MS].
+ * @param {number} startedAt
+ * @param {number} endedAt
+ * @returns {number}
+ */
+export function elapsedBetween(startedAt, endedAt) {
+    if (!isTime(startedAt) || !isTime(endedAt)) return 0;
+    return Math.min(Math.max(0, Math.round(endedAt - startedAt)), MAX_SEGMENT_MS);
+}
+
+/**
+ * Make `data` a usable timer document in place: missing or malformed parts are
+ * replaced by empty ones. Never throws. Returns the same object when it was
+ * one, a new object otherwise.
+ * @param {*} data
+ * @returns {Object}
+ */
+export function ensureTimerData(data) {
+    const doc = isPlainObject(data) ? data : {};
+    if (!isPlainObject(doc.open)) doc.open = {};
+    if (!isPlainObject(doc.cycles)) doc.cycles = {};
+
+    const run = doc.running;
+    const usable = isPlainObject(run) && typeof run.routineId === 'string' && run.routineId && isTime(run.startedAt);
+    if (!usable) {
+        doc.running = null;
+    } else {
+        if (!isTime(run.checkpointAt) || run.checkpointAt < run.startedAt) run.checkpointAt = run.startedAt;
+        const task = run.task;
+        if (!(isPlainObject(task) && typeof task.taskId === 'string' && task.taskId && isTime(task.startedAt))) {
+            run.task = null;
+        }
+    }
+    return doc;
+}
+
+/**
+ * Bring stored data from an older `dataVersion` to TIMER_DATA_VERSION.
+ * Version 1 is the first, so there is nothing to convert yet; a later version
+ * adds its step to this function and stays able to read every earlier shape.
+ * @param {*} data
+ * @param {number} _fromVersion
+ * @returns {Object}
+ */
+export function migrateTimerData(data, _fromVersion) {
+    return ensureTimerData(data);
+}
+
+/** @param {Object} data @param {string} routineId @returns {Object} The open cycle timing, created if missing */
+function openFor(data, routineId, now) {
+    if (!own(data.open, routineId) || !isPlainObject(data.open[routineId])) {
+        data.open[routineId] = { startedAt: now, elapsedMs: 0, tasks: {}, segments: [] };
+    }
+    const open = data.open[routineId];
+    if (!isPlainObject(open.tasks)) open.tasks = {};
+    if (!Array.isArray(open.segments)) open.segments = [];
+    if (!isTime(open.elapsedMs)) open.elapsedMs = 0;
+    if (!isTime(open.startedAt)) open.startedAt = now;
+    return open;
+}
+
+/**
+ * Add a closed segment unless the same one (taskId + startedAt) is there.
+ * @returns {boolean} True when it was added
+ */
+function addSegment(open, segment) {
+    const duplicate = open.segments.some(s => s && s.taskId === segment.taskId && s.startedAt === segment.startedAt);
+    if (duplicate) return false;
+    open.segments.push(segment);
+    return true;
+}
+
+/**
+ * Close the running task's segment at `endAt`. The routine clock keeps running.
+ * @param {Object} data
+ * @param {number} endAt
+ * @param {string} reason - One of END_REASON
+ * @returns {boolean} True when a task was running
+ */
+function closeTask(data, endAt, reason) {
+    const run = data.running;
+    if (!run || !run.task) return false;
+    const open = openFor(data, run.routineId, run.startedAt);
+    const { taskId, text, startedAt } = run.task;
+    addSegment(open, { taskId, startedAt, elapsedMs: elapsedBetween(startedAt, endAt), endReason: reason });
+    if (typeof text === 'string' && text) open.tasks[taskId] = text.slice(0, MAX_TEXT_LENGTH);
+    run.task = null;
+    return true;
+}
+
+/**
+ * Start (or resume) a task. Starts the routine clock when it is not running,
+ * closes another running task first (`switched_task`), and stops a run in
+ * another routine first (`routine_switched`): one task, in one routine.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {string} args.routineId
+ * @param {string} args.taskId
+ * @param {string} [args.text] - The task's name, kept for the history
+ * @param {number} args.now
+ * @returns {boolean} True when something changed
+ */
+export function startTask(data, { routineId, taskId, text = '', now }) {
+    if (typeof routineId !== 'string' || !routineId || typeof taskId !== 'string' || !taskId || !isTime(now)) return false;
+    ensureTimerData(data);
+
+    if (data.running && data.running.routineId !== routineId) {
+        stopRoutine(data, { now, reason: END_REASON.ROUTINE_SWITCHED });
+    }
+    if (data.running && data.running.task && data.running.task.taskId === taskId) return false;
+    if (data.running && data.running.task) closeTask(data, now, END_REASON.SWITCHED_TASK);
+
+    if (!data.running) {
+        data.running = { routineId, startedAt: now, checkpointAt: now, task: null };
+    }
+    openFor(data, routineId, now);
+    data.running.task = { taskId, text: String(text || '').slice(0, MAX_TEXT_LENGTH), startedAt: now };
+    data.running.checkpointAt = Math.max(data.running.checkpointAt, now);
+    return true;
+}
+
+/**
+ * Pause the running task. The routine clock keeps running.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {number} args.now
+ * @param {string} [args.reason]
+ * @returns {boolean} True when a task was running
+ */
+export function pauseTask(data, { now, reason = END_REASON.MANUAL_PAUSE }) {
+    ensureTimerData(data);
+    const closed = closeTask(data, now, reason);
+    if (closed) data.running.checkpointAt = Math.max(data.running.checkpointAt, now);
+    return closed;
+}
+
+/**
+ * Stop the routine clock: closes the running task too, and adds this run to
+ * the open cycle's time. The cycle's timing stays open — Play continues it.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {number} args.now
+ * @param {string} [args.reason]
+ * @returns {boolean} True when a run was in progress
+ */
+export function stopRoutine(data, { now, reason = END_REASON.ROUTINE_STOPPED }) {
+    ensureTimerData(data);
+    const run = data.running;
+    if (!run) return false;
+    closeTask(data, now, reason);
+    const open = openFor(data, run.routineId, run.startedAt);
+    const elapsedMs = elapsedBetween(run.startedAt, now);
+    if (addSegment(open, { taskId: null, startedAt: run.startedAt, elapsedMs, endReason: reason })) {
+        open.elapsedMs += elapsedMs;
+    }
+    data.running = null;
+    return true;
+}
+
+/**
+ * End the timing of a routine's cycle in progress and file it under the
+ * finished cycles. Stops the clock first when it is running there. Does
+ * nothing when this cycle was never timed.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {string} args.routineId
+ * @param {number} args.now
+ * @param {string} args.reason - `cycle_completed`, `routine_reset` or `routine_deleted`
+ * @param {number|null} [args.cycleNumber] - The routine's cycle count after a completion
+ * @returns {boolean} True when a cycle timing was filed
+ */
+export function finishCycle(data, { routineId, now, reason, cycleNumber = null }) {
+    ensureTimerData(data);
+    if (data.running && data.running.routineId === routineId) stopRoutine(data, { now, reason });
+    if (!own(data.open, routineId)) return false;
+
+    const open = openFor(data, routineId, now);
+    delete data.open[routineId];
+    if (open.segments.length === 0) return false;
+
+    const lastEnd = open.segments.reduce((latest, s) => Math.max(latest, (s.startedAt || 0) + (s.elapsedMs || 0)), open.startedAt);
+    if (!own(data.cycles, routineId) || !Array.isArray(data.cycles[routineId])) data.cycles[routineId] = [];
+    const list = data.cycles[routineId];
+    if (list.some(c => c && c.startedAt === open.startedAt)) return false;
+    list.push({
+        startedAt: open.startedAt,
+        endedAt: lastEnd,
+        elapsedMs: open.elapsedMs,
+        closedAt: now,
+        endReason: reason,
+        cycleNumber: Number.isInteger(cycleNumber) ? cycleNumber : null,
+        tasks: open.tasks,
+        segments: open.segments
+    });
+    return true;
+}
+
+/**
+ * A cycle completion reaches the timer as TWO updates: the app unchecks the
+ * tasks (taskCycleReset.resetTasksImpl), then raises the cycle count in a
+ * write of its own (cycleCompletion.incrementCycleCount). The first looks
+ * exactly like a manual reset, so the timing is filed as `routine_reset`;
+ * when the count follows straight after, that record is this cycle's and is
+ * relabelled. A reset the user asked for is never followed by a count.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {string} args.routineId
+ * @param {number} args.now - When the count was raised
+ * @param {number|null} args.cycleNumber
+ * @returns {boolean} True when a record was relabelled
+ */
+function completeJustResetCycle(data, { routineId, now, cycleNumber }) {
+    if (!own(data.cycles, routineId) || !Array.isArray(data.cycles[routineId])) return false;
+    const list = data.cycles[routineId];
+    const record = list[list.length - 1];
+    if (!record || record.endReason !== END_REASON.ROUTINE_RESET || !isTime(record.closedAt)) return false;
+    const gap = now - record.closedAt;
+    if (gap < 0 || gap > COUNT_FOLLOWS_RESET_MS) return false;
+
+    record.endReason = END_REASON.CYCLE_COMPLETED;
+    record.cycleNumber = Number.isInteger(cycleNumber) ? cycleNumber : null;
+    for (const segment of Array.isArray(record.segments) ? record.segments : []) {
+        if (segment && segment.endReason === END_REASON.ROUTINE_RESET) segment.endReason = END_REASON.CYCLE_COMPLETED;
+    }
+    return true;
+}
+
+/**
+ * The app was closed while the clock ran and the user chose not to count the
+ * gap (or could not be asked): close everything at the last checkpoint.
+ * @param {Object} data
+ * @returns {boolean} True when a run was closed
+ */
+export function closeInterrupted(data) {
+    ensureTimerData(data);
+    if (!data.running) return false;
+    return stopRoutine(data, { now: data.running.checkpointAt, reason: END_REASON.INTERRUPTED });
+}
+
+/**
+ * Record that the app is open at `now`. The checkpoint is where an
+ * interrupted run is closed, so it only ever moves forward.
+ * @param {Object} data
+ * @param {number} now
+ * @returns {boolean} True when it moved
+ */
+export function checkpoint(data, now) {
+    ensureTimerData(data);
+    if (!data.running || !isTime(now) || now <= data.running.checkpointAt) return false;
+    data.running.checkpointAt = now;
+    return true;
+}
+
+/**
+ * Delete a routine's finished cycle timings. The cycle in progress is kept.
+ * @param {Object} data
+ * @param {string} routineId
+ * @returns {number} How many cycle timings were deleted
+ */
+export function deleteHistory(data, routineId) {
+    ensureTimerData(data);
+    if (!own(data.cycles, routineId)) return 0;
+    const count = Array.isArray(data.cycles[routineId]) ? data.cycles[routineId].length : 0;
+    delete data.cycles[routineId];
+    return count;
+}
+
+/**
+ * Apply the plugin events of ONE AppState update (pluginEvents.js) to the
+ * timer. They are taken together because the reason a cycle's timing ends
+ * depends on the whole update: tasks unchecked by a reset with the cycle count
+ * raised is `cycle_completed`; the same without it is `routine_reset` (and
+ * becomes `cycle_completed` if the count follows in the next update, which is
+ * how the app writes a completion today: see completeJustResetCycle).
+ *
+ * Events from another tab (`source: 'external'`) are ignored: the tab that
+ * made the change does the bookkeeping, and doing it twice would race.
+ *
+ * @param {Object} data
+ * @param {Array<Object>} events - In the order the host delivered them
+ * @param {number} now - Used only for an event that carries no `occurredAt`
+ * @returns {boolean} True when the data changed
+ */
+export function applyEvents(data, events, now) {
+    ensureTimerData(data);
+    const list = (Array.isArray(events) ? events : []).filter(e => e && e.source !== 'external');
+    if (list.length === 0) return false;
+
+    // Events of one update share one `occurredAt`; that is what "the same
+    // update" means here, so events that queued up from two updates are not
+    // mistaken for one.
+    const updateKey = (event) => `${event.routineId}@${event.occurredAt}`;
+    const completedCycles = new Set(list.filter(e => e.type === 'cycleCompleted').map(updateKey));
+    const resetHandled = new Set();
+    let changed = false;
+    const at = (event) => (isTime(event.occurredAt) ? event.occurredAt : now);
+    const runningTaskIs = (event) => !!data.running && data.running.routineId === event.routineId
+        && !!data.running.task && data.running.task.taskId === event.taskId;
+
+    for (const event of list) {
+        switch (event.type) {
+            case 'taskCompleted':
+                if (runningTaskIs(event)) changed = closeTask(data, at(event), END_REASON.TASK_COMPLETED) || changed;
+                break;
+            case 'taskRemoved':
+                if (runningTaskIs(event)) changed = closeTask(data, at(event), END_REASON.TASK_DELETED) || changed;
+                break;
+            case 'taskUncompleted':
+                // Unchecking by hand or by Undo leaves recorded time alone.
+                if (event.source === 'reset' && !completedCycles.has(updateKey(event)) && !resetHandled.has(updateKey(event))) {
+                    resetHandled.add(updateKey(event));
+                    changed = finishCycle(data, { routineId: event.routineId, now: at(event), reason: END_REASON.ROUTINE_RESET }) || changed;
+                }
+                break;
+            case 'cycleCompleted': {
+                const completion = { routineId: event.routineId, now: at(event), cycleNumber: event.cycleCount };
+                changed = finishCycle(data, { ...completion, reason: END_REASON.CYCLE_COMPLETED })
+                    || completeJustResetCycle(data, completion) || changed;
+                break;
+            }
+            case 'routineRemoved':
+                changed = finishCycle(data, { routineId: event.routineId, now: at(event), reason: END_REASON.ROUTINE_DELETED }) || changed;
+                break;
+            case 'routineSwitched':
+                if (data.running && data.running.routineId !== event.toRoutineId) {
+                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.ROUTINE_SWITCHED }) || changed;
+                }
+                break;
+            case 'pluginHidden':
+                if (data.running && data.running.routineId === event.routineId) {
+                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.PLUGIN_DISABLED }) || changed;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+    return changed;
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+// ---------------------------------------------------------------------------
+
+/**
+ * Time on a routine's cycle in progress: its closed runs plus the run in
+ * progress, if it is this routine's.
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @param {number} now
+ * @returns {number} Milliseconds
+ */
+export function getCycleElapsed(data, routineId, now) {
+    if (!isPlainObject(data)) return 0;
+    const open = isPlainObject(data.open) && own(data.open, routineId) ? data.open[routineId] : null;
+    const closed = open && isTime(open.elapsedMs) ? open.elapsedMs : 0;
+    const run = data.running && data.running.routineId === routineId ? data.running : null;
+    return closed + (run ? elapsedBetween(run.startedAt, now) : 0);
+}
+
+/**
+ * Time on one task in the routine's cycle in progress.
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @param {string} taskId
+ * @param {number} now
+ * @returns {number} Milliseconds
+ */
+export function getTaskElapsed(data, routineId, taskId, now) {
+    if (!isPlainObject(data)) return 0;
+    const open = isPlainObject(data.open) && own(data.open, routineId) ? data.open[routineId] : null;
+    const segments = open && Array.isArray(open.segments) ? open.segments : [];
+    let total = segments.reduce((sum, s) => sum + (s && s.taskId === taskId && isTime(s.elapsedMs) ? s.elapsedMs : 0), 0);
+    const task = getRunningTask(data, routineId);
+    if (task && task.taskId === taskId) total += elapsedBetween(task.startedAt, now);
+    return total;
+}
+
+/**
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @returns {boolean} True while this routine's clock runs
+ */
+export function isRoutineRunning(data, routineId) {
+    return isPlainObject(data) && !!data.running && data.running.routineId === routineId;
+}
+
+/**
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @returns {{taskId: string, text: string, startedAt: number}|null} The task being timed in this routine
+ */
+export function getRunningTask(data, routineId) {
+    return isRoutineRunning(data, routineId) && data.running.task ? data.running.task : null;
+}
+
+/**
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @returns {boolean} True when the cycle in progress has recorded or running time
+ */
+export function hasOpenTiming(data, routineId) {
+    if (!isPlainObject(data)) return false;
+    if (isRoutineRunning(data, routineId)) return true;
+    const open = isPlainObject(data.open) && own(data.open, routineId) ? data.open[routineId] : null;
+    return !!open && Array.isArray(open.segments) && open.segments.length > 0;
+}
+
+/**
+ * A routine's finished cycle timings, newest first.
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @returns {Array<Object>}
+ */
+export function listCycles(data, routineId) {
+    if (!isPlainObject(data) || !isPlainObject(data.cycles) || !own(data.cycles, routineId)) return [];
+    const list = data.cycles[routineId];
+    return Array.isArray(list) ? list.filter(isPlainObject).slice().reverse() : [];
+}
+
+/**
+ * One line per task for a cycle timing (finished, or the open one): total
+ * time, how many times it was started, and why it last stopped. In the order
+ * the tasks were first started.
+ * @param {Object} record - A cycle record or an open cycle timing
+ * @returns {Array<{taskId: string, text: string, elapsedMs: number, runs: number, endReason: string}>}
+ */
+export function summarizeTasks(record) {
+    const segments = record && Array.isArray(record.segments) ? record.segments : [];
+    const names = record && isPlainObject(record.tasks) ? record.tasks : {};
+    const byTask = new Map();
+    for (const segment of segments) {
+        if (!segment || typeof segment.taskId !== 'string') continue;
+        if (!byTask.has(segment.taskId)) {
+            byTask.set(segment.taskId, {
+                taskId: segment.taskId,
+                text: own(names, segment.taskId) ? String(names[segment.taskId]) : '',
+                elapsedMs: 0, runs: 0, endReason: ''
+            });
+        }
+        const row = byTask.get(segment.taskId);
+        row.elapsedMs += isTime(segment.elapsedMs) ? segment.elapsedMs : 0;
+        row.runs += 1;
+        row.endReason = segment.endReason || '';
+    }
+    return [...byTask.values()];
+}
+
+/**
+ * `m:ss`, or `h:mm:ss` from one hour up. Whole seconds, rounded down.
+ * @param {number} ms
+ * @returns {string}
+ */
+export function formatDuration(ms) {
+    const totalSeconds = Math.max(0, Math.floor((isTime(ms) ? ms : 0) / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const two = (n) => String(n).padStart(2, '0');
+    return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds)}` : `${minutes}:${two(seconds)}`;
+}

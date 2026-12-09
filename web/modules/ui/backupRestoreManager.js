@@ -28,7 +28,8 @@ import { cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../p
 import { validateStatePayloadString } from '../utils/dataRecovery.js';
 // The `plugins` section of the document: a restore keeps this device's plugin
 // data unless the backup carries its own (pure module, no DI).
-import { listPluginIdsWithData, preparePluginsForRestore } from '../utils/pluginData.js';
+import { describePluginsInBackup, listPluginIdsWithData, preparePluginsForRestore } from '../utils/pluginData.js';
+import { listAvailablePlugins } from '../other/pluginCatalog.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -466,6 +467,36 @@ export function buildFactoryResetMessage(state) {
     return listPluginIdsWithData(state).length > 0
         ? getLabel('modal.factoryResetMessageWithPlugins')
         : getLabel('modal.factoryResetMessage');
+}
+
+/** describePluginsInBackup() status → the label that words it. */
+const RESTORE_PLUGIN_LABELS = Object.freeze({
+    restores: 'modal.restorePluginRestores',
+    notAdded: 'modal.restorePluginNotAdded',
+    newer: 'modal.restorePluginNewer',
+    unknown: 'modal.restorePluginUnknown',
+    unreadable: 'modal.restorePluginUnreadable'
+});
+
+/**
+ * The restore question, with the plugins found in the backup and what will
+ * happen to each one's data. Worked out from the file alone, before anything
+ * is changed and without running plugin code. A plugin this version offers is
+ * named by its label; any other by the id in the file (the confirmation modal
+ * escapes its message, so the id is shown as text).
+ * @param {string} message - The question for this kind of restore
+ * @param {string} payload - The document being restored, as a JSON string
+ * @param {ReadonlyArray<Object>} [offered] - Override the catalog (tests)
+ * @returns {string} `message`, unchanged when the backup holds no plugin data
+ */
+export function buildRestoreMessage(message, payload, offered = listAvailablePlugins()) {
+    const found = describePluginsInBackup(payload, offered);
+    if (found.length === 0) return message;
+    const list = found.map(({ id, status }) => {
+        const entry = offered.find(item => item.id === id);
+        return getLabel(RESTORE_PLUGIN_LABELS[status], { vars: { name: entry ? getLabel(entry.nameKey) : id } });
+    }).join(', ');
+    return `${message} ${getLabel('modal.restorePluginsFound', { vars: { list } })}`;
 }
 
 function collectLiteStorageSnapshot() {
@@ -1135,7 +1166,7 @@ async function processRestoreData(fileContent, options = {}) {
     return new Promise((resolve) => {
         showConfirmationModal({
             title: options.title || getLabel('modal.restoreBackupTitle'),
-            message: options.message || getLabel('modal.restoreBackupMessage'),
+            message: buildRestoreMessage(options.message || getLabel('modal.restoreBackupMessage'), backupData.miniCycleData),
             confirmText: getLabel('modal.restoreBackupConfirm'),
             cancelText: getLabel('button.cancel'),
             destructive: true,
@@ -1937,8 +1968,10 @@ export function setupFactoryResetButton() {
                 "__t",
                 // Plugin storage. The dynamic rule below matches on the app's own
                 // name, so any key that does not carry it survives a "factory"
-                // reset — and pluginIntegrationGuide.js tells plugin authors to
-                // name keys exactly like this one. Add new plugin keys HERE.
+                // reset — and the example tracker plugin (removed Dec 2026)
+                // named its key exactly like this one. Add any such key HERE.
+                // (Plugin data proper lives in the document's `plugins`
+                // section and goes with the document.)
                 // `npm run validate:reset` now gates this: every STORAGE_KEYS
                 // entry must be swept, listed here, or explicitly preserved, so
                 // key #26 fails CI instead of silently outliving the reset.

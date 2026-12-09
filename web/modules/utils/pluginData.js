@@ -177,6 +177,46 @@ export function listPluginIdsWithData(state) {
 }
 
 /**
+ * What a restore will do with each plugin found in a backup, worked out from
+ * the file alone — no plugin code runs (restore preflight, plan section 7).
+ *   restores:   this version offers the plugin and can read its data, and the
+ *               backup has it added, so it comes back working
+ *   notAdded:   as above, but the backup has the plugin removed; its data is
+ *               kept until the user adds it again
+ *   newer:      the data was written by a newer plugin than this version has;
+ *               kept untouched and not used (never downgraded)
+ *   unknown:    this version does not offer the plugin; kept untouched, inert
+ *   unreadable: the entry is malformed and will be left out
+ * @param {string} payload - The document being restored, as a JSON string
+ * @param {ReadonlyArray<{id: string, dataVersion: number}>} offered - The
+ *   plugins this version offers (pluginCatalog.listAvailablePlugins())
+ * @returns {Array<{id: string, status: 'restores'|'notAdded'|'newer'|'unknown'|'unreadable'}>}
+ *   In the backup's own order, unreadable entries last. Empty when the backup
+ *   has no plugin section. Never throws.
+ */
+export function describePluginsInBackup(payload, offered) {
+    let doc;
+    try {
+        doc = JSON.parse(payload);
+    } catch {
+        return [];
+    }
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return [];
+    if (!Object.prototype.hasOwnProperty.call(doc, 'plugins')) return [];
+
+    const { section, rejected } = normalizePluginsSection(doc.plugins);
+    const list = Array.isArray(offered) ? offered : [];
+    const found = Object.keys(section || {}).map(id => {
+        const ns = section[id];
+        const entry = list.find(item => item && item.id === id);
+        if (!entry) return { id, status: 'unknown' };
+        if (ns.dataVersion > entry.dataVersion) return { id, status: 'newer' };
+        return { id, status: ns.requestedEnabled === true ? 'restores' : 'notAdded' };
+    });
+    return found.concat(rejected.map(id => ({ id, status: 'unreadable' })));
+}
+
+/**
  * Write one plugin's namespace. Call inside an AppState.update() producer.
  * Refuses (returns false, changes nothing) an invalid id or namespace, or a
  * write that would take the section past PLUGIN_STORAGE limits.

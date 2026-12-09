@@ -46,7 +46,7 @@ const ALL_MODULES = [
     'completedTasksManager', 'pullToRefresh', 'taskCore', 'taskValidation', 'taskUtils', 'recurringTemplate', 'taskRenderer',
     'taskEvents', 'taskDOM', 'taskOptionsCustomizer', 'taskUI', 'taskInteractions', 'uiEffects',
     'xss-vulnerability', 'errorHandler', 'testingModal', 'backupManager', 'backupFolder', 'cycleCompletion',
-    'dataValidator', 'appInit', 'appState', 'helpWindowManager', 'constants', 'basicPluginSystem', 'pluginData', 'pluginController',
+    'dataValidator', 'appInit', 'appState', 'helpWindowManager', 'constants', 'basicPluginSystem', 'pluginData', 'pluginController', 'taskTimer',
     'accessibility', 'stress', 'coreBoot', 'uiBoot', 'featureBoot',
     'labelResolver', 'defaultLabels', 'diBase', 'themes',
     'dataSanitizer', 'tipArchive', 'titleScreen', 'storageUtils', 'storagePersistence', 'soundEffects', 'achievementsManager', 'historyManager',

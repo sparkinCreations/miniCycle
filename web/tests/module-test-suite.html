@@ -436,6 +436,7 @@
             <option value="basicPluginSystem">🔌 Basic Plugin System</option>
             <option value="pluginData">🔌 Plugin Data</option>
             <option value="pluginController">🔌 Plugin Controller</option>
+            <option value="taskTimer">⏱️ Task Timer</option>
             <option value="accessibility">♿ Accessibility</option>
             <option value="stress">🔥 Stress Tests</option>
             <option value="coreBoot">🚀 Core Boot</option>
@@ -631,6 +632,7 @@
         const { runBasicPluginSystemTests } = await import(`./basicPluginSystem.tests.js?v=${cacheBuster}`);
         const { runPluginDataTests } = await import(`./pluginData.tests.js?v=${cacheBuster}`);
         const { runPluginControllerTests } = await import(`./pluginController.tests.js?v=${cacheBuster}`);
+        const { runTaskTimerTests } = await import(`./taskTimer.tests.js?v=${cacheBuster}`);
         const { runAccessibilityTests } = await import(`./accessibility.tests.js?v=${cacheBuster}`);
         const { runStressTests } = await import(`./stress.tests.js?v=${cacheBuster}`);
         const { runCoreBootTests } = await import(`./coreBoot.tests.js?v=${cacheBuster}`);
@@ -1392,6 +1394,8 @@
                 // Pure module; the tests import it themselves.
             } else if (moduleKey === 'pluginController') {
                 // The tests import the modules themselves (shared static instances).
+            } else if (moduleKey === 'taskTimer') {
+                // The tests import the modules themselves (shared static instances).
             } else if (moduleKey === 'accessibility') {
                 // Accessibility tests don't need module imports - they test DOM/ARIA patterns
                 console.log('Accessibility tests loaded (no module dependencies)');
@@ -1866,6 +1870,9 @@
                 } else if (moduleName === 'pluginController') {
                     currentModule = 'pluginController';
                     resultsDiv.innerHTML = '<p>✅ PluginController ready. Click "Run Tests" to begin.</p>';
+                } else if (moduleName === 'taskTimer') {
+                    currentModule = 'taskTimer';
+                    resultsDiv.innerHTML = '<p>✅ Task Timer ready. Click "Run Tests" to begin.</p>';
                 } else if (moduleName === 'accessibility') {
                     // Accessibility tests don't need module imports
                     currentModule = 'accessibility';
@@ -2254,6 +2261,8 @@
                 await runPluginDataTests(resultsDiv);
             } else if (currentModule === 'pluginController') {
                 await runPluginControllerTests(resultsDiv);
+            } else if (currentModule === 'taskTimer') {
+                await runTaskTimerTests(resultsDiv);
             } else if (currentModule === 'accessibility') {
                 await runAccessibilityTests(resultsDiv);
             } else if (currentModule === 'stress') {
@@ -2658,6 +2667,7 @@
                 { name: 'BasicPluginSystem', key: 'basicPluginSystem', runFn: runBasicPluginSystemTests, importPath: '../modules/other/basicPluginSystem.js' },
                 { name: 'PluginData', key: 'pluginData', runFn: runPluginDataTests, importPath: '../modules/utils/pluginData.js' },
                 { name: 'PluginController', key: 'pluginController', runFn: runPluginControllerTests, importPath: '../modules/other/pluginController.js' },
+                { name: 'TaskTimer', key: 'taskTimer', runFn: runTaskTimerTests, importPath: '../modules/other/taskTimerPlugin.js' },
                 { name: 'Accessibility', key: 'accessibility', runFn: runAccessibilityTests, importPath: null },
                 { name: 'Stress', key: 'stress', runFn: runStressTests, importPath: null },
                 { name: 'CoreBoot', key: 'coreBoot', runFn: runCoreBootTests, importPath: '../modules/boot/coreBoot.js' },

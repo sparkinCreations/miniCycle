@@ -624,7 +624,9 @@ export async function runPluginControllerTests(resultsDiv) {
         const checkbox = ui.host.querySelector(`[data-plugin-toggle="${SAMPLE}"]`);
         if (!checkbox.checked) throw new Error('not shown in the routine it was added from');
         if (!ui.host.querySelector(`[data-plugin-remove="${SAMPLE}"]`)) throw new Error('no Remove button');
-        if (ui.host.querySelector('[data-plugin-add]')) throw new Error('Add is still there');
+        if (ui.host.querySelector(`[data-plugin-add="${SAMPLE}"]`)) throw new Error('Add is still there');
+        // Other plugins in the catalog keep their own Add button.
+        if (ui.host.querySelectorAll('[data-plugin-add]').length !== listAvailablePlugins().length - 1) throw new Error('another plugin\'s row changed too');
         if (document.activeElement !== checkbox) throw new Error('focus was dropped when the pressed button went away');
         if (world.ns().requestedEnabled !== true) throw new Error('nothing was stored');
         const said = ui.notices.map(n => n.message);

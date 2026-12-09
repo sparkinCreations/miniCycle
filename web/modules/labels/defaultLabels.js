@@ -226,7 +226,57 @@ export const DEFAULT_LABELS = deepFreeze({
         sampleButtonName:         'Sample Button',
         sampleButtonDescription:  'A test plugin, shown on the dev server only. Adds a star button to each task.',
         sampleButtonStar:         'Star task',
-        sampleButtonUnstar:       'Remove star'
+        sampleButtonUnstar:       'Remove star',
+
+        // Task Timer (other/taskTimerPlugin.js).
+        taskTimerName:            'Task Timer',
+        taskTimerDescription:     'Track elapsed time for your routine and individual tasks.',
+        // The task button.
+        taskTimerStart:           'Start timer',
+        taskTimerPause:           'Pause timer',
+        // The strip at the bottom of the routine card.
+        taskTimerStripAria:       'Task Timer',
+        taskTimerCycleTime:       'Cycle time',
+        taskTimerLastCycle:       'Last cycle',
+        taskTimerStopped:         'Stopped',
+        taskTimerStop:            'Stop',
+        taskTimerStopAria:        'Stop the routine timer',
+        taskTimerHistory:         'History',
+        taskTimerHistoryAria:     'Open timer history',
+        taskTimerInterrupted:     'The timer was still running when miniCycle closed.',
+        taskTimerKeepRunning:     'Keep running',
+        taskTimerStopAt:          'Stop at {time}',
+        // Timer History dialog.
+        taskTimerHistoryTitle:    'Timer History',
+        taskTimerHistorySubtitle: 'Cycle times for "{name}"',
+        taskTimerHistoryEmpty:    'No finished cycles have been timed yet.',
+        taskTimerThisCycle:       'This cycle',
+        taskTimerInProgress:      'In progress',
+        taskTimerCycleNumber:     'Cycle {number}',
+        taskTimerUntitledCycle:   'Cycle',
+        taskTimerUnnamedTask:     'Task',
+        taskTimerNoTaskTimes:     'No task was timed.',
+        taskTimerShowOlder:       'Show older',
+        taskTimerDeleteHistory:   'Delete history',
+        taskTimerDeleteTitle:     'Delete timer history?',
+        taskTimerDeleteMessage:   'This deletes the saved cycle times for this routine. It cannot be undone.',
+        // Why a timing ended (taskTimerModel.js END_REASON).
+        taskTimerReasonManualPause:     'Paused',
+        taskTimerReasonTaskCompleted:   'Completed',
+        taskTimerReasonSwitchedTask:    'Switched task',
+        taskTimerReasonTaskDeleted:     'Task deleted',
+        taskTimerReasonRoutineStopped:  'Stopped',
+        taskTimerReasonRoutineSwitched: 'Switched routine',
+        taskTimerReasonRoutineReset:    'Reset',
+        taskTimerReasonRoutineDeleted:  'Routine deleted',
+        taskTimerReasonCycleCompleted:  'Cycle completed',
+        taskTimerReasonPluginDisabled:  'Timer turned off',
+        taskTimerReasonInterrupted:     'App closed',
+        // Notifications.
+        taskTimerTaskDone:        'That task is already checked off.',
+        taskTimerStoppedOnSwitch: 'Timer stopped. Press Play on a task to continue when you come back.',
+        taskTimerNotSaved:        'The timer could not save. Its history may be full: delete older history in Timer History.',
+        taskTimerHistoryDeleted:  'Timer history deleted.'
     },
 
     // ========================================================================
@@ -1152,6 +1202,14 @@ export const DEFAULT_LABELS = deepFreeze({
         deleteAllMessage:         'Are you sure you want to delete all tasks in "{name}"?',
         restoreBackupTitle:       'Restore Backup',
         restoreBackupMessage:     'This will replace all your current routines, settings, and progress with the backup data. A safety backup will be saved first.',
+        // Added to a restore question when the backup holds plugin data: one
+        // {list} entry per plugin, each built from a restorePlugin* label below.
+        restorePluginsFound:      'Plugins in this backup: {list}.',
+        restorePluginRestores:    '{name} (will be restored)',
+        restorePluginNotAdded:    '{name} (data kept; add the plugin to use it)',
+        restorePluginNewer:       '{name} (data kept, but it needs a newer miniCycle)',
+        restorePluginUnknown:     '{name} (data kept; not available in this version)',
+        restorePluginUnreadable:  '{name} (cannot be read and will be left out)',
         restoreBackupConfirm:     'Restore',
         preMigrationRestoreTitle:   'Restore the copy from before the update',
         preMigrationRestoreMessage: 'Your current routines, settings and progress will be replaced by the copy saved on {date}. Anything changed since then will be lost. A safety backup is saved first.',

@@ -919,6 +919,20 @@ export const MODULE_MANIFESTS = {
         optional: true
     },
 
+    taskTimerPlugin: {
+        path: '../other/taskTimerPlugin.js',
+        phase: PHASES.TESTING,
+        provides: [],
+        api: 'plugins',
+        optional: true,
+        // Deferred: the Task Timer catalog plugin (pluginCatalog.js). Loaded by
+        // pluginController when the user adds it, or at boot when they already
+        // have; never for anyone else. No deps on purpose: a plugin reaches the
+        // app only through the host PluginManager hands it. Its rules live in
+        // other/taskTimerModel.js, a static import of this module only.
+        deferred: true
+    },
+
     sampleButtonPlugin: {
         path: '../other/sampleButtonPlugin.js',
         phase: PHASES.TESTING,
@@ -936,7 +950,7 @@ export const MODULE_MANIFESTS = {
         path: '../other/basicPluginSystem.js',
         phase: PHASES.TESTING,
         requires: ['appInit', 'AppState', 'showNotification'],
-        optionalDeps: ['AppGlobalState'],
+        optionalDeps: ['AppGlobalState', 'showConfirmationModal'],
         provides: ['pluginManager'],
         api: 'plugins',
         optional: true,
