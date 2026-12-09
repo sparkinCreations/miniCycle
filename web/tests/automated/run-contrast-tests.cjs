@@ -505,11 +505,15 @@ async function worstTextOverPixels({ png, fg }) {
     return { worst, at };
 }
 
-async function measureEmptyLines(page, sel) {
+// A toast is measured on itself, so for one the toasts stay visible (their
+// text is still made transparent by the rest of the rule).
+const EMPTY_HIDE_TEXT_KEEP_TOASTS = EMPTY_HIDE_TEXT.replace(/^[^}]*\}\s*/, '');
+
+async function measureEmptyLines(page, sel, { keepToasts = false } = {}) {
     await page.waitForTimeout(250);
     const lines = await page.evaluate(probeTextLines, sel);
     if (!lines.length) return [];
-    const tag = await page.addStyleTag({ content: EMPTY_HIDE_TEXT });
+    const tag = await page.addStyleTag({ content: keepToasts ? EMPTY_HIDE_TEXT_KEEP_TOASTS : EMPTY_HIDE_TEXT });
     await page.waitForTimeout(80);
     try {
         for (const line of lines) {
@@ -536,6 +540,19 @@ const liftTasks = () => { const l = document.getElementById('taskList'); window.
 const restoreTasks = () => { const l = document.getElementById('taskList'); (window.__liftedTasks || []).forEach(c => l.appendChild(c)); window.__liftedTasks = null; };
 const enterFocus = async (page) => { await page.evaluate(() => document.getElementById('focus-mode-btn')?.click()); await page.waitForTimeout(900); };
 const leaveFocus = async (page) => { await page.evaluate(() => document.getElementById('focus-mode-exit-btn')?.click()); await page.waitForTimeout(900); };
+const showRecurringLine = () => {
+    const l = document.getElementById('recurring-info-link');
+    window.__recurringLine = { show: l.classList.contains('show'), text: l.textContent };
+    l.classList.add('show');
+    if (!window.__recurringLine.show) l.textContent = '1 task set to recurring';
+    l.scrollIntoView({ block: 'center' });
+};
+const hideRecurringLine = () => {
+    const l = document.getElementById('recurring-info-link');
+    const was = window.__recurringLine || { show: false, text: '' };
+    if (!was.show) { l.classList.remove('show'); l.textContent = was.text; }
+    window.__recurringLine = null;
+};
 const EMPTY_LIST_LINES = '#empty-state :is(.empty-state-text, .empty-state-pitch, .empty-state-hint, .empty-state-hint-visible, .empty-state-hint-focus, .empty-state-hint-focus-visible, .empty-state-alldone-text, .empty-state-alldone-hint)';
 const EMPTY_STATES = [
     { name: 'empty routine, Home', sel: EMPTY_LIST_LINES, phone: true,
@@ -608,6 +625,31 @@ const EMPTY_STATES = [
           await p.waitForTimeout(400);
       },
       off: closeAllDialogs },
+    // The "1 task set to recurring" line under the tasks (recurringBoot) sits on
+    // the same list frost as the empty state, and read 2.0-2.2:1 in white at 70%
+    // on the default gradient until Dec 2026 — found on a phone, not here. The
+    // sample routine has no recurring task, so the line is shown the way
+    // recurringBoot shows it, scrolled to the middle of the list, and put back.
+    { name: 'recurring line under the tasks, Home', sel: '#recurring-info-link', phone: true,
+      on: async (p) => p.evaluate(showRecurringLine), off: async (p) => p.evaluate(hideRecurringLine) },
+    { name: 'recurring line under the tasks, Focus View', sel: '#recurring-info-link', phone: true,
+      on: async (p) => { await enterFocus(p); await p.evaluate(showRecurringLine); },
+      off: async (p) => { await p.evaluate(hideRecurringLine); await leaveFocus(p); } },
+    // The toast a task gets when it is made recurring (notifications.js). Its
+    // white text read 4.4:1 under a 0.9 fade and "Change Settings" 3.9:1 on a
+    // white tint (Dec 2026). The markup is the toast's own, put in the real
+    // container.
+    { name: 'recurring toast', sel: '.contrast-probe-toast :is(.recurring-task-name, .recurring-info-note, .show-quick-actions, [id^="contrast-probe-settings"])', phone: true, toast: true,
+      on: async (p) => p.evaluate(() => {
+          const n = document.createElement('div');
+          n.className = 'notification show recurring contrast-probe-toast';
+          n.innerHTML = '<div class="main-notification-content"><div class="recurring-task-name">"Call light in reach"</div>'
+              + '<span id="contrast-probe-settings">Recurring set to <strong>daily</strong> (Indefinitely)</span>'
+              + '<p class="recurring-info-note">Recurring tasks are removed on cycle reset and will reappear on their schedule</p>'
+              + '<button class="show-quick-actions">Change Settings</button></div>';
+          document.getElementById('notification-container').appendChild(n);
+      }),
+      off: async (p) => p.evaluate(() => document.querySelectorAll('.contrast-probe-toast').forEach(n => n.remove())) },
     // Recent and Frequent are empty for a new user, but by the time this pass
     // runs the theme switching above has been recorded as recent use. The line
     // the panel renders (quickActionsManager) is put in its real slots row,
@@ -1002,7 +1044,7 @@ async function run() {
                     let lines = [];
                     try {
                         await state.on(page);
-                        lines = await measureEmptyLines(page, state.sel);
+                        lines = await measureEmptyLines(page, state.sel, { keepToasts: !!state.toast });
                     } finally {
                         await state.off(page);
                     }

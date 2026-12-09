@@ -479,7 +479,6 @@ dialog .notification .notification-action-btn {
     margin: var(--space-1) 0 var(--space-2);
     font-size: var(--font-size-xs);
     line-height: 1.4;
-    opacity: 0.92;
 }
 
 .notification.recurring .recurring-info-note[hidden] {
@@ -489,15 +488,17 @@ dialog .notification .notification-action-btn {
 .notification.recurring .recurring-task-name {
     margin-bottom: var(--space-2);
     font-size: var(--font-size-sm);
-    opacity: 0.9;
 }
 
-/* "Change Settings" expand button */
+/* "Change Settings" expand button. A DARK tint: the white one lifted the teal
+   under the button's white text to 3.9:1 (Dec 2026); darkening it raises it.
+   (The task name and the info note above lost their 0.9 fades for the same
+   reason: 4.4 and 4.5:1 on the teal, now 5.0.) */
 .notification.recurring .show-quick-actions {
     display: inline-block;
     margin-top: var(--space-2);
     padding: var(--space-1-5) var(--space-3);
-    background: var(--color-white-a15);
+    background: var(--color-black-a20);
     border: 1px solid var(--color-white-a30);
     border-radius: var(--radius-xs);
     color: var(--color-white);
@@ -507,7 +508,7 @@ dialog .notification .notification-action-btn {
 }
 
 .notification.recurring .show-quick-actions:hover {
-    background: var(--color-white-a25);
+    background: var(--color-black-a34);
 }
 
 .notification.recurring .show-quick-actions.hidden {

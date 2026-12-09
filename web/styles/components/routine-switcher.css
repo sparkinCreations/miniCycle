@@ -18,7 +18,7 @@
     border: 1px solid var(--chrome-border-color);
     border-left-width: 0;   /* the mode picker's border is the divider */
     border-top-width: 0;    /* hangs from the hairline */
-    color: var(--pref-chrome-ink, var(--color-navy));   /* white on a dark preset (mode-selector.css) */
+    color: var(--pref-chrome-ink, var(--color-navy-deep));   /* white on a dark preset (mode-selector.css) */
     border-radius: 0 0 var(--chrome-radius) 0;
     min-height: var(--chrome-group-height);
     padding: 0 var(--space-3);

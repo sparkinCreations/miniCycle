@@ -271,13 +271,40 @@ body.dark-mode .empty-state-alldone-hint {
     padding: var(--space-3) var(--space-4);
     text-align: center;
     font-size: var(--font-size-sm);
-    color: var(--color-white-a70);
+    /* Sits on the list frost, under the tasks: the same surface as the empty
+       state, so it takes the same measured ink (utils/readableText.js
+       applyEmptyStateInk). White at 70% read 2.0-2.2:1 on the default
+       gradient (Dec 2026). */
+    color: var(--empty-state-ink, var(--color-navy-deep));
     cursor: pointer;
-    transition: color var(--transition-normal);
+    text-underline-offset: 3px;
 }
 
-.recurring-info-link:hover {
-    color: var(--color-white-a95);
+/* An underline, not a brighter colour: the ink is already the readable one.
+   Pointer devices only, so a tap on a phone does not leave it underlined. */
+@media (hover: hover) {
+    .recurring-info-link:hover {
+        text-decoration: underline;
+    }
+}
+
+body.focus-mode .recurring-info-link {
+    color: var(--empty-state-ink-focus, var(--color-white));
+}
+
+body.has-bg-image:not(.dark-mode) .recurring-info-link {
+    color: var(--color-white);
+    text-shadow: var(--text-shadow-photo);
+}
+
+body.dark-mode .recurring-info-link {
+    color: var(--color-white-a70);
+}
+
+@media (hover: hover) {
+    body.dark-mode .recurring-info-link:hover {
+        color: var(--color-white-a95);
+    }
 }
 
 .recurring-info-link.show {
