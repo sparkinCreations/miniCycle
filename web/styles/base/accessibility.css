@@ -666,8 +666,10 @@ body.high-contrast:not(.dark-mode) .mode-description-toggle {
     border: 1px solid var(--color-black-a20);
 }
 
+/* High Contrast never fades what plain mode shows at full strength: at 0.8
+   the mode name read 3.6:1 on the menu's blue foot (Dec 2026). */
 body.high-contrast:not(.dark-mode) .mode-description-toggle .mode-badge {
-    opacity: 0.8;
+    color: var(--color-neutral-111111);
 }
 
 /* Main menu — mode description box */
@@ -1209,8 +1211,12 @@ body.high-contrast.dark-mode .menu-section-header {
     color: var(--color-neutral-e0e0e0);
 }
 
-body.high-contrast.dark-mode .menu-section-toggle {
-    opacity: 1;
+/* The section arrows and the Recently Used arrows take the headers' near-white:
+   the plain dark-mode slate and white read 4.1-4.5:1 on High Contrast's
+   lighter section rows (Dec 2026). */
+body.high-contrast.dark-mode .menu-section-toggle,
+body.high-contrast.dark-mode .quick-actions-menu-row .quick-actions-nav {
+    color: var(--color-neutral-e0e0e0);
 }
 
 /* Main menu — buttons */
@@ -1249,7 +1255,7 @@ body.high-contrast.dark-mode .mode-description-toggle {
 }
 
 body.high-contrast.dark-mode .mode-description-toggle .mode-badge {
-    opacity: 0.8;
+    color: var(--color-neutral-e0e0e0);
 }
 
 /* Main menu — mode description box */

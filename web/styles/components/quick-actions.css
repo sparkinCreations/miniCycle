@@ -506,11 +506,11 @@ body.dark-mode .quick-actions-slot.empty {
 
 /* Mobile menu row dark mode — override light-mode rgba(0,0,0) colors */
 body.dark-mode .quick-actions-menu-row .quick-actions-nav {
-    color: var(--color-white-a50);
+    color: var(--color-white-a70);   /* 50% held only 4.55:1 (Dec 2026) */
 }
 
 body.dark-mode .quick-actions-menu-row .quick-actions-nav:hover {
-    color: var(--color-white-a75);
+    color: var(--color-white-a95);
 }
 
 body.dark-mode .quick-actions-menu-row .quick-actions-slot.filled {
