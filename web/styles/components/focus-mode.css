@@ -1046,15 +1046,15 @@ body.focus-mode #nav-dots::before {
 }
 
 /* Reshape the dot buttons as text labels.
-   padding-bottom is bumped (was 6px) to reserve space for the active-tab
-   dot indicator (drawn via background-image on .active below). Both tabs
-   get the extra padding so they stay equal-height regardless of which is
-   active — otherwise the inactive tab would visually shift up. */
+   18px of vertical padding, split evenly since the active tab became a pill
+   (Dec 2026); it was 6/12 to leave room for a dot under the text. The total
+   is unchanged so the row's height, and the measured --nav-dots-clearance
+   (FOCUS_VIEW_LAYOUT.md), stay what they were. */
 body.focus-mode #nav-dots .dot {
     width: auto;
     height: auto;
     margin: 0;
-    padding: 6px 12px 12px;
+    padding: 9px 12px;
     border-radius: var(--radius-sm);
     color: var(--color-white);
     font-size: var(--font-size-sm);
@@ -1066,28 +1066,6 @@ body.focus-mode #nav-dots .dot {
     text-align: center;
     justify-content: center;
     transition: opacity var(--transition-normal) ease;
-}
-
-/* Active-tab dot indicator — small white circle ~4px below the text.
-   Drawn via background-image (radial-gradient) so it doesn't conflict
-   with ::after (which holds the "|" separator on Routine). */
-body.focus-mode #nav-dots .dot.active {
-    background-image: radial-gradient(circle 2px, var(--color-white-a95) 100%, transparent 0);
-    background-position: center calc(100% - 4px);
-    background-repeat: no-repeat;
-    background-size: 4px 4px;
-}
-
-/* Padding-driven text shifts (see the padding-balancing rules below):
-   Task keeps its left padding (text shifted +6px right), Stats keeps its
-   right padding (text shifted -6px left), Routine has both zeroed (centered).
-   Offset each active-tab dot indicator to match its text center. */
-body.focus-mode #nav-dots .dot[aria-controls="focus-task-panel"].active {
-    background-position: calc(50% + 6px) calc(100% - 4px);
-}
-
-body.focus-mode #nav-dots .dot[aria-controls="stats-panel"].active {
-    background-position: calc(50% - 6px) calc(100% - 4px);
 }
 
 /* Neutralize the original 7px circle on ::after */
@@ -1106,6 +1084,23 @@ body.focus-mode #nav-dots .dot::after {
    e.g. Habit Tracker → "Habit | Routine | Stats"). */
 body.focus-mode #nav-dots .dot::before {
     content: attr(data-tab-label);
+    /* The active tab's pill. Every tab carries the same padding, cancelled by
+       the same negative margin, so the pill paints round the word without
+       moving it or its neighbours. Until Dec 2026 the active tab was marked
+       only by full opacity (the others 85%) and a 4px dot, which read as
+       the same three words wherever you were. */
+    padding: 4px 8px;
+    margin: -4px -8px;
+    border-radius: var(--radius-full);
+    transition: background-color var(--transition-normal) ease, box-shadow var(--transition-normal) ease;
+}
+
+body.focus-mode #nav-dots .dot.active::before {
+    /* 18%, not more: the word is white, and at 22% it measured 4.3:1 over
+       the Professional preset's lighter dimmed page (Dec 2026). The ring
+       carries the rest of the emphasis. */
+    background-color: var(--color-white-a18);
+    box-shadow: inset 0 0 0 1px var(--color-white-a35);
 }
 
 /* Symmetric gaps around the "|" separators.
@@ -1126,7 +1121,7 @@ body.focus-mode #nav-dots .dot[aria-controls="stats-panel"] {
     padding-left: 0;
 }
 
-/* Active tab = full opacity and the dot; inactive is slightly softer (base
+/* Active tab = full opacity and the pill; inactive is slightly softer (base
    .dot rule). Not bold: that widens the tab and shifts its neighbours. */
 body.focus-mode #nav-dots .dot.active {
     opacity: 1;
@@ -1145,14 +1140,15 @@ body.focus-mode #nav-dots .dot.active:focus-visible {
 
 /* Separator "|" between tabs — repurposed ::after on each tab except the
    last (Task| Routine| Stats). Symmetric horizontal margins keep the
-   visual rhythm centered. */
+   visual rhythm centered. Invisible since the pill (Dec 2026): a bar beside
+   a pill read as clutter, and keeping the character holds the spacing. */
 body.focus-mode #nav-dots .dot[aria-controls="focus-task-panel"]::after,
 body.focus-mode #nav-dots .dot[aria-controls="task-view"]::after {
     content: "|";
     width: auto;
     height: auto;
     color: var(--color-white);
-    opacity: 0.3;
+    opacity: 0;
     margin: 0 6px;
     font-weight: 300;
     pointer-events: none;
@@ -1478,24 +1474,11 @@ body.focus-mode #complete-all-and-help-window-container {
     }
 
     body.focus-mode #nav-dots .dot {
-        padding: 10px 14px 16px;  /* extra bottom for active-tab dot indicator */
+        padding: 13px 14px;   /* 26px in all, as it was (10/16 round a dot) */
         font-size: var(--font-size-base);
         min-height: 44px;
         display: inline-flex;
         align-items: center;
-    }
-
-    /* Mobile dot indicator sits a touch lower (and slightly larger) since the
-       button is taller and the text is centered via flex align-items. */
-    body.focus-mode #nav-dots .dot.active {
-        background-position: center calc(100% - 5px);
-        background-size: 5px 5px;
-        background-image: radial-gradient(circle 2.5px, var(--color-white-a95) 100%, transparent 0);
-    }
-
-    /* Stats-side offset (mobile padding is 14px right, 0 left → 7px shift). */
-    body.focus-mode #nav-dots .dot[aria-controls="stats-panel"].active {
-        background-position: calc(50% - 7px) calc(100% - 5px);
     }
 
     body.focus-mode #nav-dots .dot[aria-controls="task-view"]::after {
