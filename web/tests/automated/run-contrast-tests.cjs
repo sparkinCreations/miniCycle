@@ -640,7 +640,10 @@ const EMPTY_STATES = [
     // white tint (Dec 2026). The markup is the toast's own, put in the real
     // container.
     { name: 'recurring toast', sel: '.contrast-probe-toast :is(.recurring-task-name, .recurring-info-note, .show-quick-actions, [id^="contrast-probe-settings"])', phone: true, toast: true,
-      on: async (p) => p.evaluate(() => {
+      // It slides and fades in (notificationSlideIn): measured mid-animation,
+      // its text read faded and its line boxes landed partly off the toast,
+      // over the page, so the pass waits for the toast's own animations.
+      on: async (p) => p.evaluate(async () => {
           const n = document.createElement('div');
           n.className = 'notification show recurring contrast-probe-toast';
           n.innerHTML = '<div class="main-notification-content"><div class="recurring-task-name">"Call light in reach"</div>'
@@ -648,6 +651,7 @@ const EMPTY_STATES = [
               + '<p class="recurring-info-note">Recurring tasks are removed on cycle reset and will reappear on their schedule</p>'
               + '<button class="show-quick-actions">Change Settings</button></div>';
           document.getElementById('notification-container').appendChild(n);
+          await Promise.all(n.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})));
       }),
       off: async (p) => p.evaluate(() => document.querySelectorAll('.contrast-probe-toast').forEach(n => n.remove())) },
     // Recent and Frequent are empty for a new user, but by the time this pass
