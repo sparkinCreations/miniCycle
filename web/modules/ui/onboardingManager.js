@@ -17,6 +17,7 @@
 import { createDIModule, optional } from '../core/diBase.js';
 import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, UI_TIMEOUTS, EVENTS, BREAKPOINTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { getIcon } from '../utils/icons.js';
 // STATIC, not dynamic — same reasoning as notifications -> educationalTips
 // (CLAUDE.md § Hidden Sub-Module Facade Pattern). Both sub-modules are
 // constructed in the CONSTRUCTOR because their entry points are synchronous:
@@ -675,7 +676,7 @@ export class OnboardingManager {
 
         modal.innerHTML = `
             <div class="onboarding-content has-corner-logo theme-${safeTheme}">
-                <button id="${DOM_IDS.ONBOARDING_SKIP}" class="onboarding-skip">${getLabel('onboarding.skip')} <span aria-hidden="true">✖</span></button>
+                <button id="${DOM_IDS.ONBOARDING_SKIP}" class="onboarding-skip">${getLabel('onboarding.skip')} <span class="close-glyph" aria-hidden="true">${getIcon('times')}</span></button>
                 <div id="${DOM_IDS.ONBOARDING_STEP_CONTENT}"></div>
                 <div class="onboarding-controls">
                     <button id="${DOM_IDS.ONBOARDING_PREV}" class="hidden"><span aria-hidden="true">⬅</span> ${getLabel('onboarding.back')}</button>
