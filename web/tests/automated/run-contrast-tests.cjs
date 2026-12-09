@@ -660,6 +660,39 @@ const EMPTY_STATES = [
           document.querySelectorAll('.contrast-probe-toast').forEach(n => n.remove());
           document.querySelectorAll('[data-contrast-hidden-toast]').forEach(o => { o.style.display = ''; delete o.dataset.contrastHiddenToast; });
       }) },
+    // The main menu as it opens, sections collapsed: the date, the Recently
+    // Used arrows, the section arrows and the current mode's name beside
+    // "Mode Info" were all faded (50-70%) and read 2.4-3.8:1 on its glass, in
+    // light or dark (Dec 2026). axe calls glass "incomplete", so no pass saw them.
+    { name: 'main menu, sections collapsed', sel: '#current-date, .quick-actions-menu-row .quick-actions-nav, .menu-section.collapsed .menu-section-toggle, .mode-description-toggle .mode-badge', phone: true,
+      on: async (p) => {
+          await p.evaluate(() => document.querySelector('.menu-button')?.click());
+          await p.waitForTimeout(600);
+          await p.evaluate(() => {
+              window.__modeInfoExpanded = document.getElementById('mode-description-toggle')?.getAttribute('aria-expanded');
+              if (window.__modeInfoExpanded === 'true') document.getElementById('mode-description-toggle').click();
+              document.querySelector('.mode-description-toggle')?.scrollIntoView({ block: 'center' });
+          });
+          await p.waitForTimeout(400);
+      },
+      off: async (p) => {
+          await p.evaluate(() => { if (window.__modeInfoExpanded === 'true') document.getElementById('mode-description-toggle')?.click(); window.__modeInfoExpanded = null; });
+          await p.evaluate(() => document.getElementById('close-main-menu')?.click());
+          await p.waitForTimeout(300);
+      } },
+    // The recurring panel's instruction line ("Tap a recurring task…") read
+    // 3.0-3.2:1 in gray-500, light or dark (Dec 2026). It only shows once a
+    // task is recurring, so it is shown in the real panel and hidden again.
+    { name: 'recurring panel instruction line', sel: '#recurring-panel-overlay .recurring-panel-hint',
+      on: async (p) => {
+          await p.evaluate(() => document.getElementById('open-recurring-panel')?.click());
+          await p.waitForTimeout(900);
+          await p.evaluate(() => { const h = document.querySelector('#recurring-panel-overlay .recurring-panel-hint'); window.__hintHidden = h.classList.contains('hidden'); h.classList.remove('hidden'); });
+      },
+      off: async (p) => {
+          await p.evaluate(() => { const h = document.querySelector('#recurring-panel-overlay .recurring-panel-hint'); if (h && window.__hintHidden) h.classList.add('hidden'); window.__hintHidden = null; });
+          await closeAllDialogs(p);
+      } },
     // Recent and Frequent are empty for a new user, but by the time this pass
     // runs the theme switching above has been recorded as recent use. The line
     // the panel renders (quickActionsManager) is put in its real slots row,

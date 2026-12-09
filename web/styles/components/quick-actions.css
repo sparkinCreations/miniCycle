@@ -277,14 +277,14 @@ body.hide-quick-actions .quick-actions-menu-row {
 
 .quick-actions-menu-row .quick-actions-nav {
     background: transparent;
-    color: var(--overlay-heavy);
+    color: var(--color-black-a70);   /* 50% read 3.8:1 (Dec 2026) */
     font-size: 10px;
     padding: 2px var(--space-1-5);
 }
 
 .quick-actions-menu-row .quick-actions-nav:hover {
     background: transparent;
-    color: var(--color-black-a75);
+    color: var(--color-black-a85);
 }
 
 .quick-actions-menu-row .quick-actions-slot.filled {

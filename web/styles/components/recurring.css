@@ -353,9 +353,14 @@
     margin: 0 0 var(--space-2);
     padding: 0;
     font-size: var(--font-size-xs);
-    color: var(--color-gray-500);
+    /* gray-500 read 3.0-3.2:1 on the panel's light glass (Dec 2026). */
+    color: var(--color-gray-700);
     text-align: center;
     font-style: italic;
+}
+
+body.dark-mode .recurring-panel-hint {
+    color: var(--color-white-a70);
 }
 
 /* Close is a .close-bar (buttons.css); this only places it. */

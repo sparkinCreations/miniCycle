@@ -198,7 +198,7 @@ body.quick-actions-open #quick-actions-window {
 #current-date {
     font-size: var(--font-size-sm);
     font-weight: 500;
-    color: var(--menu-date-text, var(--overlay-heavy));
+    color: var(--menu-date-text, var(--color-black-a70));
     margin-left: 0;
     padding-right: 0;
 }
@@ -271,7 +271,7 @@ body.quick-actions-open #quick-actions-window {
     font-size: 10px;
     color: var(--menu-heading-effective);
     transition: transform var(--transition-fast) ease;
-    opacity: 0.7;
+    /* No fade: at 0.7 the arrow read 3.3-3.6:1 in dark mode (Dec 2026). */
 }
 
 /* Section header label group — wraps the icon + title so the
@@ -621,11 +621,11 @@ body.quick-actions-open #quick-actions-window {
 .mode-description-toggle .mode-badge {
     font-size: 12px;
     font-weight: 500;
-    opacity: 0;
     margin-left: auto;
     margin-right: var(--space-1-5);
+    /* Full strength: the row's own ink at 50% read 2.4:1 in light and 3.0:1
+       in dark (Dec 2026). The smaller size keeps it secondary. */
     color: inherit;
-    opacity: 0.5;
     transition: opacity var(--transition-fast) ease;
     pointer-events: none;
     display: none;
@@ -633,7 +633,6 @@ body.quick-actions-open #quick-actions-window {
 
 .mode-description-toggle[aria-expanded="false"] .mode-badge {
     display: inline;
-    opacity: 0.5;
 }
 
 .mode-description {
