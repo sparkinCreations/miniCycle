@@ -27,8 +27,11 @@
     /* Dark tint laid over the glass so the card's white text meets WCAG AA.
        Without it the glass measured 2.1:1 (under the top sheen) to 3.2:1
        against white on the default blue gradient (Nov 2026); small text needs
-       4.5:1. */
-    --first-run-welcome-tint: 30%;
+       4.5:1. 30% was chosen on typical pixels and left the lightest pixel
+       under the text at 3.1-4.2:1 (Dec 2026, an iPhone showed it); 40% with
+       no top sheen measures 5.3:1 at the worst pixel of every slide. The
+       contrast gate's tutorial-card pass holds it there. */
+    --first-run-welcome-tint: 40%;
 
     /* First-run splash (typewriter intro before banner appears).
        Per-char stagger × 19 chars = total typewriter duration.
@@ -193,15 +196,16 @@ body.focus-mode.first-run-welcome-active #undo-redo-buttons {
     padding: var(--space-3-5) var(--space-4) var(--first-run-welcome-padding-bottom);
     border-radius: var(--radius-xl);
 
-    /* Glossy frosted-glass look:
-         1. Top-to-mid white sheen layer fakes a reflection highlight
-            (a22; was a32, which lifted the title's backdrop to 2.1:1).
-         2. --first-run-welcome-tint darkens the glass evenly so white text
+    /* Frosted glass:
+         1. --first-run-welcome-tint darkens the glass evenly so white text
             reads at AA (see the tunable).
-         3. Whiter, lower-alpha glass-bg-soft underneath lets the backdrop
-            read through strongly. */
+         2. Whiter, lower-alpha glass-bg-soft underneath lets the backdrop
+            read through strongly.
+       There was a white top sheen (a22, before that a32) above these. It sat
+       right behind the first line of text and Skip, the lightest spot on the
+       card, and is gone (Dec 2026); the inset highlights in box-shadow below
+       still give the glass its top edge. */
     background:
-        linear-gradient(180deg, var(--color-white-a22) 0%, var(--color-white-a0) 55%),
         linear-gradient(color-mix(in srgb, var(--color-slate-900) var(--first-run-welcome-tint), transparent), color-mix(in srgb, var(--color-slate-900) var(--first-run-welcome-tint), transparent)),
         var(--pref-modal-bg, var(--theme-modal-glass-bg-soft, var(--theme-modal-glass-bg, var(--theme-modal-bg))));
     /* White text + dark halo — the previous "dark text + white halo" strategy
@@ -332,7 +336,9 @@ html.ios-pwa {
     margin: 0;
     font-size: var(--font-size-sm);
     line-height: var(--line-height-normal);
-    opacity: 0.85;
+    /* Full strength: at 0.85 the white read as grey on the glass and was
+       under AA on every text slide (Dec 2026). */
+    opacity: 1;
     text-align: center;
     /* Smooth crossfade between slides — JS adds .--fading, swaps text
        after this transition completes, then removes the class. */
@@ -391,13 +397,6 @@ html.ios-pwa {
     .first-run-welcome__arrow {
         animation: none;
     }
-}
-
-/* SVG (or any custom render content) renders at full strength —
-   the 0.85 dim is meant for plain prose, not for the cycle-demo's
-   theme-colored accents. Stays overridable by --fading below. */
-.first-run-welcome__message:has(.cycle-demo) {
-    opacity: 1;
 }
 
 .first-run-welcome__message.first-run-welcome__message--fading {
@@ -656,8 +655,6 @@ html.ios-pwa {
        contrast on the brighter regions of the glass gradient.) */
     color: var(--color-white);
     font-family: inherit;
-    /* Parent .first-run-welcome__message dims to 0.85 for text mode; the
-       SVG should render at full strength so the green check + accent pop. */
     opacity: 1;
     /* Reset the legacy `.cycle-demo` styling from onboarding.css (the class
        name is shared with the older onboarding modal's cycle widget). Without

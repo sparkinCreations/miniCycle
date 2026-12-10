@@ -771,6 +771,9 @@ function switchMode(mode) {
 // Every line of text on the Welcome Screen (modules/ui/titleScreen.js).
 const WELCOME_SCREEN_LINES = '#title-screen :is(.first-run-wordmark, .first-run-descriptor, .first-run-headline, .first-run-tagline, .first-run-btn, #title-screen-close, .first-run-tip-header, .first-run-tip-text, .first-run-restore, .first-run-links a, .first-run-links span:not(.first-run-links-sep))';
 
+// Every line of text on the tutorial card (onboardingCarousel.js), measured on pixels.
+const TUTORIAL_CARD_LINES = '#first-run-welcome :is(.first-run-welcome__title, .first-run-welcome__message > p, .first-run-welcome__cta, #first-run-welcome-dismiss)';
+
 const BANNER_TARGETS = [
     { name: 'onboarding banner title', sel: '#first-run-welcome .first-run-welcome__title', min: 4.5 },
     { name: 'onboarding banner text', sel: '#first-run-welcome .first-run-welcome__message', min: 4.5 },
@@ -1141,6 +1144,56 @@ async function run() {
                 if (l.ratio >= l.min) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
                 else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
             }
+        }
+        // ── The tutorial card, on real pixels ──
+        // White text on frosted glass over the page gradient, so axe cannot
+        // judge it, and the High Contrast pass above only sees the solid panel.
+        // Until Dec 2026 nothing measured the glass a user actually gets: the
+        // card's prose sat at 0.85 opacity under a white top sheen and read
+        // 3.1-4.2:1 at its lightest pixel, which an iPhone screenshot caught.
+        // The card reads --pref-modal-bg, so every theme, at phone width, with
+        // the carousel paused and stepped through each slide.
+        console.log(`\n${colors.bold}— Tutorial card —${colors.reset}`);
+        await page.setViewportSize({ width: 390, height: 844 });
+        for (const theme of THEMES.filter(t => !t.classes.includes('high-contrast'))) {
+            await closeAllDialogs(page);
+            await page.evaluate((viewOff) => document.body.classList.remove(...viewOff), allViewClasses);
+            await applyThemeState(page, theme);
+            const label = `${theme.name} / tutorial card`;
+            const seen = new Set();
+            try {
+                await page.evaluate(() => document.getElementById('focus-mode-btn')?.click());
+                await page.waitForFunction(() => document.body.classList.contains('focus-mode'), null, { timeout: 5000 });
+                await page.evaluate(() => document.getElementById('menu-open-title-screen')?.click());
+                await page.waitForSelector('#title-screen-how-cycles-work', { timeout: 5000 });
+                await page.evaluate(() => document.getElementById('title-screen-how-cycles-work').click());
+                await page.waitForSelector('#first-run-welcome.first-run-welcome--visible', { timeout: 8000 });
+                await page.waitForFunction(() => !document.getElementById('first-run-splash'), null, { timeout: 12000 });
+                await page.evaluate(() => document.querySelector('#first-run-welcome .first-run-welcome__toggle')?.click());
+                for (let step = 0; step < 8; step++) {
+                    await page.waitForTimeout(700);
+                    const slide = await page.evaluate(() => document.getElementById('first-run-welcome').dataset.slideIndex);
+                    if (seen.has(slide)) break;
+                    seen.add(slide);
+                    for (const l of await measureEmptyLines(page, TUTORIAL_CARD_LINES)) {
+                        const line = `slide ${slide} "${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                        if (l.ratio >= l.min) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
+                        else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
+                    }
+                    await page.evaluate(() => document.querySelector('#first-run-welcome .first-run-welcome__nav--next')?.click());
+                }
+            } catch (e) {
+                console.log(`   ${colors.red}❌ ${label} could not be measured: ${e.message.split('\n')[0]}${colors.reset}`);
+                serious.push(`${label}: not measured (${e.message.split('\n')[0]})`);
+            } finally {
+                await page.evaluate(() => {
+                    document.getElementById('first-run-welcome-dismiss')?.click();
+                    if (document.body.classList.contains('focus-mode')) document.getElementById('focus-mode-exit-btn')?.click();
+                });
+                await page.waitForTimeout(900);
+            }
+            // The text slides are 0, 1 and 3; slide 2 is the cycle demo.
+            if (seen.size < 4) { console.log(`   ${colors.red}❌ ${label}: ${seen.size} of 4 slides reached${colors.reset}`); serious.push(`${label}: ${seen.size} of 4 slides reached`); }
         }
         await page.setViewportSize({ width: 1280, height: 900 });
     } catch (e) {

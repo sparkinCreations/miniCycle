@@ -163,12 +163,7 @@ body.high-contrast:not(.dark-mode) .first-run-welcome {
     backdrop-filter: none;
 }
 
-/* The prose is dimmed to 0.85 for the glass; on a solid panel it only
-   costs contrast. The cycle demo pins its own colour to white. */
-body.high-contrast:not(.dark-mode) .first-run-welcome__message {
-    opacity: 1;
-}
-
+/* The cycle demo pins its own colour to white. */
 body.high-contrast:not(.dark-mode) .first-run-welcome .cycle-demo {
     color: var(--color-neutral-111111);
 }
