@@ -772,6 +772,7 @@ function handleResetTaskViewLayoutClick() {
   if (typeof showConfirmationModal === 'function') {
     showConfirmationModal({
       title: getLabel('modal.resetTaskViewLayoutTitle'),
+      icon: 'arrows-alt',
       message: getLabel('modal.resetTaskViewLayoutMessage'),
       confirmText: getLabel('modal.resetTaskViewLayoutConfirm'),
       callback: (confirmed) => {

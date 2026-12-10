@@ -730,6 +730,7 @@ export class MenuManager {
 
         this.deps.showPromptModal({
             title: getLabel('modal.duplicateRoutine'),
+            icon: 'copy',
             message: getLabel('modal.duplicateMessage', { vars: { name: currentCycle.title } }),
             placeholder: getLabel('modal.duplicatePlaceholder'),
             defaultValue: suggestedName,
@@ -918,6 +919,7 @@ export class MenuManager {
         // ✅ Use callback pattern with showConfirmationModal
         this.deps.showConfirmationModal({
             title: getLabel('modal.deleteAllTasks'),
+            icon: 'trash',
             message: "⚠️ " + getLabel('modal.deleteAllMessage', { vars: { name: currentCycle.title } }),
             confirmText: getLabel('action.deleteAllMenu'),
             cancelText: getLabel('button.cancel'),

@@ -159,7 +159,9 @@ showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_OVERLAY, {
 
 ## 4. Modals — Blocking Decisions
 
-**Function:** `showConfirmationModal({ title, message, confirmText, cancelText, destructive, callback })` — injected as a DI dep. For custom modals, build your own (see `HOW_TO_ADD_COOKBOOK.md`).
+**Function:** `showConfirmationModal({ title, icon, message, confirmText, cancelText, destructive, callback })` — injected as a DI dep (also `showPromptModal`, `showChoiceModal`). For custom modals, build your own (see `HOW_TO_ADD_COOKBOOK.md`).
+
+**Title icon:** every question dialog carries one, as the big windows (Settings, Themes, History) do: pass `icon` with an ICONS name, normally the icon of the button that opens the dialog ('trash', 'copy', 'file-download'). A custom dialog writes its title with `setIconText(titleEl, name, getLabel(...))`. The icon is `aria-hidden`; the dialog's spoken name stays the title.
 
 **Purpose:** Stop the user and require an explicit decision. Used for destructive actions, mode/theme selection, settings flows, and anything irreversible-without-undo.
 

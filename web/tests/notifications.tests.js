@@ -883,6 +883,41 @@ export async function runNotificationsTests(resultsDiv) {
         prompt.querySelector('.miniCycle-btn-cancel').click();
     });
 
+    // Every question dialog carries an icon before its title (Dec 2026), as the
+    // big windows do. The icon is decoration: the dialog's spoken name must not
+    // change, and a name not in ICONS draws nothing rather than breaking.
+    await test('question dialogs draw the named title icon; their name stays the title', () => {
+        setupMockGlobals();
+        const notifications = new window.MiniCycleNotifications();
+        const last = (sel) => Array.from(document.querySelectorAll(sel)).pop();
+        const nameOf = (dialog) => document.getElementById(dialog.getAttribute('aria-labelledby'))?.textContent.trim();
+        const titleIcon = (dialog) => dialog.querySelector('.mini-modal-header .icon[aria-hidden="true"] svg, .miniCycle-prompt-title .icon[aria-hidden="true"] svg');
+
+        notifications.showConfirmationModal({ title: 'Delete Task', icon: 'trash', callback: () => {} });
+        const confirm = last('.mini-modal-dialog');
+        if (!titleIcon(confirm)) throw new Error('confirm: no title icon');
+        if (nameOf(confirm) !== 'Delete Task') throw new Error(`confirm name changed: "${nameOf(confirm)}"`);
+        confirm.querySelector('.btn-cancel').click();
+
+        notifications.showChoiceModal({ title: 'Import Routine', icon: 'file-upload', choices: [{ text: 'A', value: 'a' }], callback: () => {} });
+        const choice = last('.mini-modal-dialog');
+        if (!titleIcon(choice)) throw new Error('choice: no title icon');
+        if (nameOf(choice) !== 'Import Routine') throw new Error(`choice name changed: "${nameOf(choice)}"`);
+        choice.querySelector('.btn-cancel').click();
+
+        notifications.showPromptModal({ title: 'Duplicate Routine', icon: 'copy', callback: () => {} });
+        const prompt = last('.miniCycle-prompt-dialog');
+        if (!titleIcon(prompt)) throw new Error('prompt: no title icon');
+        if (nameOf(prompt) !== 'Duplicate Routine') throw new Error(`prompt name changed: "${nameOf(prompt)}"`);
+        prompt.querySelector('.miniCycle-btn-cancel').click();
+
+        notifications.showConfirmationModal({ title: 'Plain', icon: 'no-such-icon', callback: () => {} });
+        const unknown = last('.mini-modal-dialog');
+        if (unknown.querySelector('.mini-modal-header .icon')) throw new Error('an unknown icon name must draw nothing');
+        if (nameOf(unknown) !== 'Plain') throw new Error(`name: "${nameOf(unknown)}"`);
+        unknown.querySelector('.btn-cancel').click();
+    });
+
     await test('showConfirmationModal() confirm button triggers callback', (done) => {
         setupMockGlobals();
         const notifications = new window.MiniCycleNotifications();

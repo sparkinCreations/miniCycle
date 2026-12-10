@@ -49,6 +49,7 @@ import { getActiveRoutineId, getAutoClear, getAutoClearSettings, getRoutine } fr
 import { hasPriority, isPriorityLevel } from '../utils/priorityLevel.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
 import { setTaskName } from './taskUtils.js';
+import { setIconText } from '../utils/icons.js';
 
 // ============================================================================
 // DYNAMIC IMPORTS (loaded at init time with version cache-busting)
@@ -606,7 +607,8 @@ function _editTaskModal(taskItem, taskLabel, oldText, ctx) {
     const titleEl = document.createElement('h2');
     titleEl.id = DOM_IDS.EDIT_TASK_TITLE;
     titleEl.className = 'miniCycle-prompt-title';
-    titleEl.textContent = getLabel('action.editTaskTitle');
+    // The pencil of the task's Rename button, as every question dialog's title carries an icon.
+    setIconText(titleEl, 'edit', getLabel('action.editTaskTitle'));
     box.appendChild(titleEl);
 
     const messageEl = document.createElement('label');
@@ -769,6 +771,7 @@ export async function deleteTaskImpl(taskItem, deps = {}) {
 
         showConfirmationModal({
             title: getLabel('action.deleteTaskTitle'),
+            icon: 'trash',
             message: getLabel('action.deleteTaskMessage', { vars: { name: taskName } }),
             confirmText: getLabel('button.delete'),
             cancelText: getLabel('button.cancel'),

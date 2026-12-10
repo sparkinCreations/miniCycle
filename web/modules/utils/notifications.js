@@ -185,6 +185,19 @@ function nameMiniModal(overlay, modal) {
 }
 
 /**
+ * The icon in front of a question dialog's title ({ icon: 'trash' }), as the
+ * big windows' titles carry one (Settings, Themes, History...). The name is
+ * looked up in ICONS: an app constant, never user text; an unknown name or
+ * none gives no icon. Since Dec 2026 every question dialog names one.
+ * @param {string|null|undefined} name
+ * @returns {string} markup, or ''
+ */
+function dialogTitleIcon(name) {
+  const svg = typeof name === 'string' ? getIcon(name) : '';
+  return svg ? `<span class="icon" aria-hidden="true">${svg}</span> ` : '';
+}
+
+/**
  * 🔔 Main MiniCycle Notifications Class
  */
 // Store instance reference for late dep updates
@@ -1929,6 +1942,8 @@ async setDefaultPosition(notificationContainer) {
    * between the message and the buttons (an opt-in such as "skip the backup").
    * The callback then receives `{ checked }` as its second argument; callbacks
    * that take one argument are unaffected.
+   *
+   * `icon` names an ICONS entry shown before the title (see dialogTitleIcon).
    */
   showConfirmationModal({
     title = getLabel('notify.confirmAction'),
@@ -1938,7 +1953,8 @@ async setDefaultPosition(notificationContainer) {
     callback = () => {},
     trustedHTML = false,  // Set to true to skip escaping (DANGEROUS - only for pre-escaped content)
     destructive = false,  // Set to true for delete/remove actions (red confirm button)
-    checkbox = null       // { label: string, checked?: boolean } — optional opt-in row
+    checkbox = null,      // { label: string, checked?: boolean } — optional opt-in row
+    icon = null           // ICONS name shown before the title
   }) {
     // ✅ XSS PROTECTION: Escape all user-facing strings by default
     const escape = getEscapeHtml(this.deps);
@@ -1960,7 +1976,7 @@ async setDefaultPosition(notificationContainer) {
     modal.setAttribute("tabindex", "-1");
 
     modal.innerHTML = `
-      <div class="mini-modal-header">${safeTitle}</div>
+      <div class="mini-modal-header">${dialogTitleIcon(icon)}${safeTitle}</div>
       <div class="mini-modal-body">${safeMessage}</div>
       ${checkboxHTML}
       <div class="mini-modal-buttons">
@@ -2026,6 +2042,7 @@ async setDefaultPosition(notificationContainer) {
    * @param {string} [options.cancelText] - Cancel button text
    * @param {Function} options.callback - Called with choice value string, or null if cancelled
    * @param {boolean} [options.trustedHTML=false] - Skip HTML escaping (DANGEROUS)
+   * @param {string} [options.icon] - ICONS name shown before the title
    */
   showChoiceModal({
     title = '',
@@ -2033,7 +2050,8 @@ async setDefaultPosition(notificationContainer) {
     choices = [],
     cancelText = getLabel('button.cancel'),
     callback = () => {},
-    trustedHTML = false
+    trustedHTML = false,
+    icon = null
   }) {
     const escape = getEscapeHtml(this.deps);
     const safeTitle = trustedHTML ? title : escape(title);
@@ -2058,7 +2076,7 @@ async setDefaultPosition(notificationContainer) {
     }).join('');
 
     modal.innerHTML = `
-      <div class="mini-modal-header">${safeTitle}</div>
+      <div class="mini-modal-header">${dialogTitleIcon(icon)}${safeTitle}</div>
       <div class="mini-modal-body">${safeMessage}</div>
       <div class="mini-modal-choices">${choicesHTML}</div>
       <div class="mini-modal-buttons">
@@ -2118,7 +2136,8 @@ async setDefaultPosition(notificationContainer) {
     cancelText = getLabel('button.cancel'),
     required = false,
     callback = () => {},
-    trustedHTML = false  // Set to true to skip escaping (DANGEROUS - only for pre-escaped content)
+    trustedHTML = false,  // Set to true to skip escaping (DANGEROUS - only for pre-escaped content)
+    icon = null           // ICONS name shown before the title
   }) {
     // ✅ XSS PROTECTION: Escape all user-facing strings by default
     const escape = getEscapeHtml(this.deps);
@@ -2135,7 +2154,7 @@ async setDefaultPosition(notificationContainer) {
 
     overlay.innerHTML = `
       <div class="miniCycle-prompt-box has-corner-logo">
-        <h2 id="${DOM_IDS.PROMPT_TITLE}" class="miniCycle-prompt-title">${safeTitle}</h2>
+        <h2 id="${DOM_IDS.PROMPT_TITLE}" class="miniCycle-prompt-title">${dialogTitleIcon(icon)}${safeTitle}</h2>
         <p class="miniCycle-prompt-message">${safeMessage}</p>
         <input type="text" id="miniCycle-prompt-input" name="miniCycle-prompt-input" class="miniCycle-prompt-input" aria-labelledby="${DOM_IDS.PROMPT_TITLE}" placeholder="${safePlaceholder}" value="${safeDefaultValue}" />
         <div class="miniCycle-prompt-buttons">

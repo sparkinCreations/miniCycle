@@ -227,6 +227,7 @@ export function promptSavePreset(deps, renderPresetsList) {
     if (deps.showPromptModal) {
         deps.showPromptModal({
             title: getLabel('modal.savePresetTitle'),
+            icon: 'save',
             message: getLabel('modal.savePresetMessage'),
             placeholder: getLabel('modal.savePresetPlaceholder'),
             confirmText: getLabel('button.save'),
@@ -369,6 +370,7 @@ export function deletePreset(presetId, deps, renderPresetsList) {
     if (deps.showConfirmationModal) {
         deps.showConfirmationModal({
             title: getLabel('modal.deletePresetTitle'),
+            icon: 'trash',
             message: getLabel('modal.confirmDeletePreset', { vars: { name: preset.name } }),
             confirmText: getLabel('button.delete'),
             cancelText: getLabel('button.cancel'),
@@ -417,6 +419,7 @@ export function exportPreset(presetId, deps) {
         if (deps.showPromptModal) {
             deps.showPromptModal({
                 title: getLabel('modal.exportPresetTitle'),
+                icon: 'file-download',
                 message: getLabel('modal.exportPresetMessage'),
                 defaultValue: code,
                 confirmText: getLabel('button.done'),
@@ -438,6 +441,7 @@ export function promptImportPreset(deps, renderPresetsList) {
     if (deps.showPromptModal) {
         deps.showPromptModal({
             title: getLabel('modal.importPresetTitle'),
+            icon: 'file-upload',
             message: getLabel('modal.importPresetMessage'),
             placeholder: getLabel('modal.importPresetPlaceholder'),
             confirmText: getLabel('button.import'),

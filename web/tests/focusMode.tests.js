@@ -1141,6 +1141,44 @@ export async function runFocusModeTests(resultsDiv) {
         if (facts.backdrop) throw new Error('the old hand-made backdrop should be gone (::backdrop does it)');
     });
 
+    // The title carries the routine's mode icon, as the mode pill does. It was
+    // the sliders icon until Dec 2026, which heads settings sections, not modes.
+    await test('Switch Mode: the title shows the icon of the routine\'s current mode', async () => {
+        const { createIconElement } = await import('../modules/utils/icons.js');
+        const routine = { id: 'r1', tasks: [], autoReset: true, deleteCheckedTasks: false };
+        const state = { appState: { activeRoutineId: 'r1' }, data: { routine: { r1: routine } }, settings: {} };
+        setupDOMScaffold();
+        mod.setFocusModeDependencies({
+            AppState: { get: () => state, isReady: () => true, update: () => {} },
+            getElementById: (id) => document.getElementById(id),
+            querySelector: (sel) => document.querySelector(sel),
+            getBody: () => document.body,
+            getActiveElement: () => document.activeElement,
+            safeAddEventListener: (el, evt, fn) => el.addEventListener(evt, fn)
+        });
+        const instance = new mod.FocusMode();
+        instance.init();
+        const iconOf = () => document.querySelector('#focus-mode-mode-modal h2 .icon')?.innerHTML;
+        const expected = (name) => createIconElement(name).innerHTML;
+        const seen = {};
+        try {
+            instance._openModeModal();
+            seen.auto = iconOf() === expected('mode-auto');
+            instance._closeModeModal?.();
+            instance._modeModalOpen = false;
+            routine.autoReset = false; routine.deleteCheckedTasks = true;
+            instance._openModeModal();
+            seen.todo = iconOf() === expected('mode-todo');
+            seen.notSliders = iconOf() !== expected('sliders-h');
+        } finally {
+            instance.destroy();
+            teardownDOMScaffold();
+        }
+        if (!seen.auto) throw new Error('an Auto Cycle routine should show the Auto icon');
+        if (!seen.todo) throw new Error('reopened on a To-Do routine, the title should show the To-Do icon');
+        if (!seen.notSliders) throw new Error('the title still shows the sliders (settings) icon');
+    });
+
     await test('Switch Mode: picking a radio applies the mode at once and keeps the dialog open', () => {
         const instance = createModeModalInstance();
         const selector = document.getElementById('mode-selector');

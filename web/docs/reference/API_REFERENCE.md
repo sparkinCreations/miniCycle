@@ -137,8 +137,12 @@ showNotification(message, type, duration, options)
 showNotification(getLabel('notify.taskRenamed', { vars: { name } }), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
 
 // DI: showConfirmationModal / showPromptModal — one options object
-showConfirmationModal({ title, message, confirmText, cancelText, callback, destructive, checkbox })
-showPromptModal({ title, message, placeholder, defaultValue, confirmText, cancelText, required, callback })
+showConfirmationModal({ title, icon, message, confirmText, cancelText, callback, destructive, checkbox })
+showPromptModal({ title, icon, message, placeholder, defaultValue, confirmText, cancelText, required, callback })
+showChoiceModal({ title, icon, message, choices, cancelText, callback })
+→ icon: an ICONS name drawn before the title (aria-hidden; the dialog's name stays the title).
+  Every question dialog names one since Dec 2026: the icon of the button that opens it
+  ('trash' for delete, 'copy' for duplicate, 'file-download' for download, ...).
 
 // DI: refreshUIFromState (taskDOM)
 await refreshUIFromState(state?)

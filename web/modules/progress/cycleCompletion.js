@@ -647,6 +647,7 @@ export function checkMiniCycle(options = {}) {
                 _showingDueDateModal = true;
                 deps.showConfirmationModal({
                     title: getLabel('modal.resetTasksTitle'),
+                    icon: 'check-circle',
                     message: getLabel('modal.resetTasksMessage'),
                     confirmText: getLabel('modal.resetTasksConfirm'),
                     cancelText: getLabel('button.cancel'),

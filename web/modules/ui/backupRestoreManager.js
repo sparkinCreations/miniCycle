@@ -933,6 +933,7 @@ export function downloadBackupFile(options = {}) {
     if (!options.skipNamePrompt && _deps.showPromptModal && !isNativeApp()) {
         _deps.showPromptModal({
             title: getLabel('notify.backupNamePrompt'),
+            icon: 'download',
             placeholder: getLabel('notify.backupNamePlaceholder'),
             defaultValue: defaultName,
             confirmText: getLabel('settings.backupAll'),
@@ -1205,6 +1206,7 @@ async function processRestoreData(fileContent, options = {}) {
     return new Promise((resolve) => {
         showConfirmationModal({
             title: options.title || getLabel('modal.restoreBackupTitle'),
+            icon: 'upload',
             message: buildRestoreMessage(options.message || getLabel('modal.restoreBackupMessage'), backupData.miniCycleData),
             confirmText: getLabel('modal.restoreBackupConfirm'),
             cancelText: getLabel('button.cancel'),
@@ -1240,6 +1242,7 @@ async function processRestoreData(fileContent, options = {}) {
                     const proceedAnyway = await new Promise((confirmResolve) => {
                         showConfirmationModal({
                             title: getLabel('modal.restoreNoSafetyBackupTitle'),
+                            icon: 'exclamation-triangle',
                             message: getLabel('modal.restoreNoSafetyBackupMessage'),
                             confirmText: getLabel('modal.restoreNoSafetyBackupConfirm'),
                             cancelText: getLabel('button.cancel'),
@@ -1809,6 +1812,7 @@ export async function restorePreMigrationCopy() {
     const date = formatCopyDate(copy.timestamp);
     const confirmed = await new Promise((resolve) => showConfirmationModal({
         title: getLabel('modal.preMigrationRestoreTitle'),
+        icon: 'upload',
         message: getLabel('modal.preMigrationRestoreMessage', { vars: { date } }),
         confirmText: getLabel('modal.preMigrationRestoreConfirm'),
         cancelText: getLabel('button.cancel'),
@@ -1835,6 +1839,7 @@ export async function restorePreMigrationCopy() {
     if (!safetyBackupOk) {
         const proceedAnyway = await new Promise((resolve) => showConfirmationModal({
             title: getLabel('modal.restoreNoSafetyBackupTitle'),
+            icon: 'exclamation-triangle',
             message: getLabel('modal.restoreNoSafetyBackupMessage'),
             confirmText: getLabel('modal.restoreNoSafetyBackupConfirm'),
             cancelText: getLabel('button.cancel'),
@@ -1891,6 +1896,7 @@ export async function deletePreMigrationCopy() {
 
     const confirmed = await new Promise((resolve) => _deps.showConfirmationModal({
         title: getLabel('modal.preMigrationDeleteTitle'),
+        icon: 'trash',
         message: getLabel('modal.preMigrationDeleteMessage', { vars: { date: formatCopyDate(copy.timestamp) } }),
         confirmText: getLabel('modal.preMigrationDeleteConfirm'),
         cancelText: getLabel('button.cancel'),
@@ -2225,6 +2231,7 @@ export function setupFactoryResetButton() {
     resetBtn._clickHandler = () => {
         showConfirmationModal({
             title: getLabel('modal.factoryResetTitle'),
+            icon: 'exclamation-triangle',
             message: buildFactoryResetMessage(getAppStateInstance()?.get?.()),
             confirmText: getLabel('modal.factoryResetConfirm'),
             cancelText: getLabel('button.cancel'),

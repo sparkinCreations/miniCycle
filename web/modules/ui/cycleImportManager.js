@@ -689,6 +689,7 @@ export async function processImportedData(fileContent) {
         importMode = await new Promise((resolve) => {
             _deps.showChoiceModal({
                 title: getLabel('modal.importModeTitle'),
+                icon: 'file-upload',
                 message: getLabel('modal.importModeMessage', { vars: { name: routineName, taskCount } }),
                 choices: [
                     { text: getLabel('modal.importAsTemplate'), value: 'template', description: getLabel('modal.importAsTemplateDesc') },

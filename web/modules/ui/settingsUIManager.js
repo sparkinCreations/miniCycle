@@ -1196,6 +1196,7 @@ export function setupResetAchievementProgressButton() {
         if (showConfirmationModal) {
             showConfirmationModal({
                 title: getLabel('modal.resetAchievementsTitle'),
+                icon: 'trophy',
                 message: getLabel('modal.resetAchievementsMessage'),
                 confirmText: getLabel('modal.resetAchievementsConfirm'),
                 cancelText: getLabel('button.cancel'),
@@ -1261,6 +1262,7 @@ export function setupClearUndoHistoryButton() {
         if (showConfirmationModal) {
             showConfirmationModal({
                 title: getLabel('modal.clearUndoHistoryTitle'),
+                icon: 'history',
                 message: getLabel('modal.clearUndoHistoryMessage'),
                 confirmText: getLabel('modal.clearUndoHistoryConfirm'),
                 cancelText: getLabel('button.cancel'),

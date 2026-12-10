@@ -204,6 +204,7 @@ function _showReminder() {
 
     _deps.showConfirmationModal({
         title: getLabel('notify.backupReminderTitle'),
+        icon: 'download',
         message: backupReminderMessage(),
         confirmText: getLabel('notify.backupReminderConfirm'),
         cancelText: getLabel('notify.backupReminderDismiss'),

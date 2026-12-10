@@ -1171,6 +1171,7 @@ export async function handleCompleteAllTasksImpl(resetTasksFn, deps = {}) {
                 const uncheckedKey = hasDueDates ? 'modal.uncheckedCycleMessageDue' : 'modal.uncheckedCycleMessage';
                 mergedDeps.showConfirmationModal({
                     title: getLabel(unchecked > 0 ? 'modal.uncheckedCycleTitle' : 'modal.resetTasksTitle'),
+                    icon: 'check-circle',
                     message: unchecked > 0 ? getLabel(uncheckedKey, { vars: messageVars }) : getLabel('modal.resetTasksMessage'),
                     confirmText: getLabel('modal.resetTasksConfirm'),
                     cancelText: getLabel('button.cancel'),

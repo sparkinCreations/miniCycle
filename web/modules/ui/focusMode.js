@@ -23,6 +23,7 @@ import { isTextEntryTarget } from '../utils/keyboardNav.js';
 import { replayAnimationClass } from '../utils/motionPreference.js';
 import { animateDialogClose } from '../utils/dialogClose.js';
 import { themeWordVars, inputBarToggleLabel } from '../labels/themeWords.js';
+import { MODE_PICKER_ICONS } from '../routine/modePicker.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -103,6 +104,7 @@ export class FocusMode {
         this._modeItem = null;
         this._routinesItem = null;
         this._modeModal = null;
+        this._modeHeading = null;   // its title, re-iconed for the current mode (_setModeModalTitle)
         this._modeModalOpen = false;
         this._modeRadioHandler = null;
         this._modeBackdropHandler = null;
@@ -479,8 +481,9 @@ export class FocusMode {
         const heading = document.createElement('h2');
         heading.id = titleId;
         heading.className = DOM_CLASSES.FOCUS_MODE_MODE_MODAL_TITLE;
-        setIconText(heading, 'sliders-h', getLabel('focusMode.modeModalTitle'));
         content.appendChild(heading);
+        this._modeHeading = heading;
+        this._setModeModalTitle(this._getCurrentMode());
 
         // The three radios share a name, so arrow keys move between them; the
         // group carries the dialog's title as its name.
@@ -655,6 +658,7 @@ export class FocusMode {
             this._modeRadioHandler = (e) => {
                 const radio = e.target.closest(DOM_SELECTORS.FOCUS_MODE_MODE_RADIO);
                 if (!radio || !radio.checked) return;
+                this._setModeModalTitle(radio.value);
                 this._applyMode(radio.value);
             };
             this._modeModal.addEventListener('change', this._modeRadioHandler);
@@ -855,6 +859,19 @@ export class FocusMode {
      * Open the mode-switch modal. Pre-checks the radio for the current mode
      * and moves focus to the dialog for keyboard users.
      */
+    /**
+     * The dialog's title, with the icon of the routine's mode in front, as the
+     * mode pill and mode picker show it. Until Dec 2026 it carried the sliders
+     * icon, which heads settings sections (Global, Behavior), not modes.
+     * @param {string} mode - 'auto-cycle' | 'manual-cycle' | 'todo-mode'
+     * @private
+     */
+    _setModeModalTitle(mode) {
+        if (!this._modeHeading) return;
+        setIconText(this._modeHeading, MODE_PICKER_ICONS[mode] || MODE_PICKER_ICONS['manual-cycle'],
+            getLabel('focusMode.modeModalTitle'));
+    }
+
     _openModeModal() {
         if (!this._modeModal || this._modeModalOpen) return;
 
@@ -865,6 +882,7 @@ export class FocusMode {
         }
 
         const currentMode = this._getCurrentMode();
+        this._setModeModalTitle(currentMode);
         const radios = this._modeModal.querySelectorAll(DOM_SELECTORS.FOCUS_MODE_MODE_RADIO);
         radios.forEach(r => { r.checked = (r.value === currentMode); });
 
@@ -1694,6 +1712,7 @@ export class FocusMode {
         this._menuOutsideClickHandler = null;
         this._modeItem = null;
         this._modeModal = null;
+        this._modeHeading = null;
         this._modeModalOpen = false;
         this._modeRadioHandler = null;
         this._modeBackdropHandler = null;

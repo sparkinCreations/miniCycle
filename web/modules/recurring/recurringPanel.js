@@ -920,6 +920,7 @@ export class RecurringPanelManager {
         })();
         this.deps.showConfirmationModal({
             title: getLabel('modal.removeRecurringTitle'),
+            icon: 'repeat',
             message: getLabel('modal.removeRecurringMessage', { vars: { name: task.text } }),
             confirmText: getLabel('modal.removeRecurringConfirm'),
             cancelText: getLabel('button.cancel'),

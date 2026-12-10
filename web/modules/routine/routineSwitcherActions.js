@@ -45,6 +45,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { buildMcycPayload } from '../utils/mcycPayload.js';
 import { getActiveRoutineId, getRoutine, getRoutines, setActiveRoutineId } from '../utils/cycleMode.js';
 import { buildRoutineCopy } from './routineCopy.js';
+import { setIconText } from '../utils/icons.js';
 
 export class RoutineSwitcherActions {
     /**
@@ -168,6 +169,7 @@ export class RoutineSwitcherActions {
 
         this.m.deps.showConfirmationModal({
             title: getLabel('switcher.deleteTitle'),
+            icon: 'trash',
             message: "❌ " + getLabel('switcher.deleteMessage', { vars: { name: cycleToDelete } }),
             confirmText: getLabel('button.delete'),
             cancelText: getLabel('button.cancel'),
@@ -307,6 +309,7 @@ export class RoutineSwitcherActions {
 
         this.m.deps.showConfirmationModal({
             title: getLabel('switcher.downloadConfirmTitle'),
+            icon: 'file-download',
             message: getLabel('switcher.downloadConfirmMessage', { vars: { name: cycleName } }),
             confirmText: getLabel('routine.download'),
             cancelText: getLabel('button.cancel'),
@@ -532,7 +535,8 @@ export class RoutineSwitcherActions {
         const titleEl = document.createElement('h2');
         titleEl.id = DOM_IDS.RENAME_ROUTINE_TITLE;
         titleEl.className = 'miniCycle-prompt-title';
-        titleEl.textContent = getLabel('switcher.renameRoutine');
+        // The pencil of the switcher's Rename button (every question dialog's title has an icon).
+        setIconText(titleEl, 'edit', getLabel('switcher.renameRoutine'));
         box.appendChild(titleEl);
 
         const messageEl = document.createElement('div');
