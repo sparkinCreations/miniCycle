@@ -481,6 +481,17 @@ dialog .notification .notification-action-btn {
     flex-shrink: 0;
 }
 
+/* A floating notification that NotificationDialogHost carried into the dialog
+   with #notification-container keeps its own stacked layout (message, then the
+   button). The row above is for notices placed in the dialog's content: on a
+   floating one the button took the width and the message wrapped a word or two
+   per line (seen Dec 2026 with "Switch to light mode" over Personalization). */
+dialog #notification-container .notification:not(.notification-titled) .notification-content.notification-has-action {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
 /* =============================================================================
    RECURRING NOTIFICATION CONTENT LAYOUT
    ============================================================================= */

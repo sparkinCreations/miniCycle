@@ -39,7 +39,7 @@
 import { classifyStoredVersion } from '../utils/schemaVersion.js';
 import { getLegacyPriorityLevel } from '../utils/priorityLevel.js';
 import { DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
-import { PRESET_COLOR_KEYS, QUICK_PRESET_DATA } from '../ui/quickPresetData.js';
+import { QUICK_PRESET_DATA, hasCustomColors } from '../ui/quickPresetData.js';
 
 export const SCHEMA_2_6 = '2.6';
 const SCHEMA_2_5 = '2.5';
@@ -359,17 +359,10 @@ export function isLegacyColorTheme(value) {
     return value === 'dark' || (typeof value === 'string' && hasOwn(LEGACY_THEME_PRESETS, value));
 }
 
-/**
- * Whether settings hold any colour of the user's own (a hand-picked colour or an
- * applied preset). Toggles such as `showBgPattern` do not count.
- * @param {Object} settings
- * @returns {boolean}
- */
-export function hasCustomColors(settings) {
-    const colors = settings?.customColors;
-    if (!isObject(colors)) return false;
-    return PRESET_COLOR_KEYS.some(key => typeof colors[key] === 'string' && colors[key] !== '');
-}
+// hasCustomColors lives in quickPresetData.js beside the colour keys it reads
+// (Dec 2026: the dark-mode notice needs it too); re-exported here for the
+// importers that already reach it from this module.
+export { hasCustomColors };
 
 /**
  * Retire a legacy colour theme. Until Nov 2026 `settings.theme` could hold

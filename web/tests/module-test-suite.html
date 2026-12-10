@@ -512,6 +512,7 @@
                             <option value="routineSwitcherActions">🗂️ Routine Actions</option>
                             <option value="routineBrowser">🃏 Browse Routines</option>
             <option value="longPressHint">👆 Long-Press Hint</option>
+            <option value="darkModeLook">🌙 Dark Mode Look</option>
             <option value="mcycPayload">📦 Mcyc Payload</option>
             <option value="bootSw">🛰 Boot SW</option>
             <option value="nameUtils">📛 Name Utils</option>
@@ -701,6 +702,7 @@
         const { runRoutineSwitcherActionsTests } = await import(`./routineSwitcherActions.tests.js?v=${cacheBuster}`);
         const { runRoutineBrowserTests } = await import(`./routineBrowser.tests.js?v=${cacheBuster}`);
         const { runLongPressHintTests } = await import(`./longPressHint.tests.js?v=${cacheBuster}`);
+        const { runDarkModeLookTests } = await import(`./darkModeLook.tests.js?v=${cacheBuster}`);
         const { runMcycPayloadTests } = await import(`./mcycPayload.tests.js?v=${cacheBuster}`);
         const { runBootSwTests } = await import(`./bootSw.tests.js?v=${cacheBuster}`);
         const { runNameUtilsTests } = await import(`./nameUtils.tests.js?v=${cacheBuster}`);
@@ -2008,7 +2010,7 @@
                     await import(`../modules/features/uxRatings.js?v=${cacheBuster}`);
                     currentModule = 'uxRatings';
                     resultsDiv.innerHTML = '<p>✅ UXRatings loaded. Click "Run Tests" to begin.</p>';
-                } else if (['diWiring','orchestrator','moduleLoader','moduleManifests','modalTemplates','appContext','dataAccess','appGlobalState','types','modalRegistry','modalUtils','panelVisibilityHelpers','gesturePanelManager','titleManager','headerLayoutManager','featureAvailability','dataRecovery','updateCheck','uiOrchestrator','preferencesBgImage','preferencesPresets','taskDOMPatch','debugMode','iconInit','icons','keyboardNav','collapsibleSections','educationalTips','routineSwitcherThemePicker','routineSwitcherPreview','routineSwitcherListTransforms','routineSwitcherRepair','routineSwitcherActions','routineBrowser','onboardingDemo','onboardingSplash','onboardingCarousel','longPressHint','mcycPayload','bootSw','nameUtils','styleValidators','cycleMode','priorityLevel','schemaVersion','schemaMigration26','undoSnapshotUtils','undoTransactionDiff','panelCarousel','focusTaskPanel','recurringPanelEvents','recurringPanelForm','recurringPanelGrids','recurringPanelSetup','recurringPanelSummary','recurringSettings','recurringSettingsApplicator','recurringWatcher','statsPanelGestures','statsPanelRewards','taskViewLayoutManager'].includes(moduleName)) {
+                } else if (['diWiring','orchestrator','moduleLoader','moduleManifests','modalTemplates','appContext','dataAccess','appGlobalState','types','modalRegistry','modalUtils','panelVisibilityHelpers','gesturePanelManager','titleManager','headerLayoutManager','featureAvailability','dataRecovery','updateCheck','uiOrchestrator','preferencesBgImage','preferencesPresets','taskDOMPatch','debugMode','iconInit','icons','keyboardNav','collapsibleSections','educationalTips','routineSwitcherThemePicker','routineSwitcherPreview','routineSwitcherListTransforms','routineSwitcherRepair','routineSwitcherActions','routineBrowser','onboardingDemo','onboardingSplash','onboardingCarousel','longPressHint','darkModeLook','mcycPayload','bootSw','nameUtils','styleValidators','cycleMode','priorityLevel','schemaVersion','schemaMigration26','undoSnapshotUtils','undoTransactionDiff','panelCarousel','focusTaskPanel','recurringPanelEvents','recurringPanelForm','recurringPanelGrids','recurringPanelSetup','recurringPanelSummary','recurringSettings','recurringSettingsApplicator','recurringWatcher','statsPanelGestures','statsPanelRewards','taskViewLayoutManager'].includes(moduleName)) {
                     const pathMap = {
                         diWiring: '../modules/boot/moduleLoader.js',
                         orchestrator: '../modules/boot/orchestrator.js',
@@ -2050,6 +2052,7 @@
                         routineSwitcherActions: '../modules/routine/routineSwitcher.js',
                         routineBrowser: '../modules/routine/routineSwitcher.js',
                         longPressHint: '../modules/utils/longPressHint.js',
+                        darkModeLook: '../modules/utils/darkModeLook.js',
                         mcycPayload: '../modules/utils/mcycPayload.js',
                         bootSw: '../boot-sw.js',
                         statsPanelGestures: '../modules/features/statsPanelGestures.js',
@@ -2353,6 +2356,7 @@
             } else if (currentModule === 'undoTransactionDiff') { await runUndoTransactionDiffTests(resultsDiv);
             } else if (currentModule === 'routineSwitcherActions') { await runRoutineSwitcherActionsTests(resultsDiv);
             } else if (currentModule === 'routineBrowser') { await runRoutineBrowserTests(resultsDiv);
+            } else if (currentModule === 'darkModeLook') { await runDarkModeLookTests(resultsDiv);
             } else if (currentModule === 'longPressHint') { await runLongPressHintTests(resultsDiv);
             } else if (currentModule === 'mcycPayload') { await runMcycPayloadTests(resultsDiv);
             } else if (currentModule === 'bootSw') { await runBootSwTests(resultsDiv);
@@ -2710,6 +2714,7 @@
                 { name: 'RoutineSwitcherActions', key: 'routineSwitcherActions', runFn: runRoutineSwitcherActionsTests, importPath: '../modules/routine/routineSwitcher.js' },
                 { name: 'RoutineBrowser', key: 'routineBrowser', runFn: runRoutineBrowserTests, importPath: '../modules/routine/routineSwitcher.js' },
                 { name: 'LongPressHint', key: 'longPressHint', runFn: runLongPressHintTests, importPath: '../modules/utils/longPressHint.js' },
+                { name: 'DarkModeLook', key: 'darkModeLook', runFn: runDarkModeLookTests, importPath: '../modules/utils/darkModeLook.js' },
                 { name: 'McycPayload', key: 'mcycPayload', runFn: runMcycPayloadTests, importPath: '../modules/utils/mcycPayload.js' },
                 { name: 'BootSW', key: 'bootSw', runFn: runBootSwTests, importPath: '../boot-sw.js' },
                 { name: 'NameUtils', key: 'nameUtils', runFn: runNameUtilsTests, importPath: '../modules/utils/nameUtils.js' },

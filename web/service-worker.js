@@ -186,6 +186,7 @@ var BOOT_CRITICAL = [
   './modules/utils/collapsibleSections.js',
   './modules/utils/styleValidators.js',
   './modules/utils/readableText.js',
+  './modules/utils/darkModeLook.js',           // static import of themeManager (dark mode hides a theme)
   './modules/utils/cycleMode.js',
   './modules/utils/priorityLevel.js',
   './modules/utils/taskSort.js',

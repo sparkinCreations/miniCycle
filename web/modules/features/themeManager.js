@@ -34,6 +34,7 @@ import { isClickOnNotification } from '../ui/modalUtils.js';
 import { announce } from '../utils/announce.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { applyReadableTextColors, applyEmptyStateInk } from '../utils/readableText.js';
+import { lookHiddenByDarkMode, isDarkModeOn, lightModeAction } from '../utils/darkModeLook.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -132,6 +133,10 @@ const VOCAB_THEME_CSS_VARS = {
 // below are set as INLINE styles on <body> and outrank any stylesheet rule.
 // Only the direct `background` property on body.style needs manual management.
 let _darkModeObserver = null;
+
+// Said once per visit: someone who keeps a theme for the day and dark mode for
+// the night switches every evening, and needs telling once, not nightly.
+let _hiddenLookNoticeShown = false;
 
 function _setupDarkModeObserver() {
     if (_darkModeObserver) return;
@@ -632,9 +637,30 @@ export class ThemeManager {
 
             // Update theme color after dark mode change
             this.updateThemeColor();
+
+            if (enabled) this.noticeHiddenLook();
         } catch (error) {
             console.warn('⚠️ Dark mode toggle failed:', error.message);
         }
+    }
+
+    /**
+     * Dark mode was just switched on: if it is hiding a theme or colours of the
+     * user's own, say so, with a button back to light mode. Dark mode paints its
+     * own colours, and nothing told the user theirs were kept, not lost.
+     * @returns {boolean} whether the notice was shown
+     */
+    noticeHiddenLook() {
+        if (_hiddenLookNoticeShown) return false;
+        const look = lookHiddenByDarkMode(_deps.AppState?.get?.()?.settings, _deps.getRootElement());
+        if (!look || !_deps.showNotification) return false;
+        _hiddenLookNoticeShown = true;
+        const message = look.kind === 'theme'
+            ? getLabel('notify.darkModeHidesTheme', { vars: { name: look.name } })
+            : getLabel('notify.darkModeHidesColors');
+        _deps.showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
+            { actionButton: lightModeAction(_deps.getElementById) });
+        return true;
     }
     
     /**
@@ -747,10 +773,21 @@ export class ThemeManager {
                     const currentCycleId = getActiveRoutineId(_deps.AppState?.get?.());
                     if (radio.checked && currentCycleId) {
                         vtm.setRoutineTheme(currentCycleId, id);
-                        _deps.showNotification?.(
-                            getLabel('unlock.vocabThemeApplied', { vars: { name: def.name } }),
-                            'success', UI_TIMEOUTS.NOTIFICATION_SHORT
-                        );
+                        // In dark mode the theme's colours wait for light mode;
+                        // a plain "applied" read as if nothing had happened.
+                        // Classic has no colours of its own to hide.
+                        if (isDarkModeOn(_deps.getBody()) && id !== 'classic') {
+                            _deps.showNotification?.(
+                                getLabel('notify.vocabThemeAppliedInDark', { vars: { name: def.name } }),
+                                'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
+                                { actionButton: lightModeAction(_deps.getElementById) }
+                            );
+                        } else {
+                            _deps.showNotification?.(
+                                getLabel('unlock.vocabThemeApplied', { vars: { name: def.name } }),
+                                'success', UI_TIMEOUTS.NOTIFICATION_SHORT
+                            );
+                        }
                         _deps.logHistoryEvent?.('theme_changed', { themeName: def.name, themeId: id });
                         _refreshLiveLensLabels();
                     }

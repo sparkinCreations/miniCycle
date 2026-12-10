@@ -540,6 +540,13 @@ export const DEFAULT_LABELS = deepFreeze({
         colorReset:             'Color reset to default',
         allColorsReset:         'All colors reset to defaults',
         themeApplied:           'Applied "{name}" theme',
+        // Dark mode paints its own colours, so a theme or colours of the user's
+        // own are hidden while it is on (utils/darkModeLook.js). Said when dark
+        // mode is switched on over them, and when one is picked in dark mode.
+        darkModeHidesTheme:     'Dark mode is on, so the {name} theme\'s colors are hidden. They come back in light mode.',
+        darkModeHidesColors:    'Dark mode is on, so your custom colors are hidden. They come back in light mode.',
+        themeAppliedInDark:     'Applied "{name}" theme. Dark mode is on, so you\'ll see it in light mode.',
+        vocabThemeAppliedInDark: '{name} applied. Dark mode is on, so its colors show in light mode.',
         undone:                 'Undone',
         presetSaved:            'Preset "{name}" saved',
         presetNotFound:         'Preset not found',
@@ -2312,6 +2319,7 @@ export const DEFAULT_LABELS = deepFreeze({
         title:              'Personalization',
         themeNotice:        'Custom colors only apply in the Default theme.',
         vocabThemeNotice:   '{name} theme colors are active. Switch to Classic to customize.',
+        darkModeNotice:     'Dark mode is on, so these colors are hidden. They show in light mode.',
         openThemes:         'Open Themes',
         livePreview:        'Live Preview',
         quickThemes:        'Quick Colors',

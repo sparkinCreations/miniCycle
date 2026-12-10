@@ -286,6 +286,10 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 | `notify.colorReset` | Color reset to default | preferencesManager.js | No | Info |
 | `notify.allColorsReset` | All colors reset to defaults | preferencesManager.js | No | Success |
 | `notify.themeApplied` | Applied "{name}" theme | routineSwitcherThemePicker.js, preferencesPresets.js | No | Success |
+| `notify.themeAppliedInDark` | Applied "{name}" theme. Dark mode is on, so you'll see it in light mode. | preferencesPresets.js | No | Info + "Switch to light mode" button (a preset or saved preset applied in dark mode) |
+| `notify.vocabThemeAppliedInDark` | {name} applied. Dark mode is on, so its colors show in light mode. | themeManager.js | No | Info + button (an unlockable theme picked in dark mode) |
+| `notify.darkModeHidesTheme` | Dark mode is on, so the {name} theme's colors are hidden. They come back in light mode. | themeManager.js | No | Info + button, once per visit when dark mode is switched on over a theme |
+| `notify.darkModeHidesColors` | Dark mode is on, so your custom colors are hidden. They come back in light mode. | themeManager.js | No | Same, over a preset or hand-picked colours (utils/darkModeLook.js) |
 | `notify.undone` | Undone | preferencesManager.js | No | Info |
 | `notify.presetSaved` | Preset "{name}" saved | preferencesPresets.js | No | Success |
 | `notify.taskOptionsReset` | Task options reset to defaults | taskOptionsCustomizer.js | No | Info |
@@ -546,6 +550,7 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 |-----|--------------|-----------|----------------|-------|
 | `prefs.title` | Personalization | modalTemplates.js | No | Modal title |
 | `prefs.themeNotice` | Custom colors only apply in the Default theme. | modalTemplates.js, preferencesManager.js | No | Notice |
+| `prefs.darkModeNotice` | Dark mode is on, so these colors are hidden. They show in light mode. | preferencesManager.js | No | Notice while dark mode hides the colours; beside a "Switch to light mode" button (`nav.darkModeHintOff`) |
 | `prefs.openThemes` | Open Themes | modalTemplates.js | No | Button |
 | `prefs.livePreview` | Live Preview | modalTemplates.js | No | Section label |
 | `prefs.quickThemes` | Quick Colors | modalTemplates.js | No | Section header |

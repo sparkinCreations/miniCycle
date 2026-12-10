@@ -129,6 +129,40 @@ export async function runPreferencesPresetsTests(resultsDiv) {
         if (calls.includes('apply')) throw new Error('applyCustomColors should be skipped when not default theme');
     });
 
+    // Dark mode keeps its own colours, so "Applied" over an unchanged dark
+    // screen read as a failure (Dec 2026): it says the preset waits for light
+    // mode and offers the way there.
+    const presetCallbacks = (extra) => ({
+        pushToUndoStack: () => {}, saveColor: () => {}, loadSavedColors: () => {},
+        updatePreview: () => {}, isDefaultTheme: () => false, applyCustomColors: () => {},
+        updateUndoButton: () => {}, ...extra
+    });
+
+    await test('in dark mode a preset says it shows in light mode, with a button there', () => {
+        const shown = [];
+        const action = { label: 'Switch to light mode', onClick: () => {} };
+        mod.applyQuickPreset('warm', presetCallbacks({
+            showNotification: (...args) => shown.push(args),
+            isDarkMode: () => true,
+            lightModeAction: () => action
+        }));
+        eq(shown.length, 1, 'one notification');
+        if (!/Dark mode is on/.test(shown[0][0])) throw new Error('message: ' + shown[0][0]);
+        eq(shown[0][3] && shown[0][3].actionButton, action, 'carries the light-mode button');
+    });
+
+    await test('in light mode a preset still just says it was applied', () => {
+        const shown = [];
+        mod.applyQuickPreset('warm', presetCallbacks({
+            showNotification: (...args) => shown.push(args),
+            isDarkMode: () => false,
+            lightModeAction: () => ({ label: 'x', onClick: () => {} })
+        }));
+        eq(shown.length, 1, 'one notification');
+        if (/Dark mode/.test(shown[0][0])) throw new Error('dark wording in light mode');
+        eq(shown[0][3], undefined, 'no button');
+    });
+
     await test('built-in preset applies custom colors when isDefaultTheme true', () => {
         let applied = false;
         mod.applyQuickPreset('cool', {

@@ -1733,6 +1733,7 @@ export const DOM_IDS = Object.freeze({
     CLOSE_PREFERENCES_BTN: 'close-preferences-btn',
     PERSONALIZATION_BTN: 'personalization-btn',
     PREFERENCES_OPEN_THEMES: 'preferences-open-themes',
+    PREFERENCES_LIGHT_MODE_BTN: 'preferences-light-mode-btn',   // in the theme notice while dark mode hides the colours
     PREFERENCES_PREVIEW: 'preferences-preview',
     PREFERENCES_NO_PRESETS: 'preferences-no-presets',
     PREFERENCES_PRESETS_LIST: 'preferences-presets-list',

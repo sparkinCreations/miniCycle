@@ -163,7 +163,7 @@ const quickPresets = () => ({
 /**
  * Apply a quick preset theme
  * @param {string} presetKey - The preset key
- * @param {Object} callbacks - { saveColor, resetAllColors, loadSavedColors, updatePreview, applyCustomColors, pushToUndoStack, updateUndoButton, isDefaultTheme, showNotification }
+ * @param {Object} callbacks - { saveColor, resetAllColors, loadSavedColors, updatePreview, applyCustomColors, pushToUndoStack, updateUndoButton, isDefaultTheme, showNotification, isDarkMode, lightModeAction }
  */
 export function applyQuickPreset(presetKey, callbacks) {
     const preset = quickPresets()[presetKey];
@@ -194,7 +194,24 @@ export function applyQuickPreset(presetKey, callbacks) {
     }
 
     callbacks.updateUndoButton();
-    callbacks.showNotification?.(getLabel('notify.themeApplied', { vars: { name: preset.name } }), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
+    notifyColorsApplied(preset.name, callbacks);
+}
+
+/**
+ * "Applied" — or, in dark mode, which keeps its own colours, that they were
+ * saved and show in light mode, with a button there. A plain "Applied" over an
+ * unchanged dark screen read as if the preset had failed (Dec 2026).
+ * @param {string} name
+ * @param {{ showNotification?: Function, isDarkMode?: Function, lightModeAction?: Function }} deps
+ * @param {string} [lightKey] - the label said in light mode
+ */
+function notifyColorsApplied(name, deps, lightKey = 'notify.themeApplied') {
+    if (deps.isDarkMode?.() && deps.lightModeAction) {
+        deps.showNotification?.(getLabel('notify.themeAppliedInDark', { vars: { name } }), 'info',
+            UI_TIMEOUTS.NOTIFICATION_PERSISTENT, { actionButton: deps.lightModeAction() });
+        return;
+    }
+    deps.showNotification?.(getLabel(lightKey, { vars: { name } }), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
 }
 
 // ============================================================================
@@ -269,7 +286,7 @@ export function savePreset(name, deps, renderPresetsList) {
 /**
  * Load a preset's colors
  * @param {string} presetId - ID of the preset to load
- * @param {Object} deps - Dependencies { AppState, showNotification }
+ * @param {Object} deps - Dependencies { AppState, showNotification, isDarkMode, lightModeAction }
  * @param {Object} callbacks - { pushToUndoStack, loadSavedColors, updatePreview, applyCustomColors, updateUndoButton }
  */
 export function loadPreset(presetId, deps, callbacks) {
@@ -299,7 +316,7 @@ export function loadPreset(presetId, deps, callbacks) {
     callbacks.applyCustomColors();
     callbacks.updateUndoButton();
 
-    deps.showNotification?.(getLabel('notify.presetLoaded', { vars: { name: preset.name } }), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
+    notifyColorsApplied(preset.name, deps, 'notify.presetLoaded');
 }
 
 /**

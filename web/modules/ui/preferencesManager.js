@@ -34,6 +34,7 @@ import { toggleSectionExpanded, setSectionExpanded, collapseAllSections, usesExc
 import { normalizeHex } from '../utils/styleValidators.js';
 import { isClickOnNotification, restoreFocusAfterClose, installDialogTabWrap } from './modalUtils.js';
 import { attachLongPressHint } from '../utils/longPressHint.js';
+import { isDarkModeOn, switchToLightMode, lightModeAction } from '../utils/darkModeLook.js';
 
 // ============================================================================
 // DEFAULT COLORS
@@ -443,6 +444,9 @@ export class PreferencesManager {
             mutations.forEach((mutation) => {
                 if (mutation.type === 'attributes' && mutation.attributeName === 'class') {
                     this.applyCustomColors();
+                    // Dark mode can change under an open dialog (its own
+                    // "Switch to light mode", a shortcut); keep the notice true.
+                    this.updateThemeNotice();
                 }
             });
         });
@@ -539,6 +543,14 @@ export class PreferencesManager {
                 }
             };
             safeAdd(openThemesBtn, 'click', openThemesBtn._clickHandler);
+        }
+
+        // "Switch to light mode", shown in the notice while dark mode hides the
+        // colours. The dialog stays open so the user sees them come back.
+        const lightModeBtn = _deps.getElementById(DOM_IDS.PREFERENCES_LIGHT_MODE_BTN);
+        if (lightModeBtn) {
+            lightModeBtn._clickHandler = () => switchToLightMode(_deps.getElementById);
+            safeAdd(lightModeBtn, 'click', lightModeBtn._clickHandler);
         }
 
     }
@@ -935,7 +947,9 @@ export class PreferencesManager {
                     pushToUndoStack: () => this.pushToUndoStack(),
                     updateUndoButton: () => this.updateUndoButton(),
                     isDefaultTheme: () => this.isDefaultTheme(),
-                    showNotification: _deps.showNotification
+                    showNotification: _deps.showNotification,
+                    isDarkMode: () => isDarkModeOn(_deps.getBody()),
+                    lightModeAction: () => lightModeAction(_deps.getElementById)
                 });
                 safeAdd(btn, 'click', btn._clickHandler);
             }
@@ -1100,8 +1114,23 @@ export class PreferencesManager {
         const root = _deps.getRootElement();
         const vocabTheme = root.dataset.vocabTheme;
         const isVocabThemeActive = !!vocabTheme && vocabTheme !== 'classic';
+        const isDark = isDarkModeOn(_deps.getBody());
 
-        if (isVocabThemeActive) {
+        // Dark mode first: it hides the colours whatever else is on, and the
+        // way back is light mode, not the Themes dialog. Until Dec 2026 dark
+        // mode got "Custom colors only apply in the Default theme".
+        const openThemesBtn = _deps.getElementById(DOM_IDS.PREFERENCES_OPEN_THEMES);
+        const lightModeBtn = _deps.getElementById(DOM_IDS.PREFERENCES_LIGHT_MODE_BTN);
+        if (openThemesBtn) openThemesBtn.hidden = isDark;
+        if (lightModeBtn) lightModeBtn.hidden = !isDark;
+
+        if (isDark) {
+            const textNode = notice.firstChild;
+            if (textNode?.nodeType === Node.TEXT_NODE) {
+                textNode.textContent = getLabel('prefs.darkModeNotice') + ' ';
+            }
+            notice.style.display = 'flex';
+        } else if (isVocabThemeActive) {
             const themeName = root.dataset.vocabThemeName || vocabTheme;
             const textNode = notice.firstChild;
             if (textNode?.nodeType === Node.TEXT_NODE) {
@@ -2297,7 +2326,9 @@ export class PreferencesManager {
             {
                 loadPreset: (presetId) => _presetsModule.loadPreset(presetId, {
                     AppState: _deps.AppState,
-                    showNotification: _deps.showNotification
+                    showNotification: _deps.showNotification,
+                    isDarkMode: () => isDarkModeOn(_deps.getBody()),
+                    lightModeAction: () => lightModeAction(_deps.getElementById)
                 }, {
                     pushToUndoStack: () => this.pushToUndoStack(),
                     loadSavedColors: () => this.loadSavedColors(),
