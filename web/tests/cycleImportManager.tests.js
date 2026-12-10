@@ -83,6 +83,38 @@ export async function runCycleImportManagerTests(resultsDiv) {
         }
     });
 
+    // Dec 2026: one plain message for any file that is not a routine, and a
+    // pointer to Restore when the file is a whole backup (the likeliest mix-up).
+    for (const [label, body, expected] of [
+        ['a file that is not JSON', 'not valid json {{{', "isn't a miniCycle routine file"],
+        ['unrelated JSON', JSON.stringify({ hello: 'world' }), "isn't a miniCycle routine file"],
+        ['JSON null (used to throw reading .name)', 'null', "isn't a miniCycle routine file"],
+        ['a Settings backup', JSON.stringify({ schemaVersion: '2.6', miniCycleData: '{}' }), 'Restore All Routines'],
+        ['a rescue-screen backup', JSON.stringify({ type: 'miniCycle-backup', keys: { miniCycleData: '{}' } }), 'Restore All Routines']
+    ]) {
+        await test(`processImportedData refuses ${label} with a plain error`, async () => {
+            const notes = [];
+            let wrote = false;
+            mod.setCycleImportManagerDependencies({
+                AppState: { get: () => ({ settings: {}, data: { routine: {} } }), update: () => { wrote = true; } },
+                showNotification: (msg, type) => { notes.push({ msg: String(msg), type }); },
+                safeAddEventListener: () => {}
+            });
+            await mod.processImportedData(body);
+            if (notes.length !== 1) throw new Error(`expected one notification, got ${JSON.stringify(notes)}`);
+            if (!notes[0].msg.includes(expected)) throw new Error(`expected "${expected}", got "${notes[0].msg}"`);
+            if (notes[0].type !== 'error') throw new Error(`expected type "error", got "${notes[0].type}"`);
+            if (wrote) throw new Error('state was written for a refused file');
+        });
+    }
+
+    await test('isBackupFile tells a backup from a single routine', () => {
+        const yes = [{ schemaVersion: '2.6', miniCycleData: '{}' }, { type: 'miniCycle-backup', keys: {} }];
+        const no = [null, 'x', 5, [], { name: 'Morning', title: 'Morning', tasks: [] }, { miniCycleData: {} }];
+        yes.forEach((d) => { if (!mod.isBackupFile(d)) throw new Error(`should be a backup: ${JSON.stringify(d)}`); });
+        no.forEach((d) => { if (mod.isBackupFile(d)) throw new Error(`should not be a backup: ${JSON.stringify(d)}`); });
+    });
+
     // ============================================
     resultsDiv.innerHTML += '<h4 class="test-section">🧪 Behavioral: end-to-end import</h4>';
 

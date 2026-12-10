@@ -596,6 +596,17 @@ function getThemeDefinitionSafe(themeId) {
 }
 
 /**
+ * True for a whole-app backup (Settings → Backup All Routines, or the pre-boot
+ * rescue screen's export) rather than a single routine.
+ * @param {*} data - Parsed file
+ * @returns {boolean}
+ */
+export function isBackupFile(data) {
+    return !!data && typeof data === 'object'
+        && (typeof data.miniCycleData === 'string' || data.type === 'miniCycle-backup');
+}
+
+/**
  * Process imported cycle data
  * @param {string} fileContent - Raw file content
  * @returns {Promise<void>}
@@ -606,12 +617,24 @@ export async function processImportedData(fileContent) {
         importedData = JSON.parse(fileContent);
     } catch (parseErr) {
         console.error('Import JSON parse failed:', parseErr.message);
-        _deps.showNotification?.(getLabel('notify.invalidJson'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+        _deps.showNotification(getLabel('notify.importNotARoutine'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 
-    if (!importedData.name || !Array.isArray(importedData.tasks)) {
-        _deps.showNotification(getLabel('notify.invalidFormat'));
+    // A whole backup is the likeliest wrong pick here (the mirror of a routine
+    // file picked for Restore — backupRestoreManager.isRoutineFile), so it is
+    // told where it does go.
+    if (isBackupFile(importedData)) {
+        console.error('Import was given a backup, not a routine file');
+        _deps.showNotification(getLabel('notify.importBackupFile'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+        return;
+    }
+
+    // The object check first: valid JSON can be null or a number, and reading
+    // .name off null threw into the generic "Error importing routine."
+    if (!importedData || typeof importedData !== 'object'
+        || !importedData.name || !Array.isArray(importedData.tasks)) {
+        _deps.showNotification(getLabel('notify.importNotARoutine'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 

@@ -303,6 +303,8 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 | `notify.imported` | "{name}" imported with {count} recurring task(s)! | No literal reference found | Yes | Success |
 | `notify.restoreNotABackup` | That file isn't a miniCycle backup. | backupRestoreManager.js; baked into miniCycle.html's startup-screen restore | Yes | Error — Restore All Routines (Settings, Welcome screen, startup screen) refusing any unusable file |
 | `notify.restoreRoutineFile` | That's a single routine file, not a backup. Use Import in the menu to add it. | backupRestoreManager.js; baked into miniCycle.html | Yes | Error — a .mcyc routine export picked for a restore (`isRoutineFile`) |
+| `notify.importNotARoutine` | That file isn't a miniCycle routine file. | cycleImportManager.js | Yes | Error — Import refusing any file that is not a routine (was invalidJson / invalidFormat) |
+| `notify.importBackupFile` | That's a full backup, not a single routine. To restore it, use Restore All Routines in Settings. | cycleImportManager.js | Yes | Error — a whole backup picked for Import (`isBackupFile`) |
 
 ### Storage Notifications
 

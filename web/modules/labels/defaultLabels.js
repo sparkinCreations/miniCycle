@@ -783,8 +783,12 @@ export const DEFAULT_LABELS = deepFreeze({
 
         // Import/export notifications
         fileTooLarge:            'File too large. Maximum size is 10MB.',
-        invalidJson:             'Invalid file — not valid JSON.',
-        invalidFormat:           'Invalid file format',
+        // Import (one routine) refusing a file — the counterpart of
+        // restoreNotABackup / restoreRoutineFile above. Replaced "Invalid file —
+        // not valid JSON." and "Invalid file format" (Dec 2026).
+        importNotARoutine:       'That file isn\'t a miniCycle routine file.',
+        // A whole backup picked for Import: name the control that takes it.
+        importBackupFile:        'That\'s a full backup, not a single routine. To restore it, use Restore All Routines in Settings.',
         tcycNotSupported:        'miniCycle does not support .tcyc files.\nPlease save your Task Cycle as .MCYC to import.',
         importOneFileOnly:       'Only one file can be imported at a time.',
         importDropMcyc:          'Please drop a .mcyc or .json file to import.',
@@ -3319,8 +3323,8 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'notify.factoryResetPartial',
     'notify.factoryResetBackupFailed',
     'notify.fileTooLarge',
-    'notify.invalidJson',
-    'notify.invalidFormat',
+    'notify.importNotARoutine',
+    'notify.importBackupFile',
     'notify.tcycNotSupported',
     'notify.importOneFileOnly',
     'notify.importDropMcyc',
