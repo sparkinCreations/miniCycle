@@ -311,6 +311,16 @@ function _refreshLiveLensLabels() {
     _setMenuButtonLabel(DOM_IDS.MENU_TASK_OPTIONS, 'menu.taskOptions', 'menu.taskOptionsTitle');
     _setMenuButtonLabel(DOM_IDS.OPEN_RECURRING_PANEL, 'menu.recurring', 'menu.recurringTitle');
 
+    // Drag handles' hover tooltip: the handle's name (which may name the theme's
+    // noun, "add habit input") joined with the keys hint. The generic sweep below
+    // re-resolves the name (data-label-aria-key) but cannot join two labels.
+    const dragKeys = getLabel('accessibility.dragHandleKeys');
+    _deps.querySelectorAll(DOM_SELECTORS.TVL_HANDLE).forEach(handle => {
+        const nameKey = handle.dataset.labelAriaKey;
+        if (!nameKey) return;
+        handle.title = getLabel('accessibility.dragHandleTitle', { vars: { name: getLabel(nameKey), keys: dragKeys } });
+    });
+
     // Auto-uncheck daily row label and its parent label's title attribute.
     const autoUncheckText = _deps.querySelector(DOM_SELECTORS.AUTO_UNCHECK_ROW_TEXT);
     if (autoUncheckText) {

@@ -1172,7 +1172,9 @@ export class TaskViewLayoutManager {
         handle.setAttribute('aria-description', getLabel('accessibility.dragHandleKeys'));
         // Native browser tooltip on hover — the label plus the keys, so a
         // sighted keyboard user learns the same thing the screen reader says.
-        handle.title = `${label}. ${getLabel('accessibility.dragHandleKeys')}`;
+        // The theme sweep rebuilds it from the same two labels on a theme change.
+        handle.title = getLabel('accessibility.dragHandleTitle',
+            { vars: { name: label, keys: getLabel('accessibility.dragHandleKeys') } });
         handle.innerHTML = getIcon('drag-handle');
         handle.dataset.tvlKey = config.key;
 

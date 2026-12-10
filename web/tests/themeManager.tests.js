@@ -464,6 +464,32 @@ export async function runThemeManagerTests(resultsDiv) {
         }
     });
 
+    // The add box's drag handle names the theme's noun. Its name and its hover
+    // tooltip (the name joined with the keys hint) were set once at startup,
+    // so a theme switch left "add task input" on a Fitness routine (Dec 2026).
+    await test('theme sweep re-names a drag handle and rebuilds its tooltip', async () => {
+        // The plain URL: the copy themeManager itself imports (a ?v= import is a separate module).
+        const { getLabel, setLabelResolverDependencies } = await import('../modules/labels/labelResolver.js');
+        const handle = document.createElement('button');
+        handle.className = 'tvl-handle';
+        handle.dataset.labelAriaKey = 'accessibility.dragHandleAddTask';
+        handle.setAttribute('aria-label', 'stale');
+        handle.title = 'stale';
+        document.body.appendChild(handle);
+        const fitness = { labels: { 'noun.task': { one: 'exercise', other: 'exercises' }, 'noun.aTask': 'an exercise' }, icons: {} };
+        setLabelResolverDependencies({ getActiveLens: () => fitness, getRoutineLens: null }, { replace: true });
+        try {
+            themeModule.themeManager.refreshThemeLabels();
+            const name = handle.getAttribute('aria-label');
+            if (name !== 'Drag handle, add exercise input') throw new Error(`name: "${name}"`);
+            if (!handle.title.startsWith(`${name}. `)) throw new Error(`tooltip did not follow the name: "${handle.title}"`);
+            if (!handle.title.endsWith(getLabel('accessibility.dragHandleKeys'))) throw new Error(`tooltip lost the keys hint: "${handle.title}"`);
+        } finally {
+            setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true });
+            handle.remove();
+        }
+    });
+
     // Summary
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;

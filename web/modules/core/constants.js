@@ -2282,6 +2282,9 @@ export const DOM_SELECTORS = Object.freeze({
     // ---- Progress ----
     PROGRESS_CONTAINER: '.progress-container',
 
+    // ---- Task View Layout ----
+    TVL_HANDLE: '.tvl-handle',                       // the drag handles (taskViewLayoutManager); the theme sweep re-titles them
+
     // ---- Stats ----
     STATS_PANEL: '.stats-panel',
     STATS_TAB: '.stats-tab',
