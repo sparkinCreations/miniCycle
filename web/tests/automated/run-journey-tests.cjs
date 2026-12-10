@@ -2192,7 +2192,23 @@ async function journeyFirstRunRestore(browser, baseURL) {
             label: 'unrelated JSON',
             name: 'not-a-backup.json',
             body: JSON.stringify({ hello: 'world' }),
-            expectRestore: false
+            expectRestore: false,
+            expectMessage: "isn't a miniCycle backup"
+        },
+        {
+            label: 'a picture',
+            name: 'photo.png',
+            body: '\x89PNG\r\n\x1a\n not json at all',
+            expectRestore: false,
+            expectMessage: "isn't a miniCycle backup"
+        },
+        // The likeliest mix-up: a single routine shared or downloaded as .mcyc.
+        {
+            label: 'a single routine file',
+            name: 'Morning.mcyc',
+            body: JSON.stringify({ name: 'Morning', title: 'Morning', tasks: [] }),
+            expectRestore: false,
+            expectMessage: 'single routine file'
         }
     ];
 
@@ -2211,7 +2227,7 @@ async function journeyFirstRunRestore(browser, baseURL) {
                 name: file.name, mimeType: 'application/json', buffer: Buffer.from(file.body)
             });
 
-            // A valid file reloads the page; an invalid one alerts and stays put.
+            // A valid file reloads the page; an invalid one stays put and says why.
             await page.waitForTimeout(3000);
 
             const seen = await page.evaluate(() => {
@@ -2233,8 +2249,24 @@ async function journeyFirstRunRestore(browser, baseURL) {
                     : `expected rejection but a routine was restored`);
 
             if (!file.expectRestore) {
-                record(`${file.label}: tells the user why`, alerts.length > 0,
-                    'no alert shown — the file was silently ignored');
+                // In the screen's own message box, not the browser's alert()
+                // ("minicycle.app says…" on an iPhone) — that was the Dec 2026 fix.
+                const shown = await page.evaluate(() => {
+                    const box = document.getElementById('first-run-restore-error');
+                    const text = document.getElementById('first-run-restore-error-text');
+                    if (!box || box.hidden) return null;
+                    const r = box.getBoundingClientRect();
+                    return {
+                        text: text ? text.textContent : '',
+                        role: text ? text.getAttribute('role') : null,
+                        onScreen: r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight
+                    };
+                });
+                record(`${file.label}: tells the user why, in the app`,
+                    !!shown && shown.text.includes(file.expectMessage) && shown.onScreen && shown.role === 'alert',
+                    `expected an on-screen role=alert message containing "${file.expectMessage}", got ${JSON.stringify(shown)}`);
+                record(`${file.label}: no browser pop-up`, alerts.length === 0,
+                    `alert() was shown: ${JSON.stringify(alerts)}`);
             }
 
             // Only keys an exporter collects may be written back, so a hand-edited

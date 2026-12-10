@@ -29,6 +29,18 @@ export async function runBackupRestoreManagerTests(resultsDiv) {
         if (typeof mod.downloadBackupFile !== 'function') throw new Error('Missing export');
     });
 
+    await test('isRoutineFile tells a single-routine export from a backup', () => {
+        const yes = [{ name: 'Morning', title: 'Morning', tasks: [] }, { name: 'x', tasks: [{ id: 't', text: 'a' }] }];
+        const no = [
+            null, 'Morning', [], { hello: 'world' }, { name: 'Morning' }, { tasks: [] },
+            { schemaVersion: '2.6', miniCycleData: '{}' },
+            { name: 'x', tasks: [], miniCycleData: '{}' },
+            { type: 'miniCycle-backup', name: 'x', tasks: [], keys: {} }
+        ];
+        yes.forEach((d) => { if (!mod.isRoutineFile(d)) throw new Error(`should be a routine file: ${JSON.stringify(d)}`); });
+        no.forEach((d) => { if (mod.isRoutineFile(d)) throw new Error(`should not be a routine file: ${JSON.stringify(d)}`); });
+    });
+
     await test('setupBackupButton is exported as a function', () => {
         if (typeof mod.setupBackupButton !== 'function') throw new Error('Missing export');
     });
@@ -743,7 +755,9 @@ export async function runBackupRestoreManagerTests(resultsDiv) {
     // Until Nov 2026 these got the "this will replace all your routines" warning
     // and were refused only after the user confirmed it.
     for (const [label, suffix, fileBody, expected] of [
-        ['a routine file', 'routine-file', JSON.stringify({ name: 'r', title: 'R', tasks: [] }), 'Invalid file format'],
+        ['a routine file', 'routine-file', JSON.stringify({ name: 'r', title: 'R', tasks: [] }), 'single routine file'],
+        ['a file that is not JSON', 'not-json', 'GIF89a not json', "isn't a miniCycle backup"],
+        ['unrelated JSON', 'unrelated-json', JSON.stringify({ hello: 'world' }), "isn't a miniCycle backup"],
         ['a backup with a broken document', 'broken-doc', JSON.stringify({ schemaVersion: '2.6', miniCycleData: '{}' }), 'corrupt']
     ]) {
         await test(`Settings restore refuses ${label} before warning about replacing data`, async () => {
@@ -823,10 +837,10 @@ export async function runBackupRestoreManagerTests(resultsDiv) {
             input.files = dt.files;
             input.dispatchEvent(new Event('change'));
 
-            for (let i = 0; i < 60 && !notes.some(n => n.includes('Invalid file format')); i++) {
+            for (let i = 0; i < 60 && !notes.some(n => n.includes("isn't a miniCycle backup")); i++) {
                 await new Promise(r => setTimeout(r, 50));
             }
-            if (!notes.some(n => n.includes('Invalid file format'))) {
+            if (!notes.some(n => n.includes("isn't a miniCycle backup"))) {
                 throw new Error(`expected the unreadable-file message, got: ${JSON.stringify(notes)}`);
             }
             if (localStorage.getItem('miniCycleData') !== current) throw new Error('current data was changed by a rejected legacy restore');

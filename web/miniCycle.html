@@ -821,6 +821,17 @@
              boot error screen's "Back Up My Data" button — INCIDENT doc §6a). -->
         <button type="button" id="first-run-restore" class="first-run-restore">Restore from a backup file</button>
         <input type="file" id="first-run-restore-file" accept=".json,application/json" hidden>
+        <!-- Why a picked file was refused. The app's notifications are not loaded
+             yet on this screen, so it carries its own, drawn like the red toast
+             (critical.css) — until Dec 2026 this was the browser's alert(),
+             "minicycle.app says…" on an iPhone. The text goes in the role=alert
+             line just after the box is shown, so it is announced; the close
+             button sits outside that line so it is not read as part of it. -->
+        <div id="first-run-restore-error" class="first-run-restore-error" hidden>
+          <span class="first-run-restore-error-icon" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 512 512" fill="currentColor"><path d="M256 32c14.2 0 27.3 7.5 34.5 19.8l216 368c7.3 12.4 7.3 27.7 .2 40.1S480.9 480 466.7 480H45.3c-14.2 0-27.3-7.5-34.5-19.8s-7.3-27.7-.2-40.1l216-368C233.9 39.5 241.8 32 256 32zm0 128c-13.3 0-24 10.7-24 24V296c0 13.3 10.7 24 24 24s24-10.7 24-24V184c0-13.3-10.7-24-24-24zm32 224a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z"/></svg></span>
+          <p id="first-run-restore-error-text" class="first-run-restore-error-text" role="alert"></p>
+          <button type="button" id="first-run-restore-error-close" class="first-run-restore-error-close" aria-label="Close notification" title="Close"><svg aria-hidden="true" viewBox="0 0 384 512" width="12" height="12" fill="currentColor"><path d="M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z"/></svg></button>
+        </div>
         <!-- Who makes it and where to read more — reference links, the tier of
              the title screen's credit line, so they sit quietly under the
              choices. The sites open in a new tab (this screen stays put); the
@@ -1018,6 +1029,52 @@
     // ES5 only — this is a pre-gate inline script (see the head banner).
     var restoreBtn = document.getElementById('first-run-restore');
     var restoreFile = document.getElementById('first-run-restore-file');
+    var errorBox = document.getElementById('first-run-restore-error');
+    var errorText = document.getElementById('first-run-restore-error-text');
+    var errorClose = document.getElementById('first-run-restore-error-close');
+    var errorTimer = null;
+    var announceTimer = null;
+
+    // Baked copies of notify.restoreNotABackup / notify.restoreRoutineFile
+    // (getLabel isn't loaded on this screen) — keep the three in sync.
+    var MSG_NOT_A_BACKUP = 'That file isn\'t a miniCycle backup.';
+    var MSG_ROUTINE_FILE = 'That\'s a single routine file, not a backup. Use Import in the menu to add it.';
+    var MSG_RESTORE_FAILED = 'The backup could not be restored on this device. Nothing was changed.';
+    // How long the message stays up: the app's error toasts use
+    // UI_TIMEOUTS.NOTIFICATION_EXTENDED (constants.js isn't loaded here).
+    var ERROR_SHOW_MS = 8000;
+
+    function hideRestoreError() {
+      if (errorTimer) { clearTimeout(errorTimer); errorTimer = null; }
+      if (announceTimer) { clearTimeout(announceTimer); announceTimer = null; }
+      if (!errorBox) return;
+      errorBox.hidden = true;
+      errorText.textContent = '';
+    }
+
+    function showRestoreError(message) {
+      // No box (markup changed): the browser's own pop-up still says why.
+      if (!errorBox || !errorText) { alert(message); return; }
+      hideRestoreError();
+      errorBox.hidden = false;
+      // Set the text a tick after the box is shown: a live region that was
+      // hidden when its text changed is not reliably announced.
+      announceTimer = setTimeout(function () {
+        announceTimer = null;
+        errorText.textContent = message;
+      }, 50);
+      errorTimer = setTimeout(hideRestoreError, ERROR_SHOW_MS);
+    }
+
+    // A single routine export (.mcyc) — the likeliest wrong pick. Same test as
+    // isRoutineFile() in backupRestoreManager.js.
+    function isRoutineFile(parsed) {
+      return !!parsed && typeof parsed === 'object'
+          && typeof parsed.name === 'string' && Object.prototype.toString.call(parsed.tasks) === '[object Array]'
+          && parsed.miniCycleData === undefined && parsed.type !== 'miniCycle-backup';
+    }
+
+    if (errorClose) errorClose.addEventListener('click', hideRestoreError);
 
     // Only keys the exporters themselves collect are restorable, so a hand-edited
     // file cannot use this path to write arbitrary localStorage entries.
@@ -1062,7 +1119,7 @@
     }
 
     if (restoreBtn && restoreFile) {
-      restoreBtn.addEventListener('click', function () { restoreFile.click(); });
+      restoreBtn.addEventListener('click', function () { hideRestoreError(); restoreFile.click(); });
       restoreFile.addEventListener('change', function () {
         var file = restoreFile.files && restoreFile.files[0];
         if (!file) return;
@@ -1072,7 +1129,7 @@
           try { parsed = JSON.parse(reader.result); } catch (err) { /* invalid JSON — the null check below shows the error */ }
           var keys = normalizeBackupKeys(parsed);
           if (!keys) {
-            alert('That file is not a valid miniCycle backup.');
+            showRestoreError(isRoutineFile(parsed) ? MSG_ROUTINE_FILE : MSG_NOT_A_BACKUP);
             restoreFile.value = '';
             return;
           }
@@ -1085,7 +1142,10 @@
               keys: keys
             }));
           } catch (err) {
-            alert('Restore failed: ' + err.message);
+            // sessionStorage refused the hand-off (full, or blocked in a
+            // private window). The raw error name means nothing to a user.
+            showRestoreError(MSG_RESTORE_FAILED);
+            restoreFile.value = '';
             return;
           }
           location.reload();

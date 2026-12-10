@@ -1023,6 +1023,19 @@ export function setupRestoreButton() {
 }
 
 /**
+ * True for a single-routine export (.mcyc) rather than a whole backup: a name and
+ * a task list, and none of a backup's document fields. Mirrored, ES5, in the
+ * startup screen's inline restore (miniCycle.html).
+ * @param {object} data - Parsed file
+ * @returns {boolean}
+ */
+export function isRoutineFile(data) {
+    return !!data && typeof data === 'object'
+        && typeof data.name === 'string' && Array.isArray(data.tasks)
+        && data.miniCycleData === undefined && data.type !== 'miniCycle-backup';
+}
+
+/**
  * Process restore data from file
  * @param {string} fileContent - Raw file content
  * @returns {Promise<void>}
@@ -1042,14 +1055,24 @@ async function processRestoreData(fileContent, options = {}) {
         backupData = JSON.parse(fileContent);
     } catch (parseErr) {
         console.error('JSON parse failed:', parseErr.message);
-        _deps.showNotification?.(getLabel('notify.invalidJson'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+        _deps.showNotification(getLabel('notify.restoreNotABackup'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 
     // Validate backup data is an object
     if (typeof backupData !== 'object' || backupData === null) {
         console.error('Invalid backup data type:', typeof backupData);
-        _deps.showNotification(getLabel('notify.invalidFormat'), "error");
+        _deps.showNotification(getLabel('notify.restoreNotABackup'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+        return;
+    }
+
+    // A single routine (.mcyc, from Share / Download) is the likeliest wrong
+    // pick here, so it gets told where it does go. Same test the importer uses
+    // to accept one (cycleImportManager.processImportedData), and checked
+    // before sanitizing, which could reject it with the generic message.
+    if (isRoutineFile(backupData)) {
+        console.error('Restore was given a routine file, not a backup');
+        _deps.showNotification(getLabel('notify.restoreRoutineFile'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 
@@ -1067,7 +1090,7 @@ async function processRestoreData(fileContent, options = {}) {
         sanitizeImportedData(backupData);
     } catch (err) {
         console.error('Sanitization failed:', err);
-        _deps.showNotification?.(getLabel('notify.invalidFormat'), 'error');
+        _deps.showNotification(getLabel('notify.restoreNotABackup'), 'error', UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 
@@ -1080,7 +1103,7 @@ async function processRestoreData(fileContent, options = {}) {
     // migrated at the next boot.
     if (!isSupportedStoredVersion(backupData) || !backupData.miniCycleData) {
         console.error('Unrecognized backup format');
-        _deps.showNotification(getLabel('notify.invalidFormat'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
+        _deps.showNotification(getLabel('notify.restoreNotABackup'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 

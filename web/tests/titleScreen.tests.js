@@ -136,11 +136,17 @@ export async function runTitleScreenTests(resultsDiv) {
             const link = document.getElementById(DOM_IDS.TITLE_SCREEN_RESTORE_BACKUP);
             if (!link) throw new Error('recovery link missing');
             link.click();
-            // _delegate() defers through setTimeout(0) so the overlay closes
-            // first — assert on the next macrotask, not synchronously.
+            // _delegate() defers through setTimeout(0) — assert on the next
+            // macrotask, not synchronously.
             await new Promise((resolve) => setTimeout(resolve, 50));
             if (hit !== DOM_IDS.RESTORE_MINI_CYCLES) {
                 throw new Error(`click did not reach #${DOM_IDS.RESTORE_MINI_CYCLES} (saw ${JSON.stringify(hit)})`);
+            }
+            // The screen stays up under the file picker: a refused file used to
+            // drop the user into the app with the error (Dec 2026). A restore
+            // that goes through reloads the app, which takes the screen with it.
+            if (!document.getElementById(DOM_IDS.TITLE_SCREEN)?.open) {
+                throw new Error('the Welcome screen closed when the restore was picked');
             }
         } finally {
             titleScreen.close();

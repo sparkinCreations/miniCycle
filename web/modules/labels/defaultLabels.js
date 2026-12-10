@@ -763,6 +763,14 @@ export const DEFAULT_LABELS = deepFreeze({
         factoryResetBackupFailed: 'Could not save a backup, so nothing was deleted. Check that downloads are allowed and try again, or tick "Skip the backup" when you confirm.',
         factoryResetBackupCancelled: 'The save window was closed before the backup was saved, so nothing was deleted. Try again and save the file, or tick "Skip the backup" when you confirm.',
         restoreCancelled:        'Restore cancelled.',
+        // Restore All Routines (Settings, the Welcome screen) refusing a file.
+        // One plain message for every unusable file; "not valid JSON" was
+        // developer language. The startup screen bakes the same two strings
+        // into its inline script (miniCycle.html) — keep them in sync.
+        restoreNotABackup:       'That file isn\'t a miniCycle backup.',
+        // A .mcyc routine export picked by mistake — the likeliest mix-up, so
+        // it names the feature that does take it: Import, in the main menu.
+        restoreRoutineFile:      'That\'s a single routine file, not a backup. Use Import in the menu to add it.',
         preMigrationRestored:    'Restored the copy from before the update.',
         preMigrationRestoreFailed: 'The copy could not be written back. Nothing was changed.',
         preMigrationDeleted:     'The copy from before the update was deleted.',
@@ -3301,6 +3309,8 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'notify.backupCreated',
     'notify.backupSavedToDocuments',
     'notify.backupRestoreError',
+    'notify.restoreNotABackup',
+    'notify.restoreRoutineFile',
     'notify.backupRestored',
     'notify.backupReloading',
     'notify.backupCorruptData',
