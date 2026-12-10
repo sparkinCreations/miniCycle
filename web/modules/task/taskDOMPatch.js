@@ -108,7 +108,7 @@ export class TaskDOMPatch {
      */
     _patchCompleted(taskElement, taskData) {
         const completed = taskData.completed || false;
-        const checkbox = taskElement.querySelector('input[type="checkbox"]');
+        const checkbox = taskElement.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
         if (checkbox) {
             checkbox.checked = completed;
         }

@@ -505,6 +505,47 @@ export async function runTaskUtilsTests(resultsDiv) {
         if (!/B2/.test(lateName) || !/overdue/i.test(lateName)) throw new Error(`overdue status lost: "${lateName}"`);
     });
 
+    // The row's status comes from the task's record, not its checkbox
+    // (CLAUDE.md, "Deriving state from the DOM"). Row and record disagree here
+    // on purpose: the record must win.
+    await test('setTaskName / setTaskRecurringState read the status from the task record, not the row', () => {
+        const state = {
+            appState: { activeRoutineId: 'r1' },
+            data: { routine: { r1: { id: 'r1', tasks: [
+                { id: 't-done', text: 'Done', completed: true, recurring: true },
+                { id: 't-late', text: 'Late', completed: false, dueDate: '2000-01-01' },
+                { id: 't-open', text: 'Open', completed: false }
+            ] } } }
+        };
+        setTaskUtilsDependencies({ AppState: { isReady: () => true, get: () => state } });
+        try {
+            const row = (id, html, cls = '') => {
+                const li = document.createElement('li');
+                li.dataset.taskId = id;
+                if (cls) li.className = cls;
+                li.innerHTML = html;
+                return li;
+            };
+            // Checkbox unchecked, no recurring class: the record says done + recurring.
+            const done = row('t-done', '<input type="checkbox"><span class="task-text">Done</span>');
+            setTaskName(done, 'Done2');
+            const doneName = done.getAttribute('aria-label');
+            if (!/complete/i.test(doneName) || /not complete/i.test(doneName)) throw new Error(`record's completion ignored: "${doneName}"`);
+            if (!/recurring/i.test(doneName)) throw new Error(`record's recurring ignored: "${doneName}"`);
+            // No overdue class: the record's due date is long past.
+            const late = row('t-late', '<input type="checkbox"><span class="task-text">Late</span>');
+            setTaskRecurringState(late, false);
+            if (!/overdue/i.test(late.getAttribute('aria-label'))) throw new Error(`record's overdue ignored: "${late.getAttribute('aria-label')}"`);
+            // Checkbox checked and an overdue class: the record says open, no due date.
+            const open = row('t-open', '<input type="checkbox" checked><span class="task-text">Open</span>', 'overdue-task');
+            setTaskName(open, 'Open2');
+            const openName = open.getAttribute('aria-label');
+            if (!/not complete/i.test(openName) || /overdue/i.test(openName)) throw new Error(`the row won over the record: "${openName}"`);
+        } finally {
+            setTaskUtilsDependencies({ AppState: null });
+        }
+    });
+
     // ============================================
     // 📊 RESULTS
     // ============================================

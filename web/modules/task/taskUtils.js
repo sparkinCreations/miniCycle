@@ -31,6 +31,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { scrollBehavior } from '../utils/motionPreference.js';
 import { autoClearFields, getActiveRoutineId, getAutoClearMode, getAutoClearSettings, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { priorityFields, isPriorityLevel } from '../utils/priorityLevel.js';
+import { isTaskOverdue } from '../utils/dueDateUtils.js';
 import {
     DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS,
     DEFAULT_RECURRING_DELETE_SETTINGS,
@@ -468,14 +469,38 @@ export function applyTaskStatusLabel(taskItem, completed, opts = {}) {
 }
 
 /**
+ * A row's completed / overdue status, for its accessible name, from the task's
+ * record in state: never from the row's checkbox (CLAUDE.md, "Deriving state
+ * from the DOM"). Overdue is the rule dueDates marks rows by (isTaskOverdue).
+ * A row with no record has nothing else to go by and is read from itself:
+ * a tour or demo row, or a row built before AppState is wired.
+ * @param {HTMLElement} taskItem - the task <li>
+ * @returns {{completed: boolean, overdue: boolean, recurring: boolean}}
+ * @private
+ */
+function rowTaskStatus(taskItem) {
+    const taskId = taskItem.dataset?.taskId;
+    const AppState = _deps.AppState;
+    const state = taskId && AppState?.isReady?.() ? AppState.get() : null;
+    const task = state ? getRoutine(state, getActiveRoutineId(state))?.tasks?.find(t => t.id === taskId) : null;
+    if (task) return { completed: task.completed === true, overdue: isTaskOverdue(task), recurring: task.recurring === true };
+    const completed = taskItem.querySelector(DOM_SELECTORS.TASK_CHECKBOX)?.checked === true;
+    return {
+        completed,
+        overdue: !completed && taskItem.classList.contains(DOM_CLASSES.OVERDUE_TASK),
+        recurring: taskItem.classList.contains(DOM_CLASSES.RECURRING)
+    };
+}
+
+/**
  * Mark a task row recurring or not: the row class AND its accessible name.
  *
  * The ", recurring" in a row's name follows the RECURRING class (see
  * applyTaskStatusLabel), but the places that turn recurring on or off only
  * toggled the class — so until Nov 2026 a task made recurring was still read
  * "…, Not completed", and one made non-recurring kept ", recurring" until the
- * next full render. Every toggle goes through here. The completion status is
- * read back off the row (its checkbox), and an "Overdue" status is kept.
+ * next full render. Every toggle goes through here. The completion and
+ * "Overdue" statuses come from the task's record (see rowTaskStatus).
  *
  * @param {HTMLElement|null} taskItem - the task <li>
  * @param {boolean} isRecurring
@@ -485,8 +510,7 @@ export function applyTaskStatusLabel(taskItem, completed, opts = {}) {
 export function setTaskRecurringState(taskItem, isRecurring, name) {
     if (!taskItem) return;
     taskItem.classList.toggle(DOM_CLASSES.RECURRING, isRecurring);
-    const completed = taskItem.querySelector(DOM_SELECTORS.TASK_CHECKBOX)?.checked === true;
-    const overdue = !completed && taskItem.classList.contains(DOM_CLASSES.OVERDUE_TASK);
+    const { completed, overdue } = rowTaskStatus(taskItem);
     const opts = { recurring: isRecurring };
     if (typeof name === 'string') opts.name = name;
     if (overdue) opts.status = getLabel('nav.overdue');
@@ -501,8 +525,8 @@ export function setTaskRecurringState(taskItem, isRecurring, name) {
  * textContent, so a screen reader kept reading the old name until the next
  * full render (a review found it), and on a recurring task that assignment
  * also deleted the recurring icon inside the label. Every rename goes
- * through here. Completion, recurring and an "Overdue" status are read back
- * off the row, as setTaskRecurringState does.
+ * through here. Completion, recurring and an "Overdue" status come from the
+ * task's record (rowTaskStatus), as in setTaskRecurringState.
  *
  * @param {HTMLElement|null} taskItem - the task <li>
  * @param {string} name - the new task text (already sanitized)
@@ -519,9 +543,9 @@ export function setTaskName(taskItem, name) {
     }
     const checkbox = taskItem.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
     checkbox?.setAttribute('aria-label', getLabel('action.markTaskComplete', { vars: { name } }));
-    const completed = checkbox?.checked === true;
-    const opts = { name };
-    if (!completed && taskItem.classList.contains(DOM_CLASSES.OVERDUE_TASK)) opts.status = getLabel('nav.overdue');
+    const { completed, overdue, recurring } = rowTaskStatus(taskItem);
+    const opts = { name, recurring };
+    if (overdue) opts.status = getLabel('nav.overdue');
     applyTaskStatusLabel(taskItem, completed, opts);
 }
 
