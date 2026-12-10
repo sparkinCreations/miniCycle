@@ -27,7 +27,7 @@ const { startStaticServer } = require('./_static-server.cjs');
 const { instrumentBrowser } = require('./_di-warnings.cjs');
 
 const WEB_ROOT = path.resolve(__dirname, '..', '..');
-const PORT = 8081;
+const PORT = Number(process.env.CONTRAST_PORT) || 8081;   // another port lets a CONTRAST_ONLY run beside a full one
 const GATE = process.env.CONTRAST_GATE === '1';
 // CONTRAST_ONLY=badges runs just the badge-dialog pass (a whole run is long;
 // this is for working on those dialogs). The gate itself always runs everything.
@@ -471,7 +471,11 @@ const EMPTY_HIDE_TEXT = '#notification-container, .notification { visibility: hi
     + 'text-shadow: none !important; transition: none !important; caret-color: transparent !important; }';
 
 // Runs in the page: the visible matches of `sel`, each with its line boxes and colour.
-function probeTextLines(sel) {
+// With `ownText`, only the element's own text nodes are boxed: a child that paints
+// its own background (a count pill, a priority dot) is then not read as the
+// background of its parent's words; the dialog passes flag that child separately.
+function probeTextLines(arg) {
+    const { sel, ownText } = typeof arg === 'string' ? { sel: arg, ownText: false } : arg;
     const out = [];
     for (const el of document.querySelectorAll(sel)) {
         if (!el.checkVisibility({ checkVisibilityCSS: true })) continue;
@@ -482,8 +486,12 @@ function probeTextLines(sel) {
         let opacity = 1;
         for (let n = el; n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity);
         const range = document.createRange();
-        range.selectNodeContents(el);
-        const rects = [...range.getClientRects()]
+        const boxes = [];
+        for (const node of ownText ? [...el.childNodes].filter(c => c.nodeType === 3 && c.textContent.trim()) : [el]) {
+            range.selectNodeContents(node);
+            boxes.push(...range.getClientRects());
+        }
+        const rects = boxes
             .map(q => ({ x: Math.max(0, q.left), y: Math.max(0, q.top), right: Math.min(innerWidth, q.right), bottom: Math.min(innerHeight, q.bottom) }))
             .map(q => ({ x: q.x, y: q.y, width: q.right - q.x, height: q.bottom - q.y }))
             .filter(q => q.width > 1 && q.height > 1);
@@ -519,9 +527,9 @@ async function worstTextOverPixels({ png, fg }) {
 // text is still made transparent by the rest of the rule).
 const EMPTY_HIDE_TEXT_KEEP_TOASTS = EMPTY_HIDE_TEXT.replace(/^[^}]*\}\s*/, '');
 
-async function measureEmptyLines(page, sel, { keepToasts = false } = {}) {
+async function measureEmptyLines(page, sel, { keepToasts = false, ownText = false } = {}) {
     await page.waitForTimeout(250);
-    const lines = await page.evaluate(probeTextLines, sel);
+    const lines = await page.evaluate(probeTextLines, { sel, ownText });
     if (!lines.length) return [];
     const tag = await page.addStyleTag({ content: keepToasts ? EMPTY_HIDE_TEXT_KEEP_TOASTS : EMPTY_HIDE_TEXT });
     await page.waitForTimeout(80);
@@ -805,13 +813,14 @@ const BADGE_MILESTONES = [5, 25, 50, 75, 100];
 // backdrop), and report whether the box can scroll further. Lines are kept
 // across scroll steps by text, so each is measured clear of the edges at
 // some step.
-function markBadgeText(sel) {
-    document.querySelectorAll('[data-cx-badge]').forEach(n => n.removeAttribute('data-cx-badge'));
+function markDialogText(sel) {
+    document.querySelectorAll('[data-cx-text]').forEach(n => n.removeAttribute('data-cx-text'));
     const root = document.querySelector(sel);
     if (!root) return { marked: -1 };
     let marked = 0;
     for (const el of root.querySelectorAll('*')) {
-        if (el.closest('.badge-coin-emoji, .achievement-card-emoji, .achievement-legend-bullet, #notification-container, .notification, .long-press-hint')) continue;
+        // Emoji and glyph marks are pictures, not text: they keep their own colours.
+        if (el.closest('.badge-coin-emoji, .achievement-card-emoji, .achievement-legend-bullet, .history-event-icon, .history-empty-emoji, .cleared-entry-checkbox, #notification-container, .notification, .long-press-hint')) continue;
         if (![...el.childNodes].some(c => c.nodeType === 3 && c.textContent.trim())) continue;
         const r = el.getBoundingClientRect();
         let shown = r.width > 0 && r.height > 0;
@@ -822,12 +831,12 @@ function markBadgeText(sel) {
             // bottom of the list, and a line there read the ring's blue.
             if (r.top < pr.top + 4 || r.bottom > pr.bottom - 4) shown = false;
         }
-        if (shown) { el.setAttribute('data-cx-badge', ''); marked++; }
+        if (shown) { el.setAttribute('data-cx-text', ''); marked++; }
     }
     const box = [...root.querySelectorAll('*')].find(n => /(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1);
     return { marked, more: !!box && box.scrollTop + box.clientHeight < box.scrollHeight - 1 };
 }
-function scrollBadgeDialog(sel) {
+function scrollDialog(sel) {
     const root = document.querySelector(sel);
     const box = root && [...root.querySelectorAll('*')].find(n => /(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1);
     // Instant, so the lines flagged next are where the screenshot finds them.
@@ -835,20 +844,20 @@ function scrollBadgeDialog(sel) {
 }
 
 // Every text line of an open dialog, scrolled through; the worst reading per line.
-async function measureBadgeDialog(page, sel) {
+async function measureDialogText(page, sel) {
     const byText = new Map();
     for (let step = 0; step < 12; step++) {
-        const { marked, more } = await page.evaluate(markBadgeText, sel);
+        const { marked, more } = await page.evaluate(markDialogText, sel);
         if (marked < 0) throw new Error(`${sel} is not open`);
-        for (const l of await measureEmptyLines(page, `${sel} [data-cx-badge]`)) {
+        for (const l of await measureEmptyLines(page, `${sel} [data-cx-text]`, { ownText: true })) {
             const had = byText.get(l.text);
             if (!had || l.ratio < had.ratio) byText.set(l.text, l);
         }
         if (!more) break;
-        await page.evaluate(scrollBadgeDialog, sel);
+        await page.evaluate(scrollDialog, sel);
         await page.waitForTimeout(150);
     }
-    await page.evaluate(() => document.querySelectorAll('[data-cx-badge]').forEach(n => n.removeAttribute('data-cx-badge')));
+    await page.evaluate(() => document.querySelectorAll('[data-cx-text]').forEach(n => n.removeAttribute('data-cx-text')));
     return [...byText.values()];
 }
 
@@ -903,7 +912,7 @@ async function runBadgeDialogPass(page, serious) {
                         await page.evaluate(t.open);
                         await page.waitForSelector(t.sel, { timeout: 6000 });
                         await page.waitForTimeout(700);   // fade and scale-in settle
-                        const lines = await measureBadgeDialog(page, t.sel);
+                        const lines = await measureDialogText(page, t.sel);
                         if (!lines.length) { console.log(`   ${colors.red}❌ ${label}: no text measured${colors.reset}`); serious.push(`${label}: no text measured`); continue; }
                         const failing = lines.filter(l => l.ratio < l.min);
                         const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
@@ -923,6 +932,117 @@ async function runBadgeDialogPass(page, serious) {
     } finally {
         await closeAllDialogs(page).catch(() => {});
         if (saved) await page.evaluate(setAchievementState, saved).catch(() => {});
+        await applyVocabTheme(page, { vocab: 'classic', dark: false }).catch(() => {});
+        await page.setViewportSize({ width: 1280, height: 900 });
+    }
+}
+
+// ── History, on real pixels ──
+// The same treatment as the badge dialogs: cards and metadata on the themed
+// glass, which axe calls "incomplete" and the dialog pass therefore never
+// failed. Seeded with every kind of event the list draws (a cycle with the
+// checked/button split, a clear with its names, a rename, a priority, a theme,
+// an undo, across Today / Yesterday / Earlier) and cleared tasks carrying every
+// tag (priority, due date, reminders, recurring, mode), then measured on the
+// Events tab, the Cleared Tasks tab, and Recreate mode with one task selected.
+// The active routine's history and cleared list are put back afterwards.
+async function setHistoryState(seed) {
+    const url = (p) => (globalThis.__MC_MODULE_MAP && globalThis.__MC_MODULE_MAP[p]) || `${p}?v=${globalThis.APP_VERSION}`;
+    const { getStateManager } = await import(url('/modules/core/appState.js'));
+    const AppState = getStateManager();
+    const id = AppState.get().appState.activeRoutineId;
+    const r = AppState.get().data.routine[id];
+    const was = JSON.parse(JSON.stringify({ history: r.history, clearedTasks: r.clearedTasks }));
+    let next = seed;
+    if (seed === 'demo') {
+        const now = Date.now(), day = 86400000;
+        const ev = (type, details, at) => ({ id: `evt-cx-${type}-${at}`, type, timestamp: now - at, details });
+        next = {
+            history: { maxEvents: (was.history && was.history.maxEvents) || 100, events: [
+                ev('cycle_completed', { cycleCount: 12, manualCount: 2, autoCount: 1, manualNames: ['Stretch', 'Water plants'], autoNames: ['Journal'] }, 60000),
+                ev('tasks_cleared', { tasksCleared: 3, clearedNames: ['Buy milk', 'Call the bank'] }, 120000),
+                ev('task_edited', { oldName: 'Run', newName: 'Run 5k' }, 180000),
+                ev('task_priority_set', { taskName: 'Pay rent', priority: 'high' }, 240000),
+                ev('achievement_unlocked', { achievementId: 'milestone-5', achievementName: 'Habit Tracker' }, day + 1000),
+                ev('task_added', { taskName: 'Meditate' }, day + 2000),
+                ev('theme_changed', { themeName: 'Fitness' }, 3 * day),
+                ev('undo', { description: 'Mode changed' }, 3 * day + 1000),
+                ev('tasks_removed_on_reset', { count: 2, taskNames: ['Old task', 'Another'] }, 4 * day)
+            ] },
+            clearedTasks: { autoPruneEnabled: true, totalCleared: 2, entries: [
+                { id: 'cx-cleared-1', taskText: 'Renew passport', clearedAt: now - 3600000, priority: 'high', dueDate: new Date(now + 5 * day).toISOString().slice(0, 10), remindersEnabled: true, recurring: true, clearedInMode: 'todo' },
+                { id: 'cx-cleared-2', taskText: 'Clean the gutters', clearedAt: now - 2 * day, clearedInMode: 'cycle' }
+            ] }
+        };
+    }
+    if (next) {
+        await AppState.update(state => {
+            const routine = state.data.routine[id];
+            routine.history = next.history;
+            routine.clearedTasks = next.clearedTasks;
+        }, true);
+    }
+    return was;
+}
+
+async function runHistoryDialogPass(page, serious) {
+    console.log(`\n${colors.bold}— History —${colors.reset}`);
+    await unlockVocabThemes(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    const SEL = '#history-modal-dialog[open]';
+    const VIEWS = [
+        { what: 'events', go: () => document.querySelector('#history-modal-dialog .history-tab[data-tab="events"]').click() },
+        { what: 'cleared tasks', go: () => document.querySelector('#history-modal-dialog .history-tab[data-tab="cleared"]').click() },
+        { what: 'recreate mode', go: () => {
+            document.querySelector('#history-modal-dialog .history-action-btn').click();
+            document.querySelector('#history-modal-dialog .cleared-entry')?.click();
+        } }
+    ];
+    let saved = null;
+    try {
+        saved = await page.evaluate(setHistoryState, 'demo');
+        for (const theme of [...THEMES, ...VOCAB_THEMES]) {
+            await closeAllDialogs(page);
+            if (theme.vocab) await applyVocabTheme(page, theme);
+            else await applyThemeState(page, theme);
+            try {
+                await page.evaluate(() => document.getElementById('history-btn').click());
+                await page.waitForSelector(SEL, { timeout: 6000 });
+                await page.waitForTimeout(500);
+            } catch (e) {
+                console.log(`   ${colors.red}❌ ${theme.name} / history did not open${colors.reset}`);
+                serious.push(`${theme.name} / history: did not open`);
+                continue;
+            }
+            for (const v of VIEWS) {
+                const label = `${theme.name} / history: ${v.what}`;
+                try {
+                    await page.evaluate(v.go);
+                    await page.waitForTimeout(500);
+                    await page.evaluate(() => document.querySelector('#history-modal-dialog .history-modal-content').scrollTop = 0);
+                    const lines = await measureDialogText(page, SEL);
+                    if (lines.length < 5) throw new Error(`only ${lines.length} lines found`);
+                    const failing = lines.filter(l => l.ratio < l.min);
+                    const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
+                    if (!failing.length) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${lines.length} lines, worst "${worst.text}" ${worst.ratio.toFixed(2)}:1 (min ${worst.min}:1)${colors.reset}`);
+                    for (const l of failing) {
+                        const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                        console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`);
+                        serious.push(`${label}: ${line}`);
+                    }
+                } catch (e) {
+                    console.log(`   ${colors.red}❌ ${label} could not be measured: ${e.message.split('\n')[0]}${colors.reset}`);
+                    serious.push(`${label}: not measured (${e.message.split('\n')[0]})`);
+                }
+            }
+            // Leave Recreate mode the user's way before closing.
+            await page.evaluate(() => document.querySelector('#history-modal-dialog .history-footer .btn-secondary')?.click());
+            await page.waitForTimeout(200);
+        }
+    } finally {
+        await closeAllDialogs(page).catch(() => {});
+        if (saved) await page.evaluate(setHistoryState, saved).catch(() => {});
         await applyVocabTheme(page, { vocab: 'classic', dark: false }).catch(() => {});
         await page.setViewportSize({ width: 1280, height: 900 });
     }
@@ -1354,6 +1474,7 @@ async function run() {
         } // passes
 
         if (!ONLY || ONLY === 'badges') await runBadgeDialogPass(page, serious);
+        if (!ONLY || ONLY === 'history') await runHistoryDialogPass(page, serious);
     } catch (e) {
         console.error(`${colors.red}❌ contrast run errored: ${e.message}${colors.reset}`);
         serious.push(`harness error: ${e.message}`);

@@ -3,6 +3,14 @@
    History events, cleared tasks, and recreate functionality
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/* Colour contract (Dec 2026), the same as achievements.css: every line of text
+   reads the modal's own text colour (--modal-text-effective / -muted-effective,
+   on body in themes-modal.css, dark-aware), never a fixed grey, the brand blue
+   or the status colours. On the themed glass those measured 1.4-4.5:1 in every
+   theme; the tags under a cleared task were red, blue, orange and green.
+   Cards are a tint of the text colour, so they sit on any theme's glass.
+   Measured by the History pass in run-contrast-tests.cjs. */
+
 /* =============================================================================
    DIALOG OVERLAY
    ============================================================================= */
@@ -32,6 +40,8 @@
     -webkit-backdrop-filter: blur(var(--theme-modal-blur));
     backdrop-filter: blur(var(--theme-modal-blur));
     --modal-bar-gap: 0px;
+    /* The footer's Cancel (.btn-secondary) inherits its text colour. */
+    color: var(--modal-text-effective);
 }
 
 /* =============================================================================
@@ -52,24 +62,22 @@
     margin: 0;
     font-size: var(--modal-title-size);
     font-weight: var(--modal-title-weight);
-    color: var(--theme-modal-text, var(--color-gray-700));
+    color: var(--modal-text-effective);
     text-align: center;
 }
 
+/* Clear All / Recreate Tasks. Clear All asks before it clears, so it needs no
+   red of its own; the red read 2.7-3.4:1 on the glass. */
 .history-action-btn {
     background: none;
     border: none;
     font-size: var(--font-size-sm);
+    font-weight: 600;
     cursor: pointer;
     padding: var(--space-1) var(--space-3);
-}
-
-.history-action-btn--danger {
-    color: var(--color-error);
-}
-
-.history-action-btn--primary {
-    color: var(--color-primary);
+    color: var(--modal-text-effective);
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 /* =============================================================================
@@ -88,34 +96,36 @@
     background: none;
     font-size: var(--font-size-sm);
     cursor: pointer;
-    color: var(--theme-modal-text, var(--color-gray-700));
+    color: var(--modal-text-effective);
     border-bottom: 2px solid transparent;
     transition: all var(--transition-fast) ease;
 }
 
+/* The selected tab is told by its weight and its primary underline; the text
+   keeps the modal's colour (primary on a pale fill was 3.6:1). */
 .history-tabs button.history-tab:hover {
-    background: var(--color-blue-pale-mid);
-    color: var(--color-primary);
+    background: color-mix(in srgb, var(--modal-text-effective) 8%, transparent);
 }
 
 .history-tab.active {
     font-weight: 600;
     border-bottom-color: var(--color-primary);
-    color: var(--color-primary);
-    background: var(--color-blue-pale-light);
+    background: color-mix(in srgb, var(--modal-text-effective) 8%, transparent);
 }
 
+/* White on the darker primary: 5.7:1 (on --color-primary it was 4.0:1). */
 .history-tab-badge {
     display: inline-block;
-    background: var(--color-primary);
+    background: var(--color-primary-dark);
     color: var(--color-white);
     border-radius: var(--radius-xl);
-    padding: var(--space-0-25) var(--space-2);
+    padding: 0 var(--space-2);
     font-size: 11px;
     font-weight: 600;
     margin-left: var(--space-1);
     vertical-align: middle;
-    line-height: 1.2;
+    /* Tall enough to hold the whole text box, not just the digits. */
+    line-height: 1.6;
     min-width: var(--space-5);
     text-align: center;
 }
@@ -165,7 +175,7 @@
 .history-group-heading {
     font-size: var(--font-size-xs);
     font-weight: 600;
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin: 0 0 var(--space-3);
@@ -182,7 +192,7 @@
     align-items: flex-start;
     gap: var(--space-3);
     padding: var(--space-3);
-    background: var(--color-blue-pale-light);
+    background: color-mix(in srgb, var(--modal-text-effective) 6%, transparent);
     border-radius: var(--radius-md);
     margin-bottom: var(--space-2);
 }
@@ -198,12 +208,12 @@
 
 .history-event-title {
     font-weight: 500;
-    color: var(--theme-modal-text, var(--color-gray-700));
+    color: var(--modal-text-effective);
 }
 
 .history-event-details {
     font-size: var(--font-size-sm);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     margin-top: var(--space-0-5);
 }
 
@@ -238,7 +248,7 @@
 
 .history-event-timestamp {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     white-space: nowrap;
 }
 
@@ -260,7 +270,7 @@
     align-items: flex-start;
     gap: var(--space-3);
     padding: var(--space-3);
-    background: var(--color-blue-pale-light);
+    background: color-mix(in srgb, var(--modal-text-effective) 6%, transparent);
     border-radius: var(--radius-md);
     margin-bottom: var(--space-2);
     border: 2px solid transparent;
@@ -271,9 +281,12 @@
     cursor: pointer;
 }
 
-.cleared-entry.selected {
-    background: var(--color-blue-pale-mid);
-    border-color: var(--border-blue-subtle-hover);
+/* Scoped to the modal so dark-mode.css's catch-all `body.dark-mode .selected`
+   (light green under white text) does not win. */
+.history-modal .cleared-entry.selected {
+    background: color-mix(in srgb, var(--modal-text-effective) 12%, transparent);
+    border-color: var(--color-primary);
+    color: inherit;
 }
 
 .cleared-entry-checkbox {
@@ -301,40 +314,24 @@
 }
 
 .cleared-entry-text {
-    color: var(--theme-modal-text, var(--color-gray-700));
+    color: var(--modal-text-effective);
     word-break: break-word;
 }
 
 .cleared-entry-metadata {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     margin-top: var(--space-1);
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
 }
 
+/* The tags take the metadata's colour; Priority keeps its level's dot. */
 .cleared-entry-priority {
-    color: var(--color-error);
     display: inline-flex;
     align-items: center;
     gap: var(--space-0-75);
-}
-
-.cleared-entry-due-date {
-    color: var(--color-blue-medium);
-}
-
-.cleared-entry-reminders {
-    color: var(--color-orange);
-}
-
-.cleared-entry-recurring {
-    color: var(--color-success);
-}
-
-.cleared-entry-mode {
-    color: var(--color-gray-500);
 }
 
 /* =============================================================================
@@ -344,10 +341,10 @@
 .history-recurring-note {
     padding: var(--space-3);
     margin-top: var(--space-2);
-    background: var(--color-blue-pale-light);
+    background: color-mix(in srgb, var(--modal-text-effective) 6%, transparent);
     border-radius: var(--radius-md);
     font-size: var(--font-size-sm);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     line-height: 1.4;
 }
 
@@ -356,8 +353,8 @@
 }
 
 .cleared-view-recurring {
-    color: var(--color-primary);
-    text-decoration: none;
+    color: var(--modal-text-effective);
+    text-decoration: underline;
     font-weight: 500;
     margin-top: var(--space-1);
     display: inline-block;
@@ -365,7 +362,7 @@
 
 .history-achievement-note {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     text-align: center;
     margin: var(--space-4) 0 0;
     font-style: italic;
@@ -373,7 +370,7 @@
 
 .history-recurring-disclaimer {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     text-align: center;
     padding: 0 var(--space-4);
 }
@@ -394,7 +391,7 @@
     font-size: var(--font-size-sm);
     cursor: pointer;
     padding: var(--space-2) var(--space-4);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     text-decoration: underline;
 }
 

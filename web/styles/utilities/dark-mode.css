@@ -1425,30 +1425,8 @@ body.dark-mode .history-header {
     border-bottom-color: var(--dark-overlay-light);
 }
 
-body.dark-mode .history-title {
-    color: var(--dark-text-light);
-}
-
 body.dark-mode .history-tabs {
     border-bottom-color: var(--dark-overlay-light);
-}
-
-body.dark-mode .history-tab {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .history-tab.active {
-    color: var(--color-primary);
-}
-
-body.dark-mode .history-event,
-body.dark-mode .cleared-entry {
-    background: var(--dark-surface-secondary);
-}
-
-body.dark-mode .cleared-entry.selected {
-    background: var(--dark-overlay-medium);
-    border-color: var(--color-primary);
 }
 
 body.dark-mode .cleared-entry-checkbox {
@@ -1461,38 +1439,8 @@ body.dark-mode .cleared-entry.selected .cleared-entry-checkbox {
     border-color: var(--color-primary);
 }
 
-body.dark-mode .history-event-title,
-body.dark-mode .cleared-entry-text {
-    color: var(--dark-text-light);
-}
-
-body.dark-mode .history-event-details,
-body.dark-mode .history-event-timestamp,
-body.dark-mode .cleared-entry-metadata,
-body.dark-mode .history-group-heading {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .history-empty-state {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .history-recurring-note {
-    background: var(--dark-surface-secondary);
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .history-achievement-note,
-body.dark-mode .history-recurring-disclaimer {
-    color: var(--dark-text-dim);
-}
-
 body.dark-mode .history-reset-section {
     border-top-color: var(--dark-overlay-light);
-}
-
-body.dark-mode .history-reset-progress-btn {
-    color: var(--dark-text-dim);
 }
 
 body.dark-mode .history-footer {
