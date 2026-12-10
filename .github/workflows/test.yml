@@ -8,6 +8,54 @@ on:
   workflow_dispatch: # Allows manual triggering from GitHub UI
 
 jobs:
+  # Site-only or full suite? (Dec 2026)
+  #
+  # A push that only changes the website (web/pages/, the blog, the sitemap,
+  # robots.txt, header and redirect rules) skips the app suites below and
+  # deploys after the `site` job alone: minutes, not the ~30 the full suite
+  # takes. The list of site-only paths and the rule live in
+  # web/scripts/classify-push.cjs. Read its header before changing either.
+  #
+  # The comparison is against the last commit that passed and deployed, NOT
+  # against the previous push. The deploy publishes the whole tree, so if an
+  # app push went red and a product-page edit followed, judging the second
+  # push alone would put the first one's untested app code live.
+  #
+  # Everything uncertain answers "full suite": a pull request, another branch,
+  # a manual run, no earlier green run, a force push, an error in the script.
+  # The jobs below also run if this job itself fails (`!cancelled()`).
+  changes:
+    name: Site-only or full suite
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # to find the last green run
+    outputs:
+      site_only: ${{ steps.classify.outputs.site_only }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0       # the last deployed commit can be many pushes back
+          filter: blob:none    # commits and trees are enough to list changed files
+
+      - name: Classify the push
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$EVENT_NAME" != "push" ] || [ "$REF" != "refs/heads/main" ]; then
+            echo "site_only=false" >> "$GITHUB_OUTPUT"
+            echo "Not a push to main: full suite."
+            exit 0
+          fi
+          BASE=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow test.yml --branch main \
+            --event push --status success --limit 1 --json headSha --jq '.[0].headSha // ""' || true)
+          echo "Last commit that passed and deployed: ${BASE:-none found}"
+          node web/scripts/classify-push.cjs --base "$BASE"
+
   # Fast, standalone lint gate. ESLint exits non-zero only on ERRORS, so this
   # gates on error-level problems (0 today) the same way the Lighthouse/HTML jobs
   # gate on deterministic, noise-free checks. The ~1000 existing warnings
@@ -16,6 +64,8 @@ jobs:
   # No browser, no server, no matrix: needs only Node + the eslint devDependency.
   lint:
     name: Lint (ESLint)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.site_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -105,6 +155,8 @@ jobs:
         run: npm run test:restore
 
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.site_only != 'true' }}
     runs-on: ubuntu-24.04  # Playwright cannot install on ubuntu-latest (26.04) yet
 
     strategy:
@@ -194,6 +246,8 @@ jobs:
   # cannot skip them: the a11y result for a build must exist whether or not the
   # rest of that build's run is green.
   test-a11y:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.site_only != 'true' }}
     runs-on: ubuntu-24.04  # same Playwright limit as the test job
     steps:
     - name: Checkout code
@@ -227,6 +281,8 @@ jobs:
       run: CONTRAST_GATE=1 npm run test:contrast
 
   test-webkit:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.site_only != 'true' }}
     runs-on: ubuntu-24.04  # same Playwright limit as the test job
     continue-on-error: true
     steps:
@@ -265,17 +321,75 @@ jobs:
     # the port the iPhone app actually runs on. A red that never means anything is
     # worse than no signal.
 
+  # The website's own checks (web/tests/automated/run-site-tests.cjs). Runs on
+  # EVERY push, and the deploy needs it either way: the site ships with every
+  # deploy, so it is checked before every deploy. On a site-only push it is the
+  # only gate, and it then also runs the header checks the skipped lint job
+  # would have run, plus validate:csp: a site-only push can edit
+  # web/netlify.toml, which carries the app's Content-Security-Policy.
+  site:
+    name: Site checks
+    needs: changes
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04  # same Playwright limit as the test job
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v5
+      with:
+        node-version: 20.x
+        cache: 'npm'
+        cache-dependency-path: web/package-lock.json
+
+    - name: Install dependencies
+      working-directory: ./web
+      run: npm ci
+
+    - name: Install Playwright browsers
+      working-directory: ./web
+      run: npx playwright install --with-deps chromium
+
+    - name: Run site tests
+      working-directory: ./web
+      run: npm run test:site
+
+    - name: Cache headers (site-only push)
+      if: needs.changes.outputs.site_only == 'true'
+      working-directory: ./web
+      run: npm run validate:cache
+
+    - name: CSP hash sync self-test (site-only push)
+      if: needs.changes.outputs.site_only == 'true'
+      working-directory: ./web
+      run: npm run test:csp-sync
+
+    - name: CSP allows every inline script (site-only push)
+      if: needs.changes.outputs.site_only == 'true'
+      working-directory: ./web
+      run: npm run validate:csp
+
   # Production deploy. Netlify's own builds are switched off (ignore = "exit 0" in
   # the repo-root netlify.toml) because the free plan's build minutes ran out in
   # Nov 2026. This job builds web/dist here and uploads the finished files, which
-  # uses no Netlify build minutes. It runs only after the blocking checks pass.
+  # uses no Netlify build minutes. It runs only after the blocking checks pass:
+  # the site checks always, and then either the app suites (lint, test,
+  # test-a11y) or, on a site-only push, the `changes` verdict that skipped them.
+  # `!cancelled()` is there because a skipped job would otherwise skip this one.
   # Since Dec 2 2026 Netlify's builds are also set to Stopped in the Netlify UI
   # (Project configuration → Build & deploy): the ignore command let one Git
   # build through that day, and its deploy went live without the redirect rules.
   deploy:
     name: Deploy to Netlify
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [lint, test, test-a11y]
+    needs: [changes, lint, test, test-a11y, site]
+    if: >-
+      ${{ !cancelled()
+          && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+          && needs.site.result == 'success'
+          && ( ( needs.changes.result == 'success' && needs.changes.outputs.site_only == 'true' )
+               || ( needs.lint.result == 'success' && needs.test.result == 'success'
+                    && needs.test-a11y.result == 'success' ) ) }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read

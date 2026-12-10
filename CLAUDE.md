@@ -44,6 +44,7 @@ which spawns its own server on its own port — no `npm start` needed:
 npm run test:sw       # offline boot + PRECACHE DRIFT GUARD (see below)
 npm run test:layout   # panel-overlap + measured-var guard (7 app viewports) + static-page horizontal-overflow sweep (product, legal pages, game; 10 widths) + legal pages' Back clears a simulated iPhone notch and stays reachable
 npm run test:meta     # static: every test must assert and await its async body
+npm run test:site     # the website's own pages: sitemap/canonical/robots agree, local links resolve, pages load clean, product-page click labels, no sideways scroll — the ONLY suite a site-only push waits for (see SHIPPING)
 npm run test:journey  # end-to-end user journeys on the real app
 JOURNEY_FILTER="factory reset" npm run test:journey  # only the journeys whose name contains the text
 npm run test:a11y     # custom controls must be keyboard-operable and named — the class no label gate can see
@@ -87,7 +88,11 @@ path here fails **silently** — it routes to a missing file and degrades every 
 
 **Every push to `main` deploys.** Since Nov 2026 the `deploy` job in `.github/workflows/test.yml`
 builds `web/dist/` and uploads it once lint, the browser tests and the a11y tests pass (a red
-run means nothing ships). Netlify's own builds are off (`ignore = "exit 0"`) because the free
+run means nothing ships). **Site-only pushes skip the app suites** (Dec 2026): when every file
+changed since the last deployed commit is under `web/pages/`, `web/blog/`, or is `web/blog.html`,
+`web/sitemap.xml`, `web/robots.txt`, `web/netlify.toml` or `web/_redirects`, only the `site` job
+(`npm run test:site` + the header validators) gates the deploy — minutes, not ~30. The list is
+`SITE_ONLY_PATHS` in `web/scripts/classify-push.cjs`; `web/legal/` is NOT on it. Netlify's own builds are off (`ignore = "exit 0"`) because the free
 plan's build minutes ran out. Build settings still live in
 the **repo-root `netlify.toml`** (do not delete it — `web/netlify.toml`
 is headers/redirects only, and its [build] block is NOT read). Since v2.301 JS and CSS entries are

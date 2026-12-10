@@ -104,6 +104,10 @@ Push / pull request
 ┌──────────────────────────────────────────────────────────────────┐
 │ test.yml                                                         │
 │                                                                  │
+│  changes      site-only push, or full suite?                     │
+│               (scripts/classify-push.cjs; site-only skips        │
+│               lint, test, test-a11y and test-webkit)             │
+│                                                                  │
 │  lint         ESLint, the validate:* gates, test:changelog,      │
 │               test:csp-sync, test:restore                        │
 │                                                                  │
@@ -116,8 +120,12 @@ Push / pull request
 │                                                                  │
 │  test-webkit  test:webkit (continue-on-error: non-blocking)      │
 │                                                                  │
-│  deploy       main only, not on pull requests; needs lint, test  │
-│               and test-a11y; builds web/dist and publishes it    │
+│  site         test:site on every push; on a site-only push also  │
+│               validate:cache, test:csp-sync, validate:csp        │
+│                                                                  │
+│  deploy       main only, not on pull requests; needs site, and   │
+│               lint, test and test-a11y unless the push is        │
+│               site-only; builds web/dist and publishes it        │
 │               with netlify-cli                                   │
 └──────────────────────────────────────────────────────────────────┘
 ┌──────────────────────────────────────────────────────────────────┐
@@ -574,7 +582,8 @@ Push or pull request
                     ↓
                    performance.yml: upload artifacts
                           ↓
-                        deploy (main only), after lint, test and test-a11y pass
+                        deploy (main only), after site, lint, test and test-a11y pass
+                        (a site-only push needs site alone)
 
 Each job is reported as its own status check
 ```
