@@ -1072,6 +1072,22 @@ export async function runRoutineSwitcherTests(resultsDiv, isPartOfSuite = false)
         } finally { root.remove(); }
     });
 
+    // Dec 2026 review: opening the switcher emptied the box without running
+    // the filter, so a no-match line from the last visit showed beside the
+    // full list.
+    await test('routine search: reopening clears a "No routines match" left from last time', async () => {
+        const { root, get, instance } = searchFixture();
+        try {
+            instance.filterRoutineList('zzz');
+            if (get('routine-search-empty').hidden) throw new Error('fixture: the no-match line should show');
+            instance.setupSearchInput();   // what opening the switcher runs
+            if (get('routine-search-input').value !== '') throw new Error('the box should be empty on open');
+            if (!get('routine-search-empty').hidden) throw new Error('"No routines match" is still showing beside the list');
+            const showing = [...root.querySelectorAll('.mini-cycle-switch-item')].filter(r => r.style.display !== 'none').length;
+            if (showing !== 2) throw new Error(`every routine should show, got ${showing}`);
+        } finally { instance.destroy?.(); root.remove(); }
+    });
+
 
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;
