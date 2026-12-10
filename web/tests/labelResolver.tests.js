@@ -306,6 +306,71 @@ export async function runLabelResolverTests(resultsDiv) {
         setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true });
     });
 
+    // A label that names the theme's noun ({tasks}, {taskOne}, {aTask}, ...) gets the
+    // theme's word without the caller passing it — the Habit Tracker review found the
+    // Recurring panel, search and add box still saying "task" because no caller did.
+    await test('theme nouns fill in by themselves: {tasks}, {taskWord}, {aTask}', () => {
+        const habitLens = {
+            labels: {
+                'noun.task': { one: 'habit', other: 'habits' },
+                'noun.aTask': 'a habit'
+            },
+            icons: {}
+        };
+        setLabelResolverDependencies({ getActiveLens: () => habitLens, getRoutineLens: null }, { replace: true });
+        try {
+            const title = getLabel('recurring.title');
+            const placeholder = getLabel('action.searchTasksPlaceholder');
+            const addBox = getLabel('action.addTaskPlaceholder');
+            if (title !== 'Recurring Habits') throw new Error(`recurring.title: "${title}"`);
+            if (/\btasks?\b/i.test(placeholder)) throw new Error(`search placeholder still says task: "${placeholder}"`);
+            if (addBox !== 'Enter a habit...') throw new Error(`add box: "${addBox}"`);
+        } finally {
+            setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true });
+        }
+    });
+
+    await test('theme nouns: the article follows the theme ("an exercise"), default stays "a task"', () => {
+        const fitnessLens = {
+            labels: { 'noun.task': { one: 'exercise', other: 'exercises' }, 'noun.aTask': 'an exercise' },
+            icons: {}
+        };
+        const plain = getLabel('action.addTaskPlaceholder');
+        setLabelResolverDependencies({ getActiveLens: () => fitnessLens, getRoutineLens: null }, { replace: true });
+        let themed;
+        try { themed = getLabel('action.addTaskPlaceholder'); }
+        finally { setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true }); }
+        if (plain !== 'Enter a task...') throw new Error(`default: "${plain}"`);
+        if (themed !== 'Enter an exercise...') throw new Error(`fitness: "${themed}"`);
+    });
+
+    await test('theme nouns: a var the caller passes wins over the theme word', () => {
+        // achievement.badgeTooltip uses {tasks} as a NUMBER, passed by the caller.
+        const result = getLabel('achievement.badgeTooltip', { vars: { name: 'X', cycles: 5, tasks: 50 } });
+        if (!result.includes('50 cleared')) throw new Error(`caller's {tasks} lost: "${result}"`);
+    });
+
+    await test('theme nouns: the routine lens names the words when routineId is given', () => {
+        const routineLens = { labels: { 'noun.task': { one: 'chore', other: 'chores' } }, icons: {} };
+        setLabelResolverDependencies({
+            getActiveLens: null,
+            getRoutineLens: (id) => id === 'routine-1' ? routineLens : null
+        }, { replace: true });
+        let result;
+        try { result = getLabel('recurring.title', { routineId: 'routine-1' }); }
+        finally { setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true }); }
+        if (result !== 'Recurring Chores') throw new Error(`Expected "Recurring Chores", got "${result}"`);
+    });
+
+    await test('every vocab theme that renames the task also names its article (noun.aTask)', async () => {
+        const { THEME_DEFINITIONS: VOCAB_THEMES } = await import(`../modules/labels/themes.js?v=${cacheBuster}`);
+        const missing = Object.entries(VOCAB_THEMES || {})
+            .filter(([, t]) => t?.labels?.['noun.task'] && !t.labels['noun.aTask'])
+            .map(([id]) => id);
+        if (!VOCAB_THEMES) throw new Error('themes.js exports no THEME_DEFINITIONS');
+        if (missing.length) throw new Error(`themes rename the task but not "a task": ${missing.join(', ')}`);
+    });
+
     // ============================================
     // 🛡️ BOOT RESILIENCE (regression — white screen on old devices)
     // ============================================

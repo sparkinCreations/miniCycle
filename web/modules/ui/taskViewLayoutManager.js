@@ -1166,6 +1166,9 @@ export class TaskViewLayoutManager {
         handle.tabIndex = -1;
         const label = getLabel(config.ariaLabelKey);
         handle.setAttribute('aria-label', label);
+        // The theme sweep re-resolves the name on a theme change: the add
+        // box's handle names the theme's noun ("add habit input").
+        handle.dataset.labelAriaKey = config.ariaLabelKey;
         handle.setAttribute('aria-description', getLabel('accessibility.dragHandleKeys'));
         // Native browser tooltip on hover — the label plus the keys, so a
         // sighted keyboard user learns the same thing the screen reader says.

@@ -352,15 +352,18 @@ function _refreshLiveLensLabels() {
     // here, on every routine/theme change AND on the boot-time refreshThemeLabels()
     // call in finalizeUI(). Keep the tag off interpolated/dynamic text.
     // miniCycle.html's static buttons use it too (Nov 2026), with two more
-    // attributes for the strings that are not text: data-label-aria-key and
-    // data-label-title-key. data-label-count passes a fixed number as {count}
-    // (the milestone badges); it is markup, never state.
-    _deps.querySelectorAll('[data-label-key], [data-label-aria-key], [data-label-title-key]').forEach(el => {
-        const { labelKey, labelAriaKey, labelTitleKey, labelCount } = el.dataset;
+    // attributes for the strings that are not text: data-label-aria-key,
+    // data-label-title-key and (Dec 2026, the search boxes) data-label-placeholder-key.
+    // data-label-count passes a fixed number as {count}
+    // (the milestone badges); it is markup, never state. A label may name the
+    // theme's nouns ({taskWord}, {aTask}, …): getLabel fills those itself.
+    _deps.querySelectorAll('[data-label-key], [data-label-aria-key], [data-label-title-key], [data-label-placeholder-key]').forEach(el => {
+        const { labelKey, labelAriaKey, labelTitleKey, labelPlaceholderKey, labelCount } = el.dataset;
         const opts = labelCount ? { vars: { count: labelCount } } : undefined;
         if (labelKey) el.textContent = getLabel(labelKey, opts);
         if (labelAriaKey) el.setAttribute('aria-label', getLabel(labelAriaKey, opts));
         if (labelTitleKey) el.title = getLabel(labelTitleKey, opts);
+        if (labelPlaceholderKey) el.setAttribute('placeholder', getLabel(labelPlaceholderKey, opts));
     });
 
     // Focus-view pill tabs — the visible text is CSS `content: attr(data-tab-label)`

@@ -48,7 +48,9 @@ getLabel('stats.completion', { vars: { completed: 3, total: 5, ...themeWordVars(
 
 **Resolution order** (`getLabel()` in `labelResolver.js`): the active theme's override for the full key, else `DEFAULT_LABELS`; then a `{ touch, pointer }` device variant is unwrapped, then a `{ browser, app }` platform variant (which may add a `desktop` or `extension` side for the desktop app or the Chrome extension, where its family's wording is wrong for it; without one, desktop reads `app` and the extension reads `browser`), then a `{ one, other }` plural; then `{vars}` are interpolated (`count` is always available as a var). `getLabel()` never throws: a missing key logs a warning and returns the key itself, which is what `validate:labels` (CI, gated at 0) exists to catch. Interpolation does not HTML-escape; escaping is the job of the sink that renders the string.
 
-`themeWordVars()` supplies the theme's nouns as vars: `tasks`, `taskWord`, `taskOne`, `taskTitle`, `cycleWord`, `cycleOne`, `completeButton`, `clearButton`.
+`themeWordVars()` supplies the theme's nouns as vars: `tasks`, `taskWord`, `taskOne`, `taskTitle`, `aTask`, `cycleWord`, `cycleOne`, `completeButton`, `clearButton`.
+
+**Theme nouns fill in by themselves (Dec 2026).** A string that names `{tasks}`, `{taskWord}`, `{taskOne}`, `{taskTitle}`, `{aTask}`, `{cycleWord}` or `{cycleOne}` gets the theme's word from `getLabel()` without the caller passing it (`themeNounVars(routineId)` in `labelResolver.js`; the routine given as `routineId`, else the active one). A var the caller passes wins. Use `{aTask}` where the article is part of the phrase ('a habit', 'an exercise'); never write "a {taskOne}". Static markup re-resolves on a theme change through `data-label-key`, `data-label-aria-key`, `data-label-title-key` and `data-label-placeholder-key` (the sweep in `themeManager.js`).
 
 ---
 
@@ -64,6 +66,7 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 | `noun.cycle` | Plural | `getLabel('noun.cycle', { count: 5 })` | 'cycles' | Throughout |
 | `noun.routine` | Plural | `getLabel('noun.routine', { count: 1 })` | 'routine' | Throughout |
 | `noun.routine` | Plural | `getLabel('noun.routine', { count: 5 })` | 'routines' | Throughout |
+| `noun.aTask` | String | `getLabel('noun.aTask')` / `{aTask}` | 'a task' | Article + noun; each theme overrides it |
 | `noun.miniCycle` | String | `getLabel('noun.miniCycle')` | 'miniCycle' | No literal reference found |
 
 **Note:** Plural nouns are stored as `{ one: 'task', other: 'tasks' }` in `defaultLabels.js`. The resolver handles pluralization via the `count` option.
@@ -98,7 +101,7 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 |-----|--------------|-----------|----------------|-------|
 | `action.addTask` | Add task | themeManager.js, taskRenderer.js, miniCycle.html | Yes | Add button tooltip |
 | `action.addTaskButton` | Add | miniCycle.html | No | Button text |
-| `action.addTaskPlaceholder` | Enter a task... | No literal reference found | Yes | Input placeholder |
+| `action.addTaskPlaceholder` | Enter {aTask}... | No literal reference found | Yes | Input placeholder |
 | `action.addTaskTitle` | Type a task and press Add or Enter | No literal reference found | Yes | Input tooltip |
 | `action.addTaskMenu` | Add Task | No literal reference found | Yes | Plus button dropdown |
 | `action.editTaskTitle` | Rename Task | taskCRUD.js | Yes | Edit modal title |
@@ -116,7 +119,7 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 | `action.clearCompletedTasks` | Clear Completed Tasks | themeManager.js, themeWords.js, onboardingDemo.js, taskUI.js | Yes | Todo-mode button text |
 | `action.markTaskComplete` | Mark task "{name}" as complete | taskDOM.js | Yes | Checkbox ARIA label |
 | `action.searchTasks` | Search tasks | miniCycle.html | Yes | Search button tooltip |
-| `action.searchTasksPlaceholder` | Search tasks... | No literal reference found | Yes | Search input placeholder |
+| `action.searchTasksPlaceholder` | Search {taskWord}... | miniCycle.html (`data-label-placeholder-key`) | Yes | Search input placeholder |
 | `action.clearSearch` | Clear search | miniCycle.html | No | Clear search tooltip |
 
 ---
@@ -368,7 +371,7 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 
 | Key | Current Value | Source(s) | Lens-Sensitive | Notes |
 |-----|--------------|-----------|----------------|-------|
-| `recurring.title` | Recurring Tasks | modalTemplates.js | Yes | Panel heading |
+| `recurring.title` | Recurring {tasks} | modalTemplates.js | Yes | Panel heading |
 | `recurring.checkAll` | Check All | modalTemplates.js, recurringPanel.js, recurringPanelSetup.js | No | Toggle button |
 | `recurring.uncheckAll` | Uncheck All | recurringPanel.js, recurringPanelSetup.js | No | Toggle button |
 | `recurring.addToRecurring` | Add Task to Recurring | modalTemplates.js, recurringPanelAddTask.js | Yes | Button |

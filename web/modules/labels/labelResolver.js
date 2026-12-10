@@ -245,12 +245,12 @@ export function getLabel(key, options = {}) {
     if (typeof label === 'object' && label !== null && ('one' in label || 'other' in label)) {
         const form = count === 1 ? 'one' : 'other';
         const selected = label[form] ?? label.other ?? label.one;
-        return interpolate(selected, { count, ...vars });
+        return interpolate(selected, withThemeNouns(selected, { count, ...vars }, routineId));
     }
 
     // Handle plain string with potential interpolation
     if (typeof label === 'string') {
-        return interpolate(label, { count, ...vars });
+        return interpolate(label, withThemeNouns(label, { count, ...vars }, routineId));
     }
 
     // Fallback for unexpected types. Objects deliberately return the KEY, not
@@ -361,6 +361,61 @@ export function getKeysInCategory(category) {
  */
 export function getLensSensitiveKeys() {
     return Array.from(LENS_SENSITIVE_KEYS);
+}
+
+// ============================================================================
+// THEME NOUNS
+// ============================================================================
+
+/** The theme-noun placeholders getLabel() fills on its own (see themeNounVars). */
+const THEME_NOUN_TOKEN = /\{(tasks|taskWord|taskOne|taskTitle|aTask|cycleWord|cycleOne)\}/;
+
+/**
+ * The active vocabulary theme's nouns, as interpolation variables.
+ *
+ *   tasks     — plural, capitalised to open a sentence or title ("Habits")
+ *   taskWord  — plural mid-sentence ("habits")
+ *   taskOne   — singular ("habit")
+ *   taskTitle — singular, capitalised ("Habit")
+ *   aTask     — singular with its article ("a habit", "an exercise"); its own
+ *               label, noun.aTask, because no rule picks "a" or "an" safely
+ *   cycleWord / cycleOne — the cycle nouns ("check-ins", "check-in")
+ *
+ * getLabel() supplies these to any label that uses one and whose caller did
+ * not pass it, so a string themes itself by naming them: until Dec 2026 every
+ * caller had to pass themeWordVars(), and static markup re-resolved by the
+ * theme sweep could pass nothing, so 254 labels said "task" under every theme
+ * (docs/future-work/VOCAB_THEME_LABEL_COVERAGE.md).
+ *
+ * @param {string|null} [routineId] - Per-routine lens, as getLabel's option
+ * @returns {{tasks: string, taskWord: string, taskOne: string, taskTitle: string, aTask: string, cycleWord: string, cycleOne: string}}
+ */
+export function themeNounVars(routineId = null) {
+    const taskWord = getLabel('noun.task', { count: 2, routineId });
+    const taskOne = getLabel('noun.task', { count: 1, routineId });
+    return {
+        tasks: taskWord.charAt(0).toUpperCase() + taskWord.slice(1),
+        taskWord,
+        taskOne,
+        taskTitle: taskOne.charAt(0).toUpperCase() + taskOne.slice(1),
+        aTask: getLabel('noun.aTask', { routineId }),
+        cycleWord: getLabel('noun.cycle', { count: 2, routineId }),
+        cycleOne: getLabel('noun.cycle', { count: 1, routineId })
+    };
+}
+
+/**
+ * The variables to interpolate `template` with: the caller's, plus the theme
+ * nouns when the template names one the caller left out. Caller vars win, so a
+ * label that uses {tasks} as a number (the achievement thresholds) is untouched.
+ * @param {string} template
+ * @param {Object} vars - count and the caller's vars
+ * @param {string|null} routineId
+ * @returns {Object}
+ */
+function withThemeNouns(template, vars, routineId) {
+    if (typeof template !== 'string' || !THEME_NOUN_TOKEN.test(template)) return vars;
+    return { ...themeNounVars(routineId), ...vars };
 }
 
 // ============================================================================

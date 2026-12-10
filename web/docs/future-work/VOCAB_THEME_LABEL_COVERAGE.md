@@ -1,6 +1,7 @@
 # Vocabulary Themes — Label Coverage
 
-> **Status:** Open — 1 item of substance, 3 housekeeping, none started ·
+> **Status:** Open — 1 item of substance (both blockers removed Dec 2026, scope still to
+> decide), 3 housekeeping ·
 > **Severity:** Low (wording only; nothing breaks) ·
 > **Found:** Nov 2026, review of `labelResolver.js`, `themes.js` and `themeWords.js` at
 > v2.675.
@@ -38,20 +39,40 @@ input placeholder (`action.addTaskPlaceholder`) reads "Enter a task...", the ren
 "Task renamed to…".
 
 `themeWordVars()` is the pattern that scales: one string serves every theme by taking
-`{taskOne}`, `{taskWord}` and the rest as variables. Two things stand in the way of applying
-it everywhere:
+`{taskOne}`, `{taskWord}` and the rest as variables. Two things stood in the way of applying
+it everywhere. **Both were removed in Dec 2026:**
 
-- **Articles.** "Enter a task..." cannot become "Enter a {taskOne}...", because Fitness
-  would read "a exercise". No label does this today. It needs an article-aware variable
-  (for example one that yields "a habit" / "an exercise") or wording that avoids the article.
-- **Every caller has to pass the variables.** A string can only use `{taskOne}` if its
-  caller passes `themeWordVars()`. If `getLabel()` supplied the theme nouns to every
-  interpolation itself, widening coverage would be a matter of editing strings.
+- **Articles.** "Enter a task..." could not become "Enter a {taskOne}...", because Fitness
+  would read "a exercise". `noun.aTask` now holds the whole phrase ('a task' by default;
+  'a habit', 'an exercise', 'a topic', 'a chore' in the four themes), reached as `{aTask}`.
+  A test in `labelResolver.tests.js` fails when a theme renames the task without it.
+- **Every caller had to pass the variables.** `getLabel()` now supplies the theme nouns
+  (`{tasks}`, `{taskWord}`, `{taskOne}`, `{taskTitle}`, `{aTask}`, `{cycleWord}`,
+  `{cycleOne}`, from `themeNounVars()` in `labelResolver.js`) to any string that names
+  one, for the routine given as `routineId` or else the active one. A var the caller
+  passes wins, so a label that uses `{tasks}` as a number (`achievement.badgeTooltip`)
+  is unaffected. Widening coverage is now a matter of editing strings.
 
-**To do:** decide how far themes should reach (notifications and dialogs are the visible
-gap), add the article-aware variable, then convert strings in batches by category. A check
-in `validate:labels` that counts un-themed "task" strings would keep the number from
-creeping back up.
+**First batch (Dec 2026)**, prompted by an app review that found Habit Tracker still saying
+"task" in the Recurring panel, the task search, the add box and the recurring footer: 35
+strings converted and 4 added (`action.addTaskInputLabel`, `action.taskListAria`,
+`action.filterGroupAria`, `action.sortGroupAria`), covering the whole Recurring panel, the
+add box (placeholder, tooltip, label, drag handle), task search, the filter and sort chips
+and the recurring footer. Static markup that names the noun carries `data-label-key` /
+`data-label-aria-key` / `data-label-title-key` / `data-label-placeholder-key` (new), so the
+theme sweep in `themeManager.js` re-resolves it on a theme or routine switch. Measured with
+a cruder script than the one above (it counts overridden keys too, so the totals differ):
+labels that literally say "task" went from 343 to 308, labels that take a theme noun from
+36 to 75.
+
+Still saying "task" under a theme on Home View: the task row's buttons (Rename, Delete,
+Move, priority, recurring, reminders, the checkbox name), the progress bar's tooltip
+("0 of 12 tasks done"), the focus-mode and Complete All tooltips, the task card group's
+drag handle, and the empty-state hints.
+
+**To do:** decide how far themes should reach (the task row, notifications and dialogs are
+the visible gap), then convert strings in batches by category. A check in `validate:labels`
+that counts un-themed "task" strings would keep the number from creeping back up.
 
 ---
 

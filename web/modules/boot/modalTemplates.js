@@ -21,22 +21,24 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
       <button id="toggle-check-all" class="toggle-check-btn">${getLabel('recurring.checkAll')}</button>
     </div>
     <div class="recurring-scroll-area">
-      <p class="recurring-panel-hint">${getLabel('recurring.panelHint')}</p>
+      <p class="recurring-panel-hint" data-label-key="recurring.panelHint">${getLabel('recurring.panelHint')}</p>
       <div id="recurring-search-row" class="recurring-search-row hidden">
         <input type="search" id="recurring-search-input" class="recurring-search-input"
                name="recurring-search-input" autocomplete="off"
                placeholder="${getLabel('recurring.searchPlaceholder')}"
                aria-label="${getLabel('recurring.searchAriaLabel')}"
+               data-label-placeholder-key="recurring.searchPlaceholder"
+               data-label-aria-key="recurring.searchAriaLabel"
                aria-controls="recurring-task-list">
       </div>
-      <ul id="recurring-task-list" role="listbox" aria-label="${getLabel('recurring.ariaTaskList')}"></ul>
+      <ul id="recurring-task-list" role="listbox" aria-label="${getLabel('recurring.ariaTaskList')}" data-label-aria-key="recurring.ariaTaskList"></ul>
       <div id="recurring-no-matches" class="recurring-no-matches hidden" role="status"></div>
       <!-- Result count for screen readers. Lives INSIDE the dialog on purpose:
            showModal() marks everything outside inert, so the body-level
            #live-region cannot be read while this panel is open (see announce.js). -->
       <div id="recurring-search-status" class="visually-hidden" role="status" aria-live="polite"></div>
       <div id="recurring-empty-state" class="recurring-empty-state hidden">
-        <p>${getLabel('recurring.emptyState')}</p>
+        <p data-label-key="recurring.emptyState">${getLabel('recurring.emptyState')}</p>
       </div>
     </div>
     <div id="recurring-summary-preview" class="hidden">
@@ -53,7 +55,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
         <input type="checkbox" id="recur-specific-dates" name="recur-specific-dates" aria-describedby="specific-dates-desc">
         ${getLabel('recurring.specificDates')}
       </label>
-      <div id="specific-dates-desc" class="visually-hidden">
+      <div id="specific-dates-desc" class="visually-hidden" data-label-key="recurring.specificDatesDesc">
         ${getLabel('recurring.specificDatesDesc')}
       </div>
       
@@ -364,13 +366,13 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
       </div>
       <!-- Add Task Section -->
       <div id="add-recurring-task-section">
-        <button id="add-recurring-task-btn" class="add-recurring-task-btn" title="${getLabel('recurring.addTaskTitle')}" data-label-key="recurring.addToRecurring">
+        <button id="add-recurring-task-btn" class="add-recurring-task-btn" title="${getLabel('recurring.addTaskTitle')}" data-label-key="recurring.addToRecurring" data-label-title-key="recurring.addTaskTitle">
           ${getLabel('recurring.addToRecurring')}
         </button>
         <div id="available-tasks-list" class="available-tasks-list hidden">
-          <p class="available-tasks-header">${getLabel('recurring.selectTasksHeader')} <button id="select-all-add-recurring" class="select-all-add-recurring-btn">${getLabel('recurring.selectAll')}</button></p>
-          <ul id="non-recurring-tasks" aria-label="${getLabel('recurring.ariaAvailableTasks')}"></ul>
-          <p id="no-available-tasks" class="no-available-tasks hidden">${getLabel('recurring.noAvailableTasks')}</p>
+          <p class="available-tasks-header"><span data-label-key="recurring.selectTasksHeader">${getLabel('recurring.selectTasksHeader')}</span> <button id="select-all-add-recurring" class="select-all-add-recurring-btn">${getLabel('recurring.selectAll')}</button></p>
+          <ul id="non-recurring-tasks" aria-label="${getLabel('recurring.ariaAvailableTasks')}" data-label-aria-key="recurring.ariaAvailableTasks"></ul>
+          <p id="no-available-tasks" class="no-available-tasks hidden" data-label-key="recurring.noAvailableTasks">${getLabel('recurring.noAvailableTasks')}</p>
           <button id="confirm-add-recurring" class="btn btn-primary confirm-add-recurring-btn hidden">${getLabel('recurring.addToRecurringShort')}</button>
         </div>
       </div>
