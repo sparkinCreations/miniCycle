@@ -29,6 +29,9 @@ const { instrumentBrowser } = require('./_di-warnings.cjs');
 const WEB_ROOT = path.resolve(__dirname, '..', '..');
 const PORT = 8081;
 const GATE = process.env.CONTRAST_GATE === '1';
+// CONTRAST_ONLY=badges runs just the badge-dialog pass (a whole run is long;
+// this is for working on those dialogs). The gate itself always runs everything.
+const ONLY = process.env.CONTRAST_ONLY || '';
 const colors = { reset: '\x1b[0m', red: '\x1b[31m', green: '\x1b[32m', yellow: '\x1b[33m', cyan: '\x1b[36m', gray: '\x1b[90m', blue: '\x1b[34m' };
 
 // Body classes the theme manager applies — the same ones the stylesheets key on.
@@ -787,6 +790,144 @@ const BANNER_TARGETS = [
     { name: 'onboarding banner Skip', sel: '#first-run-welcome-dismiss', min: 4.5 }
 ];
 
+// ── The badge dialogs, locked and unlocked, on real pixels ──
+// Achievements (the list) and the detail a badge opens. Unlocked details are
+// painted per reward (data-reward), the list swaps its upcoming cards for
+// unlocked ones, and both sit on glass over the page, so axe cannot judge them
+// and the dialog pass above only opened the list, all locked, in two themes.
+// Every theme state at phone width: all locked (with some progress, so the
+// bars and "remaining" lines show), then all five unlocked. The saved
+// achievements are put back afterwards. Pass null to setAchievementState to read only.
+const BADGE_MILESTONES = [5, 25, 50, 75, 100];
+
+// Runs in the page: flag the text of `sel` that its scroll box shows in full
+// (a line scrolled under the box's edge would be measured against the
+// backdrop), and report whether the box can scroll further. Lines are kept
+// across scroll steps by text, so each is measured clear of the edges at
+// some step.
+function markBadgeText(sel) {
+    document.querySelectorAll('[data-cx-badge]').forEach(n => n.removeAttribute('data-cx-badge'));
+    const root = document.querySelector(sel);
+    if (!root) return { marked: -1 };
+    let marked = 0;
+    for (const el of root.querySelectorAll('*')) {
+        if (el.closest('.badge-coin-emoji, .achievement-card-emoji, .achievement-legend-bullet, #notification-container, .notification, .long-press-hint')) continue;
+        if (![...el.childNodes].some(c => c.nodeType === 3 && c.textContent.trim())) continue;
+        const r = el.getBoundingClientRect();
+        let shown = r.width > 0 && r.height > 0;
+        for (let p = el.parentElement; p && shown; p = p.parentElement) {
+            if (!/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowY)) continue;
+            const pr = p.getBoundingClientRect();
+            // 4px clear of the edge: the Close bar's focus ring overlaps the
+            // bottom of the list, and a line there read the ring's blue.
+            if (r.top < pr.top + 4 || r.bottom > pr.bottom - 4) shown = false;
+        }
+        if (shown) { el.setAttribute('data-cx-badge', ''); marked++; }
+    }
+    const box = [...root.querySelectorAll('*')].find(n => /(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1);
+    return { marked, more: !!box && box.scrollTop + box.clientHeight < box.scrollHeight - 1 };
+}
+function scrollBadgeDialog(sel) {
+    const root = document.querySelector(sel);
+    const box = root && [...root.querySelectorAll('*')].find(n => /(auto|scroll)/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1);
+    // Instant, so the lines flagged next are where the screenshot finds them.
+    if (box) { box.style.scrollBehavior = 'auto'; box.scrollTop += Math.max(40, box.clientHeight * 0.6); }
+}
+
+// Every text line of an open dialog, scrolled through; the worst reading per line.
+async function measureBadgeDialog(page, sel) {
+    const byText = new Map();
+    for (let step = 0; step < 12; step++) {
+        const { marked, more } = await page.evaluate(markBadgeText, sel);
+        if (marked < 0) throw new Error(`${sel} is not open`);
+        for (const l of await measureEmptyLines(page, `${sel} [data-cx-badge]`)) {
+            const had = byText.get(l.text);
+            if (!had || l.ratio < had.ratio) byText.set(l.text, l);
+        }
+        if (!more) break;
+        await page.evaluate(scrollBadgeDialog, sel);
+        await page.waitForTimeout(150);
+    }
+    await page.evaluate(() => document.querySelectorAll('[data-cx-badge]').forEach(n => n.removeAttribute('data-cx-badge')));
+    return [...byText.values()];
+}
+
+// Runs in the page: put achievements and progress into the app's own state
+// (the AppState instance coreBoot made — see readStateReadinessInPage in the
+// journeys), and hand back what was there.
+async function setAchievementState(next) {
+    const url = (p) => (globalThis.__MC_MODULE_MAP && globalThis.__MC_MODULE_MAP[p]) || `${p}?v=${globalThis.APP_VERSION}`;
+    const { getStateManager } = await import(url('/modules/core/appState.js'));
+    const AppState = getStateManager();
+    const was = JSON.parse(JSON.stringify({ achievements: AppState.get().achievements, userProgress: AppState.get().userProgress }));
+    if (next) {
+        await AppState.update(state => {
+            state.achievements = next.achievements;
+            state.userProgress = next.userProgress;
+        }, true);
+    }
+    return was;
+}
+
+async function runBadgeDialogPass(page, serious) {
+    console.log(`\n${colors.bold}— Badge dialogs —${colors.reset}`);
+    await unlockVocabThemes(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    const now = Date.now();
+    const PHASES = [
+        { name: 'locked', details: [5, 100], state: (was) => ({
+            achievements: { ...(was.achievements || {}), unlocked: [] },
+            userProgress: { ...(was.userProgress || {}), cyclesCompleted: 3, totalTasksCompleted: 12 } }) },
+        { name: 'unlocked', details: BADGE_MILESTONES, state: (was) => ({
+            achievements: { ...(was.achievements || {}), unlocked: ['milestone-5', 'milestone-25', 'milestone-50', 'milestone-75', 'milestone-100'].map((milestoneId, i) => ({ milestoneId, unlockedAt: now - i * 86400000, unlockedVia: i % 2 ? 'tasks' : 'cycles' })) },
+            userProgress: { ...(was.userProgress || {}), cyclesCompleted: 120, totalTasksCompleted: 600 } }) }
+    ];
+    let saved = null;
+    try {
+        for (const theme of [...THEMES, ...VOCAB_THEMES]) {
+            await closeAllDialogs(page);
+            if (theme.vocab) await applyVocabTheme(page, theme);
+            else await applyThemeState(page, theme);
+            for (const phase of PHASES) {
+                if (!saved) saved = await page.evaluate(setAchievementState, null);
+                await page.evaluate(setAchievementState, phase.state(saved));
+                const targets = [
+                    { what: 'achievements list', sel: '#achievements-modal-dialog[open]', open: () => document.getElementById('achievement-badges-btn').click() },
+                    ...phase.details.map(m => ({ what: `badge ${m} detail`, sel: '#badge-detail-overlay[open]', open: new Function(`document.querySelector('.badge[data-milestone="${m}"]').click();`) }))
+                ];
+                for (const t of targets) {
+                    const label = `${theme.name} / ${phase.name} / ${t.what}`;
+                    try {
+                        await closeAllDialogs(page);
+                        await page.evaluate(t.open);
+                        await page.waitForSelector(t.sel, { timeout: 6000 });
+                        await page.waitForTimeout(700);   // fade and scale-in settle
+                        const lines = await measureBadgeDialog(page, t.sel);
+                        if (!lines.length) { console.log(`   ${colors.red}❌ ${label}: no text measured${colors.reset}`); serious.push(`${label}: no text measured`); continue; }
+                        const failing = lines.filter(l => l.ratio < l.min);
+                        const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
+                        if (!failing.length) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${lines.length} lines, worst "${worst.text}" ${worst.ratio.toFixed(2)}:1 (min ${worst.min}:1)${colors.reset}`);
+                        for (const l of failing) {
+                            const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                            console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`);
+                            serious.push(`${label}: ${line}`);
+                        }
+                    } catch (e) {
+                        console.log(`   ${colors.red}❌ ${label} could not be measured: ${e.message.split('\n')[0]}${colors.reset}`);
+                        serious.push(`${label}: not measured (${e.message.split('\n')[0]})`);
+                    }
+                }
+            }
+        }
+    } finally {
+        await closeAllDialogs(page).catch(() => {});
+        if (saved) await page.evaluate(setAchievementState, saved).catch(() => {});
+        await applyVocabTheme(page, { vocab: 'classic', dark: false }).catch(() => {});
+        await page.setViewportSize({ width: 1280, height: 900 });
+    }
+}
+
 async function run() {
     console.log(`${colors.blue}${'='.repeat(64)}${colors.reset}`);
     console.log(`${colors.blue}🎨 miniCycle Colour-Contrast Check (axe color-contrast)${colors.reset}`);
@@ -810,6 +951,7 @@ async function run() {
     try {
         await boot(page, srv.url);
         const allViewClasses = [...new Set(VIEWS.flatMap(v => v.classes))];
+        passes: { if (ONLY) break passes;
         for (const theme of THEMES) {
             const handReported = new Set();
             for (const view of VIEWS) {
@@ -1209,6 +1351,9 @@ async function run() {
             if (seen.size < 4) { console.log(`   ${colors.red}❌ ${label}: ${seen.size} of 4 slides reached${colors.reset}`); serious.push(`${label}: ${seen.size} of 4 slides reached`); }
         }
         await page.setViewportSize({ width: 1280, height: 900 });
+        } // passes
+
+        if (!ONLY || ONLY === 'badges') await runBadgeDialogPass(page, serious);
     } catch (e) {
         console.error(`${colors.red}❌ contrast run errored: ${e.message}${colors.reset}`);
         serious.push(`harness error: ${e.message}`);

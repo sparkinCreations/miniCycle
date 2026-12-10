@@ -3,6 +3,14 @@
    Achievement cards, progress bars, badge detail popup
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/* Colour contract (Dec 2026): every line of text in both dialogs reads the
+   modal's own text colour (--modal-text-effective / --modal-text-muted-effective,
+   defined on body in themes-modal.css and dark-aware), never a fixed grey or the
+   brand blue and green. Those were drawn for a white box; on the themed glass
+   they measured 2.1-4.3:1 in every theme. The cycles/tasks colours stay on the
+   bars and the legend bullets, where they code the series. Measured by the
+   badge-dialog pass in run-contrast-tests.cjs, locked and unlocked. */
+
 /* =============================================================================
    DIALOG OVERLAY
    ============================================================================= */
@@ -52,7 +60,7 @@
     margin: 0;
     font-size: var(--modal-title-size);
     font-weight: var(--modal-title-weight);
-    color: var(--theme-modal-text, var(--color-gray-700));
+    color: var(--modal-text-effective);
     text-align: center;
 }
 
@@ -71,7 +79,7 @@
    ============================================================================= */
 
 .achievements-summary {
-    background: var(--color-blue-pale-light);
+    background: color-mix(in srgb, var(--modal-text-effective) 6%, transparent);
     border-radius: var(--radius-md);
     padding: var(--space-4);
     margin-bottom: var(--space-5);
@@ -87,23 +95,12 @@
 .achievements-stat-value {
     font-size: var(--font-size-2xl);
     font-weight: 600;
-}
-
-.achievements-stat-value--cycles {
-    color: var(--color-primary);
-}
-
-.achievements-stat-value--tasks {
-    color: var(--color-success);
-}
-
-.achievements-stat-value--count {
-    color: var(--theme-modal-text, var(--color-gray-700));
+    color: var(--modal-text-effective);
 }
 
 .achievements-stat-label {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
 }
 
 /* =============================================================================
@@ -113,7 +110,7 @@
 .achievements-section-heading {
     font-size: var(--font-size-xs);
     font-weight: 600;
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin: 0 0 var(--space-3);
@@ -132,7 +129,7 @@
     align-items: flex-start;
     gap: var(--space-3);
     padding: var(--space-3);
-    background: var(--color-blue-pale-light);
+    background: color-mix(in srgb, var(--modal-text-effective) 6%, transparent);
     border-radius: var(--radius-md);
     margin-bottom: var(--space-2);
 }
@@ -149,38 +146,36 @@
 
 .achievement-card-name {
     font-weight: 600;
-    color: var(--theme-modal-text, var(--color-gray-700));
+    color: var(--modal-text-effective);
 }
 
 .achievement-card-description {
     font-size: var(--font-size-sm);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     margin-top: var(--space-0-5);
 }
 
 .achievement-card-date {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     margin-top: var(--space-1);
 }
 
 .achievement-card-reward {
     font-size: var(--font-size-xs);
-    color: var(--color-success);
+    color: var(--modal-text-effective);
     margin-top: var(--space-1);
-    font-weight: 500;
+    font-weight: 600;
 }
 
 /* =============================================================================
    ACHIEVEMENT CARDS (UPCOMING)
+   Only the emoji is dimmed: fading the whole card took its text under AA.
    ============================================================================= */
-
-.achievement-card--upcoming {
-    opacity: 0.8;
-}
 
 .achievement-card--upcoming .achievement-card-emoji {
     filter: grayscale(1);
+    opacity: 0.7;
 }
 
 /* =============================================================================
@@ -231,23 +226,28 @@
     gap: var(--space-0-5);
 }
 
-.achievement-legend-cycles {
-    color: var(--color-primary);
-    font-weight: 500;
-}
-
+.achievement-legend-cycles,
 .achievement-legend-tasks {
-    color: var(--color-success);
+    color: var(--modal-text-effective);
     font-weight: 500;
 }
 
+/* The bullet carries the series colour, matching its bar. */
 .achievement-legend-bullet {
     font-size: var(--font-size-sm);
 }
 
+.achievement-legend-cycles .achievement-legend-bullet {
+    color: var(--color-primary);
+}
+
+.achievement-legend-tasks .achievement-legend-bullet {
+    color: var(--color-success);
+}
+
 .achievement-legend-reward {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     font-weight: 500;
 }
 
@@ -272,7 +272,7 @@
 
 .achievements-progress-note {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
     text-align: center;
     margin: var(--space-4) 0 0;
     font-style: italic;
@@ -298,23 +298,27 @@
     transition: transform var(--transition-fast) ease;
 }
 
-/* Default (locked) popup colors */
+/* Default (locked) popup colors. --modal-bg-effective drops the preset layer
+   in dark mode, as its text token does: reading --pref-modal-bg here kept a
+   vocab theme's LIGHT glass under dark mode's light text (1.4-1.7:1). */
 .badge-detail-popup {
-    background: var(--pref-modal-bg, var(--theme-modal-glass-bg, var(--theme-modal-bg, var(--color-white))));
-    color: var(--pref-modal-text, var(--theme-modal-text, var(--color-gray-700)));
+    background: var(--modal-bg-effective);
+    color: var(--modal-text-effective);
     -webkit-backdrop-filter: blur(var(--theme-modal-blur));
     backdrop-filter: blur(var(--theme-modal-blur));
 }
 
-/* Themed popup colors via data-attribute */
-.badge-detail-popup[data-reward="habit-tracker"] { background: var(--color-orange-c87132); color: var(--color-white); }
-.badge-detail-popup[data-reward="fitness"]       { background: var(--color-green-22a05e); color: var(--color-white); }
+/* Themed popup colors via data-attribute. The card is a deeper shade of its
+   coin's colour: on the coin's own orange, green and cyan, white text measured
+   3.4-3.8:1 (2.6-3.0:1 for the 80% secondary lines). */
+.badge-detail-popup[data-reward="habit-tracker"] { background: var(--color-orange-8c4f23); color: var(--color-white); }
+.badge-detail-popup[data-reward="fitness"]       { background: var(--color-green-187042); color: var(--color-white); }
 .badge-detail-popup[data-reward="scholar"]       { background: var(--color-indigo-4440c0); color: var(--color-white); }
-.badge-detail-popup[data-reward="cleaning"]      { background: var(--color-cyan-0a8db5); color: var(--color-white); }
+.badge-detail-popup[data-reward="cleaning"]      { background: var(--color-cyan-07637f); color: var(--color-white); }
 .badge-detail-popup[data-reward="whack-a-order"] { background: var(--color-red-8b0000); color: var(--color-white); }
 
 .badge-detail-popup[data-reward] .badge-detail-secondary {
-    color: var(--overlay-white-strong);
+    color: var(--color-white);
 }
 
 .badge-detail-popup[data-reward="habit-tracker"] .badge-detail-reward { color: var(--color-orange-ffe0b8); }
@@ -430,7 +434,7 @@
 }
 
 .badge-detail-secondary {
-    color: var(--color-gray-600);
+    color: var(--modal-text-muted-effective);
 }
 
 .badge-detail-status {
@@ -447,7 +451,7 @@
 .badge-detail-reward {
     margin: var(--space-3) 0 0;
     font-size: var(--font-size-xs);
-    color: var(--color-primary);
+    color: var(--modal-text-effective);
 }
 
 .badge-detail-reward-btn {
@@ -457,7 +461,7 @@
     font-size: var(--font-size-xs);
     font-weight: 600;
     color: var(--color-white);
-    background: var(--overlay-white-light);
+    background: var(--color-black-a20);
     border: 1px solid var(--overlay-white-medium);
     border-radius: var(--radius-md);
     cursor: pointer;
@@ -465,7 +469,7 @@
 }
 
 .badge-detail-reward-btn:hover {
-    background: var(--color-white-a35);
+    background: var(--color-black-a28);
 }
 
 .badge-detail-reward-btn:active {

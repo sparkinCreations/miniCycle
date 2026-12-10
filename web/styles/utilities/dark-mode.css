@@ -1400,47 +1400,16 @@ body.dark-mode .achievements-header {
     border-bottom-color: var(--dark-overlay-light);
 }
 
-body.dark-mode .achievements-title {
-    color: var(--dark-text-light);
-}
-
 body.dark-mode .achievements-summary {
     background: var(--dark-surface-secondary);
-}
-
-body.dark-mode .achievements-stat-value--count,
-body.dark-mode .achievements-stat-label {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .achievements-section-heading {
-    color: var(--dark-text-dim);
 }
 
 body.dark-mode .achievement-card {
     background: var(--dark-surface-secondary);
 }
 
-body.dark-mode .achievement-card-name {
-    color: var(--dark-text-light);
-}
-
-body.dark-mode .achievement-card-description,
-body.dark-mode .achievement-card-date {
-    color: var(--dark-text-dim);
-}
-
 body.dark-mode .achievement-progress-bar {
     background: var(--dark-overlay-light);
-}
-
-body.dark-mode .achievement-legend-reward {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .achievements-empty-state,
-body.dark-mode .achievements-progress-note {
-    color: var(--dark-text-dim);
 }
 
 /* =============================================================================

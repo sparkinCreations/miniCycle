@@ -1095,6 +1095,7 @@
   --color-red-ffb8c8: #ffb8c8;
   /* Orange */
   --color-orange-c87132: #c87132;
+  --color-orange-8c4f23: #8c4f23;   /* Habit Tracker badge detail: white 6.4:1 */
   --color-orange-e8924a: #e8924a;
   --color-orange-fdba74: #fdba74;
   --color-orange-ffe0b8: #ffe0b8;
@@ -1107,6 +1108,7 @@
   --color-green-008000: #008000;
   --color-green-124609: #124609;
   --color-green-22a05e: #22a05e;
+  --color-green-187042: #187042;    /* Fitness badge detail: white 6.1:1 */
   --color-green-28a745-a60: rgba(40, 167, 69, 0.6);
   --color-green-28a745-a80: rgba(40, 167, 69, 0.8);
   --color-green-2e7d32: #2e7d32;
@@ -1128,6 +1130,7 @@
   /* Cyan */
   --color-cyan-00a093-a40: rgba(0, 160, 147, 0.4);
   --color-cyan-0a8db5: #0a8db5;
+  --color-cyan-07637f: #07637f;     /* Cleaning badge detail: white 6.8:1 */
   --color-cyan-117a8b: #117a8b;   /* App Diagnostics' info buttons: white on it 5.0:1 */
   --color-cyan-17a2b8-a10: rgba(23, 162, 184, 0.1);
   --color-cyan-20a8d8: #20a8d8;
