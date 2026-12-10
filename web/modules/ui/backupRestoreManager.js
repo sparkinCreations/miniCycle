@@ -13,6 +13,8 @@ import { isSupportedStoredVersion } from '../utils/schemaVersion.js';
 import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, STORAGE_KEYS, SCHEMA, PRE_MIGRATION_BACKUP_PREFIX, EVENTS, APP_VERSION, LIMITS, BACKUP_TRIGGERS } from '../core/constants.js';
 import { getRoutines } from '../utils/cycleMode.js';
 import { getLabel } from '../labels/labelResolver.js';
+// Pure, DI-free: names backups by the user's calendar day, not UTC's.
+import { formatLocalDate } from '../recurring/recurringDateUtils.js';
 // The iOS / Android app runs in a WebView that does not handle downloads: an
 // <a download> click there goes nowhere. The share sheet (with "Save to Files")
 // is the destination picker on those platforms — same path the routine export
@@ -791,6 +793,20 @@ function markBackupSaved(AppState) {
 }
 
 /**
+ * The suggested backup file name, dated by the user's own calendar day.
+ *
+ * Until Dec 2026 this was `toISOString().slice(0, 10)`, the UTC date: in any
+ * negative offset an evening backup was named for tomorrow (found in a review;
+ * formatLocalDate's header records the same bug in recurring dates).
+ *
+ * @param {Date} [date] - When the backup is made (defaults to now)
+ * @returns {string} e.g. "mini-cycle-backup-2026-12-10" (no extension)
+ */
+export function defaultBackupName(date = new Date()) {
+    return `mini-cycle-backup-${formatLocalDate(date)}`;
+}
+
+/**
  * Save a backup where the USER chooses. Uses the File System Access API's native
  * "Save As" dialog when the browser has it (Chromium, Electron); otherwise, or if
  * the dialog fails for any reason other than the user closing it, falls back to
@@ -818,7 +834,7 @@ export async function saveBackupFileAs(options = {}) {
         _deps.showNotification(getLabel('notify.backupNoData'), 'error');
         return false;
     }
-    const defaultName = `mini-cycle-backup-${new Date().toISOString().slice(0, 10)}`;
+    const defaultName = defaultBackupName();
     const wanted = options.suggestedName || defaultName;
 
     // Native app: the share sheet IS the "where" — no Save dialog, no name prompt.
@@ -882,7 +898,7 @@ export function downloadBackupFile(options = {}) {
     // storage-full warning that sends the user here in the first place.
     AppState.forceSave?.();
 
-    const defaultName = `mini-cycle-backup-${new Date().toISOString().slice(0, 10)}`;
+    const defaultName = defaultBackupName();
 
     // Returns true only when a file was actually handed to the browser. The
     // factory reset's pre-wipe safety net depends on this: it must not wipe
@@ -1761,7 +1777,8 @@ export function downloadPreMigrationCopy() {
         refreshPreMigrationCopyControls();
         return false;
     }
-    const stamp = new Date(copy.timestamp).toISOString().slice(0, 10);
+    // The user's calendar day, like every backup name (toISOString() is UTC).
+    const stamp = formatLocalDate(new Date(copy.timestamp));
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

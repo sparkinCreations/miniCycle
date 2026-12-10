@@ -21,7 +21,7 @@ import { ICONS } from '../utils/icons.js';
 // Local-midnight parse for date-only "YYYY-MM-DD" values — new Date() treats
 // them as UTC midnight, displaying the previous day in negative UTC offsets.
 import { renderDueDateChip, isTaskOverdue } from '../utils/dueDateUtils.js';
-import { applyTaskStatusLabel, setTaskRecurringState } from './taskUtils.js';
+import { applyTaskStatusLabel, setTaskName, setTaskRecurringState } from './taskUtils.js';
 import { getActiveRoutine, getAutoClear } from '../utils/cycleMode.js';
 import { hasPriority } from '../utils/priorityLevel.js';
 
@@ -125,17 +125,10 @@ export class TaskDOMPatch {
      * @private
      */
     _patchText(taskElement, taskData) {
-        const taskLabel = taskElement.querySelector(DOM_SELECTORS.TASK_TEXT);
-        if (taskLabel) {
-            const sanitized = this.deps.sanitizeInput?.(taskData.text) || taskData.text;
-            // Preserve child elements (e.g., recurring indicator icon)
-            const firstTextNode = taskLabel.firstChild;
-            if (firstTextNode && firstTextNode.nodeType === Node.TEXT_NODE) {
-                firstTextNode.textContent = sanitized;
-            } else {
-                taskLabel.insertBefore(document.createTextNode(sanitized), taskLabel.firstChild);
-            }
-        }
+        // The text and both accessible names; the recurring icon is kept.
+        // This set only the text until Dec 2026 (see setTaskName).
+        const sanitized = this.deps.sanitizeInput?.(taskData.text) || taskData.text;
+        setTaskName(taskElement, sanitized);
     }
 
     /**

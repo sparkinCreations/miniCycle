@@ -8,6 +8,7 @@ import {
     TaskUtils,
     setTaskUtilsDependencies,
     getTaskText,
+    setTaskName,
     setTaskRecurringState
 } from '../modules/task/taskUtils.js';
 
@@ -470,6 +471,38 @@ export async function runTaskUtilsTests(resultsDiv) {
         const lateName = late.getAttribute('aria-label');
         if (!/complete/i.test(doneName) || /not complete/i.test(doneName)) throw new Error(`completed status lost: "${doneName}"`);
         if (!/overdue/i.test(lateName)) throw new Error(`overdue status lost: "${lateName}"`);
+    });
+
+    // Dec 2026 review: a rename set only the label text, so the row and the
+    // checkbox kept the old name for a screen reader until a reload, and a
+    // recurring task lost the icon inside its label.
+    await test('setTaskName renames the text, the row name and the checkbox name, keeping the recurring icon', () => {
+        const li = document.createElement('li');
+        li.className = 'recurring';
+        li.innerHTML = '<input type="checkbox"><span class="task-text">Old name<span class="recurring-indicator"></span></span>';
+        setTaskName(li, 'New name');
+        const label = li.querySelector('.task-text');
+        if (label.firstChild.textContent !== 'New name') throw new Error(`text read "${label.firstChild.textContent}"`);
+        if (!label.querySelector('.recurring-indicator')) throw new Error('the recurring icon was removed');
+        const row = li.getAttribute('aria-label') || '';
+        const box = li.querySelector('input').getAttribute('aria-label') || '';
+        if (/Old name/.test(row) || !/New name/.test(row)) throw new Error(`row name "${row}"`);
+        if (!/recurring/i.test(row)) throw new Error(`row name dropped recurring: "${row}"`);
+        if (/Old name/.test(box) || !/New name/.test(box)) throw new Error(`checkbox name "${box}"`);
+    });
+
+    await test('setTaskName keeps the completed and overdue statuses', () => {
+        const done = document.createElement('li');
+        done.innerHTML = '<input type="checkbox" checked><span class="task-text">A</span>';
+        const late = document.createElement('li');
+        late.className = 'overdue-task';
+        late.innerHTML = '<input type="checkbox"><span class="task-text">B</span>';
+        setTaskName(done, 'A2');
+        setTaskName(late, 'B2');
+        const doneName = done.getAttribute('aria-label');
+        const lateName = late.getAttribute('aria-label');
+        if (!/A2/.test(doneName) || !/complete/i.test(doneName) || /not complete/i.test(doneName)) throw new Error(`completed status lost: "${doneName}"`);
+        if (!/B2/.test(lateName) || !/overdue/i.test(lateName)) throw new Error(`overdue status lost: "${lateName}"`);
     });
 
     // ============================================

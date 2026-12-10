@@ -48,6 +48,7 @@ import { announce } from '../utils/announce.js';
 import { getActiveRoutineId, getAutoClear, getAutoClearSettings, getRoutine } from '../utils/cycleMode.js';
 import { hasPriority, isPriorityLevel } from '../utils/priorityLevel.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
+import { setTaskName } from './taskUtils.js';
 
 // ============================================================================
 // DYNAMIC IMPORTS (loaded at init time with version cache-busting)
@@ -86,6 +87,9 @@ const di = createDIModule('TaskCRUD', {
     reapplyActiveFilter: optional(null),
     // Reminders restart after task deletion
     startReminders: optional(null),
+    // "N tasks set to recurring" under the list: a delete can remove the last
+    // recurring template (forward-through from taskCore's manifest).
+    updateRecurringInfoLink: optional(null),
     // Notifications instance for color picker notification
     notifications: optional(null),
     // Priority is a LEVEL stored as the active theme's swatch (utils/priorityLevel.js)
@@ -524,8 +528,8 @@ export async function editTaskImpl(taskItem, deps = {}) {
                 if (currentState) safeCaptureSnapshot(captureStateSnapshot, currentState, 'task edit');
             }
 
-            // Update DOM
-            taskLabel.textContent = newText;
+            // Update DOM: the text and both accessible names (see setTaskName)
+            setTaskName(taskItem, newText);
 
             const taskId = taskItem.dataset.taskId;
 
@@ -670,7 +674,7 @@ function _editTaskModal(taskItem, taskLabel, oldText, ctx) {
             if (currentState) safeCaptureSnapshot(captureStateSnapshot, currentState, 'task edit');
         }
 
-        taskLabel.textContent = newText;
+        setTaskName(taskItem, newText);   // see the inline-edit path
         const taskId = taskItem.dataset.taskId;
 
         if (AppState.isReady()) {
@@ -827,6 +831,12 @@ export async function deleteTaskImpl(taskItem, deps = {}) {
 
                     // Restart reminders in case deleted task had reminders enabled
                     _deps.startReminders?.();
+
+                    // The delete also dropped the task's recurring template. Until
+                    // Dec 2026 nothing re-counted them here, so deleting the only
+                    // recurring task left "1 task set to recurring" under the list
+                    // (the panel's Remove path always refreshed it; a review found this one).
+                    _deps.updateRecurringInfoLink?.();
 
                     // Update completed dropdown count (task may have been in dropdown)
                     _deps.updateCompletedTasksCount?.();

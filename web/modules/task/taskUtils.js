@@ -493,6 +493,38 @@ export function setTaskRecurringState(taskItem, isRecurring, name) {
     applyTaskStatusLabel(taskItem, completed, opts);
 }
 
+/**
+ * Give a task row a new name: its visible text AND both accessible names.
+ *
+ * The row (applyTaskStatusLabel) and its checkbox (action.markTaskComplete)
+ * each carry the task's name. Until Dec 2026 a rename only set the label's
+ * textContent, so a screen reader kept reading the old name until the next
+ * full render (a review found it), and on a recurring task that assignment
+ * also deleted the recurring icon inside the label. Every rename goes
+ * through here. Completion, recurring and an "Overdue" status are read back
+ * off the row, as setTaskRecurringState does.
+ *
+ * @param {HTMLElement|null} taskItem - the task <li>
+ * @param {string} name - the new task text (already sanitized)
+ * @returns {void}
+ */
+export function setTaskName(taskItem, name) {
+    if (!taskItem) return;
+    const taskLabel = taskItem.querySelector(DOM_SELECTORS.TASK_TEXT);
+    if (taskLabel) {
+        // The text is the label's first node; the recurring icon follows it.
+        const first = taskLabel.firstChild;
+        if (first && first.nodeType === Node.TEXT_NODE) first.textContent = name;
+        else taskLabel.insertBefore(document.createTextNode(name), first);
+    }
+    const checkbox = taskItem.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
+    checkbox?.setAttribute('aria-label', getLabel('action.markTaskComplete', { vars: { name } }));
+    const completed = checkbox?.checked === true;
+    const opts = { name };
+    if (!completed && taskItem.classList.contains(DOM_CLASSES.OVERDUE_TASK)) opts.status = getLabel('nav.overdue');
+    applyTaskStatusLabel(taskItem, completed, opts);
+}
+
 // DI-pure module (no window.* fallbacks for dependencies)
 
 // ES6 exports

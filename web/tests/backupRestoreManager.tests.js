@@ -245,6 +245,17 @@ export async function runBackupRestoreManagerTests(resultsDiv) {
     }
     const abortError = () => { const e = new Error('The user aborted a request.'); e.name = 'AbortError'; return e; };
 
+    // Dec 2026 review: the name used toISOString(), the UTC day, so an evening
+    // backup west of UTC was named for tomorrow. 23:30 and 00:30 local are the
+    // two edges where some offset disagrees with UTC.
+    await test('backup names carry the local calendar day, not the UTC one', async () => {
+        for (const [h, m] of [[23, 30], [0, 30]]) {
+            const when = new Date(2026, 11, 10, h, m);
+            const name = mod.defaultBackupName(when);
+            if (name !== 'mini-cycle-backup-2026-12-10') throw new Error(`${h}:${m} local was named "${name}"`);
+        }
+    });
+
     await test('with a Save dialog: writes the backup to the chosen file, suggests a .json name, records the timestamp', async () => {
         let stamped = null; let pickerOpts = null; const written = [];
         mod.setBackupRestoreManagerDependencies({

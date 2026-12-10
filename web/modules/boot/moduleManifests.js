@@ -707,7 +707,7 @@ export const MODULE_MANIFESTS = {
             'createTaskDOMElements', 'setupTaskInteractions', 'finalizeTaskCreation',
             'captureStateSnapshot', 'enableUndoSystemOnFirstInteraction', 'updateUndoRedoButtons',
             'refreshUIFromState', 'helpWindowManager', 'recurringCore',
-            'showConfirmationModal', 'showPromptModal'],
+            'showConfirmationModal', 'showPromptModal', 'updateRecurringInfoLink'],
         provides: ['addTask', 'editTask', 'deleteTask', 'toggleTaskPriority', 'handleTaskCompletionChange', 'resetTasks', 'saveRoutineToState', 'handleCompleteAllTasks'],
         provideInstance: 'taskCore',
         api: 'task',

@@ -845,6 +845,31 @@ async function journeyRecurring(browser, baseURL) {
         record('confirming puts the task back as a normal task and drops the template',
             after.templates === 0 && after.back && after.recurring === false && after.dueDate === null,
             JSON.stringify(after));
+
+        // ── Deleting the only recurring task clears the line under the list ──
+        // Dec 2026 review: the panel's Remove refreshed "1 task set to
+        // recurring", but deleting the task from its own row left it showing
+        // with no recurring task anywhere.
+        const recurLine = () => page.evaluate(() => document.getElementById('recurring-info-link')?.classList.contains('show') === true);
+        const recurRow = async () => page.evaluate(() => [...document.querySelectorAll('#taskList li')].findIndex(li => li.querySelector('.task-text')?.textContent.trim() === 'RECUR me daily'));
+        await page.evaluate(() => document.querySelectorAll('#taskList li .task-options').forEach(o => o.classList.add('task-options-visible')));
+        const i = await recurRow();
+        await page.evaluate((i) => document.querySelectorAll('#taskList li')[i].querySelector('.recurring-btn').click(), i);
+        await page.waitForTimeout(800);
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForFunction(() => document.getElementById('recurring-info-link')?.classList.contains('show'), null, { timeout: 5000 }).catch(() => {});
+        record('fixture: the task is recurring again and the line says so', await recurLine(), 'no recurring line after turning it on');
+        await page.evaluate((i) => document.querySelectorAll('#taskList li')[i].querySelector('.delete-btn').click(), await recurRow());
+        await page.waitForSelector('dialog[open] .btn-danger, dialog[open] .btn-confirm', { state: 'attached', timeout: 5000 });
+        await page.evaluate(() => (document.querySelector('dialog[open] .btn-danger') || document.querySelector('dialog[open] .btn-confirm')).click());
+        await page.waitForFunction(() => ![...document.querySelectorAll('#taskList li .task-text')].some(t => t.textContent.trim() === 'RECUR me daily'), null, { timeout: 5000 });
+        await page.waitForTimeout(400);
+        const gone = await page.evaluate(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData'));
+            return Object.keys(p.data.routine[p.appState.activeRoutineId].recurringTemplates || {}).length;
+        });
+        record('deleting the only recurring task takes "set to recurring" away', gone === 0 && !(await recurLine()),
+            `templates ${gone}, line still shown: ${await recurLine()}`);
     } catch (e) {
         failures.push(`run error: ${e.message}`);
         console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
