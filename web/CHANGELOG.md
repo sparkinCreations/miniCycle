@@ -1,3 +1,23 @@
+## [2.705] - 2026-12-10
+- Record the test count after merging main (4520)
+- Record the test count after the import-message tests (4411)
+- Give Import the same plain refusal messages as Restore
+- Record the test count after the restore-message tests (4405)
+- List the startup restore-error box as startup-only in the screen parity test
+- Show restore errors in the app everywhere, in plain words
+- Say when dark mode is hiding a theme or custom colors
+- History reads at AA in every theme
+- Badge dialogs read at AA in every theme, locked and unlocked
+- Hold-to-show hover text on touch for every titled control
+- chore(tests): update test-count manifest (4388)
+- Focus View's Switch Mode is a dialog on the modal frame
+- First-run: "Load a Sample Routine", and the loading button shows the version
+- Tutorial card text reads at AA on its glass
+- chore(tests): update test-count manifest (4384)
+- Draw toast close buttons as an SVG instead of the ✖ character
+- fix(focus-view): a routine created from the tour or help window opens its input bar
+
+
 ## [2.704] - 2026-12-09
 - test: update test count (Task Timer suite)
 - Plugin system Milestone D: Task Timer v1

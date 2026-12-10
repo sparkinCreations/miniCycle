@@ -10,7 +10,7 @@
 > Other sites should fetch that rather than scraping this page — both come from
 > the same counter, so they cannot disagree.
 
-**Last Updated**: December 09, 2026
+**Last Updated**: December 10, 2026
 
 ---
 
@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.704 |
+| **App Version** | 2.705 |
 | **Lite Version** | 2.097 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 186 |
-| **Total Tests** | 4492 |
+| **Total Modules** | 187 |
+| **Total Tests** | 4520 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 1903 |
+| **JSDoc Blocks** | 1915 |
 | **Documentation Files** | 263 |
 
 ---
@@ -42,14 +42,14 @@
 | `recurring/` | 18 | Recurring task scheduling, panel, activation |
 | `ui/` | 48 | Modals, menus, settings, onboarding, gestures |
 | `features/` | 13 | Themes, stats, achievements, history, reminders |
-| `utils/` | 36 | Notifications, device detection, utilities |
+| `utils/` | 37 | Notifications, device detection, utilities |
 | `labels/` | 4 | Default labels + label resolver |
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
 | `progress/` | 1 | Cycle completion tracking |
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 9 | Test infrastructure |
 | `other/` | 7 | Plugins, experimental |
-| **Total** | **186** | |
+| **Total** | **187** | |
 
 ---
 
@@ -61,8 +61,8 @@
 | `modules/boot/orchestrator.js` | ~1336 | Sequence control + boot UI + early coordination |
 | `modules/boot/coreBoot.js` | ~770 | Core state & init |
 | `modules/boot/featureBoot.js` | ~631 | DI wiring hub |
-| `modules/boot/uiBoot.js` | ~1562 | UI handlers |
-| **Total** | **~4349** | |
+| `modules/boot/uiBoot.js` | ~1567 | UI handlers |
+| **Total** | **~4354** | |
 
 ---
 
@@ -70,8 +70,8 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4492 |
-| Test Files | 157 |
+| Total Tests | 4520 |
+| Test Files | 158 |
 | Platforms Tested | Mac, iPad, iPhone |
 
 > **Note:** Test file count is `.tests.js` files only. The `tests/` directory also contains a few helper/utility files (testHelpers.js, testContext.js, performance.benchmark.js, etc.).

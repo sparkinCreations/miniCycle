@@ -41,11 +41,11 @@
             'sha256-LTYY6KPr23DATWI4jgxSAgcvURRhVdBmhdfbH20OpMo=' \
             'sha256-dUD5gjYa6vypcmpf5dJhZdh6QgSlrC5q3QEIAsZeObs=' \
             'sha256-KmdoO/esKUTvZ2eg3PSGUzKtPOcU3AQBDxgxydrxGRk=' \
-            'sha256-JFj9mtp5AR8GE/XNj3x7I650WBMElh91BZpAonSmD5w=' \
+            'sha256-+6KcIRSdklNq0gGgld6vjQ8w60Ap6gcQgZB7R70SE+c=' \
             'sha256-CgNIsiah/9XIprbU7896yyLl9dIiOR5o1Udiiq99eYY=' \
             'sha256-dNZXvRE15nyDDVyigE5Xhv6ux+6/AAQy+W/JARvbcaM=' \
             'sha256-QpkPeUhcvkEgamsLQnX7k8hY+gb4DX1E+xrcb23bhJo=' \
-            'sha256-Phcr7j4lMzPPhegPaCAG52pkNeYgbTbxaTB0KnTk/94=' \
+            'sha256-zoWrami+CSVc4kq2FnGRDmsLCb8IJNeOLlfI15CEk64=' \
             'sha256-640meEnOenpColBQdyAuD707TeH3jPOOM4rKJiXun9k='; \
         style-src 'self' 'unsafe-inline'; \
         font-src 'self'; \
