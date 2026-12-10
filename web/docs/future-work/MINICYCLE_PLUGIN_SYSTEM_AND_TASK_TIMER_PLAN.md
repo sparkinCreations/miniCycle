@@ -1,6 +1,6 @@
 # Plugin System & Task Timer Plan
 
-> **Status:** Proposed / future work — **not implemented**. Do not start until at least two miniCycle users have asked for timing (§1).
+> **Status:** In progress — started Dec 7 2026 on branch `plugin-task-timer` after the two-request gate (§1) was met (MJ, Dec 7 2026). Scope of the first push: Milestones A and B. Milestones C and D followed on Dec 8 2026. Decisions taken so far are recorded in §11.
 
 **Last verified:** Nov 6 2026  
 **Priority:** One bounded feature initiative before focusing on Task Cycle; ship in independently testable stages  
@@ -40,8 +40,8 @@ The following is **already in the repository**, but not a finished production pl
 | Existing file | Observed state | Required work |
 | --- | --- | --- |
 | `web/modules/other/basicPluginSystem.js` | `EventBus`, `MiniCyclePlugin`, `PluginManager`; register/enable/disable, `onLoad`/`onUnload`, task and cycle hooks | Make manager available on demand, strengthen contracts/error handling, integrate actual core event sources |
-| `web/modules/other/exampleTimeTrackerPlugin.js` | Example per-task timers, `startTimes`, completion handling, basic reports and `localStorage` session records | Adapt/rewrite as first-party Task Timer; add routine timer, pause/resume, persistence/recovery, native UI integration |
-| `web/modules/other/pluginIntegrationGuide.js` | DI-based instructions; `setupBasicPlugins()` enables the example immediately if called; `addPluginHooks()` is a placeholder | Replace aspirational steps with real registration and dispatch; do not auto-enable timer for all users |
+| `web/modules/other/exampleTimeTrackerPlugin.js` *(removed in Milestone D)* | Example per-task timers, `startTimes`, completion handling, basic reports and `localStorage` session records | Adapt/rewrite as first-party Task Timer; add routine timer, pause/resume, persistence/recovery, native UI integration |
+| `web/modules/other/pluginIntegrationGuide.js` *(removed in Milestone D)* | DI-based instructions; `setupBasicPlugins()` enables the example immediately if called; `addPluginHooks()` is a placeholder | Replace aspirational steps with real registration and dispatch; do not auto-enable timer for all users |
 | `web/modules/boot/moduleManifests.js` | `basicPluginSystem` is optional and deferred; comment explicitly describes an inert substrate with no boot registration/UI entry point | Add a deliberate activation path that preserves zero behavior change for non-users |
 | `web/modules/ui/taskOptionsCustomizer.js` | Existing per-routine `taskOptionButtons` settings, with live updates | Add optional “Task Button Plugins” discovery and per-routine visibility control |
 | `web/modules/task/taskButtons.js` | Creates buttons from a fixed internal list | Add a narrow registry/extension point for trusted plugin-supplied buttons |
@@ -170,6 +170,8 @@ No arbitrary JavaScript uploaded by users; no community marketplace, dynamic thi
 
 ### Design decision
 
+> **Superseded in part Dec 7 2026:** plugin data is stored as the optional `plugins` section of the 2.6 document (Milestone B note; SCHEMA_2_6.md → "Plugins"). Still true below: no per-install schema variants, no plugin fields on task objects, a per-plugin `dataVersion`, no version bump. The separate-store and IndexedDB paragraphs and the `pluginManifest` / `pluginData` envelope illustration describe the approach that was not taken.
+
 Keep the main miniCycle document under the existing `schemaVersion: "2.6"` contract unless a separately justified core migration is required. **Do not** invent per-install `2.6-task-timer` schema variants or add unvalidated fields to task objects that the `.mcyc` importer may drop.
 
 Use a **namespaced plugin data store**, preferably through a shared storage service backed by IndexedDB when suitable for growing session history. The storage service may serialize/backup plugin payloads separately from the core AppState. Avoid each plugin independently managing arbitrary `localStorage` keys.
@@ -284,47 +286,117 @@ Implement in this order to avoid a partial installation UI that promises backups
 
 ### Milestone A — Contracts and test scaffolding (no user-visible changes)
 
-- [ ] Reinspect relevant modules and lifecycle paths against the current branch.
-- [ ] Define plugin IDs, compatibility rules, enable/disable behavior, `dataVersion`, API boundaries, storage interface, and event payloads.
-- [ ] Document timer state machine and reset/undo/switch policies; decide open questions below.
-- [ ] Write failure-path tests for plugin manager event dispatch, registration idempotency, and unload cleanup.
-- [ ] Prove the core app behaves identically when no plugin is installed.
+- [x] Reinspect relevant modules and lifecycle paths against the current branch.
+- [x] Define enable/disable behavior, API boundaries and event payloads (below). Plugin ids, `dataVersion` and the storage interface are Milestone B.
+- [x] Reset/undo/switch policies decided (§11). The timer state machine itself is Milestone D.
+- [x] Failure-path tests for event dispatch, registration idempotency and unload cleanup (`tests/basicPluginSystem.tests.js`, 62 tests; two deliberate mutations turned three of them red).
+- [x] Core app unchanged with no plugin: `basicPluginSystem` stays deferred and is never fetched at boot; nothing subscribes to AppState until a plugin is enabled.
+
+**Gate — met Dec 7 2026** in the running app (dev server, browser pane): `ensureModuleLoaded('basicPluginSystem')` returned the shared manager; a probe plugin enabled → real checkbox click → Complete Cycle → Undo delivered `taskCompleted:user`, `taskUncompleted:reset`, `cycleCompleted:reset`, `taskCompleted:undo`, each once; disabling detached the host (0 AppState listeners); routine data unchanged.
+
+**What was built (Milestone A):**
+
+- **One event route — derived from state, not announced by core code.** `modules/other/pluginEvents.js` compares the state before and after each `AppState.update()` and returns `taskAdded`, `taskCompleted`, `taskUncompleted`, `taskRemoved` (`wasCompleted`), `cycleCompleted` (`cycleCount`), `routineRemoved`, `routineSwitched` (`fromRoutineId`, `toRoutineId`). Every event carries `routineId`, `occurredAt`, `eventId` and `source` (`user` / `reset` / `undo` / `external`, read from `AppGlobalState.isResetting` / `isPerformingUndoRedo` and AppState's `external` flag). Order within one update: task removed → completed/uncompleted → added → cycle completed → routine removed → routine switched. A new routine produces no task events. This covers every path that changes a routine without touching the completion → auto-reset seam (§2): no core module calls the plugin system.
+- **Host in `PluginManager`:** subscribes to AppState only while a plugin is enabled; derives events synchronously inside the update (while the state is exact) and delivers them in a microtask after it returns; isolates a throwing or rejecting plugin; drops a repeated `eventId`. Plugins override `onEvent(event)`.
+- **Cleanup contract:** `plugin.addDisposer(fn)`; the manager runs every disposer on disable (newest first), after a failed `onLoad`, and even when `onUnload` throws — the plugin always ends disabled.
+- **Loader:** `initBasicPluginSystem()` so `ensureModuleLoaded` wires deps (incl. `AppGlobalState`); `destroy()` detaches on boot retry.
+- **Removed:** the `pluginManager` dep in `taskCore` / `taskCycleReset` and its `triggerHook('cycleReset')` call. It could never fire — the dep is delivered as an accessor function, so `pluginManager?.triggerHook` was always undefined — and keeping it would have been a second route. The legacy `triggerHook` / `onTask*` methods remain on the manager for the old example plugin until Milestone D replaces it.
 
 **Gate:** Plugin subsystem can register a harmless test plugin on demand, disable it, and clean up all listeners without modifying routine data.
 
 ### Milestone B — Plugin-owned persistence + recoverable backups (before timer launch)
 
-- [ ] Add versioned namespaced plugin storage with a documented backup snapshot API.
-- [ ] Extend Settings backup creation and restore (`backupRestoreManager.js`).
-- [ ] Extend IndexedDB backups and portable export (`backupManager.js`).
-- [ ] Extend rescue-screen export/normalization (`orchestrator.js` / `backupRestoreManager.js`).
-- [ ] Preserve unknown namespaces, disabled-plugin data and orphaned data through restore-and-rebackup.
-- [ ] Stage writes with rollback/recovery strategy; test quota/partial failure; maintain old backup support.
-- [ ] Verify portable backups on web/PWA and native/mobile wrappers where applicable.
+> **Decided Dec 7 2026 (MJ): plugin data lives IN the 2.6 document**, as an optional top-level `plugins` section — not in a separate store. A first version used its own localStorage key with extra backup code; MJ pointed out the schema was built to take additions like this, and a check in the running app confirmed it (load, save, the restore validator, the sanitizer and the 2.5 → 2.6 migration all carry an unknown top-level section untouched). That version was replaced the same day. Reference: SCHEMA_2_6.md → "Plugins".
+
+- [x] Namespaced, versioned plugin data: `state.plugins[<id>] = { requestedEnabled, enabledRoutineIds, lastUsedPluginVersion, dataVersion, data }`, read/written only through `modules/utils/pluginData.js` inside `AppState.update()`; limits in `PLUGIN_STORAGE` (constants.js).
+- [x] Every backup path (Settings file, automatic / session / manual / safety records, export, backup folder, rescue screen) carries it with **no code of its own** — it is part of the document. Confirmed: a manual IndexedDB backup's `data.plugins` held the test namespace.
+- [x] Restore (`preparePluginsForRestore`, in `backupRestoreManager` before the write, and for the pre-migration copy): a backup without `plugins` keeps the device's section; one with it replaces the namespaces it carries and keeps device-only ones; unusable namespaces are dropped and reported (`notify.restorePluginDataSkipped`).
+- [x] Unknown namespaces, disabled-plugin data and data for missing routines are kept: nothing interprets `data`.
+- [x] Atomic with the routines: one document, one write — no partial plugin restore exists to recover from. Old backups restore as before.
+- [x] Pinned: `tests/pluginData.tests.js` (14) includes a "Carried by Core Paths" group, so an allowlist added to the validator, sanitizer or migration fails a test instead of silently deleting plugin data.
+- [ ] Verify portable backups on native/mobile wrappers — **not done** (web dev server only).
+
+**Gate — met Dec 7 2026 on the web dev server** (network not cut): a namespace for a plugin with no code (`fakeMissingPlugin`) → manual backup → namespace removed and routine renamed → restored through `restoreAutoBackup()` and the real dialog → routine back, plugin data identical. Then a backup taken *before* the namespace existed was restored → the device's plugin data was kept.
+
+**Trade-offs accepted with this choice:**
+
+- Every AppState save rewrites the document, plugin data included. Capped at `PLUGIN_STORAGE.MAX_BYTES` (1 MB); a timer segment is ~200 bytes. Milestone D must write a segment when it closes, never per tick; revisit if Milestone E shows saves slowing on the A509DL.
+- Plugin data is outside the undo signature on purpose (§4 "Task uncheck / undo").
+- Cross-tab sync comes from AppState's existing adoption of another tab's save.
+- Factory reset deletes it with the document. The explicit warning (§7) was added in Milestone C.
+- Not built yet: the preflight list of detected plugins (§7 step 3). The catalog it needs exists since Milestone C; the list itself moved to Milestone D, when there is a released plugin to list.
 
 **Gate:** A backup containing fake missing-plugin data restores offline, retains all core routines, and exports a new backup with the fake plugin data unchanged.
 
 ### Milestone C — Real plugin integration + Task Options UI
 
-- [ ] Add a trusted first-party plugin registry/activation path to the deferred loader and DI manifest.
-- [ ] Connect task completion/reset/deletion/switch events to plugins with deterministic ordering and no duplicate dispatch.
-- [ ] Add plugin-supplied task button definitions to `taskButtons.js`; support icon, label, pressed state and accessibility.
-- [ ] Add **Task Button Plugins → Task Timer → Add/Enable** to `taskOptionsCustomizer.js`.
-- [ ] Persist installation state separately from per-routine button visibility.
-- [ ] Verify plugin disabled/uninstalled returns UI to its previous form without deleting data.
+- [x] Trusted first-party catalog and activation path: `modules/other/pluginCatalog.js` (the only list of plugins the app will ever start) and `modules/other/pluginController.js` (loads at boot, reads the stored choices, loads plugin code only when one is asked for).
+- [x] Task completion / reset / deletion / switch events reach plugins through the Milestone A host (derived from state changes, one dispatch each). Nothing new was needed here.
+- [x] Plugin-supplied task buttons: `modules/task/taskOptionRegistry.js` holds the definitions; `taskButtons.js` draws them after the built-in buttons with icon, name, `aria-pressed`, the row's keyboard order and the long-press hint.
+- [x] **Task Button Plugins** section in `taskOptionsCustomizer.js`: **Add**, then a per-routine checkbox and **Remove**. The row for Task Timer itself arrives with the plugin in Milestone D.
+- [x] Installation and visibility are stored apart: `requestedEnabled` (added on this device) and `enabledRoutineIds` (shown in which routines), both in the plugin's namespace.
+- [x] Removing a plugin stops it, takes its buttons away and keeps its data and its routines; adding it again brings both back.
+- [x] Factory reset says so when a plugin has saved data (`modal.factoryResetMessageWithPlugins`, chosen by `buildFactoryResetMessage`).
 
-**Gate:** User enables and disables a test plugin from the customizer with no altered behavior in non-enabled routines.
+**Gate — met Dec 8 2026 on the web dev server.** With the sample plugin: Customize Task Buttons showed *Task Button Plugins → Sample Button → Add*; adding it put a star button on both tasks of that routine; a press was stored, survived a reload and marked only that task; the second routine showed no plugin button and its row had the same ten buttons as before; Remove returned the row to **Add**, the task rows to ten buttons, stopped the plugin and left `plugins.sampleButton.data` in place. With nothing added, boot fetched no plugin code (`basicPluginSystem.js` and the plugin module were not requested).
+
+**What was built (Milestone C):**
+
+- **Plugins are plain definition objects**, not subclasses: `{ id, onLoad(host), onUnload(host), onEvent(event, host) }`, wrapped by `PluginManager.definePlugin()`. A plugin module must not statically import `basicPluginSystem.js`: the loader imports manifest modules as `path?v=<version>`, so a bare static import is a second copy of the module with its own manager.
+- **The host** a plugin receives: `getState()`, `getData()`, `updateData(producer)` (its own namespace only; refuses when the plugin was never added, the producer throws, or the result is not JSON), `registerTaskOption(def)` (removed again on disable), `refreshTaskOption(optionId, taskId)`, `notify()`.
+- **A task option** is `{ id, icon, labelKey, isPressed?, onClick }`, where `icon` and `labelKey` may be functions of `{ taskId, routineId }`. A callback that throws falls back to a plain button; it cannot break the task row.
+- **Shared-state modules are static-only**: `taskOptionRegistry.js` and `pluginCatalog.js` are imported statically everywhere and are **not** in the manifest, so every importer sees the same instance. Both are in `BOOT_CRITICAL`.
+- **The test plugin** is `modules/other/sampleButtonPlugin.js` (a star button per task). Its catalog entry is `devOnly`: it is offered only on plain `http://` on localhost or a LAN address, so no released build (web, Chrome, iOS, Android, desktop) lists it, and until Milestone D a released build shows no plugins section at all.
+- **Controller results** (`PLUGIN_RESULT`): `ok`, `unknown` (id not in the catalog — nothing loaded, nothing stored), `newer-data` (stored `dataVersion` is higher than this build's — not started, data untouched), `load-failed` (the choice is rolled back), `not-saved`, `not-added`.
+- **Boot and restore**: the controller syncs on the `afterApp` hook, which also runs after an in-place restore or import, so a restored document's choices take effect without a reload.
+- **Fixed on the way:** the boot container in `orchestrator.js` had no `plugins` bucket. The loader writes a module's instance only into a bucket that exists, so anything with `api: 'plugins'` was initialised and then unreachable through DI, with no error. Found in the running app (every unit test passed); now pinned by a test.
+- **Tests:** `tests/pluginController.tests.js` (35: catalog, registry, host, controller, task row, customizer), two more in `tests/pluginData.tests.js` (16). Three deliberate breakages (plugin checkbox swept into `taskOptionButtons`, per-routine opt-in ignored, Remove not stopping the plugin) each failed a test.
+
+**Not done in Milestone C:**
+
+- A second open tab does not start or stop a plugin when the first one adds or removes it; it is correct after a reload.
+- The restore preflight list of detected plugins (§7 step 3) — moved to Milestone D.
+- Checked on the web dev server only: not on the Chrome extension, iOS, Android or desktop builds. The release build was run and contains the new modules, but was not opened.
+- Only the test files for the touched modules were run (plus `test:sw`, `test:meta`, the validators and lint), not the full suites.
 
 ### Milestone D — Implement Task Timer v1
 
-- [ ] Refactor/reuse the existing example tracker where beneficial; remove floating hard-coded demo UI.
-- [ ] Implement routine and task timing state machines, start/pause/stop/completion transitions, and one-active-task rule.
-- [ ] Implement persistent running checkpoints, idempotent closed segments, compact routine footer, and simple history display.
-- [ ] Define and test auto-reset, manual reset, Complete All, task deletion, routine switching and plugin disable.
-- [ ] Handle background/foreground, reload/crash recovery, accessibility, focus mode, and re-render.
-- [ ] Wire versioned timer data into common backup storage and optional forward migrations.
+- [x] The example tracker (`exampleTimeTrackerPlugin.js`, with its floating demo panel) and `pluginIntegrationGuide.js` are removed. Nothing was reused: both wrote to a `localStorage` key of their own, which the schema rule (§6) rules out. `STORAGE_KEYS.TIME_TRACKER` stays so the factory reset still sweeps that key.
+- [x] Routine and task timing state machine in `modules/other/taskTimerModel.js` (pure): Play, Pause, Stop, completion, one running task at a time, one running routine at a time.
+- [x] Checkpoints (every minute, and when the page is hidden or left), closed segments recorded once, a strip at the bottom of the routine card, and a **Timer History** dialog per routine.
+- [x] Auto-reset, manual reset, Complete Cycle, task deletion, routine switching, unticking a routine and removing the plugin are each defined in the model and tested.
+- [x] Reload mid-run asks **Keep running** / **Stop at <time>**; the strip is redrawn with the task list, keeps keyboard focus across redraws, and follows dark mode and Focus View.
+- [x] Timer data lives in `state.plugins.taskTimer.data` at `dataVersion: 1`, so it is in every backup that holds the document. `host.migrateData()` is the forward-migration path (data and version written together); there is nothing to migrate yet.
+- [x] Restore preflight (§7 step 3): the restore question lists the plugins found in the backup and what happens to each one's data.
 
-**Gate:** Timer works end-to-end without any new mandatory configuration and survives backup/restore, including offline recovery.
+**Gate — met Dec 8 2026 on the web dev server, with two parts checked by test only.** In the running app: *Customize Task Buttons → Task Timer → Add* was the only setup; Play started the task and the routine clock; Pause, switching tasks, Stop, completing the running task, deleting it, Complete Cycle, switching routines (with the notice) and returning, reload mid-run with both answers, the history dialog with delete-after-confirm, and Remove all behaved as specified, at desktop width, at 375 px and in Focus View. The strip stayed in view with a 27-task list (it sits outside the scrolling list). **Backup and restore was checked through the restore functions in a test, not through the file picker**, and **offline is covered by the precache guard (`test:sw`), not by adding the plugin with the network off.**
+
+**What was built (Milestone D):**
+
+- **Data** (`TIMER_DATA_VERSION = 1`): `running` (the one run in progress: routine, start, last checkpoint, optional task), `open` (the timing of each routine's cycle in progress: total, task names, closed segments) and `cycles` (finished cycle timings per routine, oldest first). A segment is `{ taskId | null, startedAt, elapsedMs, endReason }`; `taskId: null` is a run of the routine clock. The unit is the cycle; there is no per-task headline figure.
+- **End reasons:** `manual_pause`, `task_completed`, `switched_task`, `task_deleted`, `routine_stopped`, `routine_switched`, `routine_reset`, `routine_deleted`, `cycle_completed`, `plugin_disabled`, `interrupted`.
+- **Rules that are easy to get wrong:**
+  - Writes happen on Play, Pause, Stop, an event and a checkpoint, never per tick: every AppState save rewrites the whole document. The display ticks from the stored start time.
+  - Plugin writes pass `{ system: true }`, so the undo wrapper takes no snapshot. Without it every Play and Pause added an Undo step that undid nothing (found in the running app).
+  - **A cycle completion reaches plugins as two updates**: `taskCycleReset` unchecks the tasks, then `cycleCompletion.incrementCycleCount` raises the count in a write of its own. The first is indistinguishable from a manual reset, so the timing is filed as `routine_reset` and relabelled `cycle_completed` when the count follows within `COUNT_FOLLOWS_RESET_MS` (5 s). Found in the running app: the model's first version expected one update and recorded every completed cycle as a reset.
+  - Unchecking by hand or by Undo leaves recorded time alone. Changes made in another tab are ignored by the timer.
+  - One run is capped at 24 hours and a negative duration (clock set back) is saved as 0.
+  - Switching routines stops the timer (`routine_switched`); the cycle's timing stays open and Play on return continues it. A run found at startup in a routine that is not open, or not shown there, is closed at its last checkpoint without asking.
+- **New host abilities** (`PluginManager` host): `registerRoutineFooter(def)`, `refreshRoutineFooters()`, `addDisposer(fn)`, `isShownInRoutine(routineId)`, `getDataVersion()`, `migrateData(toVersion, migrate)`, `confirm(options)`. New events `pluginShown` / `pluginHidden` tell a plugin when the user ticks or unticks a routine, or removes the plugin.
+- **Routine footer slot:** `modules/ui/routineFooterRegistry.js` (static-only, like the task option registry). `#routine-footer-slot` is created as the last child of `.task-card` only while a plugin has something to show, and `taskRenderer.renderTasks` redraws it. It is a sibling of the scrolling list, so it does not scroll away and no Focus View geometry constant changed.
+- **Restore preflight:** `describePluginsInBackup(payload, offered)` in `pluginData.js` gives each plugin in a backup one of `restores`, `notAdded`, `newer`, `unknown`, `unreadable`, from the file alone; `buildRestoreMessage()` adds one sentence to the restore question.
+- **Catalog:** Task Timer is the first entry and is **not** `devOnly`, so a released build lists it under *Task Button Plugins*. It stays off until the user adds it.
+- **Tests:** `tests/taskTimer.tests.js` (38: state machine, catalog, footer registry, visibility events, the plugin running in a real `PluginManager` with a clock the test moves, backup and restore).
+
+**Not done in Milestone D:**
+
+- The timer is not shown in the help window. The strip was specified (§3 step 7, §4) and the help window can be hidden and rotates its own messages; whether to mirror the time there is an open question for MJ (Dec 8 2026).
+- The result notice after a restore (§7 step 9) still says only whether plugin data was restored or partly left out; it does not name each plugin.
+- History is never pruned automatically. The whole plugins section is capped at 1 MB; when a write is refused the timer says so once and times nothing until history is deleted.
+- A second open tab neither sees nor affects a running timer until it reloads.
+- The legacy `triggerHook` / `onTask*` methods on `PluginManager` (used by the removed example) are still there with their tests.
+- Checked on the web dev server only: not on the Chrome extension, iOS, Android or desktop builds (§9, §9a). Merging and releasing this branch offers Task Timer on all of them.
+- Only the test files for the touched modules were run (`taskTimer`, `pluginController`, `pluginData`, `basicPluginSystem`, `backupRestoreManager`, `constants`, `taskRenderer`, `taskDOM`, `undoRedoManager`, `taskOptionsCustomizer`), plus `test:sw`, `test:meta`, the validators, lint and `build:web`. The full suites, `test:journey`, `test:a11y`, `test:contrast` and `test:layout` were not run.
 
 ### Milestone E — Release hardening and small beta
 
@@ -437,6 +509,11 @@ If one of these is held back from v1, say so in this section and hide the plugin
 
 These are **small product decisions**, not reasons to delay writing the tests or storage foundation:
 
+> **Decided Dec 7 2026 (MJ):**
+> - **#1 Routine switching — stop.** Switching routines closes the running task and routine segments with `routine_switched`. Accumulated time is kept; pressing Play on return continues from the total. Time spent in another routine never counts toward this one (the timer never ticks in the background in any design — elapsed time is always derived from stored timestamps — so the choice is only about what the away time belongs to).
+> - **#3 Interrupted sessions — ask to resume.** On the next open, show the unfinished session and let the user keep it running or close it at the last saved checkpoint (`interrupted`).
+> - #2, #4–#10: the recommended defaults below stand unless MJ says otherwise.
+
 1. **Routine switching:** Stop/pause active timers on switch (recommended v1) or allow timing to continue in background? Do not ship ambiguous behavior.
 2. **Routine Stop vs Reset:** Stop ends the active routine session without clearing historical time; Reset is a distinct checklist lifecycle event, not a history deletion command.
 3. **Interrupted sessions:** Resume a running checkpoint with user confirmation, or close it at last reliable timestamp and mark `interrupted`? Pick one clear default.
@@ -475,8 +552,8 @@ After this, move further time-tracking features—structured inspection answers,
 Unless otherwise indicated, paths refer to `web/` on `sparkinCreations/miniCycle`; follow the repository's actual web/Chrome/native build process and do not manually duplicate generated mirror files without checking how they are maintained.
 
 - Plugin base / manager: [`modules/other/basicPluginSystem.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/other/basicPluginSystem.js)
-- Prototype timer: [`modules/other/exampleTimeTrackerPlugin.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/other/exampleTimeTrackerPlugin.js)
-- Integration notes: [`modules/other/pluginIntegrationGuide.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/other/pluginIntegrationGuide.js)
+- Task Timer: [`modules/other/taskTimerModel.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/other/taskTimerModel.js) (state machine) and [`modules/other/taskTimerPlugin.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/other/taskTimerPlugin.js) (plugin). The prototype tracker it replaced was removed in Milestone D.
+- Catalog and controller: [`modules/other/pluginCatalog.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/other/pluginCatalog.js), [`modules/other/pluginController.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/other/pluginController.js). The integration guide file was removed in Milestone D.
 - Deferred boot manifest: [`modules/boot/moduleManifests.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/boot/moduleManifests.js)
 - Task options UI: [`modules/ui/taskOptionsCustomizer.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/ui/taskOptionsCustomizer.js)
 - Task buttons: [`modules/task/taskButtons.js`](https://github.com/sparkinCreations/miniCycle/blob/main/web/modules/task/taskButtons.js)

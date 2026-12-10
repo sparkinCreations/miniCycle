@@ -1,0 +1,751 @@
+/**
+ * Task Timer — the first catalog plugin (pluginCatalog.js).
+ *
+ * Adds a Play/Pause button to each task and a strip at the bottom of the
+ * routine card, in the routines the user turned it on for. Pressing Play on a
+ * task starts that task's timer and the routine's cycle clock; the strip shows
+ * the cycle time, stops the clock and opens the history.
+ *
+ * What is recorded, and when, is decided in taskTimerModel.js (pure). This
+ * file is the part that touches the app: it turns clicks and plugin events
+ * into calls on the model, saves through the host, and draws.
+ *
+ * - Elapsed time is always computed from stored timestamps. The one-second
+ *   interval only redraws the numbers; nothing is saved per tick.
+ * - Every change goes through one promise chain, so a click and the events of
+ *   a state change can never interleave their writes.
+ * - A run this page did not start (the app was closed while the clock ran, a
+ *   backup was restored, another tab started it) is never continued silently:
+ *   the strip asks, and until the user answers nothing is counted or lost.
+ *
+ * A plain definition object, not a subclass: it is loaded through the module
+ * loader under a `?v=` URL and must not import basicPluginSystem.js (see
+ * PluginManager.definePlugin). Everything it may touch arrives as `host`.
+ *
+ * @module other/taskTimerPlugin
+ */
+
+import { DOM_IDS, DOM_CLASSES, INTERVALS, LIMITS } from '../core/constants.js';
+import { getLabel } from '../labels/labelResolver.js';
+import { createIconElement } from '../utils/icons.js';
+import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import {
+    TIMER_DATA_VERSION, END_REASON, MAX_SEGMENT_MS,
+    ensureTimerData, migrateTimerData,
+    startTask, pauseTask, stopRoutine, closeInterrupted, checkpoint, deleteHistory, applyEvents,
+    getCycleElapsed, getTaskElapsed, getRunningTask, isRoutineRunning, hasOpenTiming,
+    listCycles, summarizeTasks, formatDuration
+} from './taskTimerModel.js';
+
+export const TASK_TIMER_ID = 'taskTimer';
+export const TASK_TIMER_OPTION_ID = 'taskTimer.playPause';
+export const TASK_TIMER_FOOTER_ID = 'taskTimer.strip';
+
+/** END_REASON → label key. */
+const REASON_LABELS = Object.freeze({
+    [END_REASON.MANUAL_PAUSE]: 'plugin.taskTimerReasonManualPause',
+    [END_REASON.TASK_COMPLETED]: 'plugin.taskTimerReasonTaskCompleted',
+    [END_REASON.SWITCHED_TASK]: 'plugin.taskTimerReasonSwitchedTask',
+    [END_REASON.TASK_DELETED]: 'plugin.taskTimerReasonTaskDeleted',
+    [END_REASON.ROUTINE_STOPPED]: 'plugin.taskTimerReasonRoutineStopped',
+    [END_REASON.ROUTINE_SWITCHED]: 'plugin.taskTimerReasonRoutineSwitched',
+    [END_REASON.ROUTINE_RESET]: 'plugin.taskTimerReasonRoutineReset',
+    [END_REASON.ROUTINE_DELETED]: 'plugin.taskTimerReasonRoutineDeleted',
+    [END_REASON.CYCLE_COMPLETED]: 'plugin.taskTimerReasonCycleCompleted',
+    [END_REASON.PLUGIN_DISABLED]: 'plugin.taskTimerReasonPluginDisabled',
+    [END_REASON.INTERRUPTED]: 'plugin.taskTimerReasonInterrupted'
+});
+
+const reasonLabel = (reason) => (Object.prototype.hasOwnProperty.call(REASON_LABELS, reason) ? getLabel(REASON_LABELS[reason]) : '');
+
+/** Create an element with a class and, optionally, text (always as text, never HTML). */
+function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+function formatWhen(timestamp) {
+    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(timestamp));
+}
+
+function formatClock(timestamp) {
+    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(timestamp));
+}
+
+/**
+ * One running Task Timer, bound to a host. Exported for tests, which drive it
+ * with a fake clock.
+ * @param {Object} host - See PluginManager._createHost
+ * @param {Object} [env]
+ * @param {() => number} [env.now] - Clock, milliseconds since the epoch
+ * @returns {Object} load / unload / handleEvent, plus the actions the UI calls
+ */
+export function createTaskTimer(host, env = {}) {
+    const now = typeof env.now === 'function' ? env.now : () => Date.now();
+
+    /** `startedAt` of the run this page started or took over; null when none. */
+    let ownedRun = null;
+    /** True while a run this page does not own waits for the user's answer. */
+    let awaitingResume = false;
+    let chain = Promise.resolve();
+    let pendingEvents = [];
+    let tickId = null;
+    let checkpointId = null;
+    let saveWarned = false;
+    let unloaded = false;
+    /** The strip's root element; one for the life of the plugin, redrawn in place. */
+    let strip = null;
+    /** Elements the tick rewrites: { routineId, cycle, task, taskId }. */
+    let display = null;
+    /** The strip's buttons as last drawn, by action. */
+    let stripButtons = {};
+    /** The Timer History dialog while open, and the parts of it that are redrawn. */
+    let historyDialog = null;
+    let historyParts = null;
+    let historyShown = LIMITS.TASK_TIMER_HISTORY_PAGE;
+
+    // ------------------------------------------------------------------
+    // Reading
+    // ------------------------------------------------------------------
+
+    /** The stored data as it is (may be null or damaged: the model reads defensively). */
+    const read = () => host.getData();
+
+    /** The run in progress, if the stored one is usable. */
+    function currentRun(data = read()) {
+        const run = data && typeof data === 'object' ? data.running : null;
+        const usable = run && typeof run === 'object' && typeof run.routineId === 'string'
+            && typeof run.startedAt === 'number' && Number.isFinite(run.startedAt);
+        return usable ? run : null;
+    }
+
+    function isTaskRunning({ taskId, routineId }) {
+        const task = getRunningTask(read(), routineId);
+        return !!task && task.taskId === taskId;
+    }
+
+    // ------------------------------------------------------------------
+    // Writing
+    // ------------------------------------------------------------------
+
+    /** Run `fn` after everything queued before it. Errors are logged, never thrown into the app. */
+    function enqueue(fn) {
+        chain = chain.then(fn).catch(error => console.error('Task Timer:', error));
+        return chain;
+    }
+
+    /**
+     * Change the timer's data. `producer` receives the data and returns true
+     * when it changed something; when it would change nothing, nothing is
+     * written (most plugin events are about tasks the timer is not timing).
+     * @param {(data: Object) => boolean} producer
+     * @param {Object} [options]
+     * @param {boolean} [options.adopt=true] - This page now owns whatever run results
+     * @param {boolean} [options.immediate=true] - Save now rather than debounced
+     * @returns {Promise<boolean>} True when the change was saved
+     */
+    async function mutate(producer, { adopt = true, immediate = true } = {}) {
+        const stored = read();
+        const trial = ensureTimerData(stored && typeof stored === 'object' ? JSON.parse(JSON.stringify(stored)) : {});
+        if (!producer(trial)) return false;
+
+        const saved = await host.updateData(draft => {
+            const data = ensureTimerData(draft);
+            producer(data);
+            return data;
+        }, immediate);
+
+        if (!saved) {
+            if (!saveWarned) {
+                saveWarned = true;
+                host.notify(getLabel('plugin.taskTimerNotSaved'), 'error');
+            }
+            return false;
+        }
+        saveWarned = false;
+        if (adopt) {
+            const run = currentRun();
+            ownedRun = run ? run.startedAt : null;
+            awaitingResume = false;
+        }
+        refreshUI();
+        return true;
+    }
+
+    /**
+     * Look at a run this page does not own. In the open routine, with the
+     * timer shown there, the strip asks the user. Anywhere else there is
+     * nobody to ask and time away from a routine never counts, so the run is
+     * closed at its last checkpoint.
+     */
+    function reconcile() {
+        const run = currentRun();
+        if (!run) {
+            awaitingResume = false;
+            return;
+        }
+        if (run.startedAt === ownedRun) return;
+
+        const state = host.getState();
+        const askable = run.routineId === getActiveRoutineId(state)
+            && !!getRoutine(state, run.routineId)
+            && host.isShownInRoutine(run.routineId);
+        if (askable) {
+            if (!awaitingResume) {
+                awaitingResume = true;
+                refreshUI();
+            }
+        } else {
+            awaitingResume = false;
+            enqueue(() => mutate(data => closeInterrupted(data)));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Actions
+    // ------------------------------------------------------------------
+
+    /** The task button: start this task, or pause it when it is the one running. */
+    async function toggleTask({ taskId, routineId }) {
+        if (unloaded) return;
+        const wasRunningHere = isTaskRunning({ taskId, routineId });
+
+        // Anything but "Keep running" answers the question the other way.
+        if (awaitingResume) {
+            await mutate(data => closeInterrupted(data));
+            if (wasRunningHere) return;
+        } else if (wasRunningHere) {
+            await mutate(data => pauseTask(data, { now: now() }));
+            return;
+        }
+
+        const routine = getRoutine(host.getState(), routineId);
+        const task = routine && Array.isArray(routine.tasks) ? routine.tasks.find(t => t && t.id === taskId) : null;
+        if (!task) return;
+        if (task.completed === true) {
+            host.notify(getLabel('plugin.taskTimerTaskDone'), 'info');
+            return;
+        }
+        await mutate(data => startTask(data, { routineId, taskId, text: typeof task.text === 'string' ? task.text : '', now: now() }));
+    }
+
+    /** The strip's Stop: close the task and the routine clock. The cycle's time is kept. */
+    async function stopClock() {
+        if (unloaded) return;
+        if (awaitingResume) {
+            await mutate(data => closeInterrupted(data));
+            return;
+        }
+        await mutate(data => stopRoutine(data, { now: now(), reason: END_REASON.ROUTINE_STOPPED }));
+    }
+
+    /** "Keep running": the time since the app closed counts, and this page owns the run. */
+    async function keepRunning() {
+        const run = currentRun();
+        if (unloaded || !run) return;
+        ownedRun = run.startedAt;
+        awaitingResume = false;
+        await mutate(data => checkpoint(data, now()));
+        refreshUI();
+    }
+
+    /** "Stop at …": close the run at its last checkpoint. */
+    async function stopAtCheckpoint() {
+        if (unloaded) return;
+        await mutate(data => closeInterrupted(data));
+    }
+
+    async function removeHistory(routineId) {
+        const confirmed = await host.confirm({
+            title: getLabel('plugin.taskTimerDeleteTitle'),
+            message: getLabel('plugin.taskTimerDeleteMessage'),
+            confirmText: getLabel('button.delete'),
+            cancelText: getLabel('button.cancel'),
+            destructive: true
+        });
+        if (!confirmed || unloaded) return;
+        const deleted = await enqueue(() => mutate(data => deleteHistory(data, routineId) > 0, { adopt: false }));
+        if (deleted) host.notify(getLabel('plugin.taskTimerHistoryDeleted'), 'success');
+    }
+
+    // ------------------------------------------------------------------
+    // Plugin events
+    // ------------------------------------------------------------------
+
+    /**
+     * The host delivers the events of one state change in one synchronous
+     * loop, so collecting them here and applying them together sees the whole
+     * change (applyEvents needs that to tell a completed cycle from a reset).
+     */
+    function handleEvent(event) {
+        if (unloaded) return;
+        pendingEvents.push(event);
+        if (pendingEvents.length === 1) enqueue(drainEvents);
+    }
+
+    async function drainEvents() {
+        const batch = pendingEvents.splice(0);
+        if (unloaded || batch.length === 0) return;
+        const wasRunning = !!currentRun() && !awaitingResume;
+        const changed = await mutate(data => applyEvents(data, batch, now()));
+        if (changed && wasRunning && !currentRun() && batch.some(e => e.type === 'routineSwitched' && e.source !== 'external')) {
+            host.notify(getLabel('plugin.taskTimerStoppedOnSwitch'), 'info');
+        }
+        // A routine switch redraws the task list before this ran; draw the
+        // strip for the routine now open even when nothing was written.
+        if (!changed) refreshUI();
+    }
+
+    // ------------------------------------------------------------------
+    // Timers (display and checkpoints)
+    // ------------------------------------------------------------------
+
+    function tick() {
+        if (!display || document.hidden) return;
+        const data = read();
+        const at = awaitingResume && currentRun(data) ? currentRun(data).checkpointAt : now();
+        if (display.cycle && display.cycle.isConnected) {
+            display.cycle.textContent = formatDuration(getCycleElapsed(data, display.routineId, at));
+        }
+        if (display.task && display.task.isConnected && display.taskId) {
+            display.task.textContent = formatDuration(getTaskElapsed(data, display.routineId, display.taskId, at));
+        }
+    }
+
+    function saveCheckpoint(immediate) {
+        const run = currentRun();
+        if (unloaded || !run || run.startedAt !== ownedRun) return;
+        enqueue(() => mutate(data => checkpoint(data, now()), { adopt: false, immediate }));
+    }
+
+    /** Run the intervals only while this page owns a run. */
+    function syncTimers() {
+        const run = currentRun();
+        const active = !unloaded && !!run && run.startedAt === ownedRun;
+        if (active && tickId === null) tickId = setInterval(tick, INTERVALS.TASK_TIMER_TICK);
+        if (!active && tickId !== null) {
+            clearInterval(tickId);
+            tickId = null;
+        }
+        if (active && checkpointId === null) {
+            checkpointId = setInterval(() => saveCheckpoint(false), INTERVALS.TASK_TIMER_CHECKPOINT);
+        }
+        if (!active && checkpointId !== null) {
+            clearInterval(checkpointId);
+            checkpointId = null;
+        }
+    }
+
+    function onVisibilityChange() {
+        if (document.hidden) saveCheckpoint(true);
+        else tick();
+    }
+
+    const onPageHide = () => saveCheckpoint(true);
+
+    // ------------------------------------------------------------------
+    // The strip
+    // ------------------------------------------------------------------
+
+    function stripButton(action, labelKey, ariaKey, vars) {
+        const button = el('button', 'btn btn-secondary btn-sm', getLabel(labelKey, vars ? { vars } : undefined));
+        button.type = 'button';
+        button.dataset.timerAction = action;
+        button.dataset.footerFocus = action;
+        if (ariaKey) button.setAttribute('aria-label', getLabel(ariaKey));
+        stripButtons[action] = button;
+        return button;
+    }
+
+    function timeElement(name, text) {
+        const node = el('span', 'task-timer-time', text);
+        node.setAttribute('role', 'timer');
+        node.setAttribute('aria-label', name);
+        return node;
+    }
+
+    /**
+     * Draw the strip for a routine from the stored data. Returns the strip's
+     * root (the same element every time), or null when this routine has
+     * nothing to show: never timed, and no finished cycle.
+     */
+    function renderStrip({ routineId }) {
+        if (unloaded) return null;
+        const data = read();
+        const run = currentRun(data);
+
+        // A run this page does not own and has not looked at yet.
+        if (run && run.startedAt !== ownedRun && !awaitingResume) enqueue(reconcile);
+
+        const asking = awaitingResume && !!run && run.routineId === routineId;
+        const open = hasOpenTiming(data, routineId);
+        const last = open ? null : listCycles(data, routineId)[0];
+        if (!asking && !open && !last) {
+            display = null;
+            return null;
+        }
+
+        if (!strip) {
+            strip = el('div', DOM_CLASSES.TASK_TIMER_STRIP);
+            strip.setAttribute('role', 'group');
+            strip.addEventListener('click', onStripClick);
+        }
+        strip.setAttribute('aria-label', getLabel('plugin.taskTimerStripAria'));
+        const focused = strip.contains(document.activeElement) ? document.activeElement.dataset.footerFocus : null;
+
+        const running = isRoutineRunning(data, routineId) && !asking;
+        strip.classList.toggle(DOM_CLASSES.TASK_TIMER_STRIP_RUNNING, running);
+        strip.classList.toggle(DOM_CLASSES.TASK_TIMER_STRIP_ASKING, asking);
+
+        const icon = el('span', 'icon task-timer-icon');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.appendChild(createIconElement('clock'));
+
+        const readout = el('div', 'task-timer-readout');
+        const actions = el('div', 'task-timer-actions');
+        display = null;
+        stripButtons = {};
+
+        if (asking) {
+            readout.appendChild(el('span', 'task-timer-message', getLabel('plugin.taskTimerInterrupted')));
+            actions.appendChild(stripButton('keep', 'plugin.taskTimerKeepRunning'));
+            actions.appendChild(stripButton('stop-at', 'plugin.taskTimerStopAt', null, { time: formatClock(run.checkpointAt) }));
+        } else if (open) {
+            const at = now();
+            readout.appendChild(el('span', 'task-timer-label', getLabel('plugin.taskTimerCycleTime')));
+            const cycle = timeElement(getLabel('plugin.taskTimerCycleTime'), formatDuration(getCycleElapsed(data, routineId, at)));
+            readout.appendChild(cycle);
+            display = { routineId, cycle, task: null, taskId: null };
+
+            const task = getRunningTask(data, routineId);
+            if (task) {
+                const detail = el('span', 'task-timer-task');
+                detail.appendChild(el('span', 'task-timer-task-name', task.text || getLabel('plugin.taskTimerUnnamedTask')));
+                const taskTime = timeElement(task.text || getLabel('plugin.taskTimerUnnamedTask'), formatDuration(getTaskElapsed(data, routineId, task.taskId, at)));
+                detail.appendChild(taskTime);
+                readout.appendChild(detail);
+                display.task = taskTime;
+                display.taskId = task.taskId;
+            } else if (!running) {
+                readout.appendChild(el('span', 'task-timer-status', getLabel('plugin.taskTimerStopped')));
+            }
+            if (running) actions.appendChild(stripButton('stop', 'plugin.taskTimerStop', 'plugin.taskTimerStopAria'));
+            actions.appendChild(stripButton('history', 'plugin.taskTimerHistory', 'plugin.taskTimerHistoryAria'));
+        } else {
+            readout.appendChild(el('span', 'task-timer-label', getLabel('plugin.taskTimerLastCycle')));
+            readout.appendChild(el('span', 'task-timer-time', formatDuration(last.elapsedMs)));
+            actions.appendChild(stripButton('history', 'plugin.taskTimerHistory', 'plugin.taskTimerHistoryAria'));
+        }
+
+        strip.dataset.routineId = routineId;
+        strip.replaceChildren(icon, readout, actions);
+        if (focused) {
+            const next = stripButtons[focused] || actions.firstElementChild;
+            if (next) next.focus();
+        }
+        return strip;
+    }
+
+    function onStripClick(event) {
+        const button = event.target instanceof Element ? event.target.closest('button') : null;
+        if (!button || !strip || !strip.contains(button)) return;
+        const routineId = strip.dataset.routineId;
+        switch (button.dataset.timerAction) {
+            case 'stop': enqueue(stopClock); break;
+            case 'keep': enqueue(keepRunning); break;
+            case 'stop-at': enqueue(stopAtCheckpoint); break;
+            case 'history': openHistory(routineId); break;
+            default: break;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Timer History dialog
+    // ------------------------------------------------------------------
+
+    function cycleEntry({ title, when, elapsedMs, note, record, isOpen }) {
+        const details = el('details', 'task-timer-cycle');
+        if (isOpen) details.open = true;
+        const summary = el('summary', 'task-timer-cycle-summary');
+        const heading = el('span', 'task-timer-cycle-heading');
+        heading.appendChild(el('span', 'task-timer-cycle-title', title));
+        heading.appendChild(el('span', 'task-timer-cycle-when', when));
+        summary.appendChild(heading);
+        const total = el('span', 'task-timer-cycle-total');
+        total.appendChild(el('span', 'task-timer-time', formatDuration(elapsedMs)));
+        if (note) total.appendChild(el('span', 'task-timer-cycle-note', note));
+        summary.appendChild(total);
+        details.appendChild(summary);
+
+        const rows = summarizeTasks(record);
+        if (rows.length === 0) {
+            details.appendChild(el('p', 'task-timer-cycle-empty', getLabel('plugin.taskTimerNoTaskTimes')));
+        } else {
+            const list = el('ul', 'task-timer-task-list');
+            for (const row of rows) {
+                const item = el('li', 'task-timer-task-row');
+                item.appendChild(el('span', 'task-timer-task-name', row.text || getLabel('plugin.taskTimerUnnamedTask')));
+                item.appendChild(el('span', 'task-timer-task-reason', reasonLabel(row.endReason)));
+                item.appendChild(el('span', 'task-timer-time', formatDuration(row.elapsedMs)));
+                list.appendChild(item);
+            }
+            details.appendChild(list);
+        }
+        return details;
+    }
+
+    /** The open cycle's timing as a record summarizeTasks can read, the running task included. */
+    function openRecord(data, routineId, at) {
+        const open = data && data.open && typeof data.open === 'object'
+            && Object.prototype.hasOwnProperty.call(data.open, routineId) ? data.open[routineId] : null;
+        const segments = open && Array.isArray(open.segments) ? open.segments.slice() : [];
+        const tasks = { ...(open && open.tasks && typeof open.tasks === 'object' ? open.tasks : {}) };
+        const task = getRunningTask(data, routineId);
+        if (task) {
+            segments.push({
+                taskId: task.taskId, startedAt: task.startedAt,
+                elapsedMs: Math.min(Math.max(0, at - task.startedAt), MAX_SEGMENT_MS), endReason: ''
+            });
+            tasks[task.taskId] = task.text || '';
+        }
+        const run = currentRun(data);
+        return { startedAt: open ? open.startedAt : (run ? run.startedAt : at), segments, tasks };
+    }
+
+    function fillHistory() {
+        if (!historyDialog) return;
+        const routineId = historyDialog.dataset.routineId;
+        const data = read();
+        const { list: body, older, remove } = historyParts;
+
+        const entries = [];
+        if (hasOpenTiming(data, routineId)) {
+            const at = awaitingResume && currentRun(data) ? currentRun(data).checkpointAt : now();
+            const record = openRecord(data, routineId, at);
+            entries.push(cycleEntry({
+                title: getLabel('plugin.taskTimerThisCycle'),
+                when: formatWhen(record.startedAt),
+                elapsedMs: getCycleElapsed(data, routineId, at),
+                note: getLabel('plugin.taskTimerInProgress'),
+                record, isOpen: true
+            }));
+        }
+        const cycles = listCycles(data, routineId);
+        for (const record of cycles.slice(0, historyShown)) {
+            entries.push(cycleEntry({
+                title: Number.isInteger(record.cycleNumber)
+                    ? getLabel('plugin.taskTimerCycleNumber', { vars: { number: record.cycleNumber } })
+                    : getLabel('plugin.taskTimerUntitledCycle'),
+                when: formatWhen(record.startedAt),
+                elapsedMs: record.elapsedMs,
+                note: reasonLabel(record.endReason),
+                record, isOpen: false
+            }));
+        }
+        if (entries.length === 0) entries.push(el('p', 'task-timer-history-empty', getLabel('plugin.taskTimerHistoryEmpty')));
+        body.replaceChildren(...entries);
+        older.hidden = cycles.length <= historyShown;
+        remove.disabled = cycles.length === 0;
+    }
+
+    function onHistoryClick(event) {
+        if (!historyDialog) return;
+        if (event.target === historyDialog) {
+            closeHistory();
+            return;
+        }
+        const button = event.target instanceof Element ? event.target.closest('button') : null;
+        if (!button) return;
+        switch (button.dataset.timerAction) {
+            case 'close': closeHistory(); break;
+            case 'older':
+                historyShown += LIMITS.TASK_TIMER_HISTORY_PAGE;
+                fillHistory();
+                break;
+            case 'delete': removeHistory(historyDialog.dataset.routineId); break;
+            default: break;
+        }
+    }
+
+    function onHistoryCancel(event) {
+        event.preventDefault();
+        closeHistory();
+    }
+
+    function openHistory(routineId) {
+        if (unloaded || !routineId) return;
+        closeHistory();
+        const routine = getRoutine(host.getState(), routineId);
+        const titleId = `${DOM_IDS.TASK_TIMER_HISTORY_MODAL}-title`;
+
+        const dialog = el('dialog');
+        dialog.id = DOM_IDS.TASK_TIMER_HISTORY_MODAL;
+        dialog.dataset.routineId = routineId;
+        dialog.setAttribute('aria-labelledby', titleId);
+
+        // A padded box in the shared modal frame (modals.css): centred title,
+        // corner logo, and a Close bar as its last child.
+        const content = el('div', 'modal-content task-timer-history has-corner-logo');
+        const title = el('h2', 'task-timer-history-title', getLabel('plugin.taskTimerHistoryTitle'));
+        title.id = titleId;
+        const subtitle = el('p', 'modal-subtitle', getLabel('plugin.taskTimerHistorySubtitle', {
+            vars: { name: routine && typeof routine.title === 'string' ? routine.title : '' }
+        }));
+
+        const list = el('div', 'task-timer-history-list');
+        const tools = el('div', 'task-timer-history-tools');
+        const older = el('button', 'btn btn-secondary btn-sm', getLabel('plugin.taskTimerShowOlder'));
+        older.type = 'button';
+        older.dataset.timerAction = 'older';
+        const remove = el('button', 'btn btn-danger btn-sm', getLabel('plugin.taskTimerDeleteHistory'));
+        remove.type = 'button';
+        remove.dataset.timerAction = 'delete';
+        tools.append(older, remove);
+
+        const close = el('button', 'close-bar modal-close-bar', getLabel('button.close'));
+        close.type = 'button';
+        close.dataset.timerAction = 'close';
+
+        content.append(title, subtitle, list, tools, close);
+        dialog.appendChild(content);
+        dialog.addEventListener('click', onHistoryClick);
+        dialog.addEventListener('cancel', onHistoryCancel);
+        document.body.appendChild(dialog);
+
+        historyDialog = dialog;
+        historyParts = { list, older, remove };
+        historyShown = LIMITS.TASK_TIMER_HISTORY_PAGE;
+        fillHistory();
+        dialog.showModal();
+        close.focus();
+    }
+
+    function closeHistory() {
+        const dialog = historyDialog;
+        if (!dialog) return;
+        historyDialog = null;
+        historyParts = null;
+        dialog.removeEventListener('click', onHistoryClick);
+        dialog.removeEventListener('cancel', onHistoryCancel);
+        if (dialog.open) dialog.close();
+        dialog.remove();
+        const back = stripButtons.history;
+        if (back && back.isConnected) back.focus();
+    }
+
+    // ------------------------------------------------------------------
+    // Lifecycle
+    // ------------------------------------------------------------------
+
+    function refreshUI() {
+        if (unloaded) return;
+        host.refreshTaskOption(TASK_TIMER_OPTION_ID);
+        host.refreshRoutineFooters();
+        syncTimers();
+        fillHistory();
+    }
+
+    async function load() {
+        const stored = host.getDataVersion();
+        if (stored !== null && stored < TIMER_DATA_VERSION) {
+            await host.migrateData(TIMER_DATA_VERSION, migrateTimerData);
+        }
+
+        host.registerTaskOption({
+            id: TASK_TIMER_OPTION_ID,
+            icon: (ctx) => (isTaskRunning(ctx) ? 'pause' : 'play'),
+            labelKey: (ctx) => (isTaskRunning(ctx) ? 'plugin.taskTimerPause' : 'plugin.taskTimerStart'),
+            isPressed: (ctx) => isTaskRunning(ctx),
+            onClick: (ctx) => enqueue(() => toggleTask(ctx))
+        });
+        host.registerRoutineFooter({ id: TASK_TIMER_FOOTER_ID, render: renderStrip });
+
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('pagehide', onPageHide);
+        host.addDisposer(teardown);
+
+        reconcile();
+        refreshUI();
+    }
+
+    /** Everything that must go even if unload() failed halfway. Safe to run twice. */
+    function teardown() {
+        unloaded = true;
+        if (tickId !== null) clearInterval(tickId);
+        if (checkpointId !== null) clearInterval(checkpointId);
+        tickId = null;
+        checkpointId = null;
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        window.removeEventListener('pagehide', onPageHide);
+        closeHistory();
+        if (strip) strip.removeEventListener('click', onStripClick);
+        strip = null;
+        display = null;
+        stripButtons = {};
+        pendingEvents = [];
+    }
+
+    /**
+     * The plugin is being turned off. A run in progress is closed and saved
+     * first (`plugin_disabled`) — at its last checkpoint when it is one the
+     * user was still being asked about.
+     */
+    async function unload() {
+        await enqueue(async () => {
+            if (!currentRun()) return;
+            if (awaitingResume || currentRun().startedAt !== ownedRun) {
+                await mutate(data => closeInterrupted(data));
+            } else {
+                await mutate(data => stopRoutine(data, { now: now(), reason: END_REASON.PLUGIN_DISABLED }));
+            }
+        });
+        teardown();
+    }
+
+    return Object.freeze({
+        load, unload, handleEvent,
+        toggleTask: (ctx) => enqueue(() => toggleTask(ctx)),
+        stopClock: () => enqueue(stopClock),
+        keepRunning: () => enqueue(keepRunning),
+        stopAtCheckpoint: () => enqueue(stopAtCheckpoint),
+        openHistory, closeHistory,
+        /** Resolves when everything queued so far has run. For tests. */
+        settled: () => chain,
+        isAwaitingResume: () => awaitingResume
+    });
+}
+
+/** One timer per host: a plugin is enabled once at a time. */
+const timers = new WeakMap();
+
+export const taskTimerPlugin = Object.freeze({
+    id: TASK_TIMER_ID,
+
+    async onLoad(host) {
+        const timer = createTaskTimer(host);
+        timers.set(host, timer);
+        await timer.load();
+    },
+
+    async onUnload(host) {
+        const timer = timers.get(host);
+        timers.delete(host);
+        if (timer) await timer.unload();
+    },
+
+    onEvent(event, host) {
+        const timer = timers.get(host);
+        if (timer) timer.handleEvent(event);
+    }
+});
+
+/**
+ * Module loader entry point (moduleManifests.js `taskTimerPlugin`). Returns
+ * the definition; pluginController registers and enables it.
+ * @returns {Object}
+ */
+export function initTaskTimerPlugin() {
+    return taskTimerPlugin;
+}

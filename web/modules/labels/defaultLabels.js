@@ -207,7 +207,76 @@ export const DEFAULT_LABELS = deepFreeze({
         previewHover:             'Hover or select',
         previewTap:               'Tap',
         previewInstruction:       'an option to see details',
-        alwaysBadge:              'Always'
+        alwaysBadge:              'Always',
+        // Plugins section (first-party plugins from other/pluginCatalog.js). A
+        // plugin is ADDED to the device once, then shown per routine; "Add",
+        // never "Install" — the code already shipped with the app (plan §11 #8).
+        plugins:                  'Task Button Plugins',
+        pluginAdd:                'Add',
+        pluginRemove:             'Remove',
+        pluginAddAria:            'Add {name}',
+        pluginRemoveAria:         'Remove {name}'
+    },
+
+    // ========================================================================
+    // 5b. PLUGINS — names and button labels of catalog plugins
+    // ========================================================================
+    plugin: {
+        // Dev-only sample (other/sampleButtonPlugin.js); never listed in a release.
+        sampleButtonName:         'Sample Button',
+        sampleButtonDescription:  'A test plugin, shown on the dev server only. Adds a star button to each task.',
+        sampleButtonStar:         'Star task',
+        sampleButtonUnstar:       'Remove star',
+
+        // Task Timer (other/taskTimerPlugin.js).
+        taskTimerName:            'Task Timer',
+        taskTimerDescription:     'Track elapsed time for your routine and individual tasks.',
+        // The task button.
+        taskTimerStart:           'Start timer',
+        taskTimerPause:           'Pause timer',
+        // The strip at the bottom of the routine card.
+        taskTimerStripAria:       'Task Timer',
+        taskTimerCycleTime:       'Cycle time',
+        taskTimerLastCycle:       'Last cycle',
+        taskTimerStopped:         'Stopped',
+        taskTimerStop:            'Stop',
+        taskTimerStopAria:        'Stop the routine timer',
+        taskTimerHistory:         'History',
+        taskTimerHistoryAria:     'Open timer history',
+        taskTimerInterrupted:     'The timer was still running when miniCycle closed.',
+        taskTimerKeepRunning:     'Keep running',
+        taskTimerStopAt:          'Stop at {time}',
+        // Timer History dialog.
+        taskTimerHistoryTitle:    'Timer History',
+        taskTimerHistorySubtitle: 'Cycle times for "{name}"',
+        taskTimerHistoryEmpty:    'No finished cycles have been timed yet.',
+        taskTimerThisCycle:       'This cycle',
+        taskTimerInProgress:      'In progress',
+        taskTimerCycleNumber:     'Cycle {number}',
+        taskTimerUntitledCycle:   'Cycle',
+        taskTimerUnnamedTask:     'Task',
+        taskTimerNoTaskTimes:     'No task was timed.',
+        taskTimerShowOlder:       'Show older',
+        taskTimerDeleteHistory:   'Delete history',
+        taskTimerDeleteTitle:     'Delete timer history?',
+        taskTimerDeleteMessage:   'This deletes the saved cycle times for this routine. It cannot be undone.',
+        // Why a timing ended (taskTimerModel.js END_REASON).
+        taskTimerReasonManualPause:     'Paused',
+        taskTimerReasonTaskCompleted:   'Completed',
+        taskTimerReasonSwitchedTask:    'Switched task',
+        taskTimerReasonTaskDeleted:     'Task deleted',
+        taskTimerReasonRoutineStopped:  'Stopped',
+        taskTimerReasonRoutineSwitched: 'Switched routine',
+        taskTimerReasonRoutineReset:    'Reset',
+        taskTimerReasonRoutineDeleted:  'Routine deleted',
+        taskTimerReasonCycleCompleted:  'Cycle completed',
+        taskTimerReasonPluginDisabled:  'Timer turned off',
+        taskTimerReasonInterrupted:     'App closed',
+        // Notifications.
+        taskTimerTaskDone:        'That task is already checked off.',
+        taskTimerStoppedOnSwitch: 'Timer stopped. Press Play on a task to continue when you come back.',
+        taskTimerNotSaved:        'The timer could not save. Its history may be full: delete older history in Timer History.',
+        taskTimerHistoryDeleted:  'Timer history deleted.'
     },
 
     // ========================================================================
@@ -684,6 +753,13 @@ export const DEFAULT_LABELS = deepFreeze({
         taskOptionEnabled:       '{option} enabled',
         taskOptionDisabled:      '{option} disabled',
         taskOptionsReset:        'Task options reset to defaults',
+        // Plugins (Customize Task Buttons → Task Button Plugins). {name} is the
+        // plugin's catalog name, never user text.
+        pluginAdded:             '{name} added. Its button now shows on tasks in this routine.',
+        pluginRemoved:           '{name} removed. Its data was kept.',
+        pluginStartFailed:       '{name} could not be started. Nothing was changed.',
+        pluginNotSaved:          'That change could not be saved.',
+        pluginNewerData:         '{name} has data saved by a newer version of miniCycle. Update the app to use it. The data is kept.',
         threeDotsDisabledTip:    'Long press a task to access options',
         menuSectionsTip:         { touch: 'Tap any section header to expand it', pointer: 'Click any section header to expand it' },
         routinePreviewTip:       { touch: 'Double-tap to expand', pointer: 'Double-click to expand' },
@@ -754,6 +830,7 @@ export const DEFAULT_LABELS = deepFreeze({
         backupCorruptData:       'Backup data is corrupt.',
         restoreStorageFailed:    'The restore could not be saved — storage is full. Nothing was changed. Export a backup, free some space, then try again.',
         restorePartialSettings:  'Your routines were restored, but some display settings could not be saved — storage is nearly full. Free some space and restore the file again to bring them back.',
+        restorePluginDataSkipped: 'Your routines were restored. Some plugin data in this backup could not be read, so it was left out — plugin data already on this device was kept.',
         factoryResetComplete:    'Factory Reset Complete. Reloading...',
         factoryResetFinishing:   'Finishing the reset...',
         factoryResetCancelled:   'Factory reset cancelled.',
@@ -1144,6 +1221,14 @@ export const DEFAULT_LABELS = deepFreeze({
         deleteAllMessage:         'Are you sure you want to delete all tasks in "{name}"?',
         restoreBackupTitle:       'Restore Backup',
         restoreBackupMessage:     'This will replace all your current routines, settings, and progress with the backup data. A safety backup will be saved first.',
+        // Added to a restore question when the backup holds plugin data: one
+        // {list} entry per plugin, each built from a restorePlugin* label below.
+        restorePluginsFound:      'Plugins in this backup: {list}.',
+        restorePluginRestores:    '{name} (will be restored)',
+        restorePluginNotAdded:    '{name} (data kept; add the plugin to use it)',
+        restorePluginNewer:       '{name} (data kept, but it needs a newer miniCycle)',
+        restorePluginUnknown:     '{name} (data kept; not available in this version)',
+        restorePluginUnreadable:  '{name} (cannot be read and will be left out)',
         restoreBackupConfirm:     'Restore',
         preMigrationRestoreTitle:   'Restore the copy from before the update',
         preMigrationRestoreMessage: 'Your current routines, settings and progress will be replaced by the copy saved on {date}. Anything changed since then will be lost. A safety backup is saved first.',
@@ -1160,6 +1245,8 @@ export const DEFAULT_LABELS = deepFreeze({
         restoreNoSafetyBackupConfirm: 'Restore Anyway',
         factoryResetTitle:        'Factory Reset',
         factoryResetMessage:      'This will DELETE ALL data, settings, and progress. A backup file will be saved first. Are you sure?',
+        // Shown instead when a plugin has saved data on this device (backupRestoreManager.buildFactoryResetMessage).
+        factoryResetMessageWithPlugins: 'This will DELETE ALL data, settings, and progress, including everything your task button plugins have saved. A backup file will be saved first. Are you sure?',
         factoryResetConfirm:      'Delete Everything',
         factoryResetSkipBackup:   'Skip the backup. I understand my data cannot be recovered.',
         resetProgressMessage:     'This will reset this routine\'s cycle count and cleared tasks count to 0. History and cleared task entries will NOT be deleted. Global achievement progress will NOT be affected.',
@@ -3376,6 +3463,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'modal.deleteAllMessage',
     'modal.factoryResetTitle',
     'modal.factoryResetMessage',
+    'modal.factoryResetMessageWithPlugins',
     'modal.factoryResetConfirm',
     'modal.createRoutineTitle',
     'modal.createRoutineMessage',

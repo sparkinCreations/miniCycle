@@ -324,6 +324,8 @@ export const INTERVALS = Object.freeze({
     // open ACROSS the scheduled minute — a backgrounded tab has its timers
     // throttled or suspended, and visibilitychange is the catch-up for that.
     DAILY_RESET_TICK: 30000,            // 30s - Daily auto-uncheck check interval (active: at least one routine has it enabled)
+    TASK_TIMER_TICK: 1000,              // 1s - Task Timer plugin: how often the strip's displayed times are redrawn while a timer runs. Display only: elapsed time is always computed from stored timestamps
+    TASK_TIMER_CHECKPOINT: 60000,       // 60s - Task Timer plugin: how often a running timer saves "the app is still open" (also saved when the page is hidden). An interrupted run is closed at the last one, so this bounds what a crash can lose
     DAILY_RESET_TICK_IDLE: 7200000      // 2h - Daily auto-uncheck interval when NO routine has it enabled. Mirrors RECURRING_WATCHER_IDLE. Correctness never rests on this tick — init() and visibilitychange both run the same idempotent catch-up check — so a slow idle poll costs nothing but wakeups
 });
 
@@ -514,6 +516,7 @@ export const LIMITS = Object.freeze({
     DUE_DATE_NOTIFY_HOUR: 9,              // Local hour on the due day at which a dated task's system notification fires when the task has no due time
     DUE_DATE_WEEKDAY_SPAN: 6,             // days - A due date up to this many days ahead is shown as its weekday ("Fri"); further out as a short date
     NATIVE_DUE_DATE_SCHEDULE_MAX: 30,     // Max due-day notifications pre-scheduled natively (one per day that has due tasks); also the cancel range
+    TASK_TIMER_HISTORY_PAGE: 20,          // Task Timer plugin: cycle timings listed in Timer History before "Show older"
     NATIVE_REMINDER_SCHEDULE_MAX: 24      // Max future reminder occurrences pre-scheduled as native notifications (iOS caps pending local notifications at 64 app-wide)
 });
 
@@ -906,7 +909,22 @@ export const STORAGE_KEYS = Object.freeze({
     // page (games/miniCycle-taskOrder.js, which spells the literal itself), kept
     // apart from DATA so the game never rewrites the app's document (Oct 2026).
     TASK_ORDER_GAME_STATS: 'miniCycleTaskOrderStats',
+    // Written by the example tracker plugin that was removed in Dec 2026. Kept
+    // so the factory reset still sweeps it on a device that ran the example;
+    // plugin data now lives in the document's `plugins` section.
     TIME_TRACKER: 'timeTrackerData'
+});
+
+/**
+ * Limits for plugin-owned data — the optional `plugins` section of the state
+ * document (utils/pluginData.js, SCHEMA_2_6.md "Plugins"). Checked when a
+ * plugin writes and when a backup's section is restored; never used to trim
+ * what a user already has.
+ */
+export const PLUGIN_STORAGE = Object.freeze({
+    MAX_NAMESPACES: 50,            // Plugin ids accepted in one document
+    MAX_DEPTH: 32,                 // Nesting depth allowed inside one plugin's data
+    MAX_BYTES: 1024 * 1024         // Serialized size of the whole section. Every AppState save rewrites the document, so this bounds what plugins add to each save; also keeps it well inside the ~5 MB localStorage quota
 });
 
 /**
@@ -1414,6 +1432,11 @@ export const DOM_CLASSES = Object.freeze({
     TASK_OPTIONS: 'task-options',
     TASK_BTN: 'task-btn',
     CUSTOMIZE_BTN: 'customize-btn',
+    ROUTINE_FOOTER_SLOT: 'routine-footer-slot',   /* holds plugin strips at the bottom of the routine card (ui/routineFooterRegistry.js) */
+    TASK_TIMER_STRIP: 'task-timer-strip',          /* Task Timer plugin: its strip in the routine footer */
+    TASK_TIMER_STRIP_RUNNING: 'task-timer-strip--running',
+    TASK_TIMER_STRIP_ASKING: 'task-timer-strip--asking',   /* …while it asks what to do with an interrupted run */
+    PLUGIN_TASK_BTN: 'plugin-task-btn',   /* a task option drawn from a plugin's definition (task/taskOptionRegistry.js) */
     PRIORITY_ACTIVE: 'priority-active',
 
     // ---- Mode Buttons ----
@@ -1726,6 +1749,9 @@ export const DOM_IDS = Object.freeze({
     CLOSE_TASK_OPTIONS_BTN: 'close-task-options-btn',
     RESET_TASK_OPTIONS_BTN: 'reset-task-options-btn',
     OPTION_PREVIEW_CONTENT: 'option-preview-content',
+    TASK_OPTIONS_PLUGINS: 'task-options-plugins',   /* holds the customizer's Task Button Plugins section (redrawn on add / remove) */
+    ROUTINE_FOOTER_SLOT: 'routine-footer-slot',     /* created on demand in the routine card by ui/routineFooterRegistry.js; absent when no plugin shows a strip */
+    TASK_TIMER_HISTORY_MODAL: 'task-timer-history-modal',   /* Task Timer plugin: the Timer History dialog (created on open, removed on close) */
 
     // ---- Preferences ----
     PREFERENCES_MODAL: 'preferences-modal',
@@ -2147,6 +2173,7 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_INPUT: '.task-input',
     TASK_LIST_CONTAINER: '.task-list-container',
     TASK_CARD: '.task-card',
+    ROUTINE_FOOTER_FOCUS: '[data-footer-focus]',   // a control in a plugin's routine footer that gets focus back after a redraw (ui/routineFooterRegistry.js)
     TITLE_ROW: '.title-row',
     // Fixed header + mode-selector wrapper — measured by headerLayoutManager to
     // publish --header-total-height (note: this is a CLASS, not an id).
@@ -2468,6 +2495,7 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_OPTIONS_MODAL: '.task-options-modal',
     TASK_OPTION_ITEM: '.task-option-item',
     TASK_OPTION_ITEM_SELECTED: '.task-option-item.selected',
+    PLUGIN_OPTION_ITEM: '.task-option-item.plugin-option-item',   /* a plugin's row in the customizer */
     TASK_OPTION_PREVIEW: '.task-option-preview',
     OPTION_CHECKBOX: '.option-checkbox',
     OPTION_CHECKBOX_CONTAINER: '.option-checkbox-container',
@@ -2523,6 +2551,9 @@ export const DATA_SELECTORS = Object.freeze({
     taskById: (id) => `.task[data-task-id="${CSS.escape(id)}"]`,
     recurringTaskById: (id) => `.recurring-task-item[data-task-id="${CSS.escape(id)}"]`,
     elementByTaskId: (id) => `[data-task-id="${CSS.escape(id)}"]`,
+    // A plugin-supplied task option button, by its registered option id
+    // (task/taskOptionRegistry.js). Escaped for the same reason as the ids above.
+    pluginTaskOptionById: (id) => `.task-btn[data-plugin-option="${CSS.escape(id)}"]`,
     TASK_ID_ELEMENT: '[data-task-id]',
     menuSectionByName: (name) => `.menu-section[data-section="${name}"]`,
     settingsSectionByName: (name) => `.settings-section[data-section="${name}"]`,

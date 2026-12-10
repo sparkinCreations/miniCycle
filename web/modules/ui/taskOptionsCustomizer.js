@@ -21,6 +21,7 @@ import { getIcon } from '../utils/icons.js';
 import { isClickOnNotification } from './modalUtils.js';
 import { isTouchCapable } from '../utils/deviceDetection.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { PLUGIN_RESULT } from '../other/pluginCatalog.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -43,7 +44,11 @@ const di = createDIModule('TaskOptionsCustomizer', {
     DEFAULT_TASK_OPTION_BUTTONS: optional(null),
     safeAddEventListener: optional(null),
     getModal: optional(null),
-    showTaskOptionsTourNotification: optional(null)
+    showTaskOptionsTourNotification: optional(null),
+    // Accessor for the plugin controller (other/pluginController.js): lists the
+    // plugins this build offers and applies the user's choices. Without it the
+    // modal simply has no plugins section.
+    pluginController: optional(null)
 });
 
 /**
@@ -383,6 +388,7 @@ export class TaskOptionsCustomizer {
                         <div class="task-options-list-column">
                             <div class="task-options-list">
                                 ${this.buildOptionsList(currentOptions)}
+                                <div id="${DOM_IDS.TASK_OPTIONS_PLUGINS}">${this.buildPluginsSection(cycleId)}</div>
                             </div>
                             <p class="modal-footer-note">${getLabel('taskOptions.changesApply')}</p>
                         </div>
@@ -415,6 +421,7 @@ export class TaskOptionsCustomizer {
 
         // Attach event listeners
         this.attachModalListeners(modal, cycleId);
+        this.attachPluginListeners(modal, cycleId);
 
         // Show modal using native dialog API
         modal._previousFocus = document.activeElement;
@@ -545,8 +552,16 @@ export class TaskOptionsCustomizer {
     attachModalListeners(modal, cycleId) {
         const closeBtn = modal.querySelector(`#${DOM_IDS.CLOSE_TASK_OPTIONS_BTN}`);
         const resetBtn = modal.querySelector(`#${DOM_IDS.RESET_TASK_OPTIONS_BTN}`);
-        const checkboxes = modal.querySelectorAll('input[type="checkbox"]');
-        const optionItems = modal.querySelectorAll(DOM_SELECTORS.TASK_OPTION_ITEM);
+        // Built-in options only: `[data-option]` / `[data-option-key]` leave out the
+        // plugin rows, which are saved through the plugin controller and wired
+        // in attachPluginListeners(). Swept up here, a plugin checkbox would be
+        // written into the routine's taskOptionButtons.
+        const checkboxes = modal.querySelectorAll('input[type="checkbox"][data-option]');
+        const optionItems = modal.querySelectorAll(`${DOM_SELECTORS.TASK_OPTION_ITEM}[data-option-key]`);
+        const clearSelection = () => {
+            modal.querySelectorAll(DOM_SELECTORS.TASK_OPTION_ITEM_SELECTED)
+                .forEach(i => i.classList.remove(DOM_CLASSES.SELECTED));
+        };
         const previewContent = modal.querySelector(`#${DOM_IDS.OPTION_PREVIEW_CONTENT}`);
 
         // Use safeAddEventListener (prefer injected, fallback inline)
@@ -560,25 +575,7 @@ export class TaskOptionsCustomizer {
             safeAdd(checkbox, 'change', checkbox._changeHandler);
 
             // Keyboard: Enter toggles, Arrow Up/Down navigates between options
-            checkbox._keydownHandler = (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    if (!checkbox.disabled) {
-                        checkbox.checked = !checkbox.checked;
-                        checkbox.dispatchEvent(new Event('change', { bubbles: true }));
-                    }
-                } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    const visible = [...modal.querySelectorAll('input[type="checkbox"]:not(:disabled)')]
-                        .filter(cb => cb.offsetParent !== null);
-                    const idx = visible.indexOf(checkbox);
-                    if (idx === -1) return;
-                    const next = e.key === 'ArrowDown'
-                        ? (idx + 1) % visible.length
-                        : (idx - 1 + visible.length) % visible.length;
-                    visible[next].focus();
-                }
-            };
+            checkbox._keydownHandler = (e) => this.handleOptionCheckboxKeydown(e, checkbox, modal);
             safeAdd(checkbox, 'keydown', checkbox._keydownHandler);
         });
 
@@ -605,8 +602,11 @@ export class TaskOptionsCustomizer {
             const label = item.dataset.optionLabel;
             const description = item.dataset.optionDescription;
 
-            // Get icon from BUTTON_CONFIG to avoid HTML escaping issues
-            const icon = BUTTON_CONFIG[optionIndex]?.icon || '';
+            // Get icon from BUTTON_CONFIG to avoid HTML escaping issues. A plugin
+            // row carries its catalog icon NAME instead (trusted, never user text).
+            const icon = item.dataset.pluginIcon
+                ? getIcon(item.dataset.pluginIcon)
+                : (BUTTON_CONFIG[optionIndex]?.icon || '');
 
             const achievementNote = item.dataset.optionKey === 'deleteWhenComplete'
                 ? `<p class="preview-option-note">${getLabel('taskOptions.achievementNote')}</p>`
@@ -632,6 +632,13 @@ export class TaskOptionsCustomizer {
                 }
             }, 80);
         };
+
+        // The plugin rows are redrawn when a plugin is added or removed, so they
+        // reach the preview through the modal rather than through closures
+        // bound to nodes that no longer exist.
+        modal._showPreview = showPreview;
+        modal._hidePreview = hidePreview;
+        modal._clearSelection = clearSelection;
 
         optionItems.forEach(item => {
             // Desktop: hover (suppressed after touch to prevent simulated mouse events)
@@ -683,7 +690,7 @@ export class TaskOptionsCustomizer {
 
                 // Single tap: show preview and mark selected
                 showPreview(item);
-                optionItems.forEach(i => i.classList.remove(DOM_CLASSES.SELECTED));
+                clearSelection();
                 item.classList.add(DOM_CLASSES.SELECTED);
             };
             safeAdd(item, 'click', item._clickHandler);
@@ -711,7 +718,7 @@ export class TaskOptionsCustomizer {
                 const isOnPreview = e.target.closest(DOM_SELECTORS.TASK_OPTION_PREVIEW);
                 const isOnButton = e.target.closest('button');
                 if (!isOnItem && !isOnPreview && !isOnButton) {
-                    optionItems.forEach(i => i.classList.remove(DOM_CLASSES.SELECTED));
+                    clearSelection();
                     previewContent.innerHTML = `<p class="preview-placeholder"><span class="desktop-text">${getLabel('taskOptions.previewHover')}</span><span class="mobile-text">${getLabel('taskOptions.previewTap')}</span> ${getLabel('taskOptions.previewInstruction')}</p>`;
                 }
             };
@@ -731,6 +738,247 @@ export class TaskOptionsCustomizer {
             e.preventDefault(); // Prevent native close to do our cleanup
             this.closeModal(modal);
         });
+    }
+
+    /**
+     * Keyboard handling shared by every checkbox in the list, plugin rows
+     * included: Enter toggles, Arrow Up/Down moves between the options.
+     * @param {KeyboardEvent} e
+     * @param {HTMLInputElement} checkbox
+     * @param {HTMLElement} modal
+     */
+    handleOptionCheckboxKeydown(e, checkbox, modal) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            if (!checkbox.disabled) {
+                checkbox.checked = !checkbox.checked;
+                checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            const visible = [...modal.querySelectorAll('input[type="checkbox"]:not(:disabled)')]
+                .filter(cb => cb.offsetParent !== null);
+            const idx = visible.indexOf(checkbox);
+            if (idx === -1) return;
+            const next = e.key === 'ArrowDown'
+                ? (idx + 1) % visible.length
+                : (idx - 1 + visible.length) % visible.length;
+            visible[next].focus();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Task Button Plugins (first-party plugins — other/pluginController.js)
+    // ------------------------------------------------------------------
+
+    /**
+     * The "Task Button Plugins" section for one routine, or an empty string
+     * when this build offers no plugin (a released build before Task Timer
+     * ships) — the modal then looks exactly as it did before plugins existed.
+     *
+     * A plugin that is not added shows an Add button. Once added it shows a
+     * checkbox — show its button in THIS routine — and a Remove button, which
+     * takes it off the device (its data is kept).
+     * @param {string} cycleId - The routine being customized
+     * @returns {string} HTML. Every interpolated value is a label or a catalog
+     *   constant; nothing here is user text.
+     */
+    buildPluginsSection(cycleId) {
+        const controller = this.deps.pluginController?.();
+        const plugins = controller ? controller.listPlugins(cycleId) : [];
+        if (plugins.length === 0) return '';
+
+        const escapeAttr = (str) => String(str).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+        const rows = plugins.map(plugin => {
+            const name = getLabel(plugin.nameKey);
+            const description = getLabel(plugin.descriptionKey);
+            const baseId = `plugin-option-${plugin.id}`;
+            const shared = `
+                        <span class="option-icon">${getIcon(plugin.icon)}</span>
+                        <span class="option-label" id="${baseId}-label">${name}</span>
+                        <span id="${baseId}-description" class="sr-only">${description}</span>`;
+
+            if (!plugin.added) {
+                return `
+                <div class="task-option-item plugin-option-item"
+                     data-plugin-id="${plugin.id}"
+                     data-plugin-icon="${escapeAttr(plugin.icon)}"
+                     data-option-label="${escapeAttr(name)}"
+                     data-option-description="${escapeAttr(description)}">
+                    <div class="option-compact-content">${shared}
+                        <button type="button" class="btn btn-primary btn-sm plugin-row-btn"
+                                data-plugin-add="${plugin.id}"
+                                aria-label="${escapeAttr(getLabel('taskOptions.pluginAddAria', { vars: { name } }))}"
+                                aria-describedby="${baseId}-description">${getLabel('taskOptions.pluginAdd')}</button>
+                    </div>
+                </div>`;
+            }
+
+            return `
+                <div class="task-option-item plugin-option-item"
+                     data-plugin-id="${plugin.id}"
+                     data-plugin-icon="${escapeAttr(plugin.icon)}"
+                     data-option-label="${escapeAttr(name)}"
+                     data-option-description="${escapeAttr(description)}">
+                    <div class="option-checkbox-container">
+                        <input
+                            type="checkbox"
+                            id="${baseId}"
+                            name="${baseId}"
+                            data-plugin-toggle="${plugin.id}"
+                            ${plugin.shownInRoutine ? 'checked' : ''}
+                            class="option-checkbox"
+                            aria-labelledby="${baseId}-label"
+                            aria-describedby="${baseId}-description"
+                        >
+                        <span class="custom-checkbox"></span>
+                    </div>
+                    <div class="option-compact-content">${shared}
+                        <button type="button" class="btn btn-secondary btn-sm plugin-row-btn"
+                                data-plugin-remove="${plugin.id}"
+                                aria-label="${escapeAttr(getLabel('taskOptions.pluginRemoveAria', { vars: { name } }))}">${getLabel('taskOptions.pluginRemove')}</button>
+                    </div>
+                </div>`;
+        });
+
+        return `
+            <div class="options-section plugins-section">
+                <div class="section-header">
+                    <h3><span class="icon" aria-hidden="true">${getIcon('plus')}</span> ${getLabel('taskOptions.plugins')}</h3>
+                </div>
+                <div class="section-options">
+                    ${rows.join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    /**
+     * Wire the plugins section. One set of delegated listeners on its
+     * container, because the rows inside are redrawn after every Add / Remove;
+     * closeModal() removes them.
+     * @param {HTMLElement} modal
+     * @param {string} cycleId
+     */
+    attachPluginListeners(modal, cycleId) {
+        const host = modal.querySelector(`#${DOM_IDS.TASK_OPTIONS_PLUGINS}`);
+        if (!host) return;
+        const safeAdd = this.deps.safeAddEventListener;
+        const rowOf = (target) => target.closest?.(DOM_SELECTORS.PLUGIN_OPTION_ITEM);
+
+        host._clickHandler = (e) => {
+            const addBtn = e.target.closest('[data-plugin-add]');
+            if (addBtn) {
+                this.changePlugin(modal, cycleId, addBtn.dataset.pluginAdd, 'add');
+                return;
+            }
+            const removeBtn = e.target.closest('[data-plugin-remove]');
+            if (removeBtn) {
+                this.changePlugin(modal, cycleId, removeBtn.dataset.pluginRemove, 'remove');
+                return;
+            }
+
+            const row = rowOf(e.target);
+            if (!row || e.target.classList.contains(DOM_CLASSES.OPTION_CHECKBOX)) return;
+            const checkbox = row.querySelector(DOM_SELECTORS.OPTION_CHECKBOX);
+            if (checkbox && !e.target.closest(DOM_SELECTORS.OPTION_LABEL)) {
+                // Left zone (checkbox + icon area) toggles, like the built-in rows
+                checkbox.checked = !checkbox.checked;
+                checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+                return;
+            }
+            // Label: show the description and mark the row selected
+            modal._showPreview?.(row);
+            modal._clearSelection?.();
+            row.classList.add(DOM_CLASSES.SELECTED);
+        };
+        safeAdd(host, 'click', host._clickHandler);
+
+        host._changeHandler = (e) => {
+            const pluginId = e.target.dataset?.pluginToggle;
+            if (pluginId) this.changePlugin(modal, cycleId, pluginId, e.target.checked ? 'show' : 'hide');
+        };
+        safeAdd(host, 'change', host._changeHandler);
+
+        host._keydownHandler = (e) => {
+            if (e.target.dataset?.pluginToggle) this.handleOptionCheckboxKeydown(e, e.target, modal);
+        };
+        safeAdd(host, 'keydown', host._keydownHandler);
+
+        // Preview on hover and on keyboard focus. mouseover/mouseout bubble
+        // (mouseenter does not), so moving within one row is filtered out.
+        host._mouseoverHandler = (e) => {
+            const row = rowOf(e.target);
+            if (row && !row.contains(e.relatedTarget)) modal._showPreview?.(row);
+        };
+        host._mouseoutHandler = (e) => {
+            const row = rowOf(e.target);
+            if (row && !row.contains(e.relatedTarget)) modal._hidePreview?.();
+        };
+        host._focusinHandler = (e) => {
+            const row = rowOf(e.target);
+            if (row) modal._showPreview?.(row);
+        };
+        safeAdd(host, 'mouseover', host._mouseoverHandler);
+        safeAdd(host, 'mouseout', host._mouseoutHandler);
+        safeAdd(host, 'focusin', host._focusinHandler);
+    }
+
+    /**
+     * Apply one plugin choice, tell the user what happened, and redraw the
+     * section from stored state (never from what the row looked like).
+     * @param {HTMLElement} modal
+     * @param {string} cycleId
+     * @param {string} pluginId
+     * @param {'add'|'remove'|'show'|'hide'} action
+     * @returns {Promise<void>}
+     */
+    async changePlugin(modal, cycleId, pluginId, action) {
+        const controller = this.deps.pluginController?.();
+        if (!controller || modal._pluginChangeInFlight) return;
+        modal._pluginChangeInFlight = true;
+
+        const entry = controller.listPlugins(cycleId).find(plugin => plugin.id === pluginId);
+        const name = entry ? getLabel(entry.nameKey) : pluginId;
+        let result;
+        try {
+            if (action === 'add') result = await controller.addPlugin(pluginId, cycleId);
+            else if (action === 'remove') result = await controller.removePlugin(pluginId);
+            else result = await controller.setShownInRoutine(pluginId, cycleId, action === 'show');
+        } catch (error) {
+            console.error(`Plugin ${pluginId}: '${action}' failed`, error);
+            result = PLUGIN_RESULT.NOT_SAVED;
+        } finally {
+            modal._pluginChangeInFlight = false;
+        }
+
+        const notify = this.deps.showNotification;
+        const okMessage = {
+            add: () => getLabel('notify.pluginAdded', { vars: { name } }),
+            remove: () => getLabel('notify.pluginRemoved', { vars: { name } }),
+            show: () => getLabel('notify.taskOptionEnabled', { vars: { option: name } }),
+            hide: () => getLabel('notify.taskOptionDisabled', { vars: { option: name } })
+        };
+        if (result === PLUGIN_RESULT.OK) {
+            notify?.(okMessage[action](), 'info', UI_TIMEOUTS.NOTIFICATION_SHORT);
+        } else if (result === PLUGIN_RESULT.NEWER_DATA) {
+            notify?.(getLabel('notify.pluginNewerData', { vars: { name } }), 'warning', UI_TIMEOUTS.NOTIFICATION_LONG);
+        } else if (result === PLUGIN_RESULT.LOAD_FAILED) {
+            notify?.(getLabel('notify.pluginStartFailed', { vars: { name } }), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
+        } else {
+            notify?.(getLabel('notify.pluginNotSaved'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
+        }
+
+        // The modal may have been closed while the plugin was loading.
+        const host = modal.isConnected ? modal.querySelector(`#${DOM_IDS.TASK_OPTIONS_PLUGINS}`) : null;
+        if (!host) return;
+        host.innerHTML = this.buildPluginsSection(cycleId);
+
+        // The control that was pressed is gone after the redraw; put focus on
+        // the row's new first control so keyboard users are not dropped.
+        const row = [...host.querySelectorAll(DOM_SELECTORS.PLUGIN_OPTION_ITEM)]
+            .find(item => item.dataset.pluginId === pluginId);
+        row?.querySelector('input, button')?.focus({ focusVisible: false });
     }
 
     /**
@@ -925,6 +1173,17 @@ export class TaskOptionsCustomizer {
             if (item._clickHandler) { item.removeEventListener('click', item._clickHandler); item._clickHandler = null; }
         });
         if (modal._overlayClickHandler) { modal.removeEventListener('click', modal._overlayClickHandler); modal._overlayClickHandler = null; }
+        const pluginsHost = modal.querySelector(`#${DOM_IDS.TASK_OPTIONS_PLUGINS}`);
+        if (pluginsHost) {
+            [['click', '_clickHandler'], ['change', '_changeHandler'], ['keydown', '_keydownHandler'],
+                ['mouseover', '_mouseoverHandler'], ['mouseout', '_mouseoutHandler'], ['focusin', '_focusinHandler']
+            ].forEach(([type, key]) => {
+                if (pluginsHost[key]) { pluginsHost.removeEventListener(type, pluginsHost[key]); pluginsHost[key] = null; }
+            });
+        }
+        modal._showPreview = null;
+        modal._hidePreview = null;
+        modal._clearSelection = null;
         const modalContent = modal.querySelector(DOM_SELECTORS.TASK_OPTIONS_MODAL);
         if (modalContent?._deselectHandler) { modalContent.removeEventListener('click', modalContent._deselectHandler); modalContent._deselectHandler = null; }
 

@@ -31,9 +31,9 @@
 // §1 VERSION IDENTITY (update-version.sh rewrites the three vars below — keep
 //    their exact `var NAME = …` shapes) + the build-injected module map.
 // ═══════════════════════════════════════════════════════════════════════════
-var APP_VERSION = '2.703';
-var CACHE_VERSION = 'v1546';
-var CACHE_VERSION_NUMBER = 1546; // Numeric version matching version.js (for synthetic fallback)
+var APP_VERSION = '2.704';
+var CACHE_VERSION = 'v1547';
+var CACHE_VERSION_NUMBER = 1547; // Numeric version matching version.js (for synthetic fallback)
 var STATIC_CACHE = 'miniCycle-static-' + CACHE_VERSION;
 var DYNAMIC_CACHE = 'miniCycle-dynamic-' + CACHE_VERSION;
 // Unlocked mini-games, filled only on the page's CACHE_UNLOCKED_GAMES message
@@ -188,6 +188,7 @@ var BOOT_CRITICAL = [
   './modules/utils/readableText.js',
   './modules/utils/darkModeLook.js',           // static import of themeManager (dark mode hides a theme)
   './modules/utils/cycleMode.js',
+  './modules/utils/pluginData.js',
   './modules/utils/priorityLevel.js',
   './modules/utils/taskSort.js',
   './modules/utils/dueDateUtils.js',
@@ -204,6 +205,8 @@ var BOOT_CRITICAL = [
   './modules/task/taskValidation.js',
   './modules/task/dragDropManager.js',
   './modules/task/taskButtons.js',
+  './modules/task/taskOptionRegistry.js',
+  './modules/ui/routineFooterRegistry.js',
   './modules/task/taskCompletion.js',
   './modules/task/taskCRUD.js',
   './modules/task/taskCycleReset.js',
@@ -326,6 +329,12 @@ var BOOT_CRITICAL = [
   './modules/features/backupReminder.js',
   './modules/features/soundEffects.js',
   './modules/other/basicPluginSystem.js',
+  './modules/other/pluginEvents.js',
+  './modules/other/pluginCatalog.js',
+  './modules/other/pluginController.js',
+  './modules/other/sampleButtonPlugin.js',
+  './modules/other/taskTimerModel.js',
+  './modules/other/taskTimerPlugin.js',
   // July 2026 drift fix (test:sw caught these missing):
   './modules/features/uxRatings.js',
   './modules/ui/focusTaskPanel.js',
@@ -352,6 +361,7 @@ var CSS_FILES = [
   './styles/components/task-input.css?v=' + APP_VERSION,
   './styles/components/task-list.css?v=' + APP_VERSION,
   './styles/components/task-options.css?v=' + APP_VERSION,
+  './styles/components/task-timer.css?v=' + APP_VERSION,
   './styles/components/buttons.css?v=' + APP_VERSION,
   './styles/components/icons.css?v=' + APP_VERSION,
   './styles/components/modals.css?v=' + APP_VERSION,

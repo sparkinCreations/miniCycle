@@ -498,7 +498,7 @@ Customize app colors and visual appearance.
 | Feature | Description | Module |
 |---------|-------------|--------|
 | Basic Plugin Architecture | Hook registration and events | `other/basicPluginSystem.js` |
-| Example Plugins | Reference implementations | `other/exampleTimeTrackerPlugin.js` |
+| Task Timer | Opt-in plugin: time a routine's cycle and its tasks, with a history per routine | `other/taskTimerPlugin.js` |
 
 ---
 

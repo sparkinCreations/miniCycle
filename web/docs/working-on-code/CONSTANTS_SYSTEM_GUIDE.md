@@ -253,7 +253,7 @@ localStorage.setItem(STORAGE_KEYS.DARK_MODE, 'true');
 | `MILESTONE_UNLOCKS` | `'milestoneUnlocks'` | Achievement progress |
 | `DARK_MODE` | `'darkModeEnabled'` | Dark mode preference |
 | `CURRENT_THEME` | `'currentTheme'` | Active color theme |
-| `TIME_TRACKER` | `'timeTrackerData'` | Plugin: time tracker |
+| `TIME_TRACKER` | `'timeTrackerData'` | Key of the removed example tracker; kept so the factory reset still sweeps it |
 
 ---
 

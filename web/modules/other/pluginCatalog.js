@@ -1,0 +1,104 @@
+/**
+ * Plugin Catalog — the allowlist of first-party plugins.
+ *
+ * A plugin exists for miniCycle only if it is listed here. Each entry names a
+ * DEFERRED module in moduleManifests.js, so plugin code is always a file that
+ * shipped with this build (precached, covered by the DI and offline gates) —
+ * never a URL, never something a backup or a routine file can introduce. An id
+ * found in stored data that is not in this list stays what pluginData.js makes
+ * it: opaque, kept, and never run.
+ *
+ * Entry fields:
+ *   id             stable id; also the key of the plugin's data namespace
+ *   moduleName     deferred manifest module whose init returns the definition
+ *                  ({ id, onLoad(host), onUnload(host), onEvent(event, host) })
+ *   version        the plugin's code version (stamped as lastUsedPluginVersion)
+ *   dataVersion    the newest data version this code reads. Stored data with a
+ *                  higher one came from a newer build and is left alone.
+ *   icon           utils/icons.js name, shown in Customize Task Buttons
+ *   nameKey        defaultLabels.js key for its name
+ *   descriptionKey defaultLabels.js key for the one-line description
+ *   devOnly        listed only on the local dev server (see isDevHost)
+ *
+ * Task Timer (other/taskTimerPlugin.js) is the first released entry
+ * (docs/future-work/MINICYCLE_PLUGIN_SYSTEM_AND_TASK_TIMER_PLAN.md, Milestone
+ * D). The sample button stays dev-only, as the small plugin to debug the
+ * plumbing with.
+ *
+ * Pure: no DOM, no DI, no storage access.
+ *
+ * @module other/pluginCatalog
+ */
+
+export const FIRST_PARTY_PLUGINS = Object.freeze([
+    Object.freeze({
+        id: 'taskTimer',
+        moduleName: 'taskTimerPlugin',
+        version: '1.0.0',
+        dataVersion: 1,             // TIMER_DATA_VERSION in taskTimerModel.js; a test keeps the two equal
+        icon: 'clock',
+        nameKey: 'plugin.taskTimerName',
+        descriptionKey: 'plugin.taskTimerDescription'
+    }),
+    Object.freeze({
+        id: 'sampleButton',
+        moduleName: 'sampleButtonPlugin',
+        version: '1.0.0',
+        dataVersion: 1,
+        icon: 'star',
+        nameKey: 'plugin.sampleButtonName',
+        descriptionKey: 'plugin.sampleButtonDescription',
+        devOnly: true
+    })
+]);
+
+/**
+ * How a plugin request ended (pluginController.js returns these; the
+ * customizer turns them into messages). Lives here because this file is only
+ * ever imported statically, so both sides share one copy.
+ */
+export const PLUGIN_RESULT = Object.freeze({
+    OK: 'ok',
+    UNKNOWN: 'unknown',             // not in this build's catalog
+    NEWER_DATA: 'newer-data',       // stored data came from a newer plugin version
+    NOT_SAVED: 'not-saved',         // the choice could not be stored
+    LOAD_FAILED: 'load-failed',     // the plugin's code could not be started
+    NOT_ADDED: 'not-added'          // per-routine change for a plugin that is not added
+});
+
+/**
+ * True only on the local development server: plain http on localhost or a LAN
+ * address (phone testing). Every shipped build is something else — https on
+ * minicycle.app, `https://localhost` in the Android app, `capacitor://` on
+ * iOS, `app://` on desktop, `chrome-extension://` in the extension — so a
+ * devOnly plugin cannot appear in any of them.
+ * @param {{protocol?: string, hostname?: string}} [loc]
+ * @returns {boolean}
+ */
+export function isDevHost(loc = globalThis.location) {
+    if (!loc || loc.protocol !== 'http:') return false;
+    const host = loc.hostname || '';
+    return host === 'localhost' || /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+}
+
+/**
+ * The plugins this build offers on this host.
+ * @param {Object} [options]
+ * @param {boolean} [options.devHost] - Override host detection (tests)
+ * @param {ReadonlyArray<Object>} [options.catalog] - Override the list (tests)
+ * @returns {Object[]}
+ */
+export function listAvailablePlugins({ devHost = isDevHost(), catalog = FIRST_PARTY_PLUGINS } = {}) {
+    return catalog.filter(entry => devHost || entry.devOnly !== true);
+}
+
+/**
+ * One offered plugin by id, or null. An id that is unknown — or dev-only on a
+ * released build — is not offered, so it is never loaded.
+ * @param {string} id
+ * @param {Object} [options] - Same as listAvailablePlugins
+ * @returns {Object|null}
+ */
+export function getCatalogEntry(id, options) {
+    return listAvailablePlugins(options).find(entry => entry.id === id) || null;
+}

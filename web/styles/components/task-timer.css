@@ -1,0 +1,232 @@
+/* =============================================================================
+   TASK TIMER PLUGIN (modules/other/taskTimerPlugin.js)
+
+   Two surfaces: the strip at the bottom of the routine card, drawn into the
+   routine footer slot (modules/ui/routineFooterRegistry.js), and the Timer
+   History dialog. The Play/Pause task button is styled with the other plugin
+   task buttons in task-options.css.
+
+   Placement and type only. Buttons take their look from the button system
+   (buttons.css); the dialog takes its frame from modals.css.
+   ============================================================================= */
+
+/* The slot exists only while a plugin has something to show. It never grows
+   or shrinks with the card: the task list above it is what scrolls. */
+.routine-footer-slot {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+
+.task-timer-strip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--space-10);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    border-radius: var(--radius-md);
+    /* The same glass as the help window beside the card, so it follows the
+       theme, dark mode and the Personalization panel settings with it. */
+    background: var(--pref-panel-bg);
+    border: 1px solid var(--pref-panel-border);
+    color: var(--pref-panel-text, var(--help-window-text));
+    -webkit-backdrop-filter: blur(var(--pref-panel-blur));
+    backdrop-filter: blur(var(--pref-panel-blur));
+    font-size: var(--font-size-sm);
+}
+
+body.dark-mode .task-timer-strip {
+    color: var(--pref-panel-text, var(--panel-text-default));
+}
+
+/* Focus View darkens the panel glass and writes on it in white, as it does
+   for the help window (focus-mode.css). */
+body.focus-mode .task-timer-strip {
+    color: var(--color-white);
+}
+
+.task-timer-icon {
+    flex: 0 0 auto;
+    display: inline-flex;
+}
+
+.task-timer-readout {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    row-gap: 0;
+}
+
+/* Digits that do not shift as they change. */
+.task-timer-time {
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-semibold);
+}
+
+.task-timer-task {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.task-timer-task-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.task-timer-message {
+    white-space: normal;
+    text-align: left;
+}
+
+.task-timer-actions {
+    flex: 0 0 auto;
+    display: flex;
+    gap: var(--space-1);
+}
+
+/* The question after an interrupted run is a sentence and two buttons: the
+   sentence keeps a readable width beside the icon and the buttons drop under
+   it when the card is too narrow for both. */
+.task-timer-strip--asking {
+    flex-wrap: wrap;
+    padding-block: var(--space-2);
+}
+
+.task-timer-strip--asking .task-timer-readout {
+    flex: 1 1 0;
+    min-width: 12rem;
+}
+
+.task-timer-strip--asking .task-timer-actions {
+    margin-left: auto;
+}
+
+/* -----------------------------------------------------------------------------
+   Timer History dialog
+   ----------------------------------------------------------------------------- */
+
+.task-timer-history {
+    --modal-pad: var(--space-5);
+    width: var(--modal-width-md);
+    padding: var(--modal-pad);
+    border-radius: var(--modal-radius);
+    text-align: center;
+}
+
+.task-timer-history-title {
+    margin: 0;
+    font-size: var(--modal-title-size);
+    font-weight: var(--modal-title-weight);
+}
+
+.task-timer-history .modal-subtitle {
+    margin: var(--space-1) 0 var(--space-4);
+}
+
+.task-timer-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-height: 50vh;
+    overflow-y: auto;
+    text-align: left;
+}
+
+.task-timer-cycle {
+    border: 1px solid var(--theme-border);
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-3);
+}
+
+.task-timer-cycle-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    cursor: pointer;
+}
+
+.task-timer-cycle-heading,
+.task-timer-cycle-total {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.task-timer-cycle-total {
+    align-items: flex-end;
+    flex: 0 0 auto;
+}
+
+.task-timer-cycle-title {
+    font-weight: var(--font-weight-semibold);
+}
+
+.task-timer-cycle-when,
+.task-timer-cycle-note,
+.task-timer-task-reason,
+.task-timer-cycle-empty,
+.task-timer-history-empty {
+    font-size: var(--font-size-sm);
+    color: var(--theme-text-muted);
+}
+
+.task-timer-task-list {
+    list-style: none;
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) 0 0;
+    border-top: 1px solid var(--theme-border);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.task-timer-task-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+}
+
+.task-timer-task-row .task-timer-task-name {
+    flex: 1 1 auto;
+}
+
+.task-timer-task-row .task-timer-task-reason {
+    flex: 0 0 auto;
+}
+
+.task-timer-cycle-empty {
+    margin: var(--space-2) 0 0;
+}
+
+.task-timer-history-empty {
+    margin: var(--space-4) 0;
+    text-align: center;
+}
+
+/* Show older (left, when there is more) and Delete history (right). */
+.task-timer-history-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+.task-timer-history-tools .btn[hidden] {
+    display: none;
+}
+
+.task-timer-history-tools .btn-danger {
+    margin-left: auto;
+}

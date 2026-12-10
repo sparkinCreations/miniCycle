@@ -662,15 +662,15 @@ miniCycle-main.js (entrypoint)
 
 ---
 
-### `other/` - Experimental & Plugin Examples (3 modules)
-**Purpose:** Example code and experimental features
-**When to add here:** Plugins, prototypes, proof-of-concepts
+### `other/` - Plugins
+**Purpose:** The plugin system and the plugins that ship with the app
+**When to add here:** Plugins and the code that hosts them
 
-- `basicPluginSystem.js` - Plugin architecture proof-of-concept
-- `exampleTimeTrackerPlugin.js` - Example plugin implementation
-- `pluginIntegrationGuide.js` - Plugin integration documentation
+- `basicPluginSystem.js` - Plugin manager and the host API a plugin is given
+- `pluginCatalog.js`, `pluginController.js`, `pluginEvents.js` - Which plugins are offered, adding/removing them per routine, and the events they receive
+- `sampleButtonPlugin.js` - Dev-only sample plugin (a test fixture for the plugin path)
+- `taskTimerModel.js`, `taskTimerPlugin.js` - Task Timer: the timing state machine and the plugin around it
 
-**Philosophy:** Examples should be runnable code, not just docs.
 
 **Reasoning:** If we add official plugin support, these examples show how to build them.
 

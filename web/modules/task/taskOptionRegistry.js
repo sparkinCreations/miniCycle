@@ -1,0 +1,177 @@
+/**
+ * Task Option Registry — the extension point for plugin-supplied task buttons.
+ *
+ * taskButtons.js builds every task's option row from a fixed list. A trusted
+ * first-party plugin adds to that row by REGISTERING a definition here (through
+ * its host, see basicPluginSystem.js) instead of reaching into the DOM:
+ *
+ *   {
+ *     id:        'taskTimer.playPause',     // unique; also the button's data attribute
+ *     pluginId:  'taskTimer',               // whose routine opt-in decides visibility
+ *     icon:      'play' | (ctx) => 'pause', // a name from utils/icons.js
+ *     labelKey:  'plugin.x' | (ctx) => key, // a defaultLabels.js key: name, title, long-press hint
+ *     isPressed: (ctx) => boolean,          // optional; makes it a toggle (aria-pressed)
+ *     onClick:   (ctx) => void | Promise    // ctx = { taskId, routineId }
+ *   }
+ *
+ * A definition is drawn only in routines the user turned the plugin on for:
+ * state.plugins[pluginId].requestedEnabled and enabledRoutineIds (pluginData.js).
+ * Nothing registered means nothing drawn — an install with no plugin is
+ * unchanged.
+ *
+ * Module state, on purpose: this file is only ever imported statically (never
+ * through the loader's `?v=` URL), so taskButtons and the plugin system share
+ * one instance. Do not add it to moduleManifests.js.
+ *
+ * @module task/taskOptionRegistry
+ */
+
+import { DOM_CLASSES, DATA_SELECTORS } from '../core/constants.js';
+import { getLabel } from '../labels/labelResolver.js';
+import { createIconElement } from '../utils/icons.js';
+import { getPluginNamespace, isValidPluginId } from '../utils/pluginData.js';
+
+const OPTION_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/;
+
+/** @type {Map<string, Object>} Registered definitions, in registration order */
+const definitions = new Map();
+
+/**
+ * @param {*} def
+ * @returns {string|null} Why the definition is unusable, or null when it is fine
+ */
+function describeProblem(def) {
+    if (!def || typeof def !== 'object') return 'not an object';
+    if (typeof def.id !== 'string' || !OPTION_ID_PATTERN.test(def.id)) return 'invalid id';
+    if (!isValidPluginId(def.pluginId)) return 'invalid pluginId';
+    if (typeof def.icon !== 'string' && typeof def.icon !== 'function') return 'icon must be a name or a function';
+    if (typeof def.labelKey !== 'string' && typeof def.labelKey !== 'function') return 'labelKey must be a key or a function';
+    if (typeof def.onClick !== 'function') return 'onClick must be a function';
+    if (def.isPressed !== undefined && typeof def.isPressed !== 'function') return 'isPressed must be a function';
+    return null;
+}
+
+/**
+ * Register a task option. Returns the function that removes it again.
+ * @param {Object} def - See the module header
+ * @returns {Function} Unregister
+ * @throws {Error} On an unusable definition or an id that is already taken
+ */
+export function registerTaskOption(def) {
+    const problem = describeProblem(def);
+    if (problem) throw new Error(`Task option rejected: ${problem}`);
+    if (definitions.has(def.id)) throw new Error(`Task option '${def.id}' is already registered`);
+    const stored = Object.freeze({ ...def });
+    definitions.set(stored.id, stored);
+    return () => {
+        if (definitions.get(stored.id) === stored) definitions.delete(stored.id);
+    };
+}
+
+/**
+ * @param {string} id
+ * @returns {Object|null} The registered definition, or null
+ */
+export function getTaskOption(id) {
+    return definitions.get(id) || null;
+}
+
+/**
+ * The definitions to draw for one routine: registered, and the user turned
+ * the owning plugin on for that routine.
+ * @param {Object|null} state - AppState.get()
+ * @param {string|null} routineId
+ * @returns {Object[]}
+ */
+export function getTaskOptionsForRoutine(state, routineId) {
+    if (definitions.size === 0 || !routineId) return [];
+    const visible = [];
+    for (const def of definitions.values()) {
+        const ns = getPluginNamespace(state, def.pluginId);
+        if (ns && ns.requestedEnabled === true && Array.isArray(ns.enabledRoutineIds) && ns.enabledRoutineIds.includes(routineId)) {
+            visible.push(def);
+        }
+    }
+    return visible;
+}
+
+/**
+ * Read one of a definition's values that may be a constant or a function of
+ * the task. A throwing plugin callback yields the fallback, never an error in
+ * the task list.
+ */
+function resolve(value, ctx, fallback) {
+    if (typeof value !== 'function') return value === undefined ? fallback : value;
+    try {
+        const result = value(ctx);
+        return result === undefined ? fallback : result;
+    } catch (error) {
+        console.error('Task option callback failed', error);
+        return fallback;
+    }
+}
+
+/**
+ * The label for one task's button right now (re-read on every use: a
+ * Play/Pause label follows the plugin's state).
+ * @param {Object} def
+ * @param {{taskId: string, routineId: string}} ctx
+ * @returns {string}
+ */
+export function getTaskOptionLabel(def, ctx) {
+    const key = resolve(def.labelKey, ctx, null);
+    return getLabel(typeof key === 'string' ? key : 'taskOption.showOptions');
+}
+
+/**
+ * Bring one button in line with the plugin's current state: icon, accessible
+ * name, title and — for a toggle — aria-pressed and the active class.
+ * The state comes from the definition's callbacks, never from the DOM.
+ * @param {HTMLButtonElement} button
+ * @param {Object} def
+ * @param {{taskId: string, routineId: string}} ctx
+ */
+export function applyTaskOptionState(button, def, ctx) {
+    const iconName = resolve(def.icon, ctx, '');
+    if (button.dataset.pluginIcon !== iconName) {
+        button.dataset.pluginIcon = iconName;
+        button.replaceChildren(createIconElement(iconName));
+    }
+
+    const label = getTaskOptionLabel(def, ctx);
+    button.setAttribute('aria-label', label);
+    button.setAttribute('title', label);
+
+    if (typeof def.isPressed === 'function') {
+        const pressed = resolve(def.isPressed, ctx, false) === true;
+        button.classList.toggle(DOM_CLASSES.ACTIVE, pressed);
+        button.setAttribute('aria-pressed', String(pressed));
+    }
+}
+
+/**
+ * Re-apply a registered option's state to the buttons already on screen —
+ * what a plugin calls after its own state changed. No task list re-render.
+ * @param {string} optionId
+ * @param {string} [taskId] - Only this task's button; every task when omitted
+ * @returns {number} How many buttons were updated
+ */
+export function refreshTaskOption(optionId, taskId) {
+    const def = definitions.get(optionId);
+    if (!def || typeof document === 'undefined') return 0;
+    let updated = 0;
+    document.querySelectorAll(DATA_SELECTORS.pluginTaskOptionById(optionId)).forEach(button => {
+        const ctx = button._pluginOptionContext;
+        if (!ctx || (taskId && ctx.taskId !== taskId)) return;
+        applyTaskOptionState(button, def, ctx);
+        updated++;
+    });
+    return updated;
+}
+
+/**
+ * Forget every definition. For boot retry and tests.
+ */
+export function clearTaskOptions() {
+    definitions.clear();
+}

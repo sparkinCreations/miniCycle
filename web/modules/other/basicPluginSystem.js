@@ -11,14 +11,38 @@
 
 import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { getPluginNamespace, isValidPluginId, setPluginNamespace } from '../utils/pluginData.js';
+import { registerTaskOption, refreshTaskOption } from '../task/taskOptionRegistry.js';
+import { registerRoutineFooter, renderRoutineFooters } from '../ui/routineFooterRegistry.js';
+import { derivePluginEvents, derivePluginVisibilityEvents, PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 
 const di = createDIModule('BasicPluginSystem', {
     appInit: optional(null),
     showNotification: optional(null),
-    AppState: optional(null)
+    AppState: optional(null),
+    // Read at event time to tell a reset or an undo apart from a user action
+    // (isResetting / isPerformingUndoRedo). Optional: without it every event
+    // is reported with source 'user'.
+    AppGlobalState: optional(null),
+    // For host.confirm(): a plugin asks before it deletes its own data.
+    showConfirmationModal: optional(null)
 });
 
 export const setBasicPluginSystemDependencies = di.setDependencies;
+
+/**
+ * Options for a plugin's AppState writes. `system` tells the undo wrapper
+ * (undoRedoManager.wrapAppStateForUndo) not to take a snapshot: plugin data is
+ * outside what Undo restores, so a snapshot here would be a step that undoes
+ * nothing — and the timer writes on every Play and Pause.
+ */
+const PLUGIN_WRITE = Object.freeze({ system: true });
+
+/** AppState subscription key used by the plugin host. */
+const HOST_SUBSCRIPTION_KEY = 'pluginHost';
+
+/** How many recent event ids the manager remembers to drop duplicates. */
+const DISPATCHED_ID_MEMORY = 500;
 
 /**
  * Simple Event Bus for Plugin Communication
@@ -88,7 +112,57 @@ class MiniCyclePlugin {
         this.version = version;
         this.enabled = false;
         this.initialized = false;
+        /** @type {Function[]} Cleanups run by the manager whenever the plugin is disabled. */
+        this._disposers = [];
+        /**
+         * What the plugin may do to the app, set by the manager on register()
+         * (see PluginManager._createHost): read state, read and write its own
+         * data, add a task button. Null until registered.
+         * @type {Object|null}
+         */
+        this.host = null;
     }
+
+    /**
+     * Register a cleanup (remove a listener, clear a timer, drop a DOM node).
+     * The manager runs every registered cleanup when the plugin is disabled —
+     * even if onLoad() failed halfway or onUnload() throws — so a plugin cannot
+     * leave listeners behind by forgetting its own teardown.
+     * @param {Function} fn
+     * @returns {Function} The same function, for convenience
+     */
+    addDisposer(fn) {
+        if (typeof fn === 'function') this._disposers.push(fn);
+        return fn;
+    }
+
+    /**
+     * Run and forget every registered cleanup. Each runs in isolation.
+     * @returns {number} How many cleanups threw
+     */
+    _runDisposers() {
+        const disposers = this._disposers.splice(0);
+        let failures = 0;
+        // Reverse order: undo the most recent setup first.
+        for (let i = disposers.length - 1; i >= 0; i--) {
+            try {
+                disposers[i]();
+            } catch (error) {
+                failures++;
+                console.error(`Plugin ${this.name}: cleanup failed`, error);
+            }
+        }
+        return failures;
+    }
+
+    /**
+     * Receive a lifecycle event derived from an AppState change (see
+     * pluginEvents.js for the types, payloads and order). Override in
+     * subclasses. May return a Promise; a rejection is logged, never thrown
+     * into the app.
+     * @param {Object} _event
+     */
+    onEvent(_event) {}
 
     // Getter for accessing module-level deps via DI container
     get deps() {
@@ -218,6 +292,18 @@ class PluginManager {
         /** @type {Map<string, Array<{plugin: string, method: Function}>>} */
         this.hooks = new Map();
 
+        // Plugin host — attached to AppState only while at least one plugin is
+        // enabled, so an install with no plugin pays nothing.
+        /** @type {Object|null} The AppState instance we subscribed to */
+        this._hostAppState = null;
+        /** @type {Object[]} Events derived but not yet delivered */
+        this._eventQueue = [];
+        this._flushScheduled = false;
+        this._eventSeq = 0;
+        /** @type {Set<string>} Recently delivered event ids (duplicate guard) */
+        this._dispatchedIds = new Set();
+        this._onStateChange = this._onStateChange.bind(this);
+
         this.initEventHooks();
     }
 
@@ -250,8 +336,239 @@ class PluginManager {
             return false;
         }
 
+        plugin.host = this._createHost(plugin);
         this.plugins.set(plugin.name, plugin);
         return true;
+    }
+
+    /**
+     * Build a plugin from a plain definition instead of a subclass:
+     *
+     *   { id, version, onLoad(host), onUnload(host), onEvent(event, host) }
+     *
+     * This is how catalog plugins are written (pluginCatalog.js). A plugin
+     * module is loaded through the module loader under a `?v=` URL, so it
+     * cannot import MiniCyclePlugin from this file: it would get a second copy
+     * of the module, and with it a second manager. A definition needs no
+     * import at all — everything it may touch arrives as `host`.
+     * The result still has to be register()ed and enable()d.
+     * @param {Object} definition
+     * @returns {MiniCyclePlugin}
+     * @throws {Error} On an unusable definition
+     */
+    definePlugin(definition) {
+        if (!definition || typeof definition !== 'object') {
+            throw new Error('Plugin definition must be an object');
+        }
+        if (!isValidPluginId(definition.id)) {
+            throw new Error('Plugin definition needs a valid id');
+        }
+        for (const hook of ['onLoad', 'onUnload', 'onEvent']) {
+            if (definition[hook] !== undefined && typeof definition[hook] !== 'function') {
+                throw new Error(`Plugin ${definition.id}: ${hook} must be a function`);
+            }
+        }
+        const version = typeof definition.version === 'string' ? definition.version : '1.0.0';
+
+        class DefinedPlugin extends MiniCyclePlugin {
+            async onLoad() {
+                await super.onLoad();
+                if (definition.onLoad) await definition.onLoad(this.host);
+            }
+            async onUnload() {
+                if (definition.onUnload) await definition.onUnload(this.host);
+            }
+            onEvent(event) {
+                return definition.onEvent ? definition.onEvent(event, this.host) : undefined;
+            }
+        }
+        return new DefinedPlugin(definition.id, version);
+    }
+
+    /**
+     * The host object handed to one plugin: the whole surface a plugin has on
+     * the app. It reads state, reads and writes only its OWN namespace of the
+     * document's `plugins` section (pluginData.js), and adds task buttons
+     * through the task option registry — never by touching task DOM.
+     * @param {MiniCyclePlugin} plugin
+     * @returns {Object}
+     * @private
+     */
+    _createHost(plugin) {
+        const pluginId = plugin.name;
+        const getAppState = () => di.resolve().AppState;
+        const readState = () => {
+            const AppState = getAppState();
+            return AppState && typeof AppState.get === 'function' ? AppState.get() : null;
+        };
+
+        return Object.freeze({
+            pluginId,
+
+            /** @returns {Object|null} The live document. Read only: write through updateData(). */
+            getState: readState,
+
+            /** @returns {*} This plugin's stored data, or null when it has none yet */
+            getData: () => {
+                const ns = getPluginNamespace(readState(), pluginId);
+                return ns ? ns.data : null;
+            },
+
+            /**
+             * Change this plugin's stored data. `producer` receives a COPY of
+             * the data (an empty object when there is none) and either mutates
+             * it or returns the new value. Nothing is written when the plugin
+             * has not been turned on here, the producer throws, or the result
+             * is not plain JSON or would exceed PLUGIN_STORAGE limits.
+             * @param {Function} producer
+             * @param {boolean} [immediate=true] - Save now rather than debounced
+             * @returns {Promise<boolean>} True when the data was written
+             */
+            updateData: async (producer, immediate = true) => {
+                const AppState = getAppState();
+                if (!AppState || typeof AppState.update !== 'function' || typeof producer !== 'function') return false;
+                let written = false;
+                await AppState.update(state => {
+                    const ns = getPluginNamespace(state, pluginId);
+                    if (!ns) return;
+                    let next;
+                    try {
+                        const copy = ns.data && typeof ns.data === 'object'
+                            ? JSON.parse(JSON.stringify(ns.data))
+                            : {};
+                        const result = producer(copy);
+                        next = result === undefined ? copy : result;
+                    } catch (error) {
+                        console.error(`Plugin ${pluginId}: data update failed`, error);
+                        return;
+                    }
+                    written = setPluginNamespace(state, pluginId, {
+                        ...ns,
+                        data: next,
+                        lastUsedPluginVersion: plugin.version
+                    });
+                    if (!written) console.warn(`Plugin ${pluginId}: data was not saved (invalid or over the size limit)`);
+                }, immediate, PLUGIN_WRITE);
+                return written;
+            },
+
+            /**
+             * Add a button to every task of the routines this plugin is shown
+             * in. Removed automatically when the plugin is disabled.
+             * @param {Object} definition - See task/taskOptionRegistry.js (pluginId is filled in)
+             * @returns {Function} Removes it earlier
+             */
+            registerTaskOption: (definition) => plugin.addDisposer(registerTaskOption({ ...definition, pluginId })),
+
+            /** Re-draw a registered button from the plugin's current state. */
+            refreshTaskOption: (optionId, taskId) => refreshTaskOption(optionId, taskId),
+
+            /**
+             * Add a strip at the bottom of the routine card, in the routines
+             * this plugin is shown in. Removed automatically, and taken off
+             * the page, when the plugin is disabled.
+             * @param {Object} definition - See ui/routineFooterRegistry.js (pluginId is filled in)
+             * @returns {Function} Removes it earlier
+             */
+            registerRoutineFooter: (definition) => {
+                const unregister = registerRoutineFooter({ ...definition, pluginId });
+                return plugin.addDisposer(() => {
+                    unregister();
+                    renderRoutineFooters(readState());
+                });
+            },
+
+            /** Re-draw the routine footers from the plugins' current state. */
+            refreshRoutineFooters: () => renderRoutineFooters(readState()),
+
+            /**
+             * Register a cleanup the manager runs when the plugin is disabled,
+             * even if its own onUnload() throws: remove a listener, clear a timer.
+             * @param {Function} fn
+             * @returns {Function} The same function
+             */
+            addDisposer: (fn) => plugin.addDisposer(fn),
+
+            /**
+             * @param {string} routineId
+             * @returns {boolean} True when the user has this plugin shown in that routine
+             */
+            isShownInRoutine: (routineId) => {
+                const ns = getPluginNamespace(readState(), pluginId);
+                return !!ns && ns.requestedEnabled === true
+                    && Array.isArray(ns.enabledRoutineIds) && ns.enabledRoutineIds.includes(routineId);
+            },
+
+            /** @returns {number|null} The `dataVersion` of the stored data, or null when the plugin was never added */
+            getDataVersion: () => {
+                const ns = getPluginNamespace(readState(), pluginId);
+                return ns ? ns.dataVersion : null;
+            },
+
+            /**
+             * Convert stored data written by an older version of this plugin.
+             * `migrate` receives a COPY of the data and the version it was
+             * saved at, and returns the data for `toVersion`. Data and
+             * `dataVersion` are written together, or not at all: when
+             * `migrate` throws or returns something that cannot be stored, the
+             * old data stays exactly as it was. Does nothing (returns true)
+             * when the stored data is already at `toVersion`, and refuses to
+             * go backwards.
+             * @param {number} toVersion
+             * @param {(data: *, fromVersion: number) => *} migrate
+             * @returns {Promise<boolean>} True when the data is at `toVersion` afterwards
+             */
+            migrateData: async (toVersion, migrate) => {
+                const AppState = getAppState();
+                if (!AppState || typeof AppState.update !== 'function' || typeof migrate !== 'function') return false;
+                if (!Number.isInteger(toVersion) || toVersion < 1) return false;
+                const current = getPluginNamespace(readState(), pluginId);
+                if (!current) return false;
+                if (current.dataVersion === toVersion) return true;
+                if (current.dataVersion > toVersion) return false;
+                let written = false;
+                await AppState.update(state => {
+                    const ns = getPluginNamespace(state, pluginId);
+                    if (!ns || ns.dataVersion >= toVersion) return;
+                    let next;
+                    try {
+                        const copy = ns.data === null || ns.data === undefined ? null : JSON.parse(JSON.stringify(ns.data));
+                        next = migrate(copy, ns.dataVersion);
+                    } catch (error) {
+                        console.error(`Plugin ${pluginId}: data migration failed; the stored data was left as it was`, error);
+                        return;
+                    }
+                    written = setPluginNamespace(state, pluginId, {
+                        ...ns,
+                        data: next === undefined ? null : next,
+                        dataVersion: toVersion,
+                        lastUsedPluginVersion: plugin.version
+                    });
+                }, true, PLUGIN_WRITE);
+                return written;
+            },
+
+            /**
+             * Ask the user to confirm something. Resolves false when they
+             * cancel, and when no dialog is available.
+             * @param {Object} options - title, message, confirmText, cancelText, destructive (texts through getLabel())
+             * @returns {Promise<boolean>}
+             */
+            confirm: (options = {}) => new Promise(resolve => {
+                const show = di.resolve().showConfirmationModal;
+                if (typeof show !== 'function') {
+                    resolve(false);
+                    return;
+                }
+                show({ ...options, callback: (confirmed) => resolve(confirmed === true) });
+            }),
+
+            /** Show a notification. `message` must already be through getLabel(). */
+            notify: (message, type = 'info') => {
+                const show = di.resolve().showNotification;
+                if (typeof show === 'function') show(message, type);
+            }
+        });
     }
 
     /**
@@ -273,23 +590,30 @@ class PluginManager {
 
         try {
             await plugin.onLoad();
-            plugin.enabled = true;
-            plugin.initialized = true;
-            
-            // Register plugin hooks
-            this.registerPluginHooks(plugin);
-            
-            return true;
         } catch (error) {
             console.error(`Failed to enable plugin ${pluginName}:`, error);
+            // Whatever onLoad set up before it threw must not outlive it.
+            plugin._runDisposers();
             return false;
         }
+
+        plugin.enabled = true;
+        plugin.initialized = true;
+        this.registerPluginHooks(plugin);
+        this._syncHost();
+        return true;
     }
 
     /**
-     * Disable an enabled plugin — calls onUnload() and unregisters hooks
+     * Disable an enabled plugin — calls onUnload(), unregisters hooks and runs
+     * every cleanup the plugin registered with addDisposer().
+     *
+     * The plugin ends up disabled even when onUnload() throws: a half-disabled
+     * plugin would keep receiving events while its UI says it is off. The
+     * return value reports whether its own teardown succeeded.
      * @param {string} pluginName - Name of the plugin to disable
-     * @returns {Promise<boolean>} True if disabled successfully
+     * @returns {Promise<boolean>} True if the plugin's teardown succeeded;
+     *   false if it was not enabled, or its onUnload/cleanups reported an error
      */
     async disable(pluginName) {
         const plugin = this.plugins.get(pluginName);
@@ -297,18 +621,175 @@ class PluginManager {
             return false;
         }
 
+        let ok = true;
         try {
             await plugin.onUnload();
-            plugin.enabled = false;
-            
-            // Unregister plugin hooks
-            this.unregisterPluginHooks(plugin);
-            
-            return true;
         } catch (error) {
-            console.error(`Failed to disable plugin ${pluginName}:`, error);
-            return false;
+            ok = false;
+            console.error(`Failed to disable plugin ${pluginName} cleanly:`, error);
         }
+
+        plugin.enabled = false;
+        this.unregisterPluginHooks(plugin);
+        if (plugin._runDisposers() > 0) ok = false;
+        this._syncHost();
+        return ok;
+    }
+
+    /**
+     * @returns {boolean} True if any registered plugin is enabled
+     */
+    hasEnabledPlugins() {
+        for (const plugin of this.plugins.values()) {
+            if (plugin.enabled) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Boot-retry teardown (moduleLoader.destroyAllModules). Detaches the host
+     * from the AppState it subscribed to; plugin state is left as is, because
+     * the retry boots a fresh AppState and the user's choice to enable a
+     * plugin is not a module's to undo.
+     */
+    destroy() {
+        if (this._hostAppState) {
+            this._hostAppState.unsubscribe(HOST_SUBSCRIPTION_KEY, this._onStateChange);
+            this._hostAppState = null;
+        }
+        this._eventQueue.length = 0;
+    }
+
+    /**
+     * @returns {boolean} True while the host is subscribed to AppState
+     */
+    isHostAttached() {
+        return this._hostAppState !== null;
+    }
+
+    // ------------------------------------------------------------------
+    // Plugin host: AppState change → derived events → plugin.onEvent()
+    // ------------------------------------------------------------------
+
+    /**
+     * Subscribe to AppState while any plugin is enabled; unsubscribe when the
+     * last one is disabled. Safe to call at any time.
+     * @private
+     */
+    _syncHost() {
+        const wanted = this.hasEnabledPlugins();
+        if (wanted && !this._hostAppState) {
+            const AppState = di.resolve().AppState;
+            if (AppState && typeof AppState.subscribe === 'function') {
+                AppState.subscribe(HOST_SUBSCRIPTION_KEY, this._onStateChange);
+                this._hostAppState = AppState;
+            } else {
+                console.warn('⚠️ Plugin host: AppState not injected — plugins will receive no events');
+            }
+        } else if (!wanted && this._hostAppState) {
+            this._hostAppState.unsubscribe(HOST_SUBSCRIPTION_KEY, this._onStateChange);
+            this._hostAppState = null;
+            // Nothing is listening any more; drop what was not delivered yet.
+            this._eventQueue.length = 0;
+        }
+    }
+
+    /**
+     * Where this change came from, read at the moment it happens.
+     * @param {Object} [meta] - The third argument AppState passes to subscribers
+     * @returns {string} One of PLUGIN_EVENT_SOURCE
+     * @private
+     */
+    _sourceFor(meta) {
+        if (meta && meta.external) return PLUGIN_EVENT_SOURCE.EXTERNAL;
+        const gs = di.resolve().AppGlobalState;
+        if (gs && gs.isPerformingUndoRedo) return PLUGIN_EVENT_SOURCE.UNDO;
+        if (gs && gs.isResetting) return PLUGIN_EVENT_SOURCE.RESET;
+        return PLUGIN_EVENT_SOURCE.USER;
+    }
+
+    /**
+     * AppState subscriber. Runs synchronously inside AppState.update(), so it
+     * only DERIVES the events here — while newState is still exactly the state
+     * this update produced — and delivers them in a microtask, after the update
+     * has returned. Plugins never run inside the core's update.
+     * @param {Object} newState
+     * @param {Object} oldState
+     * @param {Object} [meta]
+     * @private
+     */
+    _onStateChange(newState, oldState, meta) {
+        let events;
+        try {
+            events = derivePluginEvents(oldState, newState, {
+                source: this._sourceFor(meta),
+                makeId: () => `plugin-evt-${Date.now()}-${this._eventSeq++}`
+            });
+        } catch (error) {
+            console.error('Plugin host: could not derive events', error);
+            return;
+        }
+        try {
+            const enabledIds = [...this.plugins.values()].filter(p => p.enabled).map(p => p.name);
+            events.push(...derivePluginVisibilityEvents(oldState, newState, enabledIds, {
+                source: this._sourceFor(meta),
+                makeId: () => `plugin-evt-${Date.now()}-${this._eventSeq++}`
+            }));
+        } catch (error) {
+            console.error('Plugin host: could not derive visibility events', error);
+        }
+        if (events.length === 0) return;
+        this._eventQueue.push(...events);
+        this._scheduleFlush();
+    }
+
+    /** @private */
+    _scheduleFlush() {
+        if (this._flushScheduled) return;
+        this._flushScheduled = true;
+        queueMicrotask(() => {
+            this._flushScheduled = false;
+            const batch = this._eventQueue.splice(0);
+            for (const event of batch) this.dispatchEvent(event);
+        });
+    }
+
+    /**
+     * Deliver one event to every enabled plugin, in registration order.
+     * A plugin that throws or rejects is logged and skipped; the others still
+     * receive the event. An event id seen recently is not delivered twice.
+     * @param {Object} event - See pluginEvents.js
+     * @returns {number} How many plugins received it
+     */
+    dispatchEvent(event) {
+        if (!event || typeof event.type !== 'string') return 0;
+        if (event.eventId) {
+            if (this._dispatchedIds.has(event.eventId)) return 0;
+            this._dispatchedIds.add(event.eventId);
+            if (this._dispatchedIds.size > DISPATCHED_ID_MEMORY) {
+                // Sets iterate in insertion order: drop the oldest id.
+                this._dispatchedIds.delete(this._dispatchedIds.values().next().value);
+            }
+        }
+
+        let delivered = 0;
+        for (const plugin of this.plugins.values()) {
+            if (!plugin.enabled || typeof plugin.onEvent !== 'function') continue;
+            // An event about one plugin (pluginShown / pluginHidden) goes to it alone.
+            if (event.pluginId && event.pluginId !== plugin.name) continue;
+            delivered++;
+            try {
+                const result = plugin.onEvent(event);
+                if (result && typeof result.then === 'function') {
+                    result.then(undefined, (error) => {
+                        console.error(`Plugin ${plugin.name} failed on '${event.type}':`, error);
+                    });
+                }
+            } catch (error) {
+                console.error(`Plugin ${plugin.name} failed on '${event.type}':`, error);
+            }
+        }
+        return delivered;
     }
 
     /**
@@ -413,5 +894,25 @@ class PluginManager {
 // Create plugin manager instance
 const pluginManager = new PluginManager();
 
+/**
+ * Module-loader entry point. The module is `deferred` in moduleManifests.js:
+ * nothing loads it at boot, so an install with no plugin enabled never parses
+ * it. Whatever enables a plugin first calls ensureModuleLoaded('basicPluginSystem'),
+ * which wires the deps below and returns the manager.
+ * @param {Object} [dependencies]
+ * @returns {PluginManager}
+ */
+export function initBasicPluginSystem(dependencies = {}) {
+    setBasicPluginSystemDependencies(dependencies);
+    return pluginManager;
+}
+
 // Export for module use
-export { PluginManager, MiniCyclePlugin, EventBus, pluginManager };
+export {
+    PluginManager,
+    MiniCyclePlugin,
+    EventBus,
+    pluginManager,
+    PLUGIN_EVENT,
+    PLUGIN_EVENT_SOURCE
+};

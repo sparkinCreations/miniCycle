@@ -1,0 +1,704 @@
+/**
+ * PluginController Tests — Milestone C of the Task Timer plan.
+ *
+ * Covers the path from a user's choice to a button on a task, with the real
+ * pieces wired together (only AppState and the module loader are stand-ins):
+ * - the catalog (modules/other/pluginCatalog.js)
+ * - the task option registry (modules/task/taskOptionRegistry.js)
+ * - the host a plugin is given (PluginManager.definePlugin / host)
+ * - the controller (modules/other/pluginController.js)
+ * - plugin buttons in the task row (modules/task/taskButtons.js)
+ * - the Task Button Plugins section (modules/ui/taskOptionsCustomizer.js)
+ *
+ * The plugin under test is the real dev-only sample (sampleButtonPlugin.js).
+ *
+ * These modules are imported WITHOUT a cache-busting query on purpose: the
+ * registry and the catalog are shared by static import, so the tests must
+ * reach the same instances the modules under test do.
+ */
+
+import { FIRST_PARTY_PLUGINS, PLUGIN_RESULT, getCatalogEntry, isDevHost, listAvailablePlugins } from '../modules/other/pluginCatalog.js';
+import { PluginController, setPluginControllerDependencies } from '../modules/other/pluginController.js';
+import { PluginManager, setBasicPluginSystemDependencies } from '../modules/other/basicPluginSystem.js';
+import { initSampleButtonPlugin } from '../modules/other/sampleButtonPlugin.js';
+import {
+    registerTaskOption, getTaskOption, getTaskOptionsForRoutine,
+    applyTaskOptionState, refreshTaskOption, clearTaskOptions
+} from '../modules/task/taskOptionRegistry.js';
+import { TaskButtons } from '../modules/task/taskButtons.js';
+import { TaskOptionsCustomizer, setTaskOptionsCustomizerDependencies } from '../modules/ui/taskOptionsCustomizer.js';
+import { MODULE_MANIFESTS } from '../modules/boot/moduleManifests.js';
+import { getPluginNamespace } from '../modules/utils/pluginData.js';
+import { getLabel } from '../modules/labels/labelResolver.js';
+import { getIcon } from '../modules/utils/icons.js';
+import { UI_TIMEOUTS } from '../modules/core/constants.js';
+
+const SAMPLE = 'sampleButton';
+const SAMPLE_OPTION = 'sampleButton.star';
+
+/**
+ * A stand-in AppState with the real notification contract (appState.js):
+ * subscribers run synchronously inside update() as (newState, oldState, meta).
+ */
+function createFakeAppState(initial) {
+    const data = structuredClone(initial);
+    const listeners = new Map();
+    return {
+        get: () => data,
+        isReady: () => true,
+        subscribe(key, cb) {
+            if (!listeners.has(key)) listeners.set(key, []);
+            listeners.get(key).push(cb);
+        },
+        unsubscribe(key, cb) {
+            const list = listeners.get(key) || [];
+            const i = list.indexOf(cb);
+            if (i === -1) return false;
+            list.splice(i, 1);
+            if (list.length === 0) listeners.delete(key);
+            return true;
+        },
+        listenerCount: (key) => (listeners.get(key) || []).length,
+        async update(fn, _immediate, meta = {}) {
+            const old = structuredClone(data);
+            fn(data);
+            listeners.forEach(list => list.forEach(cb => cb(data, old, meta)));
+        }
+    };
+}
+
+/** A two-routine 2.6 document keyed by generated ids, routine-a open. */
+function createDocument() {
+    return {
+        schemaVersion: '2.6',
+        appState: { activeRoutineId: 'routine-a' },
+        settings: { showThreeDots: false },
+        ui: { moveArrowsVisible: false },
+        data: {
+            routine: {
+                'routine-a': {
+                    id: 'routine-a', title: 'Morning', cycleCount: 0,
+                    tasks: [{ id: 'task-1', text: 'One', completed: false }, { id: 'task-2', text: 'Two', completed: false }]
+                },
+                'routine-b': {
+                    id: 'routine-b', title: 'Evening', cycleCount: 3,
+                    tasks: [{ id: 'task-9', text: 'Nine', completed: false }]
+                }
+            }
+        }
+    };
+}
+
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+async function waitFor(condition, what) {
+    for (let i = 0; i < 100; i++) {
+        if (condition()) return;
+        await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    throw new Error(`timed out waiting for ${what}`);
+}
+
+export async function runPluginControllerTests(resultsDiv) {
+    resultsDiv.innerHTML = '<h2>PluginController Tests</h2><h3>Running tests...</h3>';
+    let passed = 0, total = 0;
+
+    async function test(name, testFn) {
+        total++;
+        clearTaskOptions();
+        try {
+            await testFn();
+            resultsDiv.innerHTML += `<div class="result pass">✅ ${name}</div>`;
+            passed++;
+        } catch (error) {
+            resultsDiv.innerHTML += `<div class="result fail">❌ ${name}: ${error.message}</div>`;
+            console.error(`Test failed: ${name}`, error);
+        } finally {
+            clearTaskOptions();
+            setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null });
+            setTaskOptionsCustomizerDependencies({ pluginController: null });
+            document.querySelectorAll('#task-options-customizer-modal').forEach(el => el.remove());
+        }
+    }
+
+    /**
+     * A controller wired to a real PluginManager and the real sample plugin,
+     * through a loader stand-in that records what was asked for.
+     */
+    function createWorld({ document: doc = createDocument(), failPluginModule = false } = {}) {
+        const appState = createFakeAppState(doc);
+        const manager = new PluginManager();
+        const loaded = [];
+        let redraws = 0;
+        const ensureModuleLoaded = async (name) => {
+            loaded.push(name);
+            if (name === 'basicPluginSystem') return manager;
+            if (name === 'sampleButtonPlugin') return failPluginModule ? null : initSampleButtonPlugin();
+            return null;
+        };
+        setBasicPluginSystemDependencies({ AppState: appState, AppGlobalState: {}, showNotification: () => {}, appInit: null });
+        setPluginControllerDependencies({
+            AppState: appState,
+            ensureModuleLoaded,
+            appInit: null,
+            renderTaskList: async () => { redraws++; }
+        });
+        const controller = new PluginController();
+        return { appState, manager, loaded, controller, redraws: () => redraws, ns: () => getPluginNamespace(appState.get(), SAMPLE) };
+    }
+
+    /** One task's option row, built the way taskDOM builds it. */
+    function buildRow(appState, taskId = 'task-1') {
+        const state = appState.get();
+        const routine = state.data.routine[state.appState.activeRoutineId];
+        const buttons = new TaskButtons({ AppState: appState, DEFAULT_TASK_OPTION_BUTTONS: {} });
+        return buttons.createTaskButtonContainer({
+            autoResetEnabled: true, deleteCheckedEnabled: false,
+            settings: { showThreeDots: false },
+            remindersEnabled: false, remindersEnabledGlobal: false,
+            assignedTaskId: taskId, currentCycle: routine,
+            recurring: false, hasPriority: false
+        });
+    }
+
+    /** Open Customize Task Buttons for routine-a with (or without) a controller. */
+    async function openCustomizer(world, { withController = true } = {}) {
+        const notices = [];
+        setTaskOptionsCustomizerDependencies({
+            AppState: world.appState,
+            appInit: null,
+            showNotification: (message, type) => notices.push({ message, type }),
+            renderTaskList: async () => {},
+            safeAddEventListener: (el, type, fn, opts) => el.addEventListener(type, fn, opts),
+            showTaskOptionsTourNotification: null,
+            pluginController: withController ? () => world.controller : null
+        });
+        const customizer = new TaskOptionsCustomizer();
+        await customizer.showCustomizationModal('routine-a');
+        const modal = document.getElementById('task-options-customizer-modal');
+        if (!modal) throw new Error('the customizer did not open');
+        // The modal focuses its first control shortly after opening; let that
+        // happen before a test presses anything, so focus assertions see only
+        // what the plugin rows did.
+        await new Promise(resolve => setTimeout(resolve, UI_TIMEOUTS.FOCUS_DELAY + 30));
+        return { customizer, modal, notices, host: modal.querySelector('#task-options-plugins') };
+    }
+
+    // === CATALOG ===
+    resultsDiv.innerHTML += '<h4 class="test-section">📇 Catalog</h4>';
+
+    await test('isDevHost: only plain http on localhost or a LAN address', () => {
+        const yes = [{ protocol: 'http:', hostname: 'localhost' }, { protocol: 'http:', hostname: '127.0.0.1' }, { protocol: 'http:', hostname: '192.168.1.20' }];
+        const no = [
+            { protocol: 'https:', hostname: 'minicycle.app' },
+            { protocol: 'https:', hostname: 'localhost' },        // the Android app
+            { protocol: 'capacitor:', hostname: 'localhost' },    // the iOS app
+            { protocol: 'app:', hostname: 'minicycle' },          // the desktop app
+            { protocol: 'chrome-extension:', hostname: 'abcdefgh' },
+            { protocol: 'http:', hostname: 'example.com' },
+            null
+        ];
+        yes.forEach(loc => { if (!isDevHost(loc)) throw new Error(`should be dev: ${JSON.stringify(loc)}`); });
+        no.forEach(loc => { if (isDevHost(loc)) throw new Error(`should not be dev: ${JSON.stringify(loc)}`); });
+    });
+
+    await test('a released build offers no dev-only plugin, by list or by id', () => {
+        const released = listAvailablePlugins({ devHost: false });
+        if (released.some(entry => entry.devOnly)) throw new Error('a dev-only plugin is listed on a released build');
+        if (getCatalogEntry(SAMPLE, { devHost: false }) !== null) throw new Error('the sample resolves on a released build');
+        if (!getCatalogEntry(SAMPLE, { devHost: true })) throw new Error('the sample is missing on the dev server');
+    });
+
+    await test('every catalog entry names a deferred manifest module, a real icon and real labels', () => {
+        if (FIRST_PARTY_PLUGINS.length === 0) throw new Error('catalog is empty, so this proves nothing');
+        for (const entry of FIRST_PARTY_PLUGINS) {
+            const manifest = MODULE_MANIFESTS[entry.moduleName];
+            if (!manifest) throw new Error(`${entry.id}: module '${entry.moduleName}' is not in the manifest`);
+            if (manifest.deferred !== true) throw new Error(`${entry.id}: its module must be deferred (never loaded at boot)`);
+            if (!getIcon(entry.icon)) throw new Error(`${entry.id}: unknown icon '${entry.icon}'`);
+            for (const key of [entry.nameKey, entry.descriptionKey]) {
+                if (getLabel(key) === key) throw new Error(`${entry.id}: label '${key}' does not resolve`);
+            }
+            if (!Number.isInteger(entry.dataVersion) || entry.dataVersion < 1) throw new Error(`${entry.id}: bad dataVersion`);
+        }
+    });
+
+    await test('the plugin controller itself is not deferred, and the plugin system still is', () => {
+        if (MODULE_MANIFESTS.pluginController.deferred) throw new Error('the controller must load at boot to read stored choices');
+        if (MODULE_MANIFESTS.basicPluginSystem.deferred !== true) throw new Error('the plugin system must stay deferred');
+    });
+
+    await test('the boot container has the plugins bucket the controller registers into', async () => {
+        // The loader writes a module's instance into deps[<api bucket>] only if
+        // that bucket exists, and skips it silently otherwise. The bucket list
+        // is a literal in the boot orchestrator; without `plugins` the
+        // controller boots fine and Customize Task Buttons never shows a plugin.
+        if (MODULE_MANIFESTS.pluginController.api !== 'plugins') throw new Error('fixture: the controller moved to another bucket');
+        const source = await (await fetch(new URL('../modules/boot/orchestrator.js', import.meta.url))).text();
+        const container = /deps = \{[^;]*?\};/.exec(source);
+        if (!container) throw new Error('could not find the deps container in the orchestrator');
+        if (!/\bplugins: \{\}/.test(container[0])) throw new Error('the orchestrator creates no `plugins` bucket');
+    });
+
+    // === TASK OPTION REGISTRY ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🧩 Task Option Registry</h4>';
+
+    const goodOption = (over = {}) => ({ id: 'demo.one', pluginId: 'demo', icon: 'star', labelKey: 'plugin.sampleButtonStar', onClick: () => {}, ...over });
+    const withDemo = (routines, requested = true) => ({
+        ...createDocument(),
+        plugins: { demo: { requestedEnabled: requested, enabledRoutineIds: routines, lastUsedPluginVersion: null, dataVersion: 1, data: null } }
+    });
+
+    await test('registry: rejects an unusable definition and a duplicate id', () => {
+        const bad = [null, {}, goodOption({ id: 'has space' }), goodOption({ pluginId: '__proto__' }), goodOption({ icon: 5 }),
+            goodOption({ labelKey: null }), goodOption({ onClick: 'nope' }), goodOption({ isPressed: true })];
+        bad.forEach((def, i) => {
+            let threw = false;
+            try { registerTaskOption(def); } catch { threw = true; }
+            if (!threw) throw new Error(`definition #${i} was accepted`);
+        });
+        registerTaskOption(goodOption());
+        let threw = false;
+        try { registerTaskOption(goodOption()); } catch { threw = true; }
+        if (!threw) throw new Error('a duplicate id was accepted');
+    });
+
+    await test('registry: an option is offered only in routines its plugin is shown in', () => {
+        const off = registerTaskOption(goodOption());
+        const count = (doc, routineId) => getTaskOptionsForRoutine(doc, routineId).length;
+        if (count(withDemo(['routine-a']), 'routine-a') !== 1) throw new Error('not offered in the enabled routine');
+        if (count(withDemo(['routine-a']), 'routine-b') !== 0) throw new Error('offered in a routine it is not shown in');
+        if (count(withDemo(['routine-a'], false), 'routine-a') !== 0) throw new Error('offered while the plugin is removed');
+        if (count(createDocument(), 'routine-a') !== 0) throw new Error('offered with no stored choice at all');
+        if (count(withDemo(['routine-a']), null) !== 0) throw new Error('offered with no routine');
+        off();
+        if (count(withDemo(['routine-a']), 'routine-a') !== 0 || getTaskOption('demo.one')) throw new Error('still offered after unregister');
+    });
+
+    await test('registry: applyTaskOptionState draws icon, name and pressed state from the callbacks', () => {
+        let pressed = false;
+        const def = goodOption({
+            icon: () => pressed ? 'pause' : 'play',
+            labelKey: () => pressed ? 'plugin.sampleButtonUnstar' : 'plugin.sampleButtonStar',
+            isPressed: () => pressed
+        });
+        const button = document.createElement('button');
+        const ctx = { taskId: 'task-1', routineId: 'routine-a' };
+        applyTaskOptionState(button, def, ctx);
+        if (button.getAttribute('aria-pressed') !== 'false') throw new Error('aria-pressed should start false');
+        if (button.getAttribute('aria-label') !== getLabel('plugin.sampleButtonStar')) throw new Error('wrong name');
+        if (button.dataset.pluginIcon !== 'play' || !button.querySelector('svg')) throw new Error('icon not drawn');
+        pressed = true;
+        applyTaskOptionState(button, def, ctx);
+        if (button.getAttribute('aria-pressed') !== 'true' || !button.classList.contains('active')) throw new Error('pressed state not applied');
+        if (button.getAttribute('title') !== getLabel('plugin.sampleButtonUnstar')) throw new Error('name did not follow the state');
+        if (button.dataset.pluginIcon !== 'pause') throw new Error('icon did not follow the state');
+    });
+
+    await test('registry: a throwing plugin callback cannot break the task row', () => {
+        const def = goodOption({ icon: () => { throw new Error('boom'); }, labelKey: () => { throw new Error('boom'); }, isPressed: () => { throw new Error('boom'); } });
+        const button = document.createElement('button');
+        applyTaskOptionState(button, def, { taskId: 'task-1', routineId: 'routine-a' });
+        if (button.getAttribute('aria-pressed') !== 'false') throw new Error('should fall back to not pressed');
+        if (!button.getAttribute('aria-label')) throw new Error('the button was left without a name');
+    });
+
+    await test('registry: refreshTaskOption updates the named task only', () => {
+        const starred = new Set();
+        registerTaskOption(goodOption({ isPressed: (ctx) => starred.has(ctx.taskId) }));
+        const holder = document.createElement('div');
+        document.body.appendChild(holder);
+        try {
+            const make = (taskId) => {
+                const b = document.createElement('button');
+                b.className = 'task-btn';
+                b.dataset.pluginOption = 'demo.one';
+                b._pluginOptionContext = { taskId, routineId: 'routine-a' };
+                holder.appendChild(b);
+                return b;
+            };
+            const one = make('task-1');
+            const two = make('task-2');
+            starred.add('task-1');
+            starred.add('task-2');
+            if (refreshTaskOption('demo.one', 'task-1') !== 1) throw new Error('expected exactly one button refreshed');
+            if (one.getAttribute('aria-pressed') !== 'true') throw new Error('the named task was not refreshed');
+            if (two.hasAttribute('aria-pressed')) throw new Error('another task was refreshed too');
+            if (refreshTaskOption('demo.one') !== 2) throw new Error('without a task id every button refreshes');
+            if (refreshTaskOption('no.such') !== 0) throw new Error('an unknown option refreshed something');
+        } finally {
+            holder.remove();
+        }
+    });
+
+    // === PLUGIN HOST ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🤝 Plugin Host</h4>';
+
+    await test('definePlugin: rejects an unusable definition', () => {
+        const manager = new PluginManager();
+        const bad = [null, 'x', {}, { id: '__proto__' }, { id: 'ok', onLoad: 'no' }, { id: 'ok', onEvent: 5 }];
+        bad.forEach((def, i) => {
+            let threw = false;
+            try { manager.definePlugin(def); } catch { threw = true; }
+            if (!threw) throw new Error(`definition #${i} was accepted`);
+        });
+    });
+
+    await test('definePlugin: the definition receives its host on load, on events and on unload', async () => {
+        const world = createWorld();
+        const seen = [];
+        const plugin = world.manager.definePlugin({
+            id: 'demo',
+            version: '2.0.0',
+            onLoad: (host) => seen.push(['load', host.pluginId]),
+            onEvent: (event, host) => seen.push([event.type, host.pluginId]),
+            onUnload: (host) => seen.push(['unload', host.pluginId])
+        });
+        if (plugin.version !== '2.0.0' || plugin.name !== 'demo') throw new Error('id or version not carried');
+        await world.manager.register(plugin);
+        await world.manager.enable('demo');
+        await world.appState.update(state => { state.data.routine['routine-a'].tasks[0].completed = true; });
+        await tick();
+        await world.manager.disable('demo');
+        const got = JSON.stringify(seen);
+        const want = JSON.stringify([['load', 'demo'], ['taskCompleted', 'demo'], ['unload', 'demo']]);
+        if (got !== want) throw new Error(`got ${got}`);
+    });
+
+    await test('host.updateData: writes only its own namespace and stamps the plugin version', async () => {
+        const world = createWorld({ document: { ...withDemo(['routine-a']), } });
+        const plugin = world.manager.definePlugin({ id: 'demo', version: '2.1.0' });
+        await world.manager.register(plugin);
+        const before = JSON.stringify(world.appState.get().data);
+        const ok = await plugin.host.updateData(data => { data.count = 1; });
+        if (!ok) throw new Error('the write was refused');
+        const ns = getPluginNamespace(world.appState.get(), 'demo');
+        if (ns.data.count !== 1) throw new Error('data not written');
+        if (ns.lastUsedPluginVersion !== '2.1.0') throw new Error('version not stamped');
+        if (ns.requestedEnabled !== true || ns.enabledRoutineIds[0] !== 'routine-a') throw new Error('the choices were disturbed');
+        if (JSON.stringify(world.appState.get().data) !== before) throw new Error('routine data changed');
+        if (plugin.host.getData().count !== 1) throw new Error('getData does not read it back');
+    });
+
+    await test('host.updateData: refuses when the plugin was never added, the producer throws, or the result is not JSON', async () => {
+        const fresh = createWorld();
+        const stranger = fresh.manager.definePlugin({ id: 'stranger' });
+        await fresh.manager.register(stranger);
+        if (await stranger.host.updateData(data => { data.x = 1; })) throw new Error('wrote without a namespace');
+        if (fresh.appState.get().plugins) throw new Error('a plugins section appeared');
+
+        const world = createWorld({ document: withDemo(['routine-a']) });
+        const plugin = world.manager.definePlugin({ id: 'demo' });
+        await world.manager.register(plugin);
+        await plugin.host.updateData(data => { data.keep = 'me'; });
+        if (await plugin.host.updateData(data => { data.keep = 'gone'; throw new Error('boom'); })) throw new Error('a throwing producer wrote');
+        if (await plugin.host.updateData(() => ({ fn: () => {} }))) throw new Error('a function was stored');
+        if (plugin.host.getData().keep !== 'me') throw new Error('data was left half-changed');
+    });
+
+    await test('host.registerTaskOption: the button goes away when the plugin is disabled', async () => {
+        const world = createWorld({ document: withDemo(['routine-a']) });
+        const plugin = world.manager.definePlugin({
+            id: 'demo',
+            onLoad: (host) => host.registerTaskOption({ id: 'demo.one', icon: 'star', labelKey: 'plugin.sampleButtonStar', onClick: () => {} })
+        });
+        await world.manager.register(plugin);
+        await world.manager.enable('demo');
+        if (getTaskOptionsForRoutine(world.appState.get(), 'routine-a').length !== 1) throw new Error('not registered on load');
+        if (getTaskOption('demo.one').pluginId !== 'demo') throw new Error('pluginId was not filled in by the host');
+        await world.manager.disable('demo');
+        if (getTaskOption('demo.one')) throw new Error('still registered after disable');
+    });
+
+    // === CONTROLLER ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🎛️ Controller</h4>';
+
+    await test('controller: with nothing requested, boot loads no plugin code at all', async () => {
+        const world = createWorld();
+        const running = await world.controller.syncWithState();
+        if (running.length !== 0) throw new Error('something is running');
+        if (world.loaded.length !== 0) throw new Error(`loaded ${world.loaded.join(', ')} for a user with no plugin`);
+        if (world.redraws() !== 0) throw new Error('redrew the task list for nothing');
+        if (world.appState.get().plugins) throw new Error('wrote a plugins section');
+        const row = world.controller.listPlugins('routine-a').find(p => p.id === SAMPLE);
+        if (!row || row.added || row.shownInRoutine) throw new Error('the sample should be listed as not added');
+    });
+
+    await test('controller: addPlugin stores both choices, starts the plugin and redraws', async () => {
+        const world = createWorld();
+        const result = await world.controller.addPlugin(SAMPLE, 'routine-a');
+        if (result !== PLUGIN_RESULT.OK) throw new Error(`result ${result}`);
+        const ns = world.ns();
+        if (!ns || ns.requestedEnabled !== true) throw new Error('not stored as added');
+        if (JSON.stringify(ns.enabledRoutineIds) !== '["routine-a"]') throw new Error('not shown in the routine it was added from');
+        if (ns.dataVersion !== 1 || ns.lastUsedPluginVersion !== '1.0.0') throw new Error('versions not stamped');
+        if (!world.controller.isActive(SAMPLE) || !world.manager.plugins.get(SAMPLE).enabled) throw new Error('not running');
+        if (!world.manager.isHostAttached()) throw new Error('the host is not listening');
+        if (world.redraws() !== 1) throw new Error(`expected one redraw, got ${world.redraws()}`);
+        const row = world.controller.listPlugins('routine-b').find(p => p.id === SAMPLE);
+        if (!row.added || row.shownInRoutine) throw new Error('added on the device, but routine-b did not opt in');
+    });
+
+    await test('controller: an id outside the catalog is refused before anything is loaded or stored', async () => {
+        const world = createWorld();
+        const result = await world.controller.addPlugin('evilPlugin', 'routine-a');
+        if (result !== PLUGIN_RESULT.UNKNOWN) throw new Error(`result ${result}`);
+        if (world.loaded.length !== 0) throw new Error('loaded code for an unknown id');
+        if (world.appState.get().plugins) throw new Error('stored a choice for an unknown id');
+    });
+
+    await test('controller: a plugin that cannot start is not left marked as added', async () => {
+        const world = createWorld({ failPluginModule: true });
+        const result = await world.controller.addPlugin(SAMPLE, 'routine-a');
+        if (result !== PLUGIN_RESULT.LOAD_FAILED) throw new Error(`result ${result}`);
+        if (world.ns().requestedEnabled !== false) throw new Error('still marked as added');
+        if (world.controller.isActive(SAMPLE)) throw new Error('reported as running');
+        if (getTaskOptionsForRoutine(world.appState.get(), 'routine-a').length !== 0) throw new Error('a button is offered');
+    });
+
+    await test('controller: data from a newer plugin version is left alone and the plugin is not started', async () => {
+        const doc = createDocument();
+        doc.plugins = { [SAMPLE]: { requestedEnabled: true, enabledRoutineIds: ['routine-a'], lastUsedPluginVersion: '9.0.0', dataVersion: 9, data: { future: true } } };
+        const world = createWorld({ document: doc });
+        const before = JSON.stringify(world.ns());
+        if ((await world.controller.syncWithState()).length !== 0) throw new Error('started on newer data');
+        if (await world.controller.addPlugin(SAMPLE, 'routine-b') !== PLUGIN_RESULT.NEWER_DATA) throw new Error('add was not refused');
+        if (JSON.stringify(world.ns()) !== before) throw new Error('the newer data was touched');
+        if (!world.controller.listPlugins('routine-a').find(p => p.id === SAMPLE).newerData) throw new Error('not reported as newer data');
+        if (world.loaded.length !== 0) throw new Error('loaded code it must not run');
+    });
+
+    await test('controller: setShownInRoutine changes one routine and needs the plugin to be added', async () => {
+        const world = createWorld();
+        if (await world.controller.setShownInRoutine(SAMPLE, 'routine-a', true) !== PLUGIN_RESULT.NOT_ADDED) throw new Error('worked without adding');
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        await world.controller.setShownInRoutine(SAMPLE, 'routine-b', true);
+        if (JSON.stringify(world.ns().enabledRoutineIds) !== '["routine-a","routine-b"]') throw new Error('routine-b not added');
+        await world.controller.setShownInRoutine(SAMPLE, 'routine-a', false);
+        if (JSON.stringify(world.ns().enabledRoutineIds) !== '["routine-b"]') throw new Error('routine-a not removed');
+        if (world.ns().requestedEnabled !== true) throw new Error('hiding it in one routine removed the plugin');
+    });
+
+    await test('controller: removePlugin stops the plugin and keeps its data and its routines', async () => {
+        const world = createWorld();
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        await getTaskOption(SAMPLE_OPTION).onClick({ taskId: 'task-1', routineId: 'routine-a' });
+        if (world.ns().data.starred['routine-a'][0] !== 'task-1') throw new Error('fixture: the sample did not store its star');
+
+        const result = await world.controller.removePlugin(SAMPLE);
+        if (result !== PLUGIN_RESULT.OK) throw new Error(`result ${result}`);
+        const ns = world.ns();
+        if (ns.requestedEnabled !== false) throw new Error('still marked as added');
+        if (ns.data.starred['routine-a'][0] !== 'task-1') throw new Error('its data was deleted');
+        if (ns.enabledRoutineIds[0] !== 'routine-a') throw new Error('its routines were forgotten');
+        if (world.controller.isActive(SAMPLE) || world.manager.plugins.get(SAMPLE).enabled) throw new Error('still running');
+        if (getTaskOption(SAMPLE_OPTION)) throw new Error('its button is still registered');
+        if (world.manager.isHostAttached() || world.appState.listenerCount('pluginHost') !== 0) throw new Error('the host is still listening');
+    });
+
+    await test('controller: adding again brings back the routines it was shown in, and its data', async () => {
+        const world = createWorld();
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        await getTaskOption(SAMPLE_OPTION).onClick({ taskId: 'task-2', routineId: 'routine-a' });
+        await world.controller.removePlugin(SAMPLE);
+        await world.controller.addPlugin(SAMPLE, 'routine-b');
+        const ns = world.ns();
+        if (JSON.stringify(ns.enabledRoutineIds) !== '["routine-a","routine-b"]') throw new Error(`routines: ${JSON.stringify(ns.enabledRoutineIds)}`);
+        if (ns.data.starred['routine-a'][0] !== 'task-2') throw new Error('data lost across remove and add');
+        if (world.manager.plugins.size !== 1) throw new Error('registered twice');
+    });
+
+    await test('controller: two adds at once share one start', async () => {
+        const world = createWorld();
+        const [a, b] = await Promise.all([world.controller.addPlugin(SAMPLE, 'routine-a'), world.controller.addPlugin(SAMPLE, 'routine-b')]);
+        if (a !== PLUGIN_RESULT.OK || b !== PLUGIN_RESULT.OK) throw new Error(`results ${a}, ${b}`);
+        if (world.loaded.filter(name => name === 'sampleButtonPlugin').length !== 1) throw new Error('the plugin module was fetched twice');
+        if (world.manager.plugins.size !== 1) throw new Error('registered twice');
+    });
+
+    await test('controller: syncWithState follows the document — starts what it asks for, stops what it no longer does', async () => {
+        const doc = createDocument();
+        doc.plugins = { [SAMPLE]: { requestedEnabled: true, enabledRoutineIds: ['routine-a'], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null } };
+        const world = createWorld({ document: doc });
+        let running = await world.controller.syncWithState();
+        if (running[0] !== SAMPLE) throw new Error('did not start the requested plugin');
+        if (world.redraws() !== 1) throw new Error('did not redraw for a plugin the open routine shows');
+        if (getTaskOptionsForRoutine(world.appState.get(), 'routine-a').length !== 1) throw new Error('no button offered');
+
+        // A restore brings a document that no longer asks for it.
+        await world.appState.update(state => { state.plugins[SAMPLE].requestedEnabled = false; });
+        running = await world.controller.syncWithState();
+        if (running.length !== 0 || getTaskOption(SAMPLE_OPTION)) throw new Error('did not stop it');
+        if (world.redraws() !== 2) throw new Error('did not redraw after stopping');
+    });
+
+    await test('controller: a plugin shown only in another routine starts without redrawing this one', async () => {
+        const doc = createDocument();
+        doc.plugins = { [SAMPLE]: { requestedEnabled: true, enabledRoutineIds: ['routine-b'], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null } };
+        const world = createWorld({ document: doc });
+        await world.controller.syncWithState();
+        if (!world.controller.isActive(SAMPLE)) throw new Error('not started');
+        if (world.redraws() !== 0) throw new Error('redrew a routine that shows no plugin');
+    });
+
+    // === TASK ROW ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🔘 Task Row</h4>';
+
+    await test('task row: unchanged until a plugin is added, and unchanged in routines that did not opt in', async () => {
+        const world = createWorld();
+        const baseline = buildRow(world.appState).querySelectorAll('button').length;
+        await world.controller.addPlugin(SAMPLE, 'routine-b');
+        const row = buildRow(world.appState);
+        if (row.querySelector('.plugin-task-btn')) throw new Error('routine-a shows a plugin button it did not opt into');
+        if (row.querySelectorAll('button').length !== baseline) throw new Error('the row changed for a routine without the plugin');
+    });
+
+    await test('task row: the plugin button is named, keyboard-ready and toggles from the plugin\'s own data', async () => {
+        const world = createWorld();
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        const row = buildRow(world.appState, 'task-1');
+        const other = buildRow(world.appState, 'task-2');
+        document.body.appendChild(row);
+        document.body.appendChild(other);
+        try {
+            const button = row.querySelector('.plugin-task-btn');
+            if (!button) throw new Error('no plugin button in the enabled routine');
+            if (button.dataset.pluginOption !== SAMPLE_OPTION) throw new Error('missing option id');
+            if (button.getAttribute('aria-label') !== getLabel('plugin.sampleButtonStar')) throw new Error('wrong accessible name');
+            if (button.getAttribute('aria-pressed') !== 'false') throw new Error('should start not pressed');
+            if (button.getAttribute('tabindex') !== '-1') throw new Error('not in the row\'s roving tab order');
+            if (typeof button._longPressHintDetach !== 'function') throw new Error('no long-press hint for touch users');
+
+            button.click();
+            await waitFor(() => button.getAttribute('aria-pressed') === 'true', 'the button to show pressed');
+            if (button.getAttribute('aria-label') !== getLabel('plugin.sampleButtonUnstar')) throw new Error('name did not follow the state');
+            if (world.ns().data.starred['routine-a'][0] !== 'task-1') throw new Error('the press was not stored');
+            if (other.querySelector('.plugin-task-btn').getAttribute('aria-pressed') !== 'false') throw new Error('another task changed too');
+
+            // A fresh row (a re-render) draws the stored state, not a default.
+            if (buildRow(world.appState, 'task-1').querySelector('.plugin-task-btn').getAttribute('aria-pressed') !== 'true') {
+                throw new Error('a re-rendered row lost the pressed state');
+            }
+        } finally {
+            row.remove();
+            other.remove();
+        }
+    });
+
+    await test('task row: removing the plugin takes its button away again', async () => {
+        const world = createWorld();
+        const baseline = buildRow(world.appState).querySelectorAll('button').length;
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        if (buildRow(world.appState).querySelectorAll('button').length !== baseline + 1) throw new Error('expected one extra button');
+        await world.controller.removePlugin(SAMPLE);
+        const row = buildRow(world.appState);
+        if (row.querySelector('.plugin-task-btn') || row.querySelectorAll('button').length !== baseline) throw new Error('the row did not return to its previous form');
+    });
+
+    // === CUSTOMIZER ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🧰 Customize Task Buttons</h4>';
+
+    await test('customizer: no plugins section when there is no controller or nothing is offered', async () => {
+        const world = createWorld();
+        let ui = await openCustomizer(world, { withController: false });
+        if (ui.host.children.length !== 0 || ui.modal.querySelector('.plugins-section')) throw new Error('a section was drawn without a controller');
+        ui.customizer.closeModal(ui.modal);
+        ui.modal.remove();
+
+        world.controller._catalogOptions = { catalog: [], devHost: true };
+        ui = await openCustomizer(world);
+        if (ui.host.children.length !== 0) throw new Error('a section was drawn for an empty catalog');
+        ui.customizer.closeModal(ui.modal);
+    });
+
+    await test('customizer: Add turns the row into a per-routine checkbox with Remove, and says so', async () => {
+        const world = createWorld();
+        const ui = await openCustomizer(world);
+        const addBtn = ui.host.querySelector(`[data-plugin-add="${SAMPLE}"]`);
+        if (!addBtn) throw new Error('no Add button for the sample plugin');
+        if (addBtn.getAttribute('aria-label') !== getLabel('taskOptions.pluginAddAria', { vars: { name: getLabel('plugin.sampleButtonName') } })) throw new Error('Add is not named after the plugin');
+        if (ui.host.querySelector('input[type="checkbox"]')) throw new Error('a checkbox is shown before the plugin is added');
+
+        addBtn.click();
+        await waitFor(() => ui.host.querySelector(`[data-plugin-toggle="${SAMPLE}"]`), 'the row to redraw');
+        const checkbox = ui.host.querySelector(`[data-plugin-toggle="${SAMPLE}"]`);
+        if (!checkbox.checked) throw new Error('not shown in the routine it was added from');
+        if (!ui.host.querySelector(`[data-plugin-remove="${SAMPLE}"]`)) throw new Error('no Remove button');
+        if (ui.host.querySelector(`[data-plugin-add="${SAMPLE}"]`)) throw new Error('Add is still there');
+        // Other plugins in the catalog keep their own Add button.
+        if (ui.host.querySelectorAll('[data-plugin-add]').length !== listAvailablePlugins().length - 1) throw new Error('another plugin\'s row changed too');
+        if (document.activeElement !== checkbox) throw new Error('focus was dropped when the pressed button went away');
+        if (world.ns().requestedEnabled !== true) throw new Error('nothing was stored');
+        const said = ui.notices.map(n => n.message);
+        if (!said.includes(getLabel('notify.pluginAdded', { vars: { name: getLabel('plugin.sampleButtonName') } }))) throw new Error(`no confirmation: ${JSON.stringify(said)}`);
+        ui.customizer.closeModal(ui.modal);
+    });
+
+    await test('customizer: the plugin checkbox is per routine and never leaks into the routine\'s own button settings', async () => {
+        const world = createWorld();
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        const ui = await openCustomizer(world);
+        const checkbox = ui.host.querySelector(`[data-plugin-toggle="${SAMPLE}"]`);
+        checkbox.click();
+        await waitFor(() => world.ns().enabledRoutineIds.length === 0, 'the routine to be removed');
+        if (world.ns().requestedEnabled !== true) throw new Error('unchecking removed the plugin from the device');
+        if (ui.host.querySelector(`[data-plugin-toggle="${SAMPLE}"]`).checked) throw new Error('the redrawn checkbox is still checked');
+
+        // A built-in option saved afterwards must not carry a plugin key.
+        const builtIn = ui.modal.querySelector('input[type="checkbox"][data-option="recurring"]');
+        builtIn.click();
+        await waitFor(() => world.appState.get().data.routine['routine-a'].taskOptionButtons, 'the built-in option to save');
+        const saved = world.appState.get().data.routine['routine-a'].taskOptionButtons;
+        const stray = Object.keys(saved).filter(key => key === 'undefined' || key.includes('plugin') || key === SAMPLE);
+        if (stray.length) throw new Error(`plugin state leaked into taskOptionButtons: ${stray.join(', ')}`);
+        if (saved.recurring !== true) throw new Error('the built-in option was not saved');
+        ui.customizer.closeModal(ui.modal);
+    });
+
+    await test('customizer: Remove returns the row to Add and keeps the data', async () => {
+        const world = createWorld();
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        await getTaskOption(SAMPLE_OPTION).onClick({ taskId: 'task-1', routineId: 'routine-a' });
+        const ui = await openCustomizer(world);
+        ui.host.querySelector(`[data-plugin-remove="${SAMPLE}"]`).click();
+        await waitFor(() => ui.host.querySelector(`[data-plugin-add="${SAMPLE}"]`), 'the Add button to come back');
+        if (ui.host.querySelector('input[type="checkbox"]')) throw new Error('the checkbox is still shown');
+        if (world.ns().data.starred['routine-a'][0] !== 'task-1') throw new Error('the data was deleted');
+        if (!ui.notices.some(n => n.message === getLabel('notify.pluginRemoved', { vars: { name: getLabel('plugin.sampleButtonName') } }))) throw new Error('no confirmation that the data was kept');
+        ui.customizer.closeModal(ui.modal);
+    });
+
+    await test('customizer: a failed start is reported and the row stays on Add', async () => {
+        const world = createWorld({ failPluginModule: true });
+        const ui = await openCustomizer(world);
+        await ui.customizer.changePlugin(ui.modal, 'routine-a', SAMPLE, 'add');
+        if (!ui.host.querySelector(`[data-plugin-add="${SAMPLE}"]`)) throw new Error('the row claims the plugin was added');
+        const error = ui.notices.find(n => n.type === 'error');
+        if (!error || error.message !== getLabel('notify.pluginStartFailed', { vars: { name: getLabel('plugin.sampleButtonName') } })) throw new Error('the failure was not reported');
+        ui.customizer.closeModal(ui.modal);
+    });
+
+    await test('customizer: closing the modal removes the plugin section\'s listeners', async () => {
+        const world = createWorld();
+        const ui = await openCustomizer(world);
+        if (typeof ui.host._clickHandler !== 'function') throw new Error('fixture: listeners were not attached');
+        ui.customizer.closeModal(ui.modal);
+        const left = ['_clickHandler', '_changeHandler', '_keydownHandler', '_mouseoverHandler', '_mouseoutHandler', '_focusinHandler'].filter(key => ui.host[key]);
+        if (left.length) throw new Error(`still attached: ${left.join(', ')}`);
+        ui.host.querySelector(`[data-plugin-add="${SAMPLE}"]`).click();
+        await tick();
+        if (world.appState.get().plugins) throw new Error('a click after close still added the plugin');
+    });
+
+    // === SUMMARY ===
+    const percentage = Math.round((passed / total) * 100);
+    resultsDiv.innerHTML += `<h3>Results: ${passed}/${total} tests passed (${percentage}%)</h3>`;
+    resultsDiv.innerHTML += passed === total
+        ? '<div class="result pass">✅ All tests passed!</div>'
+        : '<div class="result fail">⚠️ Some tests failed</div>';
+
+    // Leave the shared registry as other suites expect to find it.
+    clearTaskOptions();
+
+    return { passed, total };
+}
