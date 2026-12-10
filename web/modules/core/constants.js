@@ -517,6 +517,9 @@ export const LIMITS = Object.freeze({
     DUE_DATE_WEEKDAY_SPAN: 6,             // days - A due date up to this many days ahead is shown as its weekday ("Fri"); further out as a short date
     NATIVE_DUE_DATE_SCHEDULE_MAX: 30,     // Max due-day notifications pre-scheduled natively (one per day that has due tasks); also the cancel range
     TASK_TIMER_HISTORY_PAGE: 20,          // Task Timer plugin: cycle timings listed in Timer History before "Show older"
+    TASK_TIMER_MAX_SEGMENT_MS: 86400000,  // 24h - Task Timer plugin: the longest time one run may record. Guards against a device clock that jumped forward; a longer run is saved as this
+    TASK_TIMER_COUNT_FOLLOWS_RESET_MS: 5000,  // 5s - Task Timer plugin: how long after a reset a raised cycle count still belongs to it. The app writes the two a few milliseconds apart; this allows for a slow device and no more
+    TASK_TIMER_TASK_NAME_MAX: 80,         // chars - Task Timer plugin: longest task name kept in a timing record
     NATIVE_REMINDER_SCHEDULE_MAX: 24      // Max future reminder occurrences pre-scheduled as native notifications (iOS caps pending local notifications at 64 app-wide)
 });
 
@@ -1297,11 +1300,14 @@ export const DOM_CLASSES = Object.freeze({
     TIP_ARCHIVE_MODAL_CONTENT: 'tip-archive-modal-content',
     TIP_ARCHIVE_BODY: 'tip-archive-body',
     HAS_CORNER_LOGO: 'has-corner-logo',
+    MODAL_SUBTITLE: 'modal-subtitle',     // the one-line description under a modal's title (modals.css)
+    ICON: 'icon',                         // the wrapper span an SVG icon sits in (styles/components/icons.css)
     // The button system (buttons.css): .btn plus one role, or .close-bar.
     BTN: 'btn',
     BTN_PRIMARY: 'btn-primary',
     BTN_SECONDARY: 'btn-secondary',
     BTN_DANGER: 'btn-danger',
+    BTN_SM: 'btn-sm',                     // size modifier: a compact button inside a strip or a toolbar row
     CLOSE_BAR: 'close-bar',
     MODAL_CLOSE_BAR: 'modal-close-bar',   // a .close-bar flush along a padded modal's bottom (modals.css)
     // Hooks that ride alongside a system class on the same button
@@ -1436,6 +1442,33 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_STRIP: 'task-timer-strip',          /* Task Timer plugin: its strip in the routine footer */
     TASK_TIMER_STRIP_RUNNING: 'task-timer-strip--running',
     TASK_TIMER_STRIP_ASKING: 'task-timer-strip--asking',   /* …while it asks what to do with an interrupted run */
+    // Task Timer plugin: the parts of its strip and of the Timer History dialog
+    // (other/taskTimerPlugin.js builds both; styles/components/task-timer.css).
+    TASK_TIMER_ICON: 'task-timer-icon',   /* the clock at the left of the strip */
+    TASK_TIMER_READOUT: 'task-timer-readout',   /* the times and the running task */
+    TASK_TIMER_LABEL: 'task-timer-label',   /* "Cycle time" / "Last cycle" */
+    TASK_TIMER_TIME: 'task-timer-time',   /* an elapsed time (tabular figures), in the strip and in Timer History */
+    TASK_TIMER_TASK: 'task-timer-task',   /* the running task: its name and its time */
+    TASK_TIMER_TASK_NAME: 'task-timer-task-name',   /* a task name, in the strip and in Timer History */
+    TASK_TIMER_STATUS: 'task-timer-status',   /* "Stopped" */
+    TASK_TIMER_MESSAGE: 'task-timer-message',   /* the question after an interrupted run */
+    TASK_TIMER_ACTIONS: 'task-timer-actions',   /* the strip's buttons */
+    TASK_TIMER_HISTORY: 'task-timer-history',   /* Timer History: the dialog's box */
+    TASK_TIMER_HISTORY_TITLE: 'task-timer-history-title',
+    TASK_TIMER_HISTORY_LIST: 'task-timer-history-list',   /* the scrolling list of cycle timings */
+    TASK_TIMER_HISTORY_EMPTY: 'task-timer-history-empty',
+    TASK_TIMER_HISTORY_TOOLS: 'task-timer-history-tools',   /* Show older and Delete history */
+    TASK_TIMER_CYCLE: 'task-timer-cycle',   /* one cycle timing (a <details>) */
+    TASK_TIMER_CYCLE_SUMMARY: 'task-timer-cycle-summary',
+    TASK_TIMER_CYCLE_HEADING: 'task-timer-cycle-heading',
+    TASK_TIMER_CYCLE_TITLE: 'task-timer-cycle-title',
+    TASK_TIMER_CYCLE_WHEN: 'task-timer-cycle-when',
+    TASK_TIMER_CYCLE_TOTAL: 'task-timer-cycle-total',
+    TASK_TIMER_CYCLE_NOTE: 'task-timer-cycle-note',   /* why the timing ended, when it was not a completed cycle */
+    TASK_TIMER_CYCLE_EMPTY: 'task-timer-cycle-empty',   /* a cycle with no task times */
+    TASK_TIMER_TASK_LIST: 'task-timer-task-list',   /* a cycle's task times */
+    TASK_TIMER_TASK_ROW: 'task-timer-task-row',
+    TASK_TIMER_TASK_REASON: 'task-timer-task-reason',
     PLUGIN_TASK_BTN: 'plugin-task-btn',   /* a task option drawn from a plugin's definition (task/taskOptionRegistry.js) */
     PRIORITY_ACTIVE: 'priority-active',
 

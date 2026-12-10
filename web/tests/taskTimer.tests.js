@@ -16,7 +16,7 @@
  */
 
 import {
-    TIMER_DATA_VERSION, MAX_SEGMENT_MS, COUNT_FOLLOWS_RESET_MS, END_REASON,
+    TIMER_DATA_VERSION, END_REASON,
     elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, finishCycle,
     closeInterrupted, checkpoint, deleteHistory, applyEvents,
     getCycleElapsed, getTaskElapsed, isRoutineRunning, getRunningTask, hasOpenTiming, listCycles,
@@ -37,7 +37,7 @@ import { MODULE_MANIFESTS } from '../modules/boot/moduleManifests.js';
 import { describePluginsInBackup, getPluginNamespace, preparePluginsForRestore } from '../modules/utils/pluginData.js';
 import { buildRestoreMessage } from '../modules/ui/backupRestoreManager.js';
 import { getLabel } from '../modules/labels/labelResolver.js';
-import { DOM_IDS, DOM_CLASSES, PLUGIN_STORAGE } from '../modules/core/constants.js';
+import { DOM_IDS, DOM_CLASSES, LIMITS, PLUGIN_STORAGE } from '../modules/core/constants.js';
 
 const R = 'routine-a';
 const T0 = 1_800_000_000_000;
@@ -305,7 +305,7 @@ export async function runTaskTimerTests(resultsDiv) {
 
     await test('durations are never negative and one run is capped at 24 hours', () => {
         equal(elapsedBetween(T0, T0 - MINUTE), 0, 'clock moved back');
-        equal(elapsedBetween(T0, T0 + 3 * MAX_SEGMENT_MS), MAX_SEGMENT_MS, 'left running for days');
+        equal(elapsedBetween(T0, T0 + 3 * LIMITS.TASK_TIMER_MAX_SEGMENT_MS), LIMITS.TASK_TIMER_MAX_SEGMENT_MS, 'left running for days');
         equal(elapsedBetween(NaN, T0), 0, 'bad start');
         const data = ensureTimerData({});
         startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
@@ -372,7 +372,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const data = ensureTimerData({});
         startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
         applyEvents(data, events(T0 + MINUTE, 'reset', { type: 'taskUncompleted', taskId: 'task-1' }), T0);
-        applyEvents(data, events(T0 + MINUTE + COUNT_FOLLOWS_RESET_MS + 1, 'reset', { type: 'cycleCompleted', cycleCount: 5 }), T0);
+        applyEvents(data, events(T0 + MINUTE + LIMITS.TASK_TIMER_COUNT_FOLLOWS_RESET_MS + 1, 'reset', { type: 'cycleCompleted', cycleCount: 5 }), T0);
         const cycles = listCycles(data, R);
         equal(cycles.length, 1, 'cycles filed');
         equal(cycles[0].endReason, END_REASON.ROUTINE_RESET, 'reason');
