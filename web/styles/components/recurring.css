@@ -1216,9 +1216,14 @@ dialog.reminders-modal[open] {
 }
 
 @media (min-width: 768px) {
+    /* Two columns need the frame's large width. This raised max-width to
+       780px, but since the modal frame (Nov 2026) .modal-panel sets width to
+       --modal-width-md, so the panel stayed 420px: the list column shrank to
+       ~170px and a 33-character name broke mid-word down the row, with Apply
+       hanging past the settings box (Dec 2026 review). */
     #recurring-panel.two-col-active {
-        max-width: 780px;
-        transition: max-width var(--transition-normal) ease;
+        width: var(--modal-width-lg);
+        transition: width var(--transition-normal) ease;
     }
 
     #recurring-panel.two-col-active .recurring-panel-body {

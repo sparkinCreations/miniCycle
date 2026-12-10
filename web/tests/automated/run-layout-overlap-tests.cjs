@@ -818,6 +818,36 @@ async function run() {
                 over.length === 0,
                 over.map(d => `${d.label} width=${d.width} right=${d.right} — ${d.over}px past ${dlg.W}`).join('; '));
 
+            // --- Recurring panel, settings open: two real columns -------------
+            // Above 767px editing a task's settings puts the panel in two
+            // columns. Until Dec 2026 the panel stayed at the frame's 420px
+            // (only max-width was raised), so the task list column was ~170px
+            // and a 33-character name broke mid-word down it. The panel must
+            // be wider than the plain frame and each column at least 240px.
+            if (vp.width >= 768) {
+                const rc = await page.evaluate(() => {
+                    const dlg = document.getElementById('recurring-panel-overlay');
+                    const panel = document.getElementById('recurring-panel');
+                    if (!dlg || !panel) return null;
+                    const settings = document.getElementById('recurring-settings-panel');
+                    const wasHidden = settings?.classList.contains('hidden');
+                    dlg.showModal();
+                    panel.classList.add('two-col-active');
+                    settings?.classList.remove('hidden');
+                    panel.style.transition = 'none';
+                    const w = (sel) => Math.round(panel.querySelector(sel)?.getBoundingClientRect().width || 0);
+                    const out = { panel: Math.round(panel.getBoundingClientRect().width), left: w('.recurring-panel-left'), right: w('.recurring-panel-right') };
+                    panel.style.transition = '';
+                    panel.classList.remove('two-col-active');
+                    if (wasHidden) settings.classList.add('hidden');
+                    dlg.close();
+                    return out;
+                });
+                record(vp, 'recurring panel with settings open has two usable columns',
+                    !!rc && rc.left >= 240 && rc.right >= 240,
+                    rc ? `panel ${rc.panel}px, list ${rc.left}px, settings ${rc.right}px` : 'no #recurring-panel');
+            }
+
             // --- Main menu: no section grid may clip its labels --------------------
             const menu = await page.evaluate(measureMenuClipping);
             record(vp, `main menu labels fit their section grids (${menu.checked} buttons, panel ${menu.menuWidth}px)`,
