@@ -32,6 +32,7 @@ const DEFAULT_TASKS = ['Make bed', 'Drink water', 'Stretch', 'Review plan'];
  * @param {boolean} [opts.notifications]  toasts on? (off by default — they cover controls)
  * @param {{width:number,height:number}} [opts.viewport]
  * @param {boolean} [opts.chrome]  open the Chrome Edition popup page instead of web Lite
+ * @param {number} [opts.deviceScaleFactor]  pixel density (default 1)
  */
 async function openLite(browser, baseUrl, opts = {}) {
     const tasks = (opts.tasks || DEFAULT_TASKS).map(t => (typeof t === 'string' ? { text: t } : t));
@@ -59,6 +60,7 @@ async function openLite(browser, baseUrl, opts = {}) {
         viewport: opts.viewport || { width: 1024, height: 768 },
         serviceWorkers: 'block',
         hasTouch: !!opts.touch,
+        deviceScaleFactor: opts.deviceScaleFactor || 1,
     });
     await context.addInitScript((s) => {
         try {

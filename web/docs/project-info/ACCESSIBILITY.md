@@ -256,6 +256,13 @@ reported as "incomplete", never failed. The Welcome Screen is measured on real
 pixels in the same runner (Dec 2026, below); the branded screens' earlier life
 over the desk photo was measured by hand (further below).
 
+**miniCycle Lite** has its own gate, in its own suite: `npm run test:lite` walks
+web Lite at phone, tablet and desktop widths and the Chrome Edition popup, light
+and dark, and measures every piece of text (4.5:1, or 3:1 when large) and every
+meaningful outline (3:1) on real pixels. See `web/lite/tests/README.md`. It was
+added in Dec 2026 with the fixes for 70+ items an audit found below minimum; the
+fixes are the "Contrast" block at the end of `lite/miniCycle-lite-polish.css`.
+
 #### Measured: the branded screens on deep blue (Dec 2026)
 
 None of the three branded screens sits on the desk photo any more. The startup

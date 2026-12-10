@@ -23,7 +23,8 @@ blocked in tests, so a cached copy can never mask a code change.
 |---|---|
 | `run-lite-tests.cjs` | Runner: server, browser, reporting, exit code |
 | `helpers.cjs` | Open Lite with seeded state, read state back, assertions |
-| `behavior.cjs` | Behavior tests (tasks, cycles, undo, modes, modals, drag, swipe, help, layout, Chrome) |
+| `behavior.cjs` | Behavior tests (tasks, cycles, undo, modes, modals, drag, swipe, help, layout, image fallback, contrast, Chrome) |
+| `contrast.cjs` | Measures text and outline contrast on real pixels; used by the contrast tests in `behavior.cjs` |
 | `visual.cjs` | Screenshot states and the in-browser pixel diff |
 | `baselines/` | Visual baselines (PNG) |
 | `__output__/` | Actual screenshots of failed shots (gitignored) |
@@ -52,3 +53,23 @@ baseline.
   saved order, Stats visibility.
 - A test that pins a past bug should be checked against that bug once: reintroduce
   it, confirm the test fails, restore.
+
+## Contrast tests
+
+Added Dec 2026, after an audit found 70+ items below the WCAG minimum. Sixteen
+tests walk web Lite at phone, tablet and desktop widths and the Chrome popup, in
+light and dark: the first screen, the task list, the task menu with the pointer
+still on its button, every dialog, the help popup, the menu and Stats. Everything
+on screen is measured: text at 4.5:1 (3:1 when large), icon glyphs and meaningful
+outlines (checkbox, inputs, locked badges) at 3:1.
+
+They measure real pixels, with the text hidden, because half of Lite's text sits
+on translucent layers. A failure names the element, the ratio it has and the
+ratio it needs. They run in CI (`--no-visual` keeps them: they compare colours,
+not font rendering).
+
+The fixes live in one block at the end of `miniCycle-lite-polish.css` ("Contrast"),
+mirrored at the end of `chrome/lite/popup.css`. Change both.
+
+Run only these: `npm run test:lite -- --no-visual --only=contrast`
+
