@@ -1388,14 +1388,13 @@ export const DOM_CLASSES = Object.freeze({
     FOCUS_MODE_MENU_ITEM: 'focus-mode-menu-item',
     FOCUS_MODE_MENU_ITEM_DESTRUCTIVE: 'focus-mode-menu-item--destructive',
     FOCUS_MODE_MENU_SEPARATOR: 'focus-mode-menu-separator',
-    FOCUS_MODE_MODE_MODAL: 'focus-mode-mode-modal',
-    FOCUS_MODE_MODE_MODAL_BACKDROP: 'focus-mode-mode-modal-backdrop',
+    FOCUS_MODE_MODE_MODAL_CONTENT: 'focus-mode-mode-modal-content',   /* the Switch Mode dialog's box, on the modal frame (Dec 2026) */
     FOCUS_MODE_MODE_MODAL_TITLE: 'focus-mode-mode-modal-title',
+    FOCUS_MODE_MODE_OPTIONS: 'focus-mode-mode-options',   /* the radiogroup holding the three mode rows */
     FOCUS_MODE_MODE_OPTION: 'focus-mode-mode-option',
     FOCUS_MODE_MODE_OPTION_TEXT: 'focus-mode-mode-option-text',
     FOCUS_MODE_MODE_OPTION_NAME: 'focus-mode-mode-option-name',
     FOCUS_MODE_MODE_OPTION_DESC: 'focus-mode-mode-option-desc',
-    FOCUS_MODE_MODE_DONE_BTN: 'focus-mode-mode-done-btn',
 
     // ---- Routine Switcher ----
     MINI_CYCLE_SWITCH_ITEM: 'mini-cycle-switch-item',
@@ -2063,7 +2062,6 @@ export const DOM_IDS = Object.freeze({
     FOCUS_MODE_MENU: 'focus-mode-menu',
     FOCUS_MODE_MODE_ITEM: 'focus-mode-mode-item',
     FOCUS_MODE_MODE_MODAL: 'focus-mode-mode-modal',
-    FOCUS_MODE_MODE_MODAL_BACKDROP: 'focus-mode-mode-modal-backdrop',
     FOCUS_MODE_MODE_DONE_BTN: 'focus-mode-mode-done-btn',
     FOOTER_CONTAINER: 'footer-container',
     COMPLETE_ALL_CONTAINER: 'complete-all-and-help-window-container',

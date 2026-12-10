@@ -281,8 +281,7 @@ export async function runFocusModeTests(resultsDiv) {
             'task-view', 'taskList', 'mode-selector',
             'empty-state', 'undo-redo-buttons', 'nav-dots',
             'focus-mode-btn', 'focus-action-btn', 'focus-mode-menu-btn', 'focus-mode-menu',
-            'focus-mode-mode-modal', 'focus-mode-mode-modal-backdrop',
-            'focus-mode-mode-done-btn'
+            'focus-mode-mode-modal', 'focus-mode-mode-done-btn'
         ]) {
             document.getElementById(id)?.remove();
         }
@@ -328,7 +327,7 @@ export async function runFocusModeTests(resultsDiv) {
     function teardownDOMScaffold() {
         for (const id of [
             'task-view', 'mode-selector', 'undo-redo-buttons', 'nav-dots',
-            'focus-mode-mode-modal', 'focus-mode-mode-modal-backdrop',
+            'focus-mode-mode-modal',
             'focus-mode-menu', 'focus-mode-menu-btn'
         ]) {
             document.getElementById(id)?.remove();
@@ -1091,11 +1090,107 @@ export async function runFocusModeTests(resultsDiv) {
         instance.init();
         instance._handleMenuAction('switch-mode');
         const modal = document.getElementById('focus-mode-mode-modal');
-        const wasOpened = modal && modal.hidden === false;
+        const wasOpened = !!modal?.open;
         instance._closeModeModal();
         instance.destroy();
         teardownDOMScaffold();
         if (!wasOpened) throw new Error('switch-mode should open the mode modal');
+    });
+
+    /** A FocusMode wired for the Switch Mode dialog tests. */
+    function createModeModalInstance() {
+        setupDOMScaffold();
+        mod.setFocusModeDependencies({
+            AppState: createMockAppState(),
+            getElementById: (id) => document.getElementById(id),
+            querySelector: (sel) => document.querySelector(sel),
+            getBody: () => document.body,
+            getActiveElement: () => document.activeElement,
+            safeAddEventListener: (el, evt, fn) => el.addEventListener(evt, fn)
+        });
+        const instance = new mod.FocusMode();
+        instance.init();
+        return instance;
+    }
+
+    await test('Switch Mode is a modal <dialog> on the house modal frame', () => {
+        const instance = createModeModalInstance();
+        instance._openModeModal();
+        const modal = document.getElementById('focus-mode-mode-modal');
+        const box = modal?.firstElementChild;
+        const facts = {
+            tag: modal?.tagName,
+            modal: (() => { try { return modal.matches(':modal'); } catch { return true; } })(),
+            box: box?.className || '',
+            title: box?.querySelector('h2')?.id === modal?.getAttribute('aria-labelledby'),
+            radios: modal?.querySelectorAll('input[type="radio"]').length,
+            closeBar: modal?.querySelector('#focus-mode-mode-done-btn')?.className || '',
+            backdrop: !!document.getElementById('focus-mode-mode-modal-backdrop')
+        };
+        instance.destroy();
+        teardownDOMScaffold();
+        if (facts.tag !== 'DIALOG' || !facts.modal) throw new Error(`should be a modal <dialog>: ${JSON.stringify(facts)}`);
+        for (const c of ['modal-content', 'has-corner-logo']) {
+            if (!facts.box.split(' ').includes(c)) throw new Error(`box should carry .${c}: "${facts.box}"`);
+        }
+        if (!facts.title) throw new Error('the dialog should be labelled by its <h2>');
+        if (facts.radios !== 3) throw new Error(`expected 3 mode radios, got ${facts.radios}`);
+        if (!/\bclose-bar\b/.test(facts.closeBar) || !/\bmodal-close-bar\b/.test(facts.closeBar)) {
+            throw new Error(`Close should be the house Close bar: "${facts.closeBar}"`);
+        }
+        if (facts.backdrop) throw new Error('the old hand-made backdrop should be gone (::backdrop does it)');
+    });
+
+    await test('Switch Mode: picking a radio applies the mode at once and keeps the dialog open', () => {
+        const instance = createModeModalInstance();
+        const selector = document.getElementById('mode-selector');
+        selector.value = 'auto-cycle';
+        let changed = null;
+        selector.addEventListener('change', () => { changed = selector.value; });
+        instance._openModeModal();
+        const todo = document.querySelector('#focus-mode-mode-modal input[value="todo-mode"]');
+        todo.click();
+        const stillOpen = document.getElementById('focus-mode-mode-modal').open;
+        instance.destroy();
+        teardownDOMScaffold();
+        if (changed !== 'todo-mode') throw new Error(`mode-selector should change to todo-mode, got ${changed}`);
+        if (!stillOpen) throw new Error('the dialog should stay open after a pick');
+    });
+
+    await test('Switch Mode: closing by any route clears the open flag and returns focus', async () => {
+        const instance = createModeModalInstance();
+        const opener = document.createElement('button');
+        document.body.appendChild(opener);
+        opener.focus();
+        instance._openModeModal();
+        // Another module closing every open dialog bypasses _closeModeModal.
+        document.getElementById('focus-mode-mode-modal').close();
+        await new Promise(r => setTimeout(r, 0));
+        const flagCleared = instance._modeModalOpen === false;
+        const focusBack = document.activeElement === opener;
+        // And it opens again afterwards.
+        instance._openModeModal();
+        const reopened = document.getElementById('focus-mode-mode-modal').open;
+        instance.destroy();
+        opener.remove();
+        teardownDOMScaffold();
+        if (!flagCleared) throw new Error('an external close should clear _modeModalOpen');
+        if (!focusBack) throw new Error('focus should return to what had it before opening');
+        if (!reopened) throw new Error('the dialog should open again after an external close');
+    });
+
+    await test('Switch Mode: the Close bar closes it, and destroy() leaves no dialog behind', async () => {
+        const instance = createModeModalInstance();
+        instance._openModeModal();
+        document.getElementById('focus-mode-mode-done-btn').click();
+        await new Promise(r => setTimeout(r, 400));
+        const closed = !document.getElementById('focus-mode-mode-modal').open;
+        instance._openModeModal();
+        instance.destroy();
+        const leftover = document.getElementById('focus-mode-mode-modal');
+        teardownDOMScaffold();
+        if (!closed) throw new Error('the Close bar should close the dialog');
+        if (leftover) throw new Error('destroy() should remove the dialog');
     });
 
     // ============================================

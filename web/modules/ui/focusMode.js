@@ -21,6 +21,7 @@ import { getIcon, setIconText } from '../utils/icons.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine, getRoutineOpenView } from '../utils/cycleMode.js';
 import { isTextEntryTarget } from '../utils/keyboardNav.js';
 import { replayAnimationClass } from '../utils/motionPreference.js';
+import { animateDialogClose } from '../utils/dialogClose.js';
 import { themeWordVars, inputBarToggleLabel } from '../labels/themeWords.js';
 
 // ============================================================================
@@ -102,12 +103,12 @@ export class FocusMode {
         this._modeItem = null;
         this._routinesItem = null;
         this._modeModal = null;
-        this._modeBackdrop = null;
         this._modeModalOpen = false;
         this._modeRadioHandler = null;
         this._modeBackdropHandler = null;
+        this._modeCancelHandler = null;
+        this._modeClosedHandler = null;
         this._modeDoneHandler = null;
-        this._modeTrapHandler = null;
         this._modeFocusReturnTarget = null;
         this._emptyStateHint = null;
         this.initialized = false;
@@ -433,11 +434,6 @@ export class FocusMode {
     }
 
     /**
-     * Build the mode-switch modal — backdrop + dialog with three radios.
-     * The dialog is keyboard accessible (Escape, Tab, Enter on radio).
-     * Switching is immediate on radio change; "Done" closes the modal.
-     */
-    /**
      * A Switch Mode description in the active theme's words (themeWordVars),
      * naming the action button by its current one-line label when the mode
      * has one.
@@ -451,32 +447,47 @@ export class FocusMode {
         return getLabel(descKey, { vars: themeWordVars({ button }) });
     }
 
+    /**
+     * Build the mode-switch modal: a <dialog> with three radios. Switching is
+     * immediate on radio change; the Close bar, Escape or a click outside the
+     * box closes it.
+     */
     _createModeModal() {
         const body = this.deps.getBody();
         if (!body) return;
 
-        // Backdrop sits behind the dialog and absorbs outside clicks
-        this._modeBackdrop = document.createElement('div');
-        this._modeBackdrop.id = DOM_IDS.FOCUS_MODE_MODE_MODAL_BACKDROP;
-        this._modeBackdrop.className = DOM_CLASSES.FOCUS_MODE_MODE_MODAL_BACKDROP;
-        this._modeBackdrop.hidden = true;
-        body.appendChild(this._modeBackdrop);
-
-        // Dialog
+        // A native <dialog> on the house modal frame (modals.css): the theme's
+        // glass box, corner logo, centred title and Close bar, like Settings.
+        // Until Dec 2026 this was a hand-built dark <div role="dialog"> with its
+        // own backdrop and focus trap, the one modal in the app that looked
+        // different, and as a non-<dialog> no dialog pass ever opened it.
+        // showModal() now makes the page inert and holds focus inside.
         const titleId = `${DOM_IDS.FOCUS_MODE_MODE_MODAL}-title`;
-        this._modeModal = document.createElement('div');
+        this._modeModal = document.createElement('dialog');
         this._modeModal.id = DOM_IDS.FOCUS_MODE_MODE_MODAL;
-        this._modeModal.className = DOM_CLASSES.FOCUS_MODE_MODE_MODAL;
-        this._modeModal.setAttribute('role', 'dialog');
-        this._modeModal.setAttribute('aria-modal', 'true');
+        this._modeModal.className = DOM_CLASSES.MODAL;
         this._modeModal.setAttribute('aria-labelledby', titleId);
-        this._modeModal.hidden = true;
+        this._modeModal.setAttribute('aria-modal', 'true');
+
+        const content = document.createElement('div');
+        content.className = [
+            DOM_CLASSES.MODAL_CONTENT,
+            DOM_CLASSES.FOCUS_MODE_MODE_MODAL_CONTENT,
+            DOM_CLASSES.HAS_CORNER_LOGO
+        ].join(' ');
 
         const heading = document.createElement('h2');
         heading.id = titleId;
         heading.className = DOM_CLASSES.FOCUS_MODE_MODE_MODAL_TITLE;
         setIconText(heading, 'sliders-h', getLabel('focusMode.modeModalTitle'));
-        this._modeModal.appendChild(heading);
+        content.appendChild(heading);
+
+        // The three radios share a name, so arrow keys move between them; the
+        // group carries the dialog's title as its name.
+        const options = document.createElement('div');
+        options.className = DOM_CLASSES.FOCUS_MODE_MODE_OPTIONS;
+        options.setAttribute('role', 'radiogroup');
+        options.setAttribute('aria-labelledby', titleId);
 
         // Descriptions name Focus View's own round button by its label, not
         // Home View's "Complete Cycle" / "Clear Completed" (buttonKey).
@@ -514,16 +525,19 @@ export class FocusMode {
 
             optionLabel.appendChild(radio);
             optionLabel.appendChild(text);
-            this._modeModal.appendChild(optionLabel);
+            options.appendChild(optionLabel);
         }
+        content.appendChild(options);
 
-        const doneBtn = document.createElement('button');
-        doneBtn.type = 'button';
-        doneBtn.id = DOM_IDS.FOCUS_MODE_MODE_DONE_BTN;
-        doneBtn.className = DOM_CLASSES.FOCUS_MODE_MODE_DONE_BTN;
-        doneBtn.textContent = getLabel('focusMode.modeModalDone');
-        this._modeModal.appendChild(doneBtn);
+        // The house Close bar, flush along the padded box's bottom edge.
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.id = DOM_IDS.FOCUS_MODE_MODE_DONE_BTN;
+        closeBtn.className = `${DOM_CLASSES.CLOSE_BAR} ${DOM_CLASSES.MODAL_CLOSE_BAR}`;
+        closeBtn.textContent = getLabel('button.close');
+        content.appendChild(closeBtn);
 
+        this._modeModal.appendChild(content);
         body.appendChild(this._modeModal);
     }
 
@@ -645,16 +659,32 @@ export class FocusMode {
             };
             this._modeModal.addEventListener('change', this._modeRadioHandler);
 
-            // Done button closes the modal
+            // Close bar closes the modal
             this._modeDoneHandler = () => this._closeModeModal();
             const doneBtn = this.deps.getElementById(DOM_IDS.FOCUS_MODE_MODE_DONE_BTN);
             doneBtn?.addEventListener('click', this._modeDoneHandler);
-        }
 
-        // Backdrop click closes modal
-        if (this._modeBackdrop) {
-            this._modeBackdropHandler = () => this._closeModeModal();
-            this._modeBackdrop.addEventListener('click', this._modeBackdropHandler);
+            // A click on the dialog element itself is outside the box: the
+            // dialog fills the screen and the box is centred inside it.
+            this._modeBackdropHandler = (e) => {
+                if (e.target === this._modeModal) this._closeModeModal();
+            };
+            this._modeModal.addEventListener('click', this._modeBackdropHandler);
+
+            // Escape fires 'cancel': take it through the animated close. The
+            // view's own Escape handler usually gets there first (capture
+            // phase); _closeModeModal is idempotent either way.
+            this._modeCancelHandler = (e) => {
+                e.preventDefault();
+                this._closeModeModal();
+            };
+            this._modeModal.addEventListener('cancel', this._modeCancelHandler);
+
+            // Every way the dialog can close lands here, including another
+            // module closing all open dialogs, so the open flag and the focus
+            // return never go stale.
+            this._modeClosedHandler = () => this._onModeModalClosed();
+            this._modeModal.addEventListener('close', this._modeClosedHandler);
         }
 
         // Escape priority: mode modal → menu → open task actions → a text field
@@ -826,7 +856,7 @@ export class FocusMode {
      * and moves focus to the dialog for keyboard users.
      */
     _openModeModal() {
-        if (!this._modeModal || !this._modeBackdrop || this._modeModalOpen) return;
+        if (!this._modeModal || this._modeModalOpen) return;
 
         // Re-word on every open: a vocab theme renames the button
         // ("Cycle" → "Complete Workout") after the dialog was built.
@@ -840,63 +870,39 @@ export class FocusMode {
 
         this._modeFocusReturnTarget = this.deps.getActiveElement?.() || this._menuBtn;
 
-        this._modeBackdrop.hidden = false;
-        this._modeModal.hidden = false;
         this._modeModalOpen = true;
+        this._modeModal.showModal();
 
-        // Focus the checked radio so keyboard users land on the current selection
+        // Land on the current selection, as a keyboard user expects; a pointer
+        // user sees no ring (focus-visible stays off for a non-keyboard open).
         const checked = this._modeModal.querySelector(`${DOM_SELECTORS.FOCUS_MODE_MODE_RADIO}:checked`);
-        (checked || radios[0])?.focus();
-
-        // Focus trap: keep Tab within the modal
-        this._modeTrapHandler = (e) => {
-            if (e.key !== 'Tab' || !this._modeModalOpen || !this._modeModal) return;
-            const focusables = this._getModeModalFocusables();
-            if (focusables.length === 0) return;
-            const first = focusables[0];
-            const last = focusables[focusables.length - 1];
-            const active = this.deps.getActiveElement?.();
-            if (e.shiftKey && active === first) {
-                e.preventDefault();
-                last.focus();
-            } else if (!e.shiftKey && active === last) {
-                e.preventDefault();
-                first.focus();
-            }
-        };
-        document.addEventListener('keydown', this._modeTrapHandler);
+        (checked || radios[0])?.focus({ focusVisible: false });
     }
 
     /**
-     * Close the mode-switch modal and restore focus to wherever it was before.
+     * Close the mode-switch modal (animated). Focus goes back in the
+     * dialog's 'close' handler, _onModeModalClosed.
      */
     _closeModeModal() {
-        if (!this._modeModal || !this._modeBackdrop || !this._modeModalOpen) return;
-        this._modeModal.hidden = true;
-        this._modeBackdrop.hidden = true;
+        if (!this._modeModal || !this._modeModalOpen) return;
         this._modeModalOpen = false;
-
-        // Tear down the focus trap
-        if (this._modeTrapHandler) {
-            document.removeEventListener('keydown', this._modeTrapHandler);
-            this._modeTrapHandler = null;
-        }
-
-        // Restore focus
-        this._modeFocusReturnTarget?.focus?.();
-        this._modeFocusReturnTarget = null;
+        animateDialogClose(this._modeModal);
     }
 
     /**
-     * Get focusable elements inside the mode modal in tab order.
-     * @returns {HTMLElement[]}
+     * The dialog has closed, by any route: sync the flag and return focus to
+     * wherever it was before it opened. Opened from the ⋯ menu, that is a
+     * menu item the menu has since hidden, which cannot take focus, so the
+     * ⋯ button that opened the menu gets it instead.
      */
-    _getModeModalFocusables() {
-        if (!this._modeModal) return [];
-        // Radios + Done button — the only interactive elements in the dialog
-        return Array.from(this._modeModal.querySelectorAll(
-            `${DOM_SELECTORS.FOCUS_MODE_MODE_RADIO}, #${DOM_IDS.FOCUS_MODE_MODE_DONE_BTN}`
-        )).filter(el => !el.disabled && !el.hidden);
+    _onModeModalClosed() {
+        this._modeModalOpen = false;
+        const target = this._modeFocusReturnTarget;
+        this._modeFocusReturnTarget = null;
+        if (target?.isConnected) target.focus?.({ focusVisible: false });
+        if (!target || this.deps.getActiveElement?.() !== target) {
+            this._menuBtn?.focus?.({ focusVisible: false });
+        }
     }
 
     /**
@@ -1622,15 +1628,18 @@ export class FocusMode {
         if (this._modeModal && this._modeRadioHandler) {
             this._modeModal.removeEventListener('change', this._modeRadioHandler);
         }
-        if (this._modeBackdrop && this._modeBackdropHandler) {
-            this._modeBackdrop.removeEventListener('click', this._modeBackdropHandler);
+        if (this._modeModal && this._modeBackdropHandler) {
+            this._modeModal.removeEventListener('click', this._modeBackdropHandler);
+        }
+        if (this._modeModal && this._modeCancelHandler) {
+            this._modeModal.removeEventListener('cancel', this._modeCancelHandler);
+        }
+        if (this._modeModal && this._modeClosedHandler) {
+            this._modeModal.removeEventListener('close', this._modeClosedHandler);
         }
         if (this._modeDoneHandler) {
             const doneBtn = this.deps.getElementById(DOM_IDS.FOCUS_MODE_MODE_DONE_BTN);
             doneBtn?.removeEventListener('click', this._modeDoneHandler);
-        }
-        if (this._modeTrapHandler) {
-            document.removeEventListener('keydown', this._modeTrapHandler);
         }
         // Remove the menu + modal DOM nodes (they were appended to <body>)
         this._menuBtn?.remove();
@@ -1638,8 +1647,8 @@ export class FocusMode {
         this._exitBtn?.remove();
         this._actionBtn?.remove();
         this._actionBtn = null;
+        if (this._modeModal?.open) this._modeModal.close();
         this._modeModal?.remove();
-        this._modeBackdrop?.remove();
         this._emptyStateHint?.remove();
 
         // Restore undo/redo buttons synchronously so they don't get stranded
@@ -1685,12 +1694,12 @@ export class FocusMode {
         this._menuOutsideClickHandler = null;
         this._modeItem = null;
         this._modeModal = null;
-        this._modeBackdrop = null;
         this._modeModalOpen = false;
         this._modeRadioHandler = null;
         this._modeBackdropHandler = null;
+        this._modeCancelHandler = null;
+        this._modeClosedHandler = null;
         this._modeDoneHandler = null;
-        this._modeTrapHandler = null;
         this._modeFocusReturnTarget = null;
         this._emptyStateHint = null;
         this._active = false;

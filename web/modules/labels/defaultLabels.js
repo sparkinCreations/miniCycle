@@ -2005,7 +2005,6 @@ export const DEFAULT_LABELS = deepFreeze({
         modeManualName: 'Manual Cycle',
         modeTodoName:   'To-Do',
         modeModalTitle: 'Switch Mode',
-        modeModalDone:  'Done',
         // Bottom-right action button (repurposed from exit-focus when focus
         // mode is active — manual cycle triggers Cycle, to-do mode triggers
         // Clear, auto-cycle hides the button entirely). The visible labels

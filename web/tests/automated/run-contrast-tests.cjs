@@ -171,6 +171,13 @@ const DIALOGS = [
     { name: 'app diagnostics', open: tap('open-testing-modal'), selector: '#testing-modal[open]' },
     { name: 'app diagnostics: debug tab', open: tap('open-testing-modal') + wait(500) + "document.querySelector('.testing-tab[data-tab=\"debug\"]')?.click();", selector: '#testing-modal[open]' },
     { name: 'app diagnostics: tests tab', open: tap('open-testing-modal') + wait(500) + "document.querySelector('.testing-tab[data-tab=\"automated-tests\"]')?.click();", selector: '#testing-modal[open]' },
+    // Focus View's Switch Mode: a plain <div> with its own dark panel until Dec
+    // 2026, so this pass could not see it. Opened the user's way, from the ⋯
+    // menu; `after` leaves Focus View so the next theme starts in Home View.
+    { name: 'switch mode (Focus View)',
+      open: tap('focus-mode-btn') + wait(900) + tap('focus-mode-menu-btn') + wait(300) + "document.querySelector('[data-action=\"switch-mode\"]')?.click();",
+      selector: '#focus-mode-mode-modal[open]',
+      after: "if (document.body.classList.contains('focus-mode')) document.getElementById('focus-mode-exit-btn')?.click();" },
     { name: 'restore from backup', open: tap('open-testing-modal') + wait(500) + tap('create-manual-backup') + wait(1200)
         + "document.querySelectorAll('dialog.mini-modal-dialog[open] .confirm-btn, dialog[open] .miniCycle-btn-confirm').forEach(b => b.click());" + wait(900)
         + tap('restore-from-backup') + wait(1200) + "document.querySelector('#backup-restore-modal .backup-item')?.click();",
@@ -930,6 +937,12 @@ async function run() {
                 } catch (e) {
                     console.log(`   ${colors.red}❌ ${label} did not open: ${e.message.split('\n')[0]}${colors.reset}`);
                     serious.push(`${label}: did not open`);
+                } finally {
+                    if (dlg.after) {
+                        await closeAllDialogs(page);
+                        await page.evaluate(`(async () => { ${dlg.after} })()`);
+                        await page.waitForTimeout(900);
+                    }
                 }
             }
             await closeAllDialogs(page);
