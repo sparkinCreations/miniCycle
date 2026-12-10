@@ -3799,7 +3799,34 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'icons.themeDefault',
     'icons.unlocked',
     'icons.locked',
-    'icons.game'
+    'icons.game',
+
+    // Dec 2026: these name the theme's noun ({taskWord}, {aTask}, …), which
+    // getLabel() fills itself, so they change with the theme like an override.
+    'action.filterAllTitle',
+    'action.filterIncompleteTitle',
+    'action.filterCompletedTitle',
+    'action.filterPriorityTitle',
+    'action.filterDueDateTitle',
+    'action.filterRecurringTitle',
+    'action.toggleCompletedAria',
+    'action.addTaskInputLabel',
+    'action.taskListAria',
+    'action.filterGroupAria',
+    'action.sortGroupAria',
+    'action.sortTipAZ',
+    'action.sortTipZA',
+    'empty.recurringScheduled',
+    'empty.recurringScheduledOne',
+    'recurring.panelHint',
+    'recurring.ariaTaskList',
+    'recurring.ariaAvailableTasks',
+    'recurring.emptyState',
+    'recurring.addTaskTitle',
+    'recurring.selectTasksHeader',
+    'recurring.noAvailableTasks',
+    'recurring.specificDatesDesc',
+    'accessibility.dragHandleAddTask'
 ]));
 
 // ============================================================================

@@ -8,6 +8,9 @@ export async function runModalTemplatesTests(resultsDiv) {
     const cacheBuster = window.testCacheBuster || Date.now();
     const mod = await import(`../modules/boot/modalTemplates.js?v=${cacheBuster}`);
     const { DEFAULT_LABELS, LENS_SENSITIVE_KEYS } = await import(`../modules/labels/defaultLabels.js?v=${cacheBuster}`);
+    const { getLabel, setLabelResolverDependencies } = await import(`../modules/labels/labelResolver.js?v=${cacheBuster}`);
+    // No theme: the markup's fallback text is the app's own wording.
+    setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true });
 
     const getDefaultLabel = (key) => {
         const [cat, name] = key.split('.');
@@ -79,9 +82,16 @@ export async function runModalTemplatesTests(resultsDiv) {
         // The sweep overwrites textContent wholesale — if the baked text differs from
         // the pure default label, the element has interpolation/pluralization and must
         // NOT carry the tag (the sweep would drop the dynamic part).
+        // Compared with what getLabel() resolves with no theme and no caller vars:
+        // since Dec 2026 a label may name the theme's nouns ({taskWord}, {aTask}),
+        // which getLabel fills itself, and a { touch, pointer } label resolves to
+        // one side. A caller var cannot resolve to the baked text here ({name}
+        // stays "{name}", {count} reads "undefined"), so a tag on interpolated
+        // text is still caught.
+        const pure = (key) => getLabel(key);
         const mismatched = tagged
-            .filter(el => el.textContent.trim() !== String(getDefaultLabel(el.dataset.labelKey)).trim())
-            .map(el => `${el.dataset.labelKey}: "${el.textContent.trim()}" ≠ "${getDefaultLabel(el.dataset.labelKey)}"`);
+            .filter(el => el.textContent.trim() !== String(pure(el.dataset.labelKey)).trim())
+            .map(el => `${el.dataset.labelKey}: "${el.textContent.trim()}" ≠ "${pure(el.dataset.labelKey)}"`);
         if (mismatched.length) throw new Error(`Tagged element text is not a pure label: ${mismatched.join(' | ')}`);
     });
 
