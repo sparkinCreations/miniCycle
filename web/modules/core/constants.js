@@ -1744,6 +1744,7 @@ export const DOM_IDS = Object.freeze({
     CLOSE_ABOUT_BTN: 'close-about-btn',             // the About modal's Close bar
     ABOUT_VERSION: 'about-version',
     ABOUT_SW_VERSION: 'about-sw-version',
+    ABOUT_NEW_TAB_NOTE: 'about-new-tab-note',      // the About links' shared "Opens in a new tab" description
     TASK_OPTIONS_CUSTOMIZER_MODAL: 'task-options-customizer-modal',
     OPEN_TASK_OPTIONS_CUSTOMIZER: 'open-task-options-customizer',
     CLOSE_TASK_OPTIONS_BTN: 'close-task-options-btn',

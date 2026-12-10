@@ -545,6 +545,7 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 | `about.description` | Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum. | No literal reference found | Yes | Description |
 | `about.aria` | About miniCycle | miniCycle.html | No | Button ARIA |
 | `about.closeAria` | Close about modal | No literal reference found | No | Close ARIA |
+| `about.opensInNewTab` | Opens in a new tab | miniCycle.html | No | Screen-reader note for the About links (`aria-describedby`) |
 
 ---
 

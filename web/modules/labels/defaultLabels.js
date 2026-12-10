@@ -2407,7 +2407,9 @@ export const DEFAULT_LABELS = deepFreeze({
         tagline:     'Turn Your Routine Into Progress',
         description: 'Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum.',
         aria:        'About miniCycle',
-        closeAria:   'Close about modal'
+        closeAria:   'Close about modal',
+        // The About links' shared description (aria-describedby): they open a new tab.
+        opensInNewTab: 'Opens in a new tab'
     },
 
     // ========================================================================

@@ -29,10 +29,10 @@ const { instrumentBrowser } = require('./_di-warnings.cjs');
 const WEB_ROOT = path.resolve(__dirname, '..', '..');
 const PORT = Number(process.env.CONTRAST_PORT) || 8081;   // another port lets a CONTRAST_ONLY run beside a full one
 const GATE = process.env.CONTRAST_GATE === '1';
-// CONTRAST_ONLY=badges runs just the badge-dialog pass (a whole run is long;
+// CONTRAST_ONLY=badges (or history, about) runs just that dialog pass (a whole run is long;
 // this is for working on those dialogs). The gate itself always runs everything.
 const ONLY = process.env.CONTRAST_ONLY || '';
-const colors = { reset: '\x1b[0m', red: '\x1b[31m', green: '\x1b[32m', yellow: '\x1b[33m', cyan: '\x1b[36m', gray: '\x1b[90m', blue: '\x1b[34m' };
+const colors = { reset: '\x1b[0m', bold: '\x1b[1m', red: '\x1b[31m', green: '\x1b[32m', yellow: '\x1b[33m', cyan: '\x1b[36m', gray: '\x1b[90m', blue: '\x1b[34m' };
 
 // Body classes the theme manager applies — the same ones the stylesheets key on.
 // What a user can actually pick (Oct 2026): the Personalization quick presets
@@ -1048,6 +1048,63 @@ async function runHistoryDialogPass(page, serious) {
     }
 }
 
+// The About dialog sits on glass, so axe marks its text "incomplete" and never
+// judges it: until Dec 2026 its links (#17a2b8, 2.1:1) and the faded footer
+// (1.3:1) shipped on light themes with the gate green. Every theme at phone
+// width, every line measured on the pixels under it.
+async function runAboutDialogPass(page, serious) {
+    console.log(`\n${colors.bold}— About —${colors.reset}`);
+    await unlockVocabThemes(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    const SEL = '#about-modal[open]';
+    try {
+        for (const theme of [...THEMES, ...VOCAB_THEMES]) {
+            await closeAllDialogs(page);
+            if (theme.vocab) await applyVocabTheme(page, theme);
+            else await applyThemeState(page, theme);
+            const label = `${theme.name} / about`;
+            try {
+                // The user's way in: the menu, then its About button.
+                await page.evaluate(() => document.querySelector('.menu-button').click());
+                await page.waitForTimeout(400);
+                await page.evaluate(() => document.getElementById('open-about-modal').click());
+                await page.waitForSelector(SEL, { timeout: 6000 });
+                await page.waitForTimeout(500);
+                // Focus lands on the first link; its ring is not the line's background.
+                await page.evaluate(() => document.activeElement?.blur());
+            } catch (e) {
+                console.log(`   ${colors.red}❌ ${label} did not open${colors.reset}`);
+                serious.push(`${label}: did not open`);
+                continue;
+            }
+            try {
+                const lines = await measureDialogText(page, SEL);
+                if (lines.length < 8) throw new Error(`only ${lines.length} lines found`);
+                const failing = lines.filter(l => l.ratio < l.min);
+                const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
+                if (!failing.length) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${lines.length} lines, worst "${worst.text}" ${worst.ratio.toFixed(2)}:1 (min ${worst.min}:1)${colors.reset}`);
+                for (const l of failing) {
+                    const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                    console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`);
+                    serious.push(`${label}: ${line}`);
+                }
+            } catch (e) {
+                console.log(`   ${colors.red}❌ ${label} could not be measured: ${e.message.split('\n')[0]}${colors.reset}`);
+                serious.push(`${label}: not measured (${e.message.split('\n')[0]})`);
+            }
+            // About opens over the menu; leave by both, as a user would.
+            await closeAllDialogs(page);
+            await page.evaluate(() => document.getElementById('close-main-menu')?.click());
+            await page.waitForTimeout(300);
+        }
+    } finally {
+        await closeAllDialogs(page).catch(() => {});
+        await applyVocabTheme(page, { vocab: 'classic', dark: false }).catch(() => {});
+        await page.setViewportSize({ width: 1280, height: 900 });
+    }
+}
+
 async function run() {
     console.log(`${colors.blue}${'='.repeat(64)}${colors.reset}`);
     console.log(`${colors.blue}🎨 miniCycle Colour-Contrast Check (axe color-contrast)${colors.reset}`);
@@ -1475,6 +1532,7 @@ async function run() {
 
         if (!ONLY || ONLY === 'badges') await runBadgeDialogPass(page, serious);
         if (!ONLY || ONLY === 'history') await runHistoryDialogPass(page, serious);
+        if (!ONLY || ONLY === 'about') await runAboutDialogPass(page, serious);
     } catch (e) {
         console.error(`${colors.red}❌ contrast run errored: ${e.message}${colors.reset}`);
         serious.push(`harness error: ${e.message}`);

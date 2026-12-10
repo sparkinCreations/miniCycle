@@ -640,26 +640,8 @@ body.dark-mode .menu-section-header {
     color: var(--dark-text-dim);
 }
 
-/* =============================================================================
-   DARK MODE ABOUT MODAL
-   (background/color/border handled by --theme-stats-* variables)
-   ============================================================================= */
-
-body.dark-mode #about-modal .about-links {
-    background: var(--color-white-a8);
-}
-
-body.dark-mode #about-modal .about-version-badge {
-    background: var(--color-white-a10);
-}
-
-body.dark-mode #about-modal a {
-    color: var(--dark-link-color);
-}
-
-body.dark-mode #about-modal a:hover {
-    color: var(--dark-link-hover);
-}
+/* About modal: no dark-mode overrides. Its colours come from the modal tokens
+   (--modal-*-effective), which are dark-aware (modals.css, colour contract). */
 
 
 

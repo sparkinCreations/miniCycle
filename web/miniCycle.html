@@ -1463,7 +1463,8 @@
                 <div class="modal-content about-modal-content has-corner-logo">
 
                     <div class="about-header">
-                        <img src="assets/images/logo/minicycle_logo_icon.png" alt="miniCycle Logo" class="about-logo">
+                        <!-- alt="": the heading beside it already says miniCycle; a screen reader read the name twice. -->
+                        <img src="assets/images/logo/minicycle_logo_icon.png" alt="" class="about-logo">
                         <h2 id="about-modal-title">miniCycle<sup class="about-trademark">&trade;</sup></h2>
                         <p class="about-tagline">Routine Manager</p>
                     </div>
@@ -1475,16 +1476,20 @@
                     <p class="about-description">Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum.</p>
 
                     <div class="about-links">
-                        <a href="pages/product.html#changelog" target="_blank" rel="noopener noreferrer">Changelog</a>
-                        <span class="about-link-divider">•</span>
-                        <a href="pages/product.html" target="_blank" rel="noopener noreferrer">About miniCycle</a>
+                        <a href="pages/product.html#changelog" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note">Changelog</a>
+                        <span class="about-link-divider" aria-hidden="true">•</span>
+                        <a href="pages/product.html" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note">About miniCycle</a>
                     </div>
 
                     <div class="about-footer">
-                        <p>Developed by <a href="https://sparkincreations.com" target="_blank" rel="noopener noreferrer">sparkinCreations</a></p>
+                        <p>Developed by <a href="https://sparkincreations.com" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note">sparkinCreations</a></p>
                         <p class="about-copyright">&copy; <span data-copyright-year>2026</span> miniCycle&trade;</p>
                         <p class="about-cache">Cache: <span id="about-sw-version">—</span></p>
                     </div>
+                    <!-- Read as the three links' description (aria-describedby): each one
+                         opens a new tab, and nothing said so. hidden still serves as a
+                         description; it is never shown. -->
+                    <span id="about-new-tab-note" hidden data-label-key="about.opensInNewTab">Opens in a new tab</span>
                     <button id="close-about-btn" class="close-bar modal-close-bar" data-label-key="button.close">Close</button>
                 </div>
             </dialog>
