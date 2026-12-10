@@ -382,21 +382,15 @@ body.dark-mode {
     flex-shrink: 0;
 }
 
+/* The notice's button (Open Themes, or Switch to light mode in dark mode) is a
+   .btn.btn-primary.btn-sm from the button system; this only places it. */
 .preferences-theme-btn {
     flex-shrink: 0;
-    padding: var(--space-1-25) var(--space-2-5);
-    background: var(--theme-button-bg, var(--color-primary));
-    color: var(--color-white);
-    border: none;
-    border-radius: var(--radius-6);
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    cursor: pointer;
-    transition: background var(--transition-fast) ease;
 }
-
-.preferences-theme-btn:hover {
-    background: var(--theme-button-hover, var(--color-primary-dark));
+/* .btn's display:inline-flex would otherwise beat the hidden attribute, and
+   only one of the two is shown at a time (preferencesManager.updateThemeNotice). */
+.preferences-theme-btn[hidden] {
+    display: none;
 }
 
 /* Scrollable content area */

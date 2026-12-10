@@ -22,38 +22,41 @@ export async function runDarkModeLookTests(resultsDiv) {
     let passed = { count: 0 }, total = { count: 0 };
     const test = createProtectedTest(resultsDiv, passed, total);
 
-    const rootWith = (theme, name) => {
-        const el = document.createElement('div');
-        if (theme) el.dataset.vocabTheme = theme;
-        if (name) el.dataset.vocabThemeName = name;
-        return el;
+    // A theme definition as vocabThemeManager.getActiveTheme() returns it
+    // (labels/themes.js THEME_DEFINITIONS): only one with a colorPreset has
+    // colours for dark mode to hide.
+    const themeDef = (theme, name) => {
+        if (!theme) return undefined;
+        const def = { id: theme, colorPreset: theme === 'classic' ? undefined : { appBg: '#123456' } };
+        if (name) def.name = name;
+        return def;
     };
     const eq = (a, b, what) => { if (a !== b) throw new Error(`${what}: expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); };
 
     await test('the default look hides nothing', () => {
-        eq(lookHiddenByDarkMode({ customColors: {} }, rootWith()), null, 'empty colours');
-        eq(lookHiddenByDarkMode({}, rootWith('classic')), null, 'Classic, no colours');
+        eq(lookHiddenByDarkMode({ customColors: {} }, themeDef()), null, 'empty colours');
+        eq(lookHiddenByDarkMode({}, themeDef('classic')), null, 'Classic, no colours');
         eq(lookHiddenByDarkMode(null, null), null, 'no state yet (first run)');
     });
 
     await test('Reset All and layout switches are not custom colours', () => {
         const settings = { customColors: { appBg: null, taskBg: null, showBgPattern: true, solidListBg: true, patternOpacity: 5 } };
-        eq(lookHiddenByDarkMode(settings, rootWith()), null, 'only toggles and nulls');
+        eq(lookHiddenByDarkMode(settings, themeDef()), null, 'only toggles and nulls');
     });
 
     await test('a preset or a hand-picked colour is hidden', () => {
-        const look = lookHiddenByDarkMode({ customColors: { appBg: '#0a2540', preset: 'darkOcean' } }, rootWith('classic'));
+        const look = lookHiddenByDarkMode({ customColors: { appBg: '#0a2540', preset: 'darkOcean' } }, themeDef('classic'));
         eq(look && look.kind, 'colors', 'kind');
     });
 
     await test('an unlockable theme is named, and wins over custom colours', () => {
-        const look = lookHiddenByDarkMode({ customColors: { appBg: '#0a2540' } }, rootWith('habit-tracker', 'Habit Tracker'));
+        const look = lookHiddenByDarkMode({ customColors: { appBg: '#0a2540' } }, themeDef('habit-tracker', 'Habit Tracker'));
         eq(look && look.kind, 'theme', 'kind');
         eq(look.name, 'Habit Tracker', 'name');
     });
 
     await test('a theme with no name yet falls back to its id', () => {
-        eq(lookHiddenByDarkMode({}, rootWith('fitness')).name, 'fitness', 'id as name');
+        eq(lookHiddenByDarkMode({}, themeDef('fitness')).name, 'fitness', 'id as name');
     });
 
     await test('isDarkModeOn reads the body class', () => {

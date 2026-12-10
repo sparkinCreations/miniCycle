@@ -19,20 +19,28 @@ import { hasCustomColors } from '../ui/quickPresetData.js';
 
 /**
  * @param {Object|null|undefined} settings - state.settings
- * @param {HTMLElement|null|undefined} root - <html>, which carries data-vocab-theme
+ * @param {Object|null|undefined} activeTheme - vocabThemeManager.getActiveTheme():
+ *   the active routine's theme definition, read from state. Only a theme with
+ *   colours of its own (colorPreset) has anything for dark mode to hide —
+ *   the same test themeManager uses to apply one.
  * @returns {{ kind: 'theme', name: string } | { kind: 'colors' } | null}
  *   What light mode would show that dark mode does not, or null when the look
  *   is the default one either way.
  */
-export function lookHiddenByDarkMode(settings, root) {
-    const themeId = root?.dataset?.vocabTheme;
-    if (themeId && themeId !== 'classic') {
-        return { kind: 'theme', name: root.dataset.vocabThemeName || themeId };
+export function lookHiddenByDarkMode(settings, activeTheme) {
+    if (activeTheme && activeTheme.id !== 'classic' && activeTheme.colorPreset) {
+        return { kind: 'theme', name: activeTheme.name || activeTheme.id };
     }
     return hasCustomColors(settings) ? { kind: 'colors' } : null;
 }
 
 /**
+ * Read from the body class, not state.settings.darkMode, on purpose: a toggle
+ * puts the class on first and saves the setting after an await
+ * (themeManager.toggleDarkMode → saveDarkModeToStorage), and the Personalization
+ * notice runs off a MutationObserver on that class — so at that moment the
+ * setting can still hold the old value. On a first run there is no state to
+ * hold it at all. The class is what the other dark-mode readers use too.
  * @param {HTMLElement|null|undefined} body
  * @returns {boolean} Whether dark mode is on.
  */

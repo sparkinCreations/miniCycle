@@ -389,8 +389,8 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
         <!-- Theme Notice -->
         <div class="preferences-theme-notice" id="preferences-theme-notice">
             ${getLabel('prefs.themeNotice')}
-            <button id="preferences-open-themes" class="preferences-theme-btn">${getLabel('prefs.openThemes')}</button>
-            <button id="preferences-light-mode-btn" class="preferences-theme-btn" hidden>${getLabel('nav.darkModeHintOff')}</button>
+            <button type="button" id="preferences-open-themes" class="btn btn-primary btn-sm preferences-theme-btn">${getLabel('prefs.openThemes')}</button>
+            <button type="button" id="preferences-light-mode-btn" class="btn btn-primary btn-sm preferences-theme-btn" hidden>${getLabel('nav.darkModeHintOff')}</button>
         </div>
 
         <!-- Scrollable Content Area -->

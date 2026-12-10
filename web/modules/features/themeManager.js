@@ -652,7 +652,9 @@ export class ThemeManager {
      */
     noticeHiddenLook() {
         if (_hiddenLookNoticeShown) return false;
-        const look = lookHiddenByDarkMode(_deps.AppState?.get?.()?.settings, _deps.getRootElement());
+        // Both from state: the settings, and the active routine's theme (the same
+        // source applyTheme() reads; the <html> data-vocab-theme is a copy of it).
+        const look = lookHiddenByDarkMode(_deps.AppState?.get?.()?.settings, _deps.vocabThemeManager?.getActiveTheme?.());
         if (!look || !_deps.showNotification) return false;
         _hiddenLookNoticeShown = true;
         const message = look.kind === 'theme'
