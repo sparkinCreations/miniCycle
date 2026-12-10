@@ -280,6 +280,91 @@ export async function runLongPressHintTests(resultsDiv) {
         resetLongPressHints();
     });
 
+    // ---- Title hints: every control with hover text (Dec 2026) ----
+    const { installTitleLongPressHints, titleHintText, titleHintTarget } = mod;
+
+    function makeTitled(tag, title, text = '') {
+        const el = document.createElement(tag);
+        el.title = title;
+        el.textContent = text;
+        document.body.appendChild(el);
+        return el;
+    }
+
+    await test('title hints: a hold on a titled control shows its title and swallows the click', async () => {
+        const uninstall = installTitleLongPressHints();
+        const btn = makeTitled('button', 'Search tasks');
+        let clicks = 0;
+        btn.addEventListener('click', () => clicks++);
+        touch(btn, 'touchstart');
+        await wait(UI_TIMEOUTS.LONG_PRESS_HINT + 60);
+        const hint = document.getElementById('long-press-hint');
+        const shown = hint?.classList.contains('visible') ? hint.textContent : null;
+        touch(btn, 'touchend');
+        btn.click();
+        uninstall();
+        cleanup(btn);
+        if (shown !== 'Search tasks') throw new Error(`hint should read the title, got ${shown}`);
+        if (clicks !== 0) throw new Error('the click after the hold should be swallowed');
+    });
+
+    await test('title hints: a tap still activates the control', async () => {
+        const uninstall = installTitleLongPressHints();
+        const btn = makeTitled('button', 'Search tasks');
+        let clicks = 0;
+        btn.addEventListener('click', () => clicks++);
+        touch(btn, 'touchstart');
+        await wait(80);
+        touch(btn, 'touchend');
+        btn.click();
+        uninstall();
+        cleanup(btn);
+        if (clicks !== 1) throw new Error(`a tap should click once, got ${clicks}`);
+    });
+
+    await test('title hints: a keyboard shortcut is dropped, a repeat of the visible text is skipped', () => {
+        const a = makeTitled('button', 'Open settings (Alt+Shift+S)', 'Settings');
+        const b = makeTitled('button', 'Routine', 'Routine');
+        const c = makeTitled('button', 'Show Statistics', '❮');
+        const facts = [titleHintText(a), titleHintText(b), titleHintText(c)];
+        cleanup(a, b, c);
+        if (facts[0] !== 'Open settings') throw new Error(`shortcut should be stripped: "${facts[0]}"`);
+        if (facts[1] !== '') throw new Error(`a title equal to the label adds nothing: "${facts[1]}"`);
+        if (facts[2] !== 'Show Statistics') throw new Error(`a glyph label keeps its hint: "${facts[2]}"`);
+    });
+
+    await test('title hints stand aside for links, text fields, task rows and controls with their own hint', () => {
+        const link = makeTitled('a', 'Read the Privacy Policy', 'Privacy');
+        link.href = '#';
+        const field = makeTitled('label', 'Task name');
+        const input = document.createElement('input');
+        input.type = 'text';
+        field.appendChild(input);
+        const row = document.createElement('li');
+        row.className = 'task';
+        row.title = 'Drag to reorder';
+        const rowText = document.createElement('span');
+        rowText.textContent = 'Buy milk';
+        row.appendChild(rowText);
+        document.body.appendChild(row);
+        const own = makeTitled('button', 'Stats');
+        const detach = attachLongPressHint(own, { getText: () => 'Stats' });
+        const plain = makeTitled('div', 'Fitness: 25 cycles', '💪');
+        const facts = {
+            link: titleHintTarget(link),
+            input: titleHintTarget(input),
+            row: titleHintTarget(rowText),
+            own: titleHintTarget(own),
+            plain: titleHintTarget(plain) === plain
+        };
+        detach();
+        cleanup(link, field, row, own, plain);
+        for (const k of ['link', 'input', 'row', 'own']) {
+            if (facts[k]) throw new Error(`${k}: a long press there belongs to something else`);
+        }
+        if (!facts.plain) throw new Error('a titled badge should get the hint');
+    });
+
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;
     if (passed.count === total.count) {

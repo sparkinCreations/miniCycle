@@ -57,7 +57,7 @@
 // This avoids versioned/unversioned module instance mismatch issues
 
 import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, BOOT_TIMEOUTS, EVENTS, BACKUP_TRIGGERS, GESTURE, KEYBOARD_SHORTCUTS, SINGLE_KEY_SHORTCUTS, shortcutKeyName, STORAGE_KEYS } from '../core/constants.js';
-import { hideLongPressHint } from '../utils/longPressHint.js';
+import { hideLongPressHint, installTitleLongPressHints } from '../utils/longPressHint.js';
 import { replayAnimationClass } from '../utils/motionPreference.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { initNativeShell, isNativeApp } from '../platform/capacitorBridge.js';
@@ -233,6 +233,11 @@ export function attachGlobalEventListeners(_GlobalUtils, _options = {}) {
     handleTouchTapEnd,
     { passive: true }
   );
+
+  // ========== Long press shows a control's hover text (touch) ==========
+  // Every control with a title answers a hold with the same bubble the
+  // icon-only buttons use (utils/longPressHint.js says where it stands aside).
+  installTitleLongPressHints();
 
   // ========== Escape: drop every transient UI state ==========
   replaceStoredEventListener(
