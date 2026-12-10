@@ -360,8 +360,14 @@ export async function runTitleScreenTests(resultsDiv) {
             [...el.classList].filter((c) => c.startsWith('first-run-')).forEach((c) => theirs.add(c));
         });
         // The wrapper has its own class here (see the .first-run-choice test);
-        // the Lite link is a slow-boot escape hatch, which a running app has no use for.
-        const STARTUP_ONLY = new Set(['first-run-choice', 'first-run-lite']);
+        // the Lite link is a slow-boot escape hatch, which a running app has no use for;
+        // the restore-error box stands in for the app's toasts, which are not loaded on
+        // the startup screen and are here (a refused restore shows the real toast).
+        const STARTUP_ONLY = new Set([
+            'first-run-choice', 'first-run-lite',
+            'first-run-restore-error', 'first-run-restore-error-icon',
+            'first-run-restore-error-text', 'first-run-restore-error-close'
+        ]);
         titleScreen.open();
         const dialog = document.getElementById(DOM_IDS.TITLE_SCREEN);
         try {
