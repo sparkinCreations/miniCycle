@@ -1465,26 +1465,28 @@
                     <div class="about-header">
                         <!-- alt="": the heading beside it already says miniCycle; a screen reader read the name twice. -->
                         <img src="assets/images/logo/minicycle_logo_icon.png" alt="" class="about-logo">
-                        <h2 id="about-modal-title">miniCycle<sup class="about-trademark">&trade;</sup></h2>
-                        <p class="about-tagline">Routine Manager</p>
+                        <h2 id="about-modal-title"><span data-label-key="about.title">miniCycle</span><sup class="about-trademark">&trade;</sup></h2>
+                        <p class="about-tagline" data-label-key="about.tagline">Routine Manager</p>
                     </div>
 
+                    <!-- The badge's text is about.version ("v{version}"), stamped by
+                         modalManager when About opens; the dash is the pre-boot fallback. -->
                     <div class="about-version-badge">
-                        v<span id="about-version">—</span>
+                        <span id="about-version">—</span>
                     </div>
 
-                    <p class="about-description">Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum.</p>
+                    <p class="about-description" data-label-key="about.description">Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum.</p>
 
                     <div class="about-links">
-                        <a href="pages/product.html#changelog" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note">Changelog</a>
+                        <a href="pages/product.html#changelog" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note" data-label-key="about.changelogLink">Changelog</a>
                         <span class="about-link-divider" aria-hidden="true">•</span>
-                        <a href="pages/product.html" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note">About miniCycle</a>
+                        <a href="pages/product.html" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note" data-label-key="about.productPageLink">About miniCycle</a>
                     </div>
 
                     <div class="about-footer">
-                        <p>Developed by <a href="https://sparkincreations.com" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note">sparkinCreations</a></p>
-                        <p class="about-copyright">&copy; <span data-copyright-year>2026</span> miniCycle&trade;</p>
-                        <p class="about-cache">Cache: <span id="about-sw-version">—</span></p>
+                        <p><span data-label-key="about.developedBy">Developed by</span> <a href="https://sparkincreations.com" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note" data-label-key="titleScreen.company">sparkinCreations</a></p>
+                        <p class="about-copyright">&copy; <span data-copyright-year>2026</span> <span data-label-key="about.title">miniCycle</span>&trade;</p>
+                        <p class="about-cache"><span data-label-key="about.cacheLabel">Cache:</span> <span id="about-sw-version">—</span></p>
                     </div>
                     <!-- Read as the three links' description (aria-describedby): each one
                          opens a new tab, and nothing said so. hidden still serves as a

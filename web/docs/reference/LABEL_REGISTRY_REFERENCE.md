@@ -540,9 +540,16 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 
 | Key | Current Value | Source(s) | Lens-Sensitive | Notes |
 |-----|--------------|-----------|----------------|-------|
-| `about.title` | miniCycle | No literal reference found | No | Brand name |
-| `about.tagline` | Turn Your Routine Into Progress | No literal reference found | No | Tagline |
-| `about.description` | Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum. | No literal reference found | Yes | Description |
+| `about.title` | miniCycle | miniCycle.html | No | Brand name (heading and copyright line) |
+| `about.tagline` | Routine Manager | miniCycle.html | No | Line under the name (was "Turn Your Routine Into Progress", read by nothing, until Dec 2026) |
+| `about.version` | v{version} | modules/ui/modalManager.js | No | Version badge, stamped on open |
+| `about.versionUnknown` | Unknown | modules/ui/modalManager.js | No | Build or cache version that cannot be read |
+| `about.noValue` | — | modules/ui/modalManager.js | No | Cache line with no service worker |
+| `about.changelogLink` | Changelog | miniCycle.html | No | Link |
+| `about.productPageLink` | About miniCycle | miniCycle.html | No | Link to the product page |
+| `about.developedBy` | Developed by | miniCycle.html | No | Followed by `titleScreen.company` as a link |
+| `about.cacheLabel` | Cache: | miniCycle.html | No | Before the cache version |
+| `about.description` | Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum. | miniCycle.html | Yes | Description |
 | `about.aria` | About miniCycle | miniCycle.html | No | Button ARIA |
 | `about.closeAria` | Close about modal | No literal reference found | No | Close ARIA |
 | `about.opensInNewTab` | Opens in a new tab | miniCycle.html | No | Screen-reader note for the About links (`aria-describedby`) |

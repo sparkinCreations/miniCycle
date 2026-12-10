@@ -2404,7 +2404,21 @@ export const DEFAULT_LABELS = deepFreeze({
 
     about: {
         title:       'miniCycle',
-        tagline:     'Turn Your Routine Into Progress',
+        // The line under the name; until Dec 2026 the dialog hardcoded
+        // "Routine Manager" and this key (then "Turn Your Routine Into
+        // Progress") was read by nothing.
+        tagline:     'Routine Manager',
+        // The version badge, stamped when About opens (modalManager).
+        version:     'v{version}',
+        // Shown for the build or cache version when it cannot be read.
+        versionUnknown: 'Unknown',
+        // The cache line before the service worker answers, or with none.
+        noValue:     '\u2014',
+        changelogLink:   'Changelog',
+        productPageLink: 'About miniCycle',
+        // Followed by the developer's name as a link (titleScreen.company).
+        developedBy: 'Developed by',
+        cacheLabel:  'Cache:',
         description: 'Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum.',
         aria:        'About miniCycle',
         closeAria:   'Close about modal',

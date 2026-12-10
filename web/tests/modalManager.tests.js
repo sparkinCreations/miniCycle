@@ -20,6 +20,7 @@ import {
     initModalManager,
     getModalManager
 } from '../modules/ui/modalManager.js';
+import { getLabel } from '../modules/labels/labelResolver.js';
 
 export async function runModalManagerTests(resultsDiv) {
     resultsDiv.innerHTML = '<h2>🎭 ModalManager Tests</h2><h3>Setting up mocks...</h3>';
@@ -723,6 +724,48 @@ export async function runModalManagerTests(resultsDiv) {
         if (modal.open) modal.close();
         modal.remove();
         openBtn.remove();
+    });
+
+    // Dec 2026: the badge's "v" and the "Unknown" fallbacks were English in
+    // code and markup. Both lines now come from about.* labels.
+    await test('about modal stamps its version badge and cache line from labels', async () => {
+        const mm = new ModalManager({
+            safeAddEventListener: mockSafeAddEventListener
+        });
+        const modal = document.createElement('dialog');
+        modal.id = 'about-modal';
+        const version = document.createElement('span');
+        version.id = 'about-version';
+        version.textContent = '\u2014';
+        const cache = document.createElement('span');
+        cache.id = 'about-sw-version';
+        cache.textContent = 'stale';
+        modal.append(version, cache);
+        document.body.appendChild(modal);
+        const openBtn = document.createElement('button');
+        openBtn.id = 'open-about-modal';
+        document.body.appendChild(openBtn);
+        try {
+            mm.setupAboutModal();
+            openBtn.click();
+            const build = globalThis.getBuildVersion?.()
+                || document.querySelector('meta[name="app-version"]')?.getAttribute('content')
+                || globalThis.APP_VERSION;
+            const want = build ? getLabel('about.version', { vars: { version: build } }) : getLabel('about.versionUnknown');
+            if (version.textContent !== want) {
+                throw new Error(`badge read "${version.textContent}", expected "${want}"`);
+            }
+            // The test page runs no service worker: the cache line shows the placeholder.
+            const reg = navigator.serviceWorker ? await navigator.serviceWorker.getRegistration() : null;
+            await new Promise(r => setTimeout(r, 50));
+            if (!reg?.active && cache.textContent !== getLabel('about.noValue')) {
+                throw new Error(`cache line read "${cache.textContent}", expected the about.noValue placeholder`);
+            }
+        } finally {
+            if (modal.open) modal.close();
+            modal.remove();
+            openBtn.remove();
+        }
     });
 
     test('about modal closes when close button clicked', () => {
