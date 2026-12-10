@@ -325,7 +325,7 @@ export class OnboardingManager {
 
     /**
      * Land a first-run user in Focus View after they picked "Create My First
-     * Routine" or "Load a Sample" on the choice screen.
+     * Routine" or "Load a Sample Routine" on the choice screen.
      *
      * This is the focus-first landing WITHOUT the guided tour — deliberately
      * NOT runFirstRunFlow(): no typewriter splash, no welcome banner, no

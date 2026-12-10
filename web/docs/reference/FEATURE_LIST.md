@@ -340,7 +340,7 @@ Create tasks that automatically appear on a schedule.
 ### Onboarding
 | Feature | Description | Module |
 |---------|-------------|--------|
-| First-Launch Choice Screen | Learn How Cycles Work (guided tour), Load a Sample, or Create My First Routine | inline in `miniCycle.html`; tour in `ui/onboardingManager.js` |
+| First-Launch Choice Screen | Learn How Cycles Work (guided tour), Load a Sample Routine, or Create My First Routine | inline in `miniCycle.html`; tour in `ui/onboardingManager.js` |
 | Restore on First Launch | "Restore from a backup file" on the first-run screen | inline in `miniCycle.html` |
 | Welcome Screen | Branded screen with the app's main destinations, returnable later | `ui/titleScreen.js` |
 

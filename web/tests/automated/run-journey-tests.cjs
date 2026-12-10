@@ -4347,7 +4347,7 @@ async function journeyReauditDialogs(browser, baseURL) {
         });
         const openDialog = () => page.evaluate(() => { const d = document.querySelector('dialog[open]'); if (!d) return null; const lb = d.getAttribute('aria-labelledby'); const t = lb && document.getElementById(lb); return { role: d.getAttribute('role'), labelledby: lb, name: t ? t.textContent.trim() : null, titleVisible: !!t && t.checkVisibility() }; });
 
-        // 1a. First-run "Load a Sample": the dialog opens straight into the sample view.
+        // 1a. First-run "Load a Sample Routine": the dialog opens straight into the sample view.
         await page.goto(`${baseURL}/miniCycle.html`, { waitUntil: 'domcontentloaded', timeout: 20000 });
         await bootApp(page);
         await page.waitForFunction(() => { const b = document.querySelector('.first-run-btn[data-choice="sample"]'); return b && !b.disabled; }, null, { timeout: 20000 });

@@ -888,7 +888,7 @@ title that is already in use is made unique.
 4. Requires the file-handlers entry in `manifest.json`
 
 The first-run screen does not import a `.mcyc`. Its "Restore from a backup file"
-button takes a full-state `.json` backup, and "Load a Sample" loads one of the bundled
+button takes a full-state `.json` backup, and "Load a Sample Routine" loads one of the bundled
 sample routines.
 
 > **Note:** This method only works when the app is installed as a PWA. The OS file association is registered via the [File Handling API](https://developer.chrome.com/docs/capabilities/web-apis/file-handling).

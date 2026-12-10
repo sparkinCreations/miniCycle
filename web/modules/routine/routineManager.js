@@ -214,7 +214,7 @@ export class RoutineManager {
                 // First-run "Create My First Routine": a name is already there,
                 // so the first step can be just pressing Enter.
                 defaultName: options.firstRoutine === true ? getLabel('modal.firstRoutineName') : '',
-                // First-run "Load a Sample" choice opens straight to the picker.
+                // First-run "Load a Sample Routine" choice opens straight to the picker.
                 startInSampleView: options.startInSampleView === true,
                 onCreateBlank: async (inputValue) => {
                     const newCycleName = this.deps.sanitizeInput(inputValue);
@@ -1046,7 +1046,7 @@ export class RoutineManager {
         };
 
         // Show dialog. Open straight to the sample picker when requested (the
-        // first-run "Load a Sample" choice) and samples exist; else the name view.
+        // first-run "Load a Sample Routine" choice) and samples exist; else the name view.
         installDialogTabWrap(dialog);
         dialog.showModal();
         if (startInSampleView && samples.length > 0) {

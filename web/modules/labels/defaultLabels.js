@@ -442,7 +442,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskInputShownFocus:    'Add tasks using the input bar. Press the ⋯ menu above to hide it when you\'re done.',
         taskInputHiddenFocus:   'Task input hidden. Press the ⋯ menu above to show it again.',
         // Shown once when a first-run user lands in Focus View after choosing
-        // "Create My First Routine" / "Load a Sample". Says what the screen is
+        // "Create My First Routine" / "Load a Sample Routine". Says what the screen is
         // and why they are on it; until Nov 2026 it was a bare "You're in Focus
         // View" that read as abrupt. The ⋯ button is in view beside it.
         focusViewFirstRun:      'We\'ve started you in Focus View, a simpler screen with fewer distractions.',
@@ -2765,7 +2765,7 @@ export const DEFAULT_LABELS = deepFreeze({
         tagline:     'Reusable checklists that reset on completion.',
         tipHeader:   'Tip',
         createBtn:   'Create My First Routine',
-        sampleBtn:   'Load a Sample',
+        sampleBtn:   'Load a Sample Routine',
         learnBtn:    'Show How Cycles Work',
         busyCreate:  'Setting up your routine…',
         busySample:  'Loading samples…',

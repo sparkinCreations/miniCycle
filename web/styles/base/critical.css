@@ -554,6 +554,15 @@ html.mc-first-run #app-loader .first-run-tip.visible,
   color: white;
   animation: first-run-chosen-pulse 1.2s ease-in-out infinite;
 }
+/* The version that is loading, after the progress text ("Loading samples…
+   v2.704"). Same white as the button text, never faded: the button already
+   pulses to 0.75, and a dimmer tag on top of that would drop below AA. */
+.first-run-btn-version {
+  font-size: 0.85em;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 @keyframes first-run-chosen-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.75; }

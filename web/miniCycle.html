@@ -798,7 +798,7 @@
                blank routine is the weakest second impression.
                Handlers key off data-choice, never position. -->
           <button type="button" class="first-run-btn first-run-btn-primary" data-choice="learn" data-busy="Starting the tour…" data-label="Show How Cycles Work">Show How Cycles Work</button>
-          <button type="button" class="first-run-btn first-run-btn-secondary" data-choice="sample" data-busy="Loading samples…" data-label="Load a Sample">Load a Sample</button>
+          <button type="button" class="first-run-btn first-run-btn-secondary" data-choice="sample" data-busy="Loading samples…" data-label="Load a Sample Routine">Load a Sample Routine</button>
           <button type="button" class="first-run-btn first-run-btn-secondary" data-choice="create" data-busy="Setting up your routine…" data-label="Create My First Routine">Create My First Routine</button>
         </div>
         <!-- Wait-gated escape hatch: revealed only if boot exceeds ~10s and isn't done
@@ -1279,6 +1279,18 @@
       for (var i = 0; i < btns.length; i++) { btns[i].disabled = true; }
       btn.classList.add('is-chosen');
       btn.textContent = btn.getAttribute('data-busy') || 'Setting up…';
+      // The version being loaded rides along on the progress text, so a
+      // screenshot of a slow or stuck first boot says which build it was.
+      // version.js ran synchronously in <head>, so it is set by now; a
+      // missing one just leaves the text as it was.
+      var bootVersion = (typeof globalThis !== 'undefined' && globalThis.APP_VERSION) || '';
+      if (bootVersion) {
+        var versionTag = document.createElement('span');
+        versionTag.className = 'first-run-btn-version';
+        versionTag.textContent = 'v' + bootVersion;
+        btn.appendChild(document.createTextNode(' '));
+        btn.appendChild(versionTag);
+      }
 
       loader.setAttribute('data-awaiting-choice', 'false');
       try {
