@@ -592,8 +592,14 @@ body.focus-mode #focus-mode-menu-btn {
     height: 30px;
     border-radius: var(--radius-md);
     border: 1px solid var(--chrome-border-color);
-    background: var(--color-white-a12);
-    color: var(--pref-panel-text, var(--panel-text-default));
+    /* Focus View's controls are white on the Help line's dark frost, like
+       its tabs (NAV DOTS below). Until Dec 2026 they were the panel text
+       colour on light glass: on the dimmed page a light preset's dark text
+       read 2.5-2.8:1 (Golden, Warm, Cool), and the action button's white
+       glyph 2.9:1 on the default theme. Measured on the pixels behind them,
+       now 7.5:1 or more in every preset and in dark mode. */
+    background: var(--photo-glass);
+    color: var(--color-white);
     font-size: 22px;
     line-height: 1;
     cursor: pointer;
@@ -625,8 +631,9 @@ body.focus-mode #focus-mode-exit-btn {
     height: 36px;
     border-radius: var(--radius-full);
     border: 1px solid var(--chrome-border-color);
-    background: var(--color-white-a12);
-    color: var(--pref-panel-text, var(--panel-text-default));
+    /* White on the dark frost, as the ⋯ button above. */
+    background: var(--photo-glass);
+    color: var(--color-white);
     line-height: 1;
     cursor: pointer;
     padding: 0;
@@ -658,9 +665,11 @@ body.focus-mode #focus-mode-menu-btn svg {
     height: 22px;
 }
 
+/* A step darker on hover and focus, not lighter: a lighter frost would take
+   the white glyph's contrast down with it. */
 body.focus-mode #focus-mode-menu-btn:focus-visible,
 body.focus-mode #focus-mode-exit-btn:focus-visible {
-    background: var(--color-white-a22);
+    background: var(--photo-title-glass);
     transform: scale(1.05);
 }
 /* Hover only for real pointers — iOS keeps an emulated :hover after a tap
@@ -668,7 +677,7 @@ body.focus-mode #focus-mode-exit-btn:focus-visible {
 @media (hover: hover) and (pointer: fine) {
     body.focus-mode #focus-mode-menu-btn:hover,
     body.focus-mode #focus-mode-exit-btn:hover {
-        background: var(--color-white-a22);
+        background: var(--photo-title-glass);
         transform: scale(1.05);
     }
 }
@@ -1273,8 +1282,9 @@ body.focus-mode #focus-action-btn {
     padding: 0;
     border-radius: var(--radius-full);
     border: 1px solid var(--overlay-white-medium);
-    background: var(--color-white-a25);
-    color: var(--pref-panel-text, var(--panel-text-default));
+    /* White on the dark frost, as the ⋯ button (above). */
+    background: var(--photo-glass);
+    color: var(--color-white);
     font-family: inherit;
     cursor: pointer;
     z-index: var(--z-notification);
@@ -1288,12 +1298,12 @@ body.focus-mode #focus-action-btn {
 }
 @media (hover: hover) and (pointer: fine) {
     body.focus-mode #focus-action-btn:hover {
-        background: var(--color-white-a35);
+        background: var(--photo-title-glass);
         transform: scale(1.05);
     }
 }
 body.focus-mode #focus-action-btn:focus-visible {
-    background: var(--color-white-a35);
+    background: var(--photo-title-glass);
 }
 body.focus-mode #focus-action-btn:active {
     transform: scale(0.95);

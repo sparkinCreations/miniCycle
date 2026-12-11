@@ -761,14 +761,21 @@ function measurePriorityEdge() {
 // the glass look is a design choice (the default theme's status bubble sits
 // near 2:1 by design), and that is not what this asserts. `everyTheme` gates
 // one in every theme: the Home View eye button's white glyph read 1.89:1 on
-// the default light gradient until Dec 2026, unseen because only High
-// Contrast was gated (it now takes the page controls' ink, focus-mode.css).
+// the default light gradient until Dec 2026, and Focus View's action button
+// 2.9:1, unseen because only High Contrast was gated.
 const GLASS_TARGETS = [
     { name: 'status bubble text', sel: '#help-window p', min: 4.5 },
     { name: 'Recently Used title', sel: '#quick-actions-window .quick-actions-title', min: 4.5 },
     { name: 'Complete / Clear button text', sel: '#completeAll', min: 4.5 },
     { name: 'Focus View button (icon)', sel: '#focus-mode-btn', min: 3, everyTheme: true },
-    { name: 'Focus View ⋯ button (icon)', sel: '#focus-mode-menu-btn', min: 3 },
+    // Focus View's own controls, white on the Help line's frost since Dec 2026
+    // (focus-mode.css). This measure does not see Focus View's dimming, so it
+    // reads them LOWER than the screen does (default 3.9:1, measured 8.1+ on
+    // the pixels): it catches white on a light glass (the old default read
+    // 1.6-1.7:1 here), not a dark glyph on the dimmed page.
+    { name: 'Focus View ⋯ button (icon)', sel: '#focus-mode-menu-btn', min: 3, everyTheme: true },
+    { name: 'Focus View × button (icon)', sel: '#focus-mode-exit-btn', min: 3, everyTheme: true },
+    { name: 'Focus View action button (icon)', sel: '#focus-action-btn', min: 3, everyTheme: true },
     { name: 'Focus View action caption', sel: '#focus-action-btn', pseudo: '::after', min: 4.5 },
     { name: 'routine title', sel: '#mini-cycle-title', min: 4.5 }
 ];

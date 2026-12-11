@@ -169,6 +169,7 @@ body.high-contrast:not(.dark-mode) .first-run-welcome .cycle-demo {
 }
 
 body.high-contrast:not(.dark-mode) #focus-mode-menu-btn,
+body.high-contrast:not(.dark-mode) #focus-mode-exit-btn,
 body.high-contrast:not(.dark-mode) #focus-mode-btn {
     background: var(--color-white-a97);
     border: 2px solid var(--color-neutral-333333);
@@ -179,6 +180,19 @@ body.high-contrast:not(.dark-mode) #focus-action-btn {
     background: var(--color-white-a97);
     border: 2px solid var(--color-neutral-333333);
     color: var(--color-neutral-111111);
+}
+
+/* Focus View's hover and focus go a step DARKER (focus-mode.css), for its
+   white glyphs. That sheet loads after this one at the same specificity, so
+   without these the black High Contrast glyph sat on dark navy while hovered
+   or focused. */
+body.high-contrast:not(.dark-mode) #focus-mode-menu-btn:hover,
+body.high-contrast:not(.dark-mode) #focus-mode-menu-btn:focus-visible,
+body.high-contrast:not(.dark-mode) #focus-mode-exit-btn:hover,
+body.high-contrast:not(.dark-mode) #focus-mode-exit-btn:focus-visible,
+body.high-contrast:not(.dark-mode) #focus-action-btn:hover,
+body.high-contrast:not(.dark-mode) #focus-action-btn:focus-visible {
+    background: var(--color-white-a97);
 }
 
 /* Its caption ("Clear Tasks") sits under the circle, straight on the
