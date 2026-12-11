@@ -1,3 +1,13 @@
+## [2.706] - 2026-12-10
+- test: update test count fingerprint
+- Task Timer: class names and tuning values come from constants.js
+- chore(release): Lite 2.098 + Chrome Edition 1.5 (rebuilt)
+- fix(lite): every text and outline reads at its contrast minimum, light and dark
+- CI: site-only pushes skip the app suites and deploy after site checks
+- Search: noindex the JSON schemas, canonical tags, real sitemap dates
+- Product page: log a click under the label the button showed
+
+
 ## [2.705] - 2026-12-10
 - Record the test count after merging main (4520)
 - Record the test count after the import-message tests (4411)

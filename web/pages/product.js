@@ -633,7 +633,7 @@
         if (!target) return;
         if (target.hasAttribute('data-track-skip')) return;
         trackEvent('product-' + inferLabel(target), 'click');
-    });
+    }, true); // capture: read the label before the button's own handler changes it ("Show more" → "Show less")
 
     // Pageview — once per session, skip announced bots
     try {

@@ -12,6 +12,8 @@ const {
     waitForReady, assert, assertEqual,
 } = require('./helpers.cjs');
 
+const { measureContrast } = require('./contrast.cjs');
+
 const tests = [];
 const test = (name, fn) => tests.push({ name, fn });
 
@@ -323,6 +325,117 @@ test('toast appears just below the mode selector (phone)', async ({ open }) => {
     const toast = await page.locator('.mc-toast').boundingBox();
     const gap = toast.y - (bar.y + bar.height);
     assert(gap >= 0 && gap <= 16, `toast should sit 0–16px under the selector bar (gap ${gap.toFixed(1)}px)`);
+});
+
+// ─── Image fallback & contrast (Dec 2026) ───────────────────────────────────────
+
+test('a logo image that fails to load is hidden, and the page has no inline event handlers', async ({ open }) => {
+    const { page } = await open();
+    // The fallback used to be an inline onerror="" on each <img>. The site's
+    // Content-Security-Policy has no 'unsafe-inline', so it never ran.
+    const html = await page.evaluate(() => fetch(location.href).then((r) => r.text()));
+    const inline = html.replace(/<script[\s\S]*?<\/script>/g, '').match(/<[a-z][^>]*\son[a-z]+\s*=/gi) || [];
+    assertEqual(inline.map((m) => m.slice(0, 60)), [], 'inline on*="" attributes in the HTML');
+    const count = await page.locator('img[data-hide-on-error]').count();
+    assert(count >= 3, `expected the three logo images to carry data-hide-on-error (found ${count})`);
+    await page.evaluate(() => {
+        const imgs = document.querySelectorAll('img[data-hide-on-error]');
+        for (let i = 0; i < imgs.length; i++) imgs[i].src = '/web/lite/tests/__no-such-image__.png';
+    });
+    await page.waitForFunction(() => {
+        const imgs = document.querySelectorAll('img[data-hide-on-error]');
+        for (let i = 0; i < imgs.length; i++) if (getComputedStyle(imgs[i]).display !== 'none') return false;
+        return true;
+    }, null, { timeout: 5000 });
+});
+
+// Walks the screens a person actually sees and measures every piece of text and
+// every meaningful outline on real pixels (see contrast.cjs). A failure names
+// the element, the ratio it has and the ratio it needs.
+async function contrastWalk(page, { emptyState }) {
+    const failures = [];
+    let measured = 0;
+    const settle = async () => {
+        await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+        await page.waitForTimeout(250);
+    };
+    const look = async (label, { keepPointer } = {}) => {
+        if (!keepPointer) await page.mouse.move(2, 300);
+        await settle();
+        const result = await measureContrast(page, label);
+        measured += result.measured;
+        failures.push(...result.failures);
+    };
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });
+
+    if (emptyState) {
+        await page.waitForTimeout(300);
+        await look('first screen');
+        await page.evaluate(() => { const e = document.getElementById('empty-state'); if (e) e.scrollIntoView(false); });
+        await look('first screen, scrolled to the tips');
+        return { failures, measured };
+    }
+
+    await checkTask(page, 0);
+    await look('task list');
+    await page.locator('#taskList .task').nth(1).locator('.three-dots-btn').click();
+    await look('task menu open, pointer still on its button', { keepPointer: true });
+    await page.locator('#taskList .task').nth(1).locator('.edit-btn').click();
+    await look('Edit Task dialog');
+    await page.locator('#close-edit-task-dialog').click();
+
+    await page.locator('#open-add-task-modal').click();
+    await look('Add Tasks dialog, empty');
+    await page.locator('#modalTaskInput').fill('One more');
+    await page.locator('#modalAddTask').click();
+    await look('Add Tasks dialog, one task added');
+    await page.locator('#done-adding-tasks').click();
+
+    await page.locator('#quick-help-toggle').click();
+    await look('help popup');
+    await page.locator('#quick-help-toggle').click();
+
+    await menuAction(page, 'open-feedback-modal');
+    await look('feedback dialog');
+    await page.locator('#feedback-modal .feedback-cancel-btn').click();
+    await menuAction(page, 'reset-all-stats');
+    await look('confirm dialog');
+    await page.locator('#confirm-dialog .modal-cancel-btn').click();
+    if (await page.locator('#close-main-menu').isVisible()) {
+        await look('menu');
+        await page.locator('#close-main-menu').click();
+    }
+
+    await page.locator('.navigation-dots .dot[data-view="stats"]').click();
+    await page.waitForTimeout(500);
+    await look('Stats');
+    return { failures, measured };
+}
+
+[
+    { where: 'web Lite, phone', opts: { viewport: { width: 390, height: 844 } } },
+    // Lite restyles buttons, titles and the task row per breakpoint, so each gets its own pass.
+    { where: 'web Lite, tablet', opts: { viewport: { width: 690, height: 1000 } } },
+    { where: 'web Lite, desktop', opts: { viewport: { width: 1280, height: 800 } } },
+    // 2x: the popup's 0.85 zoom makes its 2px outlines 1.7px, which a 1x
+    // screenshot blends into the background.
+    { where: 'Chrome Edition popup', opts: { chrome: true, viewport: { width: 400, height: 600 }, deviceScaleFactor: 2 } },
+].forEach(({ where, opts }) => {
+    [false, true].forEach((dark) => {
+        const mode = dark ? 'dark' : 'light';
+        test(`contrast: ${where}, ${mode}: every text and outline meets its minimum`, async ({ open }) => {
+            const { page } = await open(Object.assign({ mode: 'manual-cycle', dark }, opts));
+            const { failures, measured } = await contrastWalk(page, { emptyState: false });
+            assert(measured >= 80, `expected to measure 80+ items, measured ${measured}: the walk is not reaching its screens`);
+            assert(failures.length === 0, `${failures.length} of ${measured} below minimum:\n      ` + failures.join('\n      '));
+        });
+        test(`contrast: ${where}, ${mode}: first screen (no tasks yet)`, async ({ open }) => {
+            const { page } = await open(Object.assign({ tasks: [], dark }, opts));
+            const { failures, measured } = await contrastWalk(page, { emptyState: true });
+            assert(measured >= 15, `expected to measure 15+ items, measured ${measured}`);
+            assert(failures.length === 0, `${failures.length} of ${measured} below minimum:\n      ` + failures.join('\n      '));
+        });
+    });
 });
 
 // ─── Chrome Edition popup ───────────────────────────────────────────────

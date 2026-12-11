@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.705 |
-| **Lite Version** | 2.097 (frozen) |
+| **App Version** | 2.706 |
+| **Lite Version** | 2.098 (frozen) |
 | **Schema Version** | 2.6 |
 | **Total Modules** | 187 |
 | **Total Tests** | 4520 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 1915 |
+| **JSDoc Blocks** | 1912 |
 | **Documentation Files** | 263 |
 
 ---

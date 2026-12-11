@@ -67,16 +67,58 @@ minutes, so GitHub Actions now does the building. MasterMath runs the same setup
 
 1. A push to `main` starts `.github/workflows/test.yml`. App code still goes through
    `update-version.sh` ([The release rule](#the-release-rule-unchanged) has not changed).
-2. The `deploy` job waits for `lint`, `test` and `test-a11y`. `test-webkit` is
-   informational and does not hold it up. If a required job fails, nothing deploys.
-3. The job runs `npm ci` and `node scripts/build-web.cjs`, then uploads `web/dist` with
+2. The `changes` job decides whether the push is site-only (see
+   [Site-only pushes](#site-only-pushes) below). The `site` job runs either way.
+3. On a full push the `deploy` job waits for `site`, `lint`, `test` and `test-a11y`.
+   `test-webkit` is informational and does not hold it up. On a site-only push it
+   waits for `site` alone. If a required job fails, nothing deploys.
+4. The job runs `npm ci` and `node scripts/build-web.cjs`, then uploads `web/dist` with
    `netlify-cli deploy --no-build --prod`.
-4. The service worker on each visitor's device then finds the new version on the server.
+5. The service worker on each visitor's device then finds the new version on the server.
    The iOS, Android, desktop and Chrome builds carry their own copy of the app and only
    change when a new build of each one ships.
 
 `ignore = "exit 0"` in the repo-root `netlify.toml` stops Netlify from starting its own
 build on each push. The build settings in that file are still the deploy configuration.
+
+### Site-only pushes
+
+Since Dec 2026 a push that only changes the website skips the app suites and deploys in
+minutes instead of the ~30 the full suite takes. Site-only means every changed file is
+on this list (`SITE_ONLY_PATHS` in `web/scripts/classify-push.cjs`):
+
+| Path | What it is |
+|------|------------|
+| `web/pages/` | The product page, Learn More, the `.mcyc` format page, the dashboard |
+| `web/blog/`, `web/blog.html` | The blog |
+| `web/sitemap.xml`, `web/robots.txt` | What search engines are told |
+| `web/netlify.toml`, `web/_redirects` | Header and redirect rules |
+
+Anything else runs the full suite. That includes `web/legal/` (the apps bundle those
+pages and the app suite reads the user manual), `web/assets/`, `web/docs/` and
+`web/CHANGELOG.md`.
+
+**What a site-only push is checked by.** The `site` job runs `npm run test:site`
+(`web/tests/automated/run-site-tests.cjs`): the sitemap, canonical tags and `robots.txt`
+agree, every local link on the site pages resolves, each page loads without a script
+error or a missing file, the product page logs clicks under the label the visitor saw,
+and no page scrolls sideways at ten widths. Because a site-only push can edit
+`web/netlify.toml`, which carries the app's Content-Security-Policy, the job then also
+runs `validate:cache`, `test:csp-sync` and `validate:csp`. After the upload, the deploy
+job checks the live site as it does for every deploy.
+
+**The comparison is against the last commit that passed and deployed**, not against the
+previous push. The deploy publishes the whole tree, app included. If an app push went
+red and a product-page edit followed, judging the second push alone would put the first
+one's untested app code live. So a site-only edit pushed while an app push is still
+running, or after one failed, runs the full suite too.
+
+**Every doubt runs the full suite:** a pull request, a branch other than `main`, a
+manual run, no earlier green run, a force push, an error in the script. The run's
+summary page says which path it took and why. To check a change before pushing:
+`node scripts/classify-push.cjs --base <sha of the last green commit>` from `web/`.
+
+`npm run test:site` also runs on every full push, and the deploy needs it there too.
 
 ### Setting this up on a repo
 

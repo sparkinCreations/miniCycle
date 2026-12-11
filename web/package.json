@@ -1,6 +1,6 @@
 {
   "name": "minicycle-web",
-  "version": "2.705",
+  "version": "2.706",
   "description": "miniCycle - Turn Your Routine Into Progress",
   "type": "module",
   "private": true,
@@ -15,6 +15,7 @@
     "test": "node tests/automated/run-browser-tests.cjs",
     "test:browser": "node tests/automated/run-browser-tests.cjs",
     "test:layout": "node tests/automated/run-layout-overlap-tests.cjs",
+    "test:site": "node tests/automated/run-site-tests.cjs",
     "test:sw": "node tests/automated/run-sw-offline-tests.cjs",
     "smoke:live": "node scripts/smoke-live.cjs",
     "test:meta": "node tests/automated/run-meta-tests.cjs",

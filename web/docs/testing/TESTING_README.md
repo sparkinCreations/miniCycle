@@ -252,8 +252,13 @@ built site (`npm run build:web`, then `web/dist` served on port 8080), not the d
    and `test:lite -- --no-visual`
 3. **test-a11y** — `test:a11y`, then `CONTRAST_GATE=1 npm run test:contrast`
 4. **test-webkit** — `npm run test:webkit`; `continue-on-error: true`, so it does not block
-5. **deploy** — on `main` only (not on pull requests), after lint, test and test-a11y pass:
-   builds `web/dist` and publishes it with `netlify-cli`
+5. **changes** — decides whether the push is site-only (`scripts/classify-push.cjs`). A
+   site-only push skips jobs 1 to 4
+6. **site** — `npm run test:site` on every push; on a site-only push also `validate:cache`,
+   `test:csp-sync` and `validate:csp`
+7. **deploy** — on `main` only (not on pull requests), after site, lint, test and test-a11y
+   pass (a site-only push needs site alone): builds `web/dist` and publishes it with
+   `netlify-cli`. See [Site-only pushes](../deployment/BUILD_PROCESS.md#site-only-pushes)
 
 This workflow uploads no artifacts.
 

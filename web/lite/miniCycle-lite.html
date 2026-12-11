@@ -50,7 +50,7 @@ FEATURES NOT INCLUDED (full app only):
   • Import/export
   • Advanced settings
 
-Last meaningful update: v2.097 (intentionally static thereafter)
+Last meaningful update: v2.098 (intentionally static thereafter)
 © 2026 sparkinCreations - https://sparkincreations.com
 ================================================================================
 -->
@@ -67,8 +67,8 @@ Last meaningful update: v2.097 (intentionally static thereafter)
 <link rel="icon" type="image/png" href="../assets/images/logo/taskcycle_logo_blackandwhite_transparent.png" />
 
 <!-- ✅ Main stylesheet -->
-<link rel="stylesheet" href="miniCycle-lite-styles.css?v=2.097">
-<link rel="stylesheet" href="miniCycle-lite-polish.css?v=2.097">
+<link rel="stylesheet" href="miniCycle-lite-styles.css?v=2.098">
+<link rel="stylesheet" href="miniCycle-lite-polish.css?v=2.098">
 
 <!-- ✅ ADD: Web App Manifest and Theme -->
 <link rel="manifest" href="../manifest-lite.json">
@@ -362,8 +362,8 @@ window.addEventListener('appinstalled', function () {
     <span id="mode-selector-desc" class="sr-only">Auto Cycle resets tasks automatically when all are checked. Manual Cycle resets them when you press Start New Cycle. To-Do Mode removes checked tasks when you press Clear Completed.</span>
   </div>
   <div class="header-branding">
-    <img src="../assets/images/logo/logo.png" alt="miniCycle Logo" class="header-logo" onerror="this.style.display='none';">
-    <img src="../assets/images/logo/miniCycle_lite_top_half.png" alt="miniCycle lite" class="app-name" onerror="this.alt='miniCycle Lite'; this.style.display='none';">
+    <img src="../assets/images/logo/logo.png" alt="miniCycle Logo" class="header-logo" data-hide-on-error>
+    <img src="../assets/images/logo/miniCycle_lite_top_half.png" alt="miniCycle lite" class="app-name" data-hide-on-error>
   </div>
   <button id="menu-button" class="menu-button" aria-label="Open menu" tabindex="0" data-tooltip="Open main menu">Menu</button>
 </header>
@@ -383,7 +383,7 @@ window.addEventListener('appinstalled', function () {
 <nav class="menu-container" data-modal data-menu role="navigation">
   <div id="main-menu-header-row" class="main-menu-header-row">
     <div class="main-menu-header-logo">
-      <img src="../assets/images/logo/logo.png" alt="miniCycle Logo" width="22" height="22" onerror="this.style.display='none';">
+      <img src="../assets/images/logo/logo.png" alt="miniCycle Logo" width="22" height="22" data-hide-on-error>
     </div>
     <div class="main-menu-header">miniCycle Lite</div>
     <div id="current-date" class="current-date"></div>
@@ -700,7 +700,7 @@ window.addEventListener('appinstalled', function () {
 <input type="hidden" id="taskInput" value="">
 
 <!-- ✅ Load JavaScript last -->
-<script src="miniCycle-lite-scripts.js?v=2.097"></script>
+<script src="miniCycle-lite-scripts.js?v=2.098"></script>
 <script>
 // ES5 toast implementation - Single notification mode (replaces instead of stacking)
 (function () {

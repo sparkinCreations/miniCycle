@@ -30,7 +30,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import {
-    TIMER_DATA_VERSION, END_REASON, MAX_SEGMENT_MS,
+    TIMER_DATA_VERSION, END_REASON,
     ensureTimerData, migrateTimerData,
     startTask, pauseTask, stopRoutine, closeInterrupted, checkpoint, deleteHistory, applyEvents,
     getCycleElapsed, getTaskElapsed, getRunningTask, isRoutineRunning, hasOpenTiming,
@@ -350,7 +350,7 @@ export function createTaskTimer(host, env = {}) {
     // ------------------------------------------------------------------
 
     function stripButton(action, labelKey, ariaKey, vars) {
-        const button = el('button', 'btn btn-secondary btn-sm', getLabel(labelKey, vars ? { vars } : undefined));
+        const button = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`, getLabel(labelKey, vars ? { vars } : undefined));
         button.type = 'button';
         button.dataset.timerAction = action;
         button.dataset.footerFocus = action;
@@ -360,7 +360,7 @@ export function createTaskTimer(host, env = {}) {
     }
 
     function timeElement(name, text) {
-        const node = el('span', 'task-timer-time', text);
+        const node = el('span', DOM_CLASSES.TASK_TIMER_TIME, text);
         node.setAttribute('role', 'timer');
         node.setAttribute('aria-label', name);
         return node;
@@ -399,43 +399,43 @@ export function createTaskTimer(host, env = {}) {
         strip.classList.toggle(DOM_CLASSES.TASK_TIMER_STRIP_RUNNING, running);
         strip.classList.toggle(DOM_CLASSES.TASK_TIMER_STRIP_ASKING, asking);
 
-        const icon = el('span', 'icon task-timer-icon');
+        const icon = el('span', `${DOM_CLASSES.ICON} ${DOM_CLASSES.TASK_TIMER_ICON}`);
         icon.setAttribute('aria-hidden', 'true');
         icon.appendChild(createIconElement('clock'));
 
-        const readout = el('div', 'task-timer-readout');
-        const actions = el('div', 'task-timer-actions');
+        const readout = el('div', DOM_CLASSES.TASK_TIMER_READOUT);
+        const actions = el('div', DOM_CLASSES.TASK_TIMER_ACTIONS);
         display = null;
         stripButtons = {};
 
         if (asking) {
-            readout.appendChild(el('span', 'task-timer-message', getLabel('plugin.taskTimerInterrupted')));
+            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_MESSAGE, getLabel('plugin.taskTimerInterrupted')));
             actions.appendChild(stripButton('keep', 'plugin.taskTimerKeepRunning'));
             actions.appendChild(stripButton('stop-at', 'plugin.taskTimerStopAt', null, { time: formatClock(run.checkpointAt) }));
         } else if (open) {
             const at = now();
-            readout.appendChild(el('span', 'task-timer-label', getLabel('plugin.taskTimerCycleTime')));
+            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerCycleTime')));
             const cycle = timeElement(getLabel('plugin.taskTimerCycleTime'), formatDuration(getCycleElapsed(data, routineId, at)));
             readout.appendChild(cycle);
             display = { routineId, cycle, task: null, taskId: null };
 
             const task = getRunningTask(data, routineId);
             if (task) {
-                const detail = el('span', 'task-timer-task');
-                detail.appendChild(el('span', 'task-timer-task-name', task.text || getLabel('plugin.taskTimerUnnamedTask')));
+                const detail = el('span', DOM_CLASSES.TASK_TIMER_TASK);
+                detail.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, task.text || getLabel('plugin.taskTimerUnnamedTask')));
                 const taskTime = timeElement(task.text || getLabel('plugin.taskTimerUnnamedTask'), formatDuration(getTaskElapsed(data, routineId, task.taskId, at)));
                 detail.appendChild(taskTime);
                 readout.appendChild(detail);
                 display.task = taskTime;
                 display.taskId = task.taskId;
             } else if (!running) {
-                readout.appendChild(el('span', 'task-timer-status', getLabel('plugin.taskTimerStopped')));
+                readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_STATUS, getLabel('plugin.taskTimerStopped')));
             }
             if (running) actions.appendChild(stripButton('stop', 'plugin.taskTimerStop', 'plugin.taskTimerStopAria'));
             actions.appendChild(stripButton('history', 'plugin.taskTimerHistory', 'plugin.taskTimerHistoryAria'));
         } else {
-            readout.appendChild(el('span', 'task-timer-label', getLabel('plugin.taskTimerLastCycle')));
-            readout.appendChild(el('span', 'task-timer-time', formatDuration(last.elapsedMs)));
+            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerLastCycle')));
+            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(last.elapsedMs)));
             actions.appendChild(stripButton('history', 'plugin.taskTimerHistory', 'plugin.taskTimerHistoryAria'));
         }
 
@@ -466,29 +466,29 @@ export function createTaskTimer(host, env = {}) {
     // ------------------------------------------------------------------
 
     function cycleEntry({ title, when, elapsedMs, note, record, isOpen }) {
-        const details = el('details', 'task-timer-cycle');
+        const details = el('details', DOM_CLASSES.TASK_TIMER_CYCLE);
         if (isOpen) details.open = true;
-        const summary = el('summary', 'task-timer-cycle-summary');
-        const heading = el('span', 'task-timer-cycle-heading');
-        heading.appendChild(el('span', 'task-timer-cycle-title', title));
-        heading.appendChild(el('span', 'task-timer-cycle-when', when));
+        const summary = el('summary', DOM_CLASSES.TASK_TIMER_CYCLE_SUMMARY);
+        const heading = el('span', DOM_CLASSES.TASK_TIMER_CYCLE_HEADING);
+        heading.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, title));
+        heading.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_WHEN, when));
         summary.appendChild(heading);
-        const total = el('span', 'task-timer-cycle-total');
-        total.appendChild(el('span', 'task-timer-time', formatDuration(elapsedMs)));
-        if (note) total.appendChild(el('span', 'task-timer-cycle-note', note));
+        const total = el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TOTAL);
+        total.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(elapsedMs)));
+        if (note) total.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_NOTE, note));
         summary.appendChild(total);
         details.appendChild(summary);
 
         const rows = summarizeTasks(record);
         if (rows.length === 0) {
-            details.appendChild(el('p', 'task-timer-cycle-empty', getLabel('plugin.taskTimerNoTaskTimes')));
+            details.appendChild(el('p', DOM_CLASSES.TASK_TIMER_CYCLE_EMPTY, getLabel('plugin.taskTimerNoTaskTimes')));
         } else {
-            const list = el('ul', 'task-timer-task-list');
+            const list = el('ul', DOM_CLASSES.TASK_TIMER_TASK_LIST);
             for (const row of rows) {
-                const item = el('li', 'task-timer-task-row');
-                item.appendChild(el('span', 'task-timer-task-name', row.text || getLabel('plugin.taskTimerUnnamedTask')));
-                item.appendChild(el('span', 'task-timer-task-reason', reasonLabel(row.endReason)));
-                item.appendChild(el('span', 'task-timer-time', formatDuration(row.elapsedMs)));
+                const item = el('li', DOM_CLASSES.TASK_TIMER_TASK_ROW);
+                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, row.text || getLabel('plugin.taskTimerUnnamedTask')));
+                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, reasonLabel(row.endReason)));
+                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(row.elapsedMs)));
                 list.appendChild(item);
             }
             details.appendChild(list);
@@ -506,7 +506,7 @@ export function createTaskTimer(host, env = {}) {
         if (task) {
             segments.push({
                 taskId: task.taskId, startedAt: task.startedAt,
-                elapsedMs: Math.min(Math.max(0, at - task.startedAt), MAX_SEGMENT_MS), endReason: ''
+                elapsedMs: Math.min(Math.max(0, at - task.startedAt), LIMITS.TASK_TIMER_MAX_SEGMENT_MS), endReason: ''
             });
             tasks[task.taskId] = task.text || '';
         }
@@ -544,7 +544,7 @@ export function createTaskTimer(host, env = {}) {
                 record, isOpen: false
             }));
         }
-        if (entries.length === 0) entries.push(el('p', 'task-timer-history-empty', getLabel('plugin.taskTimerHistoryEmpty')));
+        if (entries.length === 0) entries.push(el('p', DOM_CLASSES.TASK_TIMER_HISTORY_EMPTY, getLabel('plugin.taskTimerHistoryEmpty')));
         body.replaceChildren(...entries);
         older.hidden = cycles.length <= historyShown;
         remove.disabled = cycles.length === 0;
@@ -587,24 +587,24 @@ export function createTaskTimer(host, env = {}) {
 
         // A padded box in the shared modal frame (modals.css): centred title,
         // corner logo, and a Close bar as its last child.
-        const content = el('div', 'modal-content task-timer-history has-corner-logo');
-        const title = el('h2', 'task-timer-history-title', getLabel('plugin.taskTimerHistoryTitle'));
+        const content = el('div', `${DOM_CLASSES.MODAL_CONTENT} ${DOM_CLASSES.TASK_TIMER_HISTORY} ${DOM_CLASSES.HAS_CORNER_LOGO}`);
+        const title = el('h2', DOM_CLASSES.TASK_TIMER_HISTORY_TITLE, getLabel('plugin.taskTimerHistoryTitle'));
         title.id = titleId;
-        const subtitle = el('p', 'modal-subtitle', getLabel('plugin.taskTimerHistorySubtitle', {
+        const subtitle = el('p', DOM_CLASSES.MODAL_SUBTITLE, getLabel('plugin.taskTimerHistorySubtitle', {
             vars: { name: routine && typeof routine.title === 'string' ? routine.title : '' }
         }));
 
-        const list = el('div', 'task-timer-history-list');
-        const tools = el('div', 'task-timer-history-tools');
-        const older = el('button', 'btn btn-secondary btn-sm', getLabel('plugin.taskTimerShowOlder'));
+        const list = el('div', DOM_CLASSES.TASK_TIMER_HISTORY_LIST);
+        const tools = el('div', DOM_CLASSES.TASK_TIMER_HISTORY_TOOLS);
+        const older = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`, getLabel('plugin.taskTimerShowOlder'));
         older.type = 'button';
         older.dataset.timerAction = 'older';
-        const remove = el('button', 'btn btn-danger btn-sm', getLabel('plugin.taskTimerDeleteHistory'));
+        const remove = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_DANGER} ${DOM_CLASSES.BTN_SM}`, getLabel('plugin.taskTimerDeleteHistory'));
         remove.type = 'button';
         remove.dataset.timerAction = 'delete';
         tools.append(older, remove);
 
-        const close = el('button', 'close-bar modal-close-bar', getLabel('button.close'));
+        const close = el('button', `${DOM_CLASSES.CLOSE_BAR} ${DOM_CLASSES.MODAL_CLOSE_BAR}`, getLabel('button.close'));
         close.type = 'button';
         close.dataset.timerAction = 'close';
 

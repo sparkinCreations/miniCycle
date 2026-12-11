@@ -37,26 +37,15 @@
  *   (a segment is identified by its taskId and startedAt);
  * - elapsed time is always `end - start` from stored timestamps, never a count
  *   of ticks; a negative result (the device clock moved back) is saved as 0 and
- *   one longer than MAX_SEGMENT_MS is saved as MAX_SEGMENT_MS.
+ *   one longer than LIMITS.TASK_TIMER_MAX_SEGMENT_MS is saved as that limit.
  *
  * @module other/taskTimerModel
  */
 
+import { LIMITS } from '../core/constants.js';
+
 /** Version of the shape above. Independent of SCHEMA.CURRENT and of a task's schemaVersion. */
 export const TIMER_DATA_VERSION = 1;
-
-/** Longest time one segment may record: 24 hours. Guards against a device clock that jumped forward. */
-export const MAX_SEGMENT_MS = 24 * 60 * 60 * 1000;
-
-/**
- * How long after a reset a raised cycle count still belongs to it
- * (completeJustResetCycle). The app writes the two a few milliseconds apart;
- * this allows for a slow device and no more.
- */
-export const COUNT_FOLLOWS_RESET_MS = 5000;
-
-/** Longest task name kept in the timing records. */
-const MAX_TEXT_LENGTH = 80;
 
 /** Why a segment or a cycle's timing ended. */
 export const END_REASON = Object.freeze({
@@ -78,14 +67,14 @@ const isTime = (value) => typeof value === 'number' && Number.isFinite(value) &&
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 /**
- * `end - start`, kept inside [0, MAX_SEGMENT_MS].
+ * `end - start`, kept inside [0, LIMITS.TASK_TIMER_MAX_SEGMENT_MS].
  * @param {number} startedAt
  * @param {number} endedAt
  * @returns {number}
  */
 export function elapsedBetween(startedAt, endedAt) {
     if (!isTime(startedAt) || !isTime(endedAt)) return 0;
-    return Math.min(Math.max(0, Math.round(endedAt - startedAt)), MAX_SEGMENT_MS);
+    return Math.min(Math.max(0, Math.round(endedAt - startedAt)), LIMITS.TASK_TIMER_MAX_SEGMENT_MS);
 }
 
 /**
@@ -163,7 +152,7 @@ function closeTask(data, endAt, reason) {
     const open = openFor(data, run.routineId, run.startedAt);
     const { taskId, text, startedAt } = run.task;
     addSegment(open, { taskId, startedAt, elapsedMs: elapsedBetween(startedAt, endAt), endReason: reason });
-    if (typeof text === 'string' && text) open.tasks[taskId] = text.slice(0, MAX_TEXT_LENGTH);
+    if (typeof text === 'string' && text) open.tasks[taskId] = text.slice(0, LIMITS.TASK_TIMER_TASK_NAME_MAX);
     run.task = null;
     return true;
 }
@@ -194,7 +183,7 @@ export function startTask(data, { routineId, taskId, text = '', now }) {
         data.running = { routineId, startedAt: now, checkpointAt: now, task: null };
     }
     openFor(data, routineId, now);
-    data.running.task = { taskId, text: String(text || '').slice(0, MAX_TEXT_LENGTH), startedAt: now };
+    data.running.task = { taskId, text: String(text || '').slice(0, LIMITS.TASK_TIMER_TASK_NAME_MAX), startedAt: now };
     data.running.checkpointAt = Math.max(data.running.checkpointAt, now);
     return true;
 }
@@ -295,7 +284,7 @@ function completeJustResetCycle(data, { routineId, now, cycleNumber }) {
     const record = list[list.length - 1];
     if (!record || record.endReason !== END_REASON.ROUTINE_RESET || !isTime(record.closedAt)) return false;
     const gap = now - record.closedAt;
-    if (gap < 0 || gap > COUNT_FOLLOWS_RESET_MS) return false;
+    if (gap < 0 || gap > LIMITS.TASK_TIMER_COUNT_FOLLOWS_RESET_MS) return false;
 
     record.endReason = END_REASON.CYCLE_COMPLETED;
     record.cycleNumber = Number.isInteger(cycleNumber) ? cycleNumber : null;

@@ -37,7 +37,7 @@
 //   • Multiple cycles, Recurring tasks, Due dates, Reminders
 //   • Theme unlocks, Gamification, Import/export, Advanced settings
 //
-// Last meaningful update: v2.097 (intentionally static thereafter)
+// Last meaningful update: v2.098 (intentionally static thereafter)
 // © 2026 sparkinCreations - https://sparkincreations.com
 // ================================================================================
 
@@ -78,7 +78,7 @@ console.log('📱 miniCycle Lite Mode Activated for maximum compatibility!');
 
 
 
-var currentVersion = '2.097'; 
+var currentVersion = '2.098'; 
 
 // ✅ ADD version display function
 function showVersionInfo() {
@@ -152,8 +152,27 @@ function checkFullVersionRedirect() {
   }
 }
 
+// Logo images that fail to load are hidden, not left as broken-image icons.
+// This used to be an inline onerror="" on each <img>, which the site's
+// Content-Security-Policy blocks (no 'unsafe-inline'), so it never ran and
+// Firefox logged an error per image on every load. An image can fail before
+// this script runs, so one that has already failed is handled straight away.
+function hideBrokenImages() {
+  var imgs = document.querySelectorAll('img[data-hide-on-error]');
+  var hide = function(img) { img.style.display = 'none'; };
+  var onError = function() { hide(this); };
+  for (var i = 0; i < imgs.length; i++) {
+    if (imgs[i].complete && imgs[i].naturalWidth === 0) {
+      hide(imgs[i]);
+    } else {
+      imgs[i].addEventListener('error', onError);
+    }
+  }
+}
+
 // ✅ MODIFY your DOMContentLoaded to include mobile overlay
 document.addEventListener('DOMContentLoaded', function() {
+  hideBrokenImages();
 console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
 
   // ✅ Detect iPhone for safe-area handling (notch/dynamic island)
@@ -3358,7 +3377,7 @@ function handleTryFullVersion() {
 }
 
 function switchToFullVersion() {
-  var currentVersion = '2.097';
+  var currentVersion = '2.098';
 
   // Show confirmation
   showNotification(

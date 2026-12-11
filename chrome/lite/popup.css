@@ -1281,3 +1281,344 @@ body.dark-mode .feedback-modal .feedback-cancel-btn:hover {
 body.dark-mode .feedback-modal #thank-you-message {
   color: #e8e8ef;
 }
+
+/* ─── Contrast (Dec 2026) ────────────────────────────────────────────
+   Every piece of text here now reads at 4.5:1 or better (3:1 for large
+   text, icons and control outlines), in light and dark mode. Measured
+   on real pixels with the text hidden, not from the declared colours:
+   half of these sit on translucent layers.
+
+   The look is the same, with deeper shades of the colours Lite already
+   uses. Three patterns, so the next change can follow them:
+     1. White on a coloured button: deepen the fill, keep the white.
+     2. Text that was dimmed with opacity: raise the opacity or use a
+        solid colour. Dimmed is fine; unreadable is not.
+     3. Outlines that carry meaning (checkbox, input, locked badge):
+        3:1 against what is around them.
+
+   Plain colour values only: no custom properties, nothing an old
+   Android or iOS browser would drop.
+
+   Same block as web/lite/miniCycle-lite-polish.css: change both. */
+
+/* 1. White on a coloured fill ---------------------------------------- */
+.add-task-btn {
+  background: #1f6fd0;
+  border-color: #1a5cb0;
+}
+.add-task-btn:hover,
+.add-task-btn:focus {
+  background: #1a5cb0;
+  border-color: #1a5cb0;
+}
+body.dark-mode .add-task-btn {
+  background: #3563e6;
+  border-color: #3563e6;
+}
+body.dark-mode .add-task-btn:hover,
+body.dark-mode .add-task-btn:focus {
+  background: #2c53c4;
+  border-color: #2c53c4;
+}
+
+.modal-add-btn {
+  background: #3563e6;
+}
+.modal-add-btn:hover {
+  background: #2c53c4;
+}
+
+.done-adding-btn {
+  background: #1e7e34;
+}
+.done-adding-btn:hover {
+  background: #186329;
+}
+/* Restated: the green above would otherwise win over the red. */
+.done-adding-btn.modal-danger-btn {
+  background: #c9303f;
+}
+.done-adding-btn.modal-danger-btn:hover {
+  background: #a82733;
+}
+
+/* Complete All / Start New Cycle / Clear Completed: the bright green left
+   its white label at 2.5:1. Same pill, deeper green. Hover goes darker,
+   not lighter, so the label never drops below the minimum. */
+.complete-all-btn {
+  background-color: #157a39;
+  background-image: -webkit-linear-gradient(top, #188540 0%, #136a31 100%);
+  background-image: linear-gradient(180deg, #188540 0%, #136a31 100%);
+}
+.complete-all-btn:hover {
+  background-color: #126a31;
+  background-image: -webkit-linear-gradient(top, #157a39 0%, #105c2a 100%);
+  background-image: linear-gradient(180deg, #157a39 0%, #105c2a 100%);
+}
+body.dark-mode .complete-all-btn {
+  background-color: #177548;
+  background-image: -webkit-linear-gradient(top, #1a8250 0%, #125c3a 100%);
+  background-image: linear-gradient(180deg, #1a8250 0%, #125c3a 100%);
+}
+body.dark-mode .complete-all-btn:hover {
+  background-image: -webkit-linear-gradient(top, #177548 0%, #0f5233 100%);
+  background-image: linear-gradient(180deg, #177548 0%, #0f5233 100%);
+}
+/* Restated after the rules above so a disabled button stays grey. */
+.complete-all-btn:disabled,
+.complete-all-btn:disabled:hover {
+  background-color: #6c757d;
+  background-image: none;
+}
+
+/* Dialog header: the light end of the gradient left the title at 3.3:1
+   and the close (x) at 1.9:1. Same sweep, one step deeper. */
+.add-task-modal-header {
+  background: #3563e6;
+  background: -webkit-linear-gradient(315deg, #3563e6, #2e7fdc);
+  background: linear-gradient(135deg, #3563e6, #2e7fdc);
+}
+.add-task-modal-close {
+  opacity: 1;
+}
+/* The feedback dialog repeats that header and those buttons under its
+   own class names, so it gets the same values. */
+.feedback-modal-header {
+  background-color: #3563e6;
+  background-image: -webkit-linear-gradient(315deg, #3563e6, #2e7fdc);
+  background-image: linear-gradient(135deg, #3563e6, #2e7fdc);
+}
+.feedback-modal .feedback-modal-close.close-feedback-modal {
+  opacity: 1;
+}
+.feedback-modal #submit-feedback {
+  background: #3563e6;
+}
+.feedback-modal #submit-feedback:hover {
+  background: #2c53c4;
+}
+body.dark-mode .feedback-modal-header {
+  background-color: #3a5fcc;
+  background-image: -webkit-linear-gradient(315deg, #3a5fcc, #5a8fd8);
+  background-image: linear-gradient(135deg, #3a5fcc, #5a8fd8);
+}
+
+/* Welcome card. The base sheet reads its colours from custom properties
+   that are never defined, so its grey fallbacks landed on blue. */
+.empty-state {
+  background: #0f6cc4;
+}
+.empty-state-content .empty-state-title,
+.empty-state-content .empty-state-subtitle {
+  color: #ffffff;
+}
+.lite-version-info {
+  background: #0b4f91;
+}
+.empty-state-content .lite-info-text {
+  color: #ffffff;
+}
+.quick-tips h4 {
+  color: #2b2f3a;
+}
+/* The heading text already starts with the bulb; this drew a second one. */
+.quick-tips h4::before {
+  content: none;
+}
+.tips-list li {
+  color: #444a5a;
+}
+body.dark-mode .empty-state {
+  background: #2a2a3c;
+}
+body.dark-mode .empty-state-content .empty-state-title {
+  color: #e8e8ef;
+}
+body.dark-mode .empty-state-content .empty-state-subtitle {
+  color: #b4b4c8;
+}
+body.dark-mode .lite-version-info {
+  background: #2e3558;
+}
+body.dark-mode .empty-state-content .lite-info-text {
+  color: #c4cade;
+}
+body.dark-mode .quick-tips h4 {
+  color: #e8e8ef;
+}
+body.dark-mode .tips-list li {
+  color: #b4b4c8;
+}
+
+/* Help popup: still translucent blue over the page, deep enough for
+   white text. The two modes not in use stay dimmed, at 4.5:1. */
+.help-window {
+  background: rgba(16, 36, 120, 0.62);
+  color: #ffffff;
+}
+.help-window .help-mode {
+  opacity: 0.7;
+}
+.help-window .help-mode.help-mode-active {
+  opacity: 1;
+}
+body.dark-mode .help-window {
+  background: rgba(42, 42, 60, 0.9);
+}
+
+/* Tasks | Stats pill: the tab that is not selected. The script sets a
+   half-white background inline, which put white text on pale blue. */
+#footer-container .navigation-dots button.dot.inactive {
+  background: rgba(10, 20, 70, 0.38) !important;
+  background-color: rgba(10, 20, 70, 0.38) !important;
+  color: #ffffff !important;
+}
+#footer-container .navigation-dots button.dot.inactive:hover {
+  background-color: rgba(10, 20, 70, 0.52) !important;
+}
+body.dark-mode #footer-container .navigation-dots button.dot.inactive {
+  background: rgba(255, 255, 255, 0.14) !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
+}
+body.dark-mode #footer-container .navigation-dots button.dot.inactive:hover {
+  background-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+/* 2. Text ------------------------------------------------------------- */
+/* Footer line: white on the page blue is 3.9:1 at 10px. Deep navy, as
+   the full app's footer links use, is 5:1. Dark mode keeps white. */
+.footer-links,
+.footer-links li,
+.footer-links a {
+  color: #0a0e28;
+}
+body.dark-mode .footer-links,
+body.dark-mode .footer-links li,
+body.dark-mode .footer-links a {
+  color: #ffffff;
+}
+
+.mini-cycle-title {
+  color: #1f2330;
+}
+body.dark-mode .mini-cycle-title {
+  color: #e8e8ef;
+}
+
+.stats-count strong {
+  color: #495057;
+}
+body.dark-mode .stats-count strong {
+  color: #adb5bd;
+}
+
+/* Done rows still step back (struck through, 75%), and still read. */
+.task.task-complete .task-text {
+  opacity: 0.75;
+}
+
+/* Lite never set a placeholder colour, so each browser picked its own
+   (Safari's is 2.3:1 on white). One rule per prefix: a browser drops
+   the whole rule when it meets a selector it does not know. */
+.modal-task-input::-webkit-input-placeholder { color: #6c757d; opacity: 1; }
+.modal-task-input::-moz-placeholder { color: #6c757d; opacity: 1; }
+.modal-task-input:-ms-input-placeholder { color: #6c757d; opacity: 1; }
+.modal-task-input::placeholder { color: #6c757d; opacity: 1; }
+.feedback-modal textarea::-webkit-input-placeholder { color: #6c757d; opacity: 1; }
+.feedback-modal textarea::-moz-placeholder { color: #6c757d; opacity: 1; }
+.feedback-modal textarea:-ms-input-placeholder { color: #6c757d; opacity: 1; }
+.feedback-modal textarea::placeholder { color: #6c757d; opacity: 1; }
+.feedback-modal input[name="email"]::-webkit-input-placeholder { color: #6c757d; opacity: 1; }
+.feedback-modal input[name="email"]::-moz-placeholder { color: #6c757d; opacity: 1; }
+.feedback-modal input[name="email"]:-ms-input-placeholder { color: #6c757d; opacity: 1; }
+.feedback-modal input[name="email"]::placeholder { color: #6c757d; opacity: 1; }
+body.dark-mode .modal-task-input::-webkit-input-placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .modal-task-input::-moz-placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .modal-task-input:-ms-input-placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .modal-task-input::placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .feedback-modal textarea::-webkit-input-placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .feedback-modal textarea::-moz-placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .feedback-modal textarea:-ms-input-placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .feedback-modal textarea::placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .feedback-modal input[name="email"]::-webkit-input-placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .feedback-modal input[name="email"]::-moz-placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .feedback-modal input[name="email"]:-ms-input-placeholder { color: #a9adc4; opacity: 1; }
+body.dark-mode .feedback-modal input[name="email"]::placeholder { color: #a9adc4; opacity: 1; }
+
+/* The red x that removes a task from the Add Tasks list: thin strokes,
+   so it gets the text minimum, not the icon one. */
+.modal-task-remove {
+  color: #c82333;
+  opacity: 1;
+}
+body.dark-mode .modal-task-remove {
+  color: #ff8a94;
+}
+
+/* The task's "..." button. A generic button:hover rule in the base sheet
+   gave it a dark grey block behind dark grey dots, and on a phone :hover
+   sticks after a tap, so that is how it looked whenever its menu was open. */
+.task .three-dots-btn:hover,
+.task .three-dots-btn:active,
+.task .three-dots-btn:focus {
+  background: #e2e5e8;
+  color: #343a40;
+}
+body.dark-mode .task .three-dots-btn {
+  color: #dfe3ea;
+}
+body.dark-mode .task .three-dots-btn:hover,
+body.dark-mode .task .three-dots-btn:active,
+body.dark-mode .task .three-dots-btn:focus {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+/* 3. Outlines that carry meaning -------------------------------------- */
+.task input[type="checkbox"] {
+  border-color: #868e96;
+}
+body.dark-mode .task input[type="checkbox"] {
+  border-color: #a0aad4;
+}
+
+.add-task-modal .modal-task-input {
+  border: 2px solid #868e96;
+}
+.add-task-modal .modal-task-input:focus {
+  border-color: #3563e6;
+}
+body.dark-mode .add-task-modal .modal-task-input {
+  border-color: #7a7fa8;
+}
+body.dark-mode .add-task-modal .modal-task-input:focus {
+  border-color: #74c0fc;
+}
+.feedback-modal #feedback-text,
+.feedback-modal input[name="email"] {
+  border-color: #868e96;
+}
+.feedback-modal #feedback-text:focus,
+.feedback-modal input[name="email"]:focus {
+  border-color: #3563e6;
+}
+body.dark-mode .feedback-modal #feedback-text,
+body.dark-mode .feedback-modal input[name="email"] {
+  border-color: #7a7fa8;
+}
+body.dark-mode .feedback-modal #feedback-text:focus,
+body.dark-mode .feedback-modal input[name="email"]:focus {
+  border-color: #74c0fc;
+}
+
+/* Locked badges: no longer faded with opacity. A pale fill with an
+   outline still reads as "not yet" next to the solid earned ones. */
+.badge.locked {
+  opacity: 1;
+  color: #4f5b80;
+  border-color: #6a78a6;
+}
+body.dark-mode .badge.locked {
+  color: #969cc8;
+  border-color: #7076a8;
+}
