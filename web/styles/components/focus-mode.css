@@ -1199,7 +1199,13 @@ body.focus-mode #nav-dots .dot[aria-controls="task-view"]::after {
     border-radius: var(--radius-full);
     border: 1px solid var(--chrome-border-color);
     background: var(--color-white-a12);
-    color: var(--pref-panel-text, var(--panel-text-default));
+    /* A control on the page, not on a panel, so it takes the page controls'
+       ink like the routine switcher and mode picker: navy on a light page,
+       white over a dark preset or a photo (--pref-chrome-ink), white in dark
+       mode (dark-mode.css). It read the panel text colour until Dec 2026,
+       which falls back to white: 1.89:1 on the default light gradient, under
+       the 3:1 an icon needs. */
+    color: var(--pref-chrome-ink, var(--color-navy-deep));
     cursor: pointer;
     transition: all var(--transition-fast) ease;
     padding: 0;
@@ -1224,7 +1230,6 @@ body.focus-mode #nav-dots .dot[aria-controls="task-view"]::after {
 @media (hover: hover) and (pointer: fine) {
     .focus-mode-btn:hover {
         background: var(--color-white-a22);
-        color: var(--pref-panel-text, var(--panel-text-default));
         transform: scale(1.08);
     }
 }

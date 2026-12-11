@@ -1175,6 +1175,12 @@ body.dark-mode #quick-dark-toggle {
     border-color: var(--dark-overlay-strong);
 }
 
+/* Home View's Focus View (eye) button keeps its own round glass; only its ink
+   follows the header buttons above (focus-mode.css). */
+body.dark-mode .focus-mode-btn {
+    color: var(--theme-text-primary);
+}
+
 body.dark-mode .quick-actions-btn svg,
 body.dark-mode .routine-switcher-btn svg {
     fill: var(--color-white);

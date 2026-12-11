@@ -759,12 +759,15 @@ function measurePriorityEdge() {
 
 // The glass surfaces checked per view. Gated in High Contrast only: outside it
 // the glass look is a design choice (the default theme's status bubble sits
-// near 2:1 by design), and that is not what this asserts.
+// near 2:1 by design), and that is not what this asserts. `everyTheme` gates
+// one in every theme: the Home View eye button's white glyph read 1.89:1 on
+// the default light gradient until Dec 2026, unseen because only High
+// Contrast was gated (it now takes the page controls' ink, focus-mode.css).
 const GLASS_TARGETS = [
     { name: 'status bubble text', sel: '#help-window p', min: 4.5 },
     { name: 'Recently Used title', sel: '#quick-actions-window .quick-actions-title', min: 4.5 },
     { name: 'Complete / Clear button text', sel: '#completeAll', min: 4.5 },
-    { name: 'Focus View button (icon)', sel: '#focus-mode-btn', min: 3 },
+    { name: 'Focus View button (icon)', sel: '#focus-mode-btn', min: 3, everyTheme: true },
     { name: 'Focus View ⋯ button (icon)', sel: '#focus-mode-menu-btn', min: 3 },
     { name: 'Focus View action caption', sel: '#focus-action-btn', pseudo: '::after', min: 4.5 },
     { name: 'routine title', sel: '#mini-cycle-title', min: 4.5 }
@@ -1156,11 +1159,12 @@ async function run() {
                         else { console.log(`   ${colors.red}❌ ${label.trim()} ${line}${colors.reset}`); serious.push(`${label.trim()}: ${m.name} ${m.ratio.toFixed(2)}:1`); }
                     }
                 }
-                // High Contrast: the glass surfaces must be readable, and a flagged
-                // task must keep its priority edge (every theme).
+                // High Contrast: the glass surfaces must be readable (the
+                // `everyTheme` ones in every theme), and a flagged task must
+                // keep its priority edge (every theme).
                 {
                     const hc = theme.classes.includes('high-contrast');
-                    const checks = hc ? (await page.evaluate(measureGlass, GLASS_TARGETS)).filter(m => !handReported.has(m.name)) : [];
+                    const checks = (await page.evaluate(measureGlass, hc ? GLASS_TARGETS : GLASS_TARGETS.filter(t => t.everyTheme))).filter(m => !handReported.has(m.name));
                     const edge = handReported.has('priority edge') ? null : await page.evaluate(measurePriorityEdge);
                     if (edge) {
                         handReported.add('priority edge');
