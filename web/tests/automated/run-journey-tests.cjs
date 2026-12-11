@@ -5484,7 +5484,7 @@ async function journeySnapshotOnHide(browser, baseURL) {
 }
 
 // ── Journey: automatic backups in Settings ───────────────────────────────────
-// Settings → Data Management → "Show automatic backups" lists the session
+// Settings → Data Management → "Show Automatic Backups" lists the session
 // snapshot BackupManager took on this app open, names it as automatic, and
 // restoring it puts the data back to what it was at open.
 async function journeyAutoBackupsInSettings(browser, baseURL) {
@@ -5502,7 +5502,7 @@ async function journeyAutoBackupsInSettings(browser, baseURL) {
         await openSettingsPanel(page);
         await page.evaluate(() => document.querySelectorAll('.settings-section.collapsed').forEach(s => s.classList.remove('collapsed')));
         const hasToggle = await page.evaluate(() => { const b = document.getElementById('auto-backups-toggle'); if (!b) return false; b.click(); return true; });
-        record('the Data section has a "Show automatic backups" button', hasToggle, 'no #auto-backups-toggle in the settings modal');
+        record('the Data section has a "Show Automatic Backups" button', hasToggle, 'no #auto-backups-toggle in the settings modal');
         await page.waitForFunction(() => document.querySelectorAll('#auto-backups-list li').length > 0, null, { timeout: 8000 }).catch(() => {});
         const panel = await page.evaluate(() => ({
             expanded: document.getElementById('auto-backups-toggle')?.getAttribute('aria-expanded'),
@@ -5922,7 +5922,7 @@ async function journeyFirstRunSettingToggle(browser, baseURL) {
         await page.waitForTimeout(1500);
 
         const present = await page.evaluate(() => !!document.getElementById('toggle-three-dots'));
-        record('the Show Three Dots toggle is in the Settings modal', present,
+        record('the Three Dots Menu toggle is in the Settings modal', present,
             '#toggle-three-dots not found, so this journey could not exercise it');
 
         await page.evaluate(() => {
@@ -7334,7 +7334,7 @@ async function journeyAppShortcuts(browser, baseURL) {
         await page.click('label.settings-option:has(#toggle-single-key-shortcuts) .settings-option-text > span:first-child');
         await page.waitForTimeout(400);
         const singleSaved = await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleData')).settings.singleKeyShortcuts);
-        record('Settings → Behavior → Single-key shortcuts turns them on (and is saved)', singleSaved === true, `saved ${singleSaved}`);
+        record('Settings → Behavior → Single-Key Shortcuts turns them on (and is saved)', singleSaved === true, `saved ${singleSaved}`);
         await reset();
         await plain('m');
         const mMenu = await menuState();

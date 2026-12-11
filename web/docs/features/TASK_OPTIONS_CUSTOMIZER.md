@@ -624,8 +624,8 @@ npm start
 
 **Adjusting UI Preferences:**
 1. Open Settings
-2. Toggle "Show Move Arrows" (global)
-3. Toggle "Show Three Dots Menu" (global)
+2. Toggle "Move Task Arrows" (global)
+3. Toggle "Three Dots Menu" (global)
 4. Changes apply to ALL cycles instantly
 
 ### For Developers

@@ -239,7 +239,7 @@ redirect was therefore dead code, and the Lite routing users actually got came f
 the `miniCycle.html` feature gate and boot-failure fallbacks.
 
 **Found in code or shipped pages, not fixed:** `legal/accessibility.html` says
-keyboard reordering needs *Show Move Arrows* (Alt+↑/↓ works without it);
+keyboard reordering needs *Move Task Arrows* (Alt+↑/↓ works without it);
 `netlify.toml` CSP still allows cdnjs, Google Fonts and Formspree, which nothing
 loads; a hardcoded string in `preferencesBgImage.js`; the milestone levels are a
 literal array in `cycleCompletion.js`; stale comments in `types.js`, `taskCore.js`,

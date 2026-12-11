@@ -931,7 +931,7 @@ export function setupScrollOnLoadToggle() {
 }
 
 /**
- * Settings → Behavior → "Single-key shortcuts" (`settings.singleKeyShortcuts`,
+ * Settings → Behavior → "Single-Key Shortcuts" (`settings.singleKeyShortcuts`,
  * off unless turned on). uiBoot.handleAppShortcut reads the stored value on
  * every key, so nothing else needs telling. The value is re-synced on EVERY
  * call (initAllToggles runs on each Settings open); the handler is wired once

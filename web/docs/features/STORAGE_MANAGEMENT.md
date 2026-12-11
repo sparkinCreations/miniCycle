@@ -131,7 +131,7 @@ uninstall (desktop, Android) and a cleared storage, and nothing leaves the devic
 call is a no-op.
 
 Since Oct 2026 the newest few IndexedDB snapshots (`LIMITS.AUTO_BACKUPS_SHOWN`) are listed under Settings →
-Data Management → **Show automatic backups**, every row named as an automatic backup rather than a file the user
+Data Management → **Show Automatic Backups**, every row named as an automatic backup rather than a file the user
 saved, each with its own Restore that runs the same pipeline as Restore All Routines (`backupRestoreManager.js`,
 `restoreAutoBackup`). The daily files are listed in the same panel as "Backup file in <folder>", restorable the
 same way (`restoreBackupFolderFile`). Before that the only way to see or restore one was the Testing modal under Advanced.

@@ -440,8 +440,8 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                             </div>
                         </div>
                         <div class="preview-panels-row">
-                            <div class="preview-panel preview-quick-actions" title="${getLabel('prefs.showQuickActions')}"><span class="preview-panel-icon" aria-hidden="true">${getIcon('bolt')}</span> ${getLabel('prefs.previewQuick')}</div>
-                            <div class="preview-panel preview-help-window" title="${getLabel('prefs.showHelpWindow')}"><span class="preview-panel-icon" aria-hidden="true">${getIcon('question-circle')}</span> ${getLabel('prefs.previewHelp')}</div>
+                            <div class="preview-panel preview-quick-actions" title="${getLabel('settings.showQuickActions')}"><span class="preview-panel-icon" aria-hidden="true">${getIcon('bolt')}</span> ${getLabel('prefs.previewQuick')}</div>
+                            <div class="preview-panel preview-help-window" title="${getLabel('settings.showHelpWindow')}"><span class="preview-panel-icon" aria-hidden="true">${getIcon('question-circle')}</span> ${getLabel('prefs.previewHelp')}</div>
                         </div>
                     </div>
                 </div>
@@ -489,7 +489,7 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                 <div class="preferences-section-content" id="pref-section-desktop-layout">
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('question-circle')}</span>
-                        <label for="toggle-help-window">${getLabel('prefs.showHelpWindow')}</label>
+                        <label for="toggle-help-window">${getLabel('settings.showHelpWindow')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-help-window" name="toggle-help-window" checked>
                             <span class="toggle-slider"></span>
@@ -497,7 +497,7 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('bolt')}</span>
-                        <label for="toggle-quick-actions">${getLabel('prefs.showQuickActions')}</label>
+                        <label for="toggle-quick-actions">${getLabel('settings.showQuickActions')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-quick-actions" name="toggle-quick-actions" checked>
                             <span class="toggle-slider"></span>
@@ -909,7 +909,7 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.oneSectionAtATime')}</span><span class="settings-desc" id="settings-toggle-one-section-desc">${getLabel('settings.oneSectionAtATimeDesc')}</span></span>
                         </label>
-                        <button id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon-text">+/-</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
+                        <button id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('minus-plus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
                     </div>
                 </div>
 
@@ -926,14 +926,14 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                                 <input type="checkbox" id="toggle-move-arrows" name="toggle-move-arrows" aria-describedby="toggle-move-arrows-desc">
                                 <span class="toggle-slider"></span>
                             </span>
-                            <span class="settings-option-text"><span>${getLabel('settings.showMoveArrows')}</span><span class="settings-desc" id="toggle-move-arrows-desc">${getLabel('taskOptions.moveArrowsDescription')}</span></span>
+                            <span class="settings-option-text"><span>${getLabel('taskOptions.moveArrowsLabel')}</span><span class="settings-desc" id="toggle-move-arrows-desc">${getLabel('taskOptions.moveArrowsDescription')}</span></span>
                         </label>
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-three-dots" name="toggle-three-dots" aria-describedby="toggle-three-dots-desc">
                                 <span class="toggle-slider"></span>
                             </span>
-                            <span class="settings-option-text"><span>${getLabel('settings.showThreeDots')}</span><span class="settings-desc" id="toggle-three-dots-desc">${getLabel('taskOptions.threeDotsDescription')}</span></span>
+                            <span class="settings-option-text"><span>${getLabel('taskOptions.threeDotsLabel')}</span><span class="settings-desc" id="toggle-three-dots-desc">${getLabel('taskOptions.threeDotsDescription')}</span></span>
                         </label>
                         <label class="settings-option">
                             <span class="toggle-switch">
@@ -1031,9 +1031,9 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                     </div>
                     <div class="settings-section-content" id="settings-section-data">
                         <p id="${DOM_IDS.STORAGE_STATUS}" class="settings-note" hidden></p>
-                        <button id="backup-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><i class="fas fa-download"></i> <span data-label-key="settings.backupAll">${getLabel('settings.backupAll')}</span></button>
-                        <button id="restore-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><i class="fas fa-upload"></i> <span data-label-key="settings.restoreAll">${getLabel('settings.restoreAll')}</span></button>
-                        <button id="${DOM_IDS.AUTO_BACKUPS_TOGGLE}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-expanded="false" aria-controls="${DOM_IDS.AUTO_BACKUPS}"><i class="fas fa-history"></i> <span class="${DOM_CLASSES.AUTO_BACKUPS_TOGGLE_LABEL}">${getLabel('settings.autoBackupsShow')}</span></button>
+                        <button id="backup-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('download')}</span> <span data-label-key="settings.backupAll">${getLabel('settings.backupAll')}</span></button>
+                        <button id="restore-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('upload')}</span> <span data-label-key="settings.restoreAll">${getLabel('settings.restoreAll')}</span></button>
+                        <button id="${DOM_IDS.AUTO_BACKUPS_TOGGLE}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-expanded="false" aria-controls="${DOM_IDS.AUTO_BACKUPS}"><span class="icon" aria-hidden="true">${getIcon('clock')}</span> <span class="${DOM_CLASSES.AUTO_BACKUPS_TOGGLE_LABEL}">${getLabel('settings.autoBackupsShow')}</span></button>
                         <div id="${DOM_IDS.AUTO_BACKUPS}" class="settings-subsection" hidden>
                             <p class="settings-note">${getLabel('settings.autoBackupsNote')}</p>
                             <p id="${DOM_IDS.AUTO_BACKUPS_FOLDER_NOTE}" class="settings-note" hidden></p>
@@ -1042,9 +1042,9 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                         </div>
                         <div id="${DOM_IDS.PRE_MIGRATION_COPY}" class="settings-subsection" hidden>
                             <p id="${DOM_IDS.PRE_MIGRATION_COPY_DESC}" class="settings-note"></p>
-                            <button id="${DOM_IDS.PRE_MIGRATION_DOWNLOAD}" class="btn btn-secondary settings-btn settings-btn-ghost"><i class="fas fa-file-download"></i> ${getLabel('settings.preMigrationDownload')}</button>
-                            <button id="${DOM_IDS.PRE_MIGRATION_RESTORE}" class="btn btn-secondary settings-btn settings-btn-ghost"><i class="fas fa-history"></i> ${getLabel('settings.preMigrationRestore')}</button>
-                            <button id="${DOM_IDS.PRE_MIGRATION_DELETE}" class="btn btn-secondary settings-btn settings-btn-ghost"><i class="fas fa-trash-alt"></i> ${getLabel('settings.preMigrationDelete')}</button>
+                            <button id="${DOM_IDS.PRE_MIGRATION_DOWNLOAD}" class="btn btn-secondary settings-btn settings-btn-ghost"><span class="icon" aria-hidden="true">${getIcon('file-download')}</span> ${getLabel('settings.preMigrationDownload')}</button>
+                            <button id="${DOM_IDS.PRE_MIGRATION_RESTORE}" class="btn btn-secondary settings-btn settings-btn-ghost"><span class="icon" aria-hidden="true">${getIcon('upload')}</span> ${getLabel('settings.preMigrationRestore')}</button>
+                            <button id="${DOM_IDS.PRE_MIGRATION_DELETE}" class="btn btn-danger settings-btn"><span class="icon" aria-hidden="true">${getIcon('trash')}</span> ${getLabel('settings.preMigrationDelete')}</button>
                         </div>
                     </div>
                 </div>
@@ -1057,19 +1057,19 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
                     <div class="settings-section-content" id="settings-section-reset">
-                        <button id="${DOM_IDS.RESET_ONBOARDING}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-onboarding-desc"><i class="fas fa-redo"></i> ${getLabel('settings.resetOnboarding')}</button>
+                        <button id="${DOM_IDS.RESET_ONBOARDING}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-onboarding-desc"><span class="icon" aria-hidden="true">${getIcon('door-ajar')}</span> ${getLabel('settings.resetOnboarding')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-onboarding-desc">${getLabel('settings.resetOnboardingDesc')}</p>
-                        <button id="retake-guided-tour" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="retake-guided-tour-desc"><i class="fas fa-route"></i> <span class="${DOM_CLASSES.TOUR_PROMPTS_BTN_LABEL}">${getLabel('tour.retakeTour')}</span></button>
+                        <button id="retake-guided-tour" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="retake-guided-tour-desc"><span class="icon" aria-hidden="true">${getIcon('route')}</span> <span class="${DOM_CLASSES.TOUR_PROMPTS_BTN_LABEL}">${getLabel('tour.retakeTour')}</span></button>
                         <p class="settings-desc settings-btn-desc" id="retake-guided-tour-desc">${getLabel('settings.tourPromptsDesc')}</p>
-                        <button id="reset-notification-position" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-notification-position-desc"><i class="fas fa-bell"></i> ${getLabel('settings.resetNotifPosition')}</button>
+                        <button id="reset-notification-position" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-notification-position-desc"><span class="icon" aria-hidden="true">${getIcon('bell')}</span> ${getLabel('settings.resetNotifPosition')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-notification-position-desc">${getLabel('settings.resetNotifPositionDesc')}</p>
-                        <button id="reset-task-view-layout" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-task-view-layout-desc"><i class="fas fa-arrows-alt"></i> ${getLabel('settings.resetTaskViewLayout')}</button>
+                        <button id="reset-task-view-layout" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-task-view-layout-desc"><span class="icon" aria-hidden="true">${getIcon('arrows-alt')}</span> ${getLabel('settings.resetTaskViewLayout')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-task-view-layout-desc">${getLabel('settings.resetTaskViewLayoutDesc')}</p>
-                        <button id="reset-recurring-default" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-recurring-default-desc"><i class="fas fa-sync"></i> ${getLabel('settings.resetRecurringDefault')}</button>
+                        <button id="reset-recurring-default" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-recurring-default-desc"><span class="icon" aria-hidden="true">${getIcon('repeat')}</span> ${getLabel('settings.resetRecurringDefault')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-recurring-default-desc">${getLabel('settings.resetRecurringDefaultDesc')}</p>
-                        <button id="reset-achievement-progress" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-achievement-progress-desc"><i class="fas fa-trophy"></i> ${getLabel('settings.resetAchievements')}</button>
+                        <button id="reset-achievement-progress" class="btn btn-danger settings-btn" aria-describedby="reset-achievement-progress-desc"><span class="icon" aria-hidden="true">${getIcon('trophy')}</span> ${getLabel('settings.resetAchievements')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-achievement-progress-desc">${getLabel('settings.resetAchievementsDesc')}</p>
-                        <button id="clear-undo-history" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="clear-undo-history-desc"><i class="fas fa-history"></i> ${getLabel('settings.clearUndoHistory')}</button>
+                        <button id="clear-undo-history" class="btn btn-danger settings-btn" aria-describedby="clear-undo-history-desc"><span class="icon" aria-hidden="true">${getIcon('history')}</span> ${getLabel('settings.clearUndoHistory')}</button>
                         <p class="settings-desc settings-btn-desc" id="clear-undo-history-desc">${getLabel('settings.clearUndoHistoryDesc')}</p>
                     </div>
                 </div>
@@ -1089,10 +1089,10 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.debugMode')}</span><span class="settings-desc" id="toggle-debug-mode-desc">${getLabel('settings.debugModeDesc')}</span></span>
                         </label>
-                        <button id="open-testing-modal" class="btn btn-secondary settings-btn"><i class="fas fa-flask"></i> ${getLabel('settings.diagnostics')}</button>
-                        <button id="${DOM_IDS.CHECK_FOR_UPDATES}" class="btn btn-secondary settings-btn"><i class="fas fa-sync-alt"></i> ${getLabel('settings.checkUpdates')}</button>
-                        <button id="try-lite-version" class="btn btn-secondary settings-btn"><i class="fas fa-mobile-alt"></i> ${getLabel('settings.tryLite')}</button>
-                        <button id="factory-reset" class="btn btn-danger settings-btn factory-reset-btn"><i class="fas fa-exclamation-triangle"></i> ${getLabel('settings.factoryReset')}</button>
+                        <button id="open-testing-modal" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('bug')}</span> ${getLabel('settings.diagnostics')}</button>
+                        <button id="${DOM_IDS.CHECK_FOR_UPDATES}" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('sync-alt')}</span> ${getLabel('settings.checkUpdates')}</button>
+                        <button id="try-lite-version" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('mobile-alt')}</span> ${getLabel('settings.tryLite')}</button>
+                        <button id="factory-reset" class="btn btn-danger settings-btn factory-reset-btn"><span class="icon" aria-hidden="true">${getIcon('exclamation-triangle')}</span> ${getLabel('settings.factoryReset')}</button>
                     </div>
                 </div>
 

@@ -655,7 +655,7 @@ export const KEYBOARD_SHORTCUTS = Object.freeze({
  * @returns {string}
  */
 /**
- * Opt-in single-key shortcuts: Settings → Behavior → "Single-key shortcuts"
+ * Opt-in single-key shortcuts: Settings → Behavior → "Single-Key Shortcuts"
  * (`settings.singleKeyShortcuts`, OFF unless the user turns it on — the
  * user's call, Oct 2026). Opt-in because of the reasons above: screen readers
  * use single letters to move around a page, speech input types letters, and
@@ -1302,6 +1302,7 @@ export const DOM_CLASSES = Object.freeze({
     BTN_PRIMARY: 'btn-primary',
     BTN_SECONDARY: 'btn-secondary',
     BTN_DANGER: 'btn-danger',
+    BTN_SM: 'btn-sm',   // the button system's small size (buttons.css .btn-sm)
     CLOSE_BAR: 'close-bar',
     MODAL_CLOSE_BAR: 'modal-close-bar',   // a .close-bar flush along a padded modal's bottom (modals.css)
     // Hooks that ride alongside a system class on the same button
@@ -1649,7 +1650,7 @@ export const DOM_IDS = Object.freeze({
     TOGGLE_COMPLETED_DROPDOWN: 'toggle-completed-dropdown',
     TOGGLE_SCROLL_TO_NEW_TASK: 'toggle-scroll-to-new-task',
     TOGGLE_SCROLL_ON_LOAD: 'toggle-scroll-on-load',
-    TOGGLE_SINGLE_KEY_SHORTCUTS: 'toggle-single-key-shortcuts',   // Settings → Behavior → Single-key shortcuts
+    TOGGLE_SINGLE_KEY_SHORTCUTS: 'toggle-single-key-shortcuts',   // Settings → Behavior → Single-Key Shortcuts
     TOGGLE_CONFIRM_UNCHECKED_CYCLE: 'toggle-confirm-unchecked-cycle',   // Settings → Behavior → Ask before completing with unchecked tasks
     TOGGLE_SOUND_EFFECTS: 'toggle-sound-effects',   // Settings → Behavior → Sound effects (settings.soundEffects)
     TOGGLE_DEBUG_MODE: 'toggle-debug-mode',

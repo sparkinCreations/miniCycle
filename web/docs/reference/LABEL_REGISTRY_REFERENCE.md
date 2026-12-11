@@ -438,8 +438,8 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 |-----|--------------|-----------|----------------|-------|
 | `settings.title` | Settings | modalTemplates.js | No | Modal title |
 | `settings.display` | Display | modalTemplates.js | No | Section header |
-| `settings.showMoveArrows` | Show Move Arrows | modalTemplates.js | No | Toggle label |
-| `settings.showThreeDots` | Show Three Dots Menu | modalTemplates.js | No | Toggle label |
+| `settings.showHelpWindow` | Help Window | modalTemplates.js (Settings and Personalization) | No | Toggle label |
+| `settings.showQuickActions` | Quick Actions | modalTemplates.js (Settings and Personalization) | No | Toggle label |
 | `settings.showCompleted` | Show Completed in Dropdown | modalTemplates.js | No | Toggle label |
 | `settings.darkMode` | Dark Mode | modalTemplates.js | No | Toggle label |
 | `settings.behavior` | Behavior | modalTemplates.js | No | Section header |

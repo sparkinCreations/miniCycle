@@ -295,7 +295,9 @@
    ============================================================================= */
 
 /* A full-width row. Its look is .btn + a role (buttons.css): Backup and
-   Restore are primary, Factory Reset is danger, everything else secondary. */
+   Restore are primary; Factory Reset, Reset Achievements, Clear Undo History
+   and Delete the Copy are danger (they destroy something for good);
+   everything else secondary. Icons come from the registry (getIcon). */
 .settings-btn {
     width: 100%;
     margin: var(--space-1-5) 0;
@@ -303,10 +305,6 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-}
-
-.settings-btn i {
-    font-size: var(--font-size-sm);
 }
 
 /* A secondary group inside a section, with a short note above its buttons
@@ -360,11 +358,12 @@
     opacity: 0.85;
 }
 
+/* Each automatic backup's Restore is a .btn.btn-secondary.btn-sm (buttons.css);
+   this only places it beside the backup's name. */
 .settings-btn.auto-backup-restore {
     width: auto;
     flex: 0 0 auto;
     margin: 0;
-    padding: var(--space-1-5) var(--space-3);
 }
 
 .settings-btn.factory-reset-btn {

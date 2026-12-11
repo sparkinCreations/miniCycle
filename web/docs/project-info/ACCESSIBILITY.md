@@ -90,7 +90,7 @@ a dialog or the menu is open, and on the first-run screen.
 | . | The view's menu (☰ in Home View, ⋯ in Focus View) |
 | ? | The Keyboard Shortcuts list |
 
-Settings → Behavior → **Single-key shortcuts** (`settings.singleKeyShortcuts`, off by
+Settings → Behavior → **Single-Key Shortcuts** (`settings.singleKeyShortcuts`, off by
 default) adds plain M, S, [, ] and ? for some of them (`SINGLE_KEY_SHORTCUTS`).
 
 ### Tasks ✅

@@ -106,8 +106,45 @@ export async function runModalTemplatesTests(resultsDiv) {
                 throw new Error(`${id} is tagged directly — sweep would wipe its icon; wrap the text in a span instead`);
             }
             if (!btn.querySelector('[data-label-key]')) throw new Error(`${id} label span not tagged`);
-            if (!btn.querySelector('i')) throw new Error(`${id} lost its icon element`);
+            if (!btn.querySelector('.icon svg')) throw new Error(`${id} lost its icon element`);
         }
+    });
+
+    resultsDiv.innerHTML += '<h4 class="test-section">⚙️ Settings consistency (Dec 2026 audit)</h4>';
+
+    const settingsDoc = new DOMParser().parseFromString(`<div>${mod.SETTINGS_MODAL_HTML}</div>`, 'text/html');
+
+    await test('every Settings button draws its icon from the registry (no Font Awesome tags)', () => {
+        // The <i class="fas fa-…"> tags were swapped for SVGs after load, and a name
+        // missing from that swap map drew nothing with no error: Delete the Copy had
+        // no icon (fa-trash-alt) until Dec 2026.
+        const faTags = settingsDoc.querySelectorAll('i.fas, i.far, i.fab, i.fa');
+        if (faTags.length) throw new Error(`${faTags.length} Font Awesome tag(s) left in Settings`);
+        const buttons = [...settingsDoc.querySelectorAll('.settings-btn')];
+        if (buttons.length < 15) throw new Error(`expected the Settings buttons, found ${buttons.length}`);
+        const blank = buttons.filter(b => !b.querySelector('.icon[aria-hidden="true"] svg')).map(b => b.id);
+        if (blank.length) throw new Error(`no icon drawn on: ${blank.join(', ')}`);
+    });
+
+    await test('Settings buttons that destroy something for good are btn-danger', async () => {
+        const { DOM_IDS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+        const destructive = ['factory-reset', 'reset-achievement-progress', 'clear-undo-history', DOM_IDS.PRE_MIGRATION_DELETE];
+        const wrong = destructive.filter(id => !settingsDoc.getElementById(id)?.classList.contains('btn-danger'));
+        if (wrong.length) throw new Error(`not red: ${wrong.join(', ')}`);
+    });
+
+    await test('a switch shown in two windows has one name in both', () => {
+        const prefsDoc = new DOMParser().parseFromString(`<div>${mod.PREFERENCES_MODAL_HTML}</div>`, 'text/html');
+        const textOf = (d, sel) => d.querySelector(sel)?.textContent.trim();
+        const settingsText = (id) => settingsDoc.getElementById(id)?.closest('.settings-option')?.querySelector('.settings-option-text > span')?.textContent.trim();
+        const pairs = [
+            ['Help Window', settingsText('settings-toggle-help-window'), textOf(prefsDoc, 'label[for="toggle-help-window"]')],
+            ['Quick Actions', settingsText('settings-toggle-quick-actions'), textOf(prefsDoc, 'label[for="toggle-quick-actions"]')],
+            ['Move Task Arrows', settingsText('toggle-move-arrows'), getLabel('taskOptions.moveArrowsLabel')],
+            ['Three Dots Menu', settingsText('toggle-three-dots'), getLabel('taskOptions.threeDotsLabel')]
+        ];
+        const differ = pairs.filter(([, a, b]) => !a || a !== b).map(([n, a, b]) => `${n}: "${a}" vs "${b}"`);
+        if (differ.length) throw new Error(differ.join(' | '));
     });
 
     const percentage = Math.round((passed.count / total.count) * 100);
