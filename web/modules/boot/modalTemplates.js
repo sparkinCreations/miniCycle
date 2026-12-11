@@ -684,7 +684,7 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
             <!-- Buttons & Progress Section -->
             <div class="preferences-section collapsed" data-section="buttons">
                 <div class="preferences-section-header collapsible" role="button" tabindex="0" data-toggle="buttons" aria-expanded="false" aria-label="${getLabel('prefs.ariaToggleButtons')}" aria-controls="pref-section-buttons">
-                    <span class="preferences-section-icon" aria-hidden="true">${getIcon('sliders-h')}</span>
+                    <span class="preferences-section-icon" aria-hidden="true">${getIcon('fill-drip')}</span>
                     <span>${getLabel('prefs.buttonsProgress')}</span>
                     <span class="preferences-section-toggle" aria-hidden="true">&#x25BC;</span>
                 </div>
@@ -964,7 +964,7 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 <!-- Behavior Section -->
                 <div class="settings-section collapsible collapsed" data-section="behavior">
                     <div class="settings-section-header" role="button" tabindex="0" data-toggle="behavior" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleBehavior')}" aria-controls="settings-section-behavior">
-                        <span class="settings-section-icon" aria-hidden="true">${getIcon('sliders-h')}</span>
+                        <span class="settings-section-icon" aria-hidden="true">${getIcon('toggle-on')}</span>
                         <span>${getLabel('settings.behavior')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
