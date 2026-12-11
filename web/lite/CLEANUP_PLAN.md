@@ -5,8 +5,7 @@ _Written Oct 12, 2026, against Lite 2.096 / Chrome Edition 1.3. Not published:
 
 ## Why
 
-Lite seems to draw more users than the full app, and Oct 11 added a lot to it
-quickly. The code now works but is layered and duplicated, and it has **no tests**,
+Oct 11 added a lot to Lite quickly. The code now works but is layered and duplicated, and it has **no tests**,
 so every change is a manual check across phone/tablet/desktop/Chrome popup.
 
 ## Baseline (measured)
