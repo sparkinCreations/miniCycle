@@ -1,3 +1,10 @@
+## [2.709] - 2026-12-11
+- test: record the test count after the Help-window hover tests
+- docs: remove the claim that Lite is more popular than the full app
+- Help window: hovers in the first 10s don't use up the +/- tip
+- Draw the "Drop to dock" marker above the element being dragged
+
+
 ## [2.708] - 2026-12-11
 - test: record the test count after the Task Timer History test
 - fix(taskTimer): Timer History keeps the entries the user opened while a timer runs
