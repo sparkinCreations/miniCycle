@@ -467,6 +467,9 @@ export function createTaskTimer(host, env = {}) {
 
     function cycleEntry({ title, when, elapsedMs, note, record, isOpen }) {
         const details = el('details', DOM_CLASSES.TASK_TIMER_CYCLE);
+        // Keyed by when the cycle started, which it keeps once it finishes, so
+        // a refill can put back what the user opened or closed.
+        details.dataset.cycleStart = String(record.startedAt);
         if (isOpen) details.open = true;
         const summary = el('summary', DOM_CLASSES.TASK_TIMER_CYCLE_SUMMARY);
         const heading = el('span', DOM_CLASSES.TASK_TIMER_CYCLE_HEADING);
@@ -519,6 +522,18 @@ export function createTaskTimer(host, env = {}) {
         const routineId = historyDialog.dataset.routineId;
         const data = read();
         const { list: body, older, remove } = historyParts;
+        // Every checkpoint save refills the list while a timer runs (once a
+        // minute). Rebuilt with the defaults, an entry the user had opened
+        // snapped shut under them and the list jumped back to the top.
+        const userOpen = new Map();
+        for (const child of body.children) {
+            if (child.dataset.cycleStart !== undefined) userOpen.set(child.dataset.cycleStart, child.open);
+        }
+        const isOpen = (record, byDefault) => {
+            const key = String(record.startedAt);
+            return userOpen.has(key) ? userOpen.get(key) : byDefault;
+        };
+        const scrollTop = body.scrollTop;
 
         const entries = [];
         if (hasOpenTiming(data, routineId)) {
@@ -529,7 +544,7 @@ export function createTaskTimer(host, env = {}) {
                 when: formatWhen(record.startedAt),
                 elapsedMs: getCycleElapsed(data, routineId, at),
                 note: getLabel('plugin.taskTimerInProgress'),
-                record, isOpen: true
+                record, isOpen: isOpen(record, true)
             }));
         }
         const cycles = listCycles(data, routineId);
@@ -541,11 +556,12 @@ export function createTaskTimer(host, env = {}) {
                 when: formatWhen(record.startedAt),
                 elapsedMs: record.elapsedMs,
                 note: reasonLabel(record.endReason),
-                record, isOpen: false
+                record, isOpen: isOpen(record, false)
             }));
         }
         if (entries.length === 0) entries.push(el('p', DOM_CLASSES.TASK_TIMER_HISTORY_EMPTY, getLabel('plugin.taskTimerHistoryEmpty')));
         body.replaceChildren(...entries);
+        body.scrollTop = scrollTop;
         older.hidden = cycles.length <= historyShown;
         remove.disabled = cycles.length === 0;
     }

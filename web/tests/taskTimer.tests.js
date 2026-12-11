@@ -825,6 +825,45 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(document.activeElement, world.stripButton('history'), 'focus back on History');
     });
 
+    await test('a checkpoint save while Timer History is open keeps the entries the user opened and closed', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].tasks.forEach(task => { task.completed = true; }); });
+        world.globalState.isResetting = true;
+        await world.appState.update(state => {
+            state.data.routine[R].tasks.forEach(task => { task.completed = false; });
+            state.data.routine[R].cycleCount += 1;
+        }, true);
+        world.globalState.isResetting = false;
+        await world.settle();
+        await world.play('task-2');
+
+        world.stripButton('history').click();
+        const dialog = () => document.getElementById(DOM_IDS.TASK_TIMER_HISTORY_MODAL);
+        const entries = () => [...dialog().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_CYCLE}`)];
+        const close = async () => {
+            dialog().querySelector('[data-timer-action="close"]').click();
+            await new Promise(resolve => setTimeout(resolve, 400));
+        };
+        equal(entries().map(d => d.open).join('|'), 'true|false', 'defaults: this cycle open, finished ones closed');
+        entries()[0].open = false;
+        entries()[1].open = true;
+
+        // A running timer saves a checkpoint (once a minute, and on pagehide),
+        // and every save refills the list.
+        world.advance(MINUTE);
+        window.dispatchEvent(new Event('pagehide'));
+        await world.settle();
+        equal(world.data().running.checkpointAt, T0 + 2 * MINUTE, 'the checkpoint was saved');
+        equal(entries().map(d => d.open).join('|'), 'false|true', 'what the user opened and closed is kept');
+
+        await close();
+        world.stripButton('history').click();
+        equal(entries().map(d => d.open).join('|'), 'true|false', 'a fresh open starts from the defaults');
+        await close();
+    });
+
     await test('a write the store refuses is reported once and times nothing', async () => {
         const world = await createWorld();
         await world.appState.update(state => {
