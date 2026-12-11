@@ -169,6 +169,7 @@ export class HelpWindowManager {
         this._pendingTimeouts = [];
         this._customizerTipShownOnHover = false;
         this._focusExitTipShownOnHover = false;
+        this._startedAt = Date.now();   // page load, for UI_TIMEOUTS.HELP_CUSTOMIZER_HOVER_GRACE
 
         // Temporary messages: the one showing, the ones waiting, and the last
         // informational one (for recall).
@@ -1047,17 +1048,23 @@ export class HelpWindowManager {
      * needs it).
      * @param {'three-dots'|'hover'} trigger - What triggered the tip
      *   - 'three-dots': show every time (user pressed three-dots button)
-     *   - 'hover': show only once per page reload (first desktop hover)
+     *   - 'hover': show once per page reload, on the first desktop hover
+     *     after UI_TIMEOUTS.HELP_CUSTOMIZER_HOVER_GRACE. A hover before then
+     *     does not count: the pointer is often already resting on a task as
+     *     the page loads. Only a tip that actually appears uses up the
+     *     reload's one: until Dec 2026 a hover under the welcome line (which
+     *     a tip cannot replace) marked it shown, so it never appeared at all.
      * @returns {void}
      */
     showCustomizerTip(trigger) {
         if (!this.helpWindow) return;
         if (this._customizerTipRetired()) return;
 
-        // Hover tip: only show once per page reload
         if (trigger === 'hover') {
             if (this._customizerTipShownOnHover) return;
-            this._customizerTipShownOnHover = true;
+            if (Date.now() - this._startedAt < UI_TIMEOUTS.HELP_CUSTOMIZER_HOVER_GRACE) return;
+            this._customizerTipShownOnHover = this._showTransientTip('help.customizerTip');
+            return;
         }
 
         this._showTransientTip('help.customizerTip');
@@ -1098,7 +1105,9 @@ export class HelpWindowManager {
 
         if (trigger === 'hover') {
             if (this._focusExitTipShownOnHover) return;
-            this._focusExitTipShownOnHover = true;
+            // Only a tip that appeared uses up the reload's one (see showCustomizerTip).
+            this._focusExitTipShownOnHover = this._showTransientTip('help.focusExitTip');
+            return;
         }
 
         this._showTransientTip('help.focusExitTip');
@@ -1177,11 +1186,11 @@ export class HelpWindowManager {
      * more important has the window it is simply not shown this time.
      * @param {string} labelKey - getLabel() key of the tip text
      * @param {{icon?: string}} [opts] - an ICONS name in front of the text
-     * @returns {void}
+     * @returns {boolean} true if the tip is showing (a tip never waits)
      * @private
      */
     _showTransientTip(labelKey, { icon = null } = {}) {
-        this._enqueue(this._tipMessage(labelKey, { icon }));
+        return this._enqueue(this._tipMessage(labelKey, { icon }));
     }
 
     /**

@@ -910,13 +910,38 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         });
     });
 
+    // As if the page loaded HELP_CUSTOMIZER_HOVER_GRACE ago.
+    const pastHoverGrace = (manager) => { manager._startedAt = Date.now() - UI_TIMEOUTS.HELP_CUSTOMIZER_HOVER_GRACE; };
+
     await test('the customizer tip shows once per page load on hover', () => {
         const { manager } = makeManager();
+        pastHoverGrace(manager);
         manager.showCustomizerTip('hover');
         assert(manager.activeMessageKind === 'tip', 'the first hover did not show the tip');
         manager.dismissMessage();
         manager.showCustomizerTip('hover');
         assert(manager.activeMessageKind === null, 'a second hover showed the tip again');
+    });
+
+    // MJ, Dec 2026: the pointer is often already on a task as the page loads.
+    await test('a hover in the first HELP_CUSTOMIZER_HOVER_GRACE neither shows the tip nor uses it up', () => {
+        const { manager } = makeManager();
+        manager.showCustomizerTip('hover');
+        assert(manager.activeMessageKind === null, 'a hover right after the page loaded showed the tip');
+        pastHoverGrace(manager);
+        manager.showCustomizerTip('hover');
+        assert(manager.activeMessageKind === 'tip', 'the first hover after the grace did not show the tip');
+    });
+
+    await test('a hover the welcome line blocks does not use up the hover tip', () => {
+        const { manager } = makeManager({ settle: false });
+        pastHoverGrace(manager);
+        assert(manager.activeMessageKind === 'welcome', 'fixture: the welcome line is not showing');
+        manager.showCustomizerTip('hover');
+        assert(manager.activeMessageKind === 'welcome', 'the tip replaced the welcome line');
+        manager.dismissMessage();
+        manager.showCustomizerTip('hover');
+        assert(manager.activeMessageKind === 'tip', 'the tip never appeared: the blocked hover used it up');
     });
 
     // MJ, Dec 2026: someone who has never pressed +/- still needs the tip, so
@@ -981,6 +1006,15 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
             assert(manager.activeMessageKind === null && clock.pending(UI_TIMEOUTS.HELP_TIP).length === 0,
                 'a second hover showed the tip again');
         });
+    });
+
+    await test('a Focus View exit hover the welcome line blocks does not use up that tip', () => {
+        const { manager } = makeManager({ settle: false });
+        manager.showFocusExitTip('hover');
+        assert(manager.activeMessageKind === 'welcome', 'the tip replaced the welcome line');
+        manager.dismissMessage();
+        manager.showFocusExitTip('hover');
+        assert(manager.activeMessageKind === 'tip', 'the tip never appeared: the blocked hover used it up');
     });
 
     // === RECALL AND DISMISS ===
