@@ -1202,8 +1202,17 @@ export async function runFocusModeTests(resultsDiv) {
         opener.focus();
         instance._openModeModal();
         // Another module closing every open dialog bypasses _closeModeModal.
-        document.getElementById('focus-mode-mode-modal').close();
-        await new Promise(r => setTimeout(r, 0));
+        // The dialog's 'close' event is a queued task, not part of close():
+        // a setTimeout(0) can run before it, and did on a CI runner (v2.707).
+        // Wait for the event itself; the timer only stops a missed event
+        // from hanging the suite (it then fails on the flag below).
+        const dialog = document.getElementById('focus-mode-mode-modal');
+        const closed = new Promise(r => {
+            dialog.addEventListener('close', () => setTimeout(r, 0), { once: true });
+            setTimeout(r, 1000);
+        });
+        dialog.close();
+        await closed;
         const flagCleared = instance._modeModalOpen === false;
         const focusBack = document.activeElement === opener;
         // And it opens again afterwards.
