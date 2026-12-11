@@ -374,7 +374,7 @@ export class TaskOptionsCustomizer {
             <div class="modal-content task-options-modal has-corner-logo">
                 <div class="modal-header">
                     <div class="modal-header-text">
-                        <h2 id="task-options-customizer-title"><span class="icon" aria-hidden="true">${getIcon('minus-plus')}</span> ${getLabel('taskOptions.title')}</h2>
+                        <h2 id="task-options-customizer-title"><span class="icon" aria-hidden="true">${getIcon('plus-minus')}</span> ${getLabel('taskOptions.title')}</h2>
                         <!-- SECURITY: escapeHtml(cycleTitle) is load-bearing — cycleTitle is a
                              user-controlled routine title and this getLabel result lands in raw
                              modal.innerHTML (getLabel does NOT escape vars). Do not remove the

@@ -165,7 +165,7 @@ const ACTION_REGISTRY = Object.assign(Object.create(null), {
     },
     'task-options': {
         labelKey: 'quickAction.taskOptions',
-        icon: 'minus-plus',
+        icon: 'plus-minus',
         section: 'Task Actions & Features',
         handler: 'openTaskOptions'
     },
@@ -239,7 +239,7 @@ const ACTION_ICONS = {
     'volume-off': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>',
     // Add or Remove Task Buttons' +/−, from the shared registry: Settings → Display
     // and the Task Options window's title draw the same one (Dec 2026).
-    'minus-plus': getIcon('minus-plus')
+    'plus-minus': getIcon('plus-minus')
 };
 
 // ============================================================================

@@ -909,7 +909,7 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.oneSectionAtATime')}</span><span class="settings-desc" id="settings-toggle-one-section-desc">${getLabel('settings.oneSectionAtATimeDesc')}</span></span>
                         </label>
-                        <button id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('minus-plus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
+                        <button id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('plus-minus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
                     </div>
                 </div>
 

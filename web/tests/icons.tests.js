@@ -103,6 +103,28 @@ export async function runIconsTests(resultsDiv) {
         }
     });
 
+    /**
+     * The Add or Remove Task Buttons feature is "+/-" everywhere: on every task,
+     * in the main menu, in Settings, in the Task Options title and its Quick
+     * Action. The icon was drawn minus-first ("−/+") until Dec 2026. Read the
+     * drawing: the plus is the sign with a vertical stroke, and it must sit left
+     * of the slash.
+     */
+    await test('plus-minus icon draws the plus first, as "+/−"', () => {
+        if (mod.ICONS['minus-plus']) throw new Error('ICONS["minus-plus"] should be gone — the icon is "plus-minus"');
+        const svg = mod.getIcon('plus-minus');
+        if (!svg.includes('<svg')) throw new Error('ICONS["plus-minus"] is missing');
+        const lines = [...svg.matchAll(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g)]
+            .map(m => m.slice(1).map(Number));
+        const vertical = lines.filter(([x1, y1, x2, y2]) => x1 === x2 && y1 !== y2);
+        const slash = lines.find(([x1, y1, x2, y2]) => x1 !== x2 && y1 !== y2);
+        if (vertical.length !== 1 || !slash) throw new Error(`Expected one vertical stroke and one slash, got ${JSON.stringify(lines)}`);
+        const slashLeft = Math.min(slash[0], slash[2]);
+        if (vertical[0][0] >= slashLeft) {
+            throw new Error(`The plus (vertical stroke at x=${vertical[0][0]}) is right of the slash (x≥${slashLeft}) — it reads "−/+"`);
+        }
+    });
+
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;
     if (passed.count === total.count) {

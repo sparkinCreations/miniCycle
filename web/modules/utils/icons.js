@@ -154,10 +154,12 @@ const ICONS = {
     // until Dec 2026. FA 6.7.2 Free.
     'toggle-on': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" fill="currentColor"><path d="M192 64C86 64 0 150 0 256S86 448 192 448l192 0c106 0 192-86 192-192s-86-192-192-192L192 64zm192 96a96 96 0 1 1 0 192 96 96 0 1 1 0-192z"/></svg>',
 
-    // Minus and plus - Add or Remove Task Buttons: the Settings → Display button,
-    // the Task Options window's title and its Quick Action. Moved here from
-    // quickActionsManager's own map (Dec 2026); the other two typed "+/-" as text.
-    'minus-plus': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="1" y1="9" x2="7" y2="9"/><line x1="9" y1="18" x2="15" y2="6"/><line x1="17" y1="15" x2="23" y2="15"/><line x1="20" y1="12" x2="20" y2="18"/></svg>',
+    // Plus, slash, minus ("+/−") - Add or Remove Task Buttons: the Settings →
+    // Display button, the Task Options window's title and its Quick Action. Plus
+    // comes first everywhere this feature is named, like the "+/-" on every task
+    // and in the main menu. Moved here from quickActionsManager's own map
+    // (Dec 2026), which drew it minus-first.
+    'plus-minus': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="1" y1="9" x2="7" y2="9"/><line x1="4" y1="6" x2="4" y2="12"/><line x1="9" y1="18" x2="15" y2="6"/><line x1="17" y1="15" x2="23" y2="15"/></svg>',
 
     // ── Personalization row icons (Dec 2026). A row shows what it changes; text
     // colour (font), solid-vs-glass and opacity (droplet) share one icon each

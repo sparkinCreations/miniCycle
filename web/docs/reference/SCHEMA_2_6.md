@@ -200,7 +200,7 @@ colours of the user's own, the Golden or Ocean preset is written into `settings.
         taskOptionButtons: {               // OPTIONAL — defaults: DEFAULT_TASK_OPTION_BUTTONS
                                            // (utils/globalUtils.js). Each value is the
                                            // VISIBILITY of one option button (a boolean)
-          customize: true,                 // -/+ customize button
+          customize: true,                 // +/- customize button
           moveArrows: false,               // Move task arrows
           highPriority: true,              // Priority button (an option-button id, not the
                                            // 2.5 task field of the same name)
@@ -473,7 +473,7 @@ keys are option-button ids, which is why two of them keep 2.5 spellings
 
 | Field | Description |
 |-------|-------------|
-| `customize` | -/+ customize button (always true) |
+| `customize` | +/- customize button (always true) |
 | `moveArrows` | Move task arrows |
 | `highPriority` | Priority button |
 | `rename` | Rename/edit task |

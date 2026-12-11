@@ -38,7 +38,7 @@ The **Task Options Customizer** is a per-cycle button visibility system that all
 ### Access Points
 
 Users can open the customizer from:
-1. **Per-task `-/+` button** - Click customize button on any task
+1. **Per-task `+/-` button** - Click customize button on any task
 2. **Settings panel** - "Customize Task Buttons" option
 3. **Keyboard shortcut** - (Future: Could add shortcut)
 
@@ -84,7 +84,7 @@ Feature Need:    "This cycle needs due dates"    → Per-cycle setting
 
 | Button | Icon | Why Per-Cycle? |
 |--------|------|----------------|
-| **Customize** | -/+ | Always visible (can't be disabled) - access to customizer itself |
+| **Customize** | +/- | Always visible (can't be disabled) - access to customizer itself |
 | **High Priority** | ⚡ | Some cycles need priorities (work), others don't (shopping) |
 | **Rename** | ✏️ | Editing frequency varies by cycle type |
 | **Delete** | 🗑️ | Some cycles are stable (routines), others change often (projects) |
@@ -222,7 +222,7 @@ Feature Need:    "This cycle needs due dates"    → Per-cycle setting
 ### Opening the Customizer
 
 **Method 1: Per-Task Button**
-1. Click the `-/+` button on any task
+1. Click the `+/-` button on any task
 2. Modal opens for the current cycle
 3. Make changes with live preview
 4. Click "Close" to save
@@ -245,7 +245,7 @@ Feature Need:    "This cycle needs due dates"    → Per-cycle setting
 │                     │                       │
 │  ☑ High Priority    │   Sample Task         │
 │  ☑ Rename Task      │   [⚡][✏️][🗑️]        │
-│  ☑ Delete Task      │   [-/+]               │
+│  ☑ Delete Task      │   [+/-]               │
 │  ☐ Recurring        │                       │
 │  ☐ Due Date         │   Updates in          │
 │  ☐ Reminders        │   real-time!          │
@@ -286,7 +286,7 @@ Feature Need:    "This cycle needs due dates"    → Per-cycle setting
 
 **Special Cases:**
 
-1. **Customize Button (`-/+`)**
+1. **Customize Button (`+/-`)**
    - Always visible
    - Can't be disabled
    - Provides access to the customizer itself
@@ -495,7 +495,7 @@ state.settings = {
 
 ```javascript
 export const DEFAULT_TASK_OPTION_BUTTONS = {
-    customize: true,        // -/+ Customize button (always visible)
+    customize: true,        // +/- Customize button (always visible)
     moveArrows: false,      // ▲▼ Move task arrows (global)
     threeDots: false,       // ⋮ Three dots menu (global)
     highPriority: true,     // ⚡ High priority toggle
@@ -611,14 +611,14 @@ npm start
 
 **Creating a Minimal Cycle:**
 1. Create a new cycle for a simple routine
-2. Click `-/+` on any task
+2. Click `+/-` on any task
 3. Uncheck: Recurring, Due Date, Reminders
 4. Keep: High Priority, Rename, Delete
 5. Result: Clean 4-button interface
 
 **Creating a Full-Featured Cycle:**
 1. Create a new cycle for complex projects
-2. Click `-/+` on any task
+2. Click `+/-` on any task
 3. Check all boxes
 4. Result: Full 9-button interface
 
@@ -668,7 +668,7 @@ task().refresh?.();
 **1. Task DOM Rendering**
 - `modules/task/taskDOM.js` reads `taskOptionButtons`
 - Conditionally renders buttons based on settings
-- Customize button (`-/+`) always rendered first
+- Customize button (`+/-`) always rendered first
 
 **2. Settings Panel**
 - "Customize Task Buttons" opens customizer modal
@@ -760,7 +760,7 @@ function backfillTaskOptionButtons(state) {
 
 **Visual Hierarchy:** Clear exit path, can't miss it.
 
-### Why `-/+` Icon?
+### Why `+/-` Icon?
 
 **Meaning:** "Customize/Adjust" (like volume controls)
 
