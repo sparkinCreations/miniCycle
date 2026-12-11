@@ -717,13 +717,13 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                     </div>
                     <!-- Corner buttons: the paintbrush + dark-mode buttons in the bottom corners -->
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('hand-pointer')}</span>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('circle-dot')}</span>
                         <label for="pref-corner-btn" id="pref-corner-btn-label">${getLabel('prefs.cornerBtnColor')}</label>
                         <input type="color" id="pref-corner-btn" value="#2c3270" />
                         <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-corner-btn-reset" aria-labelledby="pref-corner-btn-reset pref-corner-btn-label" data-target="pref-corner-btn" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('shapes')}</span>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('circle-dot')}</span>
                         <label for="pref-corner-btn-style">${getLabel('prefs.cornerBtnStyle')}</label>
                         <select id="pref-corner-btn-style" class="preferences-select">
                             <option value="frosted">${getLabel('prefs.cornerStyleFrosted')}</option>
