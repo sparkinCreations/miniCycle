@@ -738,6 +738,7 @@
   --z-elevated: 5;                   /* Progress bars, internal stacking */
   --z-task-view-handle: 10;          /* Task View Layout: drag handle (above task content) */
   --z-task-view-dragging: 20;        /* Task View Layout: element being dragged (above handles) */
+  --z-task-view-dock-marker: 21;     /* Task View Layout: "Drop to dock" marker — above the element being dragged, which would otherwise hide the place it docks to */
   --z-edit-focus: 50;                /* Edit focus overlay (below header) */
   --z-onboarding-scrim: 50;          /* Fade strip under welcome banner during onboarding scroll */
   --z-header: 100;                   /* Fixed header */

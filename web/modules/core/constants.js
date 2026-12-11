@@ -841,6 +841,7 @@ export const Z_INDEX = Object.freeze({
     DEBUG: 99999,            // Debug utilities
     TASK_VIEW_HANDLE: 10,    // Task View Layout: drag handle — above task-search (5) and mini-cycle-title (1) so it doesn't get covered when card content shifts
     TASK_VIEW_DRAGGING: 20,  // Task View Layout: element being dragged — above other draggables' handles so it stays on top during drag
+    TASK_VIEW_DOCK_MARKER: 21, // Task View Layout: "Drop to dock" marker — one above TASK_VIEW_DRAGGING. At CONTENT (1) the dragged element covered its own dock marker during a mouse drag (Dec 2026). Set in CSS (.tvl-snap-target); mirrored here
     NOTIFICATION: 100000,    // Notification container (above all overlays)
     NOTIFICATION_ACTIVE: 100001, // Dragging notification
     NOTIFICATION_BTN: 100002,    // Notification interactive buttons

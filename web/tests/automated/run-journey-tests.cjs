@@ -1438,6 +1438,86 @@ async function journeyCustomizerClearsMenuBackdrop(browser, baseURL) {
     return { name: 'customizer clears the menu backdrop', failures };
 }
 
+// ── Journey: the "Drop to dock" marker stays visible during a mouse drag ─────
+//
+// While a Home View element is dragged by its handle, a dashed "Drop to dock"
+// box marks where dropping puts it back. A mouse drag raises the element
+// (--z-task-view-dragging) and the marker sat at --z-content, so the element
+// was drawn over its own marker: the box showed for arrow-key moves (which
+// clear the raise) but never for the mouse, the way most people undock. The
+// help window (also --z-content, later in the DOM) covered the status bubble's
+// marker the same way. Found Dec 2026 while looking into a tester's report that
+// he couldn't dock the routine card back. Checked on every draggable whose
+// handle is on screen: mid-drag, the topmost element at the centre of each
+// visible marker must be the marker.
+async function journeyDockMarkerVisibleWhileDragging(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.evaluate(() => {
+            document.getElementById('first-run-welcome-dismiss')?.click();
+            document.getElementById('first-run-welcome')?.remove();
+            if (document.body.classList.contains('focus-mode')) document.getElementById('focus-mode-exit-btn')?.click();
+        });
+        await page.waitForTimeout(1200);
+        // Notifications (the Home View welcome) float above everything; they are
+        // not what this checks, so take them off the board.
+        await page.evaluate(() => document.querySelectorAll('.notification').forEach(n => n.remove()));
+        const inHome = await page.evaluate(() => !document.body.classList.contains('focus-mode'));
+        record('fixture: Home View at desktop width', inHome, 'still in Focus View');
+
+        // Handles stay hidden until their element is hovered, so read where each
+        // one sits and hover its element first, the way a person reaches it.
+        const handles = await page.evaluate(() => [...document.querySelectorAll('.tvl-handle')].map((h) => {
+            const host = h.closest('.tvl-draggable');
+            const hr = h.getBoundingClientRect();
+            const er = host ? host.getBoundingClientRect() : null;
+            return {
+                name: h.getAttribute('aria-label'),
+                handle: { x: hr.left + hr.width / 2, y: hr.top + hr.height / 2 },
+                host: er && er.width > 0 ? { x: er.left + er.width / 2, y: er.top + er.height / 2 } : null
+            };
+        }).filter(h => h.host));
+        record('fixture: draggables are on screen', handles.length >= 2, `found ${handles.length}`);
+
+        let checked = 0;
+        for (const { name, handle, host } of handles) {
+            await page.mouse.move(host.x, host.y);
+            await page.waitForTimeout(250);
+            const { x, y } = handle;
+            await page.mouse.move(x, y);
+            await page.waitForTimeout(250);
+            await page.mouse.down();
+            for (let i = 1; i <= 12; i++) {
+                await page.mouse.move(x + 7 * i, y + 5 * i);
+                await page.waitForTimeout(20);
+            }
+            const markers = await page.evaluate(() => [...document.querySelectorAll('.tvl-snap-target--visible')].map((m) => {
+                const r = m.getBoundingClientRect();
+                const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                return { onTop: !!top && (top === m || m.contains(top)), over: top ? (top.id || top.className || top.tagName) : 'nothing' };
+            }));
+            // Put it back where it came from before the next one.
+            await page.mouse.move(x, y);
+            await page.mouse.up();
+            await page.waitForTimeout(300);
+            if (markers.length === 0) continue;   // this element has no dock zone
+            checked++;
+            const hidden = markers.filter(m => !m.onTop);
+            record(`"Drop to dock" is visible while dragging (${name})`, hidden.length === 0,
+                `covered by ${hidden.map(m => String(m.over).slice(0, 60)).join(', ')}`);
+        }
+        record('at least the routine card and one more draggable were checked', checked >= 2, `checked ${checked}`);
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: '"Drop to dock" stays visible during a mouse drag', failures };
+}
+
 // ── Journey: Escape puts transient UI state back ─────────────────────────────
 //
 // With nothing to close, Escape drops every transient state the light-dismiss
@@ -8464,6 +8544,7 @@ const JOURNEYS = [
     { name: 'reorder arrows move the task the user pointed at', fn: journeyArrowReorderMovesTheRightTask },
     { name: 'drag reorder lands where released, reverts when abandoned, never moves hidden tasks', fn: journeyDragReorder },
     { name: 'opening the customizer from the menu clears the menu backdrop', fn: journeyCustomizerClearsMenuBackdrop },
+    { name: '"Drop to dock" stays visible during a mouse drag', fn: journeyDockMarkerVisibleWhileDragging },
     { name: 'Escape puts transient UI state back', fn: journeyEscapeResetsTransientState },
     { name: 'import never attaches a template to a non-recurring task', fn: journeyImportTemplateTaskCollision },
     { name: 'import keeps recurring templates with no live task', fn: journeyImportKeepsOrphanTemplates },
