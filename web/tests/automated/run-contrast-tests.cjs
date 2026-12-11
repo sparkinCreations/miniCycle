@@ -29,7 +29,7 @@ const { instrumentBrowser } = require('./_di-warnings.cjs');
 const WEB_ROOT = path.resolve(__dirname, '..', '..');
 const PORT = Number(process.env.CONTRAST_PORT) || 8081;   // another port lets a CONTRAST_ONLY run beside a full one
 const GATE = process.env.CONTRAST_GATE === '1';
-// CONTRAST_ONLY=badges (or history, about) runs just that dialog pass (a whole run is long;
+// CONTRAST_ONLY=badges (or history, about, timer) runs just that dialog pass (a whole run is long;
 // this is for working on those dialogs). The gate itself always runs everything.
 const ONLY = process.env.CONTRAST_ONLY || '';
 const colors = { reset: '\x1b[0m', bold: '\x1b[1m', red: '\x1b[31m', green: '\x1b[32m', yellow: '\x1b[33m', cyan: '\x1b[36m', gray: '\x1b[90m', blue: '\x1b[34m' };
@@ -491,8 +491,13 @@ function probeTextLines(arg) {
             range.selectNodeContents(node);
             boxes.push(...range.getClientRects());
         }
+        // A text node's boxes are its full text, so a line cut off with an
+        // ellipsis reached past its own element: the Task Timer's task name
+        // read the Stop button's border beside it (Dec 2026). Clip to the
+        // element when it clips its overflow.
+        const own = cs.overflowX !== 'visible' ? el.getBoundingClientRect() : { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
         const rects = boxes
-            .map(q => ({ x: Math.max(0, q.left), y: Math.max(0, q.top), right: Math.min(innerWidth, q.right), bottom: Math.min(innerHeight, q.bottom) }))
+            .map(q => ({ x: Math.max(0, q.left, own.left), y: Math.max(0, q.top, own.top), right: Math.min(innerWidth, q.right, own.right), bottom: Math.min(innerHeight, q.bottom, own.bottom) }))
             .map(q => ({ x: q.x, y: q.y, width: q.right - q.x, height: q.bottom - q.y }))
             .filter(q => q.width > 1 && q.height > 1);
         if (!rects.length) continue;
@@ -527,11 +532,13 @@ async function worstTextOverPixels({ png, fg }) {
 // text is still made transparent by the rest of the rule).
 const EMPTY_HIDE_TEXT_KEEP_TOASTS = EMPTY_HIDE_TEXT.replace(/^[^}]*\}\s*/, '');
 
-async function measureEmptyLines(page, sel, { keepToasts = false, ownText = false } = {}) {
+// `alsoHide` is extra CSS for the background shot only: a colour emoji in a
+// line is a picture, and `color: transparent` does not erase it.
+async function measureEmptyLines(page, sel, { keepToasts = false, ownText = false, alsoHide = '' } = {}) {
     await page.waitForTimeout(250);
     const lines = await page.evaluate(probeTextLines, { sel, ownText });
     if (!lines.length) return [];
-    const tag = await page.addStyleTag({ content: keepToasts ? EMPTY_HIDE_TEXT_KEEP_TOASTS : EMPTY_HIDE_TEXT });
+    const tag = await page.addStyleTag({ content: (keepToasts ? EMPTY_HIDE_TEXT_KEEP_TOASTS : EMPTY_HIDE_TEXT) + alsoHide });
     await page.waitForTimeout(80);
     try {
         for (const line of lines) {
@@ -1115,6 +1122,119 @@ async function runAboutDialogPass(page, serious) {
     }
 }
 
+// The Task Timer plugin (Dec 2026): its strip under the task list, in Home View
+// and Focus View, and its Timer History dialog. Both sit on glass, so axe never
+// judges them; until Dec 2026 History's dates and notes were --theme-text-muted
+// (3.2:1 on the light glass, 2.7:1 on Ocean). Turned on and run the user's way:
+// the plugin added from a task's customizer, a timer started from the task, one
+// cycle finished so History has a full entry, then timing again. The entries
+// are <details>; they are opened so the per-task rows are measured too.
+async function runTaskTimerPass(page, serious) {
+    console.log(`\n${colors.bold}— Task Timer —${colors.reset}`);
+    await unlockVocabThemes(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(400);
+    const STRIP = '.task-timer-strip';
+    const HISTORY = '#task-timer-history-modal[open]';
+    const startTimer = () => page.evaluate(() => document.querySelector('#taskList .task .plugin-task-btn').click());
+    // The strip is not in a scroll box, but #app-container (overflow hidden, the
+    // header's height) is its ancestor, so markDialogText would read every line
+    // as scrolled out of view. Its lines are flagged here and measured in place.
+    // The readout's spans paint no background, so for the background shot they
+    // are hidden outright: the task name starts with the task's emoji (🧼 read
+    // as 1.1-3.5:1 against its own text). A checkpoint save redraws the strip
+    // and drops the flags, so a short read is taken again.
+    const stripLines = async (sel, minLines) => {
+        let lines = [];
+        for (let attempt = 0; attempt < 3 && lines.length < minLines; attempt++) {
+            await page.evaluate(s => {
+                document.querySelectorAll('[data-cx-text]').forEach(n => n.removeAttribute('data-cx-text'));
+                for (const el of document.querySelector(s)?.querySelectorAll('*') || []) {
+                    if ([...el.childNodes].some(c => c.nodeType === 3 && c.textContent.trim())) el.setAttribute('data-cx-text', '');
+                }
+            }, sel);
+            try { lines = await measureEmptyLines(page, `${sel} [data-cx-text]`, { ownText: true, alsoHide: ` ${sel} .task-timer-readout * { visibility: hidden !important; }` }); }
+            finally { await page.evaluate(() => document.querySelectorAll('[data-cx-text]').forEach(n => n.removeAttribute('data-cx-text'))); }
+        }
+        return lines;
+    };
+    const measure = async (label, sel, minLines) => {
+        try {
+            const lines = sel === STRIP ? await stripLines(sel, minLines) : await measureDialogText(page, sel);
+            if (lines.length < minLines) throw new Error(`only ${lines.length} lines found`);
+            const failing = lines.filter(l => l.ratio < l.min);
+            const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
+            if (!failing.length) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${lines.length} lines, worst "${worst.text}" ${worst.ratio.toFixed(2)}:1 (min ${worst.min}:1)${colors.reset}`);
+            for (const l of failing) {
+                const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`);
+                serious.push(`${label}: ${line}`);
+            }
+        } catch (e) {
+            console.log(`   ${colors.red}❌ ${label} could not be measured: ${e.message.split('\n')[0]}${colors.reset}`);
+            serious.push(`${label}: not measured (${e.message.split('\n')[0]})`);
+        }
+    };
+    try {
+        await closeAllDialogs(page);
+        if (await page.evaluate(() => document.body.classList.contains('focus-mode'))) await leaveFocus(page);
+        await page.evaluate(() => document.querySelector('#taskList .customize-btn').click());
+        await page.waitForSelector('[data-plugin-add="taskTimer"], [data-plugin-toggle="taskTimer"]', { timeout: 10000 });
+        await page.evaluate(() => document.querySelector('[data-plugin-add="taskTimer"]')?.click());
+        await page.waitForSelector('[data-plugin-toggle="taskTimer"]', { timeout: 15000 });
+        await closeAllDialogs(page);
+        await startTimer();
+        await page.waitForSelector(STRIP, { timeout: 10000 });
+        await page.waitForTimeout(1200);
+        for (const box of await page.$$('#taskList li input[type="checkbox"]')) { if (!(await box.isChecked())) await box.check(); }
+        await page.waitForTimeout(400);
+        if (await page.evaluate(() => document.getElementById('completeAll')?.checkVisibility())) await page.click('#completeAll');
+        await page.waitForFunction(() => document.querySelectorAll('#taskList li input[type="checkbox"]:checked').length === 0, null, { timeout: 15000 });
+        await page.waitForTimeout(800);
+        // A first finished cycle puts up the celebration overlay (75% black over
+        // the whole page); the user taps it away.
+        await page.evaluate(() => document.querySelectorAll('.first-cycle-overlay').forEach(o => o.click()));
+        await closeAllDialogs(page);
+        await startTimer();
+        await page.waitForTimeout(1200);
+    } catch (e) {
+        console.log(`   ${colors.red}❌ Task Timer could not be set up: ${e.message.split('\n')[0]}${colors.reset}`);
+        serious.push(`task timer: not set up (${e.message.split('\n')[0]})`);
+        return;
+    }
+    try {
+        for (const theme of [...THEMES, ...VOCAB_THEMES]) {
+            await closeAllDialogs(page);
+            if (await page.evaluate(() => document.body.classList.contains('focus-mode'))) await leaveFocus(page);
+            if (theme.vocab) await applyVocabTheme(page, theme);
+            else await applyThemeState(page, theme);
+            await page.evaluate(() => document.querySelectorAll('.first-cycle-overlay').forEach(o => o.click()));
+            await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), STRIP);
+            await measure(`${theme.name} / timer strip`, STRIP, 4);
+            try {
+                await page.evaluate(() => document.querySelector('.task-timer-strip [data-timer-action="history"]').click());
+                await page.waitForSelector(HISTORY, { timeout: 6000 });
+                await page.evaluate(() => document.querySelectorAll('#task-timer-history-modal details').forEach(d => { d.open = true; }));
+                await page.waitForTimeout(500);
+                await page.evaluate(() => document.activeElement?.blur());
+                await measure(`${theme.name} / timer history`, HISTORY, 8);
+            } catch (e) {
+                console.log(`   ${colors.red}❌ ${theme.name} / timer history did not open${colors.reset}`);
+                serious.push(`${theme.name} / timer history: did not open`);
+            }
+            await closeAllDialogs(page);
+            await enterFocus(page);
+            await measure(`${theme.name} / timer strip (Focus View)`, STRIP, 4);
+            await leaveFocus(page);
+        }
+    } finally {
+        await closeAllDialogs(page).catch(() => {});
+        if (await page.evaluate(() => document.body.classList.contains('focus-mode')).catch(() => false)) await leaveFocus(page).catch(() => {});
+        await applyVocabTheme(page, { vocab: 'classic', dark: false }).catch(() => {});
+        await page.setViewportSize({ width: 1280, height: 900 });
+    }
+}
+
 async function run() {
     console.log(`${colors.blue}${'='.repeat(64)}${colors.reset}`);
     console.log(`${colors.blue}🎨 miniCycle Colour-Contrast Check (axe color-contrast)${colors.reset}`);
@@ -1544,6 +1664,7 @@ async function run() {
         if (!ONLY || ONLY === 'badges') await runBadgeDialogPass(page, serious);
         if (!ONLY || ONLY === 'history') await runHistoryDialogPass(page, serious);
         if (!ONLY || ONLY === 'about') await runAboutDialogPass(page, serious);
+        if (!ONLY || ONLY === 'timer') await runTaskTimerPass(page, serious);
     } catch (e) {
         console.error(`${colors.red}❌ contrast run errored: ${e.message}${colors.reset}`);
         serious.push(`harness error: ${e.message}`);

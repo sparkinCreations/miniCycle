@@ -115,6 +115,14 @@ body.focus-mode .task-timer-strip {
    Timer History dialog
    ----------------------------------------------------------------------------- */
 
+/* Colour contract, the same as the About, History and Achievements dialogs
+   (modals.css): every line reads the modal's own text colours
+   (--modal-text-effective / -muted-effective, dark-aware and following
+   Personalization) and the dividers are a tint of that text, so they sit on
+   any theme's glass. Until Dec 2026 the secondary lines were the app-wide
+   --theme-text-muted (#717171): on the modal glass over the dimmed page the
+   date and "In progress" measured 2.7-3.2:1 in every light theme. */
+
 .task-timer-history {
     --modal-pad: var(--space-5);
     width: var(--modal-width-md);
@@ -143,7 +151,7 @@ body.focus-mode .task-timer-strip {
 }
 
 .task-timer-cycle {
-    border: 1px solid var(--theme-border);
+    border: 1px solid color-mix(in srgb, var(--modal-text-effective) 20%, transparent);
     border-radius: var(--radius-md);
     padding: var(--space-2) var(--space-3);
 }
@@ -178,14 +186,14 @@ body.focus-mode .task-timer-strip {
 .task-timer-cycle-empty,
 .task-timer-history-empty {
     font-size: var(--font-size-sm);
-    color: var(--theme-text-muted);
+    color: var(--modal-text-muted-effective);
 }
 
 .task-timer-task-list {
     list-style: none;
     margin: var(--space-2) 0 0;
     padding: var(--space-2) 0 0;
-    border-top: 1px solid var(--theme-border);
+    border-top: 1px solid color-mix(in srgb, var(--modal-text-effective) 20%, transparent);
     display: flex;
     flex-direction: column;
     gap: var(--space-1);

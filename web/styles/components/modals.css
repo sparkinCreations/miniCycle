@@ -184,10 +184,15 @@ dialog.due-date-picker-overlay[open] {
    MODAL CONTENT
    ============================================================================= */
 
+/* The dark-aware effective tokens (themes-modal.css). In light mode they are the
+   same --pref-* → --theme-* chain this rule used to spell out; in dark mode they
+   drop the preset, which a vocabulary theme draws for a LIGHT modal. Read
+   directly, that left the Keyboard Shortcuts and Timer History boxes mint in
+   dark mode under dark-mode #f0f0f0 lines (1.4:1, measured Dec 2026). */
 .modal-content {
-    background: var(--pref-modal-bg, var(--theme-modal-glass-bg));
-    color: var(--pref-modal-text, var(--theme-modal-text));
-    border: 1px solid var(--pref-modal-border, var(--theme-modal-border));
+    background: var(--modal-bg-effective);
+    color: var(--modal-text-effective);
+    border: 1px solid var(--modal-border-effective);
     padding: var(--space-5);
     border-radius: var(--modal-radius);
     box-shadow:
