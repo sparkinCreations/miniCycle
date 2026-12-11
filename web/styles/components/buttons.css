@@ -84,7 +84,7 @@ button:disabled {
 body {
     --btn-primary-bg: var(--close-btn-effective);
     --btn-primary-text: var(--menu-close-text, var(--color-white));
-    --btn-danger-bg: var(--theme-error, var(--color-error));
+    --btn-danger-bg: var(--theme-danger-fill);
     --btn-danger-text: var(--color-white);
     /* Secondary is a tint of whatever surface it sits on, so it works on every
        modal colour a theme can set; its text is that surface's own text. */
@@ -190,12 +190,14 @@ button.secondary:hover {
 }
 
 button.danger {
-    background: var(--theme-error, var(--color-error));
+    background: var(--theme-danger-fill);
     color: var(--color-white);
 }
 
+/* Darker on hover, like .btn — the old lighter red (#e55353) gave white
+   text 3.69:1. */
 button.danger:hover {
-    background: var(--theme-error-light, var(--color-red-e55353));
+    filter: brightness(0.9);
 }
 
 button.success {

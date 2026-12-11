@@ -55,6 +55,16 @@
   --theme-notify-info:    var(--color-notify-info);
   --theme-notify-recurring: var(--color-notify-recurring);
 
+  /* Danger fill — the background of every button that destroys or resets
+     (.btn-danger, the Testing modal's red buttons). --color-error #dc3545 gave
+     WHITE text 4.53:1: a pass by 0.03. This darker red gives 6.50:1, and the
+     .btn hover (brightness 0.9) 7.6:1. --theme-error stays bright: it is also
+     error text, borders and icon fills, where this would read too dark on a
+     dark surface. A theme that overrides --theme-danger-fill owns its own
+     contrast. */
+  --color-danger-fill: #b02a37;       /* 6.50:1 */
+  --theme-danger-fill: var(--color-danger-fill);
+
   /* App-specific action colors */
   --color-complete-btn: #08c352;
   --color-complete-btn-hover: #0ad65a;
@@ -1081,9 +1091,6 @@
   --color-red-dc3545-a10: rgba(220, 53, 69, 0.1);
   --color-red-dc3545-a20: rgba(220, 53, 69, 0.2);
   --color-red-dc3545-a30: rgba(220, 53, 69, 0.3);
-  --color-red-dc3545-a80: rgba(220, 53, 69, 0.8);
-  --color-red-dc3545-a90: rgba(220, 53, 69, 0.9);
-  --color-red-e55353: #e55353;
   --color-red-e74c3c: #e74c3c;
   --color-red-f44336-a15: rgba(244, 67, 54, 0.15);
   --color-red-f44336-a18: rgba(244, 67, 54, 0.18);

@@ -217,6 +217,7 @@ transition: opacity 300ms;
 - `--color-success` / `--color-success-light`: Green (#28a745)
 - `--color-warning` / `--color-warning-light`: Yellow (#ffc107)
 - `--color-error` / `--color-error-light`: Red (#dc3545)
+- `--color-danger-fill` / `--theme-danger-fill`: darker red (#b02a37) for fills behind white text — every `.btn-danger` and the Testing modal's red buttons. White on it is 6.50:1; on `--color-error` it was 4.53:1. Keep `--theme-error` for error text, borders and icons.
 - `--color-info`: Teal (#17a2b8)
 
 **Extended palette:**

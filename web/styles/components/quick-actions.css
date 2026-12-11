@@ -130,7 +130,7 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: var(--color-red-dc3545-a90);
+    background: var(--theme-danger-fill);  /* white x: 6.50:1 (was a 90% #dc3545) */
     color: var(--color-white);
     font-size: 10px;
     line-height: 16px;
@@ -470,7 +470,7 @@ dialog.quick-actions-picker-overlay[open] {
     display: block;
     margin-top: var(--space-1-5);
     padding: var(--space-1) 10px;
-    background: var(--color-red-dc3545-a80);
+    background: var(--theme-danger-fill);  /* white text: 6.50:1 (was an 80% #dc3545) */
     border: none;
     border-radius: var(--radius-sm);
     color: var(--color-white);

@@ -92,13 +92,15 @@
    ============================================================================= */
 
 .notification.error {
-    background: var(--theme-error, var(--color-error-light));
+    background: var(--theme-notify-error);
     color: var(--color-white);
 }
 
 /* --theme-notify-* rather than --theme-success/--theme-info: those resolve to
    the accent-tuned status colors, which fail AA behind white text
-   (info #17a2b8 = 3.05:1, success #28a745 = 2.9:1). Note the old
+   (info #17a2b8 = 3.05:1, success #28a745 = 2.9:1, error #dc3545 = 4.53:1 —
+   error read --theme-error until Dec 2026, overriding critical.css's own
+   #c0392b with the red it had been darkened away from). Note the old
    `var(--theme-info, fallback)` form could never reach its fallback —
    --theme-info is always defined in variables.css. */
 .notification.success {
