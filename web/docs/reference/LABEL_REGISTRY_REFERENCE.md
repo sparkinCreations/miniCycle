@@ -599,8 +599,8 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 | `prefs.clearCompleted` | Clear Completed | modalTemplates.js | No | Label |
 | `prefs.progressBar` | Progress Bar | modalTemplates.js | No | Label |
 | `prefs.statsPanel` | Stats Panel | modalTemplates.js | No | Section header |
-| `prefs.background` | Background | modalTemplates.js | No | Label |
-| `prefs.textColor` | Text Color | modalTemplates.js | No | Label |
+| `prefs.statsBackground` | Stats Background | modalTemplates.js | No | Label |
+| `prefs.statsText` | Stats Text | modalTemplates.js | No | Label |
 | `prefs.undoButton` | Undo | modalTemplates.js | No | Button |
 | `prefs.undoTitle` | Undo last color change | modalTemplates.js | No | Tooltip |
 | `prefs.resetAll` | Reset All | modalTemplates.js | No | Button |

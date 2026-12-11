@@ -622,6 +622,71 @@ export async function runPreferencesManagerTests(resultsDiv) {
     });
 
     // ============================================
+    // Personalization consistency (Dec 2026): every switch reads on = shown, and
+    // every Reset is named by its row. Built from the real template.
+    // ============================================
+
+    /** The real Personalization markup in a throwaway host. */
+    async function realPreferencesHost() {
+        const { PREFERENCES_MODAL_HTML } = await import(`../modules/boot/modalTemplates.js?v=${cacheBuster}`);
+        const host = document.createElement('div');
+        host.innerHTML = PREFERENCES_MODAL_HTML;
+        document.body.appendChild(host);
+        return host;
+    }
+
+    await test('Task Animation and Celebration switches read on = shown and save the opposite', async () => {
+        const host = await realPreferencesHost();
+        const { DOM_IDS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+        const state = { settings: { disableCompletionAnimation: true, disableCompletionToast: false } };
+        mod.setPreferencesManagerDependencies({
+            AppState: { get: () => state, update: (fn) => fn(state), isReady: () => true },
+            getElementById: (id) => document.getElementById(id),
+            querySelector: (sel) => document.querySelector(sel),
+            querySelectorAll: (sel) => document.querySelectorAll(sel),
+            safeAddEventListener: (el, ev, fn) => el.addEventListener(ev, fn),
+            showNotification: () => {}
+        });
+        try {
+            const animation = document.getElementById(DOM_IDS.TOGGLE_COMPLETION_ANIMATION);
+            const celebration = document.getElementById(DOM_IDS.TOGGLE_COMPLETION_TOAST);
+            if (!animation.checked || !celebration.checked) throw new Error('both switches must start on (shown) in the markup');
+
+            const instance = new mod.PreferencesManager();
+            instance.setupEventListeners();
+            instance.loadSavedColors();
+            if (animation.checked) throw new Error('disableCompletionAnimation: true must show the Task Animation switch OFF');
+            if (!celebration.checked) throw new Error('disableCompletionToast: false must show the Celebration switch ON');
+
+            animation.checked = true;
+            animation.dispatchEvent(new Event('change', { bubbles: true }));
+            if (state.settings.disableCompletionAnimation !== false) throw new Error('turning Task Animation on must save disableCompletionAnimation: false');
+            celebration.checked = false;
+            celebration.dispatchEvent(new Event('change', { bubbles: true }));
+            if (state.settings.disableCompletionToast !== true) throw new Error('turning Celebration off must save disableCompletionToast: true');
+        } finally { host.remove(); }
+    });
+
+    await test('every Reset in Personalization is named by its row, and no two names repeat', async () => {
+        const host = await realPreferencesHost();
+        try {
+            const { DOM_SELECTORS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+            const resets = [...host.querySelectorAll(DOM_SELECTORS.PREFERENCES_RESET_BTN)];
+            if (resets.length < 20) throw new Error(`expected the row Resets, found ${resets.length}`);
+            const names = resets.map(btn => {
+                const ids = (btn.getAttribute('aria-labelledby') || '').split(' ').filter(Boolean);
+                const parts = ids.map(id => document.getElementById(id)?.textContent.trim());
+                if (ids.length !== 2 || parts.some(p => !p)) throw new Error(`${btn.dataset.target}: aria-labelledby must name the button and its row label`);
+                const label = host.querySelector(`label[for="${btn.dataset.target}"]`);
+                if (parts[1] !== label?.textContent.trim()) throw new Error(`${btn.dataset.target}: named after "${parts[1]}", its row reads "${label?.textContent.trim()}"`);
+                return parts.join(' ');
+            });
+            const dupes = names.filter((n, i) => names.indexOf(n) !== i);
+            if (dupes.length) throw new Error(`screen readers hear the same name twice: ${dupes.join(', ')}`);
+        } finally { host.remove(); }
+    });
+
+    // ============================================
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;
     if (passed.count === total.count) {

@@ -2480,7 +2480,7 @@ export const DEFAULT_LABELS = deepFreeze({
         buttonsProgress:    'Buttons & Progress',
         completeCycle:      'Complete Cycle',
         clearCompleted:     'Clear Completed',
-        solidButtons:       'Solid buttons',   // Buttons & Progress: filled Complete Cycle / Clear instead of glass
+        solidButtons:       'Solid Buttons',   // Buttons & Progress: filled Complete Cycle / Clear instead of glass
         // Buttons & Progress: the paintbrush + dark-mode buttons in the bottom corners
         cornerBtnColor:     'Corner Button Color',
         cornerBtnStyle:     'Corner Button Style',
@@ -2494,20 +2494,23 @@ export const DEFAULT_LABELS = deepFreeze({
         statsPanel:         'Stats Panel',
         cycleAnimation:     'Cycle Completion',
         ariaToggleCycleAnimation: 'Toggle cycle completion settings',
-        resetFlashColor:    'Task Animation',
-        animationColor:     'Completion Toast Modal',
-        toastMessage:       'Completion Message',
+        // Cycle Completion. Each switch reads on = shown, like every other switch in
+        // Personalization; the stored settings stay disableCompletion* and the
+        // switch shows their opposite (preferencesManager._wireCompletionFeedback).
+        resetFlashColor:    'Task Animation Color',
+        celebrationColor:   'Celebration Color',   // the cycle-complete pop-up
+        toastMessage:       'Celebration Message',
         toastDefault:       'Cycle complete!',
         toastGreatJob:      'Great job! Keep going!',
         toastNailed:        'Nailed it!',
         toastFinished:      'All done! Ready for the next round.',
-        disableAnimation:   'Disable task animation',
-        disableToast:       'Disable completion toast modal',
-        background:         'Background',
-        textColor:          'Text Color',
-        statsProgress:      'Progress Bar',
+        taskAnimation:      'Task Animation',
+        celebration:        'Celebration',
+        statsBackground:    'Stats Background',
+        statsText:          'Stats Text',
+        statsProgress:      'Stats Progress Bar',   // not plain 'Progress Bar': Buttons & Progress has one too, and both Resets are named by their row
         statsDoughnut:      'Doughnut Chart',
-        solidColor:         'Solid Color',
+        solidBackground:    'Solid Background',   // Routine List and Stats Panel: solid colour instead of glass
         undoButton:         'Undo',
         undoTitle:          'Undo last color change',
         resetAll:           'Reset All',

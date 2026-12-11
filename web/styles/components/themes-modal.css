@@ -765,38 +765,9 @@ body.dark-mode {
     margin-bottom: var(--space-2);
 }
 
-.preferences-import-btn {
-    padding: var(--space-1-25) var(--space-2-5);
-    background: transparent;
-    color: var(--modal-text-muted-effective);
-    border: 1px solid var(--theme-border, var(--color-gray-300));
-    border-radius: var(--radius-6);
-    font-size: var(--font-size-xs);
-    font-weight: 500;
-    cursor: pointer;
-    transition: all var(--transition-fast) ease;
-}
-
-.preferences-import-btn:hover {
-    background: var(--theme-hover-bg, var(--overlay-faint));
-    border-color: var(--theme-accent, var(--color-primary));
-}
-
-.preferences-save-btn {
-    padding: var(--space-1-25) var(--space-2-5);
-    background: var(--theme-success, var(--color-success));
-    color: var(--color-white);
-    border: none;
-    border-radius: var(--radius-6);
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    cursor: pointer;
-    transition: background var(--transition-fast) ease;
-}
-
-.preferences-save-btn:hover {
-    background: var(--theme-success-hover, var(--color-success));
-}
+/* Import is .btn.btn-secondary.btn-sm and Save Current .btn.btn-primary.btn-sm
+   (buttons.css). Until Dec 2026 each had its own look here, Save Current in
+   the success green the button system retired in Nov 2026. */
 
 .preferences-presets-list {
     max-height: 100px;
@@ -884,41 +855,10 @@ body.dark-mode {
     flex-shrink: 0;
 }
 
-.preferences-preset-btn {
-    padding: var(--space-0-75) var(--space-1-5);
-    background: transparent;
-    border: 1px solid var(--theme-border, var(--color-gray-300));
-    border-radius: var(--radius-sm);
-    font-size: var(--font-size-xs);
-    cursor: pointer;
-    transition: all var(--transition-fast) ease;
-    color: var(--modal-text-muted-effective);
-}
-
-.preferences-preset-btn:hover {
-    background: var(--theme-hover-bg, var(--overlay-faint));
-}
-
-.preferences-preset-btn.load-btn {
-    background: var(--theme-button-bg, var(--color-primary));
-    color: var(--color-white);
-    border-color: var(--theme-button-bg, var(--color-primary));
-}
-
-.preferences-preset-btn.load-btn:hover {
-    background: var(--theme-button-hover, var(--color-primary-dark));
-}
-
-.preferences-preset-btn.export-btn:hover {
-    background: var(--theme-info, var(--color-primary));
-    color: var(--color-white);
-    border-color: var(--theme-info, var(--color-primary));
-}
-
-.preferences-preset-btn.delete-btn:hover {
-    background: var(--theme-error, var(--color-error));
-    color: var(--color-white);
-    border-color: var(--theme-error, var(--color-error));
+/* Load, Export and Delete are .btn.btn-primary / -secondary / -danger .btn-sm
+   (buttons.css; preferencesPresets.renderPresetsList). This only places them. */
+.preferences-preset-actions .btn {
+    flex-shrink: 0;
 }
 
 /* Preset name editing */
@@ -1117,20 +1057,10 @@ body.dark-mode {
     margin: 0 -4px;
 }
 
+/* Each row's Reset is a .btn.btn-secondary.btn-sm (buttons.css); this only
+   places it. Named by its row through aria-labelledby (modalTemplates.js). */
 .preferences-reset-btn {
-    padding: var(--space-1) var(--space-2);
-    background: transparent;
-    color: var(--theme-text-muted, var(--color-gray-400));
-    border: 1px solid var(--theme-border, var(--color-gray-300));
-    border-radius: var(--radius-sm);
-    font-size: var(--font-size-xs);
-    cursor: pointer;
-    transition: all var(--transition-fast) ease;
-}
-
-.preferences-reset-btn:hover {
-    background: var(--theme-hover-bg, var(--overlay-faint));
-    color: var(--modal-text-effective);
+    flex-shrink: 0;
 }
 
 /* Range slider in preferences */
@@ -1193,38 +1123,15 @@ body.dark-mode {
     border-bottom: 1px solid var(--modal-border-effective);
 }
 
+/* Upload is a .btn.btn-primary.btn-sm and Remove a .btn.btn-danger.btn-sm
+   (buttons.css); this only places them. */
 .preferences-upload-btn,
 .preferences-remove-btn {
-    padding: 6px var(--space-3);
-    border-radius: var(--radius-6);
-    font-size: var(--font-size-xs);
-    font-weight: 500;
-    cursor: pointer;
-    transition: all var(--transition-fast) ease;
-}
-
-.preferences-upload-btn {
-    background: var(--theme-accent, var(--color-primary));
-    color: var(--color-white);
-    border: none;
-}
-
-.preferences-upload-btn:hover {
-    background: var(--theme-accent-hover, var(--color-primary-dark));
-    transform: scale(1.02);
+    flex-shrink: 0;
 }
 
 .preferences-remove-btn {
-    background: transparent;
-    color: var(--theme-text-muted, var(--color-gray-400));
-    border: 1px solid var(--theme-border, var(--color-gray-300));
     margin-left: var(--space-1-5);
-}
-
-.preferences-remove-btn:hover {
-    background: color-mix(in srgb, var(--color-error) 10%, transparent);
-    color: var(--theme-error, var(--color-error));
-    border-color: var(--color-error-light);
 }
 
 .preferences-select {

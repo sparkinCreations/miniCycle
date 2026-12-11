@@ -420,11 +420,6 @@ body.high-contrast:not(.dark-mode) .preferences-color-row input[type="range"] {
     background: var(--color-neutral-999999);
 }
 
-body.high-contrast:not(.dark-mode) .preferences-reset-btn {
-    border: 1px solid var(--color-neutral-999999);
-    color: var(--color-neutral-333333);
-}
-
 body.high-contrast:not(.dark-mode) .preferences-footer {
     border-top: 2px solid var(--color-neutral-cccccc);
 }
@@ -975,11 +970,6 @@ body.high-contrast.dark-mode .preferences-color-row input[type="color"] {
 
 body.high-contrast.dark-mode .preferences-color-row input[type="range"] {
     background: var(--color-neutral-666666);
-}
-
-body.high-contrast.dark-mode .preferences-reset-btn {
-    border: 1px solid var(--color-neutral-777777);
-    color: var(--color-neutral-cccccc);
 }
 
 body.high-contrast.dark-mode .preferences-footer {

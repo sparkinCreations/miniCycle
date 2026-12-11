@@ -829,53 +829,34 @@ export class PreferencesManager {
             safeAdd(toastSelect, 'change', toastSelect._changeHandler);
         }
 
-        // Disable completion animation toggle
-        const disableAnimToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_ANIMATION);
-        if (disableAnimToggle) {
-            disableAnimToggle._changeHandler = (e) => {
+        // Task Animation and Celebration switches. Both read on = shown, like every
+        // other switch in Personalization (Dec 2026; they read "Disable …" before).
+        // The stored settings keep their names, disableCompletionAnimation and
+        // disableCompletionToast, so a switch writes the opposite of what it shows.
+        const wireShownSwitch = (toggleId, settingKey) => {
+            const toggle = _deps.getElementById(toggleId);
+            if (!toggle) return;
+            const save = () => {
                 _deps.AppState?.update?.(state => {
-                    state.settings.disableCompletionAnimation = e.target.checked;
+                    state.settings[settingKey] = !toggle.checked;
                 });
             };
-            safeAdd(disableAnimToggle, 'change', disableAnimToggle._changeHandler);
+            toggle._changeHandler = save;
+            safeAdd(toggle, 'change', toggle._changeHandler);
 
-            const toggleSwitch = disableAnimToggle.closest(DOM_SELECTORS.TOGGLE_SWITCH);
+            const toggleSwitch = toggle.closest(DOM_SELECTORS.TOGGLE_SWITCH);
             if (toggleSwitch) {
                 toggleSwitch._clickHandler = (e) => {
-                    if (e.target !== disableAnimToggle) {
-                        disableAnimToggle.checked = !disableAnimToggle.checked;
-                        _deps.AppState?.update?.(state => {
-                            state.settings.disableCompletionAnimation = disableAnimToggle.checked;
-                        });
+                    if (e.target !== toggle) {
+                        toggle.checked = !toggle.checked;
+                        save();
                     }
                 };
                 safeAdd(toggleSwitch, 'click', toggleSwitch._clickHandler);
             }
-        }
-
-        // Disable completion toast toggle
-        const disableToastToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_TOAST);
-        if (disableToastToggle) {
-            disableToastToggle._changeHandler = (e) => {
-                _deps.AppState?.update?.(state => {
-                    state.settings.disableCompletionToast = e.target.checked;
-                });
-            };
-            safeAdd(disableToastToggle, 'change', disableToastToggle._changeHandler);
-
-            const toggleSwitch = disableToastToggle.closest(DOM_SELECTORS.TOGGLE_SWITCH);
-            if (toggleSwitch) {
-                toggleSwitch._clickHandler = (e) => {
-                    if (e.target !== disableToastToggle) {
-                        disableToastToggle.checked = !disableToastToggle.checked;
-                        _deps.AppState?.update?.(state => {
-                            state.settings.disableCompletionToast = disableToastToggle.checked;
-                        });
-                    }
-                };
-                safeAdd(toggleSwitch, 'click', toggleSwitch._clickHandler);
-            }
-        }
+        };
+        wireShownSwitch(DOM_IDS.TOGGLE_COMPLETION_ANIMATION, 'disableCompletionAnimation');
+        wireShownSwitch(DOM_IDS.TOGGLE_COMPLETION_TOAST, 'disableCompletionToast');
 
     }
 
@@ -1261,13 +1242,14 @@ export class PreferencesManager {
         if (toastSelect) {
             toastSelect.value = settings.cycleCompletionToast || 'default';
         }
-        const disableAnimToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_ANIMATION);
-        if (disableAnimToggle) {
-            disableAnimToggle.checked = settings.disableCompletionAnimation === true;
+        // On = shown: each switch shows the opposite of its disable* setting.
+        const animationToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_ANIMATION);
+        if (animationToggle) {
+            animationToggle.checked = settings.disableCompletionAnimation !== true;
         }
-        const disableToastToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_TOAST);
-        if (disableToastToggle) {
-            disableToastToggle.checked = settings.disableCompletionToast === true;
+        const celebrationToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_TOAST);
+        if (celebrationToggle) {
+            celebrationToggle.checked = settings.disableCompletionToast !== true;
         }
 
         // Load pattern color input
@@ -1805,10 +1787,11 @@ export class PreferencesManager {
         if (celebrationColorInput) celebrationColorInput.value = '#4caf4f';
         const toastSelect = _deps.getElementById(DOM_IDS.PREF_TOAST_SELECT);
         if (toastSelect) toastSelect.value = 'default';
-        const disableAnimToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_ANIMATION);
-        if (disableAnimToggle) disableAnimToggle.checked = false;
-        const disableToastToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_TOAST);
-        if (disableToastToggle) disableToastToggle.checked = false;
+        // Both back on (shown); the settings below go back to disable* = false.
+        const animationToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_ANIMATION);
+        if (animationToggle) animationToggle.checked = true;
+        const celebrationToggle = _deps.getElementById(DOM_IDS.TOGGLE_COMPLETION_TOAST);
+        if (celebrationToggle) celebrationToggle.checked = true;
 
         if (_deps.AppState) {
             _deps.AppState.update(state => {

@@ -555,9 +555,9 @@ export function renderPresetsList(deps, callbacks) {
             ${swatchHtml}
             <span class="preferences-preset-name" title="${getLabel('preset.renameHint')}">${escapeHtml(preset.name)}</span>
             <div class="preferences-preset-actions">
-                <button class="preferences-preset-btn load-btn" title="${getLabel('preset.loadTitle')}">${getLabel('preset.loadAction')}</button>
-                <button class="preferences-preset-btn export-btn" title="${getLabel('preset.exportTitle')}">${getLabel('preset.exportAction')}</button>
-                <button class="preferences-preset-btn delete-btn" title="${getLabel('preset.deleteTitle')}">${getLabel('preset.deleteAction')}</button>
+                <button class="btn btn-primary btn-sm preferences-preset-btn load-btn" title="${getLabel('preset.loadTitle')}">${getLabel('preset.loadAction')}</button>
+                <button class="btn btn-secondary btn-sm preferences-preset-btn export-btn" title="${getLabel('preset.exportTitle')}">${getLabel('preset.exportAction')}</button>
+                <button class="btn btn-danger btn-sm preferences-preset-btn delete-btn" title="${getLabel('preset.deleteTitle')}">${getLabel('preset.deleteAction')}</button>
             </div>
         `;
 
