@@ -1,3 +1,12 @@
+## [2.708] - 2026-12-11
+- test: record the test count after the Task Timer History test
+- fix(taskTimer): Timer History keeps the entries the user opened while a timer runs
+- fix(contrast): Task Timer History reads the modal's own colours, and the gate measures the timer
+- fix(contrast): Focus View's ⋯, × and action buttons are white on the dark frost
+- fix(contrast): the Focus View button takes the page controls' ink
+- test(focusMode): wait for the dialog's close event, not one timer tick
+
+
 ## [2.707] - 2026-12-11
 - fix(icons): Add or Remove Task Buttons reads "+/-" everywhere
 - fix(contrast): a darker red behind white text, with a clear margin
