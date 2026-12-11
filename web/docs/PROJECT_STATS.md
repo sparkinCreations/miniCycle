@@ -10,7 +10,7 @@
 > Other sites should fetch that rather than scraping this page — both come from
 > the same counter, so they cannot disagree.
 
-**Last Updated**: December 10, 2026
+**Last Updated**: December 11, 2026
 
 ---
 
@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.706 |
+| **App Version** | 2.707 |
 | **Lite Version** | 2.098 (frozen) |
 | **Schema Version** | 2.6 |
 | **Total Modules** | 187 |
-| **Total Tests** | 4520 |
+| **Total Tests** | 4540 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 1912 |
+| **JSDoc Blocks** | 1919 |
 | **Documentation Files** | 263 |
 
 ---
@@ -58,11 +58,11 @@
 | File | Lines | Purpose |
 |------|-------|---------|
 | `miniCycle-main.js` | ~50 | Entrypoint |
-| `modules/boot/orchestrator.js` | ~1336 | Sequence control + boot UI + early coordination |
+| `modules/boot/orchestrator.js` | ~1339 | Sequence control + boot UI + early coordination |
 | `modules/boot/coreBoot.js` | ~770 | Core state & init |
 | `modules/boot/featureBoot.js` | ~631 | DI wiring hub |
-| `modules/boot/uiBoot.js` | ~1567 | UI handlers |
-| **Total** | **~4354** | |
+| `modules/boot/uiBoot.js` | ~1568 | UI handlers |
+| **Total** | **~4358** | |
 
 ---
 
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4520 |
+| Total Tests | 4540 |
 | Test Files | 158 |
 | Platforms Tested | Mac, iPad, iPhone |
 

@@ -1,3 +1,24 @@
+## [2.707] - 2026-12-11
+- fix(icons): Add or Remove Task Buttons reads "+/-" everywhere
+- fix(contrast): a darker red behind white text, with a clear margin
+- fix(settings): registry icons, red for what destroys, one name per switch
+- fix(personalization): both Corner Button rows show a circle with a dot
+- fix(personalization): one button system, one naming rule, one icon rule
+- feat(icons): Buttons & Progress shows an eyedropper
+- feat(icons): Behavior and Buttons & Progress get icons of their own
+- feat(dialogs): every question dialog gets a title icon; Switch Mode shows the mode's
+- fix(labels): a drag handle's tooltip follows the theme too
+- fix(a11y): a task row's spoken status comes from its record, not its checkbox
+- fix(labels): list the theme-noun labels as lens-sensitive; template guard reads getLabel
+- fix(labels): Habit Tracker says "habit" in the Recurring panel, search and add box
+- fix(routines): reopening the switcher clears a stale "No routines match"
+- fix(recurring): settings-open panel gets its two real columns again
+- fix: review findings — backup date, rename screen-reader names, recurring line on delete
+- fix(labels): About dialog text all comes from the label system
+- fix(a11y): About dialog — readable links and footer, quieter screen reader
+- Dark-mode notice reads the theme from state; notice buttons use .btn
+
+
 ## [2.706] - 2026-12-10
 - test: update test count fingerprint
 - Task Timer: class names and tuning values come from constants.js
