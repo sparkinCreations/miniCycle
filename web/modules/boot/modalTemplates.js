@@ -684,7 +684,7 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
             <!-- Buttons & Progress Section -->
             <div class="preferences-section collapsed" data-section="buttons">
                 <div class="preferences-section-header collapsible" role="button" tabindex="0" data-toggle="buttons" aria-expanded="false" aria-label="${getLabel('prefs.ariaToggleButtons')}" aria-controls="pref-section-buttons">
-                    <span class="preferences-section-icon" aria-hidden="true">${getIcon('fill-drip')}</span>
+                    <span class="preferences-section-icon" aria-hidden="true">${getIcon('eye-dropper')}</span>
                     <span>${getLabel('prefs.buttonsProgress')}</span>
                     <span class="preferences-section-toggle" aria-hidden="true">&#x25BC;</span>
                 </div>
