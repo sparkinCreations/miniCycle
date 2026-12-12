@@ -29,6 +29,8 @@ export async function runTaskViewLayoutManagerTests(resultsDiv) {
         initTaskViewLayoutManager
     } = mod;
     const { DOM_IDS, DOM_CLASSES, EVENTS, LAYOUT_DOCK_ZONES, LAYOUT_FRAME_VERSION } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+    // Unversioned, like the module's own static import, so both read the same label table.
+    const { getLabel } = await import('../modules/labels/labelResolver.js');
     const { DRAGGABLES } = mod;
 
     resultsDiv.innerHTML = '<h2>🧲 TaskViewLayoutManager Tests</h2><h3>Running tests...</h3>';
@@ -1218,13 +1220,51 @@ export async function runTaskViewLayoutManagerTests(resultsDiv) {
             assert(after.top > before.top && after.left > before.left, `moved by the nudges: ${before.left},${before.top} -> ${after.left},${after.top}`);
             mgr._flushPositionWrites();
             assert(AppState.state.settings.taskViewLayout?.positions?.['task-card-group']?.customized === true, 'the moved card is persisted as customized');
-            assertEq(mgr._keyboardDock(config, card), true, 'Enter homes a floated self-dock element');
+            assertEq(mgr._dockFromHandle(config, card), true, 'Enter homes a floated self-dock element');
             assertEq(card.style.position, '', 'back in flow');
             mgr._flushPositionWrites();
             assert(!AppState.state.settings.taskViewLayout.positions['task-card-group'], 'saved position dropped when homed');
             mgr._shouldApplyLayout = () => false;
             mgr._syncHandleFocusability();
             assertEq(handle.tabIndex, -1, 'off desktop the handle leaves the tab sequence');
+        } finally {
+            try { mgr.destroy(); } catch { /* teardown must not mask the failure */ }
+            fixture.cleanup();
+        }
+    });
+
+    // Dec 2026: a tester undocked the routine card with the mouse and could not
+    // get it back. Enter docks from the keyboard; double-click is the mouse's way.
+    await test('double-clicking a moved element\'s handle puts it back; on a docked one it does nothing', async () => {
+        const AppState = makeAppState();
+        const fixture = makeFixture();
+        Object.assign(fixture.wrapper.style, { position: 'fixed', top: '120px', left: '40px', width: '260px', height: '300px' });
+        const card = fixture.byId[DOM_IDS.TASK_CARD_GROUP];
+        Object.assign(card.style, { width: '220px', height: '140px' });
+        setTaskViewLayoutManagerDependencies(makeDeps({ AppState, getElementById: fixture.getElementById }));
+        const mgr = new TaskViewLayoutManager();
+        try {
+            mgr.init();
+            mgr._shouldApplyLayout = () => true;
+            const handle = mgr._handles.get('task-card-group');
+            const config = DRAGGABLES.find(d => d.key === 'task-card-group');
+
+            const docked = new MouseEvent('dblclick', { bubbles: true, cancelable: true });
+            handle.dispatchEvent(docked);
+            assertEq(card.style.position, '', 'a docked element stays in flow');
+            assertEq(docked.defaultPrevented, false, 'nothing to do, so the double-click is left alone');
+
+            mgr._nudge(config, card, 20, 30);
+            assertEq(card.style.position, 'absolute', 'fixture: the card is moved out');
+            mgr._flushPositionWrites();
+
+            const moved = new MouseEvent('dblclick', { bubbles: true, cancelable: true });
+            handle.dispatchEvent(moved);
+            assertEq(card.style.position, '', 'the double-click put the card back in flow');
+            assertEq(moved.defaultPrevented, true, 'the double-click was handled');
+            mgr._flushPositionWrites();
+            assert(!AppState.state.settings.taskViewLayout.positions['task-card-group'], 'saved position dropped when put back');
+            assert(handle.title.includes(getLabel('accessibility.dragHandleMouse')), `the tooltip names the double-click: "${handle.title}"`);
         } finally {
             try { mgr.destroy(); } catch { /* teardown must not mask the failure */ }
             fixture.cleanup();

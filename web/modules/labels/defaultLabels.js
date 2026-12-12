@@ -3016,8 +3016,9 @@ export const DEFAULT_LABELS = deepFreeze({
         dragHandleQuickActions:  'Drag handle, quick actions panel',
         dragHandleStatusBubble:  'Drag handle, status bubble',
         dragHandleKeys:          'Arrow keys move it, Shift for fine steps, Enter puts it back, Escape leaves.',
+        dragHandleMouse:         'Double-click puts it back.',
         // Its hover tooltip: the handle's name, then the keys (both resolved labels).
-        dragHandleTitle:         '{name}. {keys}',
+        dragHandleTitle:         '{name}. {mouse} {keys}',
         dropToDock:              'Drop to dock'
     },
 

@@ -1518,6 +1518,84 @@ async function journeyDockMarkerVisibleWhileDragging(browser, baseURL) {
     return { name: '"Drop to dock" stays visible during a mouse drag', failures };
 }
 
+// ── Journey: double-clicking a moved element's handle puts it back ─────────
+//
+// The mouse's one-step way home (Dec 2026). Enter already docked from the
+// keyboard; a mouse user could only drag back onto the marker or reset the
+// whole layout in Settings. Real mouse, real drag, real double-click: a
+// dispatched dblclick would not show whether the handle's pointer capture or
+// its drag threshold swallow it.
+async function journeyDoubleClickDocksHome(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.evaluate(() => {
+            document.getElementById('first-run-welcome-dismiss')?.click();
+            document.getElementById('first-run-welcome')?.remove();
+            if (document.body.classList.contains('focus-mode')) document.getElementById('focus-mode-exit-btn')?.click();
+        });
+        await page.waitForTimeout(1200);
+        await page.evaluate(() => document.querySelectorAll('.notification').forEach(n => n.remove()));
+
+        const where = () => page.evaluate(() => {
+            const card = document.getElementById('task-card-group');
+            const handle = document.querySelector('.tvl-handle[aria-label="Drag handle, task card group"]');
+            const c = card.getBoundingClientRect();
+            const h = handle.getBoundingClientRect();
+            return {
+                floated: card.style.position === 'absolute',
+                card: { x: c.left + c.width / 2, y: c.top + c.height / 2, left: c.left, top: c.top },
+                handle: { x: h.left + h.width / 2, y: h.top + h.height / 2 }
+            };
+        });
+
+        const home = await where();
+        record('fixture: the routine card starts docked', !home.floated, 'already floated');
+
+        // Undock it: hover the card, grab the handle, drag well clear of the zone.
+        await page.mouse.move(home.card.x, home.card.y);
+        await page.waitForTimeout(250);
+        await page.mouse.move(home.handle.x, home.handle.y);
+        await page.waitForTimeout(250);
+        await page.mouse.down();
+        for (let i = 1; i <= 20; i++) { await page.mouse.move(home.handle.x - 15 * i, home.handle.y + 6 * i); await page.waitForTimeout(15); }
+        await page.mouse.up();
+        await page.waitForTimeout(500);
+        const out = await where();
+        record('fixture: the drag moved the card out', out.floated && Math.abs(out.card.left - home.card.left) > 100,
+            `floated ${out.floated}, moved ${Math.round(out.card.left - home.card.left)}px`);
+
+        // Double-click its handle where it now sits.
+        await page.mouse.move(out.card.x, out.card.y);
+        await page.waitForTimeout(250);
+        const moved = await where();
+        await page.mouse.move(moved.handle.x, moved.handle.y);
+        await page.waitForTimeout(250);
+        await page.mouse.dblclick(moved.handle.x, moved.handle.y);
+        await page.waitForTimeout(600);
+        const back = await where();
+        record('double-clicking the handle puts the card back where it started',
+            !back.floated && Math.abs(back.card.left - home.card.left) < 2 && Math.abs(back.card.top - home.card.top) < 2,
+            `floated ${back.floated}, off by ${Math.round(back.card.left - home.card.left)},${Math.round(back.card.top - home.card.top)}px`);
+
+        await page.reload();
+        await page.waitForTimeout(2500);
+        await page.evaluate(() => {
+            if (document.body.classList.contains('focus-mode')) document.getElementById('focus-mode-exit-btn')?.click();
+        });
+        await page.waitForTimeout(1000);
+        const reloaded = await where();
+        record('…and it stays home after a reload', !reloaded.floated, 'the card came back floated');
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'double-clicking a moved element\'s handle puts it back', failures };
+}
+
 // ── Journey: Escape puts transient UI state back ─────────────────────────────
 //
 // With nothing to close, Escape drops every transient state the light-dismiss
@@ -8545,6 +8623,7 @@ const JOURNEYS = [
     { name: 'drag reorder lands where released, reverts when abandoned, never moves hidden tasks', fn: journeyDragReorder },
     { name: 'opening the customizer from the menu clears the menu backdrop', fn: journeyCustomizerClearsMenuBackdrop },
     { name: '"Drop to dock" stays visible during a mouse drag', fn: journeyDockMarkerVisibleWhileDragging },
+        { name: 'double-clicking a moved element\'s handle puts it back', fn: journeyDoubleClickDocksHome },
     { name: 'Escape puts transient UI state back', fn: journeyEscapeResetsTransientState },
     { name: 'import never attaches a template to a non-recurring task', fn: journeyImportTemplateTaskCollision },
     { name: 'import keeps recurring templates with no live task', fn: journeyImportKeepsOrphanTemplates },

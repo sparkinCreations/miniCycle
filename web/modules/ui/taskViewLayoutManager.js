@@ -521,8 +521,13 @@ export class TaskViewLayoutManager {
         }
     }
 
-    /** Enter on a handle: dock / home a floated element, exactly like a drop in the snap zone. */
-    _keyboardDock(config, element) {
+    /**
+     * Enter or a double-click on a handle: dock / home a floated element,
+     * exactly like a drop in the snap zone. The double-click is the mouse's
+     * one-step way back (Dec 2026): until then a mouse user could only drag it
+     * onto the marker or reset the whole layout in Settings.
+     */
+    _dockFromHandle(config, element) {
         const entry = this._registry.get(config.key);
         if (!entry?.customized || !config.dock) return false;
         if (this._isInBelowCardZone(element.getBoundingClientRect(), config)) {
@@ -1170,11 +1175,17 @@ export class TaskViewLayoutManager {
         // box's handle names the theme's noun ("add habit input").
         handle.dataset.labelAriaKey = config.ariaLabelKey;
         handle.setAttribute('aria-description', getLabel('accessibility.dragHandleKeys'));
-        // Native browser tooltip on hover — the label plus the keys, so a
-        // sighted keyboard user learns the same thing the screen reader says.
-        // The theme sweep rebuilds it from the same two labels on a theme change.
-        handle.title = getLabel('accessibility.dragHandleTitle',
-            { vars: { name: label, keys: getLabel('accessibility.dragHandleKeys') } });
+        // Native browser tooltip on hover — the label, the double-click, then
+        // the keys, so a sighted keyboard user learns the same thing the screen
+        // reader says. The theme sweep rebuilds it from the same labels on a
+        // theme change.
+        handle.title = getLabel('accessibility.dragHandleTitle', {
+            vars: {
+                name: label,
+                mouse: getLabel('accessibility.dragHandleMouse'),
+                keys: getLabel('accessibility.dragHandleKeys')
+            }
+        });
         handle.innerHTML = getIcon('drag-handle');
         handle.dataset.tvlKey = config.key;
 
@@ -1442,7 +1453,7 @@ export class TaskViewLayoutManager {
                 return;
             }
             if (ev.key === 'Enter' || ev.key === ' ') {
-                if (this._keyboardDock(config, element)) ev.preventDefault();
+                if (this._dockFromHandle(config, element)) ev.preventDefault();
                 return;
             }
             if (ev.key === 'Escape') {
@@ -1451,6 +1462,12 @@ export class TaskViewLayoutManager {
             }
         };
         const onBlur = () => this._endKeyboardMove(config, element);
+        // Double-click: the mouse's Enter. A click without movement never
+        // starts a drag (LAYOUT_DRAG_THRESHOLD), so the two clicks move nothing.
+        const onDoubleClick = (ev) => {
+            if (dragState?.started) return;
+            if (this._dockFromHandle(config, element)) ev.preventDefault();
+        };
 
         handle.addEventListener('pointerdown', onPointerDown);
         handle.addEventListener('pointermove', onPointerMove);
@@ -1460,6 +1477,7 @@ export class TaskViewLayoutManager {
         handle.addEventListener('lostpointercapture', onLostCapture);
         handle.addEventListener('keydown', onKeyDown);
         handle.addEventListener('blur', onBlur);
+        handle.addEventListener('dblclick', onDoubleClick);
 
         this._cleanupFns.set(config.key, () => {
             handle.removeEventListener('pointerdown', onPointerDown);
@@ -1469,6 +1487,7 @@ export class TaskViewLayoutManager {
             handle.removeEventListener('lostpointercapture', onLostCapture);
             handle.removeEventListener('keydown', onKeyDown);
             handle.removeEventListener('blur', onBlur);
+            handle.removeEventListener('dblclick', onDoubleClick);
         });
     }
 
