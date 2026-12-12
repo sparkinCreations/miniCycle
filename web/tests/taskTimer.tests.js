@@ -23,7 +23,7 @@ import {
     summarizeTasks, formatDuration
 } from '../modules/other/taskTimerModel.js';
 import {
-    TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_FOOTER_ID, createTaskTimer, initTaskTimerPlugin
+    TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_FOOTER_ID, TASK_TIMER_HISTORY_TAB_ID, createTaskTimer, initTaskTimerPlugin
 } from '../modules/other/taskTimerPlugin.js';
 import {
     registerRoutineFooter, getRoutineFootersForRoutine, renderRoutineFooters, clearRoutineFooters
@@ -37,6 +37,8 @@ import { MODULE_MANIFESTS } from '../modules/boot/moduleManifests.js';
 import { describePluginsInBackup, getPluginNamespace, preparePluginsForRestore } from '../modules/utils/pluginData.js';
 import { buildRestoreMessage } from '../modules/ui/backupRestoreManager.js';
 import { getLabel } from '../modules/labels/labelResolver.js';
+import { HistoryManager, setHistoryManagerDependencies } from '../modules/features/historyManager.js';
+import { clearHistoryTabs, getHistoryTab, getHistoryTabsForRoutine } from '../modules/features/historyTabRegistry.js';
 import { DOM_IDS, DOM_CLASSES, LIMITS, PLUGIN_STORAGE } from '../modules/core/constants.js';
 
 const R = 'routine-a';
@@ -124,6 +126,7 @@ export async function runTaskTimerTests(resultsDiv) {
         total++;
         clearTaskOptions();
         clearRoutineFooters();
+        clearHistoryTabs();
         try {
             await testFn();
             resultsDiv.innerHTML += `<div class="result pass">✅ ${name}</div>`;
@@ -138,8 +141,10 @@ export async function runTaskTimerTests(resultsDiv) {
             Date.now = realNow;
             clearTaskOptions();
             clearRoutineFooters();
-            setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null, showConfirmationModal: null });
-            document.querySelectorAll(`#${DOM_IDS.TASK_TIMER_HISTORY_MODAL}, .task-timer-test-card`).forEach(el => el.remove());
+            clearHistoryTabs();
+            setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null, showConfirmationModal: null, openHistoryModal: null });
+            // History is a real modal <dialog>: left open it makes the page inert for every later test.
+            document.querySelectorAll(`#${DOM_IDS.HISTORY_MODAL_DIALOG}, .task-timer-test-card`).forEach(el => el.remove());
         }
     }
 
@@ -184,10 +189,21 @@ export async function runTaskTimerTests(resultsDiv) {
             }
         };
 
+        // The real History modal, on the same state: the strip's History button
+        // opens it on the timer's Times tab.
+        setHistoryManagerDependencies({ AppState: appState, appInit: { waitForCore: () => Promise.resolve(), isCoreReady: () => true }, showNotification: () => {} });
+        const history = new HistoryManager();
+        cleanups.push(async () => {
+            if (!history.modalOverlay) return;
+            history.closeModal();
+            await new Promise(resolve => setTimeout(resolve, 300));
+        });
+
         setBasicPluginSystemDependencies({
             AppState: appState, AppGlobalState: globalState, appInit: null,
             showNotification: (message, type) => notices.push({ message, type }),
-            showConfirmationModal: (options) => { confirms.push(options); options.callback(answers.confirm); }
+            showConfirmationModal: (options) => { confirms.push(options); options.callback(answers.confirm); },
+            openHistoryModal: (tabId) => history.openModal(tabId)
         });
         setPluginControllerDependencies({
             AppState: appState, appInit: null,
@@ -198,8 +214,15 @@ export async function runTaskTimerTests(resultsDiv) {
         const card = addCard();
 
         const world = {
-            appState, globalState, manager, controller, clock, notices, confirms, answers, card,
+            appState, globalState, manager, controller, clock, notices, confirms, answers, card, history,
             timer: () => timer,
+            /** The History modal while open, and the timer's content in it. */
+            historyDialog: () => document.getElementById(DOM_IDS.HISTORY_MODAL_DIALOG),
+            times: () => document.querySelector(`#${DOM_IDS.HISTORY_MODAL_DIALOG} .${DOM_CLASSES.TASK_TIMER_HISTORY}`),
+            async closeHistory() {
+                history.closeModal();
+                await new Promise(resolve => setTimeout(resolve, 300));
+            },
             data: () => getPluginNamespace(appState.get(), TASK_TIMER_ID)?.data ?? null,
             strip: () => card.querySelector(`.${DOM_CLASSES.TASK_TIMER_STRIP}`),
             stripButton: (action) => card.querySelector(`.${DOM_CLASSES.TASK_TIMER_STRIP} [data-timer-action="${action}"]`),
@@ -778,7 +801,8 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(getCycleElapsed(world.data(), R, world.clock.now), 5 * MINUTE, 'time up to the checkpoint');
     });
 
-    await test('Timer History lists this cycle and finished ones, deletes after asking, and returns focus', async () => {
+    /** One finished cycle (number 5) and a second one being timed. */
+    async function worldWithHistory() {
         const world = await createWorld();
         await world.play('task-1');
         world.advance(MINUTE);
@@ -791,77 +815,121 @@ export async function runTaskTimerTests(resultsDiv) {
         world.globalState.isResetting = false;
         await world.settle();
         await world.play('task-2');
+        return world;
+    }
+
+    await test('the strip\'s History button opens the History modal on the Times tab, which lists this cycle and finished ones', async () => {
+        const world = await worldWithHistory();
+        world.stripButton('history').click();
+        const dialog = world.historyDialog();
+        if (!dialog || !dialog.open) throw new Error('the History modal did not open');
+        equal(world.history.activeTab, TASK_TIMER_HISTORY_TAB_ID, 'active tab');
+        const tabs = [...dialog.querySelectorAll(`.${DOM_CLASSES.HISTORY_TAB}`)];
+        equal(tabs.map(tab => tab.dataset.tab).join('|'), `events|${TASK_TIMER_HISTORY_TAB_ID}`, 'tabs');
+        const timesTab = tabs[1];
+        equal(timesTab.textContent.trim(), getLabel('plugin.taskTimerTab'), 'the tab\'s name');
+        equal(timesTab.getAttribute('aria-selected'), 'true', 'the tab is selected');
+        equal(dialog.querySelector('.history-action-btn').hidden, true, 'Clear All is not offered on Times');
+        if (!world.times()) throw new Error('the timer\'s content is not in the panel');
+        const titles = [...world.times().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_CYCLE_TITLE}`)].map(el => el.textContent);
+        equal(titles.join('|'), [getLabel('plugin.taskTimerThisCycle'), getLabel('plugin.taskTimerCycleNumber', { vars: { number: 5 } })].join('|'), 'entries');
+        equal(document.querySelectorAll('dialog[open]').length, 1, 'one dialog, not one on top of another');
+
+        // Events is still there, and coming back draws Times again.
+        tabs[0].click();
+        equal(world.times(), null, 'Times left the panel');
+        timesTab.click();
+        equal(world.times().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_CYCLE}`).length, 2, 'Times drawn again');
+    });
+
+    await test('Delete timer history asks first, leaves events and the cycle in progress alone, and focus returns to the strip', async () => {
+        const world = await worldWithHistory();
+        await world.appState.update(state => {
+            state.data.routine[R].history = { events: [{ id: 'e1', type: 'cycle_completed', timestamp: T0, details: { cycleCount: 5 } }], maxEvents: 100 };
+        }, true);
+        await world.settle();
 
         const historyButton = world.stripButton('history');
         historyButton.focus();
         historyButton.click();
-        const dialog = document.getElementById(DOM_IDS.TASK_TIMER_HISTORY_MODAL);
-        if (!dialog || !dialog.open) throw new Error('the dialog did not open');
-        equal(!!dialog.getAttribute('aria-labelledby') && !!document.getElementById(dialog.getAttribute('aria-labelledby')), true, 'labelled by its title');
-        const titles = [...dialog.querySelectorAll('.task-timer-cycle-title')].map(el => el.textContent);
-        equal(titles.join('|'), [getLabel('plugin.taskTimerThisCycle'), getLabel('plugin.taskTimerCycleNumber', { vars: { number: 5 } })].join('|'), 'entries');
-        const remove = dialog.querySelector('[data-timer-action="delete"]');
-        equal(remove.disabled, false, 'Delete enabled while there is history');
+        const remove = () => world.times().querySelector('[data-timer-action="delete"]');
+        equal(remove().textContent, getLabel('plugin.taskTimerDeleteHistory'), 'the button names what it deletes');
+        equal(remove().disabled, false, 'Delete enabled while there is history');
 
         world.answers.confirm = false;
-        remove.click();
+        remove().click();
         await world.settle();
         equal(listCycles(world.data(), R).length, 1, 'kept when the user cancels');
         equal(world.confirms.length, 1, 'asked');
         equal(world.confirms[0].destructive, true, 'asked as a destructive action');
 
         world.answers.confirm = true;
-        remove.click();
+        remove().click();
         await world.settle();
         equal(listCycles(world.data(), R).length, 0, 'deleted');
         equal(isRoutineRunning(world.data(), R), true, 'the cycle in progress is untouched');
-        equal(dialog.querySelectorAll('.task-timer-cycle').length, 1, 'dialog redrawn');
-        equal(dialog.querySelector('[data-timer-action="delete"]').disabled, true, 'Delete disabled when nothing is left');
+        equal(world.appState.get().data.routine[R].history.events.length, 1, 'History events are untouched');
+        equal(world.times().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_CYCLE}`).length, 1, 'tab redrawn');
+        equal(remove().disabled, true, 'Delete disabled when nothing is left');
         equal(world.notices.some(n => n.message === getLabel('plugin.taskTimerHistoryDeleted')), true, 'notice');
 
-        dialog.querySelector('[data-timer-action="close"]').click();
-        await new Promise(resolve => setTimeout(resolve, 400));
-        equal(document.getElementById(DOM_IDS.TASK_TIMER_HISTORY_MODAL), null, 'dialog removed');
-        equal(document.activeElement, world.stripButton('history'), 'focus back on History');
+        // The strip was redrawn while the modal was open; its History button
+        // is the same element, so focus has somewhere to return to.
+        equal(world.stripButton('history'), historyButton, 'the History button survived the redraws');
+        await world.closeHistory();
+        equal(world.historyDialog(), null, 'modal removed');
+        equal(document.activeElement, historyButton, 'focus back on History');
     });
 
-    await test('a checkpoint save while Timer History is open keeps the entries the user opened and closed', async () => {
-        const world = await createWorld();
-        await world.play('task-1');
-        world.advance(MINUTE);
-        await world.change(state => { state.data.routine[R].tasks.forEach(task => { task.completed = true; }); });
-        world.globalState.isResetting = true;
-        await world.appState.update(state => {
-            state.data.routine[R].tasks.forEach(task => { task.completed = false; });
-            state.data.routine[R].cycleCount += 1;
-        }, true);
-        world.globalState.isResetting = false;
-        await world.settle();
-        await world.play('task-2');
-
+    await test('a checkpoint save while the Times tab is open keeps the entries the user opened and closed', async () => {
+        const world = await worldWithHistory();
         world.stripButton('history').click();
-        const dialog = () => document.getElementById(DOM_IDS.TASK_TIMER_HISTORY_MODAL);
-        const entries = () => [...dialog().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_CYCLE}`)];
-        const close = async () => {
-            dialog().querySelector('[data-timer-action="close"]').click();
-            await new Promise(resolve => setTimeout(resolve, 400));
-        };
+        const entries = () => [...world.times().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_CYCLE}`)];
         equal(entries().map(d => d.open).join('|'), 'true|false', 'defaults: this cycle open, finished ones closed');
         entries()[0].open = false;
         entries()[1].open = true;
 
         // A running timer saves a checkpoint (once a minute, and on pagehide),
-        // and every save refills the list.
+        // and every save redraws the tab.
         world.advance(MINUTE);
         window.dispatchEvent(new Event('pagehide'));
         await world.settle();
         equal(world.data().running.checkpointAt, T0 + 2 * MINUTE, 'the checkpoint was saved');
         equal(entries().map(d => d.open).join('|'), 'false|true', 'what the user opened and closed is kept');
 
-        await close();
+        // Leaving the tab and coming back is a fresh open, like closing the modal.
+        const tabs = [...world.historyDialog().querySelectorAll(`.${DOM_CLASSES.HISTORY_TAB}`)];
+        tabs[0].click();
+        tabs[1].click();
+        equal(entries().map(d => d.open).join('|'), 'true|false', 'a fresh look at the tab starts from the defaults');
+
+        entries()[1].open = true;
+        await world.closeHistory();
         world.stripButton('history').click();
         equal(entries().map(d => d.open).join('|'), 'true|false', 'a fresh open starts from the defaults');
-        await close();
+    });
+
+    await test('the Times tab is offered only where there is something timed, and goes with the plugin', async () => {
+        const world = await createWorld();
+        const state = () => world.appState.get();
+        equal(!!getHistoryTab(TASK_TIMER_HISTORY_TAB_ID), true, 'registered while the plugin is on');
+        equal(getHistoryTabsForRoutine(state(), R).length, 0, 'no tab before anything was timed');
+        world.history.openModal();
+        equal(world.historyDialog().querySelector(`.${DOM_CLASSES.HISTORY_TAB}`), null, 'History has no tab row');
+        await world.closeHistory();
+
+        await world.play('task-1');
+        equal(getHistoryTabsForRoutine(state(), R).length, 1, 'offered once a cycle is being timed');
+        equal(getHistoryTabsForRoutine(state(), 'routine-b').length, 0, 'not in a routine the timer is off for');
+
+        // Turning the plugin off with its tab on screen: History goes back to Events.
+        world.stripButton('history').click();
+        equal(world.history.activeTab, TASK_TIMER_HISTORY_TAB_ID, 'open on Times');
+        await world.manager.disable(TASK_TIMER_ID);
+        equal(getHistoryTab(TASK_TIMER_HISTORY_TAB_ID), null, 'unregistered with the plugin');
+        equal(world.history.activeTab, 'events', 'History fell back to Events');
+        equal(world.times(), null, 'the timer\'s content left the panel');
+        equal(listCycles(world.data(), R).length + (world.data().open && world.data().open[R] ? 1 : 0) > 0, true, 'the timings are kept');
     });
 
     await test('a write the store refuses is reported once and times nothing', async () => {

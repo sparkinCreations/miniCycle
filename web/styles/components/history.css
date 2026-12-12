@@ -101,6 +101,18 @@
     transition: all var(--transition-fast) ease;
 }
 
+/* Three or more tabs (a plugin's tab beside Events and Cleared Tasks,
+   features/historyTabRegistry.js): equal thirds wrapped "Cleared Tasks 3" onto
+   two lines on a 375px phone. Each tab takes the width of its own name
+   instead, with tighter sides, and all three sit on one line there; at 320px
+   the longest still wraps, inside the row. Two tabs keep their equal halves. */
+.history-tab:first-child:nth-last-child(n+3),
+.history-tab:first-child:nth-last-child(n+3) ~ .history-tab {
+    flex: 1 1 auto;
+    padding-left: var(--space-1);
+    padding-right: var(--space-1);
+}
+
 /* The selected tab is told by its weight and its primary underline; the text
    keeps the modal's colour (primary on a pale fill was 3.6:1). */
 .history-tabs button.history-tab:hover {

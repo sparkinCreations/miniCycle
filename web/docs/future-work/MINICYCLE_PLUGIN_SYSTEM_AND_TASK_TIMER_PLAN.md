@@ -398,6 +398,17 @@ Implement in this order to avoid a partial installation UI that promises backups
 - Checked on the web dev server only: not on the Chrome extension, iOS, Android or desktop builds (§9, §9a). Merging and releasing this branch offers Task Timer on all of them.
 - Only the test files for the touched modules were run (`taskTimer`, `pluginController`, `pluginData`, `basicPluginSystem`, `backupRestoreManager`, `constants`, `taskRenderer`, `taskDOM`, `undoRedoManager`, `taskOptionsCustomizer`), plus `test:sw`, `test:meta`, the validators, lint and `build:web`. The full suites, `test:journey`, `test:a11y`, `test:contrast` and `test:layout` were not run.
 
+**Changed after Milestone D (Dec 12 2026) — timer history moved into the History modal:**
+
+- The separate **Timer History** dialog is gone. A routine's cycle times are the **Times** tab of the History modal (stats panel → History), beside Events and Cleared Tasks, and the strip's History button opens the modal on that tab. One place for a routine's past, one modal frame, one set of colours.
+- **History tab registry:** `modules/features/historyTabRegistry.js` (static-only, like the other two registries) is the third place a first-party plugin may put UI. A definition is `{ id, pluginId, icon, labelKey, hasContent?(ctx), render(ctx) }` with `ctx = { routineId, isRefresh }`. `historyManager` lists the tabs once, when the modal opens, for the open routine: registered, the plugin turned on for that routine, and `hasContent` not false. A tab neither appears nor disappears while the modal is open, except when its plugin is removed (the modal goes back to Events).
+- **New host abilities:** `registerHistoryTab(def)`, `refreshHistoryTab(tabId)` (redraws only while that tab is on screen, and passes `isRefresh: true` so the plugin keeps what the user expanded, which is also what keeps the panel where the user scrolled it) and `openHistoryTab(tabId)` (only the plugin's own tabs; needs the `openHistoryModal` dependency, declared in the `basicPluginSystem` manifest).
+- **Clear All stays about events.** The header button is hidden on a plugin's tab; the Times tab has its own **Delete timer history**, with its confirmation. Clearing events never deletes timings and the reverse.
+- The strip's History button is one element for the life of the plugin. The History modal returns focus to what opened it, and the strip is redrawn while the modal is open (a checkpoint a minute); a button rebuilt on each redraw would be gone by then.
+- With three tabs the row sizes each tab to its name (`history.css`), so Events, Cleared Tasks and Times sit on one line on a 375px phone.
+- Not built: a cycle's time on its "Cycle Completed" event row. The two records do not line up (events are capped at 100 and cleared separately; a cycle ended by a reset or a routine switch has a time and no completed row).
+- Tests: `tests/historyManager.tests.js` (plugin tabs: registration, visibility, drawing, redraw, removal while on screen) and `tests/taskTimer.tests.js` (the strip opening the real History modal on Times, delete, a checkpoint with the tab open, the tab going with the plugin). `test:contrast`'s Task Timer pass measures the Times tab.
+
 ### Milestone E — Release hardening and small beta
 
 - [ ] Exercise all supported environments and distribution targets; verify offline module availability when bundled.

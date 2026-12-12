@@ -1123,19 +1123,22 @@ async function runAboutDialogPass(page, serious) {
 }
 
 // The Task Timer plugin (Dec 2026): its strip under the task list, in Home View
-// and Focus View, and its Timer History dialog. Both sit on glass, so axe never
-// judges them; until Dec 2026 History's dates and notes were --theme-text-muted
-// (3.2:1 on the light glass, 2.7:1 on Ocean). Turned on and run the user's way:
-// the plugin added from a task's customizer, a timer started from the task, one
-// cycle finished so History has a full entry, then timing again. The entries
-// are <details>; they are opened so the per-task rows are measured too.
+// and Focus View, and its Times tab in the History modal (its own Timer History
+// dialog until the tab replaced it). Both sit on glass, so axe never judges
+// them; until Dec 2026 the dates and notes were --theme-text-muted (3.2:1 on
+// the light glass, 2.7:1 on Ocean). Turned on and run the user's way: the
+// plugin added from a task's customizer, a timer started from the task, one
+// cycle finished so the tab has a full entry, then timing again. The strip's
+// History button opens the modal on the Times tab. The entries are <details>;
+// they are opened so the per-task rows are measured too.
 async function runTaskTimerPass(page, serious) {
     console.log(`\n${colors.bold}— Task Timer —${colors.reset}`);
     await unlockVocabThemes(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
     const STRIP = '.task-timer-strip';
-    const HISTORY = '#task-timer-history-modal[open]';
+    const HISTORY = '#history-modal-dialog[open]';
+    const TIMES = `${HISTORY} .task-timer-history`;
     const startTimer = () => page.evaluate(() => document.querySelector('#taskList .task .plugin-task-btn').click());
     // The strip is not in a scroll box, but #app-container (overflow hidden, the
     // header's height) is its ancestor, so markDialogText would read every line
@@ -1213,8 +1216,8 @@ async function runTaskTimerPass(page, serious) {
             await measure(`${theme.name} / timer strip`, STRIP, 4);
             try {
                 await page.evaluate(() => document.querySelector('.task-timer-strip [data-timer-action="history"]').click());
-                await page.waitForSelector(HISTORY, { timeout: 6000 });
-                await page.evaluate(() => document.querySelectorAll('#task-timer-history-modal details').forEach(d => { d.open = true; }));
+                await page.waitForSelector(TIMES, { timeout: 6000 });
+                await page.evaluate(s => document.querySelectorAll(`${s} details`).forEach(d => { d.open = true; }), TIMES);
                 await page.waitForTimeout(500);
                 await page.evaluate(() => document.activeElement?.blur());
                 await measure(`${theme.name} / timer history`, HISTORY, 8);

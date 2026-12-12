@@ -14,6 +14,7 @@ import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { getPluginNamespace, isValidPluginId, setPluginNamespace } from '../utils/pluginData.js';
 import { registerTaskOption, refreshTaskOption } from '../task/taskOptionRegistry.js';
 import { registerRoutineFooter, renderRoutineFooters } from '../ui/routineFooterRegistry.js';
+import { registerHistoryTab, refreshHistoryTab, getHistoryTab } from '../features/historyTabRegistry.js';
 import { derivePluginEvents, derivePluginVisibilityEvents, PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 
 const di = createDIModule('BasicPluginSystem', {
@@ -25,7 +26,9 @@ const di = createDIModule('BasicPluginSystem', {
     // is reported with source 'user'.
     AppGlobalState: optional(null),
     // For host.confirm(): a plugin asks before it deletes its own data.
-    showConfirmationModal: optional(null)
+    showConfirmationModal: optional(null),
+    // For host.openHistoryTab(): the History modal, opened on a plugin's tab.
+    openHistoryModal: optional(null)
 });
 
 export const setBasicPluginSystemDependencies = di.setDependencies;
@@ -480,6 +483,39 @@ class PluginManager {
 
             /** Re-draw the routine footers from the plugins' current state. */
             refreshRoutineFooters: () => renderRoutineFooters(readState()),
+
+            /**
+             * Add a tab to the History modal, in the routines this plugin is
+             * shown in. Removed automatically when the plugin is disabled; if
+             * the tab is on screen at that moment the modal goes back to Events.
+             * @param {Object} definition - See features/historyTabRegistry.js (pluginId is filled in)
+             * @returns {Function} Removes it earlier
+             */
+            registerHistoryTab: (definition) => plugin.addDisposer(registerHistoryTab({ ...definition, pluginId })),
+
+            /**
+             * Re-draw this plugin's History tab from its current state. Does
+             * nothing unless that tab is the one on screen.
+             * @param {string} tabId
+             * @returns {boolean} True when it was redrawn
+             */
+            refreshHistoryTab: (tabId) => {
+                const tab = getHistoryTab(tabId);
+                return !!tab && tab.pluginId === pluginId && refreshHistoryTab(tabId);
+            },
+
+            /**
+             * Open the History modal on one of this plugin's tabs.
+             * @param {string} tabId
+             * @returns {boolean} False when the tab is not this plugin's or the modal is not available
+             */
+            openHistoryTab: (tabId) => {
+                const tab = getHistoryTab(tabId);
+                const open = di.resolve().openHistoryModal;
+                if (!tab || tab.pluginId !== pluginId || typeof open !== 'function') return false;
+                open(tabId);
+                return true;
+            },
 
             /**
              * Register a cleanup the manager runs when the plugin is disabled,

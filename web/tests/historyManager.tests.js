@@ -4,6 +4,8 @@
  */
 
 import { setupTestEnvironment, createProtectedTest } from './testHelpers.js';
+import { registerHistoryTab, getHistoryTab, getHistoryTabsForRoutine, refreshHistoryTab, clearHistoryTabs } from '../modules/features/historyTabRegistry.js';
+import { getLabel } from '../modules/labels/labelResolver.js';
 
 export async function runHistoryManagerTests(resultsDiv) {
     const cacheBuster = window.testCacheBuster || Date.now();
@@ -601,6 +603,208 @@ export async function runHistoryManagerTests(resultsDiv) {
         }
         if (!html.includes('&lt;img') && !html.includes('&lt;script')) {
             throw new Error('expected escaped entities in the output');
+        }
+    });
+
+    // ============================================
+    // 🧩 PLUGIN TABS (features/historyTabRegistry.js)
+    // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">🧩 Plugin tabs</h4>';
+
+    const PLUGIN_ID = 'tabTester';
+    const TAB_ID = 'tabTester.tab';
+    const ROUTINE = 'cycle-1';
+
+    /** State with the test plugin turned on for the open routine (or for `routineIds`). */
+    function pluginAppState(routineIds = [ROUTINE]) {
+        return createMockAppState({
+            plugins: {
+                [PLUGIN_ID]: { requestedEnabled: true, enabledRoutineIds: routineIds, lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: {} }
+            }
+        });
+    }
+
+    /** A tab definition that records every render and hands back one element, updated in place. */
+    function createTabDefinition(overrides = {}) {
+        const calls = [];
+        const root = document.createElement('div');
+        const def = {
+            id: TAB_ID, pluginId: PLUGIN_ID, icon: 'clock', labelKey: 'plugin.taskTimerTab',
+            render: (ctx) => {
+                calls.push(ctx);
+                root.textContent = `drawn ${calls.length}`;
+                return root;
+            },
+            ...overrides
+        };
+        return { def, calls, root };
+    }
+
+    /** Run `body` with the History modal open, then close it and wait until it has left the page. */
+    async function withModal(appState, initialTab, body) {
+        setHistoryManagerDependencies({ AppState: appState, appInit: createMockAppInit(), showNotification: () => {} });
+        const mgr = new HistoryManager();
+        mgr.openModal(initialTab);
+        try {
+            await body(mgr, mgr.modalOverlay);
+        } finally {
+            mgr.closeModal();
+            await new Promise(r => setTimeout(r, 300));
+            clearHistoryTabs();
+        }
+    }
+
+    const tabNames = (dialog) => [...dialog.querySelectorAll('.history-tab')].map(tab => tab.dataset.tab).join('|');
+    const tabButton = (dialog, id) => [...dialog.querySelectorAll('.history-tab')].find(tab => tab.dataset.tab === id);
+
+    await test('the registry refuses an unusable tab, the modal\'s own ids and a taken id', () => {
+        clearHistoryTabs();
+        const { def } = createTabDefinition();
+        const refused = (bad) => {
+            try { registerHistoryTab(bad); } catch { return true; }
+            return false;
+        };
+        try {
+            if (!refused({ ...def, id: 'events' })) throw new Error('"events" was accepted');
+            if (!refused({ ...def, id: 'cleared' })) throw new Error('"cleared" was accepted');
+            if (!refused({ ...def, id: 'has space' })) throw new Error('an id with a space was accepted');
+            if (!refused({ ...def, pluginId: '' })) throw new Error('a missing pluginId was accepted');
+            if (!refused({ ...def, icon: undefined })) throw new Error('a missing icon was accepted');
+            if (!refused({ ...def, labelKey: 5 })) throw new Error('a non-string labelKey was accepted');
+            if (!refused({ ...def, render: 'x' })) throw new Error('a non-function render was accepted');
+            if (!refused({ ...def, hasContent: true })) throw new Error('a non-function hasContent was accepted');
+            const unregister = registerHistoryTab(def);
+            if (!refused(def)) throw new Error('the same id was accepted twice');
+            unregister();
+            if (getHistoryTab(TAB_ID) !== null) throw new Error('unregister left the definition behind');
+        } finally { clearHistoryTabs(); }
+    });
+
+    await test('with no plugin tab and no cleared tasks the modal has no tab row (as before plugins)', async () => {
+        clearHistoryTabs();
+        await withModal(createMockAppState(), 'events', (mgr, dialog) => {
+            if (dialog.querySelector('.history-tabs')) throw new Error('a tab row was drawn');
+            if (mgr.activeTab !== 'events') throw new Error(`active tab is ${mgr.activeTab}`);
+        });
+    });
+
+    await test('a tab is offered only where its plugin is turned on and has something to show', () => {
+        clearHistoryTabs();
+        try {
+            const { def } = createTabDefinition({ hasContent: ({ routineId }) => routineId === ROUTINE });
+            registerHistoryTab(def);
+            const on = pluginAppState().get();
+            if (getHistoryTabsForRoutine(on, ROUTINE).length !== 1) throw new Error('not offered in the routine it is on for');
+            if (getHistoryTabsForRoutine(pluginAppState(['other']).get(), ROUTINE).length !== 0) throw new Error('offered in a routine the plugin is off for');
+            if (getHistoryTabsForRoutine(createMockAppState().get(), ROUTINE).length !== 0) throw new Error('offered with the plugin never added');
+            if (getHistoryTabsForRoutine(pluginAppState(['other']).get(), 'other').length !== 0) throw new Error('offered where hasContent says no');
+            if (getHistoryTabsForRoutine(on, null).length !== 0) throw new Error('offered with no routine open');
+            clearHistoryTabs();
+            registerHistoryTab(createTabDefinition({ hasContent: () => { throw new Error('boom'); } }).def);
+            if (getHistoryTabsForRoutine(on, ROUTINE).length !== 0) throw new Error('a hasContent that throws must not offer the tab');
+        } finally { clearHistoryTabs(); }
+    });
+
+    await test('a plugin tab sits beside Events, draws the plugin\'s content, and hides Clear All', async () => {
+        clearHistoryTabs();
+        const { def, calls, root } = createTabDefinition();
+        registerHistoryTab(def);
+        await withModal(pluginAppState(), 'events', (mgr, dialog) => {
+            if (tabNames(dialog) !== `events|${TAB_ID}`) throw new Error(`tabs are ${tabNames(dialog)}`);
+            const button = tabButton(dialog, TAB_ID);
+            if (button.getAttribute('role') !== 'tab') throw new Error('the plugin tab has no tab role');
+            if (button.getAttribute('aria-controls') !== dialog.querySelector('.history-modal-content').id) throw new Error('aria-controls does not name the panel');
+            if (!button.textContent.includes(getLabel('plugin.taskTimerTab'))) throw new Error(`the tab is named "${button.textContent}"`);
+            if (!button.querySelector('svg')) throw new Error('the tab has no icon');
+            const action = dialog.querySelector('.history-action-btn');
+            if (action.hidden) throw new Error('Clear All is hidden on Events');
+
+            button.click();
+            const panel = dialog.querySelector('.history-modal-content');
+            if (mgr.activeTab !== TAB_ID) throw new Error(`active tab is ${mgr.activeTab}`);
+            if (panel.firstElementChild !== root || panel.children.length !== 1) throw new Error('the panel does not hold the plugin\'s element');
+            if (calls.length !== 1 || calls[0].routineId !== ROUTINE || calls[0].isRefresh !== false) throw new Error(`render got ${JSON.stringify(calls)}`);
+            if (button.getAttribute('aria-selected') !== 'true' || button.getAttribute('tabindex') !== '0') throw new Error('the plugin tab is not marked selected');
+            if (panel.getAttribute('aria-labelledby') !== button.id) throw new Error('the panel is not labelled by the plugin tab');
+            if (!action.hidden) throw new Error('Clear All is shown on a plugin\'s tab');
+
+            tabButton(dialog, 'events').click();
+            if (panel.contains(root)) throw new Error('the plugin\'s content stayed after leaving its tab');
+            if (action.hidden) throw new Error('Clear All did not come back on Events');
+            if (refreshHistoryTab(TAB_ID)) throw new Error('a tab that is not on screen was redrawn');
+        });
+    });
+
+    await test('openModal opens on a plugin tab by id, and falls back to Events for one that is not offered', async () => {
+        clearHistoryTabs();
+        const { def, calls } = createTabDefinition();
+        registerHistoryTab(def);
+        await withModal(pluginAppState(), TAB_ID, (mgr, dialog) => {
+            if (mgr.activeTab !== TAB_ID || calls.length !== 1) throw new Error('did not open on the plugin tab');
+            if (!dialog.querySelector('.history-action-btn').hidden) throw new Error('Clear All is shown');
+        });
+        registerHistoryTab(def);
+        await withModal(pluginAppState(['other']), TAB_ID, (mgr, dialog) => {
+            if (mgr.activeTab !== 'events') throw new Error(`opened on ${mgr.activeTab} in a routine the plugin is off for`);
+            if (dialog.querySelector('.history-tabs')) throw new Error('a tab row was drawn');
+        });
+        await withModal(pluginAppState(), 'no.such.tab', (mgr) => {
+            if (mgr.activeTab !== 'events') throw new Error(`opened on ${mgr.activeTab} for an unknown id`);
+        });
+    });
+
+    await test('a redraw happens only while the tab is on screen, says so, and keeps the scroll position', async () => {
+        clearHistoryTabs();
+        // A plugin that hands back a NEW element on every draw: replacing the
+        // panel's content is what would lose the scroll position.
+        const calls = [];
+        const { def } = createTabDefinition({
+            render: (ctx) => {
+                calls.push(ctx);
+                const fresh = document.createElement('div');
+                fresh.style.height = '3000px';
+                return fresh;
+            }
+        });
+        registerHistoryTab(def);
+        await withModal(pluginAppState(), TAB_ID, (mgr, dialog) => {
+            const panel = dialog.querySelector('.history-modal-content');
+            // The test page does not load history.css: make the panel the scroll box it is in the app.
+            panel.style.maxHeight = '120px';
+            panel.style.overflowY = 'auto';
+            panel.scrollTop = 200;
+            if (panel.scrollTop !== 200) throw new Error('the panel did not scroll (test setup)');
+            if (!refreshHistoryTab(TAB_ID)) throw new Error('the tab on screen was not redrawn');
+            if (calls.length !== 2 || calls[1].isRefresh !== true) throw new Error(`render got ${JSON.stringify(calls)}`);
+            if (panel.scrollTop !== 200) throw new Error(`scroll position moved to ${panel.scrollTop}`);
+            // What undo/redo calls: on a plugin's tab it must be a redraw, not a fresh open.
+            mgr.refreshIfOpen();
+            if (calls.length !== 3 || calls[2].isRefresh !== true) throw new Error('refreshIfOpen drew the plugin tab afresh');
+        });
+        if (refreshHistoryTab(TAB_ID)) throw new Error('redrawn after the modal closed');
+    });
+
+    await test('a tab whose plugin is removed while on screen gives way to Events', async () => {
+        clearHistoryTabs();
+        const { def, root } = createTabDefinition();
+        const unregister = registerHistoryTab(def);
+        await withModal(pluginAppState(), TAB_ID, (mgr, dialog) => {
+            unregister();
+            if (mgr.activeTab !== 'events') throw new Error(`active tab is ${mgr.activeTab}`);
+            if (tabButton(dialog, TAB_ID)) throw new Error('the removed plugin\'s tab button is still there');
+            if (dialog.contains(root)) throw new Error('the removed plugin\'s content is still there');
+            if (dialog.querySelector('.history-action-btn').hidden) throw new Error('Clear All did not come back');
+        });
+    });
+
+    await test('a tab that draws nothing or throws gives way to Events', async () => {
+        for (const render of [() => null, () => { throw new Error('boom'); }]) {
+            clearHistoryTabs();
+            registerHistoryTab(createTabDefinition({ render }).def);
+            await withModal(pluginAppState(), TAB_ID, (mgr, dialog) => {
+                if (mgr.activeTab !== 'events') throw new Error(`active tab is ${mgr.activeTab}`);
+                if (tabButton(dialog, TAB_ID)) throw new Error('the tab button is still there');
+            });
         }
     });
 

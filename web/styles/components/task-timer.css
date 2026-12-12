@@ -112,42 +112,27 @@ body.focus-mode .task-timer-strip {
 }
 
 /* -----------------------------------------------------------------------------
-   Timer History dialog
+   The Times tab in the History modal
    ----------------------------------------------------------------------------- */
 
-/* Colour contract, the same as the About, History and Achievements dialogs
-   (modals.css): every line reads the modal's own text colours
-   (--modal-text-effective / -muted-effective, dark-aware and following
-   Personalization) and the dividers are a tint of that text, so they sit on
-   any theme's glass. Until Dec 2026 the secondary lines were the app-wide
-   --theme-text-muted (#717171): on the modal glass over the dimmed page the
-   date and "In progress" measured 2.7-3.2:1 in every light theme. */
+/* Drawn inside the History modal's tab panel (.history-modal-content, which
+   pads and scrolls it). Colour contract, the same as the History modal's own
+   tabs and the About and Achievements dialogs (modals.css): every line reads
+   the modal's own text colours (--modal-text-effective / -muted-effective,
+   dark-aware and following Personalization) and the dividers are a tint of
+   that text, so they sit on any theme's glass. Until Dec 2026 the secondary
+   lines were the app-wide --theme-text-muted (#717171): on the modal glass
+   over the dimmed page the date and "In progress" measured 2.7-3.2:1 in every
+   light theme. */
 
 .task-timer-history {
-    --modal-pad: var(--space-5);
-    width: var(--modal-width-md);
-    padding: var(--modal-pad);
-    border-radius: var(--modal-radius);
-    text-align: center;
-}
-
-.task-timer-history-title {
-    margin: 0;
-    font-size: var(--modal-title-size);
-    font-weight: var(--modal-title-weight);
-}
-
-.task-timer-history .modal-subtitle {
-    margin: var(--space-1) 0 var(--space-4);
+    color: var(--modal-text-effective);
 }
 
 .task-timer-history-list {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    max-height: 50vh;
-    overflow-y: auto;
-    text-align: left;
 }
 
 .task-timer-cycle {

@@ -11,7 +11,7 @@ import { createDIModule, required, optional } from '../core/diBase.js';
 import { getPriorityLevel, getLevelColor, hasPriority } from '../utils/priorityLevel.js';
 import { COLORS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DEFAULT_PRIORITY_SWATCHES } from '../core/constants.js';
 import { getLabel, getIcon } from '../labels/labelResolver.js';
-import { getIcon as getSvgIcon } from '../utils/icons.js';
+import { getIcon as getSvgIcon, createIconElement } from '../utils/icons.js';
 import { handleVerticalArrowNav, handleHorizontalArrowNav } from '../utils/keyboardNav.js';
 import { isClickOnNotification, restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.js';
 // Local-midnight parse for date-only "YYYY-MM-DD" dueDates — new Date() reads
@@ -20,6 +20,7 @@ import { parseDateAsLocal } from '../recurring/recurringDateUtils.js';
 import {  } from '../utils/styleValidators.js';
 import { getActiveRoutineId, getAutoClearSettings, getRoutine } from '../utils/cycleMode.js';
 import { landOnTasks } from '../utils/landOnTasks.js';
+import { getHistoryTabsForRoutine, showHistoryTab, refreshHistoryTab, hideHistoryTab } from './historyTabRegistry.js';
 
 // ============================================================================
 // CONSTANTS
@@ -60,7 +61,9 @@ export class HistoryManager {
     constructor(overrides = {}) {
         this.deps = di.resolve(overrides);
         this.modalOverlay = null;
-        this.activeTab = 'events'; // 'events' or 'cleared'
+        this.activeTab = 'events'; // 'events', 'cleared', or the id of a plugin's tab (historyTabRegistry.js)
+        /** The plugin tabs offered while the modal is open, as listed when it opened. */
+        this._pluginTabs = [];
         this.isRecreateMode = false;
         this.selectedTasks = new Set();
     }
@@ -291,7 +294,8 @@ export class HistoryManager {
 
     /**
      * Open the history modal
-     * @param {string} [initialTab='events'] - Initial tab to show ('events' or 'cleared')
+     * @param {string} [initialTab='events'] - Initial tab to show: 'events', 'cleared', or the id of
+     *   a plugin's tab. A plugin tab that is not offered in the open routine falls back to 'events'.
      * @returns {void}
      */
     openModal(initialTab = 'events') {
@@ -299,7 +303,13 @@ export class HistoryManager {
             this.closeModal();
         }
 
-        this.activeTab = initialTab;
+        // Plugin tabs are listed once, here: a tab neither appears nor
+        // disappears under the user while the modal is open (it is removed
+        // only when its plugin is, see _leavePluginTab).
+        const state = this.deps.AppState.get?.();
+        this._pluginTabs = getHistoryTabsForRoutine(state, getActiveRoutineId(state));
+        const isOwnTab = initialTab === 'events' || initialTab === 'cleared';
+        this.activeTab = isOwnTab || this._pluginTabs.some(tab => tab.id === initialTab) ? initialTab : 'events';
         this.isRecreateMode = false;
         this.selectedTasks.clear();
 
@@ -312,6 +322,10 @@ export class HistoryManager {
 
         // Get cleared tasks count for badge
         const clearedCount = this._getClearedTasksCount();
+        // The tab row appears when there is more than Events to choose from.
+        // Cleared Tasks is offered when the routine has any (or was asked for).
+        const showClearedTab = clearedCount > 0 || this.activeTab === 'cleared';
+        const showTabs = clearedCount > 0 || this._pluginTabs.length > 0;
 
         this.modalOverlay.innerHTML = `
             <div class="history-modal has-corner-logo">
@@ -319,15 +333,17 @@ export class HistoryManager {
                     <h2 class="history-title"><span class="icon" aria-hidden="true">${getSvgIcon('history')}</span> ${getLabel('history.title')}</h2>
                     <button class="history-action-btn history-action-btn--danger">${getLabel('history.clearAll')}</button>
                 </header>
-                ${clearedCount > 0 ? `
+                ${showTabs ? `
                 <div class="history-tabs" role="tablist" aria-label="${getLabel('history.title')}">
-                    <button class="history-tab" data-tab="events" role="tab" id="history-tab-events"
-                            aria-controls="history-tabpanel" aria-selected="false" tabindex="-1">📜 ${getLabel('history.events')}</button>
-                    <button class="history-tab" data-tab="cleared" role="tab" id="history-tab-cleared"
-                            aria-controls="history-tabpanel" aria-selected="false" tabindex="-1">✓ ${getLabel('history.clearedTasks')} <span class="history-tab-badge">${clearedCount}</span></button>
+                    <button class="${DOM_CLASSES.HISTORY_TAB}" data-tab="events" role="tab" id="${DOM_IDS.HISTORY_TAB}-events"
+                            aria-controls="${DOM_IDS.HISTORY_TABPANEL}" aria-selected="false" tabindex="-1">📜 ${getLabel('history.events')}</button>
+                    ${showClearedTab ? `
+                    <button class="${DOM_CLASSES.HISTORY_TAB}" data-tab="cleared" role="tab" id="${DOM_IDS.HISTORY_TAB}-cleared"
+                            aria-controls="${DOM_IDS.HISTORY_TABPANEL}" aria-selected="false" tabindex="-1">✓ ${getLabel('history.clearedTasks')} <span class="history-tab-badge">${clearedCount}</span></button>
+                    ` : ''}
                 </div>
                 ` : ''}
-                <div class="history-modal-content" id="history-tabpanel" role="tabpanel" tabindex="0"></div>
+                <div class="history-modal-content" id="${DOM_IDS.HISTORY_TABPANEL}" role="tabpanel" tabindex="0"></div>
                 <div class="history-reset-section">
                     <button class="history-reset-progress-btn">${getLabel('history.resetRoutineProgress')}</button>
                 </div>
@@ -338,6 +354,10 @@ export class HistoryManager {
                 <button class="${DOM_CLASSES.CLOSE_BAR} ${DOM_CLASSES.MODAL_CLOSE_BAR} ${DOM_CLASSES.HISTORY_BACK_BTN}">${getLabel('button.close')}</button>
             </div>
         `;
+
+        // Plugin tabs are built as elements, after the modal's own two.
+        const tabList = this.modalOverlay.querySelector(DOM_SELECTORS.HISTORY_TABS);
+        if (tabList) this._pluginTabs.forEach(tab => tabList.appendChild(this._createPluginTabButton(tab)));
 
         document.body.appendChild(this.modalOverlay);
         this.modalOverlay._previousFocus = document.activeElement;
@@ -353,6 +373,10 @@ export class HistoryManager {
         // Render content
         this._renderModalContent();
 
+        // The header button belongs to the tab: Clear All for Events, Recreate
+        // for Cleared Tasks, none for a plugin's tab.
+        this._updateActionButton();
+
         // Animate in and move focus to the Close bar. It was the first focusable
         // element while it sat in the header as a back arrow; now the first one
         // is Clear All, which focus must not land on by default.
@@ -363,12 +387,82 @@ export class HistoryManager {
             if (closeBar) closeBar.focus();
 
             // Trigger appropriate guided tour
-            if (this.activeTab === 'cleared') {
-                this.deps.showClearedTasksTourNotification?.();
-            } else {
-                this.deps.showHistoryTourNotification?.();
-            }
+            this._showTourForTab(this.activeTab);
         });
+    }
+
+    /**
+     * A plugin's tab button. Built as an element: the icon comes from the icon
+     * registry and the name goes in as text.
+     * @private
+     * @param {Object} tab - A definition from historyTabRegistry.js
+     * @returns {HTMLButtonElement}
+     */
+    _createPluginTabButton(tab) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = DOM_CLASSES.HISTORY_TAB;
+        button.dataset.tab = tab.id;
+        button.id = `${DOM_IDS.HISTORY_TAB}-${tab.id}`;
+        button.setAttribute('role', 'tab');
+        button.setAttribute('aria-controls', DOM_IDS.HISTORY_TABPANEL);
+        button.setAttribute('aria-selected', 'false');
+        button.setAttribute('tabindex', '-1');
+        const icon = document.createElement('span');
+        icon.className = DOM_CLASSES.ICON;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.appendChild(createIconElement(tab.icon));
+        button.append(icon, ` ${getLabel(tab.labelKey)}`);
+        return button;
+    }
+
+    /**
+     * @private
+     * @param {string} tab
+     * @returns {boolean} True for a plugin's tab, false for Events and Cleared Tasks
+     */
+    _isPluginTab(tab = this.activeTab) {
+        return tab !== 'events' && tab !== 'cleared';
+    }
+
+    /**
+     * The guided tour that belongs to a tab. A plugin's tab has none.
+     * @private
+     * @param {string} tab
+     */
+    _showTourForTab(tab) {
+        if (tab === 'cleared') {
+            this.deps.showClearedTasksTourNotification?.();
+        } else if (tab === 'events') {
+            this.deps.showHistoryTourNotification?.();
+        }
+    }
+
+    /**
+     * The plugin behind the tab on screen was removed, or its tab drew nothing:
+     * take its button away and show Events.
+     * @private
+     * @param {string} tabId
+     */
+    _leavePluginTab(tabId) {
+        this._pluginTabs = this._pluginTabs.filter(tab => tab.id !== tabId);
+        if (!this.modalOverlay) return;
+        const button = [...this.modalOverlay.querySelectorAll(DOM_SELECTORS.HISTORY_TAB)].find(tab => tab.dataset.tab === tabId);
+        if (button) {
+            const tracked = this._tabHandlers?.find(entry => entry.element === button);
+            if (tracked) {
+                button.removeEventListener('click', tracked.handler);
+                this._tabHandlers = this._tabHandlers.filter(entry => entry !== tracked);
+            }
+            const hadFocus = button === document.activeElement;
+            button.remove();
+            if (hadFocus) this.modalOverlay.querySelector(DOM_SELECTORS.HISTORY_BACK_BTN)?.focus();
+        }
+        if (this.activeTab !== tabId) return;
+        this.activeTab = 'events';
+        this._updateTabStyles();
+        this._renderModalContent();
+        this._updateActionButton();
     }
 
     /**
@@ -376,9 +470,14 @@ export class HistoryManager {
      * Called by undo/redo to refresh cleared tasks tab without closing.
      */
     refreshIfOpen() {
-        if (this.modalOverlay?.open) {
-            this._renderModalContent();
+        if (!this.modalOverlay?.open) return;
+        // A plugin's tab redraws from its plugin's state and keeps what the
+        // user expanded; drawing it afresh here would reset that.
+        if (this._isPluginTab()) {
+            refreshHistoryTab(this.activeTab);
+            return;
         }
+        this._renderModalContent();
     }
 
     /**
@@ -423,6 +522,8 @@ export class HistoryManager {
             this.modalOverlay.querySelector(DOM_SELECTORS.CLEARED_VIEW_RECURRING)?.removeEventListener('click', this._recurringLinkHandler);
             this._recurringLinkHandler = null;
         }
+        // A plugin's tab is no longer on screen: its plugin stops redrawing it.
+        hideHistoryTab(this.modalOverlay.querySelector(DOM_SELECTORS.HISTORY_MODAL_CONTENT));
 
         this.modalOverlay.style.opacity = '0';
         this.modalOverlay.querySelector(DOM_SELECTORS.HISTORY_MODAL).style.transform = 'translateY(20px)';
@@ -510,11 +611,7 @@ export class HistoryManager {
                     this._updateActionButton();
 
                     // Trigger appropriate tour for the new tab
-                    if (newTab === 'cleared') {
-                        this.deps.showClearedTasksTourNotification?.();
-                    } else {
-                        this.deps.showHistoryTourNotification?.();
-                    }
+                    this._showTourForTab(newTab);
                 }
             };
             this._tabHandlers.push({ element: tab, handler });
@@ -612,11 +709,32 @@ export class HistoryManager {
         const content = this.modalOverlay?.querySelector(DOM_SELECTORS.HISTORY_MODAL_CONTENT);
         if (!content) return;
 
+        if (this._isPluginTab()) {
+            this._renderPluginTabContent(content);
+            return;
+        }
+        hideHistoryTab(content);
         if (this.activeTab === 'cleared') {
             this._renderClearedTasksContent(content);
         } else {
             this._renderEventsContent(content);
         }
+    }
+
+    /**
+     * Hand the panel to the plugin whose tab is active. The plugin draws its
+     * own content (historyTabRegistry.js); when it cannot, Events is shown.
+     * @private
+     * @param {HTMLElement} content - The tab panel
+     */
+    _renderPluginTabContent(content) {
+        const tabId = this.activeTab;
+        const state = this.deps.AppState.get?.();
+        const drawn = showHistoryTab(tabId, content, {
+            routineId: getActiveRoutineId(state),
+            onRemoved: () => this._leavePluginTab(tabId)
+        });
+        if (!drawn) this._leavePluginTab(tabId);
     }
 
     /**
@@ -1076,7 +1194,7 @@ export class HistoryManager {
             tab.setAttribute('tabindex', isActive ? '0' : '-1');
         });
         const panel = this.modalOverlay.querySelector(DOM_SELECTORS.HISTORY_MODAL_CONTENT);
-        const activeTab = this.modalOverlay.querySelector(`${DOM_SELECTORS.HISTORY_TAB}[data-tab="${this.activeTab}"]`);
+        const activeTab = [...this.modalOverlay.querySelectorAll(DOM_SELECTORS.HISTORY_TAB)].find(tab => tab.dataset.tab === this.activeTab);
         if (panel && activeTab?.id) panel.setAttribute('aria-labelledby', activeTab.id);
     }
 
@@ -1115,6 +1233,9 @@ export class HistoryManager {
                 actionBtn.className = 'history-action-btn history-action-btn--primary';
                 actionBtn.hidden = false;
             }
+        } else {
+            // A plugin's tab brings its own controls; Clear All is about events.
+            actionBtn.hidden = true;
         }
     }
 

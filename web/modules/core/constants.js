@@ -517,7 +517,7 @@ export const LIMITS = Object.freeze({
     DUE_DATE_NOTIFY_HOUR: 9,              // Local hour on the due day at which a dated task's system notification fires when the task has no due time
     DUE_DATE_WEEKDAY_SPAN: 6,             // days - A due date up to this many days ahead is shown as its weekday ("Fri"); further out as a short date
     NATIVE_DUE_DATE_SCHEDULE_MAX: 30,     // Max due-day notifications pre-scheduled natively (one per day that has due tasks); also the cancel range
-    TASK_TIMER_HISTORY_PAGE: 20,          // Task Timer plugin: cycle timings listed in Timer History before "Show older"
+    TASK_TIMER_HISTORY_PAGE: 20,          // Task Timer plugin: cycle timings listed in the History modal's Times tab before "Show older"
     TASK_TIMER_MAX_SEGMENT_MS: 86400000,  // 24h - Task Timer plugin: the longest time one run may record. Guards against a device clock that jumped forward; a longer run is saved as this
     TASK_TIMER_COUNT_FOLLOWS_RESET_MS: 5000,  // 5s - Task Timer plugin: how long after a reset a raised cycle count still belongs to it. The app writes the two a few milliseconds apart; this allows for a slow device and no more
     TASK_TIMER_TASK_NAME_MAX: 80,         // chars - Task Timer plugin: longest task name kept in a timing record
@@ -1317,6 +1317,7 @@ export const DOM_CLASSES = Object.freeze({
     MINI_CYCLE_BTN_CONFIRM: 'miniCycle-btn-confirm',
     CHANGE_RECURRING_BTN: 'change-recurring-btn',
     HISTORY_BACK_BTN: 'history-back-btn',
+    HISTORY_TAB: 'history-tab',   // a tab in the History modal: Events, Cleared Tasks, and a plugin's (features/historyTabRegistry.js)
     ACHIEVEMENTS_BACK_BTN: 'achievements-back-btn',
     // Settings' full-width row layout; the look comes from .btn + a role.
     SETTINGS_BTN: 'settings-btn',
@@ -1444,20 +1445,19 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_STRIP: 'task-timer-strip',          /* Task Timer plugin: its strip in the routine footer */
     TASK_TIMER_STRIP_RUNNING: 'task-timer-strip--running',
     TASK_TIMER_STRIP_ASKING: 'task-timer-strip--asking',   /* …while it asks what to do with an interrupted run */
-    // Task Timer plugin: the parts of its strip and of the Timer History dialog
-    // (other/taskTimerPlugin.js builds both; styles/components/task-timer.css).
+    // Task Timer plugin: the parts of its strip and of its Times tab in the
+    // History modal (other/taskTimerPlugin.js builds both; styles/components/task-timer.css).
     TASK_TIMER_ICON: 'task-timer-icon',   /* the clock at the left of the strip */
     TASK_TIMER_READOUT: 'task-timer-readout',   /* the times and the running task */
     TASK_TIMER_LABEL: 'task-timer-label',   /* "Cycle time" / "Last cycle" */
-    TASK_TIMER_TIME: 'task-timer-time',   /* an elapsed time (tabular figures), in the strip and in Timer History */
+    TASK_TIMER_TIME: 'task-timer-time',   /* an elapsed time (tabular figures), in the strip and in the Times tab */
     TASK_TIMER_TASK: 'task-timer-task',   /* the running task: its name and its time */
-    TASK_TIMER_TASK_NAME: 'task-timer-task-name',   /* a task name, in the strip and in Timer History */
+    TASK_TIMER_TASK_NAME: 'task-timer-task-name',   /* a task name, in the strip and in the Times tab */
     TASK_TIMER_STATUS: 'task-timer-status',   /* "Stopped" */
     TASK_TIMER_MESSAGE: 'task-timer-message',   /* the question after an interrupted run */
     TASK_TIMER_ACTIONS: 'task-timer-actions',   /* the strip's buttons */
-    TASK_TIMER_HISTORY: 'task-timer-history',   /* Timer History: the dialog's box */
-    TASK_TIMER_HISTORY_TITLE: 'task-timer-history-title',
-    TASK_TIMER_HISTORY_LIST: 'task-timer-history-list',   /* the scrolling list of cycle timings */
+    TASK_TIMER_HISTORY: 'task-timer-history',   /* the Times tab's content: the list and its tools */
+    TASK_TIMER_HISTORY_LIST: 'task-timer-history-list',   /* the list of cycle timings */
     TASK_TIMER_HISTORY_EMPTY: 'task-timer-history-empty',
     TASK_TIMER_HISTORY_TOOLS: 'task-timer-history-tools',   /* Show older and Delete history */
     TASK_TIMER_CYCLE: 'task-timer-cycle',   /* one cycle timing (a <details>) */
@@ -1787,7 +1787,6 @@ export const DOM_IDS = Object.freeze({
     OPTION_PREVIEW_CONTENT: 'option-preview-content',
     TASK_OPTIONS_PLUGINS: 'task-options-plugins',   /* holds the customizer's Task Button Plugins section (redrawn on add / remove) */
     ROUTINE_FOOTER_SLOT: 'routine-footer-slot',     /* created on demand in the routine card by ui/routineFooterRegistry.js; absent when no plugin shows a strip */
-    TASK_TIMER_HISTORY_MODAL: 'task-timer-history-modal',   /* Task Timer plugin: the Timer History dialog (created on open, removed on close) */
 
     // ---- Preferences ----
     PREFERENCES_MODAL: 'preferences-modal',
@@ -1931,6 +1930,8 @@ export const DOM_IDS = Object.freeze({
     CURRENT_ROUTINE_CLEARED_COUNT: 'current-routine-cleared-count',
     HISTORY_BTN: 'history-btn',
     HISTORY_MODAL_DIALOG: 'history-modal-dialog',
+    HISTORY_TAB: 'history-tab',                 // prefix: a History tab's id is this, "-", and its data-tab value (history-tab-events)
+    HISTORY_TABPANEL: 'history-tabpanel',       // the History modal's one tab panel; every tab's aria-controls
     ACHIEVEMENTS_MODAL_DIALOG: 'achievements-modal-dialog',
     PER_ROUTINE_CLEARED: 'per-routine-cleared',
     THEME_UNLOCK_MESSAGE: 'theme-unlock-message',

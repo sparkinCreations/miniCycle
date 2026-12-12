@@ -298,6 +298,7 @@ var BOOT_CRITICAL = [
   './modules/features/tipArchive.js',
   './modules/features/clearedTasksManager.js',
   './modules/features/historyManager.js',
+  './modules/features/historyTabRegistry.js',
   // Storage
   './modules/storage/backupManager.js',
   './modules/storage/backupFolder.js',

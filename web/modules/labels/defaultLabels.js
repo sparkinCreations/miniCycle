@@ -255,9 +255,8 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerInterrupted:     'The timer was still running when miniCycle closed.',
         taskTimerKeepRunning:     'Keep running',
         taskTimerStopAt:          'Stop at {time}',
-        // Timer History dialog.
-        taskTimerHistoryTitle:    'Timer History',
-        taskTimerHistorySubtitle: 'Cycle times for "{name}"',
+        // The Times tab in the History modal.
+        taskTimerTab:             'Times',
         taskTimerHistoryEmpty:    'No finished cycles have been timed yet.',
         taskTimerThisCycle:       'This cycle',
         taskTimerInProgress:      'In progress',
@@ -266,7 +265,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerUnnamedTask:     'Task',
         taskTimerNoTaskTimes:     'No task was timed.',
         taskTimerShowOlder:       'Show older',
-        taskTimerDeleteHistory:   'Delete history',
+        taskTimerDeleteHistory:   'Delete timer history',
         taskTimerDeleteTitle:     'Delete timer history?',
         taskTimerDeleteMessage:   'This deletes the saved cycle times for this routine. It cannot be undone.',
         // Why a timing ended (taskTimerModel.js END_REASON).
@@ -284,7 +283,7 @@ export const DEFAULT_LABELS = deepFreeze({
         // Notifications.
         taskTimerTaskDone:        'That task is already checked off.',
         taskTimerStoppedOnSwitch: 'Timer stopped. Press Play on a task to continue when you come back.',
-        taskTimerNotSaved:        'The timer could not save. Its history may be full: delete older history in Timer History.',
+        taskTimerNotSaved:        'The timer could not save. Its history may be full: open History, then Times, and delete timer history.',
         taskTimerHistoryDeleted:  'Timer history deleted.'
     },
 

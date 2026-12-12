@@ -1,10 +1,11 @@
 /**
  * Task Timer — the first catalog plugin (pluginCatalog.js).
  *
- * Adds a Play/Pause button to each task and a strip at the bottom of the
- * routine card, in the routines the user turned it on for. Pressing Play on a
- * task starts that task's timer and the routine's cycle clock; the strip shows
- * the cycle time, stops the clock and opens the history.
+ * Adds a Play/Pause button to each task, a strip at the bottom of the routine
+ * card and a Times tab in the History modal, in the routines the user turned
+ * it on for. Pressing Play on a task starts that task's timer and the
+ * routine's cycle clock; the strip shows the cycle time, stops the clock and
+ * opens History on the Times tab, which lists each cycle's time.
  *
  * What is recorded, and when, is decided in taskTimerModel.js (pure). This
  * file is the part that touches the app: it turns clicks and plugin events
@@ -25,7 +26,7 @@
  * @module other/taskTimerPlugin
  */
 
-import { DOM_IDS, DOM_CLASSES, INTERVALS, LIMITS } from '../core/constants.js';
+import { DOM_CLASSES, INTERVALS, LIMITS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
@@ -40,6 +41,7 @@ import {
 export const TASK_TIMER_ID = 'taskTimer';
 export const TASK_TIMER_OPTION_ID = 'taskTimer.playPause';
 export const TASK_TIMER_FOOTER_ID = 'taskTimer.strip';
+export const TASK_TIMER_HISTORY_TAB_ID = 'taskTimer.times';
 
 /** END_REASON → label key. */
 const REASON_LABELS = Object.freeze({
@@ -101,8 +103,15 @@ export function createTaskTimer(host, env = {}) {
     let display = null;
     /** The strip's buttons as last drawn, by action. */
     let stripButtons = {};
-    /** The Timer History dialog while open, and the parts of it that are redrawn. */
-    let historyDialog = null;
+    /**
+     * The strip's History button; one for the life of the plugin. History is a
+     * modal dialog that hands focus back to what opened it, and the strip is
+     * redrawn while it is open (a checkpoint a minute): a button made anew on
+     * every redraw would be gone by the time the dialog closes.
+     */
+    let historyButton = null;
+    /** The Times tab's content, one element for the life of the plugin, and the parts of it that are redrawn. */
+    let historyRoot = null;
     let historyParts = null;
     let historyShown = LIMITS.TASK_TIMER_HISTORY_PAGE;
 
@@ -359,6 +368,20 @@ export function createTaskTimer(host, env = {}) {
         return button;
     }
 
+    /** The strip's History button: the same element on every redraw, its texts brought up to date. */
+    function historyStripButton() {
+        if (!historyButton) {
+            historyButton = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`);
+            historyButton.type = 'button';
+            historyButton.dataset.timerAction = 'history';
+            historyButton.dataset.footerFocus = 'history';
+        }
+        historyButton.textContent = getLabel('plugin.taskTimerHistory');
+        historyButton.setAttribute('aria-label', getLabel('plugin.taskTimerHistoryAria'));
+        stripButtons.history = historyButton;
+        return historyButton;
+    }
+
     function timeElement(name, text) {
         const node = el('span', DOM_CLASSES.TASK_TIMER_TIME, text);
         node.setAttribute('role', 'timer');
@@ -393,6 +416,8 @@ export function createTaskTimer(host, env = {}) {
             strip.addEventListener('click', onStripClick);
         }
         strip.setAttribute('aria-label', getLabel('plugin.taskTimerStripAria'));
+        // The History button is moved, not rebuilt, and moving a node drops
+        // its focus like rebuilding does: note the focus first, give it back after.
         const focused = strip.contains(document.activeElement) ? document.activeElement.dataset.footerFocus : null;
 
         const running = isRoutineRunning(data, routineId) && !asking;
@@ -432,11 +457,11 @@ export function createTaskTimer(host, env = {}) {
                 readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_STATUS, getLabel('plugin.taskTimerStopped')));
             }
             if (running) actions.appendChild(stripButton('stop', 'plugin.taskTimerStop', 'plugin.taskTimerStopAria'));
-            actions.appendChild(stripButton('history', 'plugin.taskTimerHistory', 'plugin.taskTimerHistoryAria'));
+            actions.appendChild(historyStripButton());
         } else {
             readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerLastCycle')));
             readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(last.elapsedMs)));
-            actions.appendChild(stripButton('history', 'plugin.taskTimerHistory', 'plugin.taskTimerHistoryAria'));
+            actions.appendChild(historyStripButton());
         }
 
         strip.dataset.routineId = routineId;
@@ -451,18 +476,17 @@ export function createTaskTimer(host, env = {}) {
     function onStripClick(event) {
         const button = event.target instanceof Element ? event.target.closest('button') : null;
         if (!button || !strip || !strip.contains(button)) return;
-        const routineId = strip.dataset.routineId;
         switch (button.dataset.timerAction) {
             case 'stop': enqueue(stopClock); break;
             case 'keep': enqueue(keepRunning); break;
             case 'stop-at': enqueue(stopAtCheckpoint); break;
-            case 'history': openHistory(routineId); break;
+            case 'history': host.openHistoryTab(TASK_TIMER_HISTORY_TAB_ID); break;
             default: break;
         }
     }
 
     // ------------------------------------------------------------------
-    // Timer History dialog
+    // The Times tab in the History modal
     // ------------------------------------------------------------------
 
     function cycleEntry({ title, when, elapsedMs, note, record, isOpen }) {
@@ -517,14 +541,21 @@ export function createTaskTimer(host, env = {}) {
         return { startedAt: open ? open.startedAt : (run ? run.startedAt : at), segments, tasks };
     }
 
+    /** True when a routine has anything for the Times tab: a cycle being timed, or a finished one. */
+    function hasHistory({ routineId }) {
+        const data = read();
+        return hasOpenTiming(data, routineId) || listCycles(data, routineId).length > 0;
+    }
+
     function fillHistory() {
-        if (!historyDialog) return;
-        const routineId = historyDialog.dataset.routineId;
+        if (!historyRoot) return;
+        const routineId = historyRoot.dataset.routineId;
         const data = read();
         const { list: body, older, remove } = historyParts;
-        // Every checkpoint save refills the list while a timer runs (once a
+        // Every checkpoint save redraws the tab while a timer runs (once a
         // minute). Rebuilt with the defaults, an entry the user had opened
-        // snapped shut under them and the list jumped back to the top.
+        // snapped shut under them, and the shorter list pulled the panel's
+        // scroll position back with it.
         const userOpen = new Map();
         for (const child of body.children) {
             if (child.dataset.cycleStart !== undefined) userOpen.set(child.dataset.cycleStart, child.open);
@@ -533,7 +564,6 @@ export function createTaskTimer(host, env = {}) {
             const key = String(record.startedAt);
             return userOpen.has(key) ? userOpen.get(key) : byDefault;
         };
-        const scrollTop = body.scrollTop;
 
         const entries = [];
         if (hasOpenTiming(data, routineId)) {
@@ -561,94 +591,59 @@ export function createTaskTimer(host, env = {}) {
         }
         if (entries.length === 0) entries.push(el('p', DOM_CLASSES.TASK_TIMER_HISTORY_EMPTY, getLabel('plugin.taskTimerHistoryEmpty')));
         body.replaceChildren(...entries);
-        body.scrollTop = scrollTop;
         older.hidden = cycles.length <= historyShown;
         remove.disabled = cycles.length === 0;
     }
 
     function onHistoryClick(event) {
-        if (!historyDialog) return;
-        if (event.target === historyDialog) {
-            closeHistory();
-            return;
-        }
         const button = event.target instanceof Element ? event.target.closest('button') : null;
-        if (!button) return;
+        if (!button || !historyRoot || !historyRoot.contains(button)) return;
         switch (button.dataset.timerAction) {
-            case 'close': closeHistory(); break;
             case 'older':
                 historyShown += LIMITS.TASK_TIMER_HISTORY_PAGE;
                 fillHistory();
                 break;
-            case 'delete': removeHistory(historyDialog.dataset.routineId); break;
+            case 'delete': removeHistory(historyRoot.dataset.routineId); break;
             default: break;
         }
     }
 
-    function onHistoryCancel(event) {
-        event.preventDefault();
-        closeHistory();
-    }
-
-    function openHistory(routineId) {
-        if (unloaded || !routineId) return;
-        closeHistory();
-        const routine = getRoutine(host.getState(), routineId);
-        const titleId = `${DOM_IDS.TASK_TIMER_HISTORY_MODAL}-title`;
-
-        const dialog = el('dialog');
-        dialog.id = DOM_IDS.TASK_TIMER_HISTORY_MODAL;
-        dialog.dataset.routineId = routineId;
-        dialog.setAttribute('aria-labelledby', titleId);
-
-        // A padded box in the shared modal frame (modals.css): centred title,
-        // corner logo, and a Close bar as its last child.
-        const content = el('div', `${DOM_CLASSES.MODAL_CONTENT} ${DOM_CLASSES.TASK_TIMER_HISTORY} ${DOM_CLASSES.HAS_CORNER_LOGO}`);
-        const title = el('h2', DOM_CLASSES.TASK_TIMER_HISTORY_TITLE, getLabel('plugin.taskTimerHistoryTitle'));
-        title.id = titleId;
-        const subtitle = el('p', DOM_CLASSES.MODAL_SUBTITLE, getLabel('plugin.taskTimerHistorySubtitle', {
-            vars: { name: routine && typeof routine.title === 'string' ? routine.title : '' }
-        }));
-
-        const list = el('div', DOM_CLASSES.TASK_TIMER_HISTORY_LIST);
-        const tools = el('div', DOM_CLASSES.TASK_TIMER_HISTORY_TOOLS);
-        const older = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`, getLabel('plugin.taskTimerShowOlder'));
-        older.type = 'button';
-        older.dataset.timerAction = 'older';
-        const remove = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_DANGER} ${DOM_CLASSES.BTN_SM}`, getLabel('plugin.taskTimerDeleteHistory'));
-        remove.type = 'button';
-        remove.dataset.timerAction = 'delete';
-        tools.append(older, remove);
-
-        const close = el('button', `${DOM_CLASSES.CLOSE_BAR} ${DOM_CLASSES.MODAL_CLOSE_BAR}`, getLabel('button.close'));
-        close.type = 'button';
-        close.dataset.timerAction = 'close';
-
-        content.append(title, subtitle, list, tools, close);
-        dialog.appendChild(content);
-        dialog.addEventListener('click', onHistoryClick);
-        dialog.addEventListener('cancel', onHistoryCancel);
-        document.body.appendChild(dialog);
-
-        historyDialog = dialog;
-        historyParts = { list, older, remove };
-        historyShown = LIMITS.TASK_TIMER_HISTORY_PAGE;
+    /**
+     * The Times tab's content for a routine (historyTabRegistry.js): the same
+     * element every time, filled from the stored data. Opened afresh, the list
+     * starts from its defaults: this cycle expanded, finished ones closed, the
+     * first page. On a redraw it keeps what the user expanded and paged to.
+     * @param {Object} ctx
+     * @param {string} ctx.routineId
+     * @param {boolean} ctx.isRefresh - False when the tab was just opened
+     * @returns {HTMLElement|null}
+     */
+    function renderHistoryTab({ routineId, isRefresh }) {
+        if (unloaded) return null;
+        if (!historyRoot) {
+            historyRoot = el('div', DOM_CLASSES.TASK_TIMER_HISTORY);
+            const list = el('div', DOM_CLASSES.TASK_TIMER_HISTORY_LIST);
+            const tools = el('div', DOM_CLASSES.TASK_TIMER_HISTORY_TOOLS);
+            const older = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`);
+            older.type = 'button';
+            older.dataset.timerAction = 'older';
+            const remove = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_DANGER} ${DOM_CLASSES.BTN_SM}`);
+            remove.type = 'button';
+            remove.dataset.timerAction = 'delete';
+            tools.append(older, remove);
+            historyRoot.append(list, tools);
+            historyRoot.addEventListener('click', onHistoryClick);
+            historyParts = { list, older, remove };
+        }
+        if (!isRefresh || historyRoot.dataset.routineId !== routineId) {
+            historyShown = LIMITS.TASK_TIMER_HISTORY_PAGE;
+            historyParts.list.replaceChildren();
+        }
+        historyRoot.dataset.routineId = routineId;
+        historyParts.older.textContent = getLabel('plugin.taskTimerShowOlder');
+        historyParts.remove.textContent = getLabel('plugin.taskTimerDeleteHistory');
         fillHistory();
-        dialog.showModal();
-        close.focus();
-    }
-
-    function closeHistory() {
-        const dialog = historyDialog;
-        if (!dialog) return;
-        historyDialog = null;
-        historyParts = null;
-        dialog.removeEventListener('click', onHistoryClick);
-        dialog.removeEventListener('cancel', onHistoryCancel);
-        if (dialog.open) dialog.close();
-        dialog.remove();
-        const back = stripButtons.history;
-        if (back && back.isConnected) back.focus();
+        return historyRoot;
     }
 
     // ------------------------------------------------------------------
@@ -660,7 +655,7 @@ export function createTaskTimer(host, env = {}) {
         host.refreshTaskOption(TASK_TIMER_OPTION_ID);
         host.refreshRoutineFooters();
         syncTimers();
-        fillHistory();
+        host.refreshHistoryTab(TASK_TIMER_HISTORY_TAB_ID);
     }
 
     async function load() {
@@ -677,6 +672,13 @@ export function createTaskTimer(host, env = {}) {
             onClick: (ctx) => enqueue(() => toggleTask(ctx))
         });
         host.registerRoutineFooter({ id: TASK_TIMER_FOOTER_ID, render: renderStrip });
+        host.registerHistoryTab({
+            id: TASK_TIMER_HISTORY_TAB_ID,
+            icon: 'clock',
+            labelKey: 'plugin.taskTimerTab',
+            hasContent: hasHistory,
+            render: renderHistoryTab
+        });
 
         document.addEventListener('visibilitychange', onVisibilityChange);
         window.addEventListener('pagehide', onPageHide);
@@ -695,11 +697,14 @@ export function createTaskTimer(host, env = {}) {
         checkpointId = null;
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('pagehide', onPageHide);
-        closeHistory();
         if (strip) strip.removeEventListener('click', onStripClick);
+        if (historyRoot) historyRoot.removeEventListener('click', onHistoryClick);
         strip = null;
         display = null;
         stripButtons = {};
+        historyButton = null;
+        historyRoot = null;
+        historyParts = null;
         pendingEvents = [];
     }
 
@@ -726,7 +731,6 @@ export function createTaskTimer(host, env = {}) {
         stopClock: () => enqueue(stopClock),
         keepRunning: () => enqueue(keepRunning),
         stopAtCheckpoint: () => enqueue(stopAtCheckpoint),
-        openHistory, closeHistory,
         /** Resolves when everything queued so far has run. For tests. */
         settled: () => chain,
         isAwaitingResume: () => awaitingResume
