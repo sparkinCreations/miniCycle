@@ -255,6 +255,18 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerInterrupted:     'The timer was still running when miniCycle closed.',
         taskTimerKeepRunning:     'Keep running',
         taskTimerStopAt:          'Stop at {time}',
+        // The Help window line while it asks (a tap opens the two answers), and the dialog.
+        taskTimerInterruptedLine:   { touch: 'The timer was interrupted. Tap to choose what to keep.', pointer: 'The timer was interrupted. Click to choose what to keep.' },
+        taskTimerInterruptedAction: 'Choose what to do with the interrupted timer',
+        taskTimerInterruptedTitle:  'Keep the timer running?',
+        taskTimerKeepRunningDetail: 'Count the time since miniCycle closed.',
+        taskTimerStopAtDetail:      'Leave out the time since miniCycle closed.',
+        taskTimerDecideLater:       'Not now',
+        // A task's time on its row (screen readers: "Time on this task, 2:05").
+        taskTimerTaskTime:        'Time on this task',
+        // The timer's on/off setting in Customize Task Buttons.
+        taskTimerShowStrip:            'Show timer strip',
+        taskTimerShowStripDescription: 'Show the cycle time in a strip under your tasks instead of in the Help window.',
         // The Times tab in the History modal.
         taskTimerTab:             'Times',
         taskTimerHistoryEmpty:    'No finished cycles have been timed yet.',
@@ -3066,6 +3078,10 @@ export const DEFAULT_LABELS = deepFreeze({
         windowLabel:       'Help information',
         recallAction:      'Show the last message again',
         dismissAction:     'Dismiss this message',
+        // While a plugin offers a line to rest on (Task Timer's cycle time), a
+        // tap steps on: that line, the task count and size, the last message.
+        showStatusAction:      'Show the task count and size',
+        showPluginLineAction:  'Go back to the timer',
         // Rotating tips (helpWindowManager): shown now and then while the user is
         // idle. The rest of the pool is the "helpWindow" list in loading-tips.json.
         tipRecall:         { touch: 'Missed a message? Tap here to see the last one again.', pointer: 'Missed a message? Click here to see the last one again.' },

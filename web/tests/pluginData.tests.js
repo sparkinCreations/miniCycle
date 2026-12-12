@@ -15,6 +15,8 @@ import {
     normalizePluginsSection,
     getPlugins,
     getPluginNamespace,
+    getPluginSetting,
+    normalizePluginSettings,
     setPluginNamespace,
     removePluginNamespace,
     listPluginIdsWithData,
@@ -123,6 +125,41 @@ export async function runPluginDataTests(resultsDiv, isPartOfSuite = false) {
         if (getPluginNamespace(state, 'constructor') !== null) throw new Error('prototype name found');
         if (!removePluginNamespace(state, 'taskTimer') || 'plugins' in state) throw new Error('section not dropped');
         if (getPlugins(state) !== null) throw new Error('getPlugins not null');
+    });
+
+    await test('settings: only on/off values under safe ids are kept, and a namespace without any is stored as before', () => {
+        const hostile = JSON.parse('{"showStrip":true,"quiet":false,"__proto__":true,"constructor":true,"a b":true,"count":3,"name":"x","nested":{"a":true}}');
+        const kept = normalizePluginSettings(hostile);
+        if (JSON.stringify(kept) !== '{"showStrip":true,"quiet":false}') throw new Error(`kept ${JSON.stringify(kept)}`);
+        if (({}).showStrip !== undefined) throw new Error('prototype polluted');
+        for (const nothing of [undefined, null, [], 'yes', {}, { count: 3 }]) {
+            if (normalizePluginSettings(nothing) !== null) throw new Error(`kept something for ${JSON.stringify(nothing)}`);
+        }
+        const many = {};
+        for (let i = 0; i < PLUGIN_STORAGE.MAX_SETTINGS + 5; i++) many[`s${i}`] = true;
+        if (Object.keys(normalizePluginSettings(many)).length !== PLUGIN_STORAGE.MAX_SETTINGS) throw new Error('more than MAX_SETTINGS kept');
+
+        const state = sampleDocument();
+        setPluginNamespace(state, 'taskTimer', samplePlugins().taskTimer);
+        if ('settings' in getPluginNamespace(state, 'taskTimer')) throw new Error('an empty settings map was stored');
+        if (getPluginSetting(state, 'taskTimer', 'showStrip') !== false) throw new Error('default fallback is not off');
+        if (getPluginSetting(state, 'taskTimer', 'showStrip', true) !== true) throw new Error('the default the caller gave was not used');
+        if (getPluginSetting(state, 'neverAdded', 'showStrip', true) !== true) throw new Error('no namespace: the default should apply');
+
+        setPluginNamespace(state, 'taskTimer', { ...getPluginNamespace(state, 'taskTimer'), settings: { showStrip: true, junk: 'x' } });
+        if (JSON.stringify(getPluginNamespace(state, 'taskTimer').settings) !== '{"showStrip":true}') throw new Error('settings not normalized on write');
+        if (getPluginSetting(state, 'taskTimer', 'showStrip') !== true) throw new Error('stored value not read');
+        if (getPluginSetting(state, 'taskTimer', 'toString') !== false) throw new Error('an inherited name read as a setting');
+        if (getPluginNamespace(state, 'taskTimer').data.sessions.length !== 1) throw new Error('the data changed with the settings');
+    });
+
+    await test('settings: a restore carries them with the section of the plugin', () => {
+        const plugins = samplePlugins();
+        plugins.taskTimer.settings = { showStrip: true };
+        const { payload } = preparePluginsForRestore(JSON.stringify(sampleDocument(plugins)), sampleDocument());
+        if (JSON.parse(payload).plugins.taskTimer.settings.showStrip !== true) throw new Error('the settings in the backup were lost');
+        const carried = preparePluginsForRestore(JSON.stringify(sampleDocument()), sampleDocument(plugins));
+        if (JSON.parse(carried.payload).plugins.taskTimer.settings.showStrip !== true) throw new Error('the settings on the device were lost');
     });
 
     await test('set: refuses invalid ids, unsafe data and writes past MAX_BYTES, changing nothing', () => {

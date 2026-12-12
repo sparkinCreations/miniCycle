@@ -1,7 +1,7 @@
 # miniCycle Schema 2.6 Documentation
 
 **Version**: See [PROJECT_STATS.md](../PROJECT_STATS.md)
-**Last verified:** Nov 10 2026 · `plugins` section added Dec 7 2026
+**Last verified:** Nov 10 2026 · `plugins` section added Dec 7 2026 · plugin `settings` added Dec 12 2026
 
 Schema 2.6 (shipped with v2.573, Sep 19 2026): routines keyed by a generated id under `data.routine`, priority as a level, one `autoClear` map. Checked field by field against `createInitialSchemaData()`, `schemaMigration26.js` and the modules that write each field.
 
@@ -306,6 +306,7 @@ colours of the user's own, the Golden or Ocean preset is written into `settings.
       enabledRoutineIds: ["routine-…"],
       lastUsedPluginVersion: "1.0.0",
       dataVersion: 1,                      // the plugin's own version, not the schema's
+      settings: { showStrip: true },       // OPTIONAL — absent until the user changes one
       data: { /* owned by the plugin */ }
     }
   }
@@ -694,6 +695,7 @@ Core Paths"): add an allowlist to any of those paths and that group fails.
 | `enabledRoutineIds` | string[] | Routines that show the plugin's controls (per-routine opt-in) |
 | `lastUsedPluginVersion` | string \| null | Plugin version that last wrote the namespace |
 | `dataVersion` | integer ≥ 1 | The plugin's own data version. A third, independent stamp: not the document's `schemaVersion`, not a task's `schemaVersion` |
+| `settings` | `{ [settingId]: boolean }` | **Optional.** The plugin's on/off settings, as the user left them. Absent until one is changed; a setting not stored reads as the default in the plugin's catalog entry. Only boolean values under valid ids are kept, at most `PLUGIN_STORAGE.MAX_SETTINGS` (`normalizePluginSettings`). Written by `PluginController.setSetting`, read by the plugin through `host.getSetting(id, fallback)` |
 | `data` | any JSON | Owned by the plugin; nothing else reads it |
 
 Rules (`modules/utils/pluginData.js`):

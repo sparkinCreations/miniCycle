@@ -11,10 +11,12 @@
 
 import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
-import { getPluginNamespace, isValidPluginId, setPluginNamespace } from '../utils/pluginData.js';
+import { getPluginNamespace, getPluginSetting, isValidPluginId, setPluginNamespace } from '../utils/pluginData.js';
 import { registerTaskOption, refreshTaskOption } from '../task/taskOptionRegistry.js';
 import { registerRoutineFooter, renderRoutineFooters } from '../ui/routineFooterRegistry.js';
 import { registerHistoryTab, refreshHistoryTab, getHistoryTab } from '../features/historyTabRegistry.js';
+import { registerHelpLine, refreshHelpLines, isHelpWindowOn } from '../ui/helpLineRegistry.js';
+import { registerTaskNote, refreshTaskNote } from '../task/taskNoteRegistry.js';
 import { derivePluginEvents, derivePluginVisibilityEvents, PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 
 const di = createDIModule('BasicPluginSystem', {
@@ -27,6 +29,9 @@ const di = createDIModule('BasicPluginSystem', {
     AppGlobalState: optional(null),
     // For host.confirm(): a plugin asks before it deletes its own data.
     showConfirmationModal: optional(null),
+    // For host.choose(): a question with named answers that can be put off
+    // (Task Timer's "keep running, or stop at 1:36 PM?").
+    showChoiceModal: optional(null),
     // For host.openHistoryTab(): the History modal, opened on a plugin's tab.
     openHistoryModal: optional(null)
 });
@@ -391,8 +396,10 @@ class PluginManager {
     /**
      * The host object handed to one plugin: the whole surface a plugin has on
      * the app. It reads state, reads and writes only its OWN namespace of the
-     * document's `plugins` section (pluginData.js), and adds task buttons
-     * through the task option registry — never by touching task DOM.
+     * document's `plugins` section (pluginData.js), and adds its controls
+     * through the registries — task buttons, a note on the task rows, a strip
+     * in the routine card, a line in the Help window, a History tab — never by
+     * touching the app's own DOM.
      * @param {MiniCyclePlugin} plugin
      * @returns {Object}
      * @private
@@ -518,6 +525,42 @@ class PluginManager {
             },
 
             /**
+             * Offer a line for the Help window to rest on, in the routines
+             * this plugin is shown in. Removed automatically when the plugin
+             * is disabled; the window then rests on its status line again.
+             * @param {Object} definition - See ui/helpLineRegistry.js (pluginId is filled in)
+             * @returns {Function} Removes it earlier
+             */
+            registerHelpLine: (definition) => plugin.addDisposer(registerHelpLine({ ...definition, pluginId })),
+
+            /** Have the Help window look again: this plugin's line appeared, went or changed kind. */
+            refreshHelpLine: () => refreshHelpLines(),
+
+            /** @returns {boolean} True while the user has the Help window switched on (Settings) */
+            isHelpWindowOn: () => isHelpWindowOn(readState()),
+
+            /**
+             * Put a short note on the task rows, after the task's name, in the
+             * routines this plugin is shown in. Removed automatically, and
+             * taken off the page, when the plugin is disabled.
+             * @param {Object} definition - See task/taskNoteRegistry.js (pluginId is filled in)
+             * @returns {Function} Removes it earlier
+             */
+            registerTaskNote: (definition) => plugin.addDisposer(registerTaskNote({ ...definition, pluginId })),
+
+            /** Re-draw a registered note from the plugin's current state (one task, or every task). */
+            refreshTaskNote: (noteId, taskId) => refreshTaskNote(readState(), noteId, taskId),
+
+            /**
+             * One of this plugin's on/off settings (the ones its catalog entry
+             * lists; the user changes them in Customize Task Buttons).
+             * @param {string} settingId
+             * @param {boolean} [fallback=false] - The setting's default
+             * @returns {boolean}
+             */
+            getSetting: (settingId, fallback = false) => getPluginSetting(readState(), pluginId, settingId, fallback),
+
+            /**
              * Register a cleanup the manager runs when the plugin is disabled,
              * even if its own onUnload() throws: remove a listener, clear a timer.
              * @param {Function} fn
@@ -597,6 +640,23 @@ class PluginManager {
                     return;
                 }
                 show({ ...options, callback: (confirmed) => resolve(confirmed === true) });
+            }),
+
+            /**
+             * Ask the user to pick one of several answers. Resolves with the
+             * chosen value, or null when they put the question off (Cancel,
+             * Escape) and when no dialog is available.
+             * @param {Object} options - title, message, choices [{ text, value, description? }],
+             *   cancelText, icon (texts through getLabel())
+             * @returns {Promise<string|null>}
+             */
+            choose: (options = {}) => new Promise(resolve => {
+                const show = di.resolve().showChoiceModal;
+                if (typeof show !== 'function') {
+                    resolve(null);
+                    return;
+                }
+                show({ ...options, callback: (value) => resolve(typeof value === 'string' ? value : null) });
             }),
 
             /** Show a notification. `message` must already be through getLabel(). */

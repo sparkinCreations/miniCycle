@@ -1122,21 +1122,27 @@ async function runAboutDialogPass(page, serious) {
     }
 }
 
-// The Task Timer plugin (Dec 2026): its strip under the task list, in Home View
-// and Focus View, and its Times tab in the History modal (its own Timer History
-// dialog until the tab replaced it). Both sit on glass, so axe never judges
-// them; until Dec 2026 the dates and notes were --theme-text-muted (3.2:1 on
-// the light glass, 2.7:1 on Ocean). Turned on and run the user's way: the
-// plugin added from a task's customizer, a timer started from the task, one
-// cycle finished so the tab has a full entry, then timing again. The strip's
-// History button opens the modal on the Times tab. The entries are <details>;
-// they are opened so the per-task rows are measured too.
+// The Task Timer plugin (Dec 2026): its line in the Help window and the time on
+// the task row (where the times show by default), its strip under the task list
+// (the "Show timer strip" setting), each in Home View and Focus View, and its
+// Times tab in the History modal (its own Timer History dialog until the tab
+// replaced it). The line, the strip and the tab sit on glass, so axe never
+// judges them; until Dec 2026 the dates and notes were --theme-text-muted
+// (3.2:1 on the light glass, 2.7:1 on Ocean). Turned on and run the user's way:
+// the plugin added from a task's customizer, a timer started from the task, one
+// cycle finished so the tab has a full entry, then timing again. Every theme is
+// measured with the strip off (line and task time), then the strip is switched
+// on in the customizer and every theme is measured again (strip and Times tab).
+// The strip's History button opens the modal on the Times tab. The entries are
+// <details>; they are opened so the per-task rows are measured too.
 async function runTaskTimerPass(page, serious) {
     console.log(`\n${colors.bold}— Task Timer —${colors.reset}`);
     await unlockVocabThemes(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
     const STRIP = '.task-timer-strip';
+    const LINE = '#help-window .task-timer-line';
+    const NOTE = '#taskList .task-timer-note';
     const HISTORY = '#history-modal-dialog[open]';
     const TIMES = `${HISTORY} .task-timer-history`;
     const startTimer = () => page.evaluate(() => document.querySelector('#taskList .task .plugin-task-btn').click());
@@ -1146,7 +1152,9 @@ async function runTaskTimerPass(page, serious) {
     // The readout's spans paint no background, so for the background shot they
     // are hidden outright: the task name starts with the task's emoji (🧼 read
     // as 1.1-3.5:1 against its own text). A checkpoint save redraws the strip
-    // and drops the flags, so a short read is taken again.
+    // and drops the flags, so a short read is taken again. The Help window line
+    // and the task time are read the same way (the task time is in the scrolling
+    // list, the line under the same #app-container).
     const stripLines = async (sel, minLines) => {
         let lines = [];
         for (let attempt = 0; attempt < 3 && lines.length < minLines; attempt++) {
@@ -1163,7 +1171,7 @@ async function runTaskTimerPass(page, serious) {
     };
     const measure = async (label, sel, minLines) => {
         try {
-            const lines = sel === STRIP ? await stripLines(sel, minLines) : await measureDialogText(page, sel);
+            const lines = sel === HISTORY ? await measureDialogText(page, sel) : await stripLines(sel, minLines);
             if (lines.length < minLines) throw new Error(`only ${lines.length} lines found`);
             const failing = lines.filter(l => l.ratio < l.min);
             const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
@@ -1187,7 +1195,8 @@ async function runTaskTimerPass(page, serious) {
         await page.waitForSelector('[data-plugin-toggle="taskTimer"]', { timeout: 15000 });
         await closeAllDialogs(page);
         await startTimer();
-        await page.waitForSelector(STRIP, { timeout: 10000 });
+        // The customizer's tip (10s) may be next in the Help window's queue.
+        await page.waitForSelector(LINE, { timeout: 25000 });
         await page.waitForTimeout(1200);
         for (const box of await page.$$('#taskList li input[type="checkbox"]')) { if (!(await box.isChecked())) await box.check(); }
         await page.waitForTimeout(400);
@@ -1205,13 +1214,46 @@ async function runTaskTimerPass(page, serious) {
         serious.push(`task timer: not set up (${e.message.split('\n')[0]})`);
         return;
     }
+    const useTheme = async (theme) => {
+        await closeAllDialogs(page);
+        if (await page.evaluate(() => document.body.classList.contains('focus-mode'))) await leaveFocus(page);
+        if (theme.vocab) await applyVocabTheme(page, theme);
+        else await applyThemeState(page, theme);
+        await page.evaluate(() => document.querySelectorAll('.first-cycle-overlay').forEach(o => o.click()));
+    };
+    // A message in the Help window (a tip, a mode description) takes the place
+    // of the timer line for a few seconds; the line comes back by itself.
+    const lineBack = () => page.waitForSelector(LINE, { state: 'visible', timeout: 20000 }).catch(() => {});
     try {
+        // Strip off (the default): the cycle time is the Help window's line.
         for (const theme of [...THEMES, ...VOCAB_THEMES]) {
+            await useTheme(theme);
+            await lineBack();
+            await measure(`${theme.name} / timer line`, LINE, 3);
+            // The timed task's row: the page may be scrolled down to the Help window.
+            await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), NOTE);
+            await measure(`${theme.name} / task time`, NOTE, 1);
+            await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), LINE);
+            await enterFocus(page);
+            await lineBack();
+            await measure(`${theme.name} / timer line (Focus View)`, LINE, 3);
+            await leaveFocus(page);
+        }
+        // Strip on: switched on where the user does it, under Task Timer in the customizer.
+        try {
+            await useTheme({ vocab: 'classic', dark: false, name: 'classic' });
+            await page.evaluate(() => document.querySelector('#taskList .customize-btn').click());
+            await page.waitForSelector('[data-plugin-setting="showStrip"]', { timeout: 10000 });
+            await page.evaluate(() => { const box = document.querySelector('[data-plugin-setting="showStrip"]'); if (!box.checked) box.click(); });
+            await page.waitForSelector(STRIP, { timeout: 10000 });
             await closeAllDialogs(page);
-            if (await page.evaluate(() => document.body.classList.contains('focus-mode'))) await leaveFocus(page);
-            if (theme.vocab) await applyVocabTheme(page, theme);
-            else await applyThemeState(page, theme);
-            await page.evaluate(() => document.querySelectorAll('.first-cycle-overlay').forEach(o => o.click()));
+        } catch (e) {
+            console.log(`   ${colors.red}❌ The timer strip could not be switched on: ${e.message.split('\n')[0]}${colors.reset}`);
+            serious.push(`task timer: strip not switched on (${e.message.split('\n')[0]})`);
+            return;
+        }
+        for (const theme of [...THEMES, ...VOCAB_THEMES]) {
+            await useTheme(theme);
             await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), STRIP);
             await measure(`${theme.name} / timer strip`, STRIP, 4);
             try {

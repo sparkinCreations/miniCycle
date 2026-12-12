@@ -929,6 +929,7 @@ export const STORAGE_KEYS = Object.freeze({
 export const PLUGIN_STORAGE = Object.freeze({
     MAX_NAMESPACES: 50,            // Plugin ids accepted in one document
     MAX_DEPTH: 32,                 // Nesting depth allowed inside one plugin's data
+    MAX_SETTINGS: 20,              // On/off settings kept for one plugin (its `settings` map; pluginCatalog.js lists the ones a plugin offers)
     MAX_BYTES: 1024 * 1024         // Serialized size of the whole section. Every AppState save rewrites the document, so this bounds what plugins add to each save; also keeps it well inside the ~5 MB localStorage quota
 });
 
@@ -1141,6 +1142,7 @@ export const DOM_CLASSES = Object.freeze({
     TASK: 'task',
     TASK_CONTENT: 'task-content',
     TASK_TEXT: 'task-text',
+    TASK_NOTE: 'task-note',   // a plugin's short note on a task row, after the name (task/taskNoteRegistry.js)
     THREE_DOTS_BTN: 'three-dots-btn',
     HOVER_ENABLED: 'hover-enabled',
 
@@ -1224,8 +1226,9 @@ export const DOM_CLASSES = Object.freeze({
     HELP_WINDOW_SIDE: 'help-window-side',
     HELP_WINDOW_CONTENT: 'help-window-content',      // the Help window's message area (helpWindowManager rewrites only this; the drag handle and the recall button beside it stay put)
     HELP_WINDOW_FADE: 'help-window-fade',            // on the message area for one fade-in when the kind of message changes
+    HELP_WINDOW_ICON: 'help-window-icon',            // a line's leading icon; Focus View hides it (focus-mode.css)
     HELP_WINDOW_RECALL: 'help-window-recall',        // the keyboard / screen-reader button for "show the last message again" (a tap on the window does the same)
-    HELP_WINDOW_ACTIONABLE: 'help-window--actionable', // on the Help window while a tap would do something (dismiss the message showing, or bring the last one back)
+    HELP_WINDOW_ACTIONABLE: 'help-window--actionable', // on the Help window while a tap would do something (dismiss the message showing, bring the last one back, or step on from a plugin's line)
     ONBOARDING_ACTIVE: 'onboarding-active',
     FOCUS_MODE: 'focus-mode',
     // On <body> while the task search's sort chip is anything but Default.
@@ -1445,8 +1448,13 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_STRIP: 'task-timer-strip',          /* Task Timer plugin: its strip in the routine footer */
     TASK_TIMER_STRIP_RUNNING: 'task-timer-strip--running',
     TASK_TIMER_STRIP_ASKING: 'task-timer-strip--asking',   /* …while it asks what to do with an interrupted run */
-    // Task Timer plugin: the parts of its strip and of its Times tab in the
-    // History modal (other/taskTimerPlugin.js builds both; styles/components/task-timer.css).
+    TASK_TIMER_LINE: 'task-timer-line',            /* Task Timer plugin: its line in the Help window (the running cycle time and Stop) */
+    TASK_TIMER_LINE_ASKING: 'task-timer-line--asking',   /* …while it asks what to do with an interrupted run */
+    TASK_TIMER_NOTE: 'task-timer-note',            /* Task Timer plugin: a task's elapsed time on its row */
+    TASK_TIMER_NOTE_RUNNING: 'task-timer-note--running',   /* …while that task is the one being timed */
+    // Task Timer plugin: the parts of its strip, its Help window line and its
+    // Times tab in the History modal (other/taskTimerPlugin.js builds them;
+    // styles/components/task-timer.css).
     TASK_TIMER_ICON: 'task-timer-icon',   /* the clock at the left of the strip */
     TASK_TIMER_READOUT: 'task-timer-readout',   /* the times and the running task */
     TASK_TIMER_LABEL: 'task-timer-label',   /* "Cycle time" / "Last cycle" */
@@ -2241,6 +2249,9 @@ export const DOM_SELECTORS = Object.freeze({
 
     // ---- Task Content ----
     TASK_CONTENT: '.task-content',
+    TASK_NOTE: '.task-note',                 // a plugin's note on a task row (task/taskNoteRegistry.js)
+    TASK_ROW_WITH_ID: '.task[data-task-id]',   // every task row on screen that carries its task's id
+    HELP_LINE_CONTROL: '[data-help-line] button',   // a plugin's own button inside its Help window line: not a tap on the window (ui/helpLineRegistry.js)
 
     // ---- Task Options & Buttons ----
     ENABLE_TASK_REMINDERS: '.enable-task-reminders',

@@ -19,8 +19,8 @@
 
 import { createDIModule, required, optional } from '../core/diBase.js';
 import { getActiveRoutineId } from '../utils/cycleMode.js';
-import { getPluginNamespace, setPluginNamespace } from '../utils/pluginData.js';
-import { getCatalogEntry, listAvailablePlugins, PLUGIN_RESULT } from './pluginCatalog.js';
+import { getPluginNamespace, getPluginSetting, setPluginNamespace } from '../utils/pluginData.js';
+import { getCatalogEntry, getPluginSettingDefinitions, listAvailablePlugins, PLUGIN_RESULT } from './pluginCatalog.js';
 
 /**
  * Options for every AppState write of the plugins section. `system` tells the
@@ -65,7 +65,10 @@ export class PluginController {
      * What Customize Task Buttons shows: one row per plugin this build offers.
      * @param {string} routineId - The routine being customized
      * @returns {Array<{id: string, icon: string, nameKey: string, descriptionKey: string,
-     *   added: boolean, shownInRoutine: boolean, newerData: boolean}>}
+     *   added: boolean, shownInRoutine: boolean, newerData: boolean,
+     *   settings: Array<{id: string, labelKey: string, descriptionKey: string, value: boolean}>}>}
+     *   `settings` holds the plugin's on/off settings with the user's current
+     *   choice (the catalog default until one is made).
      */
     listPlugins(routineId) {
         const state = this.deps.AppState.get();
@@ -79,7 +82,13 @@ export class PluginController {
                 descriptionKey: entry.descriptionKey,
                 added,
                 shownInRoutine: added && ns.enabledRoutineIds.includes(routineId),
-                newerData: !!ns && ns.dataVersion > entry.dataVersion
+                newerData: !!ns && ns.dataVersion > entry.dataVersion,
+                settings: getPluginSettingDefinitions(entry).map(setting => ({
+                    id: setting.id,
+                    labelKey: setting.labelKey,
+                    descriptionKey: setting.descriptionKey,
+                    value: getPluginSetting(state, entry.id, setting.id, setting.default)
+                }))
             };
         });
     }
@@ -170,6 +179,34 @@ export class PluginController {
             if (shown) shownIn.add(routineId);
             else shownIn.delete(routineId);
             saved = setPluginNamespace(state, pluginId, { ...ns, enabledRoutineIds: [...shownIn] });
+        }, true, PLUGIN_WRITE);
+        if (!saved) return PLUGIN_RESULT.NOT_SAVED;
+
+        await this._redraw();
+        return PLUGIN_RESULT.OK;
+    }
+
+    /**
+     * Change one of an added plugin's on/off settings (the ones its catalog
+     * entry lists). Applies everywhere the plugin is shown, not per routine.
+     * The plugin hears about it as an ordinary state change and redraws.
+     * @param {string} pluginId
+     * @param {string} settingId
+     * @param {boolean} value
+     * @returns {Promise<string>} One of PLUGIN_RESULT
+     */
+    async setSetting(pluginId, settingId, value) {
+        const entry = getCatalogEntry(pluginId, this._catalogOptions);
+        const offered = getPluginSettingDefinitions(entry).some(setting => setting.id === settingId);
+        if (!offered || typeof value !== 'boolean') return PLUGIN_RESULT.UNKNOWN;
+        const current = getPluginNamespace(this.deps.AppState.get(), pluginId);
+        if (!current || current.requestedEnabled !== true) return PLUGIN_RESULT.NOT_ADDED;
+
+        let saved = false;
+        await this.deps.AppState.update(state => {
+            const ns = getPluginNamespace(state, pluginId);
+            if (!ns) return;
+            saved = setPluginNamespace(state, pluginId, { ...ns, settings: { ...ns.settings, [settingId]: value } });
         }, true, PLUGIN_WRITE);
         if (!saved) return PLUGIN_RESULT.NOT_SAVED;
 

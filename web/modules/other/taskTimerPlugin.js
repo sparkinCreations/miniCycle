@@ -1,11 +1,25 @@
 /**
  * Task Timer — the first catalog plugin (pluginCatalog.js).
  *
- * Adds a Play/Pause button to each task, a strip at the bottom of the routine
- * card and a Times tab in the History modal, in the routines the user turned
- * it on for. Pressing Play on a task starts that task's timer and the
- * routine's cycle clock; the strip shows the cycle time, stops the clock and
- * opens History on the Times tab, which lists each cycle's time.
+ * Adds a Play/Pause button to each task, the task's elapsed time on its row,
+ * the running cycle time and a Times tab in the History modal, in the routines
+ * the user turned it on for. Pressing Play on a task starts that task's timer
+ * and the routine's cycle clock; the Times tab lists each cycle's time.
+ *
+ * WHERE THE CYCLE TIME SHOWS (cycleTimePlace):
+ *
+ *   Help window on,  strip setting off (the default) → the Help window rests
+ *       on a "Cycle time 12:34 · Stop" line while the clock runs.
+ *   Strip setting on (Customize Task Buttons) → a strip at the bottom of the
+ *       routine card, and the Help window is left alone.
+ *   Help window off, strip setting off → nowhere live. The task rows still
+ *       show their own times, and History → Times has the cycle's total.
+ *
+ * THE HIDDEN-CLOCK RULE: in that last case nobody can see the cycle clock or
+ * stop it, so it runs only while a task is being timed. Pause stops it with
+ * the task, so does checking the running task off, and a run found
+ * interrupted is closed at its last checkpoint without asking. The cycle's
+ * total is then the sum of its tasks' times.
  *
  * What is recorded, and when, is decided in taskTimerModel.js (pure). This
  * file is the part that touches the app: it turns clicks and plugin events
@@ -17,7 +31,8 @@
  *   a state change can never interleave their writes.
  * - A run this page did not start (the app was closed while the clock ran, a
  *   backup was restored, another tab started it) is never continued silently:
- *   the strip asks, and until the user answers nothing is counted or lost.
+ *   the Help window line (or the strip) asks, and until the user answers
+ *   nothing is counted or lost.
  *
  * A plain definition object, not a subclass: it is loaded through the module
  * loader under a `?v=` URL and must not import basicPluginSystem.js (see
@@ -26,7 +41,7 @@
  * @module other/taskTimerPlugin
  */
 
-import { DOM_CLASSES, INTERVALS, LIMITS } from '../core/constants.js';
+import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
@@ -42,6 +57,13 @@ export const TASK_TIMER_ID = 'taskTimer';
 export const TASK_TIMER_OPTION_ID = 'taskTimer.playPause';
 export const TASK_TIMER_FOOTER_ID = 'taskTimer.strip';
 export const TASK_TIMER_HISTORY_TAB_ID = 'taskTimer.times';
+export const TASK_TIMER_LINE_ID = 'taskTimer.line';
+export const TASK_TIMER_NOTE_ID = 'taskTimer.time';
+/** The on/off setting in the timer's catalog entry (pluginCatalog.js): show the strip. Off by default. */
+export const TASK_TIMER_STRIP_SETTING = 'showStrip';
+
+/** Where the running cycle time is shown (see the module header). */
+export const CYCLE_TIME_PLACE = Object.freeze({ LINE: 'line', STRIP: 'strip', NONE: 'none' });
 
 /** END_REASON → label key. */
 const REASON_LABELS = Object.freeze({
@@ -114,6 +136,14 @@ export function createTaskTimer(host, env = {}) {
     let historyRoot = null;
     let historyParts = null;
     let historyShown = LIMITS.TASK_TIMER_HISTORY_PAGE;
+    /** The Help window line; one element for the life of the plugin, redrawn in place. */
+    let line = null;
+    /** What the tick rewrites in the line: { routineId, cycle }. */
+    let lineDisplay = null;
+    /** True while the "keep running, or stop?" dialog is open. */
+    let questionOpen = false;
+    /** True while a stop under the hidden-clock rule is queued. */
+    let stoppingHiddenClock = false;
 
     // ------------------------------------------------------------------
     // Reading
@@ -133,6 +163,21 @@ export function createTaskTimer(host, env = {}) {
     function isTaskRunning({ taskId, routineId }) {
         const task = getRunningTask(read(), routineId);
         return !!task && task.taskId === taskId;
+    }
+
+    /** Where the running cycle time shows right now (see the module header). */
+    function cycleTimePlace() {
+        if (host.getSetting(TASK_TIMER_STRIP_SETTING, false)) return CYCLE_TIME_PLACE.STRIP;
+        return host.isHelpWindowOn() ? CYCLE_TIME_PLACE.LINE : CYCLE_TIME_PLACE.NONE;
+    }
+
+    /** The hidden-clock rule: with the cycle time shown nowhere, the clock runs only while a task is timed. */
+    const clockFollowsTask = () => cycleTimePlace() === CYCLE_TIME_PLACE.NONE;
+
+    /** The moment the displayed times are read at: the last checkpoint while the user is being asked. */
+    function displayAt(data) {
+        const run = currentRun(data);
+        return awaitingResume && run ? run.checkpointAt : now();
     }
 
     // ------------------------------------------------------------------
@@ -185,9 +230,10 @@ export function createTaskTimer(host, env = {}) {
 
     /**
      * Look at a run this page does not own. In the open routine, with the
-     * timer shown there, the strip asks the user. Anywhere else there is
-     * nobody to ask and time away from a routine never counts, so the run is
-     * closed at its last checkpoint.
+     * timer shown there and somewhere to ask (the Help window line or the
+     * strip), the user is asked. Anywhere else there is nobody to ask and time
+     * away from a routine never counts, so the run is closed at its last
+     * checkpoint.
      */
     function reconcile() {
         const run = currentRun();
@@ -200,7 +246,8 @@ export function createTaskTimer(host, env = {}) {
         const state = host.getState();
         const askable = run.routineId === getActiveRoutineId(state)
             && !!getRoutine(state, run.routineId)
-            && host.isShownInRoutine(run.routineId);
+            && host.isShownInRoutine(run.routineId)
+            && cycleTimePlace() !== CYCLE_TIME_PLACE.NONE;
         if (askable) {
             if (!awaitingResume) {
                 awaitingResume = true;
@@ -226,7 +273,7 @@ export function createTaskTimer(host, env = {}) {
             await mutate(data => closeInterrupted(data));
             if (wasRunningHere) return;
         } else if (wasRunningHere) {
-            await mutate(data => pauseTask(data, { now: now() }));
+            await mutate(data => pauseTask(data, { now: now(), clockFollowsTask: clockFollowsTask() }));
             return;
         }
 
@@ -240,7 +287,7 @@ export function createTaskTimer(host, env = {}) {
         await mutate(data => startTask(data, { routineId, taskId, text: typeof task.text === 'string' ? task.text : '', now: now() }));
     }
 
-    /** The strip's Stop: close the task and the routine clock. The cycle's time is kept. */
+    /** Stop (in the Help window line or the strip): close the task and the routine clock. The cycle's time is kept. */
     async function stopClock() {
         if (unloaded) return;
         if (awaitingResume) {
@@ -264,6 +311,40 @@ export function createTaskTimer(host, env = {}) {
     async function stopAtCheckpoint() {
         if (unloaded) return;
         await mutate(data => closeInterrupted(data));
+    }
+
+    /**
+     * The Help window line's question about an interrupted run, as a dialog
+     * with the two answers. Putting it off (Not now, Escape) leaves the line
+     * asking: nothing is counted or lost until the user answers.
+     * @returns {Promise<void>}
+     */
+    async function askInterrupted() {
+        const run = currentRun();
+        if (unloaded || questionOpen || !awaitingResume || !run) return;
+        questionOpen = true;
+        let answer = null;
+        try {
+            answer = await host.choose({
+                title: getLabel('plugin.taskTimerInterruptedTitle'),
+                message: getLabel('plugin.taskTimerInterrupted'),
+                icon: 'clock',
+                choices: [
+                    { value: 'keep', text: getLabel('plugin.taskTimerKeepRunning'), description: getLabel('plugin.taskTimerKeepRunningDetail') },
+                    {
+                        value: 'stop-at',
+                        text: getLabel('plugin.taskTimerStopAt', { vars: { time: formatClock(run.checkpointAt) } }),
+                        description: getLabel('plugin.taskTimerStopAtDetail')
+                    }
+                ],
+                cancelText: getLabel('plugin.taskTimerDecideLater')
+            });
+        } finally {
+            questionOpen = false;
+        }
+        if (unloaded || !awaitingResume) return;
+        if (answer === 'keep') await enqueue(keepRunning);
+        else if (answer === 'stop-at') await enqueue(stopAtCheckpoint);
     }
 
     async function removeHistory(routineId) {
@@ -298,7 +379,8 @@ export function createTaskTimer(host, env = {}) {
         const batch = pendingEvents.splice(0);
         if (unloaded || batch.length === 0) return;
         const wasRunning = !!currentRun() && !awaitingResume;
-        const changed = await mutate(data => applyEvents(data, batch, now()));
+        const follows = clockFollowsTask();
+        const changed = await mutate(data => applyEvents(data, batch, now(), { clockFollowsTask: follows }));
         if (changed && wasRunning && !currentRun() && batch.some(e => e.type === 'routineSwitched' && e.source !== 'external')) {
             host.notify(getLabel('plugin.taskTimerStoppedOnSwitch'), 'info');
         }
@@ -311,16 +393,43 @@ export function createTaskTimer(host, env = {}) {
     // Timers (display and checkpoints)
     // ------------------------------------------------------------------
 
+    /**
+     * The hidden-clock rule for a clock that is already running with no task:
+     * the user paused while the cycle time was on screen, then switched the
+     * Help window (or the strip) off. Checked on the tick because that
+     * setting change is not a plugin event.
+     */
+    function stopHiddenClock() {
+        const run = currentRun();
+        if (stoppingHiddenClock || !run || run.task || run.startedAt !== ownedRun || !clockFollowsTask()) return;
+        stoppingHiddenClock = true;
+        enqueue(async () => {
+            try {
+                await mutate(data => (data.running && !data.running.task
+                    ? stopRoutine(data, { now: now(), reason: END_REASON.ROUTINE_STOPPED })
+                    : false));
+            } finally {
+                stoppingHiddenClock = false;
+            }
+        });
+    }
+
     function tick() {
-        if (!display || document.hidden) return;
+        if (unloaded || document.hidden) return;
+        stopHiddenClock();
         const data = read();
-        const at = awaitingResume && currentRun(data) ? currentRun(data).checkpointAt : now();
-        if (display.cycle && display.cycle.isConnected) {
-            display.cycle.textContent = formatDuration(getCycleElapsed(data, display.routineId, at));
+        const at = displayAt(data);
+        for (const shown of [display, lineDisplay]) {
+            if (shown && shown.cycle && shown.cycle.isConnected) {
+                shown.cycle.textContent = formatDuration(getCycleElapsed(data, shown.routineId, at));
+            }
         }
-        if (display.task && display.task.isConnected && display.taskId) {
+        if (display && display.task && display.task.isConnected && display.taskId) {
             display.task.textContent = formatDuration(getTaskElapsed(data, display.routineId, display.taskId, at));
         }
+        // The running task's time on its row.
+        const run = currentRun(data);
+        if (run && run.task) host.refreshTaskNote(TASK_TIMER_NOTE_ID, run.task.taskId);
     }
 
     function saveCheckpoint(immediate) {
@@ -390,17 +499,30 @@ export function createTaskTimer(host, env = {}) {
     }
 
     /**
+     * A draw found a run this page does not own: look at it, unless the user
+     * is already being asked somewhere they can answer. (Asked, and then the
+     * Help window or the strip was switched off: there is nowhere left to
+     * answer, and reconcile() closes the run at its checkpoint.)
+     */
+    function lookAtForeignRun(run) {
+        if (!run || run.startedAt === ownedRun) return;
+        if (!awaitingResume || cycleTimePlace() === CYCLE_TIME_PLACE.NONE) enqueue(reconcile);
+    }
+
+    /**
      * Draw the strip for a routine from the stored data. Returns the strip's
-     * root (the same element every time), or null when this routine has
-     * nothing to show: never timed, and no finished cycle.
+     * root (the same element every time), or null: the strip setting is off,
+     * or this routine has nothing to show (never timed, no finished cycle).
      */
     function renderStrip({ routineId }) {
         if (unloaded) return null;
         const data = read();
         const run = currentRun(data);
-
-        // A run this page does not own and has not looked at yet.
-        if (run && run.startedAt !== ownedRun && !awaitingResume) enqueue(reconcile);
+        lookAtForeignRun(run);
+        if (cycleTimePlace() !== CYCLE_TIME_PLACE.STRIP) {
+            display = null;
+            return null;
+        }
 
         const asking = awaitingResume && !!run && run.routineId === routineId;
         const open = hasOpenTiming(data, routineId);
@@ -486,6 +608,123 @@ export function createTaskTimer(host, env = {}) {
     }
 
     // ------------------------------------------------------------------
+    // The Help window line (ui/helpLineRegistry.js)
+    // ------------------------------------------------------------------
+
+    /**
+     * The line the Help window rests on: the cycle time and Stop while the
+     * clock runs, or the question about an interrupted run. Returns the same
+     * element every time, or null when there is nothing to show — the clock is
+     * not running, or the cycle time shows in the strip instead.
+     */
+    function renderLine({ routineId }) {
+        if (unloaded) return null;
+        const data = read();
+        const run = currentRun(data);
+        lookAtForeignRun(run);
+        const asking = awaitingResume && !!run && run.routineId === routineId;
+        const running = isRoutineRunning(data, routineId) && !asking;
+        if (cycleTimePlace() !== CYCLE_TIME_PLACE.LINE || (!asking && !running)) {
+            lineDisplay = null;
+            return null;
+        }
+
+        if (!line) {
+            line = el('p', DOM_CLASSES.TASK_TIMER_LINE);
+            line.addEventListener('click', onLineClick);
+        }
+        // Redrawn only when what it shows changes: the tick rewrites the time,
+        // and a Stop button rebuilt under the user's finger would miss the tap.
+        const kind = asking ? 'asking' : 'running';
+        if (line.dataset.kind === kind && line.dataset.routineId === routineId && (asking || lineDisplay)) {
+            if (lineDisplay) lineDisplay.cycle.textContent = formatDuration(getCycleElapsed(data, routineId, now()));
+            return line;
+        }
+        line.dataset.kind = kind;
+        line.dataset.routineId = routineId;
+        line.classList.toggle(DOM_CLASSES.TASK_TIMER_LINE_ASKING, asking);
+
+        const icon = el('span', `${DOM_CLASSES.ICON} ${DOM_CLASSES.HELP_WINDOW_ICON}`);
+        icon.setAttribute('aria-hidden', 'true');
+        icon.appendChild(createIconElement('clock'));
+
+        if (asking) {
+            lineDisplay = null;
+            // A sentence, laid out as text: the space after the icon is the gap (as in the status line).
+            line.replaceChildren(icon, ' ', el('span', DOM_CLASSES.TASK_TIMER_MESSAGE, getLabel('plugin.taskTimerInterruptedLine')));
+            return line;
+        }
+
+        const cycle = timeElement(getLabel('plugin.taskTimerCycleTime'), formatDuration(getCycleElapsed(data, routineId, now())));
+        lineDisplay = { routineId, cycle };
+        const stop = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`, getLabel('plugin.taskTimerStop'));
+        stop.type = 'button';
+        stop.dataset.timerAction = 'stop';
+        stop.setAttribute('aria-label', getLabel('plugin.taskTimerStopAria'));
+        line.replaceChildren(icon, el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerCycleTime')), cycle, stop);
+        return line;
+    }
+
+    /** A tap on the line itself: while it asks, the tap opens the question. */
+    function onLineTap() {
+        if (!awaitingResume) return false;
+        askInterrupted();
+        return true;
+    }
+
+    function onLineClick(event) {
+        const button = event.target instanceof Element ? event.target.closest('button') : null;
+        if (!button || !line || !line.contains(button) || button.dataset.timerAction !== 'stop') return;
+        // The line goes when the clock stops, and the focus on its Stop button
+        // with it: hand focus to the task that was being timed.
+        const hadFocus = document.activeElement === button;
+        const run = currentRun();
+        const taskId = run && run.task ? run.task.taskId : null;
+        enqueue(stopClock).then(() => {
+            if (!hadFocus || !taskId || (line && line.isConnected)) return;
+            const row = document.querySelector(DATA_SELECTORS.taskById(taskId));
+            const name = row ? row.querySelector(DOM_SELECTORS.TASK_TEXT) : null;
+            if (name) name.focus();
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // The time on a task's row (task/taskNoteRegistry.js)
+    // ------------------------------------------------------------------
+
+    /**
+     * A task's time in the cycle in progress, after its name: ticking while it
+     * is the task being timed, and kept as its total for the rest of the
+     * cycle. Null for a task that has not been timed this cycle.
+     * @param {{taskId: string, routineId: string}} ctx
+     * @param {HTMLElement|null} existing - The note already on that row
+     * @returns {HTMLElement|null}
+     */
+    function renderNote({ taskId, routineId }, existing) {
+        if (unloaded) return null;
+        const data = read();
+        const task = getRunningTask(data, routineId);
+        const running = !!task && task.taskId === taskId;
+        const elapsed = getTaskElapsed(data, routineId, taskId, displayAt(data));
+        if (!running && elapsed <= 0) return null;
+
+        let note = existing;
+        let time = note ? note.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`) : null;
+        if (!note || !time) {
+            note = el('span', DOM_CLASSES.TASK_TIMER_NOTE);
+            const icon = el('span', DOM_CLASSES.ICON);
+            icon.setAttribute('aria-hidden', 'true');
+            icon.appendChild(createIconElement('clock'));
+            time = timeElement(getLabel('plugin.taskTimerTaskTime'), '');
+            note.append(icon, time);
+        }
+        const text = formatDuration(elapsed);
+        if (time.textContent !== text) time.textContent = text;
+        note.classList.toggle(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING, running && !awaitingResume);
+        return note;
+    }
+
+    // ------------------------------------------------------------------
     // The Times tab in the History modal
     // ------------------------------------------------------------------
 
@@ -567,7 +806,7 @@ export function createTaskTimer(host, env = {}) {
 
         const entries = [];
         if (hasOpenTiming(data, routineId)) {
-            const at = awaitingResume && currentRun(data) ? currentRun(data).checkpointAt : now();
+            const at = displayAt(data);
             const record = openRecord(data, routineId, at);
             entries.push(cycleEntry({
                 title: getLabel('plugin.taskTimerThisCycle'),
@@ -653,7 +892,9 @@ export function createTaskTimer(host, env = {}) {
     function refreshUI() {
         if (unloaded) return;
         host.refreshTaskOption(TASK_TIMER_OPTION_ID);
+        host.refreshTaskNote(TASK_TIMER_NOTE_ID);
         host.refreshRoutineFooters();
+        host.refreshHelpLine();
         syncTimers();
         host.refreshHistoryTab(TASK_TIMER_HISTORY_TAB_ID);
     }
@@ -671,7 +912,14 @@ export function createTaskTimer(host, env = {}) {
             isPressed: (ctx) => isTaskRunning(ctx),
             onClick: (ctx) => enqueue(() => toggleTask(ctx))
         });
+        host.registerTaskNote({ id: TASK_TIMER_NOTE_ID, render: renderNote });
         host.registerRoutineFooter({ id: TASK_TIMER_FOOTER_ID, render: renderStrip });
+        host.registerHelpLine({
+            id: TASK_TIMER_LINE_ID,
+            render: renderLine,
+            onTap: onLineTap,
+            tapLabelKey: () => (awaitingResume ? 'plugin.taskTimerInterruptedAction' : null)
+        });
         host.registerHistoryTab({
             id: TASK_TIMER_HISTORY_TAB_ID,
             icon: 'clock',
@@ -699,6 +947,9 @@ export function createTaskTimer(host, env = {}) {
         window.removeEventListener('pagehide', onPageHide);
         if (strip) strip.removeEventListener('click', onStripClick);
         if (historyRoot) historyRoot.removeEventListener('click', onHistoryClick);
+        if (line) line.removeEventListener('click', onLineClick);
+        line = null;
+        lineDisplay = null;
         strip = null;
         display = null;
         stripButtons = {};
@@ -731,6 +982,8 @@ export function createTaskTimer(host, env = {}) {
         stopClock: () => enqueue(stopClock),
         keepRunning: () => enqueue(keepRunning),
         stopAtCheckpoint: () => enqueue(stopAtCheckpoint),
+        askInterrupted,
+        cycleTimePlace,
         /** Resolves when everything queued so far has run. For tests. */
         settled: () => chain,
         isAwaitingResume: () => awaitingResume

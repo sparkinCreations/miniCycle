@@ -778,7 +778,10 @@ export class TaskOptionsCustomizer {
      *
      * A plugin that is not added shows an Add button. Once added it shows a
      * checkbox — show its button in THIS routine — and a Remove button, which
-     * takes it off the device (its data is kept).
+     * takes it off the device (its data is kept). Under an added plugin come
+     * its own on/off settings, if its catalog entry lists any (Task Timer's
+     * "Show timer strip"): one checkbox row each, applied wherever the plugin
+     * is shown rather than per routine.
      * @param {string} cycleId - The routine being customized
      * @returns {string} HTML. Every interpolated value is a label or a catalog
      *   constant; nothing here is user text.
@@ -814,6 +817,37 @@ export class TaskOptionsCustomizer {
                 </div>`;
             }
 
+            const settingRows = plugin.settings.map(setting => {
+                const settingLabel = getLabel(setting.labelKey);
+                const settingDescription = getLabel(setting.descriptionKey);
+                const settingId = `${baseId}-setting-${setting.id}`;
+                return `
+                <div class="task-option-item plugin-option-item plugin-setting-item"
+                     data-plugin-id="${plugin.id}"
+                     data-plugin-icon="${escapeAttr(plugin.icon)}"
+                     data-option-label="${escapeAttr(settingLabel)}"
+                     data-option-description="${escapeAttr(settingDescription)}">
+                    <div class="option-checkbox-container">
+                        <input
+                            type="checkbox"
+                            id="${settingId}"
+                            name="${settingId}"
+                            data-plugin-setting="${setting.id}"
+                            data-plugin-setting-of="${plugin.id}"
+                            ${setting.value ? 'checked' : ''}
+                            class="option-checkbox"
+                            aria-labelledby="${settingId}-label"
+                            aria-describedby="${settingId}-description"
+                        >
+                        <span class="custom-checkbox"></span>
+                    </div>
+                    <div class="option-compact-content">
+                        <span class="option-label" id="${settingId}-label">${settingLabel}</span>
+                        <span id="${settingId}-description" class="sr-only">${settingDescription}</span>
+                    </div>
+                </div>`;
+            }).join('');
+
             return `
                 <div class="task-option-item plugin-option-item"
                      data-plugin-id="${plugin.id}"
@@ -838,7 +872,7 @@ export class TaskOptionsCustomizer {
                                 data-plugin-remove="${plugin.id}"
                                 aria-label="${escapeAttr(getLabel('taskOptions.pluginRemoveAria', { vars: { name } }))}">${getLabel('taskOptions.pluginRemove')}</button>
                     </div>
-                </div>`;
+                </div>${settingRows}`;
         });
 
         return `
@@ -896,12 +930,19 @@ export class TaskOptionsCustomizer {
 
         host._changeHandler = (e) => {
             const pluginId = e.target.dataset?.pluginToggle;
-            if (pluginId) this.changePlugin(modal, cycleId, pluginId, e.target.checked ? 'show' : 'hide');
+            if (pluginId) {
+                this.changePlugin(modal, cycleId, pluginId, e.target.checked ? 'show' : 'hide');
+                return;
+            }
+            const settingId = e.target.dataset?.pluginSetting;
+            if (settingId) {
+                this.changePlugin(modal, cycleId, e.target.dataset.pluginSettingOf, e.target.checked ? 'settingOn' : 'settingOff', settingId);
+            }
         };
         safeAdd(host, 'change', host._changeHandler);
 
         host._keydownHandler = (e) => {
-            if (e.target.dataset?.pluginToggle) this.handleOptionCheckboxKeydown(e, e.target, modal);
+            if (e.target.dataset?.pluginToggle || e.target.dataset?.pluginSetting) this.handleOptionCheckboxKeydown(e, e.target, modal);
         };
         safeAdd(host, 'keydown', host._keydownHandler);
 
@@ -930,20 +971,24 @@ export class TaskOptionsCustomizer {
      * @param {HTMLElement} modal
      * @param {string} cycleId
      * @param {string} pluginId
-     * @param {'add'|'remove'|'show'|'hide'} action
+     * @param {'add'|'remove'|'show'|'hide'|'settingOn'|'settingOff'} action
+     * @param {string} [settingId] - Which of the plugin's settings, for the two setting actions
      * @returns {Promise<void>}
      */
-    async changePlugin(modal, cycleId, pluginId, action) {
+    async changePlugin(modal, cycleId, pluginId, action, settingId) {
         const controller = this.deps.pluginController?.();
         if (!controller || modal._pluginChangeInFlight) return;
         modal._pluginChangeInFlight = true;
 
         const entry = controller.listPlugins(cycleId).find(plugin => plugin.id === pluginId);
         const name = entry ? getLabel(entry.nameKey) : pluginId;
+        const setting = settingId && entry ? entry.settings.find(item => item.id === settingId) : null;
+        const settingName = setting ? getLabel(setting.labelKey) : name;
         let result;
         try {
             if (action === 'add') result = await controller.addPlugin(pluginId, cycleId);
             else if (action === 'remove') result = await controller.removePlugin(pluginId);
+            else if (action === 'settingOn' || action === 'settingOff') result = await controller.setSetting(pluginId, settingId, action === 'settingOn');
             else result = await controller.setShownInRoutine(pluginId, cycleId, action === 'show');
         } catch (error) {
             console.error(`Plugin ${pluginId}: '${action}' failed`, error);
@@ -957,7 +1002,9 @@ export class TaskOptionsCustomizer {
             add: () => getLabel('notify.pluginAdded', { vars: { name } }),
             remove: () => getLabel('notify.pluginRemoved', { vars: { name } }),
             show: () => getLabel('notify.taskOptionEnabled', { vars: { option: name } }),
-            hide: () => getLabel('notify.taskOptionDisabled', { vars: { option: name } })
+            hide: () => getLabel('notify.taskOptionDisabled', { vars: { option: name } }),
+            settingOn: () => getLabel('notify.taskOptionEnabled', { vars: { option: settingName } }),
+            settingOff: () => getLabel('notify.taskOptionDisabled', { vars: { option: settingName } })
         };
         if (result === PLUGIN_RESULT.OK) {
             notify?.(okMessage[action](), 'info', UI_TIMEOUTS.NOTIFICATION_SHORT);
@@ -976,9 +1023,12 @@ export class TaskOptionsCustomizer {
 
         // The control that was pressed is gone after the redraw; put focus on
         // the row's new first control so keyboard users are not dropped.
-        const row = [...host.querySelectorAll(DOM_SELECTORS.PLUGIN_OPTION_ITEM)]
-            .find(item => item.dataset.pluginId === pluginId);
-        row?.querySelector('input, button')?.focus({ focusVisible: false });
+        const rows = [...host.querySelectorAll(DOM_SELECTORS.PLUGIN_OPTION_ITEM)]
+            .filter(item => item.dataset.pluginId === pluginId);
+        const settingBox = settingId
+            ? rows.map(item => item.querySelector('input[data-plugin-setting]')).find(input => input && input.dataset.pluginSetting === settingId)
+            : null;
+        (settingBox || rows[0]?.querySelector('input, button'))?.focus({ focusVisible: false });
     }
 
     /**

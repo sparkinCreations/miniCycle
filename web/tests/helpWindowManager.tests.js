@@ -15,6 +15,7 @@
  * - First-use notices, and their notification when the window is off
  * - Rotating tips, their limits, and the tips file they read
  * - Announcements and teardown
+ * - A plugin's line to rest on (ui/helpLineRegistry.js), and the taps that step through it
  */
 
 import {
@@ -31,6 +32,7 @@ import {
 import { UI_TIMEOUTS, LIMITS, DOM_CLASSES } from '../modules/core/constants.js';
 import { getLabel } from '../modules/labels/labelResolver.js';
 import { VALID_ACTION_IDS } from '../modules/ui/actionUsage.js';
+import { registerHelpLine, refreshHelpLines, clearHelpLines } from '../modules/ui/helpLineRegistry.js';
 
 export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = false) {
     resultsDiv.innerHTML = '<h2>HelpWindowManager Tests</h2><h3>Setting up mocks...</h3>';
@@ -252,6 +254,7 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         } finally {
             built.forEach((manager) => manager.destroy());
             built = [];
+            clearHelpLines();
             document.body.classList.remove(DOM_CLASSES.FOCUS_MODE);
         }
     }
@@ -1114,6 +1117,214 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         manager.showModeDescription('auto-cycle');
         handle.click();
         assert(manager.activeMessageKind === 'mode', 'the drag handle dismissed the message');
+    });
+
+    // === A PLUGIN'S LINE ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🔌 A plugin\'s line</h4>';
+
+    /**
+     * A manager on a routine a plugin is shown in, and that plugin's line: a
+     * paragraph with a time and a button of its own, as Task Timer's is.
+     */
+    function makeManagerWithLine(opts = {}, definition = {}) {
+        const made = makeManager(Object.assign({ tasks: makeTasks(2, 0) }, opts));
+        made.state.plugins = { demo: { requestedEnabled: true, enabledRoutineIds: ['routine-main'], lastUsedPluginVersion: null, dataVersion: 1, data: null } };
+        const line = document.createElement('p');
+        line.textContent = 'Cycle time 1:00 ';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Stop';
+        line.appendChild(button);
+        const plugin = { show: true, presses: 0, taps: 0 };
+        button.addEventListener('click', () => { plugin.presses++; });
+        const unregister = registerHelpLine(Object.assign({ id: 'demo.line', pluginId: 'demo', render: () => (plugin.show ? line : null) }, definition));
+        const content = () => helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_CONTENT}`);
+        const onLine = () => content().firstElementChild === line;
+        const recall = helpWindowEl.querySelector(`.${DOM_CLASSES.HELP_WINDOW_RECALL}`);
+        return Object.assign(made, { line, button, plugin, unregister, onLine, recall });
+    }
+
+    await test('while a plugin offers a line the window rests on it, and a message still takes its time and hands back', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager, line, onLine, state } = makeManagerWithLine();
+            assert(onLine(), `the window should rest on the plugin's line, shows "${shownText()}"`);
+            assert(!shownText().includes('tasks remaining'), 'the status line is still showing');
+
+            // The plugin's element is moved in, never copied: the plugin updates it in place.
+            line.firstChild.textContent = 'Cycle time 1:01 ';
+            assert(shownText().includes('1:01'), 'the window shows a copy of the line');
+
+            // A task is checked off: nothing the line reports, so it stays.
+            state.data.routine['routine-main'].tasks[0].completed = true;
+            manager.updateConstantMessage();
+            assert(onLine(), 'a change to the routine replaced the plugin\'s line');
+
+            manager.showModeDescription('auto-cycle');
+            assert(manager.activeMessageKind === 'mode' && !onLine(), 'a message did not take the window');
+            clock.fire(UI_TIMEOUTS.HELP_MODE_DESCRIPTION);
+            assert(manager.activeMessageKind === null && onLine(), `the plugin's line did not return, shows "${shownText()}"`);
+        });
+    });
+
+    await test('a line that arrives under a tip or a mode description takes the window at once; a notice or a celebration keeps its time', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager, plugin, onLine } = makeManagerWithLine();
+            plugin.show = false;
+            refreshHelpLines();
+            assert(!onLine() && shownText().includes('2 tasks remaining'), 'precondition: no line, the status line shows');
+
+            // Play pressed while a mode description is up: the time shows now.
+            manager.showModeDescription('auto-cycle');
+            plugin.show = true;
+            refreshHelpLines();
+            assert(manager.activeMessageKind === null && onLine(), `the line waited behind the description, shows "${shownText()}"`);
+
+            // The description can still be brought back: line → status → message.
+            helpWindowEl.click();
+            helpWindowEl.click();
+            assert(manager.activeMessageKind === 'mode', 'the description it replaced cannot be recalled');
+            // A line that was already offered when the message came does not end it.
+            refreshHelpLines();
+            assert(manager.activeMessageKind === 'mode', 'a redraw of the line ended a message shown over it');
+            manager.dismissMessage();
+
+            // A first-use notice and a celebration are not cut short.
+            plugin.show = false;
+            refreshHelpLines();
+            manager._enqueue({ kind: 'notice', key: 'n', rank: 5, durationMs: 1000, waits: true, render: () => '<p>notice</p>' });
+            plugin.show = true;
+            refreshHelpLines();
+            assert(manager.activeMessageKind === 'notice', 'the line cut a first-use notice short');
+            clock.fire(1000);
+            assert(manager.activeMessageKind === null && onLine(), `the line did not follow the notice, shows "${shownText()}"`);
+
+            plugin.show = false;
+            refreshHelpLines();
+            manager.showCycleCompleteMessage();
+            plugin.show = true;
+            refreshHelpLines();
+            assert(manager.activeMessageKind === 'celebration', 'the line cut a celebration short');
+        });
+    });
+
+    await test('a tap steps on: the plugin\'s line, the status line, the last message, and back to the line', async () => {
+        await withFakeTimers(async (clock) => {
+            const { manager, onLine, recall } = makeManagerWithLine();
+            assert(helpWindowEl.classList.contains(DOM_CLASSES.HELP_WINDOW_ACTIONABLE), 'the window does not look tappable on the plugin\'s line');
+            assert(recall.hidden === false, 'the keyboard button is hidden on the plugin\'s line');
+            assert(recall.getAttribute('aria-label') === getLabel('help.showStatusAction'), `named "${recall.getAttribute('aria-label')}"`);
+
+            // With no message to bring back: line → status → line.
+            helpWindowEl.click();
+            assert(!onLine() && shownText().includes('2 tasks remaining'), `first tap shows "${shownText()}"`);
+            assert(recall.getAttribute('aria-label') === getLabel('help.showPluginLineAction'), `named "${recall.getAttribute('aria-label')}"`);
+            recall.click();
+            assert(onLine(), 'the second tap did not return to the plugin\'s line');
+
+            // With one: line → status → the message → line.
+            manager.showModeDescription('todo-mode');
+            clock.fire(UI_TIMEOUTS.HELP_MODE_DESCRIPTION);
+            assert(onLine(), 'precondition: back on the line after the message');
+            helpWindowEl.click();
+            assert(shownText().includes('2 tasks remaining'), `expected the status line, shows "${shownText()}"`);
+            assert(recall.getAttribute('aria-label') === getLabel('help.recallAction'), `named "${recall.getAttribute('aria-label')}"`);
+            helpWindowEl.click();
+            assert(manager.activeMessageKind === 'mode', 'the tap on the status line did not bring the last message back');
+            assert(recall.getAttribute('aria-label') === getLabel('help.dismissAction'), `named "${recall.getAttribute('aria-label')}"`);
+            helpWindowEl.click();
+            assert(manager.activeMessageKind === null && onLine(), `a tap on the message did not end on the plugin's line, shows "${shownText()}"`);
+        });
+    });
+
+    await test('the status line the user tapped across to stays through a message, until they tap back', async () => {
+        await withFakeTimers(async () => {
+            const { manager, onLine } = makeManagerWithLine();
+            helpWindowEl.click();
+            assert(shownText().includes('2 tasks remaining'), 'precondition: on the status line');
+            manager.showCycleCompleteMessage();
+            manager.dismissMessage();
+            assert(!onLine() && shownText().includes('2 tasks remaining'), `a message put the plugin's line back, shows "${shownText()}"`);
+            helpWindowEl.click();
+            assert(onLine(), 'a tap did not return to the plugin\'s line');
+        });
+    });
+
+    await test('a button inside the plugin\'s line is the plugin\'s, not a tap on the window', () => {
+        const { button, plugin, onLine } = makeManagerWithLine();
+        button.click();
+        assert(plugin.presses === 1, 'the plugin\'s button did not get its click');
+        assert(onLine(), 'the click on the plugin\'s button stepped the window on');
+    });
+
+    await test('the plugin may take a tap on its own line, and then names it; one that throws has not taken it', () => {
+        let takes = true;
+        let taps = 0;
+        const { onLine, recall } = makeManagerWithLine({}, {
+            onTap: () => {
+                taps++;
+                if (takes === 'throw') throw new Error('boom');
+                return takes;
+            },
+            tapLabelKey: () => (takes === true ? 'plugin.taskTimerInterruptedAction' : null)
+        });
+        refreshHelpLines();
+        assert(recall.getAttribute('aria-label') === getLabel('plugin.taskTimerInterruptedAction'), `named "${recall.getAttribute('aria-label')}"`);
+        helpWindowEl.click();
+        assert(taps === 1 && onLine(), 'the plugin took the tap but the window stepped on');
+
+        takes = false;
+        refreshHelpLines();
+        assert(recall.getAttribute('aria-label') === getLabel('help.showStatusAction'), `named "${recall.getAttribute('aria-label')}"`);
+        helpWindowEl.click();
+        assert(taps === 2 && !onLine(), 'the plugin declined the tap and the window did not step on');
+
+        helpWindowEl.click();
+        assert(onLine(), 'precondition: back on the line');
+        takes = 'throw';
+        helpWindowEl.click();
+        assert(!onLine(), 'a plugin that threw kept the tap');
+    });
+
+    await test('the line goes when the plugin has nothing to show, and the next one shows itself', () => {
+        const { plugin, onLine, recall, unregister } = makeManagerWithLine();
+        helpWindowEl.click();
+        assert(!onLine(), 'precondition: the user tapped across to the status line');
+
+        plugin.show = false;
+        refreshHelpLines();
+        assert(shownText().includes('2 tasks remaining'), `expected the status line, shows "${shownText()}"`);
+        assert(recall.hidden === true, 'the keyboard button is offered with nothing to do');
+        assert(!helpWindowEl.classList.contains(DOM_CLASSES.HELP_WINDOW_ACTIONABLE), 'the window looks tappable with nothing to do');
+
+        plugin.show = true;
+        refreshHelpLines();
+        assert(onLine(), 'a line offered anew stayed behind the status line');
+
+        unregister();
+        assert(!onLine() && shownText().includes('2 tasks remaining'), 'the line outlived its plugin');
+    });
+
+    await test('no plugin line with the Help window off, in a routine the plugin is not shown in, or before state is ready', () => {
+        const off = makeManagerWithLine({ settings: { customColors: { showHelpWindow: false } } });
+        assert(!off.onLine(), 'a line was drawn with the Help window switched off');
+        off.unregister();
+
+        const elsewhere = makeManagerWithLine();
+        elsewhere.state.plugins.demo.enabledRoutineIds = ['another-routine'];
+        refreshHelpLines();
+        assert(!elsewhere.onLine(), 'a line was drawn in a routine the plugin is not shown in');
+        elsewhere.unregister();
+
+        const early = makeManagerWithLine({ ready: false });
+        assert(!early.onLine(), 'a line was drawn before state was ready');
+    });
+
+    await test('destroy stops listening for plugin lines', () => {
+        const { manager, plugin, onLine } = makeManagerWithLine();
+        manager.destroy();
+        plugin.show = false;
+        refreshHelpLines();
+        assert(onLine(), 'a destroyed window still redrew for a plugin');
     });
 
     // === NOTICES ===

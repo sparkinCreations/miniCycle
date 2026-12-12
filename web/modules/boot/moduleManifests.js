@@ -950,7 +950,7 @@ export const MODULE_MANIFESTS = {
         path: '../other/basicPluginSystem.js',
         phase: PHASES.TESTING,
         requires: ['appInit', 'AppState', 'showNotification'],
-        optionalDeps: ['AppGlobalState', 'showConfirmationModal', 'openHistoryModal'],
+        optionalDeps: ['AppGlobalState', 'showConfirmationModal', 'showChoiceModal', 'openHistoryModal'],
         provides: ['pluginManager'],
         api: 'plugins',
         optional: true,

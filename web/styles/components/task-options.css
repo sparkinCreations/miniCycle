@@ -898,6 +898,12 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     flex-shrink: 0;
 }
 
+/* One of a plugin's own settings, under its row: set in from the edge so it
+   reads as belonging to the plugin above it. */
+.plugin-setting-item {
+    margin-left: var(--space-4);
+}
+
 /* Customize button */
 .task-btn.customize-btn {
     font-weight: bold;

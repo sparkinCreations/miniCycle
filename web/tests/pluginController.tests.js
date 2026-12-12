@@ -29,6 +29,8 @@ import { TaskButtons } from '../modules/task/taskButtons.js';
 import { TaskOptionsCustomizer, setTaskOptionsCustomizerDependencies } from '../modules/ui/taskOptionsCustomizer.js';
 import { MODULE_MANIFESTS } from '../modules/boot/moduleManifests.js';
 import { getPluginNamespace } from '../modules/utils/pluginData.js';
+import { getHelpLine, clearHelpLines } from '../modules/ui/helpLineRegistry.js';
+import { renderTaskNotes, clearTaskNotes } from '../modules/task/taskNoteRegistry.js';
 import { getLabel } from '../modules/labels/labelResolver.js';
 import { getIcon } from '../modules/utils/icons.js';
 import { UI_TIMEOUTS } from '../modules/core/constants.js';
@@ -115,7 +117,10 @@ export async function runPluginControllerTests(resultsDiv) {
             console.error(`Test failed: ${name}`, error);
         } finally {
             clearTaskOptions();
-            setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null });
+            clearHelpLines();
+            clearTaskNotes();
+            document.querySelectorAll('.plugin-controller-test-rows').forEach(el => el.remove());
+            setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null, showChoiceModal: null });
             setTaskOptionsCustomizerDependencies({ pluginController: null });
             document.querySelectorAll('#task-options-customizer-modal').forEach(el => el.remove());
         }
@@ -410,6 +415,48 @@ export async function runPluginControllerTests(resultsDiv) {
         if (getTaskOption('demo.one')) throw new Error('still registered after disable');
     });
 
+    await test('host: a Help window line and a task note are the plugin\'s own, and go when it is disabled', async () => {
+        const world = createWorld({ document: withDemo(['routine-a']) });
+        const list = document.createElement('ul');
+        list.className = 'plugin-controller-test-rows';
+        list.innerHTML = '<li class="task" data-task-id="task-1"><div class="task-content"><span class="task-text">One</span></div></li>';
+        document.body.appendChild(list);
+        const line = document.createElement('p');
+        let host = null;
+        const plugin = world.manager.definePlugin({
+            id: 'demo',
+            onLoad: (given) => {
+                host = given;
+                given.registerHelpLine({ id: 'demo.line', render: () => line });
+                given.registerTaskNote({ id: 'demo.note', render: (_ctx, existing) => existing || document.createElement('span') });
+            }
+        });
+        await world.manager.register(plugin);
+        await world.manager.enable('demo');
+
+        const found = getHelpLine(world.appState.get(), 'routine-a');
+        if (!found || found.element !== line || found.def.pluginId !== 'demo') throw new Error('the line is not offered, or pluginId was not filled in');
+        if (host.refreshTaskNote('demo.note') !== 1 || !list.querySelector('.task-note')) throw new Error('the note was not drawn on the row');
+        if (host.isHelpWindowOn() !== true) throw new Error('the Help window reads as off');
+        await world.appState.update(state => { state.settings.customColors = { showHelpWindow: false }; });
+        if (host.isHelpWindowOn() !== false) throw new Error('the Help window reads as on after it was switched off');
+
+        if (host.getSetting('anything') !== false || host.getSetting('anything', true) !== true) throw new Error('an unset setting did not read as its default');
+        await world.appState.update(state => { state.plugins.demo.settings = { anything: true }; });
+        if (host.getSetting('anything') !== true) throw new Error('the stored setting was not read');
+
+        if (await host.choose({ choices: [] }) !== null) throw new Error('choose answered with no dialog available');
+        setBasicPluginSystemDependencies({ showChoiceModal: (options) => options.callback('second') });
+        if (await host.choose({ choices: [] }) !== 'second') throw new Error('choose did not return the answer');
+        setBasicPluginSystemDependencies({ showChoiceModal: (options) => options.callback(null) });
+        if (await host.choose({ choices: [] }) !== null) throw new Error('a question put off should resolve null');
+
+        await world.manager.disable('demo');
+        if (getHelpLine(world.appState.get(), 'routine-a')) throw new Error('the line outlived the plugin');
+        if (list.querySelector('.task-note')) throw new Error('the note outlived the plugin');
+        if (renderTaskNotes(world.appState.get()) !== 0) throw new Error('the note is still registered');
+    });
+
     // === CONTROLLER ===
     resultsDiv.innerHTML += '<h4 class="test-section">🎛️ Controller</h4>';
 
@@ -675,6 +722,74 @@ export async function runPluginControllerTests(resultsDiv) {
         if (!ui.host.querySelector(`[data-plugin-add="${SAMPLE}"]`)) throw new Error('the row claims the plugin was added');
         const error = ui.notices.find(n => n.type === 'error');
         if (!error || error.message !== getLabel('notify.pluginStartFailed', { vars: { name: getLabel('plugin.sampleButtonName') } })) throw new Error('the failure was not reported');
+        ui.customizer.closeModal(ui.modal);
+    });
+
+    /** The sample plugin with one on/off setting, as Task Timer has (the real catalog's sample has none). */
+    function offerSetting(world) {
+        const entry = { ...getCatalogEntry(SAMPLE, { devHost: true }), settings: [{ id: 'demoSwitch', labelKey: 'plugin.taskTimerShowStrip', descriptionKey: 'plugin.taskTimerShowStripDescription', default: false }] };
+        world.controller._catalogOptions = { catalog: [entry], devHost: true };
+    }
+
+    await test('controller: setSetting stores an offered on/off setting in the plugin\'s own section and redraws', async () => {
+        const world = createWorld();
+        offerSetting(world);
+        const listed = () => world.controller.listPlugins('routine-a')[0].settings;
+        if (listed().length !== 1 || listed()[0].value !== false) throw new Error(`expected one setting, off: ${JSON.stringify(listed())}`);
+        if (await world.controller.setSetting(SAMPLE, 'demoSwitch', true) !== PLUGIN_RESULT.NOT_ADDED) throw new Error('a setting was stored for a plugin that is not added');
+
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        if ('settings' in world.ns()) throw new Error('settings were stored before any was changed');
+        const before = world.redraws();
+        if (await world.controller.setSetting(SAMPLE, 'demoSwitch', true) !== PLUGIN_RESULT.OK) throw new Error('the setting was refused');
+        if (world.ns().settings.demoSwitch !== true || listed()[0].value !== true) throw new Error('not stored');
+        if (world.redraws() !== before + 1) throw new Error('the task list was not redrawn');
+        if (world.ns().requestedEnabled !== true || world.ns().enabledRoutineIds.join() !== 'routine-a') throw new Error('the plugin\'s other choices changed');
+
+        if (await world.controller.setSetting(SAMPLE, 'somethingElse', true) !== PLUGIN_RESULT.UNKNOWN) throw new Error('a setting the catalog does not list was accepted');
+        if (await world.controller.setSetting(SAMPLE, 'demoSwitch', 'on') !== PLUGIN_RESULT.UNKNOWN) throw new Error('a value that is not on or off was accepted');
+        if (Object.keys(world.ns().settings).join() !== 'demoSwitch') throw new Error('something else was stored');
+
+        // The setting survives the per-routine checkbox, and Remove then Add.
+        await world.controller.setShownInRoutine(SAMPLE, 'routine-a', false);
+        await world.controller.removePlugin(SAMPLE);
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        if (world.ns().settings.demoSwitch !== true) throw new Error('the setting was lost');
+    });
+
+    await test('customizer: an added plugin\'s setting is a checkbox under its row, saved through the controller', async () => {
+        const world = createWorld();
+        offerSetting(world);
+        let ui = await openCustomizer(world);
+        if (ui.host.querySelector('[data-plugin-setting]')) throw new Error('a setting is offered for a plugin that is not added');
+        ui.customizer.closeModal(ui.modal);
+        ui.modal.remove();
+
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        ui = await openCustomizer(world);
+        const box = () => ui.host.querySelector('[data-plugin-setting="demoSwitch"]');
+        if (!box() || box().checked) throw new Error('the setting is not shown, or not off');
+        if (box().dataset.pluginSettingOf !== SAMPLE) throw new Error('the setting does not say whose it is');
+        const label = ui.host.querySelector(`#${box().getAttribute('aria-labelledby')}`);
+        if (!label || label.textContent !== getLabel('plugin.taskTimerShowStrip')) throw new Error('the checkbox is not named');
+        if (!ui.host.querySelector(`#${box().getAttribute('aria-describedby')}`)) throw new Error('the checkbox has no description');
+        const rows = [...ui.host.querySelectorAll('.plugin-option-item')];
+        if (rows.length !== 2 || !rows[1].contains(box())) throw new Error('the setting is not the row under the plugin');
+
+        box().click();
+        await waitFor(() => world.ns().settings && world.ns().settings.demoSwitch === true, 'the setting to be stored');
+        await waitFor(() => box() && box().checked && document.activeElement === box(), 'the row to redraw checked, with focus kept');
+        if (!ui.notices.some(n => n.message === getLabel('notify.taskOptionEnabled', { vars: { option: getLabel('plugin.taskTimerShowStrip') } }))) throw new Error(`not confirmed: ${JSON.stringify(ui.notices)}`);
+        if (!ui.host.querySelector(`[data-plugin-toggle="${SAMPLE}"]`).checked) throw new Error('the per-routine checkbox changed with the setting');
+
+        box().click();
+        await waitFor(() => world.ns().settings.demoSwitch === false, 'the setting to be switched off');
+
+        // A built-in option saved afterwards must not carry the setting.
+        ui.modal.querySelector('input[type="checkbox"][data-option="recurring"]').click();
+        await waitFor(() => world.appState.get().data.routine['routine-a'].taskOptionButtons, 'the built-in option to save');
+        const saved = Object.keys(world.appState.get().data.routine['routine-a'].taskOptionButtons);
+        if (saved.includes('undefined') || saved.includes('demoSwitch')) throw new Error(`the setting leaked into taskOptionButtons: ${saved.join(', ')}`);
         ui.customizer.closeModal(ui.modal);
     });
 

@@ -189,15 +189,21 @@ export function startTask(data, { routineId, taskId, text = '', now }) {
 }
 
 /**
- * Pause the running task. The routine clock keeps running.
+ * Pause the running task. The routine clock keeps running — unless
+ * `clockFollowsTask`: the cycle time is not on screen anywhere (see the
+ * hidden-clock rule in taskTimerPlugin.js), so a clock nobody can see or stop
+ * must not go on counting. It stops with the task, for the same reason.
  * @param {Object} data
  * @param {Object} args
  * @param {number} args.now
  * @param {string} [args.reason]
+ * @param {boolean} [args.clockFollowsTask=false]
  * @returns {boolean} True when a task was running
  */
-export function pauseTask(data, { now, reason = END_REASON.MANUAL_PAUSE }) {
+export function pauseTask(data, { now, reason = END_REASON.MANUAL_PAUSE, clockFollowsTask = false }) {
     ensureTimerData(data);
+    if (!data.running || !data.running.task) return false;
+    if (clockFollowsTask) return stopRoutine(data, { now, reason });
     const closed = closeTask(data, now, reason);
     if (closed) data.running.checkpointAt = Math.max(data.running.checkpointAt, now);
     return closed;
@@ -345,12 +351,19 @@ export function deleteHistory(data, routineId) {
  * Events from another tab (`source: 'external'`) are ignored: the tab that
  * made the change does the bookkeeping, and doing it twice would race.
  *
+ * With `clockFollowsTask` (the cycle time is not on screen anywhere: the
+ * hidden-clock rule in taskTimerPlugin.js) the routine clock stops with the
+ * running task when that task is checked off or removed, so the cycle's time
+ * is the sum of its tasks' times.
+ *
  * @param {Object} data
  * @param {Array<Object>} events - In the order the host delivered them
  * @param {number} now - Used only for an event that carries no `occurredAt`
+ * @param {Object} [options]
+ * @param {boolean} [options.clockFollowsTask=false]
  * @returns {boolean} True when the data changed
  */
-export function applyEvents(data, events, now) {
+export function applyEvents(data, events, now, { clockFollowsTask = false } = {}) {
     ensureTimerData(data);
     const list = (Array.isArray(events) ? events : []).filter(e => e && e.source !== 'external');
     if (list.length === 0) return false;
@@ -365,14 +378,18 @@ export function applyEvents(data, events, now) {
     const at = (event) => (isTime(event.occurredAt) ? event.occurredAt : now);
     const runningTaskIs = (event) => !!data.running && data.running.routineId === event.routineId
         && !!data.running.task && data.running.task.taskId === event.taskId;
+    // The running task ended: close it, and the routine clock with it when the clock follows the task.
+    const endRunningTask = (event, reason) => (clockFollowsTask
+        ? stopRoutine(data, { now: at(event), reason })
+        : closeTask(data, at(event), reason));
 
     for (const event of list) {
         switch (event.type) {
             case 'taskCompleted':
-                if (runningTaskIs(event)) changed = closeTask(data, at(event), END_REASON.TASK_COMPLETED) || changed;
+                if (runningTaskIs(event)) changed = endRunningTask(event, END_REASON.TASK_COMPLETED) || changed;
                 break;
             case 'taskRemoved':
-                if (runningTaskIs(event)) changed = closeTask(data, at(event), END_REASON.TASK_DELETED) || changed;
+                if (runningTaskIs(event)) changed = endRunningTask(event, END_REASON.TASK_DELETED) || changed;
                 break;
             case 'taskUncompleted':
                 // Unchecking by hand or by Undo leaves recorded time alone.

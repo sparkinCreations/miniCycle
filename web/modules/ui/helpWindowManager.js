@@ -28,6 +28,14 @@
  *     button, for keyboard and screen readers) dismisses the message showing,
  *     or shows the last informational one again.
  *
+ * A PLUGIN MAY OFFER A LINE TO REST ON (ui/helpLineRegistry.js; Task Timer's
+ * running cycle time). While it does, the window rests on that line instead of
+ * the status line. Temporary messages are unchanged: they take the window for
+ * their time and the plugin's line returns after them. A tap then steps on —
+ * the plugin's line → the status line → the last message → the plugin's line.
+ * The line's element belongs to the plugin, which updates it in place; the
+ * window never announces it (a ticking time is not read out every second).
+ *
  * @module ui/helpWindowManager
  */
 
@@ -39,6 +47,7 @@ import { runsAsInstalledApp } from '../utils/userManualLink.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { themeWordVars } from '../labels/themeWords.js';
 import { announce } from '../utils/announce.js';
+import { getHelpLine, setHelpLineListener, isHelpWindowOn } from './helpLineRegistry.js';
 
 // Vertical chrome above/below the task view — MUST match task-list.css
 // `max-height: calc(100vh - 385px)` (header + 200px bottom padding). The
@@ -67,6 +76,12 @@ const TOAST_LABEL_MAP = {
 
 // Who gets the window when two messages want it: the lower number wins. A
 // message that loses either waits its turn (`waits`) or is dropped.
+// Messages that give way when a plugin's line ARRIVES while they show (the user
+// pressed Play on a task and expects the time, not the rest of a tip). They can
+// be brought back with a tap. The welcome line, celebrations and first-use
+// notices keep their time: a line that arrives under them shows afterwards.
+const YIELDS_TO_NEW_PLUGIN_LINE = Object.freeze(['tip', 'rotating-tip', 'mode']);
+
 const MESSAGE_RANK = Object.freeze({
     celebration: 0,   // "Cycle Complete!", "3 tasks cleared!"
     welcome: 1,       // "Welcome to miniCycle!"
@@ -181,6 +196,13 @@ export class HelpWindowManager {
         this._last = null;
         this._activeTimer = null;
         this._onScreenPoll = null;
+
+        // A plugin's line to rest on instead of the status line (Task Timer's
+        // running cycle time; ui/helpLineRegistry.js), and whether the user
+        // tapped across to the status line while it is offered.
+        /** @type {{def: Object, element: HTMLElement}|null} */
+        this._pluginLine = null;
+        this._restOnStatus = false;
 
         // Rotating tips
         this._lastInputAt = Date.now();
@@ -331,6 +353,30 @@ export class HelpWindowManager {
         if (!content) return;
 
         content.innerHTML = html;
+        this._fadeContent(content, fade);
+    }
+
+    /**
+     * Put a plugin's own element in the message area (ui/helpLineRegistry.js).
+     * The element is the plugin's: it is moved in, never copied or rewritten,
+     * so the plugin keeps updating it in place.
+     * @param {HTMLElement} element
+     * @param {{fade?: boolean}} [opts]
+     * @returns {void}
+     * @private
+     */
+    _setContentElement(element, { fade = false } = {}) {
+        if (!this.helpWindow) return;
+        let content = this._content;
+        if (!content || content.parentElement !== this.helpWindow) content = this._ensureStructure();
+        if (!content) return;
+
+        content.replaceChildren(element);
+        this._fadeContent(content, fade);
+    }
+
+    /** One fade-in of the message area, or none. @private */
+    _fadeContent(content, fade) {
         content.classList.remove(DOM_CLASSES.HELP_WINDOW_FADE);
         if (fade) {
             // Reading a layout value between the two class writes restarts the
@@ -458,12 +504,18 @@ export class HelpWindowManager {
             this._subscribedTo = appState;
         }
 
+        // A plugin's line came, went or changed kind: look again now rather
+        // than at the next state change (ui/helpLineRegistry.js).
+        setHelpLineListener(() => this.updateConstantMessage());
+
         // A tap on the window dismisses the message showing, or brings the last
         // one back. The recall button (keyboard, screen readers) is inside the
         // window, so its click arrives here too. Not the drag handle: that is
         // taskViewLayoutManager's, and it swallows the click that ends a drag.
+        // Not a button inside a plugin's line either: that is the plugin's.
         this._activateHandler = (e) => {
             if (e.target?.closest?.(`.${DOM_CLASSES.TVL_HANDLE}`)) return;
+            if (e.target?.closest?.(DOM_SELECTORS.HELP_LINE_CONTROL)) return;
             this._activate();
         };
         this.helpWindow.addEventListener('click', this._activateHandler);
@@ -504,13 +556,40 @@ export class HelpWindowManager {
      * Re-read the routine. With the status line showing, redraw it if anything
      * it reports changed. With a temporary message showing, end that message
      * if the task count moved (so the count is never stale under it) — unless
-     * it is one that holds its time (the welcome line, a celebration).
+     * it is one that holds its time (the welcome line, a celebration). A tip
+     * or a mode description also ends when a plugin's line arrives under it
+     * (YIELDS_TO_NEW_PLUGIN_LINE).
+     *
+     * While a plugin offers a line (ui/helpLineRegistry.js) the window rests
+     * on that instead, unless the user tapped across to the status line.
      * @returns {void}
      */
     updateConstantMessage() {
         if (this._active) {
-            if (!this._active.sticky && this._active.countsAtShow !== this._countsKey()) {
-                this._finishActive();
+            const countMoved = !this._active.sticky && this._active.countsAtShow !== this._countsKey();
+            const lineArrived = !this._active.lineAtShow
+                && YIELDS_TO_NEW_PLUGIN_LINE.includes(this._active.kind)
+                && !!this._findPluginLine();
+            if (countMoved || lineArrived) this._finishActive();
+            return;
+        }
+
+        const wasOffered = !!this._pluginLine;
+        this._pluginLine = this._findPluginLine();
+        // Nothing to step back to: the next line a plugin offers shows itself.
+        if (!this._pluginLine) this._restOnStatus = false;
+        // Also while one stays offered: what a tap on it does can change
+        // (Task Timer's line turns into a question).
+        if (wasOffered || this._pluginLine) this._syncRecallControl();
+
+        if (this._pluginLine && !this._restOnStatus) {
+            const { def, element } = this._pluginLine;
+            const lineKey = `plugin-line|${def.id}`;
+            // The element check matters: a plugin may hand back a new one.
+            if (lineKey !== this._currentPartsKey || element.parentElement !== this._content) {
+                this._currentPartsKey = lineKey;
+                this.currentMessage = null;
+                this._setContentElement(element, { fade: this._fadeNextStatus === true });
             }
             return;
         }
@@ -564,6 +643,20 @@ export class HelpWindowManager {
         // manual's 1–5 KB claim (drift-review C-09).
         facts.size = `~${formatBytes(getObjectSizeBytes(routine))}`;
         return facts;
+    }
+
+    /**
+     * The plugin line to rest on for the open routine, or null: none is
+     * registered, the plugin has nothing to show now, or the window is off.
+     * @returns {{def: Object, element: HTMLElement}|null}
+     * @private
+     */
+    _findPluginLine() {
+        const appState = _deps.AppState;
+        if (!appState || typeof appState.isReady !== 'function' || !appState.isReady()) return null;
+        const state = appState.get();
+        if (!isHelpWindowOn(state)) return null;
+        return getHelpLine(state, getActiveRoutineId(state));
     }
 
     /** The open routine as state has it, or null before state is ready. @private */
@@ -755,6 +848,7 @@ export class HelpWindowManager {
         message.seen = false;
         message.shownAt = Date.now();
         message.countsAtShow = this._countsKey();
+        message.lineAtShow = !!this._findPluginLine();
         if (message.marksTaskView) {
             document.getElementById(DOM_IDS.TASK_VIEW)?.classList.add(DOM_CLASSES.MODE_DESCRIPTION_VISIBLE);
         }
@@ -867,6 +961,7 @@ export class HelpWindowManager {
      */
     clearTemporaryMessage() {
         this._last = null;
+        this._restOnStatus = false;   // a tap across to the status line was about the routine that was open
         this._queue = this._queue.filter((message) => !message.routineBound);
         if (this._active && this._active.routineBound) {
             this._finishActive();
@@ -895,14 +990,83 @@ export class HelpWindowManager {
         return this._enqueue(Object.assign({}, this._last, { recalled: true, onTap: null }));
     }
 
-    /** A tap on the window, or the recall button. @private */
+    /**
+     * A tap on the window, or the recall button.
+     *
+     * A message that is showing is dismissed (or does its own onTap). Without
+     * one, a tap brings the last message back. While a plugin offers a line a
+     * tap steps on instead: the plugin's line → the status line → the last
+     * message (when there is one) → the plugin's line again. The plugin may
+     * take the tap on its own line for itself (Task Timer's "the timer was
+     * interrupted" line opens its question).
+     * @private
+     */
     _activate() {
         if (this._active) {
             if (this._active.onTap) this._active.onTap();
             else this.dismissMessage();
             return;
         }
-        this.recallLastMessage();
+
+        const line = this._pluginLine;
+        if (!line) {
+            this.recallLastMessage();
+            return;
+        }
+
+        if (!this._restOnStatus) {
+            if (this._pluginLineTakesTap(line)) return;
+            this._restOnStatus = true;
+            this._restoreConstantMessage({ fade: true });
+            this._syncRecallControl();
+            return;
+        }
+
+        // From the status line: on to the last message, which ends back on the
+        // plugin's line; with no message to show, straight back to it.
+        this._restOnStatus = false;
+        if (this.recallLastMessage()) return;
+        this._restoreConstantMessage({ fade: true });
+        this._syncRecallControl();
+    }
+
+    /**
+     * Let the plugin handle a tap on its own line. A plugin that throws has
+     * not handled it.
+     * @param {{def: Object}} line
+     * @returns {boolean}
+     * @private
+     */
+    _pluginLineTakesTap(line) {
+        if (typeof line.def.onTap !== 'function') return false;
+        try {
+            return line.def.onTap({ routineId: getActiveRoutineId(_deps.AppState.get()) }) === true;
+        } catch (error) {
+            console.error(`Help line '${line.def.id}' failed to handle a tap`, error);
+            return false;
+        }
+    }
+
+    /**
+     * What the recall button says a tap would do right now.
+     * @returns {string} A label key
+     * @private
+     */
+    _tapActionLabelKey() {
+        if (this._active) return this._active.onTap ? 'help.recallAction' : 'help.dismissAction';
+        if (!this._pluginLine) return 'help.recallAction';
+        if (this._restOnStatus) return this._last ? 'help.recallAction' : 'help.showPluginLineAction';
+        // On the plugin's line: the plugin may take the tap, and then it names it.
+        const { def } = this._pluginLine;
+        if (typeof def.tapLabelKey === 'function') {
+            try {
+                const key = def.tapLabelKey({ routineId: getActiveRoutineId(_deps.AppState.get()) });
+                if (typeof key === 'string' && key) return key;
+            } catch (error) {
+                console.error(`Help line '${def.id}' failed to name its tap`, error);
+            }
+        }
+        return 'help.showStatusAction';
     }
 
     /**
@@ -916,19 +1080,19 @@ export class HelpWindowManager {
      */
     _syncRecallControl() {
         if (!this.helpWindow) return;
-        const actionable = (!!this._active && this._active.seen === true) || !!this._last;
+        // With a plugin's line offered a tap always does something: it steps on.
+        const actionable = (!!this._active && this._active.seen === true) || !!this._last
+            || (!this._active && !!this._pluginLine);
         this.helpWindow.classList.toggle(DOM_CLASSES.HELP_WINDOW_ACTIONABLE, actionable);
         if (this._recallBtn) {
             this._recallBtn.hidden = !actionable;
-            const dismisses = !!this._active && !this._active.onTap;
-            this._recallBtn.setAttribute('aria-label', getLabel(dismisses ? 'help.dismissAction' : 'help.recallAction'));
+            this._recallBtn.setAttribute('aria-label', getLabel(this._tapActionLabelKey()));
         }
     }
 
     /** Has the user left the Help window on? (Settings / Personalization switch.) @private */
     _windowEnabled() {
-        const state = _deps.AppState?.get?.();
-        return state?.settings?.customColors?.showHelpWindow !== false;
+        return isHelpWindowOn(_deps.AppState?.get?.());
     }
 
     // ── temporary messages: what can be shown ────────────────────────────────
@@ -1446,6 +1610,9 @@ export class HelpWindowManager {
             this.helpWindow?.removeEventListener('click', this._activateHandler);
             this._activateHandler = null;
         }
+        setHelpLineListener(null);
+        this._pluginLine = null;
+        this._restOnStatus = false;
         if (this._subscribedTo && this._stateHandler) {
             this._subscribedTo.unsubscribe('helpWindowManager', this._stateHandler);
         }

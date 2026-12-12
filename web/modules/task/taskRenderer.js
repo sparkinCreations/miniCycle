@@ -26,6 +26,7 @@ import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS } from '../
 import { getLabel } from '../labels/labelResolver.js';
 import { getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { renderRoutineFooters } from '../ui/routineFooterRegistry.js';
+import { renderTaskNotes } from './taskNoteRegistry.js';
 // NOTE: taskToAddTaskOptions injected via DI to avoid duplicate module loading
 
 // ============================================================================
@@ -328,7 +329,12 @@ export class TaskRenderer {
         // Plugin strips at the bottom of the routine card (the Task Timer's).
         // Nothing is registered, and nothing is added to the page, unless the
         // user turned a plugin on for this routine.
-        renderRoutineFooters(this.deps.AppState.isReady() ? this.deps.AppState.get() : null);
+        const pluginState = this.deps.AppState.isReady() ? this.deps.AppState.get() : null;
+        renderRoutineFooters(pluginState);
+
+        // Plugin notes on the task rows, after the name (the Task Timer's
+        // elapsed time). Same rule: nothing registered, nothing added.
+        renderTaskNotes(pluginState);
 
     }
 

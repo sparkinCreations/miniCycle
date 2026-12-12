@@ -19,6 +19,11 @@
  *   nameKey        defaultLabels.js key for its name
  *   descriptionKey defaultLabels.js key for the one-line description
  *   devOnly        listed only on the local dev server (see isDevHost)
+ *   settings       optional on/off settings the user can change under the
+ *                  plugin's row in Customize Task Buttons:
+ *                  [{ id, labelKey, descriptionKey, default }]. The choice is
+ *                  stored in the plugin's namespace (`settings`, pluginData.js)
+ *                  and read by the plugin with host.getSetting(id).
  *
  * Task Timer (other/taskTimerPlugin.js) is the first released entry
  * (docs/future-work/MINICYCLE_PLUGIN_SYSTEM_AND_TASK_TIMER_PLAN.md, Milestone
@@ -38,7 +43,17 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
         dataVersion: 1,             // TIMER_DATA_VERSION in taskTimerModel.js; a test keeps the two equal
         icon: 'clock',
         nameKey: 'plugin.taskTimerName',
-        descriptionKey: 'plugin.taskTimerDescription'
+        descriptionKey: 'plugin.taskTimerDescription',
+        settings: Object.freeze([
+            // Off: the cycle time shows in the Help window (when that is on).
+            // On: in a strip under the task list, and the Help window is left alone.
+            Object.freeze({
+                id: 'showStrip',
+                labelKey: 'plugin.taskTimerShowStrip',
+                descriptionKey: 'plugin.taskTimerShowStripDescription',
+                default: false
+            })
+        ])
     }),
     Object.freeze({
         id: 'sampleButton',
@@ -101,4 +116,13 @@ export function listAvailablePlugins({ devHost = isDevHost(), catalog = FIRST_PA
  */
 export function getCatalogEntry(id, options) {
     return listAvailablePlugins(options).find(entry => entry.id === id) || null;
+}
+
+/**
+ * The settings a catalog entry offers (never undefined).
+ * @param {Object|null} entry
+ * @returns {ReadonlyArray<{id: string, labelKey: string, descriptionKey: string, default: boolean}>}
+ */
+export function getPluginSettingDefinitions(entry) {
+    return entry && Array.isArray(entry.settings) ? entry.settings : [];
 }

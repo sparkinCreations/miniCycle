@@ -53,6 +53,15 @@ Is it ONE line that teaches something, with nothing for the user to decide?
 
 **Lifecycle:** Persistent. Visible whenever the user is on the task view (in Home View and Focus View), unless they switched it off in Personalization.
 
+**A plugin's line (Dec 2026).** A first-party plugin may offer one line for the window to rest on in place of the status line, for something live that the user is watching (the Task Timer's cycle time, with its Stop button). It is registered through `host.registerHelpLine()` (`modules/ui/helpLineRegistry.js`) and drawn by the plugin; `helpWindowManager` only decides when it shows:
+
+- It shows only for the open routine, while the plugin is turned on there and its `render()` returns an element. No line, and the window is exactly as before.
+- Temporary messages still take the window for their time; the plugin's line comes back after them, as the status line would.
+- One exception, for the moment the line **arrives**: a tip or a mode description that is showing ends at once (the user pressed Play and expects the time, not the rest of a tip; the message can be recalled with a tap). The welcome line, celebrations and first-use notices keep their time and the line follows them.
+- A tap steps on: plugin line → status line → the last message (when there is one to recall) → plugin line. A tap on a showing message still dismisses it. The plugin may keep the tap for itself (`onTap` returning true), which the timer does while its line is asking about an interrupted run.
+- A button inside the line is the plugin's own; a tap on it never steps the window.
+- It is not a place for a plugin's notices or tips. Those go through the queue like everyone else's, or they are a notification.
+
 **Three rules every temporary message follows** (do not work around them by writing to the element yourself):
 
 - **Its clock starts when it can be seen.** Behind the loading screen, the first-run screen, a dialog or the other panel it waits. Measured before the queue: the welcome line was on screen for a tenth of a second, and the first visit's "works offline" played to the back of the first-run screen.

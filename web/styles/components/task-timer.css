@@ -1,13 +1,20 @@
 /* =============================================================================
    TASK TIMER PLUGIN (modules/other/taskTimerPlugin.js)
 
-   Two surfaces: the strip at the bottom of the routine card, drawn into the
-   routine footer slot (modules/ui/routineFooterRegistry.js), and the Timer
-   History dialog. The Play/Pause task button is styled with the other plugin
-   task buttons in task-options.css.
+   Four surfaces:
+   - its line in the Help window, the running cycle time and Stop
+     (modules/ui/helpLineRegistry.js) — where the cycle time shows by default;
+   - a task's own time on its row, after the name
+     (modules/task/taskNoteRegistry.js);
+   - the strip at the bottom of the routine card, drawn into the routine
+     footer slot (modules/ui/routineFooterRegistry.js) — only with the timer's
+     "Show timer strip" setting on;
+   - the Times tab in the History modal (modules/features/historyTabRegistry.js).
+   The Play/Pause task button is styled with the other plugin task buttons in
+   task-options.css.
 
    Placement and type only. Buttons take their look from the button system
-   (buttons.css); the dialog takes its frame from modals.css.
+   (buttons.css); the Help window and the History modal keep their own frames.
    ============================================================================= */
 
 /* The slot exists only while a plugin has something to show. It never grows
@@ -60,6 +67,55 @@ body.focus-mode .task-timer-strip {
     flex-wrap: wrap;
     column-gap: var(--space-2);
     row-gap: 0;
+}
+
+/* -----------------------------------------------------------------------------
+   The Help window line. A <p> like every other line in the window, so it takes
+   the window's type and colour; this only lays its parts out in a row. The
+   icon carries .help-window-icon, which Focus View hides (focus-mode.css).
+   ----------------------------------------------------------------------------- */
+.task-timer-line {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+}
+
+/* The question is a sentence, not a row of parts: let it wrap as text. */
+.task-timer-line--asking {
+    display: block;
+}
+
+.task-timer-line .btn {
+    flex: 0 0 auto;
+}
+
+/* -----------------------------------------------------------------------------
+   A task's time on its row: after the name, never wrapping, in the row's own
+   text colour. Inherited, not named: the row's colour comes from a different
+   token in dark mode, under a colour preset (--pref-task-text) and on an overdue
+   task, and --theme-task-text alone read 1.21:1 on the Ocean preset's dark rows
+   (measured by test:contrast, Dec 2026).
+   ----------------------------------------------------------------------------- */
+.task-timer-note {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+    color: inherit;
+}
+
+.task-timer-note .task-timer-time {
+    font-weight: var(--font-weight-normal);
+}
+
+/* The task being timed right now. */
+.task-timer-note--running .task-timer-time {
+    font-weight: var(--font-weight-bold);
 }
 
 /* Digits that do not shift as they change. */

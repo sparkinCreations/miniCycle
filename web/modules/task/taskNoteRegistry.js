@@ -1,0 +1,184 @@
+/**
+ * Task Note Registry — the extension point for a plugin's short note on a
+ * task row, beside the task's name.
+ *
+ * Task Timer shows a task's elapsed time there. A task button would not do:
+ * the buttons sit behind the three dots for anyone who has that setting on,
+ * and the time has to be visible without opening them. A first-party plugin
+ * REGISTERS a definition through its host (basicPluginSystem.js) instead of
+ * reaching into the row:
+ *
+ *   {
+ *     id:       'taskTimer.time',            // unique; also the note's data attribute
+ *     pluginId: 'taskTimer',                 // whose routine opt-in decides visibility
+ *     render:   (ctx, existing) => HTMLElement|null
+ *               // ctx = { taskId, routineId }; `existing` is the element this
+ *               // definition drew on that row last time, to update in place,
+ *               // or null. Return null for a task with nothing to show.
+ *   }
+ *
+ * taskRenderer calls renderTaskNotes() after every task list render, and a
+ * plugin asks for a redraw (through its host) when its own state changed. The
+ * rows are only the place the notes are drawn: what a note says comes from the
+ * plugin's state, never from the page.
+ *
+ * A note is drawn only in routines the user turned the plugin on for:
+ * state.plugins[pluginId].requestedEnabled and enabledRoutineIds. Nothing
+ * registered means a task row has the same DOM as before plugins existed.
+ *
+ * Module state, on purpose: this file is only ever imported statically (never
+ * through the loader's `?v=` URL), so taskRenderer and the plugin system share
+ * one instance. Do not add it to moduleManifests.js.
+ *
+ * @module task/taskNoteRegistry
+ */
+
+import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS } from '../core/constants.js';
+import { getActiveRoutineId } from '../utils/cycleMode.js';
+import { getPluginNamespace, isValidPluginId } from '../utils/pluginData.js';
+
+const NOTE_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/;
+
+/** @type {Map<string, Object>} Registered definitions, in registration order */
+const definitions = new Map();
+
+/**
+ * @param {*} def
+ * @returns {string|null} Why the definition is unusable, or null when it is fine
+ */
+function describeProblem(def) {
+    if (!def || typeof def !== 'object') return 'not an object';
+    if (typeof def.id !== 'string' || !NOTE_ID_PATTERN.test(def.id)) return 'invalid id';
+    if (!isValidPluginId(def.pluginId)) return 'invalid pluginId';
+    if (typeof def.render !== 'function') return 'render must be a function';
+    return null;
+}
+
+/**
+ * @param {Object|null} state
+ * @param {Object} def
+ * @param {string|null} routineId
+ * @returns {boolean} True when the user turned the owning plugin on for that routine
+ */
+function isShownInRoutine(state, def, routineId) {
+    const ns = getPluginNamespace(state, def.pluginId);
+    return !!ns && ns.requestedEnabled === true
+        && Array.isArray(ns.enabledRoutineIds) && ns.enabledRoutineIds.includes(routineId);
+}
+
+/** The note a definition drew on one row, or null. */
+function findNote(row, noteId) {
+    return Array.from(row.querySelectorAll(DOM_SELECTORS.TASK_NOTE)).find(note => note.dataset.taskNote === noteId) || null;
+}
+
+/**
+ * Bring one definition's note on one row in line with the plugin's state.
+ * @param {HTMLElement} row - The task's <li>
+ * @param {Object} def
+ * @param {string} routineId
+ * @param {boolean} shown - False removes the note
+ * @returns {boolean} True when the row holds the note afterwards
+ */
+function drawNote(row, def, routineId, shown) {
+    const existing = findNote(row, def.id);
+    let next = null;
+    if (shown) {
+        try {
+            next = def.render({ taskId: row.dataset.taskId, routineId }, existing);
+        } catch (error) {
+            console.error(`Task note '${def.id}' failed to render`, error);
+        }
+    }
+    if (!(next instanceof HTMLElement)) {
+        if (existing) existing.remove();
+        return false;
+    }
+    next.classList.add(DOM_CLASSES.TASK_NOTE);
+    next.dataset.taskNote = def.id;
+    if (next === existing) return true;
+    if (existing) {
+        existing.replaceWith(next);
+        return true;
+    }
+    // After the task's name, inside the row's content: the name keeps the
+    // room it can and the note sits at its end.
+    const content = row.querySelector(DOM_SELECTORS.TASK_CONTENT);
+    if (!content) return false;
+    content.appendChild(next);
+    return true;
+}
+
+/**
+ * Register a task note. Returns the function that removes it again and takes
+ * its notes off the page.
+ * @param {Object} def - See the module header
+ * @returns {Function} Unregister
+ * @throws {Error} On an unusable definition or an id that is already taken
+ */
+export function registerTaskNote(def) {
+    const problem = describeProblem(def);
+    if (problem) throw new Error(`Task note rejected: ${problem}`);
+    if (definitions.has(def.id)) throw new Error(`Task note '${def.id}' is already registered`);
+    const stored = Object.freeze({ ...def });
+    definitions.set(stored.id, stored);
+    return () => {
+        if (definitions.get(stored.id) !== stored) return;
+        definitions.delete(stored.id);
+        if (typeof document === 'undefined') return;
+        document.querySelectorAll(DOM_SELECTORS.TASK_NOTE).forEach(note => {
+            if (note.dataset.taskNote === stored.id) note.remove();
+        });
+    };
+}
+
+/**
+ * Draw every registered note onto the task rows on screen, from the plugins'
+ * current state. Called after each task list render.
+ * @param {Object|null} state - AppState.get()
+ * @returns {number} How many notes are on screen
+ */
+export function renderTaskNotes(state) {
+    if (definitions.size === 0 || typeof document === 'undefined') return 0;
+    const routineId = getActiveRoutineId(state);
+    let drawn = 0;
+    for (const def of definitions.values()) {
+        const shown = !!routineId && isShownInRoutine(state, def, routineId);
+        document.querySelectorAll(DOM_SELECTORS.TASK_ROW_WITH_ID).forEach(row => {
+            if (drawNote(row, def, routineId, shown)) drawn++;
+        });
+    }
+    return drawn;
+}
+
+/**
+ * Redraw one definition's notes from the plugin's current state — what a
+ * plugin calls after its own state changed. No task list re-render.
+ * @param {Object|null} state - AppState.get()
+ * @param {string} noteId
+ * @param {string} [taskId] - Only this task's note; every task when omitted
+ * @returns {number} How many notes are on screen for it afterwards
+ */
+export function refreshTaskNote(state, noteId, taskId) {
+    const def = definitions.get(noteId);
+    if (!def || typeof document === 'undefined') return 0;
+    const routineId = getActiveRoutineId(state);
+    const shown = !!routineId && isShownInRoutine(state, def, routineId);
+    const rows = taskId
+        ? document.querySelectorAll(DATA_SELECTORS.taskById(taskId))
+        : document.querySelectorAll(DOM_SELECTORS.TASK_ROW_WITH_ID);
+    let drawn = 0;
+    rows.forEach(row => {
+        if (drawNote(row, def, routineId, shown)) drawn++;
+    });
+    return drawn;
+}
+
+/**
+ * Forget every definition and take the notes off the page. For boot retry and tests.
+ */
+export function clearTaskNotes() {
+    definitions.clear();
+    if (typeof document !== 'undefined') {
+        document.querySelectorAll(DOM_SELECTORS.TASK_NOTE).forEach(note => note.remove());
+    }
+}

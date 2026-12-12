@@ -71,7 +71,7 @@ The following is **already in the repository**, but not a finished production pl
 4. A short description explains: “Track elapsed time for your routine and individual tasks.”
 5. User presses **Install** (or **Enable** if bundled in the app). No configuration wizard.
 6. The plugin installs/enables for this miniCycle installation, while the **Show Timer Button** setting is controlled **per routine**.
-7. When enabled for that routine, a Play/Pause task-option button appears; a compact routine timing strip appears at the bottom only while appropriate.
+7. When enabled for that routine, a Play/Pause task-option button appears; a compact routine timing strip appears at the bottom only while appropriate. *(Since Dec 12 2026 the cycle time rests in the Help window and each task's time is on its row; the strip is a setting, off by default. See "the cycle time moved into the Help window" under Milestone D.)*
 8. Disabling the plugin hides its UI but **does not delete sessions**. Explicit **Delete Timer Data** is a separate, confirmed action.
 
 **Terminology:** For v1, prefer a **bundled first-party plugin**—the code is shipped and trusted with miniCycle but unloaded until enabled. The interface may say “Add” or “Enable” to avoid implying a download. True online install/download can be a later feature, provided it adds enough user value. Installation state is device-local; restored backups record *requested plugin functionality*, not proof that code exists on another device.
@@ -390,7 +390,7 @@ Implement in this order to avoid a partial installation UI that promises backups
 
 **Not done in Milestone D:**
 
-- The timer is not shown in the help window. The strip was specified (§3 step 7, §4) and the help window can be hidden and rotates its own messages; whether to mirror the time there is an open question for MJ (Dec 8 2026).
+- ~~The timer is not shown in the help window.~~ Decided and built Dec 12 2026: see "the cycle time moved into the Help window" below.
 - The result notice after a restore (§7 step 9) still says only whether plugin data was restored or partly left out; it does not name each plugin.
 - History is never pruned automatically. The whole plugins section is capped at 1 MB; when a write is refused the timer says so once and times nothing until history is deleted.
 - A second open tab neither sees nor affects a running timer until it reloads.
@@ -408,6 +408,30 @@ Implement in this order to avoid a partial installation UI that promises backups
 - With three tabs the row sizes each tab to its name (`history.css`), so Events, Cleared Tasks and Times sit on one line on a 375px phone.
 - Not built: a cycle's time on its "Cycle Completed" event row. The two records do not line up (events are capped at 100 and cleared separately; a cycle ended by a reset or a routine switch has a time and no completed row).
 - Tests: `tests/historyManager.tests.js` (plugin tabs: registration, visibility, drawing, redraw, removal while on screen) and `tests/taskTimer.tests.js` (the strip opening the real History modal on Times, delete, a checkpoint with the tab open, the tab going with the plugin). `test:contrast`'s Task Timer pass measures the Times tab.
+
+**Changed after Milestone D (Dec 12 2026) — the cycle time moved into the Help window:**
+
+MJ's decision: the timer should use the Help window instead of adding a bubble of its own, and a task's time belongs on the task. The strip stays as a choice for people who want it.
+
+- **Where the times show.** Each task's time is on its row, beside the name (not inside the Play button: task buttons can be behind the three dots). It ticks while the task runs and keeps its total for the rest of the cycle. The cycle time is in one of three places (`cycleTimePlace()` in the plugin):
+
+| Help window | "Show timer strip" | Cycle time | Stop | Pause on a task |
+| --- | --- | --- | --- | --- |
+| On | Off (default) | The Help window's resting line | In that line | Pauses the task; the cycle clock continues |
+| On or off | On | The strip under the tasks (the Help window is as it was before the timer) | In the strip | Pauses the task; the cycle clock continues |
+| Off | Off | Nowhere live; History → Times afterwards | — | Pauses the task **and** the cycle clock |
+
+- **The hidden-clock rule.** When the cycle time is on screen nowhere, the cycle clock runs only while a task is being timed: Pause stops both, so does checking off or removing the running task, and the cycle's total is the sum of its task times (`clockFollowsTask` in `pauseTask` / `applyEvents`). There is no question on Pause. A run found interrupted with nowhere to ask is closed at its last checkpoint.
+- **In the Help window.** While the cycle clock runs the window rests on "Cycle time m:ss" with a Stop button. Temporary messages (Cycle Complete, a mode's description, a tip) take the window for their time and the timer line returns. Pressing Play while a tip or a mode description is showing ends that message, so the time is seen at once (found by the contrast pass: the customizer's 10-second tip hid a timer that had just started). A tap steps timer → task count and size → the last message → timer; there is no double tap. An interrupted run shows as a line that stays until it is answered; a tap on it opens the two choices (Keep running / Stop at <time>, with Not now leaving the line up).
+- **The setting.** "Show timer strip" is a row under Task Timer in Customize Task Buttons, off by default, stored in the plugin's own section (`plugins.taskTimer.settings.showStrip`, optional; `SCHEMA_2_6.md` → Plugins). It applies to every routine and travels in a full backup.
+- **Three new extension points**, each a static-only registry like the first three, so a first-party plugin now has six places to put UI:
+  - `modules/ui/helpLineRegistry.js` — `host.registerHelpLine({ id, render(ctx), onTap?(ctx), tapLabelKey?(ctx) })`, `host.refreshHelpLine()`, `host.isHelpWindowOn()`. Rules in `MESSAGING_SURFACES.md` §1.
+  - `modules/task/taskNoteRegistry.js` — `host.registerTaskNote({ id, render({ taskId, routineId }, existing) })`, `host.refreshTaskNote(noteId, taskId?)`. A note is appended to the row's `.task-content` after each task list render; returning the element it was given updates it in place, returning null removes it.
+  - Plugin settings — declared in the catalog entry (`settings: [{ id, labelKey, descriptionKey, default }]`), listed and changed through `PluginController` (`listPlugins()` rows carry `settings`, `setSetting(pluginId, settingId, value)`), read by the plugin with `host.getSetting(id, fallback)`. On/off values only.
+  - Also new on the host: `choose(options)` (the app's choice dialog; resolves the chosen value or null).
+- Both new registries are static imports of boot-critical modules, so both are in the service worker's precache list (`test:sw`).
+- Tests: `tests/helpWindowManager.tests.js` ("A plugin's line"), `tests/taskTimer.tests.js` ("Help window line", "Task note", "Where the times show", the model's `clockFollowsTask`), `tests/pluginController.tests.js` (host abilities, `setSetting`, the customizer row), `tests/pluginData.tests.js` (settings kept, cleaned and restored). `test:contrast`'s Task Timer pass measures the line and the task time with the strip off, then the strip and the Times tab with it on.
+- Checked in the running app on the dev server at 375 px, in light and dark and in Focus View: all three rows of the table, the tap steps, Stop, the setting switched on and off mid-run, and a reload mid-run with both answers.
 
 ### Milestone E — Release hardening and small beta
 

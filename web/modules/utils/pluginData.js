@@ -12,7 +12,9 @@
  *       lastUsedPluginVersion: string|null,
  *       dataVersion: number,           // the plugin's own data version (≥ 1) — independent of
  *                                      // the document's schemaVersion and the task stamp
- *       data: <any JSON>               // opaque to everything but the plugin
+ *       data: <any JSON>,              // opaque to everything but the plugin
+ *       settings?: { <id>: boolean }   // the user's on/off choices for this plugin; absent
+ *                                      // until one is changed (pluginCatalog.js lists them)
  *     }
  *   }
  *
@@ -99,13 +101,58 @@ export function normalizePluginNamespace(ns) {
         enabledRoutineIds = ns.enabledRoutineIds.filter(id => typeof id === 'string' && id.length > 0 && id.length <= 200);
     }
 
-    return {
+    const normalized = {
         requestedEnabled: ns.requestedEnabled === true,
         enabledRoutineIds,
         lastUsedPluginVersion: typeof ns.lastUsedPluginVersion === 'string' ? ns.lastUsedPluginVersion.slice(0, 32) : null,
         dataVersion,
         data
     };
+    // Present only when the user changed a setting, so a namespace without
+    // one is stored exactly as it was before settings existed.
+    const settings = normalizePluginSettings(ns.settings);
+    if (settings) normalized.settings = settings;
+    return normalized;
+}
+
+/**
+ * A plugin's on/off settings as they may be stored: `{ settingId: boolean }`.
+ * Anything else in the map is dropped (a setting id is a short identifier, a
+ * value is true or false), and at most PLUGIN_STORAGE.MAX_SETTINGS are kept.
+ * Which settings a plugin offers, and their defaults, are in pluginCatalog.js;
+ * a stored id the catalog no longer lists is kept and simply never read.
+ * @param {*} settings
+ * @returns {Object|null} The map, or null when there is nothing to keep
+ */
+export function normalizePluginSettings(settings) {
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) return null;
+    const out = {};
+    let kept = 0;
+    for (const id of Object.keys(settings)) {
+        if (kept >= PLUGIN_STORAGE.MAX_SETTINGS) break;
+        // A setting id is held to the same rule as a plugin id: safe as an object key.
+        if (!isValidPluginId(id) || typeof settings[id] !== 'boolean') continue;
+        out[id] = settings[id];
+        kept++;
+    }
+    return kept > 0 ? out : null;
+}
+
+/**
+ * One stored setting of one plugin, or `fallback` when the user never changed it.
+ * @param {Object|null|undefined} state
+ * @param {string} pluginId
+ * @param {string} settingId
+ * @param {boolean} [fallback=false] - The setting's default (pluginCatalog.js)
+ * @returns {boolean}
+ */
+export function getPluginSetting(state, pluginId, settingId, fallback = false) {
+    const ns = getPluginNamespace(state, pluginId);
+    const settings = ns && ns.settings && typeof ns.settings === 'object' ? ns.settings : null;
+    if (settings && Object.prototype.hasOwnProperty.call(settings, settingId) && typeof settings[settingId] === 'boolean') {
+        return settings[settingId];
+    }
+    return fallback === true;
 }
 
 /**

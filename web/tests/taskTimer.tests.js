@@ -2,7 +2,9 @@
  * Task Timer Tests — Milestone D of the Task Timer plan.
  *
  * - the timing state machine (modules/other/taskTimerModel.js), pure
- * - the routine footer registry (modules/ui/routineFooterRegistry.js)
+ * - the routine footer registry (modules/ui/routineFooterRegistry.js), the
+ *   Help window line registry (modules/ui/helpLineRegistry.js) and the task
+ *   note registry (modules/task/taskNoteRegistry.js)
  * - plugin visibility events (modules/other/pluginEvents.js)
  * - the plugin itself (modules/other/taskTimerPlugin.js), running in a real
  *   PluginManager behind a real PluginController, with a clock the test moves.
@@ -23,18 +25,24 @@ import {
     summarizeTasks, formatDuration
 } from '../modules/other/taskTimerModel.js';
 import {
-    TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_FOOTER_ID, TASK_TIMER_HISTORY_TAB_ID, createTaskTimer, initTaskTimerPlugin
+    TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_FOOTER_ID, TASK_TIMER_HISTORY_TAB_ID,
+    TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_STRIP_SETTING, CYCLE_TIME_PLACE,
+    createTaskTimer, initTaskTimerPlugin
 } from '../modules/other/taskTimerPlugin.js';
+import {
+    registerHelpLine, getHelpLine, refreshHelpLines, setHelpLineListener, isHelpWindowOn, clearHelpLines
+} from '../modules/ui/helpLineRegistry.js';
+import { registerTaskNote, renderTaskNotes, refreshTaskNote, clearTaskNotes } from '../modules/task/taskNoteRegistry.js';
 import {
     registerRoutineFooter, getRoutineFootersForRoutine, renderRoutineFooters, clearRoutineFooters
 } from '../modules/ui/routineFooterRegistry.js';
 import { PLUGIN_EVENT, derivePluginVisibilityEvents } from '../modules/other/pluginEvents.js';
-import { FIRST_PARTY_PLUGINS, getCatalogEntry, listAvailablePlugins } from '../modules/other/pluginCatalog.js';
+import { FIRST_PARTY_PLUGINS, getCatalogEntry, getPluginSettingDefinitions, listAvailablePlugins } from '../modules/other/pluginCatalog.js';
 import { PluginController, setPluginControllerDependencies } from '../modules/other/pluginController.js';
 import { PluginManager, setBasicPluginSystemDependencies } from '../modules/other/basicPluginSystem.js';
 import { getTaskOption, getTaskOptionsForRoutine, clearTaskOptions } from '../modules/task/taskOptionRegistry.js';
 import { MODULE_MANIFESTS } from '../modules/boot/moduleManifests.js';
-import { describePluginsInBackup, getPluginNamespace, preparePluginsForRestore } from '../modules/utils/pluginData.js';
+import { describePluginsInBackup, getPluginNamespace, getPluginSetting, preparePluginsForRestore } from '../modules/utils/pluginData.js';
 import { buildRestoreMessage } from '../modules/ui/backupRestoreManager.js';
 import { getLabel } from '../modules/labels/labelResolver.js';
 import { HistoryManager, setHistoryManagerDependencies } from '../modules/features/historyManager.js';
@@ -127,6 +135,8 @@ export async function runTaskTimerTests(resultsDiv) {
         clearTaskOptions();
         clearRoutineFooters();
         clearHistoryTabs();
+        clearHelpLines();
+        clearTaskNotes();
         try {
             await testFn();
             resultsDiv.innerHTML += `<div class="result pass">✅ ${name}</div>`;
@@ -142,17 +152,39 @@ export async function runTaskTimerTests(resultsDiv) {
             clearTaskOptions();
             clearRoutineFooters();
             clearHistoryTabs();
-            setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null, showConfirmationModal: null, openHistoryModal: null });
+            clearHelpLines();
+            clearTaskNotes();
+            setHelpLineListener(null);
+            setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null, showConfirmationModal: null, showChoiceModal: null, openHistoryModal: null });
             // History is a real modal <dialog>: left open it makes the page inert for every later test.
             document.querySelectorAll(`#${DOM_IDS.HISTORY_MODAL_DIALOG}, .task-timer-test-card`).forEach(el => el.remove());
         }
     }
 
-    /** A routine card for the footer slot to be drawn into. */
-    function addCard() {
+    /** One task row as taskDOM builds it, as far as the task note registry looks: the <li>, its content, the name. */
+    function addRow(list, task) {
+        const row = document.createElement('li');
+        row.className = DOM_CLASSES.TASK;
+        row.dataset.taskId = task.id;
+        const content = document.createElement('div');
+        content.className = DOM_CLASSES.TASK_CONTENT;
+        const name = document.createElement('span');
+        name.className = DOM_CLASSES.TASK_TEXT;
+        name.tabIndex = 0;
+        name.textContent = task.text;
+        content.appendChild(name);
+        row.appendChild(content);
+        list.appendChild(row);
+        return row;
+    }
+
+    /** A routine card for the footer slot to be drawn into, holding a row for each task of the open routine. */
+    function addCard(tasks = []) {
         const card = document.createElement('div');
         card.className = 'task-card task-timer-test-card';
-        card.appendChild(document.createElement('div'));
+        const list = document.createElement('ul');
+        tasks.forEach(task => addRow(list, task));
+        card.appendChild(list);
         document.body.appendChild(card);
         return card;
     }
@@ -161,15 +193,24 @@ export async function runTaskTimerTests(resultsDiv) {
      * The timer running in a real PluginManager behind a real controller. The
      * clock is the test's: `clock.now` is what both the timer and the host
      * (Date.now, for event times) read.
+     *
+     * `strip` turns the timer's "Show timer strip" setting on (it is off by
+     * default, and the cycle time then rests in the Help window); `helpWindow:
+     * false` is a user who switched the Help window off.
      */
-    async function createWorld({ document: doc = createDocument(), at = T0, add = true, confirmAnswer = true } = {}) {
+    async function createWorld({ document: doc = createDocument(), at = T0, add = true, confirmAnswer = true, strip = false, helpWindow = true } = {}) {
+        if (!helpWindow) doc.settings = { ...doc.settings, customColors: { ...(doc.settings && doc.settings.customColors), showHelpWindow: false } };
+        if (strip && doc.plugins && doc.plugins[TASK_TIMER_ID]) {
+            doc.plugins[TASK_TIMER_ID].settings = { ...doc.plugins[TASK_TIMER_ID].settings, [TASK_TIMER_STRIP_SETTING]: true };
+        }
         const appState = createFakeAppState(doc);
         const globalState = {};
         const manager = new PluginManager();
         const clock = { now: at };
         const notices = [];
         const confirms = [];
-        const answers = { confirm: confirmAnswer };
+        const chooses = [];
+        const answers = { confirm: confirmAnswer, choose: null };
         let timer = null;
         Date.now = () => clock.now;
 
@@ -203,19 +244,32 @@ export async function runTaskTimerTests(resultsDiv) {
             AppState: appState, AppGlobalState: globalState, appInit: null,
             showNotification: (message, type) => notices.push({ message, type }),
             showConfirmationModal: (options) => { confirms.push(options); options.callback(answers.confirm); },
+            showChoiceModal: (options) => { chooses.push(options); options.callback(answers.choose); },
             openHistoryModal: (tabId) => history.openModal(tabId)
         });
         setPluginControllerDependencies({
             AppState: appState, appInit: null,
             ensureModuleLoaded: async (name) => (name === 'basicPluginSystem' ? manager : name === 'taskTimerPlugin' ? definition : null),
-            renderTaskList: async () => { renderRoutineFooters(appState.get()); }
+            renderTaskList: async () => { renderRoutineFooters(appState.get()); renderTaskNotes(appState.get()); }
         });
         const controller = new PluginController();
-        const card = addCard();
+        const openRoutine = appState.get().data.routine[appState.get().appState.activeRoutineId];
+        const card = addCard(openRoutine ? openRoutine.tasks : []);
+        /** What the Help window would rest on for the open routine: { def, element } or null. */
+        const helpLine = () => getHelpLine(appState.get(), appState.get().appState.activeRoutineId);
 
         const world = {
-            appState, globalState, manager, controller, clock, notices, confirms, answers, card, history,
+            appState, globalState, manager, controller, clock, notices, confirms, chooses, answers, card, history,
             timer: () => timer,
+            /** The timer's line in the Help window (drawn afresh, as the window does), or null. */
+            line: () => { const found = helpLine(); return found ? found.element : null; },
+            lineDef: () => { const found = helpLine(); return found ? found.def : null; },
+            /** The timer's note on a task's row, and the time it shows. */
+            note: (taskId) => card.querySelector(`.${DOM_CLASSES.TASK}[data-task-id="${taskId}"] .${DOM_CLASSES.TASK_TIMER_NOTE}`),
+            noteTime: (taskId) => {
+                const note = world.note(taskId);
+                return note ? note.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`).textContent : null;
+            },
             /** The History modal while open, and the timer's content in it. */
             historyDialog: () => document.getElementById(DOM_IDS.HISTORY_MODAL_DIALOG),
             times: () => document.querySelector(`#${DOM_IDS.HISTORY_MODAL_DIALOG} .${DOM_CLASSES.TASK_TIMER_HISTORY}`),
@@ -249,6 +303,7 @@ export async function runTaskTimerTests(resultsDiv) {
 
         if (add) {
             equal(await controller.addPlugin(TASK_TIMER_ID, R), 'ok', 'adding the plugin');
+            if (strip) equal(await controller.setSetting(TASK_TIMER_ID, TASK_TIMER_STRIP_SETTING, true), 'ok', 'switching the strip on');
             await world.settle();
         } else {
             await controller.syncWithState();
@@ -303,6 +358,32 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(isRoutineRunning(data, R), true, 'routine still running');
         equal(getRunningTask(data, R), null, 'no running task');
         equal(getTaskElapsed(data, R, 'task-1', T0 + 5 * MINUTE), 30 * SECOND, 'paused task does not grow');
+    });
+
+    await test('when the clock follows the task, Pause and checking off or deleting the running task stop the routine clock too', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
+        equal(pauseTask(data, { now: T0 + 30 * SECOND, clockFollowsTask: true }), true, 'pause');
+        equal(data.running, null, 'the routine clock stopped with the task');
+        equal(pauseTask(data, { now: T0 + 40 * SECOND, clockFollowsTask: true }), false, 'nothing to pause twice');
+        equal(data.open[R].segments.filter(s => s.taskId === 'task-1')[0].endReason, END_REASON.MANUAL_PAUSE, 'the task says paused');
+
+        startTask(data, { routineId: R, taskId: 'task-2', text: 'Drink water', now: T0 + 10 * MINUTE });
+        const completed = events(T0 + 11 * MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-2' });
+        equal(applyEvents(data, completed, T0 + 11 * MINUTE, { clockFollowsTask: true }), true, 'completion applied');
+        equal(data.running, null, 'checking the running task off stopped the clock');
+
+        startTask(data, { routineId: R, taskId: 'task-3', text: 'Read', now: T0 + 20 * MINUTE });
+        const other = events(T0 + 21 * MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1' });
+        equal(applyEvents(data, other, T0 + 21 * MINUTE, { clockFollowsTask: true }), false, 'another task changes nothing');
+        const removed = events(T0 + 22 * MINUTE, 'user', { type: 'taskRemoved', taskId: 'task-3' });
+        applyEvents(data, removed, T0 + 22 * MINUTE, { clockFollowsTask: true });
+        equal(data.running, null, 'deleting the running task stopped the clock');
+
+        // 30s + 1 min + 2 min of tasks; none of the gaps between them.
+        equal(getCycleElapsed(data, R, T0 + 60 * MINUTE), 3 * MINUTE + 30 * SECOND, 'the cycle total is the sum of the task times');
+        const taskTotal = summarizeTasks(data.open[R]).reduce((sum, row) => sum + row.elapsedMs, 0);
+        equal(taskTotal, 3 * MINUTE + 30 * SECOND, 'task times');
     });
 
     await test('Stop closes task and routine; Play afterwards continues the same cycle', () => {
@@ -566,11 +647,141 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(derivePluginVisibilityEvents(null, undefined, [TASK_TIMER_ID]).length, 0, 'odd shapes');
     });
 
+    // === HELP WINDOW LINE REGISTRY ===
+    resultsDiv.innerHTML += '<h4 class="test-section">💬 Help window line</h4>';
+
+    /** A document with a plugin added and shown in routine-a. */
+    function documentWithPlugin(pluginId) {
+        const doc = createDocument();
+        doc.plugins = { [pluginId]: { requestedEnabled: true, enabledRoutineIds: [R], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null } };
+        return doc;
+    }
+
+    await test('a Help window line is offered only in a routine its plugin is shown in, and only while it has something to show', () => {
+        const doc = documentWithPlugin('demo');
+        const element = document.createElement('p');
+        let show = true;
+        const seen = [];
+        const unregister = registerHelpLine({ id: 'demo.line', pluginId: 'demo', render: (ctx) => { seen.push(ctx.routineId); return show ? element : null; } });
+
+        const found = getHelpLine(doc, R);
+        equal(found.element, element, 'the plugin\'s own element');
+        equal(found.def.id, 'demo.line', 'its definition');
+        equal(element.dataset.helpLine, 'demo.line', 'marked, so a button inside it is the plugin\'s');
+        equal(seen.join(), R, 'render is told the routine');
+        equal(getHelpLine(doc, 'routine-b'), null, 'not in a routine the plugin is not shown in');
+        equal(getHelpLine(doc, null), null, 'no routine');
+        equal(getHelpLine(createDocument(), R), null, 'not for a document without the plugin');
+        show = false;
+        equal(getHelpLine(doc, R), null, 'nothing to show right now');
+        unregister();
+        show = true;
+        equal(getHelpLine(doc, R), null, 'gone once unregistered');
+    });
+
+    await test('the Help window is told when a line comes, goes or changes; a broken plugin does not hide another\'s line', () => {
+        const doc = documentWithPlugin('demo');
+        doc.plugins.other = { ...doc.plugins.demo };
+        let calls = 0;
+        setHelpLineListener(() => { calls++; });
+        const stop = registerHelpLine({ id: 'demo.broken', pluginId: 'demo', render: () => { throw new Error('boom'); } });
+        equal(calls, 1, 'told on register');
+        const good = document.createElement('p');
+        registerHelpLine({ id: 'other.line', pluginId: 'other', render: () => good });
+        equal(getHelpLine(doc, R).element, good, 'the line after the broken one is used');
+        refreshHelpLines();
+        equal(calls, 3, 'told on refresh');
+        stop();
+        equal(calls, 4, 'told on unregister');
+        setHelpLineListener(null);
+        refreshHelpLines();
+        equal(calls, 4, 'nobody to tell after the window is gone');
+
+        for (const bad of [null, { id: 'x' }, { id: 'a b', pluginId: 'demo', render() {} }, { id: 'ok.id', pluginId: 'demo' },
+            { id: 'ok.id', pluginId: 'demo', render() {}, onTap: 'tap' }, { id: 'ok.id', pluginId: 'demo', render() {}, tapLabelKey: 'key' }]) {
+            let threw = false;
+            try { registerHelpLine(bad); } catch { threw = true; }
+            equal(threw, true, `rejected: ${JSON.stringify(bad)}`);
+        }
+        let duplicate = false;
+        try { registerHelpLine({ id: 'other.line', pluginId: 'other', render: () => null }); } catch { duplicate = true; }
+        equal(duplicate, true, 'an id is registered once');
+
+        equal(isHelpWindowOn({ settings: {} }), true, 'on unless switched off');
+        equal(isHelpWindowOn({ settings: { customColors: { showHelpWindow: false } } }), false, 'switched off');
+        equal(isHelpWindowOn(null), true, 'no document yet');
+    });
+
+    // === TASK NOTE REGISTRY ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🏷️ Task note</h4>';
+
+    await test('a task note is drawn after the name, updated in place, and removed when its plugin has nothing to say', () => {
+        const doc = documentWithPlugin('demo');
+        const card = addCard(doc.data.routine[R].tasks);
+        const row = (taskId) => card.querySelector(`.${DOM_CLASSES.TASK}[data-task-id="${taskId}"]`);
+        const noteOn = (taskId) => row(taskId).querySelector(`.${DOM_CLASSES.TASK_NOTE}`);
+        const texts = { 'task-1': 'one', 'task-3': 'three' };
+        const handedBack = [];
+        registerTaskNote({
+            id: 'demo.note', pluginId: 'demo',
+            render: ({ taskId, routineId }, existing) => {
+                handedBack.push(`${taskId}@${routineId}:${existing ? 'existing' : 'new'}`);
+                if (!Object.prototype.hasOwnProperty.call(texts, taskId)) return null;
+                const note = existing || document.createElement('span');
+                note.textContent = texts[taskId];
+                return note;
+            }
+        });
+
+        equal(renderTaskNotes(doc), 2, 'two tasks have a note');
+        const first = noteOn('task-1');
+        equal(first.textContent, 'one', 'the note');
+        equal(first.dataset.taskNote, 'demo.note', 'marked with its definition');
+        equal(first.parentElement.classList.contains(DOM_CLASSES.TASK_CONTENT), true, 'inside the row\'s content');
+        equal(first.previousElementSibling.classList.contains(DOM_CLASSES.TASK_TEXT), true, 'after the task\'s name');
+        equal(noteOn('task-2'), null, 'nothing on a task without one');
+
+        handedBack.length = 0;
+        texts['task-1'] = 'uno';
+        equal(refreshTaskNote(doc, 'demo.note', 'task-1'), 1, 'one row refreshed');
+        equal(handedBack.join(), `task-1@${R}:existing`, 'only that task, with the note it already has');
+        equal(noteOn('task-1'), first, 'updated in place');
+        equal(first.textContent, 'uno', 'new text');
+
+        delete texts['task-3'];
+        equal(refreshTaskNote(doc, 'demo.note'), 1, 'every row refreshed');
+        equal(noteOn('task-3'), null, 'a note with nothing to say is removed');
+
+        // Not shown in this routine any more: the notes go.
+        doc.plugins.demo.enabledRoutineIds = [];
+        equal(renderTaskNotes(doc), 0, 'none drawn');
+        equal(card.querySelector(`.${DOM_CLASSES.TASK_NOTE}`), null, 'none left on the page');
+    });
+
+    await test('unregistering takes a plugin\'s notes off the page; a broken plugin does not stop another\'s', () => {
+        const doc = documentWithPlugin('demo');
+        const card = addCard(doc.data.routine[R].tasks);
+        registerTaskNote({ id: 'demo.broken', pluginId: 'demo', render: () => { throw new Error('boom'); } });
+        const unregister = registerTaskNote({ id: 'demo.good', pluginId: 'demo', render: () => document.createElement('span') });
+        equal(renderTaskNotes(doc), 3, 'the working plugin\'s notes are drawn');
+        unregister();
+        equal(card.querySelector(`.${DOM_CLASSES.TASK_NOTE}`), null, 'gone with the plugin');
+        equal(renderTaskNotes(doc), 0, 'and not drawn again');
+
+        for (const bad of [null, { id: 'x' }, { id: 'a b', pluginId: 'demo', render() {} }, { id: 'ok.id', pluginId: 'demo' }]) {
+            let threw = false;
+            try { registerTaskNote(bad); } catch { threw = true; }
+            equal(threw, true, `rejected: ${JSON.stringify(bad)}`);
+        }
+    });
+
     // === PLUGIN ===
     resultsDiv.innerHTML += '<h4 class="test-section">🔌 Plugin in the host</h4>';
 
-    await test('adding the plugin offers Play on tasks and draws no strip until something is timed', async () => {
+    await test('adding the plugin offers Play on tasks and shows nothing else until something is timed', async () => {
         const world = await createWorld();
+        equal(world.line(), null, 'no Help window line');
+        equal(world.note('task-1'), null, 'no time on the rows');
         const options = getTaskOptionsForRoutine(world.appState.get(), R);
         equal(options.length, 1, 'task options');
         equal(options[0].id, TASK_TIMER_OPTION_ID, 'option id');
@@ -580,8 +791,8 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.data(), null, 'nothing stored before first use');
     });
 
-    await test('Play times the task and shows the strip; every plugin write skips the undo snapshot', async () => {
-        const world = await createWorld();
+    await test('with the strip switched on, Play times the task and shows the strip; every plugin write skips the undo snapshot', async () => {
+        const world = await createWorld({ strip: true });
         await world.play('task-1');
         const data = world.data();
         equal(data.running.task.taskId, 'task-1', 'stored running task');
@@ -598,7 +809,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(!!strip.getAttribute('aria-label'), true, 'labelled');
 
         const pluginWrites = world.appState.writes.filter(w => w.touchedPlugins);
-        if (pluginWrites.length < 2) throw new Error('fixture: expected the add and the Play to write');
+        if (pluginWrites.length < 3) throw new Error('fixture: expected the add, the setting and the Play to write');
         equal(pluginWrites.every(w => w.options && w.options.system === true), true, 'plugin writes marked system (no empty Undo steps)');
         equal(pluginWrites.every(w => w.immediate === true), true, 'plugin writes saved immediately');
     });
@@ -612,8 +823,8 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.notices.some(n => n.message === getLabel('plugin.taskTimerTaskDone')), true, 'notice');
     });
 
-    await test('Play on another task switches; Play on the running one pauses; Stop stops the routine', async () => {
-        const world = await createWorld();
+    await test('Play on another task switches; Play on the running one pauses; the strip\'s Stop stops the routine', async () => {
+        const world = await createWorld({ strip: true });
         await world.play('task-1');
         world.advance(MINUTE);
         await world.play('task-2');
@@ -655,7 +866,7 @@ export async function runTaskTimerTests(resultsDiv) {
     });
 
     await test('Complete Cycle, written the way the app writes it, files one completed cycle', async () => {
-        const world = await createWorld();
+        const world = await createWorld({ strip: true });
         await world.play('task-1');
         world.advance(3 * MINUTE);
         await world.change(state => { state.data.routine[R].tasks.forEach(task => { task.completed = true; }); });
@@ -697,7 +908,7 @@ export async function runTaskTimerTests(resultsDiv) {
     });
 
     await test('switching routines stops the timer and says so; Play on return continues the same cycle', async () => {
-        const world = await createWorld();
+        const world = await createWorld({ strip: true });
         await world.play('task-1');
         world.advance(2 * MINUTE);
         await world.change(state => { state.appState.activeRoutineId = 'routine-b'; });
@@ -761,13 +972,16 @@ export async function runTaskTimerTests(resultsDiv) {
         if (switchTo) stored.appState.activeRoutineId = switchTo;
         clearTaskOptions();
         clearRoutineFooters();
+        clearHelpLines();
+        clearTaskNotes();
         first.card.remove();
         return stored;
     }
 
-    await test('after a reload mid-run the strip asks; Keep running counts the time away', async () => {
+    await test('with the strip on, after a reload mid-run the strip asks; Keep running counts the time away', async () => {
         const doc = await interruptedDocument();
-        const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false });
+        const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false, strip: true });
+        equal(world.line(), null, 'the Help window is left alone');
         equal(world.timer().isAwaitingResume(), true, 'asking');
         equal(world.strip().classList.contains(DOM_CLASSES.TASK_TIMER_STRIP_ASKING), true, 'asking class');
         equal(world.strip().querySelector('.task-timer-message').textContent, getLabel('plugin.taskTimerInterrupted'), 'question');
@@ -782,9 +996,9 @@ export async function runTaskTimerTests(resultsDiv) {
         if (!world.stripButton('stop')) throw new Error('strip did not go back to running');
     });
 
-    await test('after a reload mid-run, Stop at closes the run at the last checkpoint', async () => {
+    await test('with the strip on, after a reload mid-run, Stop at closes the run at the last checkpoint', async () => {
         const doc = await interruptedDocument();
-        const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false });
+        const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false, strip: true });
         world.stripButton('stop-at').click();
         await world.settle();
         equal(world.data().running, null, 'stopped');
@@ -803,7 +1017,7 @@ export async function runTaskTimerTests(resultsDiv) {
 
     /** One finished cycle (number 5) and a second one being timed. */
     async function worldWithHistory() {
-        const world = await createWorld();
+        const world = await createWorld({ strip: true });
         await world.play('task-1');
         world.advance(MINUTE);
         await world.change(state => { state.data.routine[R].tasks.forEach(task => { task.completed = true; }); });
@@ -910,7 +1124,7 @@ export async function runTaskTimerTests(resultsDiv) {
     });
 
     await test('the Times tab is offered only where there is something timed, and goes with the plugin', async () => {
-        const world = await createWorld();
+        const world = await createWorld({ strip: true });
         const state = () => world.appState.get();
         equal(!!getHistoryTab(TASK_TIMER_HISTORY_TAB_ID), true, 'registered while the plugin is on');
         equal(getHistoryTabsForRoutine(state(), R).length, 0, 'no tab before anything was timed');
@@ -946,11 +1160,248 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(getTaskOption(TASK_TIMER_OPTION_ID).isPressed({ taskId: 'task-1', routineId: R }), false, 'button not shown as running');
     });
 
+    // === WHERE THE CYCLE TIME SHOWS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">📍 Where the times show</h4>';
+
+    const lineTime = (line) => line.querySelector('[role="timer"]').textContent;
+
+    await test('by default the cycle time rests in the Help window with Stop, and no strip is drawn', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        equal(world.timer().cycleTimePlace(), CYCLE_TIME_PLACE.LINE, 'place');
+        const line = world.line();
+        if (!line) throw new Error('no Help window line');
+        equal(world.lineDef().id, TASK_TIMER_LINE_ID, 'the timer\'s line');
+        equal(line.classList.contains(DOM_CLASSES.TASK_TIMER_LINE), true, 'class');
+        equal(lineTime(line), '0:00', 'cycle time');
+        equal(line.querySelector(`.${DOM_CLASSES.TASK_TIMER_TASK_NAME}`), null, 'the overall time only, not the task');
+        equal(line.querySelector(`.${DOM_CLASSES.HELP_WINDOW_ICON}`) !== null, true, 'its icon is one Focus View hides');
+        const stop = line.querySelector('[data-timer-action="stop"]');
+        if (!stop) throw new Error('no Stop in the line');
+        equal(stop.getAttribute('aria-label'), getLabel('plugin.taskTimerStopAria'), 'Stop is named');
+        equal(world.strip(), null, 'no strip');
+        equal(document.getElementById(DOM_IDS.ROUTINE_FOOTER_SLOT), null, 'no footer slot');
+
+        world.advance(90 * SECOND);
+        equal(world.line(), line, 'the same element on every draw');
+        equal(lineTime(line), '1:30', 'a draw brings the time up to date');
+        equal(line.querySelector('[data-timer-action="stop"]'), stop, 'Stop is not rebuilt under the user\'s finger');
+        equal(world.lineDef().onTap({ routineId: R }), false, 'a tap on the running line is the window\'s (it steps on)');
+        equal(world.lineDef().tapLabelKey({ routineId: R }), null, 'and the window names it');
+
+        // Paused: the task stops, the cycle clock and its line go on.
+        await world.play('task-1');
+        equal(world.data().running.task, null, 'task paused');
+        equal(isRoutineRunning(world.data(), R), true, 'cycle clock still running');
+        equal(world.line(), line, 'line still there');
+
+        world.advance(30 * SECOND);
+        stop.click();
+        await world.settle();
+        equal(world.data().running, null, 'Stop stopped the clock');
+        equal(world.line(), null, 'the line goes when the clock stops');
+        equal(getCycleElapsed(world.data(), R, world.clock.now + 60 * MINUTE), 2 * MINUTE, 'cycle time kept');
+        equal(getHistoryTabsForRoutine(world.appState.get(), R).length, 1, 'History has the Times tab');
+    });
+
+    await test('a task\'s time shows on its row while it runs and stays as its total until the cycle ends', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        const note = world.note('task-1');
+        if (!note) throw new Error('no time on the running task\'s row');
+        equal(note.dataset.taskNote, TASK_TIMER_NOTE_ID, 'the timer\'s note');
+        equal(world.noteTime('task-1'), '0:00', 'time');
+        equal(note.classList.contains(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING), true, 'marked as the one running');
+        equal(note.querySelector('[role="timer"]').getAttribute('aria-label'), getLabel('plugin.taskTimerTaskTime'), 'named for screen readers');
+        equal(world.note('task-2'), null, 'no note on a task that was not timed');
+
+        world.advance(65 * SECOND);
+        await world.play('task-2');
+        equal(world.note('task-1'), note, 'updated in place');
+        equal(world.noteTime('task-1'), '1:05', 'the first task keeps its total');
+        equal(note.classList.contains(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING), false, 'no longer the one running');
+        equal(world.note('task-2').classList.contains(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING), true, 'the second one is');
+
+        world.advance(30 * SECOND);
+        await world.change(state => { state.data.routine[R].tasks[1].completed = true; });
+        equal(world.noteTime('task-2'), '0:30', 'a checked-off task keeps its time');
+        equal(world.note('task-2').classList.contains(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING), false, 'and is not running');
+
+        // The task list is rebuilt on every render: the notes come back from the stored times.
+        world.card.querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_NOTE}`).forEach(el => el.remove());
+        renderTaskNotes(world.appState.get());
+        equal(world.noteTime('task-1'), '1:05', 'redrawn from state');
+        equal(world.noteTime('task-2'), '0:30', 'redrawn from state');
+
+        // The cycle ends: its task times are history, and the rows are clean.
+        await world.change(state => { state.data.routine[R].tasks.forEach(task => { task.completed = true; }); });
+        world.globalState.isResetting = true;
+        await world.appState.update(state => {
+            state.data.routine[R].tasks.forEach(task => { task.completed = false; });
+            state.data.routine[R].cycleCount += 1;
+        }, true);
+        world.globalState.isResetting = false;
+        await world.settle();
+        equal(listCycles(world.data(), R).length, 1, 'cycle filed');
+        equal(world.card.querySelector(`.${DOM_CLASSES.TASK_TIMER_NOTE}`), null, 'no times left on the rows');
+        equal(world.line(), null, 'and no line');
+    });
+
+    await test('after a reload mid-run the Help window line asks; a tap opens the question, and putting it off leaves it asking', async () => {
+        const doc = await interruptedDocument();
+        const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false });
+        equal(world.timer().isAwaitingResume(), true, 'asking');
+        const line = world.line();
+        if (!line) throw new Error('no line');
+        equal(line.classList.contains(DOM_CLASSES.TASK_TIMER_LINE_ASKING), true, 'asking class');
+        equal(line.querySelector(`.${DOM_CLASSES.TASK_TIMER_MESSAGE}`).textContent, getLabel('plugin.taskTimerInterruptedLine'), 'what it says');
+        equal(line.querySelector('button'), null, 'no Stop while it asks');
+        equal(world.noteTime('task-1'), '5:00', 'the row shows the time up to the last checkpoint');
+        equal(world.note('task-1').classList.contains(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING), false, 'not shown as running');
+        equal(world.lineDef().tapLabelKey({ routineId: R }), 'plugin.taskTimerInterruptedAction', 'the tap is named for the keyboard button');
+
+        // Not now (or Escape): nothing is counted or lost.
+        equal(world.lineDef().onTap({ routineId: R }), true, 'the timer takes the tap');
+        await world.settle();
+        equal(world.chooses.length, 1, 'the question was asked');
+        equal(world.chooses[0].choices.map(c => c.value).join(), 'keep,stop-at', 'the two answers');
+        equal(world.chooses[0].choices[1].text, getLabel('plugin.taskTimerStopAt', { vars: { time: new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(T0 + 5 * MINUTE)) } }), 'Stop at names the checkpoint');
+        equal(world.timer().isAwaitingResume(), true, 'still asking');
+        equal(world.data().running.startedAt, T0, 'nothing changed');
+        equal(world.data().running.checkpointAt, T0 + 5 * MINUTE, 'checkpoint untouched');
+
+        world.answers.choose = 'keep';
+        world.lineDef().onTap({ routineId: R });
+        await world.settle();
+        equal(world.timer().isAwaitingResume(), false, 'answered');
+        equal(getCycleElapsed(world.data(), R, world.clock.now), 20 * MINUTE, 'time away counted');
+        const running = world.line();
+        equal(running.classList.contains(DOM_CLASSES.TASK_TIMER_LINE_ASKING), false, 'line back to the cycle time');
+        equal(lineTime(running), '20:00', 'cycle time');
+        if (!running.querySelector('[data-timer-action="stop"]')) throw new Error('Stop did not come back');
+        equal(world.noteTime('task-1'), '20:00', 'the row counts the time away too');
+    });
+
+    await test('Stop at, chosen from the Help window\'s question, closes the run at the last checkpoint', async () => {
+        const doc = await interruptedDocument();
+        const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false });
+        world.answers.choose = 'stop-at';
+        world.lineDef().onTap({ routineId: R });
+        await world.settle();
+        equal(world.data().running, null, 'stopped');
+        equal(getCycleElapsed(world.data(), R, world.clock.now), 5 * MINUTE, 'only the time up to the checkpoint');
+        equal(world.timer().isAwaitingResume(), false, 'answered');
+        equal(world.line(), null, 'no line');
+        equal(world.noteTime('task-1'), '5:00', 'the row keeps the task\'s time');
+    });
+
+    await test('with the Help window and the strip both off, the cycle clock runs only while a task is timed', async () => {
+        const world = await createWorld({ helpWindow: false });
+        await world.play('task-1');
+        equal(world.timer().cycleTimePlace(), CYCLE_TIME_PLACE.NONE, 'place');
+        equal(world.line(), null, 'no Help window line');
+        equal(world.strip(), null, 'no strip');
+        equal(world.noteTime('task-1'), '0:00', 'the row still shows the task\'s time');
+
+        world.advance(MINUTE);
+        await world.play('task-1');
+        equal(world.data().running, null, 'Pause stopped the cycle clock with the task');
+        equal(world.data().open[R].segments.filter(s => s.taskId === 'task-1')[0].endReason, END_REASON.MANUAL_PAUSE, 'recorded as a pause');
+
+        world.advance(10 * MINUTE);
+        await world.play('task-2');
+        world.advance(2 * MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[1].completed = true; });
+        equal(world.data().running, null, 'checking the running task off stopped the clock');
+
+        equal(getCycleElapsed(world.data(), R, world.clock.now + 60 * MINUTE), 3 * MINUTE, 'the cycle total is the sum of the task times');
+        equal(world.noteTime('task-1'), '1:00', 'first task');
+        equal(world.noteTime('task-2'), '2:00', 'second task');
+        equal(getHistoryTabsForRoutine(world.appState.get(), R).length, 1, 'History → Times has it');
+    });
+
+    await test('with nowhere to ask, a run found interrupted is closed at its last checkpoint', async () => {
+        const doc = await interruptedDocument();
+        const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false, helpWindow: false });
+        equal(world.timer().isAwaitingResume(), false, 'not asking');
+        equal(world.data().running, null, 'closed');
+        equal(getCycleElapsed(world.data(), R, world.clock.now), 5 * MINUTE, 'time up to the checkpoint');
+        equal(world.chooses.length, 0, 'no question');
+    });
+
+    await test('the strip setting moves the cycle time between the Help window and the strip, and is the timer\'s own stored choice', async () => {
+        const world = await createWorld();
+        const listed = () => world.controller.listPlugins(R).find(plugin => plugin.id === TASK_TIMER_ID).settings;
+        equal(listed().map(setting => `${setting.id}:${setting.value}`).join(), `${TASK_TIMER_STRIP_SETTING}:false`, 'offered, off by default');
+        equal(getPluginNamespace(world.appState.get(), TASK_TIMER_ID).settings, undefined, 'nothing stored until it is changed');
+        await world.play('task-1');
+        equal(!!world.line(), true, 'in the Help window');
+
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_STRIP_SETTING, true), 'ok', 'switched on');
+        await world.settle();
+        equal(world.timer().cycleTimePlace(), CYCLE_TIME_PLACE.STRIP, 'place');
+        equal(world.line(), null, 'the Help window is left alone');
+        if (!world.strip() || !world.stripButton('stop')) throw new Error('the strip did not appear with Stop');
+        equal(getPluginNamespace(world.appState.get(), TASK_TIMER_ID).settings[TASK_TIMER_STRIP_SETTING], true, 'stored in the timer\'s section');
+        equal(listed()[0].value, true, 'listed as on');
+        equal(isRoutineRunning(world.data(), R), true, 'the timer kept running through the change');
+        equal(world.noteTime('task-1'), '0:00', 'the row keeps its time');
+
+        equal(await world.controller.setSetting(TASK_TIMER_ID, 'nonsense', true), 'unknown', 'a setting the catalog does not list is refused');
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_STRIP_SETTING, 'yes'), 'unknown', 'only on or off');
+        equal(await world.controller.setSetting('sampleButton', TASK_TIMER_STRIP_SETTING, true), 'unknown', 'not another plugin\'s setting');
+
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_STRIP_SETTING, false), 'ok', 'switched off');
+        await world.settle();
+        equal(world.strip(), null, 'strip gone');
+        equal(!!world.line(), true, 'back in the Help window');
+    });
+
+    await test('with the Help window off and the strip on, the strip shows the cycle time and Pause leaves the clock running', async () => {
+        const world = await createWorld({ strip: true, helpWindow: false });
+        await world.play('task-1');
+        equal(world.timer().cycleTimePlace(), CYCLE_TIME_PLACE.STRIP, 'place');
+        equal(world.line(), null, 'no Help window line');
+        world.advance(MINUTE);
+        await world.play('task-1');
+        equal(isRoutineRunning(world.data(), R), true, 'the cycle clock runs on: the strip shows it and can stop it');
+        world.stripButton('stop').click();
+        await world.settle();
+        equal(world.data().running, null, 'stopped from the strip');
+    });
+
+    await test('switching the Help window off while a task is paused stops the clock nobody can see', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        world.advance(MINUTE);
+        await world.play('task-1');
+        equal(isRoutineRunning(world.data(), R), true, 'paused with the cycle clock running, in the Help window');
+
+        world.advance(MINUTE);
+        await world.change(state => { state.settings.customColors = { showHelpWindow: false }; });
+        // Not a plugin event: the timer notices on its next tick.
+        await new Promise(resolve => setTimeout(resolve, 1300));
+        await world.settle();
+        equal(world.data().running, null, 'clock stopped');
+        equal(getCycleElapsed(world.data(), R, world.clock.now + 60 * MINUTE), 2 * MINUTE, 'time up to that moment is kept');
+    });
+
+    await test('the timer\'s catalog entry offers the strip setting, off by default, with labels that exist', () => {
+        const settings = getPluginSettingDefinitions(getCatalogEntry(TASK_TIMER_ID, { devHost: false }));
+        equal(settings.length, 1, 'one setting');
+        equal(settings[0].id, TASK_TIMER_STRIP_SETTING, 'the id the plugin reads');
+        equal(settings[0].default, false, 'off by default');
+        equal(getLabel(settings[0].labelKey) !== settings[0].labelKey, true, 'label resolves');
+        equal(getLabel(settings[0].descriptionKey) !== settings[0].descriptionKey, true, 'description resolves');
+        equal(getPluginSettingDefinitions(getCatalogEntry('sampleButton', { devHost: true })).length, 0, 'a plugin without settings');
+        equal(getPluginSettingDefinitions(null).length, 0, 'an unknown plugin');
+    });
+
     // === BACKUP AND RESTORE ===
     resultsDiv.innerHTML += '<h4 class="test-section">💾 Backup and restore</h4>';
 
     await test('timer history survives a backup restored on a device without it, and the timer runs from it', async () => {
-        const source = await createWorld();
+        const source = await createWorld({ strip: true });
         await source.play('task-1');
         source.advance(4 * MINUTE);
         source.stripButton('stop').click();
@@ -967,6 +1418,8 @@ export async function runTaskTimerTests(resultsDiv) {
         await source.manager.disable(TASK_TIMER_ID);
         clearTaskOptions();
         clearRoutineFooters();
+        clearHelpLines();
+        clearTaskNotes();
         source.card.remove();
 
         const prepared = preparePluginsForRestore(backup, createDocument());
@@ -976,6 +1429,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const cycles = listCycles(world.data(), R);
         equal(cycles.length, 1, 'restored cycles');
         equal(cycles[0].elapsedMs, 4 * MINUTE, 'restored cycle time');
+        equal(getPluginSetting(world.appState.get(), TASK_TIMER_ID, TASK_TIMER_STRIP_SETTING, false), true, 'the strip setting came back with the backup');
         equal(world.strip().querySelector('.task-timer-time').textContent, '4:00', 'strip shows the restored last cycle');
         await world.play('task-2');
         equal(isRoutineRunning(world.data(), R), true, 'timing works after the restore');
