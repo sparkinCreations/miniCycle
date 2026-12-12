@@ -1,3 +1,7 @@
+## [2.710] - 2026-12-12
+- Home View: double-click a moved item's handle to put it back
+
+
 ## [2.709] - 2026-12-11
 - test: record the test count after the Help-window hover tests
 - docs: remove the claim that Lite is more popular than the full app
