@@ -1,3 +1,9 @@
+## [2.711] - 2026-12-12
+- test: update test count (4584)
+- Task Timer: cycle time rests in the Help window, task time on the row, strip is a setting
+- Task Timer: cycle times are a Times tab in the History modal
+
+
 ## [2.710] - 2026-12-12
 - Home View: double-click a moved item's handle to put it back
 

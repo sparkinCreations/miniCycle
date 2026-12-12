@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.710 |
+| **App Version** | 2.711 |
 | **Lite Version** | 2.098 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 187 |
-| **Total Tests** | 4545 |
+| **Total Modules** | 190 |
+| **Total Tests** | 4584 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 1919 |
+| **JSDoc Blocks** | 1959 |
 | **Documentation Files** | 263 |
 
 ---
@@ -37,11 +37,11 @@
 |-----------|-------|---------|
 | `boot/` | 7 | Boot sequence, orchestration, module loading |
 | `core/` | 8 | AppState, appInit, appContext, DI base, constants |
-| `task/` | 14 | Task CRUD, DOM, events, drag-drop, validation |
+| `task/` | 15 | Task CRUD, DOM, events, drag-drop, validation |
 | `routine/` | 15 | Routine management, switching, migration |
 | `recurring/` | 18 | Recurring task scheduling, panel, activation |
-| `ui/` | 48 | Modals, menus, settings, onboarding, gestures |
-| `features/` | 13 | Themes, stats, achievements, history, reminders |
+| `ui/` | 49 | Modals, menus, settings, onboarding, gestures |
+| `features/` | 14 | Themes, stats, achievements, history, reminders |
 | `utils/` | 37 | Notifications, device detection, utilities |
 | `labels/` | 4 | Default labels + label resolver |
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
@@ -49,7 +49,7 @@
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 9 | Test infrastructure |
 | `other/` | 7 | Plugins, experimental |
-| **Total** | **187** | |
+| **Total** | **190** | |
 
 ---
 
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4545 |
+| Total Tests | 4584 |
 | Test Files | 158 |
 | Platforms Tested | Mac, iPad, iPhone |
 
