@@ -1,3 +1,7 @@
+## [2.713] - 2026-12-13
+- Timer Strip: only the Reset All button turns it off, not the Default preset
+
+
 ## [2.712] - 2026-12-13
 - Lines under a task's text start where the text starts
 - test: update test count (4589)
