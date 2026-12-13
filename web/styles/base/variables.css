@@ -541,6 +541,18 @@
   --btn-touch-target: 44px;
   --btn-compact-height: 32px;
 
+  /* A task row's checkbox (task-list.css) and where the task's text starts
+     after it: the lines under the text (the due date, plugin notes) are set in
+     by --task-text-indent so their left edge meets the text's. Until Dec 2026
+     they used 22px + one gap and sat 14px short: the checkbox's own left
+     margin (the browser's default 4px, now set here) and its right margin were
+     left out of the sum. */
+  --task-checkbox-size: 22px;
+  --task-checkbox-margin-left: var(--space-1);
+  --task-checkbox-margin-right: var(--space-2-5);
+  --task-content-gap: var(--space-2-5);
+  --task-text-indent: calc(var(--task-checkbox-margin-left) + var(--task-checkbox-size) + var(--task-checkbox-margin-right) + var(--task-content-gap));
+
   /* ═══════════════════════════════════════════════════════════════════════════
      TYPOGRAPHY
      ═══════════════════════════════════════════════════════════════════════════ */

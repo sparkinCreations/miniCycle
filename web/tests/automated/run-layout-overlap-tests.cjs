@@ -1546,6 +1546,30 @@ async function run() {
                     }
                     await tp.evaluate(() => document.body.classList.remove('hide-help-window'));
                     await tp.waitForTimeout(300);
+                    // The lines under a task's text (a plugin note such as the Task
+                    // Timer's time, and the due date) start where the text starts.
+                    // Their indent was 22px + one gap and sat 14px short of the text
+                    // until Dec 2026 (--task-text-indent, variables.css).
+                    const indent = await tp.evaluate(() => {
+                        const row = document.querySelector('#task-view .task');
+                        const text = row && row.querySelector('.task-text');
+                        if (!text) return null;
+                        const notes = document.createElement('div');
+                        notes.className = 'task-notes';
+                        notes.textContent = '0:02';
+                        row.querySelector('.task-content').after(notes);
+                        const due = row.querySelector('.due-date');
+                        const dueWasHidden = due && due.classList.contains('hidden');
+                        if (due) due.classList.remove('hidden');
+                        const textLeft = text.getBoundingClientRect().left;
+                        const out = { notes: Math.round(notes.getBoundingClientRect().left - textLeft), due: due ? Math.round(due.getBoundingClientRect().left - textLeft) : null };
+                        notes.remove();
+                        if (dueWasHidden) due.classList.add('hidden');
+                        return out;
+                    });
+                    record(vp, 'home: a note and the due date under a task start where its text starts',
+                        !!indent && Math.abs(indent.notes) <= 1 && (indent.due === null || Math.abs(indent.due) <= 1),
+                        indent ? `note ${indent.notes}px, due date ${indent.due}px from the text's left edge` : 'no task row');
                     await tp.evaluate(() => document.getElementById('focus-mode-btn')?.click());
                     await tp.waitForTimeout(700);
                     record(vp, 'the eye re-enters Focus View', await tp.evaluate(() => document.body.classList.contains('focus-mode')), 'focus-mode not on <body>');

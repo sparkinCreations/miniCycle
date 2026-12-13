@@ -465,7 +465,7 @@ body.onboarding-active .complete-all-and-help-window-container {
 .task-content {
     display: flex;
     align-items: center;
-    gap: var(--space-2-5);
+    gap: var(--task-content-gap);
     width: 100%;
 }
 
@@ -483,9 +483,9 @@ body.onboarding-active .complete-all-and-help-window-container {
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1) var(--space-3);
-    /* Line up under the task text: checkbox width + the .task-content gap */
-    margin-left: calc(22px + var(--space-2-5));
-    max-width: calc(100% - 22px - var(--space-2-5));
+    /* Its left edge meets the task text's (variables.css) */
+    margin-left: var(--task-text-indent);
+    max-width: calc(100% - var(--task-text-indent));
 }
 
 /* =============================================================================
@@ -498,9 +498,9 @@ body.onboarding-active .complete-all-and-help-window-container {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1-5);
-    /* Line up under the task text: checkbox width + the .task-content gap */
-    margin-left: calc(22px + var(--space-2-5));
-    max-width: calc(100% - 22px - var(--space-2-5));
+    /* Its left edge meets the task text's (variables.css) */
+    margin-left: var(--task-text-indent);
+    max-width: calc(100% - var(--task-text-indent));
     padding: var(--space-1) var(--space-2-5);
     border: 1px solid var(--theme-input-border, var(--color-black-a12));
     border-radius: var(--radius-full);
@@ -1074,7 +1074,7 @@ body > .edit-focus-overlay.search-page-overlay.active {
 }
 
 .task input {
-    margin-right: var(--space-2-5);
+    margin-right: var(--task-checkbox-margin-right);
     cursor: pointer;
 }
 
@@ -1095,8 +1095,9 @@ body > .edit-focus-overlay.search-page-overlay.active {
 .task input[type="checkbox"] {
     appearance: none;
     -webkit-appearance: none;
-    width: 22px;
-    height: 22px;
+    width: var(--task-checkbox-size);
+    height: var(--task-checkbox-size);
+    margin-left: var(--task-checkbox-margin-left);   /* was the browser's default; set so --task-text-indent can count it */
     aspect-ratio: 1/1;
     border-radius: 50%;
     border: 2px solid var(--color-neutral-b4b4b4-a60);
