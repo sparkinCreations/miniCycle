@@ -1170,8 +1170,10 @@ export async function handleCompleteAllTasksImpl(resetTasksFn, deps = {}) {
                 const messageVars = { ...themeWordVars(), count: unchecked, total: tasks.length };
                 const uncheckedKey = hasDueDates ? 'modal.uncheckedCycleMessageDue' : 'modal.uncheckedCycleMessage';
                 mergedDeps.showConfirmationModal({
+                    // No title icon, on purpose (Dec 2026): the check mark it had
+                    // contradicted "Not Everything Is Checked", and the title is long
+                    // enough to share its line with the corner logo already.
                     title: getLabel(unchecked > 0 ? 'modal.uncheckedCycleTitle' : 'modal.resetTasksTitle'),
-                    icon: 'check-circle',
                     message: unchecked > 0 ? getLabel(uncheckedKey, { vars: messageVars }) : getLabel('modal.resetTasksMessage'),
                     confirmText: getLabel('modal.resetTasksConfirm'),
                     cancelText: getLabel('button.cancel'),
