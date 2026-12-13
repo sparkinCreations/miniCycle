@@ -777,6 +777,22 @@ export async function runPreferencesManagerTests(resultsDiv) {
         } finally { host.remove(); }
     });
 
+    await test('Layout: the Default quick preset (resetAllColors) leaves the plugin switch alone', async () => {
+        // The preset runs resetAllColors(); only the Reset All BUTTON resets the
+        // plugin switches. A preset that turned the Timer Strip off would change
+        // what shows on screen when the user only chose colours (Dec 2026: the
+        // contrast gate caught it, the strip vanished after the Default preset).
+        const controller = fakeController();
+        const { host, manager } = layoutManager(controller);
+        try {
+            controller.values.showStrip = true;
+            manager.renderPluginSettings();
+            try { manager.resetAllColors(); } catch (e) { /* the fixture has no colour inputs; only the plugin call matters */ }
+            await new Promise(resolve => setTimeout(resolve, 50));
+            if (controller.calls.length !== 0) throw new Error(`the preset changed a plugin setting: ${controller.calls.join()}`);
+        } finally { host.remove(); }
+    });
+
     await test('Layout: Reset All puts the plugin switch back to its default, and Undo brings the choice back', async () => {
         const controller = fakeController();
         const { host, manager } = layoutManager(controller);

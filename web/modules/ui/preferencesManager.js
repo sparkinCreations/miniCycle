@@ -910,7 +910,14 @@ export class PreferencesManager {
         // Reset all button
         const resetAllBtn = _deps.getElementById(DOM_IDS.PREFERENCES_RESET_ALL);
         if (resetAllBtn) {
-            resetAllBtn._clickHandler = () => this.resetAllColors();
+            // The button also puts the plugin switches beside the panel toggles
+            // back (Timer Strip: off). Not inside resetAllColors(): the Default
+            // quick preset runs that too, and choosing colours must not change
+            // what shows on screen.
+            resetAllBtn._clickHandler = () => {
+                this.resetAllColors();
+                this.restorePluginSettings();
+            };
             safeAdd(resetAllBtn, 'click', resetAllBtn._clickHandler);
         }
 
@@ -1865,8 +1872,6 @@ export class PreferencesManager {
 
         // Reset panel visibility (both visible, sync all checkboxes)
         resetPanelVisibility();
-        // and the plugin switches beside them (Timer Strip: off)
-        this.restorePluginSettings();
 
         // Reset background pattern toggle + body class + controls
         const bgPatternToggle = _deps.getElementById(DOM_IDS.TOGGLE_BG_PATTERN);

@@ -1239,12 +1239,13 @@ async function runTaskTimerPass(page, serious) {
             await measure(`${theme.name} / timer line (Focus View)`, LINE, 3);
             await leaveFocus(page);
         }
-        // Strip on: switched on where the user does it, under Task Timer in the customizer.
+        // Strip on: switched on where the user does it, Personalization → Layout
+        // (under Task Timer in Customize Task Buttons until Dec 2026).
         try {
             await useTheme({ vocab: 'classic', dark: false, name: 'classic' });
-            await page.evaluate(() => document.querySelector('#taskList .customize-btn').click());
-            await page.waitForSelector('[data-plugin-setting="showStrip"]', { timeout: 10000 });
-            await page.evaluate(() => { const box = document.querySelector('[data-plugin-setting="showStrip"]'); if (!box.checked) box.click(); });
+            await page.evaluate(() => (document.getElementById('personalization-btn') || document.getElementById('open-preferences')).click());
+            await page.waitForSelector('#pref-plugin-settings-layout [data-plugin-setting="showStrip"]', { state: 'attached', timeout: 10000 });
+            await page.evaluate(() => { const box = document.querySelector('#pref-plugin-settings-layout [data-plugin-setting="showStrip"]'); if (!box.checked) box.click(); });
             await page.waitForSelector(STRIP, { timeout: 10000 });
             await closeAllDialogs(page);
         } catch (e) {
