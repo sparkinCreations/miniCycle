@@ -1,3 +1,9 @@
+## [2.712] - 2026-12-13
+- Lines under a task's text start where the text starts
+- test: update test count (4589)
+- Task time under the name, Timer Strip in Layout, Plugins rows, eye not cut off
+
+
 ## [2.711] - 2026-12-12
 - test: update test count (4584)
 - Task Timer: cycle time rests in the Help window, task time on the row, strip is a setting
