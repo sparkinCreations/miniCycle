@@ -876,10 +876,18 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     margin: 0 auto;
 }
 
-/* Task Button Plugins section (rows built by taskOptionsCustomizer.buildPluginsSection).
+/* Plugins section (rows built by taskOptionsCustomizer.buildPluginsSection).
    Placement only: the Add / Remove buttons take their look from the button system. */
 #task-options-plugins:empty {
     display: none;
+}
+
+/* Less padding above and below than the other rows: the row holds a button
+   (drawn --btn-compact-height, buttons.css), and with the full padding it stood
+   54px against the checkbox rows' 45px. With this it is within a pixel. */
+.plugin-option-item {
+    padding-top: var(--space-1-5);
+    padding-bottom: var(--space-1-5);
 }
 
 .plugin-option-item .option-compact-content {
@@ -896,12 +904,6 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
 .plugin-option-item .plugin-row-btn {
     margin-left: auto;
     flex-shrink: 0;
-}
-
-/* One of a plugin's own settings, under its row: set in from the edge so it
-   reads as belonging to the plugin above it. */
-.plugin-setting-item {
-    margin-left: var(--space-4);
 }
 
 /* Customize button */

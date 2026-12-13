@@ -28,6 +28,9 @@ import { QUICK_PRESET_DATA } from './quickPresetData.js';
 import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, APP_VERSION, UI_TIMEOUTS, PREFERENCES } from '../core/constants.js';
 import { updateThemeColor } from '../features/themeManager.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { getIcon } from '../utils/icons.js';
+import { getActiveRoutineId } from '../utils/cycleMode.js';
+import { PLUGIN_RESULT, PLUGIN_SETTING_PLACES } from '../other/pluginCatalog.js';
 import { applyHelpWindowVisibility, applyQuickActionsVisibility, loadPanelVisibility, resetPanelVisibility } from './panelVisibilityHelpers.js';
 import { handleVerticalArrowNav } from '../utils/keyboardNav.js';
 import { toggleSectionExpanded, setSectionExpanded, collapseAllSections, usesExclusiveSections, isCollapseAllClick } from '../utils/collapsibleSections.js';
@@ -308,6 +311,9 @@ const di = createDIModule('PreferencesManager', {
     renderVocabThemes: optional(null),
     showPersonalizationTourNotification: optional(null),
     hasActiveNotifications: optional(null),
+    // Accessor for the plugin controller (other/pluginController.js), a later
+    // phase: read only when the modal opens, for added plugins' Layout switches.
+    pluginController: optional(null),
     getElementById: optional((id) => document.getElementById(id)),
     querySelector: optional((sel) => document.querySelector(sel)),
     querySelectorAll: optional((sel) => document.querySelectorAll(sel)),
@@ -377,6 +383,8 @@ export class PreferencesManager {
         this.colorInputs = {};
         this.undoStack = [];
         this.maxUndoSteps = PREFERENCES.MAX_UNDO_STEPS;
+        /** Plugin switch values at each undo snapshot, keyed by the snapshot (it is a customColors copy and must stay one). */
+        this._pluginUndo = new WeakMap();
     }
 
     /**
@@ -787,6 +795,25 @@ export class PreferencesManager {
             }
         }
 
+        // Added plugins' switches in Layout (drawn on open, so one delegated
+        // listener on their host, which is part of the modal and stays).
+        const pluginSettingsHost = _deps.getElementById(DOM_IDS.PREF_PLUGIN_SETTINGS_LAYOUT);
+        if (pluginSettingsHost) {
+            pluginSettingsHost._changeHandler = (e) => {
+                if (e.target.matches?.(DOM_SELECTORS.PLUGIN_SETTING_INPUT)) this.handlePluginSettingToggle(e.target);
+            };
+            safeAdd(pluginSettingsHost, 'change', pluginSettingsHost._changeHandler);
+            // The slider beside the hidden checkbox, as for the switches above.
+            pluginSettingsHost._clickHandler = (e) => {
+                const toggleSwitch = e.target.closest?.(DOM_SELECTORS.TOGGLE_SWITCH);
+                const input = toggleSwitch?.querySelector(DOM_SELECTORS.PLUGIN_SETTING_INPUT);
+                if (!input || e.target === input) return;
+                input.checked = !input.checked;
+                this.handlePluginSettingToggle(input);
+            };
+            safeAdd(pluginSettingsHost, 'click', pluginSettingsHost._clickHandler);
+        }
+
         // Quick actions visibility toggle (desktop only)
         const quickActionsToggle = _deps.getElementById(DOM_IDS.TOGGLE_QUICK_ACTIONS);
         if (quickActionsToggle) {
@@ -1057,6 +1084,7 @@ export class PreferencesManager {
         _deps.hideMainMenu?.();
         this.updateThemeNotice();
         this.loadSavedColors();
+        this.renderPluginSettings();
         this.loadCollapsedStates();
         this.renderPresetsList();
         this.updatePreview();
@@ -1438,6 +1466,100 @@ export class PreferencesManager {
         this.updatePreview();
     }
 
+    // =========================================================================
+    // PLUGIN SETTINGS (Layout)
+    // =========================================================================
+
+    /**
+     * The added plugins' settings that are offered in Layout
+     * (PLUGIN_SETTING_PLACES.LAYOUT): Task Timer's "Timer Strip". Nothing
+     * while no plugin is added, so Layout shows a switch only for something
+     * the user has.
+     * @returns {Array<{plugin: Object, setting: Object}>}
+     */
+    getLayoutPluginSettings() {
+        const controller = _deps.pluginController?.();
+        if (!controller) return [];
+        const routineId = getActiveRoutineId(_deps.AppState?.get());
+        const found = [];
+        controller.listPlugins(routineId).forEach(plugin => {
+            if (!plugin.added) return;
+            plugin.settings.forEach(setting => {
+                if (setting.place === PLUGIN_SETTING_PLACES.LAYOUT) found.push({ plugin, setting });
+            });
+        });
+        return found;
+    }
+
+    /**
+     * Draw the added plugins' Layout switches under Show Help Window, from the
+     * stored choices. Called when the modal opens and after Reset All / Undo.
+     * Every interpolated value is a catalog constant or a var-free label.
+     */
+    renderPluginSettings() {
+        const host = _deps.getElementById(DOM_IDS.PREF_PLUGIN_SETTINGS_LAYOUT);
+        if (!host) return;
+        host.innerHTML = this.getLayoutPluginSettings().map(({ plugin, setting }) => {
+            const id = `pref-plugin-${plugin.id}-${setting.id}`;
+            return `
+                    <div class="preferences-color-row">
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon(plugin.icon)}</span>
+                        <label for="${id}">${getLabel(setting.labelKey)}</label>
+                        <span class="toggle-switch pref-toggle">
+                            <input type="checkbox" id="${id}" name="${id}"
+                                   data-plugin-id="${plugin.id}" data-plugin-setting="${setting.id}"
+                                   aria-describedby="${id}-description"${setting.value ? ' checked' : ''}>
+                            <span class="toggle-slider"></span>
+                        </span>
+                        <span id="${id}-description" class="sr-only">${getLabel(setting.descriptionKey)}</span>
+                    </div>`;
+        }).join('');
+    }
+
+    /**
+     * Store a plugin switch the user flipped. The plugin hears about it as a
+     * state change and redraws (pluginController.setSetting). If it could not
+     * be stored, the switch goes back and says so.
+     * @param {HTMLInputElement} input
+     * @returns {Promise<void>}
+     */
+    async handlePluginSettingToggle(input) {
+        const wanted = input.checked;
+        const controller = _deps.pluginController?.();
+        const result = controller
+            ? await controller.setSetting(input.dataset.pluginId, input.dataset.pluginSetting, wanted)
+            : PLUGIN_RESULT.NOT_SAVED;
+        if (result === PLUGIN_RESULT.OK) return;
+        input.checked = !wanted;
+        _deps.showNotification?.(getLabel('notify.pluginNotSaved'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
+    }
+
+    /**
+     * The plugin switches' current values, for an undo snapshot.
+     * @returns {Array<{pluginId: string, settingId: string, value: boolean}>}
+     */
+    readPluginSettings() {
+        return this.getLayoutPluginSettings().map(({ plugin, setting }) => ({ pluginId: plugin.id, settingId: setting.id, value: setting.value }));
+    }
+
+    /**
+     * Put plugin switches back to the given values (Undo) or to their
+     * defaults (Reset All, values omitted), then redraw them.
+     * @param {Array<{pluginId: string, settingId: string, value: boolean}>} [values]
+     * @returns {Promise<void>}
+     */
+    async restorePluginSettings(values) {
+        const controller = _deps.pluginController?.();
+        if (!controller) return;
+        const wanted = values || this.getLayoutPluginSettings().map(({ plugin, setting }) => ({ pluginId: plugin.id, settingId: setting.id, value: setting.defaultValue }));
+        const current = this.readPluginSettings();
+        for (const item of wanted) {
+            const now = current.find(entry => entry.pluginId === item.pluginId && entry.settingId === item.settingId);
+            if (now && now.value !== item.value) await controller.setSetting(item.pluginId, item.settingId, item.value);
+        }
+        this.renderPluginSettings();
+    }
+
     /**
      * Handle quick actions visibility toggle
      * @param {boolean} visible - Whether the quick actions panel should be visible
@@ -1743,6 +1865,8 @@ export class PreferencesManager {
 
         // Reset panel visibility (both visible, sync all checkboxes)
         resetPanelVisibility();
+        // and the plugin switches beside them (Timer Strip: off)
+        this.restorePluginSettings();
 
         // Reset background pattern toggle + body class + controls
         const bgPatternToggle = _deps.getElementById(DOM_IDS.TOGGLE_BG_PATTERN);
@@ -2252,6 +2376,7 @@ export class PreferencesManager {
         const snapshot = { ...customColors };
 
         this.undoStack.push(snapshot);
+        this._pluginUndo.set(snapshot, this.readPluginSettings());
 
         // Limit stack size
         if (this.undoStack.length > this.maxUndoSteps) {
@@ -2272,6 +2397,8 @@ export class PreferencesManager {
                 state.settings.customColors = previousState;
             });
         }
+        const pluginSettings = this._pluginUndo.get(previousState);
+        if (pluginSettings) this.restorePluginSettings(pluginSettings);
 
         this.loadSavedColors();
         this.updatePreview();

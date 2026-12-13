@@ -10,7 +10,7 @@
  *
  *   Help window on,  strip setting off (the default) → the Help window rests
  *       on a "Cycle time 12:34 · Stop" line while the clock runs.
- *   Strip setting on (Customize Task Buttons) → a strip at the bottom of the
+ *   Strip setting on (Personalization → Layout) → a strip at the bottom of the
  *       routine card, and the Help window is left alone.
  *   Help window off, strip setting off → nowhere live. The task rows still
  *       show their own times, and History → Times has the cycle's total.

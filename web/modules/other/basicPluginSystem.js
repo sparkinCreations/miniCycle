@@ -540,7 +540,7 @@ class PluginManager {
             isHelpWindowOn: () => isHelpWindowOn(readState()),
 
             /**
-             * Put a short note on the task rows, after the task's name, in the
+             * Put a short note on the task rows, on a line under the task's name, in the
              * routines this plugin is shown in. Removed automatically, and
              * taken off the page, when the plugin is disabled.
              * @param {Object} definition - See task/taskNoteRegistry.js (pluginId is filled in)

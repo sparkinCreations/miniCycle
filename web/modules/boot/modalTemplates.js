@@ -495,6 +495,9 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                             <span class="toggle-slider"></span>
                         </span>
                     </div>
+                    <!-- Added plugins' switches that belong here (Task Timer's "Timer Strip"):
+                         drawn on open by preferencesManager.renderPluginSettings(); empty otherwise -->
+                    <div id="pref-plugin-settings-layout" class="pref-plugin-settings"></div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('bolt')}</span>
                         <label for="toggle-quick-actions">${getLabel('settings.showQuickActions')}</label>
@@ -849,7 +852,7 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
         <!-- Footer Actions -->
         <div class="preferences-footer">
             <button id="preferences-undo" class="btn btn-secondary preferences-undo-btn" title="${getLabel('prefs.undoTitle')}" disabled>
-                <span aria-hidden="true">&#x21A9;</span> ${getLabel('prefs.undoButton')}
+                <span class="icon" aria-hidden="true">${getIcon('rotate-left')}</span> ${getLabel('prefs.undoButton')}
             </button>
             <button id="preferences-reset-all" class="btn btn-danger preferences-reset-all-btn">${getLabel('prefs.resetAll')}</button>
         </div>

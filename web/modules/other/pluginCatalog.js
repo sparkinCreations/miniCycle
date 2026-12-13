@@ -19,11 +19,15 @@
  *   nameKey        defaultLabels.js key for its name
  *   descriptionKey defaultLabels.js key for the one-line description
  *   devOnly        listed only on the local dev server (see isDevHost)
- *   settings       optional on/off settings the user can change under the
- *                  plugin's row in Customize Task Buttons:
- *                  [{ id, labelKey, descriptionKey, default }]. The choice is
- *                  stored in the plugin's namespace (`settings`, pluginData.js)
- *                  and read by the plugin with host.getSetting(id).
+ *   settings       optional on/off settings the user can change, once the
+ *                  plugin is added: [{ id, labelKey, descriptionKey, default,
+ *                  place }]. `place` is one of PLUGIN_SETTING_PLACES: where in
+ *                  the app the switch is offered, beside the app's own switches
+ *                  of the same kind. Not in Customize Task Buttons: that window
+ *                  chooses which buttons a task has, and a plugin's settings are
+ *                  about more than its button (Dec 2026). The choice is stored
+ *                  in the plugin's namespace (`settings`, pluginData.js) and
+ *                  read by the plugin with host.getSetting(id).
  *
  * Task Timer (other/taskTimerPlugin.js) is the first released entry
  * (docs/future-work/MINICYCLE_PLUGIN_SYSTEM_AND_TASK_TIMER_PLAN.md, Milestone
@@ -34,6 +38,15 @@
  *
  * @module other/pluginCatalog
  */
+
+/**
+ * Where a plugin setting's switch is offered. One value so far; a setting that
+ * changes how the app behaves rather than what shows on screen would get a
+ * Settings place here, with the window that draws it.
+ */
+export const PLUGIN_SETTING_PLACES = Object.freeze({
+    LAYOUT: 'layout'    // Personalization → Layout, under Show Help Window (preferencesManager.js)
+});
 
 export const FIRST_PARTY_PLUGINS = Object.freeze([
     Object.freeze({
@@ -51,7 +64,9 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
                 id: 'showStrip',
                 labelKey: 'plugin.taskTimerShowStrip',
                 descriptionKey: 'plugin.taskTimerShowStripDescription',
-                default: false
+                default: false,
+                // What shows on screen, like Show Help Window beside it.
+                place: PLUGIN_SETTING_PLACES.LAYOUT
             })
         ])
     }),

@@ -524,6 +524,9 @@ export const MODULE_MANIFESTS = {
         phase: PHASES.UI_MANAGERS,
         requires: ['appInit', 'AppState', 'showNotification', 'showPromptModal', 'showConfirmationModal', 'safeAddEventListener', 'hideMainMenu', 'getModal'],
         optionalDeps: ['renderVocabThemes', 'showPersonalizationTourNotification', 'hasActiveNotifications'],
+        // pluginController is Phase 7 and only read when the modal opens
+        // (added plugins' switches in Layout).
+        lazyRequires: ['pluginController'],
         provides: ['applyCustomColors', 'removeCustomColors'],
         provideInstance: 'preferencesManager',
         api: 'ui',

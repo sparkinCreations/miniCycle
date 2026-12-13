@@ -62,13 +62,16 @@ export class PluginController {
     }
 
     /**
-     * What Customize Task Buttons shows: one row per plugin this build offers.
+     * One row per plugin this build offers: what Customize Task Buttons lists,
+     * and the settings Personalization offers for the added ones.
      * @param {string} routineId - The routine being customized
      * @returns {Array<{id: string, icon: string, nameKey: string, descriptionKey: string,
      *   added: boolean, shownInRoutine: boolean, newerData: boolean,
-     *   settings: Array<{id: string, labelKey: string, descriptionKey: string, value: boolean}>}>}
+     *   settings: Array<{id: string, labelKey: string, descriptionKey: string, place: string,
+     *     defaultValue: boolean, value: boolean}>}>}
      *   `settings` holds the plugin's on/off settings with the user's current
-     *   choice (the catalog default until one is made).
+     *   choice (the catalog default until one is made) and where each is
+     *   offered (PLUGIN_SETTING_PLACES).
      */
     listPlugins(routineId) {
         const state = this.deps.AppState.get();
@@ -87,6 +90,8 @@ export class PluginController {
                     id: setting.id,
                     labelKey: setting.labelKey,
                     descriptionKey: setting.descriptionKey,
+                    place: setting.place,
+                    defaultValue: setting.default === true,
                     value: getPluginSetting(state, entry.id, setting.id, setting.default)
                 }))
             };

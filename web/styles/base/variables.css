@@ -533,6 +533,14 @@
   --space-20: 80px;     /* 20 units */
   --space-30: 120px;    /* 30 units */
 
+  /* Button heights (buttons.css). Every .btn is at least --btn-touch-target
+     tall: the size a finger can hit. .btn-compact draws at --btn-compact-height
+     and keeps the touch target with an invisible margin, for a button in a list
+     row beside other controls, where a full-height one made the row taller
+     than its neighbours (Plugins rows in Customize Task Buttons, Dec 2026). */
+  --btn-touch-target: 44px;
+  --btn-compact-height: 32px;
+
   /* ═══════════════════════════════════════════════════════════════════════════
      TYPOGRAPHY
      ═══════════════════════════════════════════════════════════════════════════ */

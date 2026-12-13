@@ -38,7 +38,8 @@ export async function runPreferencesManagerTests(resultsDiv) {
         'toggle-help-window', 'toggle-quick-actions', 'pref-toast-select',
         'toggle-completion-animation', 'toggle-completion-toast', 'preferences-reset-all',
         'pref-save-preset', 'pref-import-preset', 'preferences-undo',
-        'bg-image-upload', 'bg-image-upload-btn', 'bg-image-remove-btn', 'bg-image-mode'
+        'bg-image-upload', 'bg-image-upload-btn', 'bg-image-remove-btn', 'bg-image-mode',
+        'pref-plugin-settings-layout'
     ];
 
     function prefFixture() {
@@ -94,7 +95,8 @@ export async function runPreferencesManagerTests(resultsDiv) {
                 'toggle-solid-list-bg', 'toggle-solid-stats-bg', 'toggle-bg-image-visible',
                 'toggle-help-window', 'toggle-quick-actions',
                 'pref-toast-select', 'toggle-completion-animation', 'toggle-completion-toast',
-                'preferences-reset-all', 'pref-save-preset', 'pref-import-preset', 'preferences-undo'
+                'preferences-reset-all', 'pref-save-preset', 'pref-import-preset', 'preferences-undo',
+                'pref-plugin-settings-layout'
             ];
             const missing = expected.filter(id => !wired.includes(id));
             if (missing.length) throw new Error(`not wired: ${missing.join(', ')}`);
@@ -683,6 +685,113 @@ export async function runPreferencesManagerTests(resultsDiv) {
             });
             const dupes = names.filter((n, i) => names.indexOf(n) !== i);
             if (dupes.length) throw new Error(`screen readers hear the same name twice: ${dupes.join(', ')}`);
+        } finally { host.remove(); }
+    });
+
+    // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">🔌 Plugin switches in Layout</h4>';
+
+    /**
+     * A plugin controller stand-in: listPlugins as pluginController returns it,
+     * and setSetting writing into `values` (or refusing, with `refuse`).
+     */
+    function fakeController({ added = true, place = 'layout', refuse = false } = {}) {
+        const values = { showStrip: false };
+        const calls = [];
+        return {
+            values, calls,
+            listPlugins: () => [{
+                id: 'taskTimer', icon: 'clock', nameKey: 'plugin.taskTimerName', descriptionKey: 'plugin.taskTimerDescription', added,
+                settings: [{ id: 'showStrip', labelKey: 'plugin.taskTimerShowStrip', descriptionKey: 'plugin.taskTimerShowStripDescription', place, defaultValue: false, value: values.showStrip }]
+            }],
+            setSetting: async (pluginId, settingId, value) => {
+                calls.push(`${pluginId}.${settingId}=${value}`);
+                if (refuse) return 'not-saved';
+                values[settingId] = value;
+                return 'ok';
+            }
+        };
+    }
+
+    function layoutManager(controller, notices = []) {
+        const host = document.createElement('div');
+        host.id = 'pref-plugin-settings-layout';
+        document.body.appendChild(host);
+        const state = { settings: { customColors: {} }, appState: { activeRoutineId: 'r1' } };
+        mod.setPreferencesManagerDependencies({
+            AppState: { get: () => state, update: (fn) => fn(state), isReady: () => true },
+            getElementById: (id) => document.getElementById(id),
+            querySelector: (sel) => document.querySelector(sel),
+            querySelectorAll: (sel) => document.querySelectorAll(sel),
+            showNotification: (message, type) => notices.push({ message, type }),
+            pluginController: controller ? () => controller : null
+        });
+        return { host, manager: new mod.PreferencesManager() };
+    }
+
+    await test('Layout: an added plugin\'s Layout setting is a named switch, saved through the plugin controller', async () => {
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const controller = fakeController();
+        const { host, manager } = layoutManager(controller);
+        try {
+            manager.renderPluginSettings();
+            const box = host.querySelector('input[data-plugin-setting="showStrip"]');
+            if (!box || box.checked) throw new Error('the switch is missing, or on');
+            if (host.querySelector(`label[for="${box.id}"]`)?.textContent !== getLabel('plugin.taskTimerShowStrip')) throw new Error('the switch is not named by its label');
+            if (host.querySelector(`#${box.getAttribute('aria-describedby')}`)?.textContent !== getLabel('plugin.taskTimerShowStripDescription')) throw new Error('the switch has no description');
+            if (!box.closest('.toggle-switch')) throw new Error('not drawn as the app\'s switch');
+            if (!box.closest('.preferences-color-row').querySelector('.pref-color-icon svg')) throw new Error('the row has no icon (an icon name printed as text instead?)');
+            box.checked = true;
+            await manager.handlePluginSettingToggle(box);
+            if (controller.calls.join() !== 'taskTimer.showStrip=true') throw new Error(`stored as ${controller.calls.join()}`);
+            if (!box.checked) throw new Error('the switch went back after a successful save');
+        } finally { host.remove(); }
+    });
+
+    await test('Layout: nothing is drawn for a plugin that is not added, or for a setting placed elsewhere', async () => {
+        for (const options of [{ added: false }, { place: 'somewhere-else' }]) {
+            const { host, manager } = layoutManager(fakeController(options));
+            try {
+                manager.renderPluginSettings();
+                if (host.children.length !== 0) throw new Error(`a switch was drawn for ${JSON.stringify(options)}`);
+            } finally { host.remove(); }
+        }
+        const { host, manager } = layoutManager(null);
+        try {
+            manager.renderPluginSettings();
+            if (host.children.length !== 0) throw new Error('a switch was drawn with no plugin controller');
+        } finally { host.remove(); }
+    });
+
+    await test('Layout: a switch that could not be saved goes back and says so', async () => {
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const notices = [];
+        const { host, manager } = layoutManager(fakeController({ refuse: true }), notices);
+        try {
+            manager.renderPluginSettings();
+            const box = host.querySelector('input[data-plugin-setting="showStrip"]');
+            box.checked = true;
+            await manager.handlePluginSettingToggle(box);
+            if (box.checked) throw new Error('the switch stayed on although nothing was saved');
+            if (!notices.some(n => n.message === getLabel('notify.pluginNotSaved') && n.type === 'error')) throw new Error(`not said: ${JSON.stringify(notices)}`);
+        } finally { host.remove(); }
+    });
+
+    await test('Layout: Reset All puts the plugin switch back to its default, and Undo brings the choice back', async () => {
+        const controller = fakeController();
+        const { host, manager } = layoutManager(controller);
+        try {
+            controller.values.showStrip = true;
+            manager.renderPluginSettings();
+            manager.pushToUndoStack();      // what Reset All does first
+            await manager.restorePluginSettings();
+            if (controller.values.showStrip !== false) throw new Error('Reset did not switch it off');
+            if (host.querySelector('input[data-plugin-setting="showStrip"]').checked) throw new Error('the redrawn switch is still on');
+            const snapshot = manager.undoStack[manager.undoStack.length - 1];
+            await manager.restorePluginSettings(manager._pluginUndo.get(snapshot));
+            if (controller.values.showStrip !== true) throw new Error('Undo did not bring it back');
+            if (!host.querySelector('input[data-plugin-setting="showStrip"]').checked) throw new Error('the redrawn switch is off');
+            if (controller.calls.join() !== 'taskTimer.showStrip=false,taskTimer.showStrip=true') throw new Error(`calls: ${controller.calls.join()}`);
         } finally { host.remove(); }
     });
 

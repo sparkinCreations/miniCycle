@@ -1142,7 +1142,8 @@ export const DOM_CLASSES = Object.freeze({
     TASK: 'task',
     TASK_CONTENT: 'task-content',
     TASK_TEXT: 'task-text',
-    TASK_NOTE: 'task-note',   // a plugin's short note on a task row, after the name (task/taskNoteRegistry.js)
+    TASK_NOTE: 'task-note',   // a plugin's short note on a task row (task/taskNoteRegistry.js)
+    TASK_NOTES: 'task-notes', // the line under a task's name that holds its plugin notes (task/taskNoteRegistry.js)
     THREE_DOTS_BTN: 'three-dots-btn',
     HOVER_ENABLED: 'hover-enabled',
 
@@ -1707,6 +1708,7 @@ export const DOM_IDS = Object.freeze({
     TOGGLE_BG_IMAGE_VISIBLE: 'toggle-bg-image-visible',
     TOGGLE_HELP_WINDOW: 'toggle-help-window',
     TOGGLE_QUICK_ACTIONS: 'toggle-quick-actions',
+    PREF_PLUGIN_SETTINGS_LAYOUT: 'pref-plugin-settings-layout',   // Personalization → Layout: added plugins' switches (PLUGIN_SETTING_PLACES.LAYOUT), under Show Help Window
     SETTINGS_TOGGLE_HELP_WINDOW: 'settings-toggle-help-window',
     SETTINGS_TOGGLE_QUICK_ACTIONS: 'settings-toggle-quick-actions',
     SETTINGS_TOGGLE_ONE_SECTION: 'settings-toggle-one-section',
@@ -1793,7 +1795,7 @@ export const DOM_IDS = Object.freeze({
     CLOSE_TASK_OPTIONS_BTN: 'close-task-options-btn',
     RESET_TASK_OPTIONS_BTN: 'reset-task-options-btn',
     OPTION_PREVIEW_CONTENT: 'option-preview-content',
-    TASK_OPTIONS_PLUGINS: 'task-options-plugins',   /* holds the customizer's Task Button Plugins section (redrawn on add / remove) */
+    TASK_OPTIONS_PLUGINS: 'task-options-plugins',   /* holds the customizer's Plugins section (redrawn on add / remove) */
     ROUTINE_FOOTER_SLOT: 'routine-footer-slot',     /* created on demand in the routine card by ui/routineFooterRegistry.js; absent when no plugin shows a strip */
 
     // ---- Preferences ----
@@ -2250,6 +2252,7 @@ export const DOM_SELECTORS = Object.freeze({
     // ---- Task Content ----
     TASK_CONTENT: '.task-content',
     TASK_NOTE: '.task-note',                 // a plugin's note on a task row (task/taskNoteRegistry.js)
+    TASK_NOTES: '.task-notes',               // the notes line under a task's name (task/taskNoteRegistry.js)
     TASK_ROW_WITH_ID: '.task[data-task-id]',   // every task row on screen that carries its task's id
     HELP_LINE_CONTROL: '[data-help-line] button',   // a plugin's own button inside its Help window line: not a tap on the window (ui/helpLineRegistry.js)
 
@@ -2547,6 +2550,7 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_OPTION_ITEM: '.task-option-item',
     TASK_OPTION_ITEM_SELECTED: '.task-option-item.selected',
     PLUGIN_OPTION_ITEM: '.task-option-item.plugin-option-item',   /* a plugin's row in the customizer */
+    PLUGIN_SETTING_INPUT: 'input[data-plugin-setting]',           /* a plugin setting's switch (Personalization → Layout) */
     TASK_OPTION_PREVIEW: '.task-option-preview',
     OPTION_CHECKBOX: '.option-checkbox',
     OPTION_CHECKBOX_CONTAINER: '.option-checkbox-container',

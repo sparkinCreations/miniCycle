@@ -4,7 +4,7 @@
    Four surfaces:
    - its line in the Help window, the running cycle time and Stop
      (modules/ui/helpLineRegistry.js) — where the cycle time shows by default;
-   - a task's own time on its row, after the name
+   - a task's own time on its row, on the notes line under the name
      (modules/task/taskNoteRegistry.js);
    - the strip at the bottom of the routine card, drawn into the routine
      footer slot (modules/ui/routineFooterRegistry.js) — only with the timer's
@@ -93,8 +93,8 @@ body.focus-mode .task-timer-strip {
 }
 
 /* -----------------------------------------------------------------------------
-   A task's time on its row: after the name, never wrapping, in the row's own
-   text colour. Inherited, not named: the row's colour comes from a different
+   A task's time on its row: on the notes line under the name (task-list.css
+   places the line), never wrapping, in the row's own text colour. Inherited, not named: the row's colour comes from a different
    token in dark mode, under a colour preset (--pref-task-text) and on an overdue
    task, and --theme-task-text alone read 1.21:1 on the Ocean preset's dark rows
    (measured by test:contrast, Dec 2026).

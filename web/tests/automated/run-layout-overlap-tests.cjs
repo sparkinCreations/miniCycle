@@ -1512,6 +1512,40 @@ async function run() {
                     await controlPlacement(vp, '#stats-panel', '#stats-panel', 'focus-mode-btn', 'home: Stats panel eye');
                     await goDot('task-view');
                     await controlPlacement(vp, '#task-view .progress-focus-row', '#task-view .task-card', 'focus-mode-btn', 'home: routine card eye');
+                    // Nothing may cut the eye off. On phones #task-view hugs its
+                    // content and clips (overflow: hidden), and the eye hangs below
+                    // the progress row. In Auto Cycle with the Help window off nothing
+                    // follows the row, so the box ended at the row and the bottom
+                    // 10px of the eye were cut off (Dec 2026, an iPhone report).
+                    // Measured in both states, against every clipping ancestor.
+                    await tp.evaluate(() => { const s = document.getElementById('mode-selector'); if (s && s.value !== 'auto-cycle') { s.value = 'auto-cycle'; s.dispatchEvent(new Event('change', { bubbles: true })); } });
+                    await tp.waitForTimeout(500);
+                    for (const helpOff of [false, true]) {
+                        await tp.evaluate((off) => document.body.classList.toggle('hide-help-window', off), helpOff);
+                        await tp.waitForTimeout(300);
+                        const cut = await tp.evaluate(() => {
+                            const btn = document.getElementById('focus-mode-btn');
+                            if (!btn) return 'no eye';
+                            const b = btn.getBoundingClientRect();
+                            // Up to the first position: fixed box (#task-view): an
+                            // ancestor above that is not its containing block, so its
+                            // overflow does not clip it (#app-container is header-high).
+                            for (let el = btn.parentElement; el && el !== document.body; el = el.parentElement) {
+                                const cs = getComputedStyle(el);
+                                if (cs.overflowY !== 'visible' || cs.overflowX !== 'visible') {
+                                    const r = el.getBoundingClientRect();
+                                    if (b.bottom > r.bottom + 0.5 || b.top < r.top - 0.5 || b.right > r.right + 0.5 || b.left < r.left - 0.5) {
+                                        return `${el.id ? '#' + el.id : el.className} [${Math.round(r.top)}..${Math.round(r.bottom)}] cuts the eye [${Math.round(b.top)}..${Math.round(b.bottom)}]`;
+                                    }
+                                }
+                                if (cs.position === 'fixed') break;
+                            }
+                            return null;
+                        });
+                        record(vp, `home, Auto Cycle, Help window ${helpOff ? 'off' : 'on'}: nothing cuts the eye off`, cut === null, cut);
+                    }
+                    await tp.evaluate(() => document.body.classList.remove('hide-help-window'));
+                    await tp.waitForTimeout(300);
                     await tp.evaluate(() => document.getElementById('focus-mode-btn')?.click());
                     await tp.waitForTimeout(700);
                     record(vp, 'the eye re-enters Focus View', await tp.evaluate(() => document.body.classList.contains('focus-mode')), 'focus-mode not on <body>');

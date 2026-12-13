@@ -220,7 +220,7 @@ export const DEFAULT_LABELS = deepFreeze({
         // Plugins section (first-party plugins from other/pluginCatalog.js). A
         // plugin is ADDED to the device once, then shown per routine; "Add",
         // never "Install" — the code already shipped with the app (plan §11 #8).
-        plugins:                  'Task Button Plugins',
+        plugins:                  'Plugins',
         pluginAdd:                'Add',
         pluginRemove:             'Remove',
         pluginAddAria:            'Add {name}',
@@ -264,8 +264,9 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerDecideLater:       'Not now',
         // A task's time on its row (screen readers: "Time on this task, 2:05").
         taskTimerTaskTime:        'Time on this task',
-        // The timer's on/off setting in Customize Task Buttons.
-        taskTimerShowStrip:            'Show timer strip',
+        // The timer's on/off setting, in Personalization → Layout (catalog place),
+        // named for the thing like its neighbours there (Help Window, Quick Actions).
+        taskTimerShowStrip:            'Timer Strip',
         taskTimerShowStripDescription: 'Show the cycle time in a strip under your tasks instead of in the Help window.',
         // The Times tab in the History modal.
         taskTimerTab:             'Times',
@@ -773,7 +774,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskOptionEnabled:       '{option} enabled',
         taskOptionDisabled:      '{option} disabled',
         taskOptionsReset:        'Task options reset to defaults',
-        // Plugins (Customize Task Buttons → Task Button Plugins). {name} is the
+        // Plugins (Customize Task Buttons → Plugins). {name} is the
         // plugin's catalog name, never user text.
         pluginAdded:             '{name} added. Its button now shows on tasks in this routine.',
         pluginRemoved:           '{name} removed. Its data was kept.',
@@ -1266,7 +1267,7 @@ export const DEFAULT_LABELS = deepFreeze({
         factoryResetTitle:        'Factory Reset',
         factoryResetMessage:      'This will DELETE ALL data, settings, and progress. A backup file will be saved first. Are you sure?',
         // Shown instead when a plugin has saved data on this device (backupRestoreManager.buildFactoryResetMessage).
-        factoryResetMessageWithPlugins: 'This will DELETE ALL data, settings, and progress, including everything your task button plugins have saved. A backup file will be saved first. Are you sure?',
+        factoryResetMessageWithPlugins: 'This will DELETE ALL data, settings, and progress, including everything your plugins have saved. A backup file will be saved first. Are you sure?',
         factoryResetConfirm:      'Delete Everything',
         factoryResetSkipBackup:   'Skip the backup. I understand my data cannot be recovered.',
         resetProgressMessage:     'This will reset this routine\'s cycle count and cleared tasks count to 0. History and cleared task entries will NOT be deleted. Global achievement progress will NOT be affected.',

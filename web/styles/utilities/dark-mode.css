@@ -1310,12 +1310,16 @@ body.dark-mode .preferences-section:not(.collapsed) .preferences-section-header.
     background: var(--dark-border-subtle);
 }
 
-body.dark-mode .preferences-section.collapsed .preferences-section-header.collapsible:hover {
-    background: var(--overlay-light);
+@media (hover: hover) and (pointer: fine) {
+    body.dark-mode .preferences-section.collapsed .preferences-section-header.collapsible:hover {
+        background: var(--overlay-light);
+    }
 }
 
-body.dark-mode .preferences-section-header.collapsible:hover {
-    background: var(--dark-surface-muted);
+@media (hover: hover) and (pointer: fine) {
+    body.dark-mode .preferences-section-header.collapsible:hover {
+        background: var(--dark-surface-muted);
+    }
 }
 
 /* Preview label — transparent on the gradient, not overridden */
@@ -1353,8 +1357,10 @@ body.dark-mode .quick-preset-btn {
     color: var(--dark-text-light);
 }
 
-body.dark-mode .quick-preset-btn:hover {
-    border-color: var(--color-primary);
+@media (hover: hover) and (pointer: fine) {
+    body.dark-mode .quick-preset-btn:hover {
+        border-color: var(--color-primary);
+    }
 }
 
 body.dark-mode .preferences-preset-item {
@@ -1459,8 +1465,10 @@ body.dark-mode .theme-radio-option {
     background: var(--dark-overlay-subtle);
 }
 
-body.dark-mode .theme-radio-option:hover {
-    background: var(--dark-overlay-light);
+@media (hover: hover) and (pointer: fine) {
+    body.dark-mode .theme-radio-option:hover {
+        background: var(--dark-overlay-light);
+    }
 }
 
 body.dark-mode .theme-radio-option:has(input:checked) {

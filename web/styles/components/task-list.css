@@ -470,6 +470,25 @@ body.onboarding-active .complete-all-and-help-window-container {
 }
 
 /* =============================================================================
+   PLUGIN NOTES
+   The line under a task's name that holds plugins' short notes (the Task
+   Timer's time), made by task/taskNoteRegistry.js only while there is one.
+   Lined up under the task text like the due-date line below. It is not beside
+   the name: on phones the name keeps its right edge free for the three-dots
+   button, and a note there sat under that button (Dec 2026).
+   ============================================================================= */
+
+.task .task-notes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    /* Line up under the task text: checkbox width + the .task-content gap */
+    margin-left: calc(22px + var(--space-2-5));
+    max-width: calc(100% - 22px - var(--space-2-5));
+}
+
+/* =============================================================================
    DUE DATE
    The line under a task that reads "Today" or "Fri · 3:00 PM" (a button: a tap
    opens the due-date picker). Only rendered visible for a task with a date.

@@ -8,7 +8,7 @@
  * - the host a plugin is given (PluginManager.definePlugin / host)
  * - the controller (modules/other/pluginController.js)
  * - plugin buttons in the task row (modules/task/taskButtons.js)
- * - the Task Button Plugins section (modules/ui/taskOptionsCustomizer.js)
+ * - the Plugins section (modules/ui/taskOptionsCustomizer.js)
  *
  * The plugin under test is the real dev-only sample (sampleButtonPlugin.js).
  *
@@ -17,7 +17,7 @@
  * reach the same instances the modules under test do.
  */
 
-import { FIRST_PARTY_PLUGINS, PLUGIN_RESULT, getCatalogEntry, isDevHost, listAvailablePlugins } from '../modules/other/pluginCatalog.js';
+import { FIRST_PARTY_PLUGINS, PLUGIN_RESULT, PLUGIN_SETTING_PLACES, getCatalogEntry, isDevHost, listAvailablePlugins } from '../modules/other/pluginCatalog.js';
 import { PluginController, setPluginControllerDependencies } from '../modules/other/pluginController.js';
 import { PluginManager, setBasicPluginSystemDependencies } from '../modules/other/basicPluginSystem.js';
 import { initSampleButtonPlugin } from '../modules/other/sampleButtonPlugin.js';
@@ -757,40 +757,36 @@ export async function runPluginControllerTests(resultsDiv) {
         if (world.ns().settings.demoSwitch !== true) throw new Error('the setting was lost');
     });
 
-    await test('customizer: an added plugin\'s setting is a checkbox under its row, saved through the controller', async () => {
+    await test('customizer: a plugin\'s own settings are not offered in Customize Task Buttons', async () => {
+        // That window chooses which buttons a task has; a plugin setting is
+        // offered where its catalog `place` says (Personalization → Layout for
+        // Show timer strip, preferencesManager.tests.js). Until Dec 2026 it was a
+        // checkbox under the plugin's row here.
         const world = createWorld();
         offerSetting(world);
-        let ui = await openCustomizer(world);
-        if (ui.host.querySelector('[data-plugin-setting]')) throw new Error('a setting is offered for a plugin that is not added');
-        ui.customizer.closeModal(ui.modal);
-        ui.modal.remove();
-
         await world.controller.addPlugin(SAMPLE, 'routine-a');
-        ui = await openCustomizer(world);
-        const box = () => ui.host.querySelector('[data-plugin-setting="demoSwitch"]');
-        if (!box() || box().checked) throw new Error('the setting is not shown, or not off');
-        if (box().dataset.pluginSettingOf !== SAMPLE) throw new Error('the setting does not say whose it is');
-        const label = ui.host.querySelector(`#${box().getAttribute('aria-labelledby')}`);
-        if (!label || label.textContent !== getLabel('plugin.taskTimerShowStrip')) throw new Error('the checkbox is not named');
-        if (!ui.host.querySelector(`#${box().getAttribute('aria-describedby')}`)) throw new Error('the checkbox has no description');
+        const ui = await openCustomizer(world);
+        if (ui.host.querySelector('[data-plugin-setting]')) throw new Error('a plugin setting is offered in Customize Task Buttons');
         const rows = [...ui.host.querySelectorAll('.plugin-option-item')];
-        if (rows.length !== 2 || !rows[1].contains(box())) throw new Error('the setting is not the row under the plugin');
-
-        box().click();
-        await waitFor(() => world.ns().settings && world.ns().settings.demoSwitch === true, 'the setting to be stored');
-        await waitFor(() => box() && box().checked && document.activeElement === box(), 'the row to redraw checked, with focus kept');
-        if (!ui.notices.some(n => n.message === getLabel('notify.taskOptionEnabled', { vars: { option: getLabel('plugin.taskTimerShowStrip') } }))) throw new Error(`not confirmed: ${JSON.stringify(ui.notices)}`);
-        if (!ui.host.querySelector(`[data-plugin-toggle="${SAMPLE}"]`).checked) throw new Error('the per-routine checkbox changed with the setting');
-
-        box().click();
-        await waitFor(() => world.ns().settings.demoSwitch === false, 'the setting to be switched off');
-
-        // A built-in option saved afterwards must not carry the setting.
-        ui.modal.querySelector('input[type="checkbox"][data-option="recurring"]').click();
-        await waitFor(() => world.appState.get().data.routine['routine-a'].taskOptionButtons, 'the built-in option to save');
-        const saved = Object.keys(world.appState.get().data.routine['routine-a'].taskOptionButtons);
-        if (saved.includes('undefined') || saved.includes('demoSwitch')) throw new Error(`the setting leaked into taskOptionButtons: ${saved.join(', ')}`);
+        if (rows.length !== 1) throw new Error(`expected the plugin's own row only, got ${rows.length}`);
+        if (ui.modal.querySelector('.plugins-section .section-header')?.textContent.trim() !== getLabel('taskOptions.plugins')) throw new Error('the section is not headed by its label');
+        if (getLabel('taskOptions.plugins') !== 'Plugins') throw new Error(`the section reads "${getLabel('taskOptions.plugins')}"`);
         ui.customizer.closeModal(ui.modal);
+    });
+
+    await test('catalog: every plugin setting names a place it is offered, and listPlugins passes it on with its default', async () => {
+        const places = Object.values(PLUGIN_SETTING_PLACES);
+        for (const entry of FIRST_PARTY_PLUGINS) {
+            for (const setting of entry.settings || []) {
+                if (!places.includes(setting.place)) throw new Error(`${entry.id}.${setting.id}: place "${setting.place}" is not one of ${places.join(', ')}`);
+            }
+        }
+        const strip = getCatalogEntry('taskTimer').settings.find(setting => setting.id === 'showStrip');
+        if (strip.place !== PLUGIN_SETTING_PLACES.LAYOUT) throw new Error('Show timer strip is not offered in Layout');
+        const world = createWorld();
+        world.controller._catalogOptions = { catalog: [getCatalogEntry('taskTimer')], devHost: true };
+        const listed = world.controller.listPlugins('routine-a')[0].settings[0];
+        if (listed.place !== PLUGIN_SETTING_PLACES.LAYOUT || listed.defaultValue !== false || listed.value !== false) throw new Error(`listed as ${JSON.stringify(listed)}`);
     });
 
     await test('customizer: closing the modal removes the plugin section\'s listeners', async () => {

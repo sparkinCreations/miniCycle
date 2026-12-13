@@ -332,7 +332,7 @@ export class TaskRenderer {
         const pluginState = this.deps.AppState.isReady() ? this.deps.AppState.get() : null;
         renderRoutineFooters(pluginState);
 
-        // Plugin notes on the task rows, after the name (the Task Timer's
+        // Plugin notes on the task rows, on a line under the name (the Task Timer's
         // elapsed time). Same rule: nothing registered, nothing added.
         renderTaskNotes(pluginState);
 

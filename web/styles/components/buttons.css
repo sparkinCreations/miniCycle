@@ -104,7 +104,7 @@ body.dark-mode {
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    min-height: 44px;
+    min-height: var(--btn-touch-target);
     padding: var(--space-2-5) var(--space-5);
     border: 1px solid transparent;
     border-radius: var(--radius-md);
@@ -994,6 +994,27 @@ body.hide-help-window .help-window {
 .btn-sm {
     padding: 6px var(--space-3);
     font-size: var(--font-size-xs);
+}
+
+/* Compact: drawn --btn-compact-height tall, for a button in a list row beside
+   other controls, where a full-height one stretched the row past its
+   neighbours. The tap area stays --btn-touch-target: the ::before reaches
+   above and below the drawn button (and to the sides when it is narrower than
+   that), invisibly. Pair with .btn-sm for its padding and type. */
+.btn.btn-compact {
+    position: relative;
+    min-height: var(--btn-compact-height);
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+}
+
+.btn.btn-compact::before {
+    content: '';
+    position: absolute;
+    top: min(0px, calc((100% - var(--btn-touch-target)) / 2));
+    bottom: min(0px, calc((100% - var(--btn-touch-target)) / 2));
+    left: min(0px, calc((100% - var(--btn-touch-target)) / 2));
+    right: min(0px, calc((100% - var(--btn-touch-target)) / 2));
 }
 
 .btn-lg {

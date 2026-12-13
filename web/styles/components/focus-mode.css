@@ -1236,6 +1236,20 @@ body.focus-mode #nav-dots .dot[aria-controls="task-view"]::after {
     }
 }
 
+/* Room under the progress row for the eye that hangs off it. On phones
+   #task-view hugs its content and clips it (overflow: hidden, app-container.css),
+   and the eye reaches 10px below the row. Normally something follows the row
+   (the Help window, or Complete / Clear) and the box reaches past the eye; with
+   the Help window turned off and no button showing nothing did, and the bottom
+   of the eye was cut off (Dec 2026, an iPhone report). The empty slot after the
+   row keeps that room; a button in it is taller anyway. Guarded by test:layout
+   ("nothing cuts the eye off"). Focus View draws its own band and is unaffected. */
+@media (max-width: 768px) {
+    body.hide-help-window:not(.focus-mode) #task-view > #complete-all-and-help-window-container {
+        min-height: var(--space-4);
+    }
+}
+
 @media (hover: hover) and (pointer: fine) {
     .focus-mode-btn:hover {
         background: var(--color-white-a22);

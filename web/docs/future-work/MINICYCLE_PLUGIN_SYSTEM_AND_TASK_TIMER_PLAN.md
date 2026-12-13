@@ -385,7 +385,7 @@ Implement in this order to avoid a partial installation UI that promises backups
 - **New host abilities** (`PluginManager` host): `registerRoutineFooter(def)`, `refreshRoutineFooters()`, `addDisposer(fn)`, `isShownInRoutine(routineId)`, `getDataVersion()`, `migrateData(toVersion, migrate)`, `confirm(options)`. New events `pluginShown` / `pluginHidden` tell a plugin when the user ticks or unticks a routine, or removes the plugin.
 - **Routine footer slot:** `modules/ui/routineFooterRegistry.js` (static-only, like the task option registry). `#routine-footer-slot` is created as the last child of `.task-card` only while a plugin has something to show, and `taskRenderer.renderTasks` redraws it. It is a sibling of the scrolling list, so it does not scroll away and no Focus View geometry constant changed.
 - **Restore preflight:** `describePluginsInBackup(payload, offered)` in `pluginData.js` gives each plugin in a backup one of `restores`, `notAdded`, `newer`, `unknown`, `unreadable`, from the file alone; `buildRestoreMessage()` adds one sentence to the restore question.
-- **Catalog:** Task Timer is the first entry and is **not** `devOnly`, so a released build lists it under *Task Button Plugins*. It stays off until the user adds it.
+- **Catalog:** Task Timer is the first entry and is **not** `devOnly`, so a released build lists it under *Plugins* (named *Task Button Plugins* until Dec 2026). It stays off until the user adds it.
 - **Tests:** `tests/taskTimer.tests.js` (38: state machine, catalog, footer registry, visibility events, the plugin running in a real `PluginManager` with a clock the test moves, backup and restore).
 
 **Not done in Milestone D:**
@@ -413,9 +413,9 @@ Implement in this order to avoid a partial installation UI that promises backups
 
 MJ's decision: the timer should use the Help window instead of adding a bubble of its own, and a task's time belongs on the task. The strip stays as a choice for people who want it.
 
-- **Where the times show.** Each task's time is on its row, beside the name (not inside the Play button: task buttons can be behind the three dots). It ticks while the task runs and keeps its total for the rest of the cycle. The cycle time is in one of three places (`cycleTimePlace()` in the plugin):
+- **Where the times show.** Each task's time is on its row, on a line under the name (not inside the Play button: task buttons can be behind the three dots; not beside the name either, where on phones it sat under the three-dots button — moved Dec 2026). It ticks while the task runs and keeps its total for the rest of the cycle. The cycle time is in one of three places (`cycleTimePlace()` in the plugin):
 
-| Help window | "Show timer strip" | Cycle time | Stop | Pause on a task |
+| Help window | "Timer Strip" | Cycle time | Stop | Pause on a task |
 | --- | --- | --- | --- | --- |
 | On | Off (default) | The Help window's resting line | In that line | Pauses the task; the cycle clock continues |
 | On or off | On | The strip under the tasks (the Help window is as it was before the timer) | In the strip | Pauses the task; the cycle clock continues |
@@ -423,7 +423,7 @@ MJ's decision: the timer should use the Help window instead of adding a bubble o
 
 - **The hidden-clock rule.** When the cycle time is on screen nowhere, the cycle clock runs only while a task is being timed: Pause stops both, so does checking off or removing the running task, and the cycle's total is the sum of its task times (`clockFollowsTask` in `pauseTask` / `applyEvents`). There is no question on Pause. A run found interrupted with nowhere to ask is closed at its last checkpoint.
 - **In the Help window.** While the cycle clock runs the window rests on "Cycle time m:ss" with a Stop button. Temporary messages (Cycle Complete, a mode's description, a tip) take the window for their time and the timer line returns. Pressing Play while a tip or a mode description is showing ends that message, so the time is seen at once (found by the contrast pass: the customizer's 10-second tip hid a timer that had just started). A tap steps timer → task count and size → the last message → timer; there is no double tap. An interrupted run shows as a line that stays until it is answered; a tap on it opens the two choices (Keep running / Stop at <time>, with Not now leaving the line up).
-- **The setting.** "Show timer strip" is a row under Task Timer in Customize Task Buttons, off by default, stored in the plugin's own section (`plugins.taskTimer.settings.showStrip`, optional; `SCHEMA_2_6.md` → Plugins). It applies to every routine and travels in a full backup.
+- **The setting.** "Timer Strip" (called "Show timer strip" until Dec 2026) is a switch in Personalization → Layout, under Help Window, shown once Task Timer is added (until Dec 2026 it was a row under Task Timer in Customize Task Buttons, which chooses a task's buttons; the catalog's `place` now says where a plugin setting goes). Off by default, stored in the plugin's own section (`plugins.taskTimer.settings.showStrip`, optional; `SCHEMA_2_6.md` → Plugins). It applies to every routine and travels in a full backup.
 - **Three new extension points**, each a static-only registry like the first three, so a first-party plugin now has six places to put UI:
   - `modules/ui/helpLineRegistry.js` — `host.registerHelpLine({ id, render(ctx), onTap?(ctx), tapLabelKey?(ctx) })`, `host.refreshHelpLine()`, `host.isHelpWindowOn()`. Rules in `MESSAGING_SURFACES.md` §1.
   - `modules/task/taskNoteRegistry.js` — `host.registerTaskNote({ id, render({ taskId, routineId }, existing) })`, `host.refreshTaskNote(noteId, taskId?)`. A note is appended to the row's `.task-content` after each task list render; returning the element it was given updates it in place, returning null removes it.

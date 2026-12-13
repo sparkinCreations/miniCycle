@@ -715,7 +715,7 @@ export async function runTaskTimerTests(resultsDiv) {
     // === TASK NOTE REGISTRY ===
     resultsDiv.innerHTML += '<h4 class="test-section">🏷️ Task note</h4>';
 
-    await test('a task note is drawn after the name, updated in place, and removed when its plugin has nothing to say', () => {
+    await test('a task note is drawn on a line under the name, updated in place, and removed when its plugin has nothing to say', () => {
         const doc = documentWithPlugin('demo');
         const card = addCard(doc.data.routine[R].tasks);
         const row = (taskId) => card.querySelector(`.${DOM_CLASSES.TASK}[data-task-id="${taskId}"]`);
@@ -737,8 +737,13 @@ export async function runTaskTimerTests(resultsDiv) {
         const first = noteOn('task-1');
         equal(first.textContent, 'one', 'the note');
         equal(first.dataset.taskNote, 'demo.note', 'marked with its definition');
-        equal(first.parentElement.classList.contains(DOM_CLASSES.TASK_CONTENT), true, 'inside the row\'s content');
-        equal(first.previousElementSibling.classList.contains(DOM_CLASSES.TASK_TEXT), true, 'after the task\'s name');
+        // Under the name, not beside it: beside it, on a phone, it sat under the three-dots button.
+        const line = first.parentElement;
+        equal(line.classList.contains(DOM_CLASSES.TASK_NOTES), true, 'on the row\'s notes line');
+        equal(line.parentElement, row('task-1'), 'the line is the row\'s own');
+        equal(line.previousElementSibling.classList.contains(DOM_CLASSES.TASK_CONTENT), true, 'straight under the name');
+        equal(row('task-1').querySelector(`.${DOM_CLASSES.TASK_CONTENT} .${DOM_CLASSES.TASK_NOTE}`), null, 'not inside the name\'s line');
+        equal(row('task-2').querySelector(`.${DOM_CLASSES.TASK_NOTES}`), null, 'no empty line on a task without a note');
         equal(noteOn('task-2'), null, 'nothing on a task without one');
 
         handedBack.length = 0;
@@ -751,6 +756,7 @@ export async function runTaskTimerTests(resultsDiv) {
         delete texts['task-3'];
         equal(refreshTaskNote(doc, 'demo.note'), 1, 'every row refreshed');
         equal(noteOn('task-3'), null, 'a note with nothing to say is removed');
+        equal(row('task-3').querySelector(`.${DOM_CLASSES.TASK_NOTES}`), null, 'and its empty line with it');
 
         // Not shown in this routine any more: the notes go.
         doc.plugins.demo.enabledRoutineIds = [];
@@ -766,6 +772,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(renderTaskNotes(doc), 3, 'the working plugin\'s notes are drawn');
         unregister();
         equal(card.querySelector(`.${DOM_CLASSES.TASK_NOTE}`), null, 'gone with the plugin');
+        equal(card.querySelector(`.${DOM_CLASSES.TASK_NOTES}`), null, 'no empty notes lines left behind');
         equal(renderTaskNotes(doc), 0, 'and not drawn again');
 
         for (const bad of [null, { id: 'x' }, { id: 'a b', pluginId: 'demo', render() {} }, { id: 'ok.id', pluginId: 'demo' }]) {

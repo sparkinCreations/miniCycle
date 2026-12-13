@@ -131,8 +131,10 @@ body.dark-mode {
     cursor: pointer;
 }
 
-.theme-radio-option:hover {
-    background: var(--theme-hover-bg, var(--overlay-light));
+@media (hover: hover) and (pointer: fine) {
+    .theme-radio-option:hover {
+        background: var(--theme-hover-bg, var(--overlay-light));
+    }
 }
 
 .theme-radio-option:has(input:checked) {
@@ -187,8 +189,10 @@ body.dark-mode {
     border: 2px solid transparent;
 }
 
-#theme-options-section .custom-checkbox:hover {
-    background: var(--theme-hover-bg, var(--overlay-light));
+@media (hover: hover) and (pointer: fine) {
+    #theme-options-section .custom-checkbox:hover {
+        background: var(--theme-hover-bg, var(--overlay-light));
+    }
 }
 
 #theme-options-section .custom-checkbox:has(input:checked) {
@@ -217,8 +221,10 @@ body.dark-mode {
     transition: all var(--transition-fast) ease;
 }
 
-#dark-mode-section .custom-checkbox:hover {
-    background: var(--overlay-faint);
+@media (hover: hover) and (pointer: fine) {
+    #dark-mode-section .custom-checkbox:hover {
+        background: var(--overlay-faint);
+    }
 }
 
 /* Dark mode checkbox - visible empty state */
@@ -727,10 +733,12 @@ body.dark-mode {
     transition: all var(--transition-fast) ease;
 }
 
-.quick-preset-btn:hover {
-    border-color: var(--theme-accent, var(--color-primary));
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-md);
+@media (hover: hover) and (pointer: fine) {
+    .quick-preset-btn:hover {
+        border-color: var(--theme-accent, var(--color-primary));
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-md);
+    }
 }
 
 .quick-preset-btn:active {
@@ -797,8 +805,10 @@ body.dark-mode {
     margin-bottom: 0;
 }
 
-.preferences-preset-item:hover {
-    border-color: var(--theme-accent, var(--color-primary));
+@media (hover: hover) and (pointer: fine) {
+    .preferences-preset-item:hover {
+        border-color: var(--theme-accent, var(--color-primary));
+    }
 }
 
 /* Color swatch thumbnails for presets */
@@ -845,8 +855,10 @@ body.dark-mode {
     }
 }
 
-.preferences-preset-name:hover {
-    background: var(--theme-hover-bg, var(--overlay-faint));
+@media (hover: hover) and (pointer: fine) {
+    .preferences-preset-name:hover {
+        background: var(--theme-hover-bg, var(--overlay-faint));
+    }
 }
 
 .preferences-preset-actions {
@@ -923,12 +935,16 @@ body.dark-mode {
     background: var(--border-blue-subtle-hover);
 }
 
-.preferences-section-header.collapsible:hover {
-    background: var(--border-blue-subtle-hover);
+@media (hover: hover) and (pointer: fine) {
+    .preferences-section-header.collapsible:hover {
+        background: var(--border-blue-subtle-hover);
+    }
 }
 
-.preferences-section.collapsed .preferences-section-header.collapsible:hover {
-    background: var(--overlay-light);
+@media (hover: hover) and (pointer: fine) {
+    .preferences-section.collapsed .preferences-section-header.collapsible:hover {
+        background: var(--overlay-light);
+    }
 }
 
 .preferences-section-header.collapsible:focus-visible {
@@ -1005,8 +1021,19 @@ body.dark-mode {
     margin-bottom: 0;
 }
 
-.preferences-color-row:hover {
-    border-color: var(--theme-border, var(--color-gray-300));
+/* Added plugins' switches in Layout (preferencesManager.renderPluginSettings):
+   a wrapper among the section's rows, so its last row keeps the gap to the
+   row after it, and the wrapper takes no room while it is empty. */
+.pref-plugin-settings > .preferences-color-row:last-child {
+    margin-bottom: var(--space-1-5);
+}
+
+/* Mouse and trackpad only: on a touch screen :hover sticks to the last row
+   tapped, which then wore an outline as if it were selected (iOS, Dec 2026). */
+@media (hover: hover) and (pointer: fine) {
+    .preferences-color-row:hover {
+        border-color: var(--theme-border, var(--color-gray-300));
+    }
 }
 
 .pref-color-icon {
@@ -1037,9 +1064,11 @@ body.dark-mode {
     transition: all var(--transition-fast) ease;
 }
 
-.preferences-color-row input[type="color"]:hover {
-    border-color: var(--theme-accent, var(--color-primary));
-    transform: scale(1.05);
+@media (hover: hover) and (pointer: fine) {
+    .preferences-color-row input[type="color"]:hover {
+        border-color: var(--theme-accent, var(--color-primary));
+        transform: scale(1.05);
+    }
 }
 
 .preferences-color-row input[type="color"]::-webkit-color-swatch-wrapper {
@@ -1145,8 +1174,10 @@ body.dark-mode {
     min-width: 120px;
 }
 
-.preferences-select:hover {
-    border-color: var(--theme-accent, var(--color-primary));
+@media (hover: hover) and (pointer: fine) {
+    .preferences-select:hover {
+        border-color: var(--theme-accent, var(--color-primary));
+    }
 }
 
 .preferences-bg-image-options {

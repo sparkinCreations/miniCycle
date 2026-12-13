@@ -1,6 +1,6 @@
 /**
  * Task Note Registry — the extension point for a plugin's short note on a
- * task row, beside the task's name.
+ * task row, on a line of its own under the task's name.
  *
  * Task Timer shows a task's elapsed time there. A task button would not do:
  * the buttons sit behind the three dots for anyone who has that setting on,
@@ -72,6 +72,32 @@ function findNote(row, noteId) {
 }
 
 /**
+ * The row's notes line, made on first use. It sits straight under the task's
+ * content (checkbox + name), lined up with the name like the due-date line.
+ * Not beside the name: on phones the name keeps its right edge free for the
+ * three-dots button, and a note there sat under that button (Dec 2026).
+ * @param {HTMLElement} row - The task's <li>
+ * @returns {HTMLElement|null} Null when the row has no content to sit under
+ */
+function notesLineFor(row) {
+    const existing = row.querySelector(DOM_SELECTORS.TASK_NOTES);
+    if (existing) return existing;
+    const content = row.querySelector(DOM_SELECTORS.TASK_CONTENT);
+    if (!content) return null;
+    const line = document.createElement('div');
+    line.className = DOM_CLASSES.TASK_NOTES;
+    content.after(line);
+    return line;
+}
+
+/** Take a note off its row, and the notes line with it once it is empty. */
+function removeNote(note) {
+    const line = note.parentElement;
+    note.remove();
+    if (line && line.classList.contains(DOM_CLASSES.TASK_NOTES) && line.childElementCount === 0) line.remove();
+}
+
+/**
  * Bring one definition's note on one row in line with the plugin's state.
  * @param {HTMLElement} row - The task's <li>
  * @param {Object} def
@@ -90,7 +116,7 @@ function drawNote(row, def, routineId, shown) {
         }
     }
     if (!(next instanceof HTMLElement)) {
-        if (existing) existing.remove();
+        if (existing) removeNote(existing);
         return false;
     }
     next.classList.add(DOM_CLASSES.TASK_NOTE);
@@ -100,11 +126,9 @@ function drawNote(row, def, routineId, shown) {
         existing.replaceWith(next);
         return true;
     }
-    // After the task's name, inside the row's content: the name keeps the
-    // room it can and the note sits at its end.
-    const content = row.querySelector(DOM_SELECTORS.TASK_CONTENT);
-    if (!content) return false;
-    content.appendChild(next);
+    const line = notesLineFor(row);
+    if (!line) return false;
+    line.appendChild(next);
     return true;
 }
 
@@ -126,7 +150,7 @@ export function registerTaskNote(def) {
         definitions.delete(stored.id);
         if (typeof document === 'undefined') return;
         document.querySelectorAll(DOM_SELECTORS.TASK_NOTE).forEach(note => {
-            if (note.dataset.taskNote === stored.id) note.remove();
+            if (note.dataset.taskNote === stored.id) removeNote(note);
         });
     };
 }
@@ -179,6 +203,6 @@ export function refreshTaskNote(state, noteId, taskId) {
 export function clearTaskNotes() {
     definitions.clear();
     if (typeof document !== 'undefined') {
-        document.querySelectorAll(DOM_SELECTORS.TASK_NOTE).forEach(note => note.remove());
+        document.querySelectorAll(DOM_SELECTORS.TASK_NOTE).forEach(removeNote);
     }
 }
