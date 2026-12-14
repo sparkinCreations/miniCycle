@@ -1,3 +1,12 @@
+## [2.714] - 2026-12-14
+- test: update test count (4600)
+- test(contrast): measure the plugin introduction, every slide, in light and dark
+- Plugin introduction: three slides when Task Timer is added, and How it works
+- Focus View Task panel: Start / Pause timer, the task's time, the strip
+- Celebration badges sit over the routine card, not the middle of the screen
+- "Not Everything Is Checked": no title icon
+
+
 ## [2.713] - 2026-12-13
 - Timer Strip: only the Reset All button turns it off, not the Default preset
 

@@ -10,7 +10,7 @@
 > Other sites should fetch that rather than scraping this page — both come from
 > the same counter, so they cannot disagree.
 
-**Last Updated**: December 13, 2026
+**Last Updated**: December 14, 2026
 
 ---
 
@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.713 |
+| **App Version** | 2.714 |
 | **Lite Version** | 2.098 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 190 |
-| **Total Tests** | 4972 |
+| **Total Modules** | 192 |
+| **Total Tests** | 4600 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 1962 |
+| **JSDoc Blocks** | 1973 |
 | **Documentation Files** | 263 |
 
 ---
@@ -40,7 +40,7 @@
 | `task/` | 15 | Task CRUD, DOM, events, drag-drop, validation |
 | `routine/` | 15 | Routine management, switching, migration |
 | `recurring/` | 18 | Recurring task scheduling, panel, activation |
-| `ui/` | 49 | Modals, menus, settings, onboarding, gestures |
+| `ui/` | 51 | Modals, menus, settings, onboarding, gestures |
 | `features/` | 14 | Themes, stats, achievements, history, reminders |
 | `utils/` | 37 | Notifications, device detection, utilities |
 | `labels/` | 4 | Default labels + label resolver |
@@ -49,7 +49,7 @@
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 9 | Test infrastructure |
 | `other/` | 7 | Plugins, experimental |
-| **Total** | **190** | |
+| **Total** | **192** | |
 
 ---
 
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4972 |
+| Total Tests | 4600 |
 | Test Files | 158 |
 | Platforms Tested | Mac, iPad, iPhone |
 
