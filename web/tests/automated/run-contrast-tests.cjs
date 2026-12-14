@@ -181,6 +181,17 @@ const DIALOGS = [
       open: tap('focus-mode-btn') + wait(900) + tap('focus-mode-menu-btn') + wait(300) + "document.querySelector('[data-action=\"switch-mode\"]')?.click();",
       selector: '#focus-mode-mode-modal[open]',
       after: "if (document.body.classList.contains('focus-mode')) document.getElementById('focus-mode-exit-btn')?.click();" },
+    // A plugin's introduction (Dec 2026), over Customize Task Buttons: Add
+    // shows it the first time; after that, the row's How it works button. Each
+    // slide, so every diagram is measured.
+    ...[0, 1, 2].map(slide => ({
+        name: `plugin introduction (Task Timer), slide ${slide + 1}`,
+        open: tap('menu-task-options') + wait(900)
+            + "document.querySelector('[data-plugin-add=\"taskTimer\"]')?.click();" + wait(1800)
+            + "if (!document.getElementById('plugin-intro-modal')) document.querySelector('[data-plugin-intro=\"taskTimer\"]')?.click();" + wait(400)
+            + `for (let i = 0; i < ${slide}; i++) document.querySelector('#plugin-intro-modal .plugin-intro-actions .btn-primary')?.click();` + wait(200),
+        selector: '#plugin-intro-modal[open]'
+    })),
     { name: 'restore from backup', open: tap('open-testing-modal') + wait(500) + tap('create-manual-backup') + wait(1200)
         + "document.querySelectorAll('dialog.mini-modal-dialog[open] .confirm-btn, dialog[open] .miniCycle-btn-confirm').forEach(b => b.click());" + wait(900)
         + tap('restore-from-backup') + wait(1200) + "document.querySelector('#backup-restore-modal .backup-item')?.click();",
