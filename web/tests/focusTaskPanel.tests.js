@@ -10,6 +10,12 @@ export async function runFocusTaskPanelTests(resultsDiv) {
     const mod = await import(`../modules/ui/focusTaskPanel.js?v=${cacheBuster}`);
     const themesMod = await import(`../modules/labels/themes.js?v=${cacheBuster}`);
     const { FocusTaskPanel, setFocusTaskPanelDependencies } = mod;
+    // The plugin registries are shared by STATIC import (never `?v=`), so the
+    // test reaches the same instances the panel does by importing them plainly.
+    const { registerTaskOption } = await import('../modules/task/taskOptionRegistry.js');
+    const { registerTaskNote } = await import('../modules/task/taskNoteRegistry.js');
+    const { registerRoutineFooter } = await import('../modules/ui/routineFooterRegistry.js');
+    const { getLabel } = await import('../modules/labels/labelResolver.js');
 
     resultsDiv.innerHTML = '<h2>FocusTaskPanel Tests</h2><h3>Running tests...</h3>';
     let passed = { count: 0 }, total = { count: 0 };
@@ -27,12 +33,13 @@ export async function runFocusTaskPanelTests(resultsDiv) {
                 <div class="focus-task-card">
                     <div id="focus-task-position"></div>
                     <div id="focus-task-text"></div>
-                    <div class="focus-task-indicators">
+                    <div class="focus-task-indicators" data-task-note-slot>
                         <span id="focus-task-recurring-indicator" class="hidden">R</span>
                         <span id="focus-task-due-indicator" class="hidden"></span>
                         <span id="focus-task-reset-indicator" class="hidden" role="img"></span>
                     </div>
                     <button type="button" id="focus-task-complete-btn"></button>
+                    <div id="focus-task-plugin-actions"></div>
                     <div class="focus-task-nav">
                         <button type="button" id="focus-task-prev-btn"></button>
                         <button type="button" id="focus-task-next-btn"></button>
@@ -475,6 +482,125 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             if (!panel.initialized || AppState._subCount() !== 1) throw new Error('Re-init after destroy failed');
             panel.destroy();
         } finally { host.remove(); }
+    });
+
+    resultsDiv.innerHTML += '<h4 class="test-section">🔌 Plugins on the card</h4>';
+
+    /** A state with a plugin 'demo' shown in routine r1 (pluginData's namespace shape). */
+    const withDemoPlugin = (state) => ({
+        ...state,
+        plugins: { demo: { requestedEnabled: true, enabledRoutineIds: ['r1'], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null } }
+    });
+
+    await test('a plugin\'s task button is drawn LABELLED under Complete task, acts on the shown task, and keeps focus when pressed', async () => {
+        const host = buildPanelFixture();
+        let running = null;
+        const unregister = registerTaskOption({
+            id: 'demo.timer', pluginId: 'demo',
+            icon: (ctx) => (running === ctx.taskId ? 'pause' : 'play'),
+            labelKey: (ctx) => (running === ctx.taskId ? 'plugin.taskTimerPause' : 'plugin.taskTimerStart'),
+            isPressed: (ctx) => running === ctx.taskId,
+            onClick: (ctx) => { running = running === ctx.taskId ? null : ctx.taskId; }
+        });
+        let panel = null;
+        try {
+            const made = await makeManager(withDemoPlugin(makeState([T('a'), T('b')])));
+            panel = made.panel;
+            const { AppState } = made;
+            host.querySelector('#focus-task-panel').inert = false;   // the showing panel (an inert one cannot take focus)
+            const button = () => host.querySelector('#focus-task-plugin-actions [data-plugin-option="demo.timer"]');
+            const complete = host.querySelector('#focus-task-complete-btn');
+            if (!button()) throw new Error('no plugin button on the card');
+            if (button().textContent.trim() !== getLabel('plugin.taskTimerStart')) throw new Error(`label "${button().textContent.trim()}"`);
+            if (!button().classList.contains('btn') || !button().classList.contains('btn-secondary')) throw new Error('not on the button system');
+            if (button().hasAttribute('aria-pressed')) throw new Error('a labelled button that renames itself should not also be a pressed toggle');
+            if (complete.compareDocumentPosition(button()) !== Node.DOCUMENT_POSITION_FOLLOWING) throw new Error('not under Complete task');
+            const pressed = button();
+            pressed.focus();
+            pressed.click();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (running !== 'a') throw new Error(`acted on ${running}, expected the shown task a`);
+            AppState._emit(AppState.get(), AppState.get());   // the plugin's write redraws the card
+            if (button() !== pressed) throw new Error('the button was rebuilt on redraw (keyboard focus lost)');
+            if (document.activeElement !== pressed) throw new Error('focus left the button');
+            if (pressed.textContent.trim() !== getLabel('plugin.taskTimerPause')) throw new Error('the label did not follow the state');
+            // Browsing to the next task: the button now acts on that task.
+            host.querySelector('#focus-task-next-btn').click();
+            if (button()._pluginOptionContext.taskId !== 'b') throw new Error('the button did not follow the shown task');
+            if (button().textContent.trim() !== getLabel('plugin.taskTimerStart')) throw new Error('task b is not running, so Start');
+        } finally { panel?.destroy(); unregister(); host.remove(); }
+    });
+
+    await test('no plugin shown in the routine: no button, and the card carries no plugin markup', async () => {
+        const host = buildPanelFixture();
+        const unregister = registerTaskOption({ id: 'demo.idle', pluginId: 'demo', icon: 'play', labelKey: 'plugin.taskTimerStart', onClick: () => {} });
+        try {
+            const { panel } = await makeManager(makeState([T('a')]));   // no plugins section
+            if (host.querySelector('#focus-task-plugin-actions').children.length !== 0) throw new Error('a button for a plugin not shown here');
+            panel.destroy();
+        } finally { unregister(); host.remove(); }
+    });
+
+    await test('the card is a note host: the shown task\'s note joins the indicators row, and goes with the task', async () => {
+        const host = buildPanelFixture();
+        const unregister = registerTaskNote({
+            id: 'demo.note', pluginId: 'demo',
+            render: ({ taskId }, existing) => {
+                if (taskId !== 'a') return null;
+                const note = existing || document.createElement('span');
+                note.textContent = '0:42';
+                return note;
+            }
+        });
+        try {
+            const { panel, AppState, setState } = await makeManager(withDemoPlugin(makeState([T('a'), T('b')])));
+            const card = host.querySelector('.focus-task-card');
+            if (card.dataset.taskId !== 'a') throw new Error('the card does not carry the shown task\'s id');
+            const note = host.querySelector('.focus-task-indicators .task-notes .task-note');
+            if (!note || note.textContent !== '0:42') throw new Error('the note is not in the indicators row');
+            host.querySelector('#focus-task-next-btn').click();
+            if (host.querySelector('.focus-task-card .task-note')) throw new Error('task b has no time, but a note stayed');
+            // All done: no task on the card, no note, no id.
+            setState(withDemoPlugin(makeState([T('a', true), T('b', true)])));
+            panel.clearOverride();
+            panel.render();
+            if ('taskId' in card.dataset || card.querySelector('.task-notes')) throw new Error('a note or id was left with no task shown');
+            panel.destroy();
+        } finally { unregister(); host.remove(); }
+    });
+
+    await test('the plugin footer (Timer Strip) moves to this card while the Task panel is showing in Focus View, and back', async () => {
+        const host = buildPanelFixture();
+        const routineCard = document.createElement('div');
+        routineCard.className = 'task-card ftp-test-routine-card';
+        document.body.appendChild(routineCard);
+        const strip = document.createElement('div');
+        strip.className = 'ftp-test-strip';
+        const unregister = registerRoutineFooter({ id: 'demo.strip', pluginId: 'demo', render: () => strip });
+        try {
+            const { panel } = await makeManager(withDemoPlugin(makeState([T('a')])));
+            const panelEl = host.querySelector('#focus-task-panel');
+            const where = () => (strip.closest('.focus-task-card') ? 'task panel' : strip.closest('.ftp-test-routine-card') ? 'routine card' : 'nowhere');
+            document.dispatchEvent(new CustomEvent('panelCarousel:changed', { detail: {} }));
+            if (where() !== 'routine card') throw new Error(`Home View: strip in ${where()}`);
+            document.body.classList.add('focus-mode');
+            panelEl.inert = false;
+            document.dispatchEvent(new CustomEvent('panelCarousel:changed', { detail: {} }));
+            if (where() !== 'task panel') throw new Error(`Task panel showing: strip in ${where()}`);
+            panelEl.inert = true;
+            document.dispatchEvent(new CustomEvent('panelCarousel:changed', { detail: {} }));
+            if (where() !== 'routine card') throw new Error(`Routine panel showing: strip in ${where()}`);
+            panel.destroy();
+            panelEl.inert = false;
+            document.dispatchEvent(new CustomEvent('panelCarousel:changed', { detail: {} }));
+            if (where() !== 'routine card') throw new Error('destroy did not remove the panel listener');
+        } finally {
+            document.body.classList.remove('focus-mode');
+            unregister();
+            document.getElementById('routine-footer-slot')?.remove();
+            routineCard.remove();
+            host.remove();
+        }
     });
 
     const percentage = Math.round((passed.count / total.count) * 100);

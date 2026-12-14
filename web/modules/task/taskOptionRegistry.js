@@ -133,12 +133,33 @@ export function getTaskOptionLabel(def, ctx) {
  */
 export function applyTaskOptionState(button, def, ctx) {
     const iconName = resolve(def.icon, ctx, '');
+    const label = getTaskOptionLabel(def, ctx);
+
+    // A LABELLED button (data-plugin-option-labelled, the Focus View Task
+    // panel's): icon and visible label, which name it, so no aria-label or
+    // title; and no aria-pressed, since its label already says what a press
+    // does ("Start timer" / "Pause timer") and a pressed state that also
+    // renames itself reads twice.
+    if (button.dataset.pluginOptionLabelled === 'true') {
+        if (button.dataset.pluginIcon !== iconName || button.dataset.pluginLabel !== label) {
+            button.dataset.pluginIcon = iconName;
+            button.dataset.pluginLabel = label;
+            const icon = createIconElement(iconName);   // aria-hidden wrapper
+            const text = document.createElement('span');
+            text.textContent = label;
+            button.replaceChildren(icon, text);
+        }
+        if (typeof def.isPressed === 'function') {
+            button.classList.toggle(DOM_CLASSES.ACTIVE, resolve(def.isPressed, ctx, false) === true);
+        }
+        return;
+    }
+
     if (button.dataset.pluginIcon !== iconName) {
         button.dataset.pluginIcon = iconName;
         button.replaceChildren(createIconElement(iconName));
     }
 
-    const label = getTaskOptionLabel(def, ctx);
     button.setAttribute('aria-label', label);
     button.setAttribute('title', label);
 

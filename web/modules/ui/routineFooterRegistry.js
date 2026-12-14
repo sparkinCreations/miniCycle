@@ -14,6 +14,11 @@
  *
  * taskRenderer calls renderRoutineFooters() after every task list render, and
  * a plugin asks for a redraw (through its host) when its own state changed.
+ *
+ * Which card: the routine card, or — in Focus View while the Task panel is the
+ * one showing — the Task panel's card, so the strip is under the task the user
+ * is looking at, not on a panel slid off screen. One slot, moved between the
+ * two: focusTaskPanel redraws the footers when the panel or the view changes.
  * The slot element is created only when there is something to show and removed
  * again when there is not, so a routine without a plugin has the same DOM as
  * before plugins existed.
@@ -86,7 +91,20 @@ export function getRoutineFootersForRoutine(state, routineId) {
 }
 
 /**
- * Draw the footers of the open routine into the routine card, from the
+ * The card the footers go in (see the module header).
+ * @returns {HTMLElement|null}
+ */
+function footerHost() {
+    const taskPanel = document.getElementById(DOM_IDS.FOCUS_TASK_PANEL);
+    if (document.body.classList.contains(DOM_CLASSES.FOCUS_MODE) && taskPanel && !taskPanel.inert) {
+        const focusCard = document.querySelector(DOM_SELECTORS.FOCUS_TASK_CARD);
+        if (focusCard) return focusCard;
+    }
+    return document.querySelector(DOM_SELECTORS.TASK_CARD);
+}
+
+/**
+ * Draw the footers of the open routine into its card (footerHost), from the
  * plugins' current state. Replaces what was drawn before; removes the slot
  * when nothing is to be shown. A plugin whose render() throws is skipped.
  * @param {Object|null} state - AppState.get()
@@ -115,7 +133,7 @@ export function renderRoutineFooters(state) {
         return 0;
     }
 
-    const card = document.querySelector(DOM_SELECTORS.TASK_CARD);
+    const card = footerHost();
     if (!card) return 0;
     let slot = existing;
     if (!slot) {

@@ -1,6 +1,9 @@
 /**
  * Task Note Registry — the extension point for a plugin's short note on a
- * task row, on a line of its own under the task's name.
+ * task row, on a line of its own under the task's name. The Focus View Task
+ * panel's card is a note host too while it shows a task (it carries the
+ * task's id), so a timed task's time is on the card as well as on its row,
+ * drawn by the same definition (DOM_SELECTORS.TASK_NOTE_HOST).
  *
  * Task Timer shows a task's elapsed time there. A task button would not do:
  * the buttons sit behind the three dots for anyone who has that setting on,
@@ -82,10 +85,18 @@ function findNote(row, noteId) {
 function notesLineFor(row) {
     const existing = row.querySelector(DOM_SELECTORS.TASK_NOTES);
     if (existing) return existing;
-    const content = row.querySelector(DOM_SELECTORS.TASK_CONTENT);
-    if (!content) return null;
     const line = document.createElement('div');
     line.className = DOM_CLASSES.TASK_NOTES;
+    // The card keeps a row under the name for small indicators (recurring,
+    // due); the note joins them there, in room the row already keeps, so the
+    // card does not grow when a timer starts. A task row: after its checkbox + name.
+    const slot = row.querySelector(DOM_SELECTORS.TASK_NOTE_SLOT);
+    if (slot) {
+        slot.appendChild(line);
+        return line;
+    }
+    const content = row.querySelector(DOM_SELECTORS.TASK_CONTENT);
+    if (!content) return null;
     content.after(line);
     return line;
 }
@@ -167,7 +178,7 @@ export function renderTaskNotes(state) {
     let drawn = 0;
     for (const def of definitions.values()) {
         const shown = !!routineId && isShownInRoutine(state, def, routineId);
-        document.querySelectorAll(DOM_SELECTORS.TASK_ROW_WITH_ID).forEach(row => {
+        document.querySelectorAll(DOM_SELECTORS.TASK_NOTE_HOST).forEach(row => {
             if (drawNote(row, def, routineId, shown)) drawn++;
         });
     }
@@ -188,13 +199,24 @@ export function refreshTaskNote(state, noteId, taskId) {
     const routineId = getActiveRoutineId(state);
     const shown = !!routineId && isShownInRoutine(state, def, routineId);
     const rows = taskId
-        ? document.querySelectorAll(DATA_SELECTORS.taskById(taskId))
-        : document.querySelectorAll(DOM_SELECTORS.TASK_ROW_WITH_ID);
+        ? document.querySelectorAll(DATA_SELECTORS.taskNoteHostById(taskId))
+        : document.querySelectorAll(DOM_SELECTORS.TASK_NOTE_HOST);
     let drawn = 0;
     rows.forEach(row => {
         if (drawNote(row, def, routineId, shown)) drawn++;
     });
     return drawn;
+}
+
+/**
+ * Take every plugin note off one host — the Focus View Task panel card when it
+ * stops showing a task (all done, empty routine), so a time is never left
+ * under no task. The notes are drawn again by the next renderTaskNotes().
+ * @param {HTMLElement|null} host
+ */
+export function clearTaskNotesOn(host) {
+    if (!host) return;
+    host.querySelectorAll(DOM_SELECTORS.TASK_NOTES).forEach(line => line.remove());
 }
 
 /**

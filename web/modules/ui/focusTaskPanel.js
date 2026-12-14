@@ -19,6 +19,15 @@
  *    reacts: on a cycle reset (cycleCount bump) while visible it plays a
  *    short card celebration (UI_TIMEOUTS.FOCUS_TASK_CELEBRATION) and then
  *    renders task 1.
+ *  - Plugins (Dec 2026) reach the card through the same registries as the
+ *    task rows, never with code of their own here: their task buttons are
+ *    drawn LABELLED under Complete task (taskOptionRegistry; Task Timer's
+ *    Start / Pause timer), their notes join the indicators row under the
+ *    name (taskNoteRegistry: the card carries the shown task's id), and
+ *    while this panel is the one showing, their routine footer (the Timer
+ *    Strip, when the user turned it on) sits at the bottom of this card
+ *    (routineFooterRegistry), so the panel redraws footers on panel and
+ *    view changes.
  *
  * @module ui/focusTaskPanel
  */
@@ -31,6 +40,10 @@ import { getTaskText } from '../task/taskUtils.js';
 import { formatDueLabel } from '../utils/dueDateUtils.js';
 import { sortTasksBySort, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
 import { getActiveRoutine, getActiveRoutineId, getAllDoneHintKey, getCycleMode, getAutoClearMode, getRoutine, getTaskResetIndicator, getAutoClearForMode } from '../utils/cycleMode.js';
+// Plugin extension points: static-only modules, shared with the task list (never through `?v=`).
+import { getTaskOption, getTaskOptionsForRoutine, applyTaskOptionState } from '../task/taskOptionRegistry.js';
+import { renderTaskNotes, clearTaskNotesOn } from '../task/taskNoteRegistry.js';
+import { renderRoutineFooters } from './routineFooterRegistry.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION
@@ -73,6 +86,9 @@ export class FocusTaskPanel {
         this._boundTouchStart = (e) => this._onPanelTouchStart(e);
         this._boundTouchMove = (e) => this._onPanelTouchMove(e);
         this._boundTouchEnd = () => { this._touch.tracking = false; };
+        this._boundPluginClick = (e) => this._onPluginActionClick(e);
+        // The Timer Strip follows the panel the user is on (routineFooterRegistry).
+        this._boundFootersFollow = () => renderRoutineFooters(this.deps.AppState.get());
         this.initialized = false;
     }
 
@@ -118,7 +134,13 @@ export class FocusTaskPanel {
             this.deps.getBody?.()?.removeEventListener(EVENTS.TASK_SORT_CHANGED, this._boundSortChanged);
             this._boundSortChanged = null;
         }
-        const { completeBtn, prevBtn, nextBtn, panel } = this.elements;
+        const { completeBtn, prevBtn, nextBtn, panel, pluginActions } = this.elements;
+        pluginActions?.removeEventListener('click', this._boundPluginClick);
+        if (typeof document !== 'undefined') {
+            for (const name of [EVENTS.PANEL_CAROUSEL_CHANGED, EVENTS.FOCUS_MODE_ACTIVATED, EVENTS.FOCUS_MODE_DEACTIVATED]) {
+                document.removeEventListener(name, this._boundFootersFollow);
+            }
+        }
         completeBtn?.removeEventListener('click', this._boundComplete);
         prevBtn?.removeEventListener('click', this._boundPrev);
         nextBtn?.removeEventListener('click', this._boundNext);
@@ -198,7 +220,7 @@ export class FocusTaskPanel {
         const tasks = this._getTasks();
         const task = this._currentTask();
 
-        const taskFacing = [position, text, completeBtn, prevBtn?.parentElement].filter(Boolean);
+        const taskFacing = [position, text, completeBtn, this.elements.pluginActions, prevBtn?.parentElement].filter(Boolean);
 
         if (!task) {
             // All complete (or no tasks): all-done state (D5) — the floating
@@ -230,6 +252,10 @@ export class FocusTaskPanel {
             // there, it is just finished.
             card.classList.toggle(DOM_CLASSES.FOCUS_TASK_EMPTY, tasks.length === 0);
             card.style.removeProperty('--focus-task-priority');
+            // No task on the card: no plugin buttons, no task note.
+            delete card.dataset.taskId;
+            this.elements.pluginActions?.replaceChildren();
+            clearTaskNotesOn(card);
             return;
         }
 
@@ -273,6 +299,60 @@ export class FocusTaskPanel {
         // ‹ › clamp at the list ends
         prevBtn.disabled = index <= 0;
         nextBtn.disabled = index >= tasks.length - 1;
+
+        // Plugins: the card is this task's note host, and its buttons follow it.
+        card.dataset.taskId = task.id;
+        this._renderPluginActions(task);
+        renderTaskNotes(this.deps.AppState.get());
+    }
+
+    /**
+     * Plugins' task buttons for the shown task, labelled, under Complete task
+     * (Task Timer's Start / Pause timer). The same definitions as the task
+     * rows' buttons; a button already there for the same option and task is
+     * kept and updated, so pressing it (the plugin then writes state, and the
+     * state change redraws the card) does not drop keyboard focus.
+     * @param {Object} task
+     */
+    _renderPluginActions(task) {
+        const host = this.elements.pluginActions;
+        if (!host) return;
+        const state = this.deps.AppState.get();
+        const routineId = getActiveRoutineId(state);
+        const ctx = { taskId: task.id, routineId };
+        const kept = new Map([...host.children].map(button => [button.dataset.pluginOption, button]));
+        const buttons = getTaskOptionsForRoutine(state, routineId).map(def => {
+            let button = kept.get(def.id);
+            if (!button) {
+                button = document.createElement('button');
+                button.type = 'button';
+                button.classList.add(DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.FOCUS_TASK_PLUGIN_BTN);
+                button.dataset.pluginOption = def.id;
+                button.dataset.pluginOptionLabelled = 'true';
+            }
+            // Which task it acts on, for its click and for refreshTaskOption().
+            button._pluginOptionContext = ctx;
+            applyTaskOptionState(button, def, ctx);
+            return button;
+        });
+        const same = buttons.length === host.children.length && buttons.every((button, i) => host.children[i] === button);
+        if (!same) host.replaceChildren(...buttons);
+    }
+
+    /** A plugin button on the card was pressed: run its definition for the shown task. */
+    async _onPluginActionClick(event) {
+        const button = event.target.closest?.(`[data-plugin-option]`);
+        if (!button || !this.elements.pluginActions.contains(button)) return;
+        const def = getTaskOption(button.dataset.pluginOption);
+        const ctx = button._pluginOptionContext;
+        if (!def || !ctx) return;
+        try {
+            await def.onClick(ctx);
+        } catch (error) {
+            // A failing plugin must not break the card (as on the task rows).
+            console.error(`Task option '${def.id}' failed`, error);
+        }
+        if (button.isConnected) applyTaskOptionState(button, def, ctx);
     }
 
     // ------------------------------------------------------------------
@@ -457,6 +537,7 @@ export class FocusTaskPanel {
             dueIndicator: byId(DOM_IDS.FOCUS_TASK_DUE_INDICATOR),
             resetIndicator: byId(DOM_IDS.FOCUS_TASK_RESET_INDICATOR),
             completeBtn: byId(DOM_IDS.FOCUS_TASK_COMPLETE_BTN),
+            pluginActions: byId(DOM_IDS.FOCUS_TASK_PLUGIN_ACTIONS),
             prevBtn: byId(DOM_IDS.FOCUS_TASK_PREV_BTN),
             nextBtn: byId(DOM_IDS.FOCUS_TASK_NEXT_BTN),
             alldone: byId(DOM_IDS.FOCUS_TASK_ALLDONE),
@@ -496,6 +577,12 @@ export class FocusTaskPanel {
         add(this.elements.panel, 'touchstart', this._boundTouchStart, { passive: true });
         add(this.elements.panel, 'touchmove', this._boundTouchMove, { passive: true });
         add(this.elements.panel, 'touchend', this._boundTouchEnd, { passive: true });
+        if (this.elements.pluginActions) add(this.elements.pluginActions, 'click', this._boundPluginClick);
+        // Panel or view changes move the plugin footer between this card and
+        // the routine card (destroy() removes these).
+        for (const name of [EVENTS.PANEL_CAROUSEL_CHANGED, EVENTS.FOCUS_MODE_ACTIVATED, EVENTS.FOCUS_MODE_DEACTIVATED]) {
+            document.addEventListener(name, this._boundFootersFollow);
+        }
     }
 
     /** Track a vertical swipe unless it starts on an interactive control. */

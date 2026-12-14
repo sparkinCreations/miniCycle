@@ -1145,6 +1145,7 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TEXT: 'task-text',
     TASK_NOTE: 'task-note',   // a plugin's short note on a task row (task/taskNoteRegistry.js)
     TASK_NOTES: 'task-notes', // the line under a task's name that holds its plugin notes (task/taskNoteRegistry.js)
+    FOCUS_TASK_PLUGIN_BTN: 'focus-task-plugin-btn', // a plugin's task button on the Focus View Task panel card, drawn with its label (task/taskOptionRegistry.js)
     THREE_DOTS_BTN: 'three-dots-btn',
     HOVER_ENABLED: 'hover-enabled',
 
@@ -2099,6 +2100,8 @@ export const DOM_IDS = Object.freeze({
     // construction (see getTaskResetIndicator), so a single slot enforces that.
     FOCUS_TASK_RESET_INDICATOR: 'focus-task-reset-indicator',
     FOCUS_TASK_COMPLETE_BTN: 'focus-task-complete-btn',
+    // Plugins' task buttons for the shown task, as labelled buttons under Complete task (Task Timer's Start / Pause timer)
+    FOCUS_TASK_PLUGIN_ACTIONS: 'focus-task-plugin-actions',
     FOCUS_TASK_PREV_BTN: 'focus-task-prev-btn',
     FOCUS_TASK_NEXT_BTN: 'focus-task-next-btn',
     FOCUS_TASK_ALLDONE: 'focus-task-alldone',
@@ -2254,6 +2257,10 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_CONTENT: '.task-content',
     TASK_NOTE: '.task-note',                 // a plugin's note on a task row (task/taskNoteRegistry.js)
     TASK_NOTES: '.task-notes',               // the notes line under a task's name (task/taskNoteRegistry.js)
+    // Where plugin notes are drawn: every task row, and the Focus View Task panel card while it shows a task
+    TASK_NOTE_HOST: '.task[data-task-id], .focus-task-card[data-task-id]',
+    TASK_NOTE_SLOT: '[data-task-note-slot]',   // in a note host, the element the notes line goes INTO (the card's indicators row under the name); rows put it after .task-content
+    FOCUS_TASK_CARD: '#focus-task-panel .focus-task-card',
     TASK_ROW_WITH_ID: '.task[data-task-id]',   // every task row on screen that carries its task's id
     HELP_LINE_CONTROL: '[data-help-line] button',   // a plugin's own button inside its Help window line: not a tap on the window (ui/helpLineRegistry.js)
 
@@ -2609,7 +2616,9 @@ export const DATA_SELECTORS = Object.freeze({
     elementByTaskId: (id) => `[data-task-id="${CSS.escape(id)}"]`,
     // A plugin-supplied task option button, by its registered option id
     // (task/taskOptionRegistry.js). Escaped for the same reason as the ids above.
-    pluginTaskOptionById: (id) => `.task-btn[data-plugin-option="${CSS.escape(id)}"]`,
+    // A plugin task button anywhere: the task rows' icon buttons and the Focus View Task panel's labelled one
+    pluginTaskOptionById: (id) => `[data-plugin-option="${CSS.escape(id)}"]`,
+    taskNoteHostById: (id) => `.task[data-task-id="${CSS.escape(id)}"], .focus-task-card[data-task-id="${CSS.escape(id)}"]`,
     TASK_ID_ELEMENT: '[data-task-id]',
     menuSectionByName: (name) => `.menu-section[data-section="${name}"]`,
     settingsSectionByName: (name) => `.settings-section[data-section="${name}"]`,
