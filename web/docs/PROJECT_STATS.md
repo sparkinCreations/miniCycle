@@ -18,11 +18,11 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.714 |
+| **App Version** | 2.715 |
 | **Lite Version** | 2.098 (frozen) |
 | **Schema Version** | 2.6 |
 | **Total Modules** | 192 |
-| **Total Tests** | 4600 |
+| **Total Tests** | 4984 |
 | **CSS Files** | 46 |
 | **JSDoc Blocks** | 1973 |
 | **Documentation Files** | 263 |
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4600 |
+| Total Tests | 4984 |
 | Test Files | 158 |
 | Platforms Tested | Mac, iPad, iPhone |
 

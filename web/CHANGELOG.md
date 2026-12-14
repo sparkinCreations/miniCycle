@@ -1,3 +1,8 @@
+## [2.715] - 2026-12-14
+- Task Timer intro: the first slide says how THIS user opens a task's buttons
+- Task Timer intro: the play button is among the task's buttons, not on the row
+
+
 ## [2.714] - 2026-12-14
 - test: update test count (4600)
 - test(contrast): measure the plugin introduction, every slide, in light and dark
