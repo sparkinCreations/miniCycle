@@ -725,6 +725,70 @@ export function createTaskTimer(host, env = {}) {
     }
 
     // ------------------------------------------------------------------
+    // The introduction (ui/pluginIntroRegistry.js): three slides, each a
+    // small mock-up of the real part it explains, in the theme's colours.
+    // Decorative (the dialog hides diagrams from screen readers); the sample
+    // tasks are labels, so the pictures read in the user's language.
+    // ------------------------------------------------------------------
+
+    function introIcon(name) {
+        const icon = el('span', DOM_CLASSES.ICON);
+        icon.appendChild(createIconElement(name));
+        return icon;
+    }
+
+    /** A task row being timed: its time under the name, Pause on the right. */
+    function introRowDiagram() {
+        const row = el('div', DOM_CLASSES.TASK_TIMER_INTRO_ROW);
+        const name = el('div', DOM_CLASSES.TASK_TIMER_INTRO_NAME);
+        name.appendChild(el('span', '', getLabel('plugin.taskTimerIntroSampleTask')));
+        const note = el('span', `${DOM_CLASSES.TASK_TIMER_NOTE} ${DOM_CLASSES.TASK_TIMER_NOTE_RUNNING}`);
+        note.append(introIcon('clock'), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(42 * 1000)));
+        name.appendChild(note);
+        const button = el('span', DOM_CLASSES.TASK_TIMER_INTRO_BUTTON);
+        button.appendChild(createIconElement('pause'));
+        row.append(el('span', DOM_CLASSES.TASK_TIMER_INTRO_CHECK), name, button);
+        return row;
+    }
+
+    /** The Help window resting on the cycle time, with Stop. */
+    function introLineDiagram() {
+        const line = el('div', DOM_CLASSES.TASK_TIMER_INTRO_LINE);
+        line.append(
+            introIcon('clock'),
+            el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerCycleTime')),
+            el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((12 * 60 + 34) * 1000)),
+            el('span', DOM_CLASSES.TASK_TIMER_INTRO_STOP, getLabel('plugin.taskTimerStop'))
+        );
+        return line;
+    }
+
+    /** A finished cycle in the Times tab: its total, then each task's time. */
+    function introTimesDiagram() {
+        const card = el('div', DOM_CLASSES.TASK_TIMER_INTRO_TIMES);
+        const heading = el('div', DOM_CLASSES.TASK_TIMER_CYCLE_SUMMARY);
+        heading.append(
+            el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, getLabel('plugin.taskTimerIntroSampleCycle')),
+            el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((18 * 60 + 20) * 1000))
+        );
+        card.appendChild(heading);
+        for (const [key, seconds] of [['plugin.taskTimerIntroSampleTask', 4 * 60 + 10], ['plugin.taskTimerIntroSampleTask2', 2 * 60 + 5]]) {
+            const row = el('div', DOM_CLASSES.TASK_TIMER_TASK_ROW);
+            row.append(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, getLabel(key)), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(seconds * 1000)));
+            card.appendChild(row);
+        }
+        return card;
+    }
+
+    function introSlides() {
+        return [
+            { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: 'plugin.taskTimerIntroTimeBody', render: introRowDiagram },
+            { titleKey: 'plugin.taskTimerIntroCycleTitle', bodyKey: 'plugin.taskTimerIntroCycleBody', render: introLineDiagram },
+            { titleKey: 'plugin.taskTimerIntroTimesTitle', bodyKey: 'plugin.taskTimerIntroTimesBody', render: introTimesDiagram }
+        ];
+    }
+
+    // ------------------------------------------------------------------
     // The Times tab in the History modal
     // ------------------------------------------------------------------
 
@@ -920,6 +984,7 @@ export function createTaskTimer(host, env = {}) {
             onTap: onLineTap,
             tapLabelKey: () => (awaitingResume ? 'plugin.taskTimerInterruptedAction' : null)
         });
+        host.registerIntro({ slides: introSlides() });
         host.registerHistoryTab({
             id: TASK_TIMER_HISTORY_TAB_ID,
             icon: 'clock',

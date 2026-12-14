@@ -433,6 +433,12 @@ MJ's decision: the timer should use the Help window instead of adding a bubble o
 - Tests: `tests/helpWindowManager.tests.js` ("A plugin's line"), `tests/taskTimer.tests.js` ("Help window line", "Task note", "Where the times show", the model's `clockFollowsTask`), `tests/pluginController.tests.js` (host abilities, `setSetting`, the customizer row), `tests/pluginData.tests.js` (settings kept, cleaned and restored). `test:contrast`'s Task Timer pass measures the line and the task time with the strip off, then the strip and the Times tab with it on.
 - Checked in the running app on the dev server at 375 px, in light and dark and in Focus View: all three rows of the table, the tap steps, Stop, the setting switched on and off mid-run, and a reload mid-run with both answers.
 
+**Dec 2026 (v2.712–v2.714), after use on a phone:**
+- A task's time is on a line under its name (`.task-notes`, set in by `--task-text-indent`), not beside it, where on phones it sat under the three-dots button.
+- Plugin settings carry a `place` (`PLUGIN_SETTING_PLACES`): "Timer Strip" (was "Show timer strip") is a switch in Personalization → Layout under Help Window, not a row in Customize Task Buttons, whose section is now "Plugins".
+- The Focus View Task panel uses the same registries, with no plugin code of its own: the task button is drawn labelled under Complete task (Start timer / Pause timer), the card is a note host (the time joins its indicators row), and while that panel is showing the routine footer (the strip) moves to the bottom of its card.
+- A seventh extension point, `modules/ui/pluginIntroRegistry.js` — `host.registerIntro({ slides: [{ titleKey, bodyKey, render? }] })`: a plugin's introduction, shown once by `ui/pluginIntroDialog.js` on top of Customize Task Buttons when the plugin is added (`settings.pluginIntrosSeen`, cleared when tour prompts are switched on), and again from the row's "How it works" button. Task Timer's has three slides with mock-up diagrams in the theme's colours.
+
 ### Milestone E — Release hardening and small beta
 
 - [ ] Exercise all supported environments and distribution targets; verify offline module availability when bundled.

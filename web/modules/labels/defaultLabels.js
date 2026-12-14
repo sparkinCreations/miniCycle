@@ -224,7 +224,11 @@ export const DEFAULT_LABELS = deepFreeze({
         pluginAdd:                'Add',
         pluginRemove:             'Remove',
         pluginAddAria:            'Add {name}',
-        pluginRemoveAria:         'Remove {name}'
+        pluginRemoveAria:         'Remove {name}',
+        // A plugin's introduction (ui/pluginIntroDialog.js) and the row button that opens it again.
+        pluginIntroKicker:        'How it works',
+        pluginIntroAria:          'How {name} works',
+        pluginIntroPosition:      '{current} of {total}'
     },
 
     // ========================================================================
@@ -268,6 +272,17 @@ export const DEFAULT_LABELS = deepFreeze({
         // named for the thing like its neighbours there (Help Window, Quick Actions).
         taskTimerShowStrip:            'Timer Strip',
         taskTimerShowStripDescription: 'Show the cycle time in a strip under your tasks instead of in the Help window.',
+        // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
+        // from its How it works button. The diagrams' sample tasks are illustrations.
+        taskTimerIntroTimeTitle:  'Time a step',
+        taskTimerIntroTimeBody:   'Press Start timer on a task: the play button on its row, or under Complete task in Focus View. Its time shows under the task. Pause stops it, and starting another task switches to that one.',
+        taskTimerIntroCycleTitle: 'The cycle clock',
+        taskTimerIntroCycleBody:  'Your first Start also starts the cycle clock. It shows in the Help window, with Stop. To see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
+        taskTimerIntroTimesTitle: 'Your times',
+        taskTimerIntroTimesBody:  'Each finished cycle is saved with its total and every task\'s time. Open History and choose the Times tab.',
+        taskTimerIntroSampleTask:  'Morning stretch',
+        taskTimerIntroSampleTask2: 'Make coffee',
+        taskTimerIntroSampleCycle: 'Cycle 3',
         // The Times tab in the History modal.
         taskTimerTab:             'Times',
         taskTimerHistoryEmpty:    'No finished cycles have been timed yet.',
@@ -2004,7 +2019,9 @@ export const DEFAULT_LABELS = deepFreeze({
         saveCopy:   'Save a copy',
         enable:     'Enable',
         loadSample: 'Load Sample',
-        back:       'Back'
+        back:       'Back',
+        next:       'Next',
+        gotIt:      'Got it'
     },
 
     // ========================================================================

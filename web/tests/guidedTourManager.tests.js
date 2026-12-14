@@ -2153,6 +2153,17 @@ export async function runGuidedTourManagerTests(resultsDiv) {
         }
     });
 
+    await test('enableTourPrompts forgets which plugin introductions were shown; disabling keeps them', async () => {
+        // A plugin's introduction shows once (taskOptionsCustomizer). Switching
+        // prompts on is the user asking to be introduced again.
+        let manager = await createManager({ settings: { tourPromptsEnabled: false, pluginIntrosSeen: { taskTimer: true } } });
+        await manager.enableTourPrompts();
+        if ('pluginIntrosSeen' in mockState.settings) throw new Error(`still remembered: ${JSON.stringify(mockState.settings.pluginIntrosSeen)}`);
+        manager = await createManager({ settings: { tourPromptsEnabled: true, pluginIntrosSeen: { taskTimer: true } } });
+        await manager.enableTourPrompts(false);
+        if (mockState.settings.pluginIntrosSeen?.taskTimer !== true) throw new Error('turning prompts off should leave the record alone');
+    });
+
     await test('enableTourPrompts(false) turns prompts off and keeps every tour\'s progress', async () => {
         // There was no way to turn prompts off until Oct 2026: pressing the
         // button again restarted every tour instead.

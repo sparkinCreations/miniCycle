@@ -462,6 +462,7 @@ export const LAYOUT_CHANGES = Object.freeze({
 });
 
 export const LIMITS = Object.freeze({
+    PLUGIN_INTRO_MAX_SLIDES: 5,    // A plugin's introduction is short: at most this many slides (ui/pluginIntroRegistry.js)
     FEEDBACK_COOLDOWN_MS: 60 * 1000,               // A second feedback submission within this long of the last is held back ("please wait") — modalManager
     FEEDBACK_DUPLICATE_WINDOW_MS: 24 * 60 * 60 * 1000, // The same message + rating + email again within this long is not re-sent ("already received")
     MAX_TIMEOUT_MS: 2147483647,    // Largest setTimeout delay (~24.8 days). Above this the delay overflows a signed 32-bit int and the timer fires IMMEDIATELY — clamp and re-arm for anything longer (reminders.js scheduleNextReminder)
@@ -1146,6 +1147,17 @@ export const DOM_CLASSES = Object.freeze({
     TASK_NOTE: 'task-note',   // a plugin's short note on a task row (task/taskNoteRegistry.js)
     TASK_NOTES: 'task-notes', // the line under a task's name that holds its plugin notes (task/taskNoteRegistry.js)
     FOCUS_TASK_PLUGIN_BTN: 'focus-task-plugin-btn', // a plugin's task button on the Focus View Task panel card, drawn with its label (task/taskOptionRegistry.js)
+    // A plugin's introduction (ui/pluginIntroDialog.js; styles in task-options.css, its diagrams with their plugin's CSS)
+    PLUGIN_INTRO_CONTENT: 'plugin-intro-content',
+    PLUGIN_INTRO_KICKER: 'plugin-intro-kicker',
+    PLUGIN_INTRO_STAGE: 'plugin-intro-stage',
+    PLUGIN_INTRO_DIAGRAM: 'plugin-intro-diagram',
+    PLUGIN_INTRO_SLIDE_TITLE: 'plugin-intro-slide-title',
+    PLUGIN_INTRO_SLIDE_BODY: 'plugin-intro-slide-body',
+    PLUGIN_INTRO_DOTS: 'plugin-intro-dots',
+    PLUGIN_INTRO_DOT: 'plugin-intro-dot',
+    PLUGIN_INTRO_POSITION: 'plugin-intro-position',
+    PLUGIN_INTRO_ACTIONS: 'plugin-intro-actions',
     THREE_DOTS_BTN: 'three-dots-btn',
     HOVER_ENABLED: 'hover-enabled',
 
@@ -1482,6 +1494,14 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_TASK_LIST: 'task-timer-task-list',   /* a cycle's task times */
     TASK_TIMER_TASK_ROW: 'task-timer-task-row',
     TASK_TIMER_TASK_REASON: 'task-timer-task-reason',
+    // Task Timer's introduction diagrams (mock-ups of the real parts, drawn with theme tokens; task-timer.css)
+    TASK_TIMER_INTRO_ROW: 'task-timer-intro-row',   /* a task row with its time under the name and the pause button */
+    TASK_TIMER_INTRO_CHECK: 'task-timer-intro-check',
+    TASK_TIMER_INTRO_NAME: 'task-timer-intro-name',
+    TASK_TIMER_INTRO_BUTTON: 'task-timer-intro-button',
+    TASK_TIMER_INTRO_LINE: 'task-timer-intro-line',   /* the Help window with the cycle time and Stop */
+    TASK_TIMER_INTRO_STOP: 'task-timer-intro-stop',
+    TASK_TIMER_INTRO_TIMES: 'task-timer-intro-times',   /* a finished cycle in the Times tab */
     PLUGIN_TASK_BTN: 'plugin-task-btn',   /* a task option drawn from a plugin's definition (task/taskOptionRegistry.js) */
     PRIORITY_ACTIVE: 'priority-active',
 
@@ -2102,6 +2122,8 @@ export const DOM_IDS = Object.freeze({
     FOCUS_TASK_COMPLETE_BTN: 'focus-task-complete-btn',
     // Plugins' task buttons for the shown task, as labelled buttons under Complete task (Task Timer's Start / Pause timer)
     FOCUS_TASK_PLUGIN_ACTIONS: 'focus-task-plugin-actions',
+    PLUGIN_INTRO_MODAL: 'plugin-intro-modal',       // a plugin's introduction (ui/pluginIntroDialog.js)
+    PLUGIN_INTRO_TITLE: 'plugin-intro-title',
     FOCUS_TASK_PREV_BTN: 'focus-task-prev-btn',
     FOCUS_TASK_NEXT_BTN: 'focus-task-next-btn',
     FOCUS_TASK_ALLDONE: 'focus-task-alldone',

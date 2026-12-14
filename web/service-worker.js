@@ -287,6 +287,8 @@ var BOOT_CRITICAL = [
   './modules/ui/pullToRefresh.js',
   './modules/ui/taskInteractions.js',
   './modules/ui/taskOptionsCustomizer.js',
+  './modules/ui/pluginIntroRegistry.js',   // static imports of taskOptionsCustomizer (a plugin's introduction)
+  './modules/ui/pluginIntroDialog.js',
   './modules/ui/taskSearch.js',
   './modules/ui/uiOrchestrator.js',
   './modules/ui/undoRedoManager.js',

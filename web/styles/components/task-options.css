@@ -906,6 +906,108 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     flex-shrink: 0;
 }
 
+/* "How it works" sits before Remove: the pair keeps to the right, a gap apart. */
+.plugin-option-item .plugin-intro-btn + .plugin-row-btn {
+    margin-left: var(--space-2);
+}
+
+/* =============================================================================
+   PLUGIN INTRODUCTION (ui/pluginIntroDialog.js)
+   A few slides over Customize Task Buttons: the plugin's name, "How it works",
+   one slide at a time (a diagram, a title, a line or two), dots, Back / Next.
+   The modal frame (modals.css) gives the box, the corner logo and the title;
+   this places what is inside. A slide's diagram is styled by its plugin's CSS.
+   ============================================================================= */
+
+.plugin-intro-content {
+    --modal-pad: var(--space-5);   /* the Close bar runs edge to edge under it (modals.css) */
+    width: var(--modal-width-sm);
+    box-sizing: border-box;
+    padding: var(--modal-pad);
+    text-align: center;
+}
+
+.plugin-intro-kicker {
+    margin: var(--space-1) 0 var(--space-3);
+    font-size: var(--font-size-sm);
+    opacity: 0.8;
+}
+
+.plugin-intro-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.plugin-intro-diagram {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding: var(--space-3);
+    box-sizing: border-box;
+    border-radius: var(--radius-md);
+    background: var(--overlay-light);
+}
+
+.plugin-intro-diagram.hidden {
+    display: none;
+}
+
+.plugin-intro-slide-title {
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-size-md);
+}
+
+.plugin-intro-slide-body {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
+}
+
+.plugin-intro-position {
+    margin: 0;
+    font-size: var(--font-size-xs);
+    opacity: 0.75;
+}
+
+.plugin-intro-dots {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-1-5);
+    margin: var(--space-3) 0;
+}
+
+.plugin-intro-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-full);
+    background: currentColor;
+    opacity: 0.3;
+}
+
+.plugin-intro-dot.active {
+    opacity: 1;
+}
+
+.plugin-intro-actions {
+    display: flex;
+    justify-content: center;
+    gap: var(--space-2-5);
+}
+
+.plugin-intro-actions .btn {
+    flex: 1;
+}
+
+.plugin-intro-actions .btn.hidden {
+    display: none;
+}
+
+.plugin-intro-actions {
+    margin-bottom: var(--space-4);
+}
+
 /* Customize button */
 .task-btn.customize-btn {
     font-weight: bold;

@@ -22,6 +22,17 @@ import { isClickOnNotification } from './modalUtils.js';
 import { isTouchCapable } from '../utils/deviceDetection.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { PLUGIN_RESULT } from '../other/pluginCatalog.js';
+// A plugin's introduction: its slides (registered by the running plugin) and the
+// dialog that shows them. Static sub-modules; closeModal() closes the dialog.
+import { getPluginIntro } from './pluginIntroRegistry.js';
+import { pluginIntroDialog } from './pluginIntroDialog.js';
+
+/**
+ * Options for the write that remembers an introduction was shown: `system`
+ * tells the undo wrapper not to take a snapshot (a seen flag is not something
+ * Undo should step back through).
+ */
+const INTRO_SEEN_WRITE = Object.freeze({ system: true });
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -797,6 +808,13 @@ export class TaskOptionsCustomizer {
             const name = getLabel(plugin.nameKey);
             const description = getLabel(plugin.descriptionKey);
             const baseId = `plugin-option-${plugin.id}`;
+            // "How it works": an added plugin that has an introduction (its code
+            // is running and registered one). Icon-only, named by its label.
+            const introLabel = escapeAttr(getLabel('taskOptions.pluginIntroAria', { vars: { name } }));
+            const introButton = plugin.added && getPluginIntro(plugin.id) ? `
+                        <button type="button" class="btn btn-secondary btn-sm btn-compact plugin-row-btn plugin-intro-btn"
+                                data-plugin-intro="${plugin.id}"
+                                aria-label="${introLabel}" title="${introLabel}"><span class="icon" aria-hidden="true">${getIcon('question-circle')}</span></button>` : '';
             const shared = `
                         <span class="option-icon">${getIcon(plugin.icon)}</span>
                         <span class="option-label" id="${baseId}-label">${name}</span>
@@ -837,7 +855,7 @@ export class TaskOptionsCustomizer {
                         >
                         <span class="custom-checkbox"></span>
                     </div>
-                    <div class="option-compact-content">${shared}
+                    <div class="option-compact-content">${shared}${introButton}
                         <button type="button" class="btn btn-secondary btn-sm btn-compact plugin-row-btn"
                                 data-plugin-remove="${plugin.id}"
                                 aria-label="${escapeAttr(getLabel('taskOptions.pluginRemoveAria', { vars: { name } }))}">${getLabel('taskOptions.pluginRemove')}</button>
@@ -871,6 +889,11 @@ export class TaskOptionsCustomizer {
         const rowOf = (target) => target.closest?.(DOM_SELECTORS.PLUGIN_OPTION_ITEM);
 
         host._clickHandler = (e) => {
+            const introBtn = e.target.closest('[data-plugin-intro]');
+            if (introBtn) {
+                this.showPluginIntro(cycleId, introBtn.dataset.pluginIntro);
+                return;
+            }
             const addBtn = e.target.closest('[data-plugin-add]');
             if (addBtn) {
                 this.changePlugin(modal, cycleId, addBtn.dataset.pluginAdd, 'add');
@@ -983,6 +1006,39 @@ export class TaskOptionsCustomizer {
         const row = [...host.querySelectorAll(DOM_SELECTORS.PLUGIN_OPTION_ITEM)]
             .find(item => item.dataset.pluginId === pluginId);
         row?.querySelector('input, button')?.focus({ focusVisible: false });
+
+        // Just added: introduce it, the first time (it is about to change how
+        // other parts of the app behave). Focus returns to the row afterwards.
+        if (action === 'add' && result === PLUGIN_RESULT.OK) {
+            await this.showPluginIntro(cycleId, pluginId, { firstTimeOnly: true });
+        }
+    }
+
+    /**
+     * Show a plugin's introduction (pluginIntroRegistry; Task Timer's three
+     * slides). With firstTimeOnly, only if it has not been shown on this
+     * device yet: settings.pluginIntrosSeen remembers it per plugin, and
+     * turning tour prompts on clears that (guidedTourManager.enableTourPrompts),
+     * so the next Add shows it again. The row's "How it works" button shows it
+     * any time.
+     * @param {string} cycleId
+     * @param {string} pluginId
+     * @param {{firstTimeOnly?: boolean}} [options]
+     * @returns {Promise<void>} Resolves when the introduction is closed (or was not shown)
+     */
+    async showPluginIntro(cycleId, pluginId, { firstTimeOnly = false } = {}) {
+        const intro = getPluginIntro(pluginId);
+        const controller = this.deps.pluginController?.();
+        const entry = controller ? controller.listPlugins(cycleId).find(plugin => plugin.id === pluginId) : null;
+        if (!intro || !entry) return;
+        const AppState = this.deps.AppState;
+        const seen = AppState.get()?.settings?.pluginIntrosSeen;
+        if (firstTimeOnly && seen && Object.prototype.hasOwnProperty.call(seen, pluginId)) return;
+        await AppState.update(state => {
+            if (!state.settings) state.settings = {};
+            state.settings.pluginIntrosSeen = { ...(state.settings.pluginIntrosSeen || {}), [pluginId]: true };
+        }, true, INTRO_SEEN_WRITE);
+        await pluginIntroDialog.open(intro, { nameKey: entry.nameKey, icon: entry.icon });
     }
 
     /**
@@ -1149,6 +1205,9 @@ export class TaskOptionsCustomizer {
      * @param {HTMLElement} modal - The modal element
      */
     closeModal(modal) {
+        // A plugin's introduction is opened on top of this modal: it goes with it.
+        pluginIntroDialog.close();
+
         // Restore focus to previously focused element
         modal._previousFocus?.focus({ focusVisible: false });
 

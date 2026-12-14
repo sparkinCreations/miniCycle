@@ -279,3 +279,99 @@ body.focus-mode .task-timer-strip {
 .task-timer-history-tools .btn-danger {
     margin-left: auto;
 }
+
+/* -----------------------------------------------------------------------------
+   The introduction's diagrams (taskTimerPlugin introSlides; the dialog is
+   ui/pluginIntroDialog.js). Small mock-ups of the real parts, in the theme's
+   colours so they look like the user's app; decorative (hidden from screen
+   readers, the slide text says it).
+   ----------------------------------------------------------------------------- */
+.task-timer-intro-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    width: 100%;
+    max-width: 280px;
+    padding: var(--space-2) var(--space-2-5);
+    box-sizing: border-box;
+    border-radius: var(--radius-md);
+    background: var(--theme-task-bg, var(--color-white));
+    color: var(--theme-task-text, var(--theme-text-on-surface));
+    box-shadow: var(--shadow-card);
+    text-align: left;
+}
+
+.task-timer-intro-check {
+    flex: 0 0 auto;
+    width: var(--task-checkbox-size);
+    height: var(--task-checkbox-size);
+    border-radius: var(--radius-full);
+    border: 2px solid var(--color-neutral-b4b4b4-a60);
+    box-sizing: border-box;
+}
+
+.task-timer-intro-name {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.task-timer-intro-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-full);
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+}
+
+.task-timer-intro-line {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3-75);
+    border-radius: var(--radius-2xl);
+    border: 1px solid var(--pref-panel-border);
+    background: var(--pref-panel-bg);
+    color: var(--pref-panel-text, var(--help-window-text));
+    font-size: var(--font-size-sm);
+}
+
+.task-timer-intro-stop {
+    padding: var(--space-1) var(--space-2-5);
+    border-radius: var(--radius-md);
+    border: 1px solid currentColor;
+    font-weight: var(--font-weight-semibold);
+}
+
+.task-timer-intro-times {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    width: 100%;
+    max-width: 280px;
+    padding: var(--space-2-5) var(--space-3);
+    box-sizing: border-box;
+    border-radius: var(--radius-md);
+    background: var(--theme-task-bg, var(--color-white));
+    color: var(--theme-task-text, var(--theme-text-on-surface));
+    box-shadow: var(--shadow-card);
+    font-size: var(--font-size-sm);
+    text-align: left;
+}
+
+.task-timer-intro-times .task-timer-cycle-summary,
+.task-timer-intro-times .task-timer-task-row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.task-timer-intro-times .task-timer-cycle-summary {
+    font-weight: var(--font-weight-semibold);
+}

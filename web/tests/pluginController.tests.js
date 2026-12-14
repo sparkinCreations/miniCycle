@@ -32,6 +32,8 @@ import { getPluginNamespace } from '../modules/utils/pluginData.js';
 import { getHelpLine, clearHelpLines } from '../modules/ui/helpLineRegistry.js';
 import { renderTaskNotes, clearTaskNotes } from '../modules/task/taskNoteRegistry.js';
 import { getLabel } from '../modules/labels/labelResolver.js';
+import { registerPluginIntro, getPluginIntro } from '../modules/ui/pluginIntroRegistry.js';
+import { pluginIntroDialog } from '../modules/ui/pluginIntroDialog.js';
 import { getIcon } from '../modules/utils/icons.js';
 import { UI_TIMEOUTS } from '../modules/core/constants.js';
 
@@ -787,6 +789,110 @@ export async function runPluginControllerTests(resultsDiv) {
         world.controller._catalogOptions = { catalog: [getCatalogEntry('taskTimer')], devHost: true };
         const listed = world.controller.listPlugins('routine-a')[0].settings[0];
         if (listed.place !== PLUGIN_SETTING_PLACES.LAYOUT || listed.defaultValue !== false || listed.value !== false) throw new Error(`listed as ${JSON.stringify(listed)}`);
+    });
+
+    // === INTRODUCTION ===
+    /** An introduction for the sample plugin, as Task Timer registers its own. */
+    function sampleIntro(drawn = []) {
+        return registerPluginIntro({
+            pluginId: SAMPLE,
+            slides: [
+                { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: 'plugin.taskTimerIntroTimeBody', render: () => { drawn.push(1); return document.createElement('div'); } },
+                { titleKey: 'plugin.taskTimerIntroCycleTitle', bodyKey: 'plugin.taskTimerIntroCycleBody' },
+                { titleKey: 'plugin.taskTimerIntroTimesTitle', bodyKey: 'plugin.taskTimerIntroTimesBody', render: () => { throw new Error('broken diagram'); } }
+            ]
+        });
+    }
+
+    await test('intro registry: one introduction per plugin, checked, and removable', () => {
+        const unregister = sampleIntro();
+        try {
+            if (getPluginIntro(SAMPLE).slides.length !== 3) throw new Error('not registered');
+            let threw = false;
+            try { sampleIntro(); } catch { threw = true; }
+            if (!threw) throw new Error('a second introduction for the same plugin was accepted');
+            for (const bad of [null, { pluginId: SAMPLE }, { pluginId: SAMPLE, slides: [] }, { pluginId: SAMPLE, slides: [{ titleKey: 'x' }] },
+                { pluginId: SAMPLE, slides: [{ titleKey: 'x', bodyKey: 'y', render: 'no' }] }, { pluginId: 'bad id', slides: [{ titleKey: 'x', bodyKey: 'y' }] }]) {
+                let rejected = false;
+                try { registerPluginIntro(bad); } catch { rejected = true; }
+                if (!rejected) throw new Error(`accepted ${JSON.stringify(bad)}`);
+            }
+        } finally { unregister(); }
+        if (getPluginIntro(SAMPLE) !== null) throw new Error('still registered after unregister');
+    });
+
+    await test('intro dialog: Next / Back / arrow keys walk the slides, Got it closes, focus goes back, every listener goes', async () => {
+        const drawn = [];
+        const unregister = sampleIntro(drawn);
+        const opener = document.createElement('button');
+        document.body.appendChild(opener);
+        opener.focus();
+        try {
+            const closed = pluginIntroDialog.open(getPluginIntro(SAMPLE), { nameKey: 'plugin.sampleButtonName', icon: 'star' });
+            const dialog = document.getElementById('plugin-intro-modal');
+            if (!dialog || !dialog.open) throw new Error('not open');
+            if (dialog.getAttribute('aria-labelledby') !== 'plugin-intro-title' || !dialog.querySelector('#plugin-intro-title').textContent.includes(getLabel('plugin.sampleButtonName'))) throw new Error('not named by its plugin');
+            const slide = () => dialog.querySelector('.plugin-intro-slide-title').textContent;
+            const [back, next] = dialog.querySelectorAll('.plugin-intro-actions .btn');
+            if (slide() !== getLabel('plugin.taskTimerIntroTimeTitle') || drawn.length !== 1) throw new Error('first slide not shown with its diagram');
+            if (!back.classList.contains('hidden') || document.activeElement !== next) throw new Error('first slide: no Back, focus on Next');
+            if (dialog.querySelector('.plugin-intro-diagram').getAttribute('aria-hidden') !== 'true') throw new Error('the diagram should be hidden from screen readers');
+            dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+            if (slide() !== getLabel('plugin.taskTimerIntroCycleTitle')) throw new Error('ArrowRight did not move on');
+            if (!dialog.querySelector('.plugin-intro-diagram').classList.contains('hidden')) throw new Error('a slide without a diagram should not show an empty box');
+            next.click();
+            if (slide() !== getLabel('plugin.taskTimerIntroTimesTitle')) throw new Error('Next did not move on');
+            if (next.textContent !== getLabel('button.gotIt')) throw new Error('the last slide should end in Got it');
+            if (dialog.querySelector('.plugin-intro-slide-body').textContent !== getLabel('plugin.taskTimerIntroTimesBody')) throw new Error('a broken diagram took the words with it');
+            back.click();
+            if (slide() !== getLabel('plugin.taskTimerIntroCycleTitle')) throw new Error('Back did not go back');
+            next.click();
+            next.click();   // Got it
+            await closed;
+            if (document.getElementById('plugin-intro-modal')) throw new Error('not removed');
+            if (document.activeElement !== opener) throw new Error('focus did not go back to what opened it');
+            if (pluginIntroDialog._handlers.length !== 0) throw new Error('listeners left behind');
+        } finally { pluginIntroDialog.close(); opener.remove(); unregister(); }
+    });
+
+    await test('customizer: adding shows the introduction once; How it works shows it again; Escape closes only it', async () => {
+        const world = createWorld();
+        const unregister = sampleIntro();
+        try {
+            const ui = await openCustomizer(world);
+            if (ui.host.querySelector('[data-plugin-intro]')) throw new Error('How it works offered before the plugin is added');
+            ui.host.querySelector(`[data-plugin-add="${SAMPLE}"]`).click();
+            await waitFor(() => document.getElementById('plugin-intro-modal'), 'the introduction after Add');
+            if (world.appState.get().settings.pluginIntrosSeen?.[SAMPLE] !== true) throw new Error('not remembered as shown');
+            const intro = document.getElementById('plugin-intro-modal');
+            intro.dispatchEvent(new Event('cancel', { cancelable: true }));
+            if (document.getElementById('plugin-intro-modal')) throw new Error('Escape did not close the introduction');
+            if (!ui.modal.open) throw new Error('Escape closed the customizer too');
+
+            // Remove, then Add again: already introduced, so not shown.
+            await world.controller.removePlugin(SAMPLE);
+            const again = await world.controller.addPlugin(SAMPLE, 'routine-a');
+            if (again !== PLUGIN_RESULT.OK) throw new Error('could not add again');
+            await ui.customizer.showPluginIntro('routine-a', SAMPLE, { firstTimeOnly: true });
+            if (document.getElementById('plugin-intro-modal')) throw new Error('shown a second time');
+
+            // How it works: any time.
+            ui.host.innerHTML = ui.customizer.buildPluginsSection('routine-a');
+            const how = ui.host.querySelector(`[data-plugin-intro="${SAMPLE}"]`);
+            if (!how || how.getAttribute('aria-label') !== getLabel('taskOptions.pluginIntroAria', { vars: { name: getLabel('plugin.sampleButtonName') } })) throw new Error('no named How it works button');
+            how.click();
+            await waitFor(() => document.getElementById('plugin-intro-modal'), 'How it works to open it');
+            ui.customizer.closeModal(ui.modal);
+            if (document.getElementById('plugin-intro-modal')) throw new Error('closing the customizer left the introduction open');
+        } finally { pluginIntroDialog.close(); unregister(); }
+    });
+
+    await test('customizer: no How it works for a plugin without an introduction', async () => {
+        const world = createWorld();
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        const ui = await openCustomizer(world);
+        if (ui.host.querySelector('[data-plugin-intro]')) throw new Error('offered with nothing to show');
+        ui.customizer.closeModal(ui.modal);
     });
 
     await test('customizer: closing the modal removes the plugin section\'s listeners', async () => {

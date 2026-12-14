@@ -16,6 +16,7 @@ import { registerTaskOption, refreshTaskOption } from '../task/taskOptionRegistr
 import { registerRoutineFooter, renderRoutineFooters } from '../ui/routineFooterRegistry.js';
 import { registerHistoryTab, refreshHistoryTab, getHistoryTab } from '../features/historyTabRegistry.js';
 import { registerHelpLine, refreshHelpLines, isHelpWindowOn } from '../ui/helpLineRegistry.js';
+import { registerPluginIntro } from '../ui/pluginIntroRegistry.js';
 import { registerTaskNote, refreshTaskNote } from '../task/taskNoteRegistry.js';
 import { derivePluginEvents, derivePluginVisibilityEvents, PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 
@@ -552,8 +553,19 @@ class PluginManager {
             refreshTaskNote: (noteId, taskId) => refreshTaskNote(readState(), noteId, taskId),
 
             /**
+             * Give this plugin an introduction: a few slides the user sees once
+             * when they add it, and again from its "How it works" button in
+             * Customize Task Buttons. Removed automatically when the plugin is
+             * disabled.
+             * @param {{slides: Array<{titleKey: string, bodyKey: string, render?: Function}>}} definition - See ui/pluginIntroRegistry.js (pluginId is filled in)
+             * @returns {Function} Removes it earlier
+             */
+            registerIntro: (definition) => plugin.addDisposer(registerPluginIntro({ ...definition, pluginId })),
+
+            /**
              * One of this plugin's on/off settings (the ones its catalog entry
-             * lists; the user changes them in Customize Task Buttons).
+             * lists; the user changes them where its `place` says, e.g.
+             * Personalization → Layout).
              * @param {string} settingId
              * @param {boolean} [fallback=false] - The setting's default
              * @returns {boolean}
