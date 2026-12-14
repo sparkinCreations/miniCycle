@@ -1080,14 +1080,11 @@ body.hide-help-window .help-window {
 
 .mini-cycle-complete-animation {
     position: fixed;
-    top: 50%;
-    left: 50%;
-    /* --cycle-complete-y-offset is set by JS in cycleCompletion.js when the
-       first-run welcome banner is showing, so the green checkmark lands on
-       the task list's actual rendered center instead of viewport center
-       (which can sit above the task list while the banner is active).
-       Defaults to 0px → unchanged viewport-centered behavior. */
-    transform: translate(-50%, calc(-50% + var(--cycle-complete-y-offset, 0px)));
+    /* The middle of the routine card on screen, set by cycleCompletion.js
+       (centerOnRoutineCard); the middle of the screen when it is not shown. */
+    top: var(--celebration-y, 50%);
+    left: var(--celebration-x, 50%);
+    transform: translate(-50%, -50%);
     background: var(--pref-celebration-bg, var(--color-green-4caf4f-a97));
     color: var(--color-black);
     width: 120px;
@@ -1122,8 +1119,9 @@ body.hide-help-window .help-window {
 
 .mini-cycle-clear-animation {
     position: fixed;
-    top: 50%;
-    left: 50%;
+    /* Over the routine card, like the checkmark above (centerOnRoutineCard) */
+    top: var(--celebration-y, 50%);
+    left: var(--celebration-x, 50%);
     transform: translate(-50%, -50%);
     background: var(--color-blue-3b82f6-a90p9);
     color: var(--color-white);

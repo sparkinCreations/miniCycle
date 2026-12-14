@@ -21,6 +21,8 @@ import {
 import {
     setCycleCompletionDependencies,
     showCompletionAnimation,
+    showClearAnimation,
+    centerOnRoutineCard,
     incrementCycleCount,
     updateProgressBar,
     checkMiniCycle,
@@ -197,6 +199,40 @@ export async function runCycleCompletionTests(resultsDiv, isPartOfSuite = false)
         const animations = document.querySelectorAll('.mini-cycle-complete-animation');
         if (animations.length !== 3) {
             throw new Error('Should create multiple animation elements');
+        }
+    });
+
+    await test('the checkmark and the clear badge sit over the routine card, not the middle of the screen', () => {
+        // The card is pushed down by the Add-task bar or the Help window, or
+        // dragged aside on desktop; the badge followed the screen's middle
+        // (Dec 2026). A fixture card off-centre, low and to the left.
+        const view = document.createElement('div');
+        view.id = 'task-view';
+        view.innerHTML = '<div class="task-card" style="position: fixed; left: 20px; top: 300px; width: 200px; height: 100px;"></div>';
+        document.body.appendChild(view);
+        try {
+            for (const show of [showCompletionAnimation, showClearAnimation]) {
+                document.querySelectorAll('.mini-cycle-complete-animation, .mini-cycle-clear-animation').forEach(el => el.remove());
+                show();
+                const badge = document.querySelector('.mini-cycle-complete-animation, .mini-cycle-clear-animation');
+                if (!badge) throw new Error(`${show.name}: no badge`);
+                if (badge.style.getPropertyValue('--celebration-x') !== '120px' || badge.style.getPropertyValue('--celebration-y') !== '350px') {
+                    throw new Error(`${show.name}: badge at ${badge.style.getPropertyValue('--celebration-x')}, ${badge.style.getPropertyValue('--celebration-y')}, expected the card's middle 120px, 350px`);
+                }
+            }
+            // Partly off screen: the middle of the part that shows.
+            view.firstElementChild.style.top = `${window.innerHeight - 40}px`;
+            const partly = document.createElement('div');
+            centerOnRoutineCard(partly);
+            if (partly.style.getPropertyValue('--celebration-y') !== `${window.innerHeight - 20}px`) throw new Error(`partly shown card: y ${partly.style.getPropertyValue('--celebration-y')}`);
+            // Not on screen at all (Focus View's other panels): the middle of the screen.
+            view.firstElementChild.style.left = `${window.innerWidth + 50}px`;
+            const away = document.createElement('div');
+            centerOnRoutineCard(away);
+            if (away.style.getPropertyValue('--celebration-x') !== '') throw new Error('a card off screen still placed the badge');
+        } finally {
+            view.remove();
+            document.querySelectorAll('.mini-cycle-complete-animation, .mini-cycle-clear-animation').forEach(el => el.remove());
         }
     });
 

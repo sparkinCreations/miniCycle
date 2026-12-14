@@ -223,6 +223,7 @@ export const UI_TIMEOUTS = Object.freeze({
     HELP_CUSTOMIZER_HOVER_GRACE: 10000, // 10s - For this long after a page load, hovering a task neither shows the Help window's +/- tip nor uses up the load's one hover tip: the pointer is often already resting on a task, and the welcome line holds the window then (MJ, Dec 2026)
     HELP_WELCOME: 2500,            // 2.5s - "Welcome to miniCycle!" stays this long, counted from when the Help window can actually be seen (MJ, Dec 2026: 2-3 seconds)
     HELP_MODE_DESCRIPTION: 10000,  // 10s - A mode's description after switching modes (was 30s until Dec 2026, and the task count stood still under it)
+    CYCLE_CELEBRATION_BADGE: 1500, // 1500ms - The checkmark / clear badge over the routine card stays this long (its CSS animations run 1.5s; buttons.css)
     HELP_CELEBRATION: 2000,        // 2s - "Cycle Complete!" / "3 tasks cleared!" in the Help window
     HELP_ON_SCREEN_POLL: 400,      // 400ms - How often a Help-window message that is covered (loading screen, first-run screen, a dialog, the other panel) checks whether it can be seen yet; its clock starts then
     HELP_OFF_SCREEN_MAX_WAIT: 60000, // 60s - A message about the moment (mode description, a tip) that has waited this long unseen is dropped; the welcome line and first-use notices wait as long as it takes
