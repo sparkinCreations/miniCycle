@@ -275,7 +275,12 @@ export const DEFAULT_LABELS = deepFreeze({
         // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
         // from its How it works button. The diagrams' sample tasks are illustrations.
         taskTimerIntroTimeTitle:  'Time a step',
-        taskTimerIntroTimeBody:   'Open a task\'s buttons (tap ⋮, or tap the task) and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.',
+        // The first slide says how THIS user opens a task's buttons (taskTimerPlugin
+        // introOpenButtonsKey): the three dots when they are on, else hover with a
+        // mouse, else a long press. A tap on a task completes it, so never "tap the task".
+        taskTimerIntroTimeBodyThreeDots: { touch: 'Tap ⋮ on a task to open its buttons, and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.', pointer: 'Click ⋮ on a task to open its buttons, and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.' },
+        taskTimerIntroTimeBodyHover:     'Hover over a task to show its buttons, and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.',
+        taskTimerIntroTimeBodyLongPress: 'Long-press a task to open its buttons, and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.',
         taskTimerIntroCycleTitle: 'The cycle clock',
         taskTimerIntroCycleBody:  'Your first Start also starts the cycle clock. It shows in the Help window, with Stop. To see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
         taskTimerIntroTimesTitle: 'Your times',

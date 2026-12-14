@@ -45,6 +45,7 @@ import { MODULE_MANIFESTS } from '../modules/boot/moduleManifests.js';
 import { describePluginsInBackup, getPluginNamespace, getPluginSetting, preparePluginsForRestore } from '../modules/utils/pluginData.js';
 import { buildRestoreMessage } from '../modules/ui/backupRestoreManager.js';
 import { getLabel } from '../modules/labels/labelResolver.js';
+import { getPluginIntro } from '../modules/ui/pluginIntroRegistry.js';
 import { HistoryManager, setHistoryManagerDependencies } from '../modules/features/historyManager.js';
 import { clearHistoryTabs, getHistoryTab, getHistoryTabsForRoutine } from '../modules/features/historyTabRegistry.js';
 import { DOM_IDS, DOM_CLASSES, LIMITS, PLUGIN_STORAGE } from '../modules/core/constants.js';
@@ -784,6 +785,36 @@ export async function runTaskTimerTests(resultsDiv) {
 
     // === PLUGIN ===
     resultsDiv.innerHTML += '<h4 class="test-section">🔌 Plugin in the host</h4>';
+
+    await test('its introduction: three slides, and the first says how THIS user opens a task\'s buttons', async () => {
+        // A tap on a task completes it, so the slide may never say "tap the task"
+        // (Dec 2026). Three dots on → ⋮; off with a mouse → hover; off on touch → long press.
+        const world = await createWorld();
+        const intro = getPluginIntro(TASK_TIMER_ID);
+        equal(!!intro, true, 'registered on load');
+        equal(intro.slides.length, 3, 'three slides');
+        const firstKey = () => intro.slides[0].bodyKey();
+        await world.change(state => { state.settings = { ...state.settings, showThreeDots: true }; });
+        equal(firstKey(), 'plugin.taskTimerIntroTimeBodyThreeDots', 'three dots on');
+        await world.change(state => { state.settings = { ...state.settings, showThreeDots: false }; });
+        const realMatchMedia = window.matchMedia;
+        try {
+            window.matchMedia = (query) => ({ matches: query === '(hover: hover) and (pointer: fine)', media: query });
+            equal(firstKey(), 'plugin.taskTimerIntroTimeBodyHover', 'three dots off, a mouse');
+            window.matchMedia = (query) => ({ matches: false, media: query });
+            equal(firstKey(), 'plugin.taskTimerIntroTimeBodyLongPress', 'three dots off, touch');
+        } finally { window.matchMedia = realMatchMedia; }
+        for (const key of ['plugin.taskTimerIntroTimeBodyThreeDots', 'plugin.taskTimerIntroTimeBodyHover', 'plugin.taskTimerIntroTimeBodyLongPress']) {
+            const text = getLabel(key);
+            if (!text || text === key) throw new Error(`${key} does not resolve`);
+            if (/tap the task/i.test(text)) throw new Error(`${key} tells people to tap the task, which completes it`);
+        }
+        for (const slide of intro.slides) {
+            if (typeof slide.render !== 'function' || !(slide.render() instanceof HTMLElement)) throw new Error(`${slide.titleKey}: no diagram`);
+        }
+        await world.controller.removePlugin(TASK_TIMER_ID);
+        equal(getPluginIntro(TASK_TIMER_ID), null, 'gone when the plugin is removed');
+    });
 
     await test('adding the plugin offers Play on tasks and shows nothing else until something is timed', async () => {
         const world = await createWorld();

@@ -797,7 +797,7 @@ export async function runPluginControllerTests(resultsDiv) {
         return registerPluginIntro({
             pluginId: SAMPLE,
             slides: [
-                { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: 'plugin.taskTimerIntroTimeBody', render: () => { drawn.push(1); return document.createElement('div'); } },
+                { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: () => 'plugin.taskTimerIntroTimeBodyHover', render: () => { drawn.push(1); return document.createElement('div'); } },
                 { titleKey: 'plugin.taskTimerIntroCycleTitle', bodyKey: 'plugin.taskTimerIntroCycleBody' },
                 { titleKey: 'plugin.taskTimerIntroTimesTitle', bodyKey: 'plugin.taskTimerIntroTimesBody', render: () => { throw new Error('broken diagram'); } }
             ]
@@ -811,7 +811,7 @@ export async function runPluginControllerTests(resultsDiv) {
             let threw = false;
             try { sampleIntro(); } catch { threw = true; }
             if (!threw) throw new Error('a second introduction for the same plugin was accepted');
-            for (const bad of [null, { pluginId: SAMPLE }, { pluginId: SAMPLE, slides: [] }, { pluginId: SAMPLE, slides: [{ titleKey: 'x' }] },
+            for (const bad of [null, { pluginId: SAMPLE }, { pluginId: SAMPLE, slides: [] }, { pluginId: SAMPLE, slides: [{ titleKey: 'x' }] }, { pluginId: SAMPLE, slides: [{ titleKey: 'x', bodyKey: 3 }] },
                 { pluginId: SAMPLE, slides: [{ titleKey: 'x', bodyKey: 'y', render: 'no' }] }, { pluginId: 'bad id', slides: [{ titleKey: 'x', bodyKey: 'y' }] }]) {
                 let rejected = false;
                 try { registerPluginIntro(bad); } catch { rejected = true; }

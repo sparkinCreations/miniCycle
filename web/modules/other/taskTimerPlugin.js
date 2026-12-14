@@ -41,7 +41,7 @@
  * @module other/taskTimerPlugin
  */
 
-import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS } from '../core/constants.js';
+import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS, MEDIA_QUERIES } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
@@ -794,9 +794,22 @@ export function createTaskTimer(host, env = {}) {
         return card;
     }
 
+    /**
+     * How this user opens a task's buttons, for the first slide: the three
+     * dots when they are on (Settings), else hover with a mouse or trackpad
+     * (task-options.css shows them on hover only then), else a long press,
+     * which works everywhere. Read when the slide is drawn.
+     * @returns {string} Label key
+     */
+    function introOpenButtonsKey() {
+        if (host.getState()?.settings?.showThreeDots === true) return 'plugin.taskTimerIntroTimeBodyThreeDots';
+        const hover = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(MEDIA_QUERIES.HOVER_POINTER).matches;
+        return hover ? 'plugin.taskTimerIntroTimeBodyHover' : 'plugin.taskTimerIntroTimeBodyLongPress';
+    }
+
     function introSlides() {
         return [
-            { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: 'plugin.taskTimerIntroTimeBody', render: introRowDiagram },
+            { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: introOpenButtonsKey, render: introRowDiagram },
             { titleKey: 'plugin.taskTimerIntroCycleTitle', bodyKey: 'plugin.taskTimerIntroCycleBody', render: introLineDiagram },
             { titleKey: 'plugin.taskTimerIntroTimesTitle', bodyKey: 'plugin.taskTimerIntroTimesBody', render: introTimesDiagram }
         ];

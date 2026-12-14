@@ -170,7 +170,7 @@ class PluginIntroDialog {
         diagram.replaceChildren(...(picture instanceof HTMLElement ? [picture] : []));
         diagram.classList.toggle(DOM_CLASSES.HIDDEN, !(picture instanceof HTMLElement));
         slideTitle.textContent = getLabel(slide.titleKey);
-        slideBody.textContent = getLabel(slide.bodyKey);
+        slideBody.textContent = getLabel(this._bodyKey(slide));
         position.textContent = getLabel('taskOptions.pluginIntroPosition', { vars: { current: this._index + 1, total: slides.length } });
         [...dots.children].forEach((dot, i) => dot.classList.toggle(DOM_CLASSES.ACTIVE, i === this._index));
 
@@ -180,6 +180,24 @@ class PluginIntroDialog {
         nextBtn.textContent = getLabel(last ? 'button.gotIt' : 'button.next');
         // Back disappears on the first slide; keep the keyboard on the dialog.
         if (focusWasOnBack && this._index === 0) nextBtn.focus({ focusVisible: false });
+    }
+
+    /**
+     * A slide's text key: the key itself, or the one its function picks now
+     * (the plugin's wording for the user's setup). A throwing function gets
+     * no text rather than breaking the dialog.
+     * @param {Object} slide
+     * @returns {string}
+     */
+    _bodyKey(slide) {
+        if (typeof slide.bodyKey !== 'function') return slide.bodyKey;
+        try {
+            const key = slide.bodyKey();
+            return typeof key === 'string' ? key : '';
+        } catch (error) {
+            console.error(`Plugin intro '${this._intro.pluginId}': slide ${this._index + 1} could not choose its text`, error);
+            return '';
+        }
     }
 
     /** Close the introduction and remove every listener it added. */

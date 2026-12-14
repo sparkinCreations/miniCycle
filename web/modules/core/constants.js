@@ -592,6 +592,17 @@ export const BREAKPOINTS = Object.freeze({
 });
 
 // ============================================================================
+// MEDIA QUERIES — the input conditions the stylesheets key on, for JS that has
+// to agree with them
+// ============================================================================
+
+export const MEDIA_QUERIES = Object.freeze({
+    // A mouse or trackpad that can hover: task buttons show on hover (when the
+    // three dots are off) only here — the same condition as task-options.css.
+    HOVER_POINTER: '(hover: hover) and (pointer: fine)'
+});
+
+// ============================================================================
 // ROUTINE VIEWS — the stored values of the routine-view settings
 // ============================================================================
 

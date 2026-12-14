@@ -13,7 +13,9 @@
  *     pluginId: 'taskTimer',                  // filled in by the host
  *     slides: [{
  *       titleKey: 'plugin.x',                 // defaultLabels.js key
- *       bodyKey:  'plugin.y',                 // defaultLabels.js key
+ *       bodyKey:  'plugin.y' | () => key,     // defaultLabels.js key; a function picks
+ *                                             //   one when the slide is drawn (wording
+ *                                             //   that depends on the user's setup)
  *       render:   () => HTMLElement           // optional: the slide's diagram,
  *     }]                                      //   a mock-up drawn with theme tokens
  *   }
@@ -45,7 +47,8 @@ function describeProblem(def) {
     if (def.slides.length > LIMITS.PLUGIN_INTRO_MAX_SLIDES) return `at most ${LIMITS.PLUGIN_INTRO_MAX_SLIDES} slides`;
     for (const slide of def.slides) {
         if (!slide || typeof slide !== 'object') return 'a slide is not an object';
-        if (typeof slide.titleKey !== 'string' || typeof slide.bodyKey !== 'string') return 'a slide needs titleKey and bodyKey';
+        if (typeof slide.titleKey !== 'string') return 'a slide needs a titleKey';
+        if (typeof slide.bodyKey !== 'string' && typeof slide.bodyKey !== 'function') return 'a slide needs a bodyKey (a key, or a function returning one)';
         if (slide.render !== undefined && typeof slide.render !== 'function') return 'a slide render must be a function';
     }
     return null;

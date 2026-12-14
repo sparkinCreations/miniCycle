@@ -48,7 +48,7 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, Z_INDEX, LIMITS, LAYOUT_PLAY_AREA_INSETS, LAYOUT_DOCK_ZONES, LAYOUT_FRAME_VERSION, UI_TIMEOUTS, EVENTS, BREAKPOINTS } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, Z_INDEX, LIMITS, LAYOUT_PLAY_AREA_INSETS, LAYOUT_DOCK_ZONES, LAYOUT_FRAME_VERSION, UI_TIMEOUTS, EVENTS, BREAKPOINTS, MEDIA_QUERIES } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon } from '../utils/icons.js';
 import { isTouchDevice } from '../utils/deviceDetection.js';
@@ -595,7 +595,7 @@ export class TaskViewLayoutManager {
     _isDesktop() {
         if (isTouchDevice()) return false;
         if (window.innerWidth < BREAKPOINTS.DESKTOP_MIN) return false;
-        return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+        return window.matchMedia(MEDIA_QUERIES.HOVER_POINTER).matches;
     }
 
     _isFocusMode() {
