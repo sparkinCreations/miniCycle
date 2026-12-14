@@ -737,18 +737,32 @@ export function createTaskTimer(host, env = {}) {
         return icon;
     }
 
-    /** A task row being timed: its time under the name, Pause on the right. */
+    /**
+     * A task being timed, as it looks with its buttons open: the bar of task
+     * buttons above the row (where the play / pause button really is — it is
+     * one of the task's buttons, not on the row itself), the pause button
+     * marked, and the time under the name.
+     */
     function introRowDiagram() {
+        const task = el('div', DOM_CLASSES.TASK_TIMER_INTRO_TASK);
+        const bar = el('div', DOM_CLASSES.TASK_TIMER_INTRO_BAR);
+        for (const icon of ['edit', 'repeat', 'trash']) {
+            const button = el('span', DOM_CLASSES.TASK_TIMER_INTRO_BUTTON);
+            button.appendChild(createIconElement(icon));
+            bar.appendChild(button);
+        }
+        const pause = el('span', `${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON} ${DOM_CLASSES.ACTIVE}`);
+        pause.appendChild(createIconElement('pause'));
+        bar.appendChild(pause);
         const row = el('div', DOM_CLASSES.TASK_TIMER_INTRO_ROW);
         const name = el('div', DOM_CLASSES.TASK_TIMER_INTRO_NAME);
         name.appendChild(el('span', '', getLabel('plugin.taskTimerIntroSampleTask')));
         const note = el('span', `${DOM_CLASSES.TASK_TIMER_NOTE} ${DOM_CLASSES.TASK_TIMER_NOTE_RUNNING}`);
         note.append(introIcon('clock'), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(42 * 1000)));
         name.appendChild(note);
-        const button = el('span', DOM_CLASSES.TASK_TIMER_INTRO_BUTTON);
-        button.appendChild(createIconElement('pause'));
-        row.append(el('span', DOM_CLASSES.TASK_TIMER_INTRO_CHECK), name, button);
-        return row;
+        row.append(el('span', DOM_CLASSES.TASK_TIMER_INTRO_CHECK), name);
+        task.append(bar, row);
+        return task;
     }
 
     /** The Help window resting on the cycle time, with Stop. */

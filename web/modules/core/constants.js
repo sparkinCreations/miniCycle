@@ -1495,10 +1495,12 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_TASK_ROW: 'task-timer-task-row',
     TASK_TIMER_TASK_REASON: 'task-timer-task-reason',
     // Task Timer's introduction diagrams (mock-ups of the real parts, drawn with theme tokens; task-timer.css)
-    TASK_TIMER_INTRO_ROW: 'task-timer-intro-row',   /* a task row with its time under the name and the pause button */
+    TASK_TIMER_INTRO_TASK: 'task-timer-intro-task',   /* a task with its buttons open: the bar above, the row below */
+    TASK_TIMER_INTRO_BAR: 'task-timer-intro-bar',   /* the task's button bar, the pause button marked */
+    TASK_TIMER_INTRO_ROW: 'task-timer-intro-row',   /* a task row with its time under the name */
     TASK_TIMER_INTRO_CHECK: 'task-timer-intro-check',
     TASK_TIMER_INTRO_NAME: 'task-timer-intro-name',
-    TASK_TIMER_INTRO_BUTTON: 'task-timer-intro-button',
+    TASK_TIMER_INTRO_BUTTON: 'task-timer-intro-button',   /* one button in that bar */
     TASK_TIMER_INTRO_LINE: 'task-timer-intro-line',   /* the Help window with the cycle time and Stop */
     TASK_TIMER_INTRO_STOP: 'task-timer-intro-stop',
     TASK_TIMER_INTRO_TIMES: 'task-timer-intro-times',   /* a finished cycle in the Times tab */

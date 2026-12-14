@@ -1271,8 +1271,14 @@ async function runTaskTimerPass(page, serious) {
             try {
                 await page.evaluate(() => document.querySelector('.task-timer-strip [data-timer-action="history"]').click());
                 await page.waitForSelector(TIMES, { timeout: 6000 });
+                // The tab draws its list after it opens: wait for the cycles, open
+                // them, and wait for their task rows before measuring. Measured too
+                // soon, one theme in CI found 6 lines where every other found 16
+                // (Dec 2026, high contrast) — the timing, not the colours.
+                await page.waitForFunction(s => document.querySelectorAll(`${s} details`).length > 0, TIMES, { timeout: 6000 });
                 await page.evaluate(s => document.querySelectorAll(`${s} details`).forEach(d => { d.open = true; }), TIMES);
-                await page.waitForTimeout(500);
+                await page.waitForFunction(s => [...document.querySelectorAll(`${s} .task-timer-task-row`)].some(r => r.getBoundingClientRect().height > 0), TIMES, { timeout: 6000 });
+                await page.waitForTimeout(300);
                 await page.evaluate(() => document.activeElement?.blur());
                 await measure(`${theme.name} / timer history`, HISTORY, 8);
             } catch (e) {

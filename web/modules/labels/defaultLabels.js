@@ -275,7 +275,7 @@ export const DEFAULT_LABELS = deepFreeze({
         // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
         // from its How it works button. The diagrams' sample tasks are illustrations.
         taskTimerIntroTimeTitle:  'Time a step',
-        taskTimerIntroTimeBody:   'Press Start timer on a task: the play button on its row, or under Complete task in Focus View. Its time shows under the task. Pause stops it, and starting another task switches to that one.',
+        taskTimerIntroTimeBody:   'Open a task\'s buttons (tap ⋮, or tap the task) and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.',
         taskTimerIntroCycleTitle: 'The cycle clock',
         taskTimerIntroCycleBody:  'Your first Start also starts the cycle clock. It shows in the Help window, with Stop. To see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
         taskTimerIntroTimesTitle: 'Your times',

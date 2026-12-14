@@ -286,6 +286,23 @@ body.focus-mode .task-timer-strip {
    colours so they look like the user's app; decorative (hidden from screen
    readers, the slide text says it).
    ----------------------------------------------------------------------------- */
+.task-timer-intro-task {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 280px;
+}
+
+/* The task's button bar sits on the row's top edge, as .task-options does. */
+.task-timer-intro-bar {
+    display: flex;
+    gap: var(--space-1);
+    margin-bottom: calc(-1 * var(--space-1));
+    position: relative;
+    z-index: 1;
+}
+
 .task-timer-intro-row {
     display: flex;
     align-items: center;
@@ -322,10 +339,17 @@ body.focus-mode .task-timer-strip {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 auto;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-full);
+    width: 30px;
+    height: 26px;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--theme-task-bg, var(--color-white));
+    color: var(--theme-task-text, var(--theme-text-on-surface));
+    box-shadow: var(--shadow-card);
+    font-size: var(--font-size-sm);
+}
+
+/* The button the slide is about: the play / pause button, as it looks while timing. */
+.task-timer-intro-button.active {
     background: var(--btn-primary-bg);
     color: var(--btn-primary-text);
 }
