@@ -550,11 +550,12 @@ function syncSearchIndicator() {
 }
 
 /**
- * Keep the routine's title clear of the search button: the title row's two
- * sides are padded by the button's measured reach (its width plus its offset
- * from the edge and a gap), set as --title-search-reach on the row. Symmetric,
- * so the title stays centred; a title too long for what is left wraps to the
- * next line instead of running under the button. The reach grows while the
+ * Keep the routine's title clear of the search button: the title's right
+ * side is padded by the button's measured reach (its width plus its offset
+ * from the edge, and a gap), set as --title-search-reach on the row. The left
+ * side keeps its own padding, so a long title uses that width; a title too
+ * long for what is left wraps to the next line instead of running under the
+ * button. The reach grows while the
  * "6 of 12" pill shows and goes back to the icon's when it does not. Measured,
  * not a constant: the pill's width follows the count and the font.
  */
