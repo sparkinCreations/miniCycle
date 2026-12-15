@@ -804,14 +804,21 @@ export class RecurringPanelManager {
 
         item.appendChild(checkbox);
         item.appendChild(textSpan);
+        // The badge and the buttons as one group: when a long name leaves no
+        // room beside it, the group moves under the name together, and the name
+        // keeps the row's width (recurring.css). Until Dec 2026 they shared the
+        // line and squeezed a long name until it split mid-word.
+        const actions = document.createElement("span");
+        actions.className = DOM_CLASSES.RECURRING_ITEM_ACTIONS;
         if (paused) {
             const badge = document.createElement("span");
             badge.className = "recurring-paused-badge";
             badge.textContent = getLabel(heldByPin ? 'recurring.pausedPinnedBadge' : 'recurring.pausedBadge');
-            item.appendChild(badge);
+            actions.appendChild(badge);
         }
-        item.appendChild(pauseBtn);
-        item.appendChild(removeBtn);
+        actions.appendChild(pauseBtn);
+        actions.appendChild(removeBtn);
+        item.appendChild(actions);
 
         // ✅ MEMORY LEAK FIX: No listeners added - handled by recurringPanelEvents.js delegation
 

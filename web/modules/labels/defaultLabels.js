@@ -124,8 +124,10 @@ export const DEFAULT_LABELS = deepFreeze({
         taskItemLabel:        '{name}, {status}',
         taskItemRecurring:    '{name}, {status}, recurring',
         searchTasks:          'Search {taskWord}',
-        // The search button while search is collapsed but still narrows the list (ui/taskSearch.js).
-        searchTasksFiltering: 'Search {taskWord} (filter on)',
+        // The search button while a collapsed search hides tasks (ui/taskSearch.js):
+        // its pill shows searchShowingCount and it is named searchTasksFiltering.
+        searchTasksFiltering: 'Search {taskWord}, showing {shown} of {total}',
+        searchShowingCount:   '{shown} of {total}',
         searchTasksPlaceholder: 'Search {taskWord}...',
         // The task list and its filter / sort chip groups, for screen readers.
         taskListAria:         '{taskTitle} list',
@@ -265,8 +267,10 @@ export const DEFAULT_LABELS = deepFreeze({
         // The strip at the bottom of the routine card.
         taskTimerStripAria:       'Task Timer',
         taskTimerCycleTime:       '{cycleTitle} time',
-        // The strip between cycles: how long the last finished one took ("Last cycle took 12:34").
-        taskTimerLastCycleTook:   'Last {cycleOne} took {time}',
+        // The strip between cycles: how long the last TIMED one took. "timed" because a
+        // cycle finished without the timer leaves the strip on the one before; "Last
+        // cycle took" read as the one just finished (review, Dec 2026).
+        taskTimerLastCycleTook:   'Last timed {cycleOne} took {time}',
         taskTimerPaused:          'Paused',
         taskTimerStop:            'Stop',
         taskTimerStopAria:        'Stop the routine timer',

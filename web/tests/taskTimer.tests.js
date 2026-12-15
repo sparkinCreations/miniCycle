@@ -1535,7 +1535,7 @@ export async function runTaskTimerTests(resultsDiv) {
             equal(getLabel('plugin.taskTimerThisCycle'), 'This workout', 'This workout');
             equal(getLabel('plugin.taskTimerCyclesSection'), 'Workouts', 'section title');
             equal(getLabel('plugin.taskTimerTodoSection'), 'To-Do exercises', 'To-Do section');
-            equal(getLabel('plugin.taskTimerLastCycleTook', { vars: { time: '1:00' } }), 'Last workout took 1:00', 'last cycle line');
+            equal(getLabel('plugin.taskTimerLastCycleTook', { vars: { time: '1:00' } }), 'Last timed workout took 1:00', 'last cycle line');
             equal(getLabel('plugin.taskTimerReasonCycleCompleted'), 'Workout completed', 'reason');
             equal(getLabel('plugin.taskTimerIntroTimeBodyHover').includes('{'), false, 'intro text fills in');
         } finally {

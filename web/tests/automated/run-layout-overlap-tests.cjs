@@ -1778,6 +1778,50 @@ async function run() {
                                     `content reaches ${hm.fillBottom} (margins included) < box.bottom ${hm.taskViewBottom} — a literal cap is binding`);
                             }
                         }
+                        // The routine title never runs under the search button, with
+                        // the plain icon or the "6 of 12" pill a collapsed search
+                        // shows (Dec 2026: the user's one rule for the pill). The
+                        // title row is padded by the button's measured reach
+                        // (taskSearch.js syncTitleReach); a long title wraps or is
+                        // trimmed instead. Hit on the title's text boxes, not its
+                        // element: the element spans the row by design.
+                        if (mode === 'auto-cycle') {
+                            const savedTitle = await tp.evaluate(() => document.getElementById('mini-cycle-title').textContent);
+                            for (const title of ['Baked Ziti', 'Weekly deep clean of the whole apartment, garage and both bathrooms']) {
+                                for (const filtered of [false, true]) {
+                                    await tp.evaluate((t) => { document.getElementById('mini-cycle-title').textContent = t; }, title);
+                                    const query = filtered
+                                        ? await tp.evaluate(() => document.querySelector('#taskList .task .task-text').textContent.trim())
+                                        : '';
+                                    await tp.evaluate(() => document.getElementById('task-search-btn').click());
+                                    await tp.fill('#task-search-input', query);
+                                    await tp.evaluate(() => document.getElementById('task-search-btn').click());
+                                    await tp.waitForTimeout(300);
+                                    const hit = await tp.evaluate(() => {
+                                        const btn = document.getElementById('task-search-btn');
+                                        const b = btn.getBoundingClientRect();
+                                        const range = document.createRange();
+                                        range.selectNodeContents(document.getElementById('mini-cycle-title'));
+                                        const over = [...range.getClientRects()].filter(r => r.width > 0
+                                            && r.right > b.left && r.left < b.right && r.bottom > b.top && r.top < b.bottom);
+                                        return { pill: btn.classList.contains('task-search-btn--filtering'), shown: b.width > 0, over: over.length,
+                                            text: btn.textContent.trim(), btnLeft: Math.round(b.left),
+                                            textRight: Math.round(Math.max(...[...range.getClientRects()].map(r => r.right))) };
+                                    });
+                                    const what = `${title.length > 12 ? 'long' : 'short'} title, ${filtered ? 'count pill' : 'icon'}`;
+                                    record(vp, `home: search button is there (${what})`,
+                                        hit.shown && hit.pill === filtered,
+                                        `button ${hit.shown ? 'shown' : 'hidden'}, pill ${hit.pill} (expected ${filtered})`);
+                                    record(vp, `home: routine title stays clear of the search button (${what})`,
+                                        hit.over === 0,
+                                        `title text reaches ${hit.textRight}px, button "${hit.text}" starts at ${hit.btnLeft}px`);
+                                }
+                            }
+                            await tp.evaluate(() => document.getElementById('task-search-btn').click());
+                            await tp.fill('#task-search-input', '');
+                            await tp.evaluate(() => document.getElementById('task-search-btn').click());
+                            await tp.evaluate((t) => { document.getElementById('mini-cycle-title').textContent = t; }, savedTitle);
+                        }
                     }
                 }
 

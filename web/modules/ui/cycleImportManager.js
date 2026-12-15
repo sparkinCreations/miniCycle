@@ -996,11 +996,24 @@ export async function processImportedData(fileContent) {
             .map(t => t && t.id)
             .filter(id => typeof id === 'string')
     );
+    // The names of the recurring tasks already templated from the task list.
+    // Older files (Aug 2026 and before) also list each of them in
+    // recurringTemplates under an id of its own, with its name in `taskText`:
+    // carried over as well, every such task came in twice, the copy named
+    // "Untitled Task" (a Baked Ziti file, Dec 2026). A template with the name of
+    // one already imported is that same task, and is skipped.
+    const templatedNames = new Set(Object.values(mergedTemplates).map(t => t && t.text).filter(Boolean));
     let orphanTemplateIndex = 0;
     for (const [rawId, imported] of Object.entries(importedTemplates)) {
         if (Object.prototype.hasOwnProperty.call(mergedTemplates, rawId)) continue;
         if (importedTaskIds.has(rawId)) continue;
         if (!imported || typeof imported !== 'object') continue;
+        // `text` now; `taskText` in the files that also carry the duplicates.
+        const orphanName = normalizeImportedText(
+            typeof imported.text === 'string' ? imported.text : (typeof imported.taskText === 'string' ? imported.taskText : ''),
+            MAX_TASK_TEXT_LENGTH
+        );
+        if (orphanName && templatedNames.has(orphanName)) continue;
         // A template with no recurrence rule can never fire. Skip it rather than
         // invent a default schedule the user never chose.
         if (!imported.recurringSettings || typeof imported.recurringSettings !== 'object') continue;
@@ -1039,8 +1052,7 @@ export async function processImportedData(fileContent) {
 
         mergedTemplates[orphanId] = buildRecurringTemplate({
             id: orphanId,
-            text: normalizeImportedText(imported.text || '', MAX_TASK_TEXT_LENGTH)
-                || getLabel('noun.untitledTask'),
+            text: orphanName || getLabel('noun.untitledTask'),
             dueDate: importedDueDate(imported.dueDate),
             dueTime: validateImportedTime(imported.dueTime, importedDueDate(imported.dueDate)),
             ...orphanPriority,

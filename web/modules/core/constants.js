@@ -1499,8 +1499,9 @@ export const DOM_CLASSES = Object.freeze({
     TASK_BTN: 'task-btn',
     CUSTOMIZE_BTN: 'customize-btn',
     ROUTINE_FOOTER_SLOT: 'routine-footer-slot',   /* holds plugin strips at the bottom of the routine card (ui/routineFooterRegistry.js) */
+    RECURRING_ITEM_ACTIONS: 'recurring-item-actions',   /* a Recurring panel row's badge and buttons, kept together (recurring.css) */
     TASK_SEARCH_BTN_FILTERING: 'task-search-btn--filtering',   /* the search button while a collapsed search, filter or sort is still on (ui/taskSearch.js) */
-    TASK_SEARCH_DOT: 'task-search-dot',                        /* its dot (task-list.css) */
+    TASK_SEARCH_COUNT: 'task-search-count',                    /* its "6 of 12", shown while it is a pill (task-list.css) */
     TASK_TIMER_STRIP: 'task-timer-strip',          /* Task Timer plugin: its strip in the routine footer */
     TASK_TIMER_STRIP_RUNNING: 'task-timer-strip--running',
     TASK_TIMER_STRIP_ASKING: 'task-timer-strip--asking',   /* …while it asks what to do with an interrupted run */

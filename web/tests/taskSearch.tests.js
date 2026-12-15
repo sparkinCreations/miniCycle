@@ -213,27 +213,39 @@ export async function runTaskSearchTests(resultsDiv) {
         }
     });
 
-    await test('a collapsed search that still filters marks the search button, and lets go when cleared', async () => {
+    await test('a collapsed search that still filters shows "1 of 3" on the search button, and lets go when cleared', async () => {
         const list = buildList();
-        const btn = document.createElement('button');
-        btn.id = 'task-search-btn';
-        btn.dataset.labelAriaKey = 'action.searchTasks';
-        btn.innerHTML = '<span class="task-search-dot" aria-hidden="true"></span>';
-        document.getElementById('search-probe-root').appendChild(btn);
+        // The button sits in its container inside the title row, as in miniCycle.html.
+        const row = document.createElement('div');
+        row.className = 'title-row';
+        row.style.cssText = 'position:relative;width:320px';
+        row.innerHTML = '<div id="task-search-container" style="position:absolute;right:4px;top:0;display:flex">'
+            + '<button id="task-search-btn" data-label-aria-key="action.searchTasks" data-label-title-key="action.searchTasks">'
+            + '<span class="task-search-count" aria-hidden="true"></span></button></div>';
+        document.getElementById('search-probe-root').appendChild(row);
+        const btn = row.querySelector('#task-search-btn');
+        const count = btn.querySelector('.task-search-count');
         const settle = () => new Promise(resolve => setTimeout(resolve, 0));
         try {
             list.setQuery('reset');
             mod.reapplyActiveFilter();
             await settle();
             if (!btn.classList.contains('task-search-btn--filtering')) throw new Error('no mark while a search hides tasks');
-            if (btn.getAttribute('aria-label') !== getLabel('action.searchTasksFiltering')) throw new Error(`named "${btn.getAttribute('aria-label')}"`);
-            if (btn.dataset.labelAriaKey !== 'action.searchTasksFiltering') throw new Error('the theme sweep would put the plain name back');
-            if (getComputedStyle(btn.querySelector('.task-search-dot')).display === 'none' && document.querySelector('link[href*="task-list.css"]')) throw new Error('dot hidden');
+            const vars = { shown: 1, total: 3 };
+            if (count.textContent !== getLabel('action.searchShowingCount', { vars })) throw new Error(`count reads "${count.textContent}"`);
+            if (btn.getAttribute('aria-label') !== getLabel('action.searchTasksFiltering', { vars })) throw new Error(`named "${btn.getAttribute('aria-label')}"`);
+            // A label key re-read by the theme sweep without its numbers would print "{shown}".
+            if (btn.dataset.labelAriaKey || btn.dataset.labelTitleKey) throw new Error('the theme sweep would re-read the name without its numbers');
+            const reach = parseFloat(row.style.getPropertyValue('--title-search-reach'));
+            const measured = Math.ceil(row.getBoundingClientRect().right - row.querySelector('#task-search-container').getBoundingClientRect().left);
+            if (reach !== measured) throw new Error(`title reach ${reach}px, the button reaches ${measured}px`);
             list.setQuery('');
             mod.reapplyActiveFilter();
             await settle();
             if (btn.classList.contains('task-search-btn--filtering')) throw new Error('still marked with nothing filtered');
+            if (count.textContent !== '') throw new Error('count left behind');
             if (btn.getAttribute('aria-label') !== getLabel('action.searchTasks')) throw new Error('name not restored');
+            if (btn.dataset.labelAriaKey !== 'action.searchTasks') throw new Error('label key not put back for the theme sweep');
         } finally {
             list.setQuery('');
             mod.reapplyActiveFilter();

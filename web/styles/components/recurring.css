@@ -77,11 +77,27 @@
     filter: brightness(1.2);
 }
 
+.recurring-task-item {
+    flex-wrap: wrap;
+}
+
+/* The name takes the row; it needs room for about a dozen characters before
+   the badge and buttons give way and move under it (as one group). It breaks
+   between words; only a word longer than the whole line splits. Until Dec
+   2026 the badge and buttons kept their place beside it and a long name
+   split mid-word ("ingredient / s"). */
 .recurring-task-item .recurring-task-text {
-    flex-grow: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: 1 1 12em;
+    min-width: 0;
     overflow-wrap: break-word;
+}
+
+.recurring-item-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 0 0 auto;
+    margin-left: auto;
 }
 
 /* =============================================================================

@@ -16,6 +16,7 @@ import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS } from '../
 import { compareTasksBySort, SORT_DIRECTION, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getActiveRoutine } from '../utils/cycleMode.js';
+import { prefersReducedMotion } from '../utils/motionPreference.js';
 
 // ============================================================================
 // CONSTANTS
@@ -65,6 +66,8 @@ let filterGroupCollapsed = true;  // filter chips show only active chip when tru
 let _pageOverlay = null;          // mobile-only: full-page edit-focus overlay
 let _innerOverlay = null;         // mobile-only: inner overlay inside task list container
 let _searchOverlayDismissTimer = null; // debounce overlay removal on blur → refocus
+let lastShownCount = 0;            // tasks the last filter pass kept on screen (its own decisions)
+let _titleReachObserver = null;    // keeps the title clear of the search button as it changes width
 
 // ============================================================================
 // MODULE IMPLEMENTATION
@@ -92,6 +95,13 @@ export function initTaskSearch() {
     }
 
     const safeAdd = deps.safeAddEventListener || ((el, evt, fn) => el.addEventListener(evt, fn));
+
+    // The button changes width with the count and the font: the title's clear
+    // space follows it (syncTitleReach). Disconnected by destroyTaskSearch().
+    if (typeof ResizeObserver === 'function' && !_titleReachObserver) {
+        _titleReachObserver = new ResizeObserver(() => syncTitleReach());
+        _titleReachObserver.observe(container);
+    }
 
     // Toggle search input on button click
     safeAdd(searchBtn, 'click', () => {
@@ -244,6 +254,10 @@ function expandSearch() {
 
         // Re-apply current filter/sort in case tasks changed while closed
         applyFiltersAndSort(searchInput?.value || '');
+
+        // A list scrolled down would open the bar out of sight at its top:
+        // bring it into view (only as far as needed; at once with Reduce Motion).
+        inputRow.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
     syncSearchIndicator();
 }
@@ -496,30 +510,76 @@ function isListNarrowed() {
 }
 
 /**
- * The search button says when a collapsed search is still at work: a dot
- * (task-list.css) and the name "Search tasks (filter on)". Until Dec 2026 it
- * looked the same as with no search, so hidden tasks seemed to have gone.
- * The name is set through the label keys too, so the theme sweep
- * (data-label-aria-key) keeps it.
+ * The search button says when a collapsed search is hiding tasks: it becomes
+ * a pill with the count, "6 of 12" (task-list.css), and is named "Search
+ * tasks, showing 6 of 12". A sort alone hides nothing and keeps the plain
+ * icon. Until Dec 2026 a collapsed search looked like no search (hidden tasks
+ * seemed to have gone); then, briefly, a red dot.
+ *
+ * The count is the last filter pass's own decisions; the total is the open
+ * routine's task list in state. The name carries numbers, so while the pill
+ * shows it is set here and the theme sweep's label keys are taken off the
+ * button (a key re-read without its numbers would print "{shown}"); they are
+ * put back when the pill goes.
  */
 function syncSearchIndicator() {
-    const searchBtn = di.resolve().getElementById(DOM_IDS.TASK_SEARCH_BTN);
+    const deps = di.resolve();
+    const searchBtn = deps.getElementById(DOM_IDS.TASK_SEARCH_BTN);
     if (!searchBtn) return;
-    const filtering = !isSearchExpanded && isListNarrowed();
+    const total = (getActiveRoutine(deps.AppState.get())?.tasks || []).length;
+    const filtering = !isSearchExpanded && isListNarrowed() && lastShownCount < total;
     searchBtn.classList.toggle(DOM_CLASSES.TASK_SEARCH_BTN_FILTERING, filtering);
-    const key = filtering ? 'action.searchTasksFiltering' : 'action.searchTasks';
-    searchBtn.dataset.labelAriaKey = key;
-    searchBtn.dataset.labelTitleKey = key;
-    const label = getLabel(key);
-    searchBtn.setAttribute('aria-label', label);
-    searchBtn.title = label;
+    const count = searchBtn.querySelector(`.${DOM_CLASSES.TASK_SEARCH_COUNT}`);
+    if (filtering) {
+        const vars = { shown: lastShownCount, total };
+        if (count) count.textContent = getLabel('action.searchShowingCount', { vars });
+        delete searchBtn.dataset.labelAriaKey;
+        delete searchBtn.dataset.labelTitleKey;
+        const label = getLabel('action.searchTasksFiltering', { vars });
+        searchBtn.setAttribute('aria-label', label);
+        searchBtn.title = label;
+    } else {
+        if (count) count.textContent = '';
+        searchBtn.dataset.labelAriaKey = 'action.searchTasks';
+        searchBtn.dataset.labelTitleKey = 'action.searchTasks';
+        const label = getLabel('action.searchTasks');
+        searchBtn.setAttribute('aria-label', label);
+        searchBtn.title = label;
+    }
+    syncTitleReach();
+}
+
+/**
+ * Keep the routine's title clear of the search button: the title row's two
+ * sides are padded by the button's measured reach (its width plus its offset
+ * from the edge and a gap), set as --title-search-reach on the row. Symmetric,
+ * so the title stays centred; a title too long for what is left wraps to the
+ * next line instead of running under the button. The reach grows while the
+ * "6 of 12" pill shows and goes back to the icon's when it does not. Measured,
+ * not a constant: the pill's width follows the count and the font.
+ */
+function syncTitleReach() {
+    const deps = di.resolve();
+    const container = deps.getElementById(DOM_IDS.TASK_SEARCH_CONTAINER);
+    const row = container?.closest(DOM_SELECTORS.TITLE_ROW);
+    if (!row) return;
+    const visible = container.offsetParent !== null;
+    if (!visible) {
+        row.style.removeProperty('--title-search-reach');
+        return;
+    }
+    const rowRect = row.getBoundingClientRect();
+    const btnRect = container.getBoundingClientRect();
+    // From the row's right edge to the button's left edge (task-list.css adds the gap).
+    const reach = Math.ceil(rowRect.right - btnRect.left);
+    row.style.setProperty('--title-search-reach', `${reach}px`);
 }
 
 function applyFiltersAndSort(query) {
     const deps = di.resolve();
     const taskList = deps.getElementById(DOM_IDS.TASK_LIST);
     if (!taskList) return;
-    // However this returns, the button's dot follows the state.
+    // However this returns, the button's count follows the state.
     queueMicrotask(syncSearchIndicator);
 
     const tasks = [...taskList.querySelectorAll(DOM_SELECTORS.TASK)];
@@ -543,11 +603,16 @@ function applyFiltersAndSort(query) {
     //    AND the completed-tasks dropdown. When that feature is enabled, completed
     //    tasks live in #completedTaskList — filtering only #taskList would leave them
     //    visible regardless of the search query.
+    // The count the search button shows ("6 of 12") is this pass's own
+    // decisions, not a later read of which rows are visible.
+    lastShownCount = 0;
     const applyTo = (task) => {
         const taskText = task.querySelector(DOM_SELECTORS.TASK_TEXT)?.textContent?.toLowerCase() || '';
         const textMatch = lowerQuery === '' || taskText.includes(lowerQuery);
         const categoryMatch = matchesFilter(task, dataFor(task), themes);
-        task.style.display = (textMatch && categoryMatch) ? '' : 'none';
+        const shown = textMatch && categoryMatch;
+        if (shown) lastShownCount++;
+        task.style.display = shown ? '' : 'none';
     };
     [...taskList.querySelectorAll(DOM_SELECTORS.TASK)].forEach(applyTo);
 
@@ -578,6 +643,7 @@ export function updateSearchVisibility(taskCount) {
             collapseSearch();
         }
     }
+    syncTitleReach();
 }
 
 /**
@@ -626,6 +692,17 @@ export function reapplyActiveFilter() {
     }
 
     applyFiltersAndSort(query);
+}
+
+/**
+ * Let go of what initTaskSearch set up that outlives a render: the observer
+ * keeping the title clear of the search button. For boot retry and tests.
+ */
+export function destroyTaskSearch() {
+    if (_titleReachObserver) {
+        _titleReachObserver.disconnect();
+        _titleReachObserver = null;
+    }
 }
 
 /**

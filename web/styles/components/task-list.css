@@ -722,7 +722,11 @@ dialog.due-date-picker-overlay[open] {
         );
     backdrop-filter: blur(12px) saturate(1.3);
     -webkit-backdrop-filter: blur(12px) saturate(1.3);
-    padding: 5px var(--space-8) 5px var(--space-8); /* Symmetric L/R padding to clear search icon and keep text centered */
+    /* Symmetric L/R padding to clear the search button and keep the text
+       centred: its measured reach (ui/taskSearch.js syncTitleReach) plus a gap,
+       so the "6 of 12" pill never sits over the title; a long title wraps
+       first. The icon's own room until it is measured. */
+    padding: 5px calc(var(--title-search-reach, var(--space-7)) + var(--space-1));
     border: 1px solid var(--color-white-a35);
     border-bottom: 1px solid var(--color-blue-96c8ff-a20);
     outline: none;
@@ -844,25 +848,31 @@ dialog.due-date-picker-overlay[open] {
     stroke-width: 2.75;
 }
 
-/* A collapsed search that still narrows the list (ui/taskSearch.js): a dot at
-   the icon's top right. Red, ringed in the icon's own colour so it stands
-   apart on the light title bar, the dark one and a photo alike; the button's
-   name says "(filter on)" too, so the dot is not the only sign. */
-.task-search-dot {
+/* A collapsed search that hides tasks (ui/taskSearch.js): the button becomes
+   a pill with the count, "6 of 12", in the icon's own colour, so it reads on
+   the light title bar, the dark one and a photo alike. The title keeps clear
+   of it (.mini-cycle-title, --title-search-reach). A red dot until Dec 2026. */
+.task-search-count {
     display: none;
-    position: absolute;
-    top: var(--space-0-5);
-    right: var(--space-0-5);
-    width: var(--space-2);
-    height: var(--space-2);
-    border-radius: var(--radius-full);
-    background: var(--theme-danger-fill);
-    box-shadow: 0 0 0 1.5px currentColor;
-    pointer-events: none;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }
 
-.task-search-btn--filtering .task-search-dot {
-    display: block;
+.task-search-btn--filtering {
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-full);
+}
+
+.task-search-btn--filtering::before {
+    opacity: 0.16;
+}
+
+.task-search-btn--filtering .task-search-count {
+    display: inline;
 }
 
 .task-search-input-row {

@@ -5,6 +5,8 @@
 
 import { setupTestEnvironment, createProtectedTest } from './testHelpers.js';
 
+import { getLabel } from '../modules/labels/labelResolver.js';
+
 export async function runCycleImportManagerTests(resultsDiv) {
     const cacheBuster = window.testCacheBuster || Date.now();
     const mod = await import(`../modules/ui/cycleImportManager.js?v=${cacheBuster}`);
@@ -188,6 +190,43 @@ export async function runCycleImportManagerTests(resultsDiv) {
         if (t.dueDate !== '2026-01-15') throw new Error(`dueDate lost: ${t.dueDate}`);
         if (t.priority !== 'high') throw new Error(`priority lost: ${t.priority}`);
         if (t.id !== 't1') throw new Error('valid id should round-trip');
+    });
+
+    await test('REGRESSION: an older file listing each recurring task twice imports each once, named', async () => {
+        // The shape of a Baked Ziti file from Aug 2026 (Dec 2026 report): each
+        // recurring task is on the task itself AND in recurringTemplates under an
+        // id of its own, named in `taskText`. Both copies came in; the second
+        // showed as "Untitled Task".
+        const weekly = (hour) => ({ frequency: 'weekly', indefinitely: true, repeatCount: 0, weekdays: ['Sat'],
+            time: { hour, minute: 0, meridiem: 'AM' }, weekly: { days: ['Sat'] } });
+        const pantry = '🧺 Check pantry for ziti, sauce, ricotta, mozzarella, Parmesan, and seasonings';
+        const buy = '🛒 Buy any missing baked-ziti ingredients';
+        const { state } = await runImport({
+            name: 'Baked_Ziti', title: 'Baked Ziti',
+            tasks: [
+                { id: 'task-19b2fc2f945c', text: pantry, completed: false, recurring: true, recurringSettings: weekly(10) },
+                { id: 'task-f079d01a20a7', text: buy, completed: false, recurring: true, recurringSettings: weekly(11) },
+                { id: 'task-de7f88915c17', text: '🔥 Preheat oven to 375°F', completed: false, recurring: false, recurringSettings: {} }
+            ],
+            recurringTemplates: {
+                'template-e27e92f19fc7': { taskText: pantry, recurringSettings: weekly(10) },
+                'template-0061b08008ea': { taskText: buy, recurringSettings: weekly(11) }
+            }
+        }, { mode: 'template' });
+        const templates = Object.values(importedCycle(state).recurringTemplates);
+        const names = templates.map(t => t.text).sort();
+        if (templates.length !== 2) throw new Error(`expected 2 recurring tasks, got ${templates.length}: ${JSON.stringify(names)}`);
+        if (names.some(n => n === getLabel('noun.untitledTask'))) throw new Error('an "Untitled Task" copy came in');
+        if (names.join('|') !== [buy, pantry].sort().join('|')) throw new Error(`names: ${JSON.stringify(names)}`);
+    });
+
+    await test('a template whose task is not in the file still comes in, named from taskText', async () => {
+        const { state } = await runImport({
+            name: 'Orphan names', tasks: [{ id: 'a', text: 'Plain', completed: false }],
+            recurringTemplates: { 'template-x': { taskText: 'Water the plants', recurringSettings: { frequency: 'daily', indefinitely: true } } }
+        }, { mode: 'template' });
+        const templates = Object.values(importedCycle(state).recurringTemplates);
+        if (templates.length !== 1 || templates[0].text !== 'Water the plants') throw new Error(JSON.stringify(templates.map(t => t.text)));
     });
 
     // ── Same name: keep both, or replace (Dec 2026) ─────────────────────────
