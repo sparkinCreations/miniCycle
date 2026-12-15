@@ -721,6 +721,112 @@ async function journeyDeviceDarkAppLight(browser, baseURL) {
 }
 
 // ── Journey 5: recurring tasks ──────────────────────────────────────────────
+// Importing a routine with the name of one you have (Dec 2026): the import
+// asks Keep both or Replace. Cancel changes nothing; Replace writes over that
+// routine in place (same key, same place in the list, the file's tasks) after a
+// backup the user can restore from Settings → Automatic Backups, which brings
+// the old routine back; Keep both adds "Morning (2)" as before.
+async function journeyImportReplaceSameName(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            d.data.routine = {
+                'rep-morning': { id: 'rep-morning', title: 'Morning', createdAt: 1000, cycleCount: 6, autoReset: true, deleteCheckedTasks: false,
+                    tasks: [{ id: 'old-1', text: 'Old stretch', completed: false, schemaVersion: 2 }],
+                    recurringTemplates: {}, history: { events: [], maxEvents: 100 }, clearedTasks: { entries: [], totalCleared: 0, autoPruneEnabled: true } },
+                'rep-evening': { id: 'rep-evening', title: 'Evening', createdAt: 2000, cycleCount: 2, autoReset: true, deleteCheckedTasks: false,
+                    tasks: [{ id: 'eve-1', text: 'Read', completed: false, schemaVersion: 2 }],
+                    recurringTemplates: {}, history: { events: [], maxEvents: 100 }, clearedTasks: { entries: [], totalCleared: 0, autoPruneEnabled: true } }
+            };
+            d.appState.activeRoutineId = 'rep-evening';
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.waitForTimeout(800);
+
+        const file = JSON.stringify({ name: 'Morning', title: 'Morning', autoReset: true, cycleCount: 0,
+            tasks: [{ id: 'new-1', text: 'New stretch', completed: false }, { id: 'new-2', text: 'New water', completed: false }] });
+        const routines = () => page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            return { keys: Object.keys(d.data.routine), active: d.appState.activeRoutineId,
+                list: Object.values(d.data.routine).map(r => ({ title: r.title, tasks: r.tasks.map(t => t.text).join('+'), cycles: r.cycleCount })) };
+        });
+        const startImport = async () => {
+            // The import button makes its own input and opens the file picker.
+            const [chooser] = await Promise.all([
+                page.waitForEvent('filechooser', { timeout: 8000 }),
+                page.evaluate(() => document.getElementById('import-mini-cycle')?.click())
+            ]);
+            await chooser.setFiles({ name: 'morning.mcyc', mimeType: 'application/json', buffer: Buffer.from(file) });
+            await page.waitForSelector('[data-choice-value="template"]', { timeout: 8000 });
+            await page.evaluate(() => document.querySelector('[data-choice-value="template"]').click());
+            await page.waitForSelector('[data-choice-value="replace"]', { timeout: 8000 });
+        };
+        const before = await routines();
+
+        // Cancel at the name question: nothing changes.
+        await startImport();
+        const question = await page.evaluate(() => document.querySelector('[data-choice-value="replace"]').closest('dialog, .mini-modal')?.textContent.replace(/\s+/g, ' ').trim() || '');
+        record('the import asks Keep both or Replace for a name you have', /Keep both/.test(question) && /Replace "Morning"/.test(question), question.slice(0, 160));
+        await page.evaluate(() => document.querySelector('[data-choice-value="replace"]').closest('dialog, .mini-modal')?.querySelector('.btn-cancel, [data-choice-cancel], .cancel-btn')?.click());
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(1200);
+        record('cancelled: the routines are as they were', JSON.stringify(await routines()) === JSON.stringify(before), JSON.stringify(await routines()));
+
+        // Replace, confirmed.
+        await startImport();
+        await page.evaluate(() => document.querySelector('[data-choice-value="replace"]').click());
+        await page.waitForTimeout(700);
+        await page.evaluate(() => document.querySelector('button.btn-confirm.btn-destructive')?.click());
+        await page.waitForFunction(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            return d.data.routine['rep-morning'] && d.data.routine['rep-morning'].tasks.some(t => t.text === 'New stretch');
+        }, null, { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(1200);
+        const replaced = await routines();
+        record('Replace keeps the routine\'s key and its place in the list', replaced.keys.join() === 'rep-morning,rep-evening', replaced.keys.join());
+        record('Replace puts the file\'s tasks and progress in it', replaced.list[0].tasks === 'New stretch+New water' && replaced.list[0].cycles === 0, JSON.stringify(replaced.list[0]));
+        record('the other routine is untouched', replaced.list[1].tasks === 'Read' && replaced.list[1].cycles === 2, JSON.stringify(replaced.list[1]));
+        record('the replaced routine is the one open', replaced.active === 'rep-morning', replaced.active);
+        record('the list shows the new tasks', await page.evaluate(() => [...document.querySelectorAll('#taskList .task .task-text')].map(t => t.textContent.trim()).join('+')) === 'New stretch+New water', 'list not redrawn');
+
+        // The old one comes back from Settings → Automatic Backups.
+        await openSettingsPanel(page);
+        await page.evaluate(() => {
+            document.querySelectorAll('.settings-section.collapsed').forEach(s => s.classList.remove('collapsed'));
+            document.getElementById('auto-backups-toggle')?.click();
+        });
+        await page.waitForSelector('#auto-backups-list .auto-backup-restore', { state: 'attached', timeout: 10000 });
+        const kinds = await page.evaluate(() => [...document.querySelectorAll('#auto-backups-list li')].map(li => li.textContent.replace(/\s+/g, ' ').trim()));
+        record('the backup taken before the replace is listed', kinds.length > 0, JSON.stringify(kinds));
+        await page.evaluate(() => { window.__beforeRestore = true; document.querySelector('#auto-backups-list [data-type="manual"]')?.click(); });
+        await page.waitForTimeout(900);
+        await confirmDestructive(page);
+        await page.waitForFunction(() => !window.__beforeRestore && document.documentElement.dataset.appLoaded === 'true', null, { timeout: 20000 }).catch(() => {});
+        await page.waitForTimeout(1500);
+        const restored = await routines();
+        record('restoring that backup brings the old routine back', restored.list[0].tasks === 'Old stretch' && restored.list[0].cycles === 6, JSON.stringify(restored.list));
+
+        // Keep both: a numbered copy, as before.
+        await startImport();
+        await page.evaluate(() => document.querySelector('[data-choice-value="keep"]').click());
+        await page.waitForTimeout(2000);
+        const kept = await routines();
+        record('Keep both imports "Morning (2)" beside it', kept.list.map(r => r.title).sort().join('|') === 'Evening|Morning|Morning (2)', JSON.stringify(kept.list.map(r => r.title)));
+        record('no starved dependencies', page.__diWarnings.length === 0, `DI warnings: ${page.__diWarnings.join(' | ')}`);
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'importing a routine you have: Keep both or Replace, and Replace can be undone from a backup', failures };
+}
+
 // A recurring task with Clear on Reset off stays on the list through an Auto
 // Cycle reset (pinned, its schedule paused), unchecked — and its row must SAY
 // unchecked. A review (Dec 2026) found the row's accessible name still read
@@ -8711,6 +8817,7 @@ const JOURNEYS = [
     { name: "device dark mode with the app in light mode keeps the app's colours", fn: journeyDeviceDarkAppLight },
     { name: 'recurring tasks', fn: journeyRecurring },
     { name: 'a pinned recurring task reads unchecked after an Auto Cycle reset', fn: journeyPinnedRecurringReset },
+    { name: 'importing a routine you have: Keep both or Replace, and Replace can be undone from a backup', fn: journeyImportReplaceSameName },
     { name: 'to-do mode clearing', fn: journeyTodoMode },
     { name: 'to-do stats stay in sync', fn: journeyTodoStatsSync },
     { name: 'Backup All saves where the user chooses', fn: journeyBackupButtonSaveAs },

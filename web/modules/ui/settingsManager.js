@@ -235,7 +235,10 @@ function wireSubModuleDependencies(dependencies) {
         loadMiniCycle: dependencies.loadMiniCycle,
         showLoader: dependencies.showLoader,
         hideLoader: dependencies.hideLoader,
-        onCycleCreated: dependencies.onCycleCreated
+        onCycleCreated: dependencies.onCycleCreated,
+        // Replace on import: confirm, and a backup taken first.
+        showConfirmationModal: dependencies.showConfirmationModal,
+        BackupManager: dependencies.BackupManager
     });
 
     _subModules.setBackupRestoreManagerDependencies({

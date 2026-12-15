@@ -99,6 +99,7 @@ const REASON_LABELS = Object.freeze({
     [END_REASON.ALL_TASKS_COMPLETED]: 'plugin.taskTimerReasonAllTasksCompleted',
     [END_REASON.MODE_CHANGED]: 'plugin.taskTimerReasonModeChanged',
     [END_REASON.CYCLE_UNDONE]: 'plugin.taskTimerReasonCycleUndone',
+    [END_REASON.ROUTINE_REPLACED]: 'plugin.taskTimerReasonRoutineReplaced',
     [END_REASON.TASK_CLEARED]: 'plugin.taskTimerReasonTaskCleared'
 });
 

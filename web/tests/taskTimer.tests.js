@@ -19,7 +19,7 @@
 
 import {
     TIMER_DATA_VERSION, END_REASON, RUN_MODE,
-    elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle,
+    elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle, forgetRoutine,
     closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
     getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
@@ -1351,6 +1351,34 @@ export async function runTaskTimerTests(resultsDiv) {
         // Redo completes it again.
         applyEvents(data, events(T0 + 3 * MINUTE, 'undo', { type: 'cycleCompleted', cycleCount: 5, mode: 'auto' }), T0);
         equal(listCycles(data, R)[0].cycleNumber, 5, 'Redo files it again');
+    });
+
+    await test('a routine replaced by an import: one routineReplaced event, and the timer forgets the old routine', () => {
+        const before = createDocument();
+        before.data.routine[R].createdAt = 100;
+        const after = structuredClone(before);
+        after.data.routine[R].createdAt = 200;
+        after.data.routine[R].tasks = [{ id: 'new-1', text: 'New', completed: false }];
+        const list = derivePluginEvents(before, after, { now: () => T0 });
+        equal(list.map(e => e.type).join(), PLUGIN_EVENT.ROUTINE_REPLACED, 'one event, no task events for a different list');
+        equal(list[0].routineId, R, 'which routine');
+        // Unchanged createdAt (an ordinary edit) is not a replace.
+        const edited = structuredClone(before);
+        edited.data.routine[R].tasks[0].completed = true;
+        equal(derivePluginEvents(before, edited, { now: () => T0 }).some(e => e.type === PLUGIN_EVENT.ROUTINE_REPLACED), false, 'an edit is not a replace');
+
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
+        finishCycle(data, { routineId: R, now: T0 + MINUTE, reason: END_REASON.CYCLE_COMPLETED, cycleNumber: 5 });
+        startTask(data, { routineId: R, taskId: 'task-2', now: T0 + 2 * MINUTE });
+        startTask(data, { routineId: 'routine-b', taskId: 'task-9', now: T0 + 3 * MINUTE });
+        stopRoutine(data, { now: T0 + 4 * MINUTE });
+        startTask(data, { routineId: R, taskId: 'task-2', now: T0 + 5 * MINUTE });
+        applyEvents(data, events(T0 + 6 * MINUTE, 'user', { type: 'routineReplaced', mode: 'auto' }), T0);
+        equal(data.running, null, 'the run in it stopped');
+        equal(hasOpenTiming(data, R) || listCycles(data, R).length > 0, false, 'its times are gone');
+        equal(hasOpenTiming(data, 'routine-b'), true, 'another routine keeps its times');
+        equal(forgetRoutine(data, R, T0 + 7 * MINUTE), false, 'nothing left to forget');
     });
 
     await test('plugin events: the last task checked off and a mode change are told once, with the mode', () => {

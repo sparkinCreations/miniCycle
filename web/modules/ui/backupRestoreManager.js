@@ -1380,7 +1380,11 @@ export async function listRecentAutoBackups(limit = LIMITS.AUTO_BACKUPS_SHOWN) {
         size: b.metadata?.size || 0
     }));
     const seenStamps = new Set();
-    return [...describe(session, 'session'), ...describe(manual, 'manual'), ...describe(auto, 'auto')]
+    // Of copies with the same contents, the safety copy is kept: it was taken
+    // on purpose, before a restore, a reset or an import's Replace, and is the
+    // one to look for. Until Dec 2026 the session copy from the app's open won,
+    // and the copy taken just before a Replace was hidden behind it.
+    return [...describe(manual, 'manual'), ...describe(session, 'session'), ...describe(auto, 'auto')]
         .filter((b) => Number.isFinite(b.timestamp))
         .filter((b) => {
             if (!b.stamp) return true;

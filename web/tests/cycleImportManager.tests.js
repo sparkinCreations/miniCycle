@@ -128,7 +128,7 @@ export async function runCycleImportManagerTests(resultsDiv) {
     // MUST be mocked — without it the import falls back to location.reload().
     // mode: 'progress' preserves completed/dueDate; omitting showChoiceModal
     // defaults to 'template' (which resets them by design).
-    async function runImport(fileObj, { mode = 'progress', seedCycles = {} } = {}) {
+    async function runImport(fileObj, { mode = 'progress', seedCycles = {}, sameName = null, confirm = true, backup = () => true } = {}) {
         const state = {
             schemaVersion: '2.6',
             metadata: { createdAt: 1, lastModified: 1, totalRoutinesCreated: 0 },
@@ -138,6 +138,9 @@ export async function runCycleImportManagerTests(resultsDiv) {
             userProgress: {}
         };
         const notifications = [];
+        const backups = [];
+        const confirms = [];
+        const choicesSeen = [];
         mod.setCycleImportManagerDependencies({
             AppState: {
                 isReady: () => true,
@@ -152,10 +155,19 @@ export async function runCycleImportManagerTests(resultsDiv) {
             hideLoader: () => {},
             // Always pass a choice-modal mock: DI setters MERGE, so omitting it
             // would leave a previous test's mock (and its mode) active.
-            showChoiceModal: ({ callback }) => callback(mode)
+            // The import-mode question, then (for a name the user already has)
+            // keep-both-or-replace: `sameName` answers that one; null keeps the
+            // old tests' behaviour (the mode value is not 'replace': keep both).
+            showChoiceModal: ({ choices, callback }) => {
+                const isNameQuestion = choices.some(c => c.value === 'replace');
+                if (isNameQuestion) { choicesSeen.push(choices); callback(sameName === null ? 'keep' : sameName === 'cancel' ? null : sameName); }
+                else callback(mode);
+            },
+            showConfirmationModal: ({ destructive, callback }) => { confirms.push({ destructive }); callback(confirm); },
+            BackupManager: () => ({ createManualBackup: async (name) => { backups.push(name); const r = backup(); if (r instanceof Error) throw r; return r; } })
         });
         await mod.processImportedData(JSON.stringify(fileObj));
-        return { state, notifications };
+        return { state, notifications, backups, confirms, choicesSeen };
     }
 
     function importedCycle(state) {
@@ -176,6 +188,60 @@ export async function runCycleImportManagerTests(resultsDiv) {
         if (t.dueDate !== '2026-01-15') throw new Error(`dueDate lost: ${t.dueDate}`);
         if (t.priority !== 'high') throw new Error(`priority lost: ${t.priority}`);
         if (t.id !== 't1') throw new Error('valid id should round-trip');
+    });
+
+    // ── Same name: keep both, or replace (Dec 2026) ─────────────────────────
+    const seedMorning = () => ({
+        'routine-old': { id: 'routine-old', title: 'Morning', tasks: [{ id: 'old-1', text: 'Old step', completed: false }], cycleCount: 7, createdAt: 100, history: { events: [{ id: 'e1' }], maxEvents: 100 } },
+        'routine-other': { id: 'routine-other', title: 'Evening', tasks: [], cycleCount: 2, createdAt: 200 }
+    });
+    const morningFile = { name: 'Morning', title: 'Morning', tasks: [{ id: 'new-1', text: 'New step', completed: false }], cycleCount: 3 };
+
+    await test('same name: Replace writes over that routine in place, after a backup, and keeps the others', async () => {
+        const { state, notifications, backups, confirms } = await runImport(morningFile, { seedCycles: seedMorning(), sameName: 'replace' });
+        const routines = state.data.routine;
+        if (Object.keys(routines).join(',') !== 'routine-old,routine-other') throw new Error(`routines: ${Object.keys(routines)} — the replace should keep its key and place`);
+        const replaced = routines['routine-old'];
+        if (replaced.id !== 'routine-old' || replaced.title !== 'Morning') throw new Error(`identity: ${replaced.id} / ${replaced.title}`);
+        if (replaced.tasks.map(t => t.text).join() !== 'New step') throw new Error(`tasks: ${replaced.tasks.map(t => t.text)}`);
+        if (replaced.cycleCount !== 3) throw new Error(`progress should be the file's: ${replaced.cycleCount}`);
+        if (state.appState.activeRoutineId !== 'routine-old') throw new Error('the replaced routine should be open');
+        if (routines['routine-other'].cycleCount !== 2) throw new Error('another routine changed');
+        if (state.metadata.totalRoutinesCreated !== 0) throw new Error('a replace is not a new routine');
+        if (confirms.length !== 1 || confirms[0].destructive !== true) throw new Error('should confirm, as a destructive action');
+        if (backups.length !== 1 || !backups[0].includes('Morning')) throw new Error(`backup first: ${JSON.stringify(backups)}`);
+        // The notice follows the in-place redraw (a short delay in processImportedData).
+        await new Promise(resolve => setTimeout(resolve, 600));
+        if (!notifications.some(n => /replaced/i.test(n.msg))) throw new Error(`notice: ${JSON.stringify(notifications)}`);
+    });
+
+    await test('same name: Keep both imports a numbered copy, as before, and offers the numbered name', async () => {
+        const { state, choicesSeen, backups } = await runImport(morningFile, { seedCycles: seedMorning(), sameName: 'keep' });
+        const titles = Object.values(state.data.routine).map(r => r.title).sort();
+        if (titles.join('|') !== 'Evening|Morning|Morning (2)') throw new Error(`titles: ${titles}`);
+        if (state.data.routine['routine-old'].tasks[0].text !== 'Old step') throw new Error('the existing routine changed');
+        if (!choicesSeen[0].find(c => c.value === 'keep').description.includes('Morning (2)')) throw new Error('Keep both should say the name it will get');
+        if (backups.length !== 0) throw new Error('no backup is needed to keep both');
+    });
+
+    for (const [why, opts] of [
+        ['cancelled at the name question', { sameName: 'cancel' }],
+        ['the replace not confirmed', { sameName: 'replace', confirm: false }],
+        ['the backup failing', { sameName: 'replace', backup: () => new Error('quota') }]
+    ]) {
+        await test(`same name: nothing changes with ${why}`, async () => {
+            const seed = seedMorning();
+            const before = JSON.stringify(seed);
+            const { state, notifications } = await runImport(morningFile, { seedCycles: seed, ...opts });
+            if (JSON.stringify(state.data.routine) !== before) throw new Error('the routines changed');
+            if (why.startsWith('the backup') && !notifications.some(n => n.type === 'error')) throw new Error('the failed backup should be reported');
+        });
+    }
+
+    await test('no routine of that name: no extra question', async () => {
+        const { choicesSeen, state } = await runImport({ name: 'Brand new', tasks: [{ id: 'x', text: 'X' }] }, { seedCycles: seedMorning(), sameName: 'replace' });
+        if (choicesSeen.length !== 0) throw new Error('asked about a name nobody has');
+        if (Object.keys(state.data.routine).length !== 3) throw new Error('should import alongside');
     });
 
     await test('template mode (default) resets completed and dueDate', async () => {

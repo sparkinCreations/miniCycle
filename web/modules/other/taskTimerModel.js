@@ -79,6 +79,7 @@ export const END_REASON = Object.freeze({
     ALL_TASKS_COMPLETED: 'all_tasks_completed',
     MODE_CHANGED: 'mode_changed',
     CYCLE_UNDONE: 'cycle_undone',
+    ROUTINE_REPLACED: 'routine_replaced',
     TASK_CLEARED: 'task_cleared',
     PLUGIN_DISABLED: 'plugin_disabled',
     INTERRUPTED: 'interrupted'
@@ -390,6 +391,31 @@ function completeJustResetCycle(data, { routineId, now, cycleNumber }) {
 }
 
 /**
+ * The routine was replaced by an import: what was timed for the old one —
+ * its cycles, its cycle in progress, its To-Do times — goes with it, as its
+ * history does. A run in it stops first.
+ * @param {Object} data
+ * @param {string} routineId
+ * @param {number} now
+ * @returns {boolean} True when something was dropped
+ */
+export function forgetRoutine(data, routineId, now) {
+    ensureTimerData(data);
+    let changed = false;
+    if (data.running && data.running.routineId === routineId) {
+        stopRoutine(data, { now, reason: END_REASON.ROUTINE_REPLACED });
+        changed = true;
+    }
+    for (const store of [data.open, data.cycles, data.todo, data.todoDone]) {
+        if (own(store, routineId)) {
+            delete store[routineId];
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+/**
  * Undo took back a cycle completion: the cycle it filed becomes the cycle in
  * progress again, with all its time, PAUSED — the user presses Play or Resume
  * to go on. Undo snapshots hold the routine, not plugin data, so without this
@@ -678,7 +704,9 @@ const EVENT_HANDLERS = Object.freeze({
     routineSwitched: (ctx, event) => !!ctx.data.running && ctx.data.running.routineId !== event.toRoutineId
         && stopRoutine(ctx.data, { now: ctx.timeOf(event), reason: END_REASON.ROUTINE_SWITCHED }),
 
-    pluginHidden: (ctx, event) => stopRunIn(ctx, event, END_REASON.PLUGIN_DISABLED)
+    pluginHidden: (ctx, event) => stopRunIn(ctx, event, END_REASON.PLUGIN_DISABLED),
+
+    routineReplaced: (ctx, event) => forgetRoutine(ctx.data, event.routineId, ctx.timeOf(event))
 });
 
 // ---------------------------------------------------------------------------

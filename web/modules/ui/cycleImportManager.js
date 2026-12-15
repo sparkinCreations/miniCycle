@@ -23,7 +23,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { normalizeRecurringSettings, acceptPublishedSchemaRecurring } from '../recurring/recurringSettings.js';
 import { buildRecurringTemplate } from '../recurring/recurringTemplate.js';
 import { isValidHex } from '../utils/styleValidators.js';
-import { fitText, stripDirectionControls } from '../utils/nameUtils.js';
+import { fitText, stripDirectionControls, findRoutineKeyByName } from '../utils/nameUtils.js';
 import { getRoutines, setActiveRoutineId } from '../utils/cycleMode.js';
 import { GlobalUtils } from '../utils/globalUtils.js';
 import { isPriorityLevel, getLegacyPriorityLevel, getLevelForColor, collectSwatchSets } from '../utils/priorityLevel.js';
@@ -102,7 +102,11 @@ const di = createDIModule('CycleImportManager', {
     loadMiniCycle: optional(null),  // For in-place UI refresh after import (replaces location.reload)
     showLoader: optional(null),  // Loading overlay from uiBoot
     hideLoader: optional(null),   // Loading overlay from uiBoot
-    onCycleCreated: optional(null)  // Initializes per-cycle undo stacks for the imported routine
+    onCycleCreated: optional(null),  // Initializes per-cycle undo stacks for the imported routine
+    // Replace a routine of the same name (Dec 2026): asked, confirmed, and a
+    // backup taken first. Without either, an import keeps both, as before.
+    showConfirmationModal: optional(null),
+    BackupManager: optional(null)    // instance accessor (call it)
 });
 
 /** @type {{AppState: Object, showNotification: Function, safeAddEventListener: Function, DataValidator: Object|null, calculateNextOccurrence: Function|null, AppMeta: Object|null}} */
@@ -607,6 +611,73 @@ export function isBackupFile(data) {
 }
 
 /**
+ * An import named like an existing routine: ask whether to keep both or
+ * replace that routine, confirm a replace (it destroys the routine's tasks,
+ * progress and history), and take a backup of the whole app first so the
+ * routine as it was can be restored (Settings → Automatic Backups).
+ *
+ * Without the choice dialog, or with no routine of that name, nothing is asked
+ * and the import keeps both, as it always has.
+ *
+ * @param {string} name - The imported routine's (sanitised) title
+ * @param {Object} existingCycles - The routines map
+ * @returns {Promise<string|null|undefined>} The key to replace; null to keep
+ *   both; undefined to stop (cancelled, not confirmed, or the backup failed)
+ */
+async function chooseReplaceTarget(name, existingCycles) {
+    const key = findRoutineKeyByName(existingCycles, name);
+    if (!key || typeof _deps.showChoiceModal !== 'function') return null;
+
+    const keptName = getUniqueCycleName(name, existingCycles).name;
+    const choice = await new Promise((resolve) => {
+        _deps.showChoiceModal({
+            title: getLabel('modal.importSameNameTitle'),
+            icon: 'file-upload',
+            message: getLabel('modal.importSameNameMessage', { vars: { name } }),
+            choices: [
+                { text: getLabel('modal.importKeepBoth'), value: 'keep', description: getLabel('modal.importKeepBothDesc', { vars: { name: keptName } }) },
+                { text: getLabel('modal.importReplace', { vars: { name } }), value: 'replace', description: getLabel('modal.importReplaceDesc') }
+            ],
+            cancelText: getLabel('button.cancel'),
+            callback: resolve
+        });
+    });
+    if (choice === null || choice === undefined) return undefined;
+    if (choice !== 'replace') return null;
+
+    if (typeof _deps.showConfirmationModal !== 'function') return undefined;
+    const confirmed = await new Promise((resolve) => {
+        _deps.showConfirmationModal({
+            title: getLabel('modal.importReplaceConfirmTitle', { vars: { name } }),
+            icon: 'file-upload',
+            message: getLabel('modal.importReplaceConfirmMessage'),
+            confirmText: getLabel('modal.importReplaceConfirm'),
+            cancelText: getLabel('button.cancel'),
+            destructive: true,
+            callback: (ok) => resolve(ok === true)
+        });
+    });
+    if (!confirmed) return undefined;
+
+    // The way back: the whole app as it is now, listed in Settings →
+    // Automatic Backups. No backup, no replace.
+    let saved = false;
+    try {
+        const backupManager = typeof _deps.BackupManager === 'function' ? _deps.BackupManager() : null;
+        if (backupManager && typeof backupManager.createManualBackup === 'function') {
+            saved = (await backupManager.createManualBackup(getLabel('modal.importReplaceBackupName', { vars: { name } }))) !== false;
+        }
+    } catch (error) {
+        console.error('Backup before replace failed:', error);
+    }
+    if (!saved) {
+        _deps.showNotification(getLabel('notify.importReplaceBackupFailed', { vars: { name } }), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
+        return undefined;
+    }
+    return key;
+}
+
+/**
  * Process imported cycle data
  * @param {string} fileContent - Raw file content
  * @returns {Promise<void>}
@@ -707,8 +778,9 @@ export async function processImportedData(fileContent) {
 
     // The imported routine's key and id: a generated id, never its title (until
     // Nov 2026 import filed it under the title; AppState._repairRoutineKeys
-    // re-keys those). Same id maker as creation and the 2.6 migration.
-    const cycleId = GlobalUtils.generateId('routine');
+    // re-keys those). Same id maker as creation and the 2.6 migration. A
+    // Replace (below) writes over the existing routine's id instead.
+    let cycleId = GlobalUtils.generateId('routine');
 
     // Validate and sanitize all task data
     const importTimestamp = Date.now();
@@ -842,7 +914,14 @@ export async function processImportedData(fileContent) {
 
     // ✅ Get unique name (auto-increment if duplicate) - use title as storage key
     const existingCycles = getRoutines(appState.get()) || {};
-    const { name: finalCycleTitle, wasModified: titleWasModified } = getUniqueCycleName(cycleTitle, existingCycles);
+    // Named like a routine the user has: keep both (the import gets a numbered
+    // name, as before), or replace that one.
+    const replaceId = await chooseReplaceTarget(cycleTitle, existingCycles);
+    if (replaceId === undefined) return;   // cancelled, or the backup failed
+    if (replaceId) cycleId = replaceId;
+    const { name: finalCycleTitle, wasModified: titleWasModified } = replaceId
+        ? { name: cycleTitle, wasModified: false }
+        : getUniqueCycleName(cycleTitle, existingCycles);
 
 
     // Security: Merge imported template metadata with sanitized text from tasks.
@@ -1116,7 +1195,9 @@ export async function processImportedData(fileContent) {
         };
 
         setActiveRoutineId(state, cycleId);
-        state.metadata.totalRoutinesCreated = (state.metadata.totalRoutinesCreated || 0) + 1;
+        // A replace keeps the routine's place in the list (same key, so same
+        // order) and is not a new routine for the creation count.
+        if (!replaceId) state.metadata.totalRoutinesCreated = (state.metadata.totalRoutinesCreated || 0) + 1;
     }, true); // immediate save
 
     // Initialize empty undo stacks for the imported cycle and reset the
@@ -1140,7 +1221,9 @@ export async function processImportedData(fileContent) {
     let importMessage = '';
     let messageType = 'success';
 
-    if (themeWasDowngraded) {
+    if (replaceId) {
+        importMessage = getLabel('notify.importReplaced', { vars: { name: finalCycleTitle } });
+    } else if (themeWasDowngraded) {
         const themeName = getThemeDefinitionSafe(importedTheme)?.name ?? importedTheme;
         // Name the theme actually applied. resolvedTheme is the user's defaultTheme
         // here, which is not always Classic — the label used to claim it was.

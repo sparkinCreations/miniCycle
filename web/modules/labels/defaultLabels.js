@@ -357,6 +357,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerReasonAllTasksCompleted: 'All {taskWord} done',
         taskTimerReasonModeChanged:     'Mode changed',
         taskTimerReasonCycleUndone:     '{cycleTitle} undone',
+        taskTimerReasonRoutineReplaced: 'Routine replaced',
         taskTimerReasonTaskCleared:     'Cleared',
         // Notifications.
         taskTimerTaskDone:        'That {taskOne} is already checked off.',
@@ -971,6 +972,8 @@ export const DEFAULT_LABELS = deepFreeze({
         importSuccess:           '"{name}" imported successfully!',
         importTruncated:         '"{name}" imported but exceeded {limit} task limit. {count} task(s) not imported.',
         importNameCollision:     'Name "{original}" already exists. Imported as "{name}".',
+        importReplaced:          '"{name}" was replaced by the imported routine. The one before is in Settings → Automatic Backups.',
+        importReplaceBackupFailed: 'A backup could not be saved first, so "{name}" was not replaced.',
         importWithRecurring:     '"{name}" imported with {count} recurring task(s)!',
         importOfflineReopen:     'Close and reopen the app to see your changes',
         importLoading:           'Loading routines...',
@@ -1367,6 +1370,19 @@ export const DEFAULT_LABELS = deepFreeze({
         importAsTemplateDesc:     'Start fresh — all progress reset',
         importWithProgress:       'Import with Progress',
         importWithProgressDesc:   'Keep cycle count, completed tasks, and due dates',
+        // An import named like a routine the user has (cycleImportManager): keep
+        // both, as before (the import gets a numbered name), or replace that one.
+        importSameNameTitle:      'Routine already exists',
+        importSameNameMessage:    'You already have a routine named "{name}".',
+        importKeepBoth:           'Keep both',
+        importKeepBothDesc:       'Import it as "{name}"',
+        importReplace:            'Replace "{name}"',
+        importReplaceDesc:        'Its tasks, progress and history are replaced by the file\'s',
+        importReplaceConfirmTitle: 'Replace "{name}"?',
+        importReplaceConfirmMessage: 'Its tasks, cycle count and history are replaced by the file\'s. Your routines as they are now are saved first, in Settings → Data Management → Automatic Backups.',
+        importReplaceConfirm:     'Replace',
+        // The name of the backup taken just before (Settings → Automatic Backups).
+        importReplaceBackupName:  'Before replacing "{name}"',
         // Share-side mirror of the import pair (C-06 follow-up): the SENDER
         // chooses what leaves the device.
         shareModeTitle:           'Share Routine',
@@ -1775,7 +1791,7 @@ export const DEFAULT_LABELS = deepFreeze({
         autoBackupsListLabel:   'Automatic backups',
         autoBackupKindSession:  'Automatic backup, saved when the app opened',
         autoBackupKindSessionHide: 'Automatic backup, saved when you left the app',
-        autoBackupKindManual:   'Safety copy, saved before a restore or reset',
+        autoBackupKindManual:   'Safety copy, saved before a restore, reset or replace',
         autoBackupKindAuto:     'Automatic backup, daily',
         autoBackupKindFile:     'Backup file in {folder}',
         autoBackupFileMeta:     '{date} · {size} KB',

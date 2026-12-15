@@ -280,6 +280,20 @@ export async function runNameUtilsTests(resultsDiv) {
         if (cycleNameExists('Legacy', { 'Legacy': {} }) !== true) throw new Error('legacy key name not reserved');
     });
 
+    await test('findRoutineKeyByName: the key of the routine with exactly that name, or null', () => {
+        const routines = {
+            'r-1': { id: 'r-1', title: 'Morning' },
+            'r-2': { id: 'r-2', title: 'Evening' },
+            'r-3': { id: 'r-3', title: 'Morning' },
+            Legacy: { tasks: [] }
+        };
+        if (mod.findRoutineKeyByName(routines, 'Morning') !== 'r-1') throw new Error('the first routine of that name');
+        if (mod.findRoutineKeyByName(routines, 'morning') !== null) throw new Error('names match exactly');
+        if (mod.findRoutineKeyByName(routines, 'Legacy') !== 'Legacy') throw new Error('a legacy entry is named by its key');
+        if (mod.findRoutineKeyByName(routines, 'constructor') !== null) throw new Error('no prototype names');
+        if (mod.findRoutineKeyByName(null, 'Morning') !== null || mod.findRoutineKeyByName(routines, '') !== null) throw new Error('odd input');
+    });
+
     await test('names stay ordinary for Object.prototype words on an id-keyed map', () => {
         const map = { 'routine-1': { id: 'routine-1', title: 'Morning' } };
         for (const word of ['constructor', 'toString', 'valueOf', 'hasOwnProperty']) {

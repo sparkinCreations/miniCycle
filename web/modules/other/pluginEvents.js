@@ -38,6 +38,10 @@ export const PLUGIN_EVENT = Object.freeze({
     // The routine moved between Auto Cycle, Manual Cycle and To-Do (utils/cycleMode.js getCycleMode).
     ROUTINE_MODE_CHANGED: 'routineModeChanged',
     ROUTINE_REMOVED: 'routineRemoved',
+    // A routine written over in place: same id, a new createdAt (an import's
+    // Replace, cycleImportManager). Its tasks are a different list now, so no
+    // task events are derived for it; a plugin drops what it held for the old one.
+    ROUTINE_REPLACED: 'routineReplaced',
     ROUTINE_SWITCHED: 'routineSwitched',
     // Sent only to the plugin they are about (derivePluginVisibilityEvents).
     PLUGIN_SHOWN: 'pluginShown',
@@ -149,10 +153,22 @@ function diffRoutine(routineId, before, after, emit) {
 }
 
 /**
+ * Only creating a routine sets `createdAt`; a routine whose id stayed while
+ * its createdAt changed was written over (an import's Replace).
+ * @param {Object} before
+ * @param {Object} after
+ * @returns {boolean}
+ */
+function wasReplaced(before, after) {
+    return typeof after.createdAt === 'number' && after.createdAt !== before.createdAt;
+}
+
+/**
  * Derive the plugin events implied by one state change.
  *
  * Order (stable, relied on by plugins):
- *   1. per routine present before and after, in the NEW state's key order:
+ *   1. per routine present before and after, in the NEW state's key order
+ *      (a routine written over in place gives routineReplaced instead):
  *      taskRemoved → taskCompleted / taskUncompleted → taskAdded →
  *      allTasksCompleted → cycleCompleted / cycleUncompleted → routineModeChanged
  *      (each with `mode`, the routine's mode after the update;
@@ -196,7 +212,9 @@ export function derivePluginEvents(oldState, newState, context = {}) {
     for (const routineId of Object.keys(newRoutines)) {
         const before = getRoutine(oldState, routineId);
         const after = getRoutine(newState, routineId);
-        if (before && after) diffRoutine(routineId, before, after, emit);
+        if (!before || !after) continue;
+        if (wasReplaced(before, after)) emit(PLUGIN_EVENT.ROUTINE_REPLACED, { routineId, mode: getCycleMode(after) });
+        else diffRoutine(routineId, before, after, emit);
     }
 
     // 2. Routines that are gone.
