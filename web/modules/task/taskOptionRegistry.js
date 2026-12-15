@@ -11,8 +11,16 @@
  *     icon:      'play' | (ctx) => 'pause', // a name from utils/icons.js
  *     labelKey:  'plugin.x' | (ctx) => key, // a defaultLabels.js key: name, title, long-press hint
  *     isPressed: (ctx) => boolean,          // optional; makes it a toggle (aria-pressed)
+ *     noteId:    'taskTimer.time',          // optional; the task note (taskNoteRegistry) that shows
+ *                                           // what this button does to the task
  *     onClick:   (ctx) => void | Promise    // ctx = { taskId, routineId }
  *   }
+ *
+ * `noteId` matters only on the Focus View Task panel, whose buttons are drawn
+ * LABELLED below the arrows: there the note is drawn beside its button instead
+ * of under the task's name, and while the note shows the button is an icon
+ * (Task Timer: "0:07" with pause); with no note yet it keeps its label
+ * ("Start timer"). The task rows are unchanged.
  *
  * A definition is drawn only in routines the user turned the plugin on for:
  * state.plugins[pluginId].requestedEnabled and enabledRoutineIds (pluginData.js).
@@ -48,6 +56,7 @@ function describeProblem(def) {
     if (typeof def.labelKey !== 'string' && typeof def.labelKey !== 'function') return 'labelKey must be a key or a function';
     if (typeof def.onClick !== 'function') return 'onClick must be a function';
     if (def.isPressed !== undefined && typeof def.isPressed !== 'function') return 'isPressed must be a function';
+    if (def.noteId !== undefined && (typeof def.noteId !== 'string' || !OPTION_ID_PATTERN.test(def.noteId))) return 'invalid noteId';
     return null;
 }
 
@@ -139,15 +148,22 @@ export function applyTaskOptionState(button, def, ctx) {
     // panel's): icon and visible label, which name it, so no aria-label or
     // title; and no aria-pressed, since its label already says what a press
     // does ("Start timer" / "Pause timer") and a pressed state that also
-    // renames itself reads twice.
+    // renames itself reads twice. One with a note (def.noteId) becomes an
+    // icon beside it, its label hidden (.btn-icon), so it is named by
+    // aria-label as well, the same words as the label.
     if (button.dataset.pluginOptionLabelled === 'true') {
         if (button.dataset.pluginIcon !== iconName || button.dataset.pluginLabel !== label) {
             button.dataset.pluginIcon = iconName;
             button.dataset.pluginLabel = label;
             const icon = createIconElement(iconName);   // aria-hidden wrapper
             const text = document.createElement('span');
+            text.className = `${DOM_CLASSES.BTN_LABEL} ${DOM_CLASSES.PLUGIN_OPTION_LABEL}`;
             text.textContent = label;
             button.replaceChildren(icon, text);
+        }
+        if (def.noteId) {
+            button.setAttribute('aria-label', label);
+            button.setAttribute('title', label);
         }
         if (typeof def.isPressed === 'function') {
             button.classList.toggle(DOM_CLASSES.ACTIVE, resolve(def.isPressed, ctx, false) === true);

@@ -21,9 +21,11 @@
  *    renders task 1.
  *  - Plugins (Dec 2026) reach the card through the same registries as the
  *    task rows, never with code of their own here: their task buttons are
- *    drawn LABELLED under Complete task (taskOptionRegistry; Task Timer's
- *    Start / Pause timer), their notes join the indicators row under the
- *    name (taskNoteRegistry: the card carries the shown task's id), and
+ *    drawn LABELLED below the arrows (taskOptionRegistry; Task Timer's
+ *    Start timer), their notes join the indicators row under the name
+ *    (taskNoteRegistry: the card carries the shown task's id) — except a
+ *    note a button names as its own (def.noteId), which sits beside that
+ *    button, the button then an icon (Task Timer: "0:07" ⏸) — and
  *    while this panel is the one showing, their routine footer (the Timer
  *    Strip, when the user turned it on) sits at the bottom of this card
  *    (routineFooterRegistry), so the panel redraws footers on panel and
@@ -87,6 +89,8 @@ export class FocusTaskPanel {
         this._boundTouchMove = (e) => this._onPanelTouchMove(e);
         this._boundTouchEnd = () => { this._touch.tracking = false; };
         this._boundPluginClick = (e) => this._onPluginActionClick(e);
+        /** @type {Map<HTMLElement, MutationObserver>} A plugin item -> the watch on its note slot */
+        this._noteSlotObservers = new Map();
         // The Timer Strip follows the panel the user is on (routineFooterRegistry).
         this._boundFootersFollow = () => renderRoutineFooters(this.deps.AppState.get());
         this.initialized = false;
@@ -136,6 +140,8 @@ export class FocusTaskPanel {
         }
         const { completeBtn, prevBtn, nextBtn, panel, pluginActions } = this.elements;
         pluginActions?.removeEventListener('click', this._boundPluginClick);
+        this._noteSlotObservers.forEach(observer => observer.disconnect());
+        this._noteSlotObservers.clear();
         if (typeof document !== 'undefined') {
             for (const name of [EVENTS.PANEL_CAROUSEL_CHANGED, EVENTS.FOCUS_MODE_ACTIVATED, EVENTS.FOCUS_MODE_DEACTIVATED]) {
                 document.removeEventListener(name, this._boundFootersFollow);
@@ -254,6 +260,7 @@ export class FocusTaskPanel {
             card.style.removeProperty('--focus-task-priority');
             // No task on the card: no plugin buttons, no task note.
             delete card.dataset.taskId;
+            [...(this.elements.pluginActions?.children || [])].forEach(item => this._unwatchNoteSlot(item));
             this.elements.pluginActions?.replaceChildren();
             clearTaskNotesOn(card);
             return;
@@ -307,11 +314,15 @@ export class FocusTaskPanel {
     }
 
     /**
-     * Plugins' task buttons for the shown task, labelled, under Complete task
-     * (Task Timer's Start / Pause timer). The same definitions as the task
-     * rows' buttons; a button already there for the same option and task is
-     * kept and updated, so pressing it (the plugin then writes state, and the
-     * state change redraws the card) does not drop keyboard focus.
+     * Plugins' task buttons for the shown task, below the arrows, so Complete
+     * task and the arrows keep their place with or without plugins. The same
+     * definitions as the task rows' buttons, drawn labelled ("Start timer").
+     * A button with a note (def.noteId, Task Timer's time) has a slot beside
+     * it that the note registry draws that note into instead of under the
+     * task's name; while the note shows, the button is an icon ("0:07" ⏸,
+     * _watchNoteSlot). An item already there for the same option is kept and
+     * updated, so pressing it (the plugin then writes state, and the state
+     * change redraws the card) does not drop keyboard focus.
      * @param {Object} task
      */
     _renderPluginActions(task) {
@@ -320,23 +331,68 @@ export class FocusTaskPanel {
         const state = this.deps.AppState.get();
         const routineId = getActiveRoutineId(state);
         const ctx = { taskId: task.id, routineId };
-        const kept = new Map([...host.children].map(button => [button.dataset.pluginOption, button]));
-        const buttons = getTaskOptionsForRoutine(state, routineId).map(def => {
-            let button = kept.get(def.id);
-            if (!button) {
-                button = document.createElement('button');
-                button.type = 'button';
-                button.classList.add(DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.FOCUS_TASK_PLUGIN_BTN);
-                button.dataset.pluginOption = def.id;
-                button.dataset.pluginOptionLabelled = 'true';
-            }
+        const kept = new Map([...host.children].map(item => [item.dataset.pluginItem, item]));
+        const items = getTaskOptionsForRoutine(state, routineId).map(def => {
+            let item = kept.get(def.id);
+            if (!item) item = this._createPluginItem(def);
+            const button = item.querySelector(DATA_SELECTORS.pluginTaskOptionById(def.id));
             // Which task it acts on, for its click and for refreshTaskOption().
             button._pluginOptionContext = ctx;
             applyTaskOptionState(button, def, ctx);
-            return button;
+            return item;
         });
-        const same = buttons.length === host.children.length && buttons.every((button, i) => host.children[i] === button);
-        if (!same) host.replaceChildren(...buttons);
+        const same = items.length === host.children.length && items.every((item, i) => host.children[i] === item);
+        if (!same) {
+            [...host.children].forEach(item => { if (!items.includes(item)) this._unwatchNoteSlot(item); });
+            host.replaceChildren(...items);
+        }
+    }
+
+    /**
+     * One plugin button on the card, in its item: the button, and before it
+     * the slot for its note when it has one.
+     * @param {Object} def - The task option definition
+     * @returns {HTMLElement}
+     */
+    _createPluginItem(def) {
+        const item = document.createElement('div');
+        item.className = DOM_CLASSES.FOCUS_TASK_PLUGIN_ITEM;
+        item.dataset.pluginItem = def.id;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.classList.add(DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.FOCUS_TASK_PLUGIN_BTN);
+        button.dataset.pluginOption = def.id;
+        button.dataset.pluginOptionLabelled = 'true';
+        if (def.noteId) {
+            const slot = document.createElement('span');
+            slot.className = DOM_CLASSES.FOCUS_TASK_PLUGIN_NOTE;
+            slot.dataset.taskNoteSlotFor = def.noteId;
+            item.appendChild(slot);
+            this._watchNoteSlot(item, slot, button);
+        }
+        item.appendChild(button);
+        return item;
+    }
+
+    /**
+     * The button beside a note is an icon while the note shows and labelled
+     * while it does not. The note comes and goes through the note registry —
+     * after a list render, or a plugin's own refreshTaskNote() — not through
+     * this panel, so the slot is watched rather than read after a render.
+     * childList only: the note's ticking time does not wake it.
+     */
+    _watchNoteSlot(item, slot, button) {
+        const sync = () => button.classList.toggle(DOM_CLASSES.BTN_ICON, slot.childElementCount > 0);
+        sync();
+        if (typeof MutationObserver === 'undefined') return;
+        const observer = new MutationObserver(sync);
+        observer.observe(slot, { childList: true });
+        this._noteSlotObservers.set(item, observer);
+    }
+
+    _unwatchNoteSlot(item) {
+        this._noteSlotObservers.get(item)?.disconnect();
+        this._noteSlotObservers.delete(item);
     }
 
     /** A plugin button on the card was pressed: run its definition for the shown task. */

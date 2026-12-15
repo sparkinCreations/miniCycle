@@ -39,11 +39,11 @@ export async function runFocusTaskPanelTests(resultsDiv) {
                         <span id="focus-task-reset-indicator" class="hidden" role="img"></span>
                     </div>
                     <button type="button" id="focus-task-complete-btn"></button>
-                    <div id="focus-task-plugin-actions"></div>
                     <div class="focus-task-nav">
                         <button type="button" id="focus-task-prev-btn"></button>
                         <button type="button" id="focus-task-next-btn"></button>
                     </div>
+                    <div id="focus-task-plugin-actions"></div>
                     <div id="focus-task-alldone" class="hidden">
                         <div id="focus-task-alldone-text"></div>
                         <div id="focus-task-alldone-hint"></div>
@@ -492,7 +492,7 @@ export async function runFocusTaskPanelTests(resultsDiv) {
         plugins: { demo: { requestedEnabled: true, enabledRoutineIds: ['r1'], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null } }
     });
 
-    await test('a plugin\'s task button is drawn LABELLED under Complete task, acts on the shown task, and keeps focus when pressed', async () => {
+    await test('a plugin\'s task button is drawn LABELLED below the arrows, acts on the shown task, and keeps focus when pressed', async () => {
         const host = buildPanelFixture();
         let running = null;
         const unregister = registerTaskOption({
@@ -515,6 +515,9 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             if (!button().classList.contains('btn') || !button().classList.contains('btn-secondary')) throw new Error('not on the button system');
             if (button().hasAttribute('aria-pressed')) throw new Error('a labelled button that renames itself should not also be a pressed toggle');
             if (complete.compareDocumentPosition(button()) !== Node.DOCUMENT_POSITION_FOLLOWING) throw new Error('not under Complete task');
+            // Below the arrows, so Complete task and the arrows keep their place with or without plugins.
+            if (host.querySelector('#focus-task-next-btn').compareDocumentPosition(button()) !== Node.DOCUMENT_POSITION_FOLLOWING) throw new Error('not below the arrows');
+            if (button().classList.contains('btn-icon')) throw new Error('a button with no note of its own stays labelled');
             const pressed = button();
             pressed.focus();
             pressed.click();
@@ -567,6 +570,50 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             if ('taskId' in card.dataset || card.querySelector('.task-notes')) throw new Error('a note or id was left with no task shown');
             panel.destroy();
         } finally { unregister(); host.remove(); }
+    });
+
+    await test('a button\'s own note (noteId) sits beside it, not under the name, and the button is an icon only while that note shows', async () => {
+        const host = buildPanelFixture();
+        const times = { a: 0, b: 0 };
+        const unregisterNote = registerTaskNote({
+            id: 'demo.time', pluginId: 'demo',
+            render: ({ taskId }, existing) => {
+                if (!times[taskId]) return null;   // never timed: nothing, so the button keeps "Start timer"
+                const note = existing || document.createElement('span');
+                note.textContent = `0:0${times[taskId]}`;
+                return note;
+            }
+        });
+        const unregisterOption = registerTaskOption({
+            id: 'demo.play', pluginId: 'demo', noteId: 'demo.time',
+            icon: 'play', labelKey: 'plugin.taskTimerStart',
+            onClick: (ctx) => { times[ctx.taskId] = 7; }
+        });
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0));   // the slot watch is a MutationObserver
+        let panel = null;
+        try {
+            const made = await makeManager(withDemoPlugin(makeState([T('a'), T('b')])));
+            panel = made.panel;
+            const button = () => host.querySelector('#focus-task-plugin-actions [data-plugin-option="demo.play"]');
+            const slot = () => host.querySelector('#focus-task-plugin-actions [data-task-note-slot-for="demo.time"]');
+            if (!slot() || slot().nextElementSibling !== button()) throw new Error('no slot for the note before its button');
+            await settle();
+            if (button().classList.contains('btn-icon')) throw new Error('no time yet, yet the button lost its label');
+            if (button().textContent.trim() !== getLabel('plugin.taskTimerStart')) throw new Error(`label "${button().textContent.trim()}"`);
+            button().click();
+            await settle();
+            made.AppState._emit(made.AppState.get(), made.AppState.get());   // the plugin's write redraws the card
+            await settle();
+            if (!slot().querySelector('.task-note') || slot().textContent !== '0:07') throw new Error('the time is not beside its button');
+            if (host.querySelector('.focus-task-indicators .task-note')) throw new Error('the time is also under the name');
+            if (!button().classList.contains('btn-icon')) throw new Error('beside its time the button should be an icon');
+            if (button().getAttribute('aria-label') !== getLabel('plugin.taskTimerStart')) throw new Error('an icon button needs its name');
+            // The next task has no time: its note goes, and the label comes back.
+            host.querySelector('#focus-task-next-btn').click();
+            await settle();
+            if (slot().childElementCount !== 0) throw new Error('task b has no time, but a note stayed beside the button');
+            if (button().classList.contains('btn-icon')) throw new Error('the label did not come back for an untimed task');
+        } finally { panel?.destroy(); unregisterOption(); unregisterNote(); host.remove(); }
     });
 
     await test('the plugin footer (Timer Strip) moves to this card while the Task panel is showing in Focus View, and back', async () => {

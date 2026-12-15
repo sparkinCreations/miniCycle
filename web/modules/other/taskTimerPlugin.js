@@ -1252,6 +1252,8 @@ export function createTaskTimer(host, env = {}) {
             icon: (ctx) => (isTaskRunning(ctx) ? 'pause' : 'play'),
             labelKey: (ctx) => (isTaskRunning(ctx) ? 'plugin.taskTimerPause' : 'plugin.taskTimerStart'),
             isPressed: (ctx) => isTaskRunning(ctx),
+            // The Task panel draws the time beside this button, which is then an icon.
+            noteId: TASK_TIMER_NOTE_ID,
             onClick: (ctx) => pressTaskButton(ctx)
         });
         host.registerTaskNote({ id: TASK_TIMER_NOTE_ID, render: renderNote });

@@ -79,10 +79,18 @@ function findNote(row, noteId) {
  * content (checkbox + name), lined up with the name like the due-date line.
  * Not beside the name: on phones the name keeps its right edge free for the
  * three-dots button, and a note there sat under that button (Dec 2026).
+ * A host may instead keep a slot for one note (DOM_SELECTORS.TASK_NOTE_SLOT_FOR,
+ * the Task panel's beside a plugin button with that noteId): that note goes
+ * there.
  * @param {HTMLElement} row - The task's <li>
+ * @param {string} noteId
  * @returns {HTMLElement|null} Null when the row has no content to sit under
  */
-function notesLineFor(row) {
+function notesLineFor(row, noteId) {
+    // A slot kept for this one note (the Task panel's, beside the plugin
+    // button it belongs with): the note goes there, on its own.
+    const own = row.querySelector(DATA_SELECTORS.taskNoteSlotFor(noteId));
+    if (own) return own;
     const existing = row.querySelector(DOM_SELECTORS.TASK_NOTES);
     if (existing) return existing;
     const line = document.createElement('div');
@@ -137,7 +145,7 @@ function drawNote(row, def, routineId, shown) {
         existing.replaceWith(next);
         return true;
     }
-    const line = notesLineFor(row);
+    const line = notesLineFor(row, def.id);
     if (!line) return false;
     line.appendChild(next);
     return true;
@@ -217,6 +225,7 @@ export function refreshTaskNote(state, noteId, taskId) {
 export function clearTaskNotesOn(host) {
     if (!host) return;
     host.querySelectorAll(DOM_SELECTORS.TASK_NOTES).forEach(line => line.remove());
+    host.querySelectorAll(DOM_SELECTORS.TASK_NOTE_SLOT_FOR).forEach(slot => slot.replaceChildren());
 }
 
 /**

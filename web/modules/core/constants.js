@@ -1168,6 +1168,9 @@ export const DOM_CLASSES = Object.freeze({
     TASK_NOTE: 'task-note',   // a plugin's short note on a task row (task/taskNoteRegistry.js)
     TASK_NOTES: 'task-notes', // the line under a task's name that holds its plugin notes (task/taskNoteRegistry.js)
     FOCUS_TASK_PLUGIN_BTN: 'focus-task-plugin-btn', // a plugin's task button on the Focus View Task panel card, drawn with its label (task/taskOptionRegistry.js)
+    FOCUS_TASK_PLUGIN_ITEM: 'focus-task-plugin-item', // one plugin button on that card, with the slot for its note when it has one (ui/focusTaskPanel.js)
+    FOCUS_TASK_PLUGIN_NOTE: 'focus-task-plugin-note', // that slot: the button's note is drawn here, beside it, instead of under the task's name
+    PLUGIN_OPTION_LABEL: 'plugin-option-label',   // the visible label of a labelled plugin task button (task/taskOptionRegistry.js)
     // A plugin's introduction (ui/pluginIntroDialog.js; styles in task-options.css, its diagrams with their plugin's CSS)
     PLUGIN_INTRO_CONTENT: 'plugin-intro-content',
     PLUGIN_INTRO_KICKER: 'plugin-intro-kicker',
@@ -1364,6 +1367,8 @@ export const DOM_CLASSES = Object.freeze({
     BTN_SECONDARY: 'btn-secondary',
     BTN_DANGER: 'btn-danger',
     BTN_SM: 'btn-sm',                     // size modifier: a compact button inside a strip or a toolbar row
+    BTN_ICON: 'btn-icon',                 // shape modifier: a round, icon-only button the size of the touch target; its .btn-label (if any) is hidden, so it needs an aria-label
+    BTN_LABEL: 'btn-label',               // a button's visible text, the part .btn-icon hides
     CLOSE_BAR: 'close-bar',
     MODAL_CLOSE_BAR: 'modal-close-bar',   // a .close-bar flush along a padded modal's bottom (modals.css)
     // Hooks that ride alongside a system class on the same button
@@ -2170,7 +2175,7 @@ export const DOM_IDS = Object.freeze({
     // construction (see getTaskResetIndicator), so a single slot enforces that.
     FOCUS_TASK_RESET_INDICATOR: 'focus-task-reset-indicator',
     FOCUS_TASK_COMPLETE_BTN: 'focus-task-complete-btn',
-    // Plugins' task buttons for the shown task, as labelled buttons under Complete task (Task Timer's Start / Pause timer)
+    // Plugins' task buttons for the shown task, labelled, below the arrows (Task Timer's Start timer; an icon beside its time once the task has one)
     FOCUS_TASK_PLUGIN_ACTIONS: 'focus-task-plugin-actions',
     PLUGIN_INTRO_MODAL: 'plugin-intro-modal',       // a plugin's introduction (ui/pluginIntroDialog.js)
     PLUGIN_INTRO_TITLE: 'plugin-intro-title',
@@ -2335,6 +2340,7 @@ export const DOM_SELECTORS = Object.freeze({
     // Where plugin notes are drawn: every task row, and the Focus View Task panel card while it shows a task
     TASK_NOTE_HOST: '.task[data-task-id], .focus-task-card[data-task-id]',
     TASK_NOTE_SLOT: '[data-task-note-slot]',   // in a note host, the element the notes line goes INTO (the card's indicators row under the name); rows put it after .task-content
+    TASK_NOTE_SLOT_FOR: '[data-task-note-slot-for]', // in a note host, a slot for ONE note (dataset.taskNoteSlotFor = its id): the note goes there on its own, not into the notes line
     FOCUS_TASK_CARD: '#focus-task-panel .focus-task-card',
     TASK_ROW_WITH_ID: '.task[data-task-id]',   // every task row on screen that carries its task's id
     HELP_LINE_CONTROL: '[data-help-line] button',   // a plugin's own button inside its Help window line: not a tap on the window (ui/helpLineRegistry.js)
@@ -2697,6 +2703,7 @@ export const DATA_SELECTORS = Object.freeze({
     // (task/taskOptionRegistry.js). Escaped for the same reason as the ids above.
     // A plugin task button anywhere: the task rows' icon buttons and the Focus View Task panel's labelled one
     pluginTaskOptionById: (id) => `[data-plugin-option="${CSS.escape(id)}"]`,
+    taskNoteSlotFor: (noteId) => `[data-task-note-slot-for="${CSS.escape(noteId)}"]`,
     taskNoteHostById: (id) => `.task[data-task-id="${CSS.escape(id)}"], .focus-task-card[data-task-id="${CSS.escape(id)}"]`,
     TASK_ID_ELEMENT: '[data-task-id]',
     menuSectionByName: (name) => `.menu-section[data-section="${name}"]`,

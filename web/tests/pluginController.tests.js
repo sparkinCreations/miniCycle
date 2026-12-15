@@ -261,7 +261,8 @@ export async function runPluginControllerTests(resultsDiv) {
 
     await test('registry: rejects an unusable definition and a duplicate id', () => {
         const bad = [null, {}, goodOption({ id: 'has space' }), goodOption({ pluginId: '__proto__' }), goodOption({ icon: 5 }),
-            goodOption({ labelKey: null }), goodOption({ onClick: 'nope' }), goodOption({ isPressed: true })];
+            goodOption({ labelKey: null }), goodOption({ onClick: 'nope' }), goodOption({ isPressed: true }),
+            goodOption({ noteId: 7 }), goodOption({ noteId: 'has space' })];
         bad.forEach((def, i) => {
             let threw = false;
             try { registerTaskOption(def); } catch { threw = true; }
