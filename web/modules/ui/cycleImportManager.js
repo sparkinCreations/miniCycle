@@ -610,6 +610,9 @@ export function isBackupFile(data) {
         && (typeof data.miniCycleData === 'string' || data.type === 'miniCycle-backup');
 }
 
+/** The answers to "a routine of this name already exists" (chooseReplaceTarget). */
+const SAME_NAME_CHOICE = Object.freeze({ KEEP_BOTH: 'keep', REPLACE: 'replace' });
+
 /**
  * An import named like an existing routine: ask whether to keep both or
  * replace that routine, confirm a replace (it destroys the routine's tasks,
@@ -635,15 +638,15 @@ async function chooseReplaceTarget(name, existingCycles) {
             icon: 'file-upload',
             message: getLabel('modal.importSameNameMessage', { vars: { name } }),
             choices: [
-                { text: getLabel('modal.importKeepBoth'), value: 'keep', description: getLabel('modal.importKeepBothDesc', { vars: { name: keptName } }) },
-                { text: getLabel('modal.importReplace', { vars: { name } }), value: 'replace', description: getLabel('modal.importReplaceDesc') }
+                { text: getLabel('modal.importKeepBoth'), value: SAME_NAME_CHOICE.KEEP_BOTH, description: getLabel('modal.importKeepBothDesc', { vars: { name: keptName } }) },
+                { text: getLabel('modal.importReplace', { vars: { name } }), value: SAME_NAME_CHOICE.REPLACE, description: getLabel('modal.importReplaceDesc') }
             ],
             cancelText: getLabel('button.cancel'),
             callback: resolve
         });
     });
     if (choice === null || choice === undefined) return undefined;
-    if (choice !== 'replace') return null;
+    if (choice !== SAME_NAME_CHOICE.REPLACE) return null;
 
     if (typeof _deps.showConfirmationModal !== 'function') return undefined;
     const confirmed = await new Promise((resolve) => {
