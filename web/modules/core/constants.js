@@ -292,6 +292,15 @@ export const PREFERENCES = Object.freeze({
     MAX_UNDO_STEPS: 20             // Maximum undo history size
 });
 
+/**
+ * Personalization's sections by their data-section name (modalTemplates.js),
+ * for opening the modal on one (preferencesManager.openModal({ section })).
+ * @constant {Object}
+ */
+export const PREFERENCES_SECTIONS = Object.freeze({
+    LAYOUT: 'desktop-layout'       // Layout: Show Help Window and the plugins' switches (PLUGIN_SETTING_PLACES.LAYOUT)
+});
+
 // ============================================================================
 // DEBOUNCE / INTERVALS (milliseconds)
 // ============================================================================
@@ -1170,6 +1179,21 @@ export const DOM_CLASSES = Object.freeze({
     PLUGIN_INTRO_DOT: 'plugin-intro-dot',
     PLUGIN_INTRO_POSITION: 'plugin-intro-position',
     PLUGIN_INTRO_ACTIONS: 'plugin-intro-actions',
+    // The Plugins window (ui/pluginsWindow.js; styles in task-options.css)
+    PLUGINS_WINDOW_CONTENT: 'plugins-window-content',
+    PLUGINS_WINDOW_INTRO: 'plugins-window-intro',
+    PLUGINS_WINDOW_LIST: 'plugins-window-list',
+    PLUGINS_WINDOW_CARD: 'plugins-window-card',
+    PLUGINS_WINDOW_HEAD: 'plugins-window-head',
+    PLUGINS_WINDOW_NAME: 'plugins-window-name',
+    PLUGINS_WINDOW_STATUS: 'plugins-window-status',
+    PLUGINS_WINDOW_STATUS_ADDED: 'plugins-window-status--added',
+    PLUGINS_WINDOW_DESC: 'plugins-window-desc',
+    PLUGINS_WINDOW_SHOW: 'plugins-window-show',   /* the "Show in this routine" switch row */
+    PLUGINS_WINDOW_ACTIONS: 'plugins-window-actions',
+    TOGGLE_SWITCH: 'toggle-switch',
+    TOGGLE_SLIDER: 'toggle-slider',
+    BTN_COMPACT: 'btn-compact',
     THREE_DOTS_BTN: 'three-dots-btn',
     HOVER_ENABLED: 'hover-enabled',
 
@@ -2146,6 +2170,9 @@ export const DOM_IDS = Object.freeze({
     FOCUS_TASK_PLUGIN_ACTIONS: 'focus-task-plugin-actions',
     PLUGIN_INTRO_MODAL: 'plugin-intro-modal',       // a plugin's introduction (ui/pluginIntroDialog.js)
     PLUGIN_INTRO_TITLE: 'plugin-intro-title',
+    PLUGINS_MODAL: 'plugins-modal',                 // the Plugins window (ui/pluginsWindow.js)
+    PLUGINS_MODAL_TITLE: 'plugins-modal-title',
+    OPEN_PLUGINS_WINDOW: 'open-plugins-window',     // main menu → Rewards & Extras → Plugins
     FOCUS_TASK_PREV_BTN: 'focus-task-prev-btn',
     FOCUS_TASK_NEXT_BTN: 'focus-task-next-btn',
     FOCUS_TASK_ALLDONE: 'focus-task-alldone',

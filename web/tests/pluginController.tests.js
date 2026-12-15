@@ -9,6 +9,7 @@
  * - the controller (modules/other/pluginController.js)
  * - plugin buttons in the task row (modules/task/taskButtons.js)
  * - the Plugins section (modules/ui/taskOptionsCustomizer.js)
+ * - the Plugins window (modules/ui/pluginsWindow.js), from the main menu
  *
  * The plugin under test is the real dev-only sample (sampleButtonPlugin.js).
  *
@@ -35,7 +36,8 @@ import { getLabel } from '../modules/labels/labelResolver.js';
 import { registerPluginIntro, getPluginIntro } from '../modules/ui/pluginIntroRegistry.js';
 import { pluginIntroDialog } from '../modules/ui/pluginIntroDialog.js';
 import { getIcon } from '../modules/utils/icons.js';
-import { UI_TIMEOUTS } from '../modules/core/constants.js';
+import { UI_TIMEOUTS, DOM_IDS, PREFERENCES_SECTIONS } from '../modules/core/constants.js';
+import { PluginsWindow, setPluginsWindowDependencies } from '../modules/ui/pluginsWindow.js';
 
 const SAMPLE = 'sampleButton';
 const SAMPLE_OPTION = 'sampleButton.star';
@@ -124,7 +126,8 @@ export async function runPluginControllerTests(resultsDiv) {
             document.querySelectorAll('.plugin-controller-test-rows').forEach(el => el.remove());
             setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null, showChoiceModal: null });
             setTaskOptionsCustomizerDependencies({ pluginController: null });
-            document.querySelectorAll('#task-options-customizer-modal').forEach(el => el.remove());
+            setPluginsWindowDependencies({ pluginController: null, preferencesManager: null });
+            document.querySelectorAll('#task-options-customizer-modal, #plugins-modal, .plugins-window-test-menu').forEach(el => el.remove());
         }
     }
 
@@ -905,6 +908,120 @@ export async function runPluginControllerTests(resultsDiv) {
         ui.host.querySelector(`[data-plugin-add="${SAMPLE}"]`).click();
         await tick();
         if (world.appState.get().plugins) throw new Error('a click after close still added the plugin');
+    });
+
+
+    // === THE PLUGINS WINDOW (main menu → Rewards & Extras → Plugins) ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🧩 Plugins window</h4>';
+
+    /** The window behind a stand-in menu item, wired to the world's controller. */
+    function openWindow(world, { withController = true, preferences = null } = {}) {
+        const notices = [];
+        const menuButton = document.createElement('button');
+        menuButton.id = DOM_IDS.OPEN_PLUGINS_WINDOW;
+        menuButton.className = 'plugins-window-test-menu';
+        menuButton.hidden = true;
+        document.body.appendChild(menuButton);
+        setPluginsWindowDependencies({
+            AppState: world.appState,
+            showNotification: (message, type) => notices.push({ message, type }),
+            safeAddEventListener: (el, type, fn, opts) => { el.removeEventListener(type, fn, opts); el.addEventListener(type, fn, opts); },
+            pluginController: withController ? () => world.controller : null,
+            preferencesManager: preferences ? () => preferences : null,
+            hideMainMenu: null
+        });
+        const win = new PluginsWindow();
+        win.init();
+        return { win, menuButton, notices, dialog: () => document.getElementById(DOM_IDS.PLUGINS_MODAL),
+            card: (id = SAMPLE) => document.querySelector(`#${DOM_IDS.PLUGINS_MODAL} [data-plugin-id="${id}"]`) };
+    }
+
+    await test('plugins window: the menu item shows only when a plugin is offered and the controller is there', async () => {
+        const world = createWorld();
+        const without = openWindow(world, { withController: false });
+        if (!without.menuButton.hidden) throw new Error('shown with no controller');
+        without.win.destroy();
+        without.menuButton.remove();
+        const ui = openWindow(world);
+        if (ui.menuButton.hidden !== !listAvailablePlugins().length) throw new Error('menu item visibility does not follow the catalog');
+        ui.menuButton.click();
+        if (!ui.dialog() || !ui.dialog().open) throw new Error('the menu item did not open the window');
+        if (ui.dialog().getAttribute('aria-labelledby') !== DOM_IDS.PLUGINS_MODAL_TITLE) throw new Error('the window is not named by its title');
+        ui.win.destroy();
+        if (ui.dialog()) throw new Error('destroy left the window open');
+        ui.menuButton.click();
+        if (ui.dialog()) throw new Error('the menu item still opens it after destroy');
+    });
+
+    await test('plugins window: Add, Show in this routine and Remove are the same choices the customizer makes', async () => {
+        const world = createWorld();
+        const ui = openWindow(world);
+        ui.win.open();
+        const status = () => ui.card().querySelector('.plugins-window-status').textContent;
+        if (status() !== getLabel('taskOptions.pluginNotAdded')) throw new Error(`status: ${status()}`);
+        if (ui.card().querySelector('[data-plugin-toggle]')) throw new Error('a routine switch before it is added');
+
+        ui.card().querySelector('[data-plugin-action="add"]').click();
+        await waitFor(() => world.ns()?.requestedEnabled === true && ui.card()?.querySelector('[data-plugin-toggle]'), 'the plugin to be added');
+        if (status() !== getLabel('taskOptions.pluginAdded')) throw new Error('not shown as added');
+        if (!world.ns().enabledRoutineIds.includes('routine-a')) throw new Error('not shown in the open routine');
+        if (!ui.notices.some(n => n.message === getLabel('notify.pluginAdded', { vars: { name: getLabel('plugin.sampleButtonName') } }))) throw new Error('no added notice');
+
+        // The customizer, opened now, agrees.
+        const custom = await openCustomizer(world);
+        if (!custom.host.querySelector(`[data-plugin-toggle="${SAMPLE}"]`)?.checked) throw new Error('the customizer does not show it added and shown');
+        custom.customizer.closeModal(custom.modal);
+
+        const toggle = ui.card().querySelector('[data-plugin-toggle]');
+        if (!toggle.checked) throw new Error('switch off');
+        toggle.click();
+        await waitFor(() => !world.ns().enabledRoutineIds.includes('routine-a') && !ui.win._busy, 'hidden in the routine');
+        if (ui.card().querySelector('[data-plugin-toggle]').checked) throw new Error('redrawn still on');
+        if (document.activeElement !== ui.card().querySelector('[data-plugin-toggle]')) throw new Error('focus left the switch');
+
+        ui.card().querySelector('[data-plugin-action="remove"]').click();
+        await waitFor(() => world.ns()?.requestedEnabled === false && ui.card()?.querySelector('[data-plugin-action="add"]'), 'removed, and the card back to Add');
+        ui.win.close();
+        if (ui.dialog()) throw new Error('close left the window');
+    });
+
+    await test('plugins window: How it works, the first-time introduction, and Settings opening Personalization on Layout', async () => {
+        const world = createWorld();
+        const unregister = sampleIntro();
+        const opened = [];
+        const preferences = { openModal: (options) => { opened.push(options); } };
+        try {
+            const ui = openWindow(world, { preferences });
+            ui.win.open();
+            ui.card().querySelector('[data-plugin-action="add"]').click();
+            await waitFor(() => document.getElementById('plugin-intro-modal'), 'the introduction after Add');
+            pluginIntroDialog.close();
+            const how = ui.card().querySelector('[data-plugin-action="intro"]');
+            if (!how || how.getAttribute('aria-label') !== getLabel('taskOptions.pluginIntroAria', { vars: { name: getLabel('plugin.sampleButtonName') } })) throw new Error('no named How it works');
+            how.click();
+            await waitFor(() => document.getElementById('plugin-intro-modal'), 'How it works to open it');
+            ui.win.close();
+            if (document.getElementById('plugin-intro-modal')) throw new Error('closing the window left the introduction open');
+
+            // Settings: only for a plugin with a switch somewhere, and it opens
+            // Personalization on that section. The sample has none; give it one.
+            ui.win.open();
+            if (ui.card().querySelector('[data-plugin-action="settings"]')) throw new Error('Settings offered for a plugin with no settings');
+            ui.win.close();
+            const real = world.controller;
+            const withSetting = Object.create(real);
+            withSetting.listPlugins = (routineId) => real.listPlugins(routineId).map(plugin => (plugin.id === SAMPLE
+                ? { ...plugin, settings: [{ id: 'x', labelKey: 'plugin.taskTimerShowStrip', descriptionKey: 'plugin.taskTimerShowStripDescription', place: PLUGIN_SETTING_PLACES.LAYOUT, defaultValue: false, value: false }] }
+                : plugin));
+            setPluginsWindowDependencies({ pluginController: () => withSetting });
+            ui.win.open();
+            const settings = ui.card().querySelector('[data-plugin-action="settings"]');
+            if (!settings || settings.getAttribute('aria-label') !== getLabel('taskOptions.pluginSettingsAria', { vars: { name: getLabel('plugin.sampleButtonName') } })) throw new Error('no named Settings button');
+            settings.click();
+            if (ui.dialog()) throw new Error('the window stayed open under Personalization');
+            if (opened.length !== 1 || opened[0].section !== PREFERENCES_SECTIONS.LAYOUT) throw new Error(`opened: ${JSON.stringify(opened)}`);
+            ui.win.destroy();
+        } finally { pluginIntroDialog.close(); unregister(); }
     });
 
     // === SUMMARY ===

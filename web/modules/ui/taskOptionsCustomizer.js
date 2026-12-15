@@ -22,17 +22,12 @@ import { isClickOnNotification } from './modalUtils.js';
 import { isTouchCapable } from '../utils/deviceDetection.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { PLUGIN_RESULT } from '../other/pluginCatalog.js';
-// A plugin's introduction: its slides (registered by the running plugin) and the
-// dialog that shows them. Static sub-modules; closeModal() closes the dialog.
+// Add / Remove / Show / Hide and the introduction, shared with the Plugins
+// window (pluginsWindow.js) so the two always do the same thing.
+import { applyPluginAction, openPluginIntro, closePluginIntro } from './pluginActions.js';
+// Whether a plugin has an introduction (registered by its running code), for
+// its "How it works" button. closeModal() closes an open one.
 import { getPluginIntro } from './pluginIntroRegistry.js';
-import { pluginIntroDialog } from './pluginIntroDialog.js';
-
-/**
- * Options for the write that remembers an introduction was shown: `system`
- * tells the undo wrapper not to take a snapshot (a seen flag is not something
- * Undo should step back through).
- */
-const INTRO_SEEN_WRITE = Object.freeze({ system: true });
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -965,35 +960,11 @@ export class TaskOptionsCustomizer {
         if (!controller || modal._pluginChangeInFlight) return;
         modal._pluginChangeInFlight = true;
 
-        const entry = controller.listPlugins(cycleId).find(plugin => plugin.id === pluginId);
-        const name = entry ? getLabel(entry.nameKey) : pluginId;
         let result;
         try {
-            if (action === 'add') result = await controller.addPlugin(pluginId, cycleId);
-            else if (action === 'remove') result = await controller.removePlugin(pluginId);
-            else result = await controller.setShownInRoutine(pluginId, cycleId, action === 'show');
-        } catch (error) {
-            console.error(`Plugin ${pluginId}: '${action}' failed`, error);
-            result = PLUGIN_RESULT.NOT_SAVED;
+            result = await applyPluginAction({ controller, routineId: cycleId, pluginId, action, notify: this.deps.showNotification });
         } finally {
             modal._pluginChangeInFlight = false;
-        }
-
-        const notify = this.deps.showNotification;
-        const okMessage = {
-            add: () => getLabel('notify.pluginAdded', { vars: { name } }),
-            remove: () => getLabel('notify.pluginRemoved', { vars: { name } }),
-            show: () => getLabel('notify.taskOptionEnabled', { vars: { option: name } }),
-            hide: () => getLabel('notify.taskOptionDisabled', { vars: { option: name } })
-        };
-        if (result === PLUGIN_RESULT.OK) {
-            notify?.(okMessage[action](), 'info', UI_TIMEOUTS.NOTIFICATION_SHORT);
-        } else if (result === PLUGIN_RESULT.NEWER_DATA) {
-            notify?.(getLabel('notify.pluginNewerData', { vars: { name } }), 'warning', UI_TIMEOUTS.NOTIFICATION_LONG);
-        } else if (result === PLUGIN_RESULT.LOAD_FAILED) {
-            notify?.(getLabel('notify.pluginStartFailed', { vars: { name } }), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
-        } else {
-            notify?.(getLabel('notify.pluginNotSaved'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
         }
 
         // The modal may have been closed while the plugin was loading.
@@ -1027,18 +998,10 @@ export class TaskOptionsCustomizer {
      * @returns {Promise<void>} Resolves when the introduction is closed (or was not shown)
      */
     async showPluginIntro(cycleId, pluginId, { firstTimeOnly = false } = {}) {
-        const intro = getPluginIntro(pluginId);
-        const controller = this.deps.pluginController?.();
-        const entry = controller ? controller.listPlugins(cycleId).find(plugin => plugin.id === pluginId) : null;
-        if (!intro || !entry) return;
-        const AppState = this.deps.AppState;
-        const seen = AppState.get()?.settings?.pluginIntrosSeen;
-        if (firstTimeOnly && seen && Object.prototype.hasOwnProperty.call(seen, pluginId)) return;
-        await AppState.update(state => {
-            if (!state.settings) state.settings = {};
-            state.settings.pluginIntrosSeen = { ...(state.settings.pluginIntrosSeen || {}), [pluginId]: true };
-        }, true, INTRO_SEEN_WRITE);
-        await pluginIntroDialog.open(intro, { nameKey: entry.nameKey, icon: entry.icon });
+        await openPluginIntro({
+            controller: this.deps.pluginController?.(), AppState: this.deps.AppState,
+            routineId: cycleId, pluginId, firstTimeOnly
+        });
     }
 
     /**
@@ -1206,7 +1169,7 @@ export class TaskOptionsCustomizer {
      */
     closeModal(modal) {
         // A plugin's introduction is opened on top of this modal: it goes with it.
-        pluginIntroDialog.close();
+        closePluginIntro();
 
         // Restore focus to previously focused element
         modal._previousFocus?.focus({ focusVisible: false });

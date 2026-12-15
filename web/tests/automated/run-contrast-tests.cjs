@@ -192,6 +192,10 @@ const DIALOGS = [
             + `for (let i = 0; i < ${slide}; i++) document.querySelector('#plugin-intro-modal .plugin-intro-actions .btn-primary')?.click();` + wait(200),
         selector: '#plugin-intro-modal[open]'
     })),
+    // The Plugins window (Dec 2026): main menu → Rewards & Extras → Plugins.
+    // After the introduction passes above, so Task Timer is added and its card
+    // shows every control (the switch, How it works, Settings, Remove).
+    { name: 'plugins window', open: tap('open-plugins-window'), selector: '#plugins-modal[open]' },
     { name: 'restore from backup', open: tap('open-testing-modal') + wait(500) + tap('create-manual-backup') + wait(1200)
         + "document.querySelectorAll('dialog.mini-modal-dialog[open] .confirm-btn, dialog[open] .miniCycle-btn-confirm').forEach(b => b.click());" + wait(900)
         + tap('restore-from-backup') + wait(1200) + "document.querySelector('#backup-restore-modal .backup-item')?.click();",

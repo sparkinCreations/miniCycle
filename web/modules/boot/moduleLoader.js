@@ -1765,6 +1765,9 @@ function buildModuleDependencies(manifest, deps, coreResult) {
 
         // Help window manager (from deps.ui) - returns instance when called as function
         helpWindowManager: () => deps.ui?.helpWindowManager,
+        // Personalization (from deps.ui) - instance accessor; the Plugins window
+        // opens it on the section that holds a plugin's switches
+        preferencesManager: () => deps.ui?.preferencesManager,
         updateHelpWindow: (...args) => deps.ui?.helpWindowManager?.refreshLabels?.(...args),
         showCustomizerTip: (...args) => deps.ui?.helpWindowManager?.showCustomizerTip?.(...args),
         showFocusExitTip: (...args) => deps.ui?.helpWindowManager?.showFocusExitTip?.(...args),

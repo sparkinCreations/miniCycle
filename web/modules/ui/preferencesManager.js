@@ -1083,9 +1083,12 @@ export class PreferencesManager {
     }
 
     /**
-     * Open the preferences modal
+     * Open the preferences modal.
+     * @param {Object} [options]
+     * @param {string} [options.section] - One of PREFERENCES_SECTIONS: open with
+     *   that section expanded and in view (the Plugins window's Settings link)
      */
-    async openModal() {
+    async openModal({ section } = {}) {
         if (!this.modal) return;
 
         _deps.hideMainMenu?.();
@@ -1103,11 +1106,30 @@ export class PreferencesManager {
 
         this.modal._previousFocus = _deps.getActiveElement();
         if (!this.modal.open) this.modal.showModal();
+        if (section) this.revealSection(section);
 
         // Show tour prompt after modal is open. The notification system's
         // _ensureAboveDialogs() re-shows the popover container so it stacks
         // above the dialog in the top layer, keeping it visible and interactive.
         _deps.showPersonalizationTourNotification?.();
+    }
+
+    /**
+     * Expand one section (closing the others when sections are exclusive),
+     * scroll it into view and put focus on its header.
+     * @param {string} name - Its data-section name (PREFERENCES_SECTIONS)
+     */
+    revealSection(name) {
+        const section = _deps.querySelector(DATA_SELECTORS.preferencesSectionByName(name));
+        if (!section) return;
+        setSectionExpanded(section, true, {
+            siblings: [..._deps.querySelectorAll(DOM_SELECTORS.PREFERENCES_SECTION)],
+            headerSelector: DOM_SELECTORS.PREFERENCES_SECTION_HEADER,
+            exclusive: usesExclusiveSections(_deps.AppState?.get()?.settings)
+        });
+        const header = section.querySelector(DOM_SELECTORS.PREFERENCES_SECTION_HEADER);
+        section.scrollIntoView({ block: 'nearest' });
+        header?.focus({ focusVisible: false });
     }
 
     /**

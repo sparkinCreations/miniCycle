@@ -922,6 +922,22 @@ export const MODULE_MANIFESTS = {
         optional: true
     },
 
+    // Main menu → Rewards & Extras → Plugins: the same plugin choices as
+    // Customize Task Buttons' Plugins section, as a window of its own
+    // (ui/pluginsWindow.js; shared logic in ui/pluginActions.js).
+    pluginsWindow: {
+        path: '../ui/pluginsWindow.js',
+        phase: PHASES.FEATURES,
+        requires: ['AppState', 'showNotification', 'safeAddEventListener'],
+        optionalDeps: ['pluginController', 'preferencesManager', 'hideMainMenu'],
+        provides: [],
+        provideInstance: 'pluginsWindow',
+        api: 'ui',
+        after: ['pluginController', 'preferencesManager', 'menuManager'],
+        // optional: a failure here must cost the menu item, not the boot.
+        optional: true
+    },
+
     taskTimerPlugin: {
         path: '../other/taskTimerPlugin.js',
         phase: PHASES.TESTING,

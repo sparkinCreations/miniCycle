@@ -228,6 +228,15 @@ export const DEFAULT_LABELS = deepFreeze({
         // A plugin's introduction (ui/pluginIntroDialog.js) and the row button that opens it again.
         pluginIntroKicker:        'How it works',
         pluginIntroAria:          'How {name} works',
+        // The Plugins window (main menu → Rewards & Extras; ui/pluginsWindow.js).
+        pluginsWindowTitle:       'Plugins',
+        pluginsWindowIntro:       'Plugins add features to miniCycle. Adding one turns it on for this device, and you choose which routines show it.',
+        pluginAdded:              'Added',
+        pluginNotAdded:           'Not added',
+        pluginShowInRoutine:      'Show in this routine',
+        pluginHowItWorks:         'How it works',
+        pluginSettings:           'Settings',
+        pluginSettingsAria:       'Open {name} settings in Personalization',
         pluginIntroPosition:      '{current} of {total}'
     },
 
@@ -1712,6 +1721,8 @@ export const DEFAULT_LABELS = deepFreeze({
         modeRadioGroupAria:      'Switch routine mode',
         themes:                  'Themes',
         games:                   'Games',
+        plugins:                 'Plugins',
+        pluginsTitle:            'Add plugins and choose where they show',
         userManual:              'User Manual',
         feedback:                'Feedback',
         personalization:         'Personalization',
