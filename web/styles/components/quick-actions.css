@@ -39,6 +39,18 @@
     line-height: 1;
 }
 
+.quick-actions-nav .icon {
+    display: inline-flex;
+    width: 1em;
+    height: 1em;
+    vertical-align: middle;
+}
+
+.quick-actions-nav .icon svg {
+    width: 100%;
+    height: 100%;
+}
+
 .quick-actions-nav:hover {
     background: var(--overlay-white-light);
     color: var(--pref-panel-text, var(--help-window-text));
