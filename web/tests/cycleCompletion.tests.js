@@ -1056,7 +1056,7 @@ export async function runCycleCompletionTests(resultsDiv, isPartOfSuite = false)
         }
     });
 
-    await test('checkMiniCycle cancelling the due-date warning un-completes the last toggled task', () => {
+    await test('checkMiniCycle cancelling the due-date warning un-completes the last toggled task', async () => {
         const mockAppState = appStateWithTasks([
             { id: 't1', text: 'One', completed: true, dueDate: '2026-09-20' },
             { id: 't2', text: 'Two', completed: true }
@@ -1064,11 +1064,17 @@ export async function runCycleCompletionTests(resultsDiv, isPartOfSuite = false)
 
         // The row the user just ticked
         const toggledRow = document.createElement('li');
+        toggledRow.className = 'task';
         toggledRow.dataset.taskId = 't2';
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.checked = true;
         toggledRow.appendChild(checkbox);
+        const text = document.createElement('span');
+        text.className = 'task-text';
+        text.textContent = 'Two';
+        toggledRow.appendChild(text);
+        toggledRow.setAttribute('aria-label', 'Two, Completed');
 
         setCycleCompletionDependencies({
             AppState: mockAppState,
@@ -1082,6 +1088,13 @@ export async function runCycleCompletionTests(resultsDiv, isPartOfSuite = false)
 
         if (checkbox.checked) {
             throw new Error('Cancelling should untick the last toggled checkbox');
+        }
+        // REGRESSION (Dec 2026): the row's accessible name is written, not read
+        // from the box; unticked without it, the row kept saying "Completed".
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const expected = getLabel('action.taskItemLabel', { vars: { name: 'Two', status: getLabel('nav.notCompleted') } });
+        if (toggledRow.getAttribute('aria-label') !== expected) {
+            throw new Error(`row name should be "${expected}", got "${toggledRow.getAttribute('aria-label')}"`);
         }
         const task = mockAppState.get().data.routine['cycle-main'].tasks.find(t => t.id === 't2');
         if (task.completed !== false) {

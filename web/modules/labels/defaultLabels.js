@@ -633,7 +633,8 @@ export const DEFAULT_LABELS = deepFreeze({
         deletionCancelled:      'Deletion cancelled.',
         saveCancelled:          'Save cancelled.',
         noRoutineToSave:        'No routine found to save.',
-        recurringKeptOnReset:   'This recurring task is pinned to your list in every mode, and paused until you unpin it.',
+        // {clearOption}: the option that unpins it in this mode (themeWords.clearOptionName).
+        recurringKeptOnReset:   'This recurring task is pinned to your list in every mode, and paused. Turn {clearOption} back on to resume.',
         taskRemovedOnReset:     'Task will be removed on reset',
         taskKeptOnComplete:     'Task will be kept on complete (pinned)',
         taskRemainOnReset:      'Task will remain in list on reset',
@@ -665,7 +666,7 @@ export const DEFAULT_LABELS = deepFreeze({
         recurringTurnedOff:     'Recurring turned off for this task.',
         recurringPaused:        'Recurring paused for this task.',
         recurringResumed:       'Recurring resumed — the next occurrence is scheduled from now.',
-        recurringUnpinToResume: 'Pinned to your list, so it will not recur. Unpin it to resume.',
+        recurringUnpinToResume: 'Pinned to your list, so it will not recur. Turn {clearOption} back on to resume.',
         recurringRemoveFailed:  'Failed to remove task',
         recurringNoTasksSelected: 'No tasks selected',
         recurringNoActiveCycle: 'No active routine',
@@ -1462,8 +1463,11 @@ export const DEFAULT_LABELS = deepFreeze({
         // without a pause of the user's own: the pin holds it, so the panel says
         // so and the resume control is inactive (getRecurringPauseState).
         pausedPinnedBadge:    'Paused · pinned',
-        pausedPinnedSummary:  'Paused while pinned to your list — unpin it to resume',
-        unpinToResume:        'Pinned to your list — unpin it to resume',
+        // {clearOption}: the control that unpins it, named as the task's buttons
+        // name it in this mode (themeWords.clearOptionName). "Unpin it" until Dec
+        // 2026: a reviewer had to work out that unpinning meant Clear on Reset.
+        pausedPinnedSummary:  'Paused while pinned to your list — turn {clearOption} back on to resume',
+        unpinToResume:        'Pinned to your list — turn {clearOption} back on to resume',
         selectTask:           'Select {name} to make recurring',
         markTaskTemporarily:  'Mark this {taskOne} temporarily',
         firstSpecificDate:    'First specific date',

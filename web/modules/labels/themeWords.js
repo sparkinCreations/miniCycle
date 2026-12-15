@@ -37,6 +37,18 @@ export function themeWordVars(overrides = {}) {
 }
 
 /**
+ * The per-task clearing option's name in a routine's mode, for wording that
+ * points at it ("Turn Clear on Reset back on to resume"): Clear on Reset in
+ * Auto and Manual Cycle, Marked for Clearing in To-Do. One name everywhere —
+ * the undo summary and the recurring pin messages read it from here.
+ * @param {string} mode - getCycleMode() or getAutoClearMode(); 'todo' is To-Do
+ * @returns {string}
+ */
+export function clearOptionName(mode) {
+    return getLabel(mode === 'todo' ? 'taskOptions.markedForClearing' : 'taskOptions.clearOnReset');
+}
+
+/**
  * What the input bar's toggle does next. The one name for it in all three menus
  * (+ Actions, ☰ and Focus View's ⋯), in the active theme's words.
  * @param {boolean} isVisible - whether the bar is showing now

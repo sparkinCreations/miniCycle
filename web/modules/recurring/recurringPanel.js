@@ -27,6 +27,7 @@ import { DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, DEFAU
 import { priorityFields } from '../utils/priorityLevel.js';
 import { ICONS } from '../utils/icons.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { clearOptionName } from '../labels/themeWords.js';
 
 // Add-recurring-task flow (splits-plan Priority 4). Static import, matching the
 // other five sub-modules in this family; they are plain functions with no DI, so
@@ -40,7 +41,7 @@ import {
 } from './recurringPanelAddTask.js';
 import { animateDialogClose } from '../utils/dialogClose.js';
 import { restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.js';
-import { autoClearFields, getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
+import { autoClearFields, getActiveRoutineId, getAutoClearMode, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { getRecurringPauseState } from './recurringTemplate.js';
 import { setTaskRecurringState } from '../task/taskUtils.js';
 // Boot-time helpers — single source of truth for button-visibility + info-link so
@@ -790,8 +791,9 @@ export class RecurringPanelManager {
         const paused = pauseState !== null;
         const heldByPin = pauseState === 'pinned';
         const pauseBtn = document.createElement("button");
-        const pauseLabel = getLabel(heldByPin ? 'recurring.unpinToResume'
-            : (paused ? 'recurring.resumeRecurring' : 'recurring.pauseRecurring'));
+        const pauseLabel = heldByPin
+            ? getLabel('recurring.unpinToResume', { vars: { clearOption: clearOptionName(getAutoClearMode(cycleData)) } })
+            : getLabel(paused ? 'recurring.resumeRecurring' : 'recurring.pauseRecurring');
         pauseBtn.title = pauseLabel;
         pauseBtn.setAttribute("aria-label", pauseLabel);
         pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false");
@@ -846,7 +848,8 @@ export class RecurringPanelManager {
             // pausing it on top would turn an automatic hold into a manual one
             // that outlives the pin. Say how to resume instead.
             if (pausing && getRecurringPauseState(getRoutine(state, activeCycleId), template) === 'pinned') {
-                this.deps.showNotification(getLabel('notify.recurringUnpinToResume'), 'info', UI_TIMEOUTS.NOTIFICATION_MEDIUM, { icon: 'lock' });
+                const clearOption = clearOptionName(getAutoClearMode(getRoutine(state, activeCycleId)));
+                this.deps.showNotification(getLabel('notify.recurringUnpinToResume', { vars: { clearOption } }), 'info', UI_TIMEOUTS.NOTIFICATION_MEDIUM, { icon: 'lock' });
                 return;
             }
             await this.deps.updateAppState(draft => {
@@ -1230,7 +1233,7 @@ export class RecurringPanelManager {
             const nextOccurrenceText = pauseState === 'manual'
                 ? getLabel('recurring.pausedSummary')
                 : pauseState === 'pinned'
-                    ? getLabel('recurring.pausedPinnedSummary')
+                    ? getLabel('recurring.pausedPinnedSummary', { vars: { clearOption: clearOptionName(getAutoClearMode(currentCycle)) } })
                     : (template?.nextScheduledOccurrence
                         ? this.deps.formatNextOccurrence(template.nextScheduledOccurrence)
                         : null);

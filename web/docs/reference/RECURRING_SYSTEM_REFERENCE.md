@@ -523,9 +523,13 @@ already pinned.
 | Pause, pin, then resume | Pause cleared → "Paused · pinned" | Active |
 
 The faded control is `aria-disabled="true"`, not `disabled`: it stays focusable, and a tap shows
-"Unpin it to resume" and changes nothing (`handleTogglePause`) — pausing on top would turn the pin's
-hold into a manual one that outlives the pin. A reset's `recurring_tasks_removed` history event names
-only the plan's `removedIds`, so a pinned recurring task is no longer logged as removed.
+"Turn Clear on Reset back on to resume" (Marked for Clearing in To-Do mode; `themeWords.clearOptionName`)
+and changes nothing (`handleTogglePause`) — pausing on top would turn the pin's hold into a manual one
+that outlives the pin. Until Dec 2026 every pin message said "unpin it", and a reviewer had to work out
+that unpinning meant the Clear on Reset button. A reset's `recurring_tasks_removed` history event names
+only the plan's `removedIds`, so a pinned recurring task is no longer logged as removed. A kept
+(pinned) row is unchecked AND its accessible name rewritten (`applyTaskStatusLabel`) in
+`removeRecurringTasksFromCycle`; until Dec 2026 it kept announcing "Completed" after the reset.
 
 **Remove, with the task put back (Oct 2026).** If the task's instance is not in the list when you
 remove its recurrence (its last occurrence was cleared), the confirmation offers "Put the task back in

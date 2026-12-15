@@ -721,6 +721,83 @@ async function journeyDeviceDarkAppLight(browser, baseURL) {
 }
 
 // ── Journey 5: recurring tasks ──────────────────────────────────────────────
+// A recurring task with Clear on Reset off stays on the list through an Auto
+// Cycle reset (pinned, its schedule paused), unchecked — and its row must SAY
+// unchecked. A review (Dec 2026) found the row's accessible name still read
+// "Completed" after the reset while the box, the progress and "2 remaining"
+// were right: the reset unchecked kept recurring rows without rewriting their
+// written name. The panel must also name the control that resumes it.
+async function journeyPinnedRecurringReset(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            const routine = d.data.routine[d.appState.activeRoutineId];
+            routine.autoReset = true;
+            routine.deleteCheckedTasks = false;
+            const day = 24 * 60 * 60 * 1000;
+            routine.tasks = [
+                { id: 'pin-regular', text: 'Check bench supplies', completed: false, recurring: false, autoClear: { cycle: false, todo: false }, schemaVersion: 2 },
+                { id: 'pin-recurring', text: 'Restock test labels', completed: false, recurring: true, autoClear: { cycle: false, todo: false },
+                  recurringSettings: { frequency: 'daily', indefinitely: true }, schemaVersion: 2 }
+            ];
+            routine.recurringTemplates = {
+                'pin-recurring': { id: 'pin-recurring', text: 'Restock test labels', recurring: true,
+                    recurringSettings: { frequency: 'daily', indefinitely: true },
+                    nextScheduledOccurrence: Date.now() + day, lastTriggeredTimestamp: null, paused: false }
+            };
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.evaluate(normalizeLayoutInPage);
+        await page.waitForTimeout(600);
+
+        const row = () => page.evaluate(() => {
+            const el = document.querySelector('#taskList .task[data-task-id="pin-recurring"]');
+            return el ? { name: el.getAttribute('aria-label') || '', checked: el.querySelector('input[type="checkbox"]')?.checked === true } : null;
+        });
+        // Check both off: Auto Cycle resets the routine.
+        for (const id of ['pin-regular', 'pin-recurring']) {
+            await page.evaluate((taskId) => document.querySelector(`#taskList .task[data-task-id="${taskId}"] input[type="checkbox"]`)?.click(), id);
+            await page.waitForTimeout(400);
+        }
+        await page.waitForFunction(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData'));
+            const r = p.data.routine[p.appState.activeRoutineId];
+            return r.cycleCount > 0 && r.tasks.every(t => t.completed !== true);
+        }, null, { timeout: 15000 }).catch(() => {});
+        await page.waitForTimeout(1200);
+
+        const after = await row();
+        const words = await page.evaluate(async () => {
+            const v = document.querySelector('script[src*="version.js"]')?.src.split('v=')[1];
+            const { getLabel } = await import(`/modules/labels/labelResolver.js${v ? `?v=${v}` : ''}`);
+            return { completed: getLabel('nav.completed'), notCompleted: getLabel('nav.notCompleted'), clearOnReset: getLabel('taskOptions.clearOnReset') };
+        });
+        record('the pinned recurring task stays on the list after the reset', !!after, 'row gone');
+        record('its box is unchecked', after && after.checked === false, JSON.stringify(after));
+        record('its accessible name says not completed, as its box does',
+            !!after && after.name.includes(words.notCompleted) && !after.name.includes(`, ${words.completed}`),
+            JSON.stringify(after));
+
+        // The Recurring panel names the control that resumes it.
+        await page.evaluate(() => document.getElementById('open-recurring-panel')?.click());
+        await page.waitForSelector('#recurring-task-list .recurring-task-item', { state: 'attached', timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(400);
+        const control = await page.evaluate(() => document.querySelector('#recurring-task-list .recurring-task-item .recurring-pause-btn')?.getAttribute('aria-label') || '');
+        record('the panel says to turn Clear on Reset back on to resume', control.includes(`${words.clearOnReset} back on`), `control: "${control}"`);
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'a pinned recurring task reads unchecked after an Auto Cycle reset', failures };
+}
+
 async function journeyRecurring(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
@@ -8633,6 +8710,7 @@ const JOURNEYS = [
     { name: 'theme & settings persistence', fn: journeyTheme },
     { name: "device dark mode with the app in light mode keeps the app's colours", fn: journeyDeviceDarkAppLight },
     { name: 'recurring tasks', fn: journeyRecurring },
+    { name: 'a pinned recurring task reads unchecked after an Auto Cycle reset', fn: journeyPinnedRecurringReset },
     { name: 'to-do mode clearing', fn: journeyTodoMode },
     { name: 'to-do stats stay in sync', fn: journeyTodoStatsSync },
     { name: 'Backup All saves where the user chooses', fn: journeyBackupButtonSaveAs },

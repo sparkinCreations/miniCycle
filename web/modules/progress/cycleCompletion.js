@@ -52,6 +52,7 @@ import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS }
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLabel, getIcon } from '../labels/labelResolver.js';
 import { announce } from '../utils/announce.js';
+import { applyTaskStatusLabel } from '../task/taskUtils.js';
 import { areAllTasksComplete, getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 
 // ============================================================================
@@ -675,9 +676,12 @@ export function checkMiniCycle(options = {}) {
                             deps.resetTasks?.();
                         } else if (lastToggledElement) {
                             // Revert the last checked task so cycle doesn't complete
-                            const checkbox = lastToggledElement.querySelector('input[type="checkbox"]');
+                            const checkbox = lastToggledElement.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
                             if (checkbox) {
                                 checkbox.checked = false;
+                                // The row's accessible name is written, not read from the
+                                // box: without this it kept saying "Completed".
+                                applyTaskStatusLabel(lastToggledElement, false);
                                 // Update AppState to mark task uncompleted
                                 const taskId = lastToggledElement.dataset?.taskId;
                                 if (taskId) {

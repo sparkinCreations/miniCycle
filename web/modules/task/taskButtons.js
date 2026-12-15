@@ -19,6 +19,7 @@
 import { createDIModule, optional } from '../core/diBase.js';
 import { DOM_CLASSES, DOM_SELECTORS, UI_TIMEOUTS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { clearOptionName } from '../labels/themeWords.js';
 import { handleHorizontalArrowNav } from '../utils/keyboardNav.js';
 import { getActiveRoutine, getActiveRoutineId, getAutoClearMode, getAutoClearSettings, getRoutine, setAutoClear, syncTaskAutoClear } from '../utils/cycleMode.js';
 import { createIconElement } from '../utils/icons.js';
@@ -503,8 +504,9 @@ export class TaskButtons {
             const newState = !currentlyActive;
 
             if (isRecurring && !newState) {
+                const routine = getActiveRoutine(this.deps.AppState?.get?.());
                 this.deps.showNotification?.(
-                    getLabel('notify.recurringKeptOnReset'),
+                    getLabel('notify.recurringKeptOnReset', { vars: { clearOption: clearOptionName(getAutoClearMode(routine)) } }),
                     "info",
                     UI_TIMEOUTS.NOTIFICATION_LONG,
                     { icon: 'lock' }

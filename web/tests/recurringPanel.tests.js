@@ -443,7 +443,7 @@ export async function runRecurringPanelTests(resultsDiv) {
         return rig;
     };
 
-    await test('a pinned template renders paused with a faded, still-focusable resume control', () => {
+    await test('a pinned template renders paused with a faded, still-focusable resume control', async () => {
         const { state } = pinnedRig({ paused: false });
         const routine = state.data.routine.c1;
         const panel = new RecurringPanelManager();
@@ -453,9 +453,29 @@ export async function runRecurringPanelTests(resultsDiv) {
         if (btn.getAttribute('aria-disabled') !== 'true') throw new Error('pinned control should be aria-disabled');
         if (btn.disabled) throw new Error('must not use the disabled attribute — a tap has to explain how to resume');
         if (btn.getAttribute('aria-pressed') !== 'true') throw new Error('pinned control should read pressed (paused)');
-        if (!/unpin/i.test(btn.getAttribute('aria-label') || '')) throw new Error(`label should say to unpin, got "${btn.getAttribute('aria-label')}"`);
+        // Names the control that unpins it (review, Dec 2026: "unpin it to
+        // resume" left the user to work out that meant Clear on Reset).
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const clearOnReset = getLabel('taskOptions.clearOnReset');
+        if (!(btn.getAttribute('aria-label') || '').includes(`${clearOnReset} back on`)) throw new Error(`label should name ${clearOnReset}, got "${btn.getAttribute('aria-label')}"`);
+        if (/unpin/i.test(btn.getAttribute('aria-label') || '')) throw new Error('label still says "unpin"');
         const badge = row.querySelector('.recurring-paused-badge');
         if (!badge || !/pinned/i.test(badge.textContent)) throw new Error('badge should say it is pinned');
+    });
+
+    await test('in To-Do mode the pinned wording names Marked for Clearing, in the control and the schedule line', async () => {
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const rig = pauseRig({ paused: false });
+        const routine = rig.state.data.routine.c1;
+        routine.deleteCheckedTasks = true;
+        routine.tasks = [{ id: 'r', text: 'Rent', recurring: true, autoClear: { cycle: true, todo: false } }];
+        const panel = new RecurringPanelManager();
+        const row = panel.createRecurringTaskItem(routine.recurringTemplates.r, routine);
+        const label = row.querySelector('.recurring-pause-btn').getAttribute('aria-label') || '';
+        const marked = getLabel('taskOptions.markedForClearing');
+        if (!label.includes(`${marked} back on`)) throw new Error(`To-Do label should name ${marked}, got "${label}"`);
+        const summary = getLabel('recurring.pausedPinnedSummary', { vars: { clearOption: marked } });
+        if (summary.includes('{') || !summary.includes(marked)) throw new Error(`schedule line: "${summary}"`);
     });
 
     await test('a pause of the user\'s own on a pinned task renders as a normal pause', () => {
@@ -477,7 +497,8 @@ export async function runRecurringPanelTests(resultsDiv) {
         const tpl = state.data.routine.c1.recurringTemplates.r;
         if (tpl.paused !== false) throw new Error('a pin must not become a pause of the user\'s own');
         if (tpl.nextScheduledOccurrence !== 5) throw new Error('the schedule must not move');
-        if (!seen.notices.some(n => /unpin/i.test(n))) throw new Error(`no unpin hint, saw ${JSON.stringify(seen.notices)}`);
+        // Names the control to turn back on (review, Dec 2026), not "unpin".
+        if (!seen.notices.some(n => /Clear on Reset back on/.test(n))) throw new Error(`no resume hint naming Clear on Reset, saw ${JSON.stringify(seen.notices)}`);
         if (rerendered) throw new Error('nothing changed, so nothing to re-render');
     });
 

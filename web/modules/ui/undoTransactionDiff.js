@@ -30,6 +30,7 @@
  */
 
 import { getLabel } from '../labels/labelResolver.js';
+import { clearOptionName } from '../labels/themeWords.js';
 import { getPriorityLevel } from '../utils/priorityLevel.js';
 import { getAutoClearForMode, getAutoClearMode, getCycleMode } from '../utils/cycleMode.js';
 import { DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
@@ -179,7 +180,7 @@ export function describeChange(fromSnapshot, toSnapshot) {
   if (fieldCounts.dueDateRemoved > 0) changes.push(getLabel('notify.changeDueDateRemoved'));
   if (fieldCounts.dueDateChanged > 0) changes.push(getLabel('notify.changeDueDateChanged'));
   if (fieldCounts.clearOn > 0 || fieldCounts.clearOff > 0) {
-    const option = getLabel(clearMode === 'todo' ? 'taskOptions.markedForClearing' : 'taskOptions.clearOnReset');
+    const option = clearOptionName(clearMode);
     if (fieldCounts.clearOn > 0) changes.push(getLabel('notify.changeOptionOn', { vars: { option } }));
     if (fieldCounts.clearOff > 0) changes.push(getLabel('notify.changeOptionOff', { vars: { option } }));
   }

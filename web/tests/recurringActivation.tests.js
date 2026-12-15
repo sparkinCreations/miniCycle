@@ -169,6 +169,36 @@ export async function runRecurringActivationTests(resultsDiv) {
         el.remove();
     });
 
+    await test('REGRESSION: a pinned recurring task kept on reset stops announcing "Completed"', async () => {
+        // Review, Dec 2026: after an Auto Cycle reset, a recurring task with
+        // Clear on Reset off stayed on the list, unchecked, but its row's
+        // accessible name still said "Completed" — the box was unchecked and
+        // the name, a written attribute, was not.
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const name = 'Restock test labels';
+        const el = document.createElement('li');
+        el.className = 'task recurring';
+        el.dataset.taskId = 'task-1';
+        el.innerHTML = `<input type="checkbox" checked><span class="task-text">${name}</span>`;
+        const completedName = getLabel('action.taskItemRecurring', { vars: { name, status: getLabel('nav.completed') } });
+        el.setAttribute('aria-label', completedName);
+        document.body.appendChild(el);
+        try {
+            const cycle = {
+                tasks: [{ id: 'task-1', text: name, recurring: true, completed: true, autoClear: { cycle: false, todo: false } }],
+                recurringTemplates: {}
+            };
+            const plan = removeRecurringTasksFromCycle([el], cycle);
+            if (!plan.keptIds.includes('task-1')) throw new Error('fixture: the task should be kept');
+            const expected = getLabel('action.taskItemRecurring', { vars: { name, status: getLabel('nav.notCompleted') } });
+            if (el.getAttribute('aria-label') !== expected) {
+                throw new Error(`row name should be "${expected}", got "${el.getAttribute('aria-label')}"`);
+            }
+        } finally {
+            el.remove();
+        }
+    });
+
     await test('removeRecurringTasksFromCycle ignores non-recurring elements', () => {
         const el = document.createElement('div');
         el.dataset.taskId = 'task-1';    // no 'recurring' class

@@ -17,7 +17,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { buildRecurringTemplate, withoutBiweeklyStart } from './recurringTemplate.js';
 import { autoClearFields, getActiveRoutineId, getAutoClear, getRoutine, setAutoClearSettings } from '../utils/cycleMode.js';
 import { priorityFields } from '../utils/priorityLevel.js';
-import { setTaskRecurringState } from '../task/taskUtils.js';
+import { applyTaskStatusLabel, setTaskRecurringState } from '../task/taskUtils.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -488,6 +488,11 @@ export function removeRecurringTasksFromCycle(taskElements, cycleData) {
             if (!shouldDelete) {
                 const checkbox = taskEl.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
                 if (checkbox) checkbox.checked = false;
+                // The row's accessible name is a written attribute, not read from
+                // the box: unchecked without this, a pinned recurring task kept
+                // announcing "Completed" after the reset (review, Dec 2026). The
+                // non-recurring rows get the same call in taskCycleReset.
+                applyTaskStatusLabel(taskEl, false, { recurring: true });
                 plan.keptIds.push(taskId);
                 return;
             }
