@@ -98,6 +98,7 @@ const REASON_LABELS = Object.freeze({
     [END_REASON.INTERRUPTED]: 'plugin.taskTimerReasonInterrupted',
     [END_REASON.ALL_TASKS_COMPLETED]: 'plugin.taskTimerReasonAllTasksCompleted',
     [END_REASON.MODE_CHANGED]: 'plugin.taskTimerReasonModeChanged',
+    [END_REASON.CYCLE_UNDONE]: 'plugin.taskTimerReasonCycleUndone',
     [END_REASON.TASK_CLEARED]: 'plugin.taskTimerReasonTaskCleared'
 });
 
@@ -1068,7 +1069,7 @@ export function createTaskTimer(host, env = {}) {
         if (!historyRoot) return;
         const routineId = historyRoot.dataset.routineId;
         const data = read();
-        const { list: body, older, remove } = historyParts;
+        const { list: body, older, remove, hint } = historyParts;
         // Every checkpoint save redraws the tab while a timer runs (once a
         // minute). Rebuilt with the defaults, an entry the user had opened
         // snapped shut under them, and the shorter list pulled the panel's
@@ -1122,6 +1123,9 @@ export function createTaskTimer(host, env = {}) {
         }
         if (entries.length === 0) entries.push(el('p', DOM_CLASSES.TASK_TIMER_HISTORY_EMPTY, getLabel('plugin.taskTimerHistoryEmpty')));
         body.replaceChildren(...entries);
+        // The hint only while there is a cycle to open; its words follow the theme and the device.
+        hint.textContent = getLabel('plugin.taskTimerHistoryHint');
+        hint.hidden = cycleEntries.length === 0;
         older.hidden = cycles.length <= historyShown && todoDone.length <= historyShown;
         remove.disabled = cycles.length === 0 && todoDone.length === 0;
     }
@@ -1154,6 +1158,7 @@ export function createTaskTimer(host, env = {}) {
         if (unloaded) return null;
         if (!historyRoot) {
             historyRoot = el('div', DOM_CLASSES.TASK_TIMER_HISTORY);
+            const hint = el('p', DOM_CLASSES.TASK_TIMER_HISTORY_HINT);
             const list = el('div', DOM_CLASSES.TASK_TIMER_HISTORY_LIST);
             const tools = el('div', DOM_CLASSES.TASK_TIMER_HISTORY_TOOLS);
             const older = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`);
@@ -1163,9 +1168,9 @@ export function createTaskTimer(host, env = {}) {
             remove.type = 'button';
             remove.dataset.timerAction = 'delete';
             tools.append(older, remove);
-            historyRoot.append(list, tools);
+            historyRoot.append(hint, list, tools);
             historyRoot.addEventListener('click', onHistoryClick);
-            historyParts = { list, older, remove };
+            historyParts = { list, older, remove, hint };
         }
         if (!isRefresh || historyRoot.dataset.routineId !== routineId) {
             historyShown = LIMITS.TASK_TIMER_HISTORY_PAGE;

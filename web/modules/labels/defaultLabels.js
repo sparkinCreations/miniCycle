@@ -315,6 +315,8 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerIntroSampleCycle: '{cycleTitle} 3',
         // The Times tab in the History modal.
         taskTimerTab:             'Times',
+        // Over the list, while it has a cycle to open (each is a <details>).
+        taskTimerHistoryHint:     { touch: 'Tap a {cycleOne} to see each {taskOne}\'s time.', pointer: 'Click a {cycleOne} to see each {taskOne}\'s time.' },
         taskTimerHistoryEmpty:    'No finished {cycleWord} have been timed yet.',
         taskTimerThisCycle:       'This {cycleOne}',
         taskTimerInProgress:      'In progress',
@@ -354,6 +356,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerReasonInterrupted:     'App closed',
         taskTimerReasonAllTasksCompleted: 'All {taskWord} done',
         taskTimerReasonModeChanged:     'Mode changed',
+        taskTimerReasonCycleUndone:     '{cycleTitle} undone',
         taskTimerReasonTaskCleared:     'Cleared',
         // Notifications.
         taskTimerTaskDone:        'That {taskOne} is already checked off.',

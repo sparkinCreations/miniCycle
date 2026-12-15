@@ -423,3 +423,14 @@ body.focus-mode .task-timer-strip {
     width: fit-content;
     margin: var(--space-2) 0 0 auto;
 }
+
+/* "Tap a cycle to see each task's time", over the list (Dec 2026). */
+.task-timer-history-hint {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-sm);
+    color: var(--modal-text-muted-effective);
+}
+
+.task-timer-history-hint[hidden] {
+    display: none;
+}

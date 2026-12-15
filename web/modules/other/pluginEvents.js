@@ -32,6 +32,9 @@ export const PLUGIN_EVENT = Object.freeze({
     // Every task of the routine is now checked off (it has at least one).
     ALL_TASKS_COMPLETED: 'allTasksCompleted',
     CYCLE_COMPLETED: 'cycleCompleted',
+    // The cycle count went DOWN: an Undo of a completion (source 'undo'), or
+    // History's Reset Routine Progress (source 'user').
+    CYCLE_UNCOMPLETED: 'cycleUncompleted',
     // The routine moved between Auto Cycle, Manual Cycle and To-Do (utils/cycleMode.js getCycleMode).
     ROUTINE_MODE_CHANGED: 'routineModeChanged',
     ROUTINE_REMOVED: 'routineRemoved',
@@ -94,7 +97,7 @@ function allCompleted(tasks) {
 /**
  * Emit one routine's task and cycle events, in the documented order:
  * taskRemoved → taskCompleted / taskUncompleted → taskAdded →
- * allTasksCompleted → cycleCompleted → routineModeChanged.
+ * allTasksCompleted → cycleCompleted / cycleUncompleted → routineModeChanged.
  * Each of them carries `mode`: the routine's mode after the update.
  * @param {string} routineId
  * @param {Object} before - The routine before the update
@@ -136,6 +139,8 @@ function diffRoutine(routineId, before, after, emit) {
     const newCount = cycleCountOf(after);
     if (newCount > cycleCountOf(before)) {
         emitHere(PLUGIN_EVENT.CYCLE_COMPLETED, { routineId, cycleCount: newCount });
+    } else if (newCount < cycleCountOf(before)) {
+        emitHere(PLUGIN_EVENT.CYCLE_UNCOMPLETED, { routineId, cycleCount: newCount, fromCount: cycleCountOf(before) });
     }
 
     if (mode !== fromMode) {
@@ -149,7 +154,7 @@ function diffRoutine(routineId, before, after, emit) {
  * Order (stable, relied on by plugins):
  *   1. per routine present before and after, in the NEW state's key order:
  *      taskRemoved → taskCompleted / taskUncompleted → taskAdded →
- *      allTasksCompleted → cycleCompleted → routineModeChanged
+ *      allTasksCompleted → cycleCompleted / cycleUncompleted → routineModeChanged
  *      (each with `mode`, the routine's mode after the update;
  *      routineModeChanged also has `fromMode`)
  *   2. routineRemoved, for each routine that no longer exists

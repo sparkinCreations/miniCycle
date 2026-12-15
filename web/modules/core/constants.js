@@ -1524,6 +1524,7 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_HISTORY_LIST: 'task-timer-history-list',   /* the list of cycle timings */
     TASK_TIMER_HISTORY_EMPTY: 'task-timer-history-empty',
     TASK_TIMER_HISTORY_TOOLS: 'task-timer-history-tools',   /* Show older and Delete history */
+    TASK_TIMER_HISTORY_HINT: 'task-timer-history-hint',   /* "Tap a cycle to see each task's time", over the list */
     TASK_TIMER_HISTORY_SECTION: 'task-timer-history-section',   /* "Cycles" / "To-Do tasks", once the tab has both kinds of time */
     TASK_TIMER_TODO_LIST: 'task-timer-todo-list',   /* the To-Do section's task times */
     TASK_TIMER_CLEAR_CYCLE: 'task-timer-clear-cycle',   /* "Clear this cycle's time", inside the cycle in progress */

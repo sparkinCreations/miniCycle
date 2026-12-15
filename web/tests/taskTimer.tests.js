@@ -19,7 +19,7 @@
 
 import {
     TIMER_DATA_VERSION, END_REASON, RUN_MODE,
-    elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle,
+    elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle,
     closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
     getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
@@ -1323,6 +1323,36 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(done[done.length - 1].text, 'T3', 'the oldest went');
     });
 
+    await test('reopenCycle: Undo of a completion brings the filed cycle back, paused, with all its time', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
+        pauseTask(data, { now: T0 + 2 * MINUTE });
+        finishCycle(data, { routineId: R, now: T0 + 3 * MINUTE, reason: END_REASON.CYCLE_COMPLETED, cycleNumber: 5 });
+        // A little of the next cycle timed before the Undo joins it.
+        startTask(data, { routineId: R, taskId: 'task-2', now: T0 + 4 * MINUTE });
+        equal(reopenCycle(data, { routineId: R, cycleNumber: 4, now: T0 + 5 * MINUTE }), false, 'not a different cycle number');
+        equal(reopenCycle(data, { routineId: R, cycleNumber: 5, now: T0 + 5 * MINUTE }), true, 'reopened');
+        equal(data.running, null, 'paused: Play or Resume goes on');
+        equal(listCycles(data, R).length, 0, 'no longer filed as finished');
+        equal(getCycleElapsed(data, R, T0 + 60 * MINUTE), 4 * MINUTE, 'its 3 minutes and the 1 since');
+        equal(getTaskElapsed(data, R, 'task-1', T0 + 60 * MINUTE), 2 * MINUTE, 'task times are back');
+        equal(reopenCycle(data, { routineId: R, cycleNumber: 5, now: T0 + 6 * MINUTE }), false, 'only once');
+    });
+
+    await test('an Undo of a completion reopens the timing; Reset Routine Progress does not', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
+        finishCycle(data, { routineId: R, now: T0 + MINUTE, reason: END_REASON.CYCLE_COMPLETED, cycleNumber: 5 });
+        applyEvents(data, events(T0 + 2 * MINUTE, 'user', { type: 'cycleUncompleted', cycleCount: 0, fromCount: 5, mode: 'auto' }), T0);
+        equal(listCycles(data, R).length, 1, 'a progress reset leaves the timing filed');
+        applyEvents(data, events(T0 + 2 * MINUTE, 'undo', { type: 'cycleUncompleted', cycleCount: 4, fromCount: 5, mode: 'auto' }), T0);
+        equal(hasOpenTiming(data, R), true, 'Undo reopened it');
+        equal(listCycles(data, R).length, 0, 'and took it off the finished list');
+        // Redo completes it again.
+        applyEvents(data, events(T0 + 3 * MINUTE, 'undo', { type: 'cycleCompleted', cycleCount: 5, mode: 'auto' }), T0);
+        equal(listCycles(data, R)[0].cycleNumber, 5, 'Redo files it again');
+    });
+
     await test('plugin events: the last task checked off and a mode change are told once, with the mode', () => {
         const before = createDocument();
         before.data.routine[R].tasks[0].completed = true;
@@ -1388,6 +1418,42 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(listTodoDone(world.data(), R)[0].elapsedMs, 3 * MINUTE, 'filed');
         equal(world.times().querySelector(`.${DOM_CLASSES.TASK_TIMER_TODO_LIST} .${DOM_CLASSES.TASK_TIMER_TASK_REASON}`).textContent, getLabel('plugin.taskTimerReasonTaskCleared'), 'shown as cleared');
         equal(world.strip(), null, 'no strip: no task in the list has a time');
+        await world.closeHistory();
+    });
+
+    await test('REGRESSION: Undo of a cycle completion shows the task times again, paused, with a hint in the Times tab', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        world.advance(2 * MINUTE);
+        await world.play('task-1');
+        // Complete Cycle, written as the app writes it (two updates, reset flag up).
+        await world.change(state => { state.data.routine[R].tasks.forEach(task => { task.completed = true; }); });
+        world.globalState.isResetting = true;
+        await world.appState.update(state => { state.data.routine[R].tasks.forEach(task => { task.completed = false; }); }, true);
+        await world.appState.update(state => { state.data.routine[R].cycleCount += 1; }, true);
+        world.globalState.isResetting = false;
+        await world.settle();
+        equal(listCycles(world.data(), R).length, 1, 'fixture: the cycle was filed');
+        equal(world.noteTime('task-1'), null, 'fixture: the new cycle shows no time yet');
+
+        // Undo: the snapshot puts the tasks back checked and the count back.
+        world.globalState.isPerformingUndoRedo = true;
+        await world.appState.update(state => {
+            state.data.routine[R].tasks.forEach(task => { task.completed = true; });
+            state.data.routine[R].cycleCount -= 1;
+        }, true);
+        world.globalState.isPerformingUndoRedo = false;
+        await world.settle();
+        equal(hasOpenTiming(world.data(), R), true, 'the cycle is in progress again');
+        equal(world.data().running, null, 'paused, not running');
+        equal(world.noteTime('task-1'), '2:00', 'the task shows its time again');
+        equal(world.line().dataset.kind, TIMER_LINE_KIND.PAUSED, 'the Help window shows it paused, with Resume');
+
+        world.history.openModal(TASK_TIMER_HISTORY_TAB_ID);
+        await world.settle();
+        const hint = world.times().querySelector(`.${DOM_CLASSES.TASK_TIMER_HISTORY_HINT}`);
+        equal(!!hint && !hint.hidden, true, 'the Times tab says what opening a cycle shows');
+        equal(hint.textContent, getLabel('plugin.taskTimerHistoryHint'), 'in its words');
         await world.closeHistory();
     });
 

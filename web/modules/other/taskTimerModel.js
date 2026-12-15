@@ -78,6 +78,7 @@ export const END_REASON = Object.freeze({
     CYCLE_COMPLETED: 'cycle_completed',
     ALL_TASKS_COMPLETED: 'all_tasks_completed',
     MODE_CHANGED: 'mode_changed',
+    CYCLE_UNDONE: 'cycle_undone',
     TASK_CLEARED: 'task_cleared',
     PLUGIN_DISABLED: 'plugin_disabled',
     INTERRUPTED: 'interrupted'
@@ -389,6 +390,43 @@ function completeJustResetCycle(data, { routineId, now, cycleNumber }) {
 }
 
 /**
+ * Undo took back a cycle completion: the cycle it filed becomes the cycle in
+ * progress again, with all its time, PAUSED — the user presses Play or Resume
+ * to go on. Undo snapshots hold the routine, not plugin data, so without this
+ * the tasks came back checked while their times stayed filed under a cycle
+ * that, as far as the routine knows, never finished (Dec 2026).
+ *
+ * Only the cycle that completion filed is reopened: the routine's last record,
+ * completed, with that cycle number. Time already counted toward the next
+ * cycle (timed after the completion, before the Undo) joins it.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {string} args.routineId
+ * @param {number} args.cycleNumber - The cycle count before the Undo: the number the completion gave
+ * @param {number} args.now
+ * @returns {boolean} True when a cycle was reopened
+ */
+export function reopenCycle(data, { routineId, cycleNumber, now }) {
+    ensureTimerData(data);
+    const list = own(data.cycles, routineId) && Array.isArray(data.cycles[routineId]) ? data.cycles[routineId] : null;
+    const record = list && list.length > 0 ? list[list.length - 1] : null;
+    if (!isPlainObject(record) || record.endReason !== END_REASON.CYCLE_COMPLETED) return false;
+    if (Number.isInteger(record.cycleNumber) && record.cycleNumber !== cycleNumber) return false;
+
+    if (cycleRunOf(data, routineId)) stopRoutine(data, { now, reason: END_REASON.CYCLE_UNDONE });
+    const later = own(data.open, routineId) && isPlainObject(data.open[routineId]) ? openFor(data, routineId, now) : null;
+    list.pop();
+    if (list.length === 0) delete data.cycles[routineId];
+    data.open[routineId] = {
+        startedAt: record.startedAt,
+        elapsedMs: (isTime(record.elapsedMs) ? record.elapsedMs : 0) + (later ? later.elapsedMs : 0),
+        tasks: { ...(isPlainObject(record.tasks) ? record.tasks : {}), ...(later ? later.tasks : {}) },
+        segments: [...(Array.isArray(record.segments) ? record.segments : []), ...(later ? later.segments : [])]
+    };
+    return true;
+}
+
+/**
  * The app was closed while the clock ran and the user chose not to count the
  * gap (or could not be asked): close everything at the last checkpoint.
  * @param {Object} data
@@ -612,6 +650,10 @@ const EVENT_HANDLERS = Object.freeze({
         && stopRoutine(ctx.data, { now: ctx.timeOf(event), reason: END_REASON.ALL_TASKS_COMPLETED }),
 
     routineModeChanged: (ctx, event) => stopRunIn(ctx, event, END_REASON.MODE_CHANGED),
+
+    // Only Undo reopens: History's Reset Routine Progress also lowers the count.
+    cycleUncompleted: (ctx, event) => event.source === 'undo' && !inTodoMode(event)
+        && reopenCycle(ctx.data, { routineId: event.routineId, cycleNumber: event.fromCount, now: ctx.timeOf(event) }),
 
     cycleCompleted: (ctx, event) => {
         if (inTodoMode(event)) return false;
