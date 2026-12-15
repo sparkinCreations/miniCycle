@@ -1,3 +1,10 @@
+## [2.718] - 2026-12-15
+- Update test count
+- Recurring rows: a name keeps its line when the buttons fit beside it
+- Title row: only the right side clears the search button
+- Search count pill, recurring rows, import duplicates, "Last timed"
+
+
 ## [2.717] - 2026-12-15
 - Test count: 4637
 - Import: name the keep-both / replace answers (SAME_NAME_CHOICE)
