@@ -304,7 +304,9 @@ export function createTaskTimer(host, env = {}) {
         if (unloaded) return;
         const wasRunningHere = isTaskRunning({ taskId, routineId });
 
-        // Anything but "Keep running" answers the question the other way.
+        // Reached with the question unanswered only when something other than
+        // the task button calls it (pressTaskButton asks first): anything but
+        // "Keep running" answers the question the other way.
         if (awaitingResume) {
             await mutate(data => closeInterrupted(data));
             if (wasRunningHere) return;
@@ -365,8 +367,22 @@ export function createTaskTimer(host, env = {}) {
      * @returns {Promise<void>}
      */
     async function askInterrupted() {
+        const answer = await chooseInterrupted();
+        if (unloaded || !awaitingResume) return;
+        if (answer === 'keep') await enqueue(keepRunning);
+        else if (answer === 'stop-at') await enqueue(stopAtCheckpoint);
+    }
+
+    /**
+     * Ask the interrupted-run question and return the answer: 'keep',
+     * 'stop-at', or null (Not now, or nothing to ask). Changes nothing itself.
+     * Never called from inside the write queue: the dialog waits for the user,
+     * and the queue must not wait with it.
+     * @returns {Promise<string|null>}
+     */
+    async function chooseInterrupted() {
         const run = currentRun();
-        if (unloaded || questionOpen || !awaitingResume || !run) return;
+        if (unloaded || questionOpen || !awaitingResume || !run) return null;
         questionOpen = true;
         let answer = null;
         try {
@@ -387,9 +403,36 @@ export function createTaskTimer(host, env = {}) {
         } finally {
             questionOpen = false;
         }
-        if (unloaded || !awaitingResume) return;
-        if (answer === 'keep') await enqueue(keepRunning);
-        else if (answer === 'stop-at') await enqueue(stopAtCheckpoint);
+        return answer === 'keep' || answer === 'stop-at' ? answer : null;
+    }
+
+    /**
+     * A task's timer button (in its row, or Focus View's Task panel). While an
+     * interrupted run waits for its answer, the button asks the same question
+     * the Help window does, then does what was pressed: Pause on the task
+     * that was running pauses it (once Keep running has counted the time
+     * away); Play on another task switches to it. Not now does nothing. Until
+     * Dec 2026 the button answered "Stop at" silently.
+     * @param {{taskId: string, routineId: string}} ctx
+     * @returns {Promise<void>}
+     */
+    async function pressTaskButton(ctx) {
+        if (unloaded) return;
+        if (!awaitingResume) {
+            await enqueue(() => toggleTask(ctx));
+            return;
+        }
+        const wasRunningHere = isTaskRunning(ctx);
+        const answer = await chooseInterrupted();
+        if (!answer || unloaded) return;
+        await enqueue(async () => {
+            if (!awaitingResume) return;
+            if (answer === 'keep') await keepRunning();
+            else await stopAtCheckpoint();
+        });
+        // Stop at has closed the run: the task that was running is already stopped.
+        if (wasRunningHere && answer === 'stop-at') return;
+        await enqueue(() => toggleTask(ctx));
     }
 
     async function removeHistory(routineId) {
@@ -1208,7 +1251,7 @@ export function createTaskTimer(host, env = {}) {
             icon: (ctx) => (isTaskRunning(ctx) ? 'pause' : 'play'),
             labelKey: (ctx) => (isTaskRunning(ctx) ? 'plugin.taskTimerPause' : 'plugin.taskTimerStart'),
             isPressed: (ctx) => isTaskRunning(ctx),
-            onClick: (ctx) => enqueue(() => toggleTask(ctx))
+            onClick: (ctx) => pressTaskButton(ctx)
         });
         host.registerTaskNote({ id: TASK_TIMER_NOTE_ID, render: renderNote });
         host.registerRoutineFooter({ id: TASK_TIMER_FOOTER_ID, render: renderStrip });
@@ -1288,7 +1331,7 @@ export function createTaskTimer(host, env = {}) {
 
     return Object.freeze({
         load, unload, handleEvent,
-        toggleTask: (ctx) => enqueue(() => toggleTask(ctx)),
+        toggleTask: (ctx) => pressTaskButton(ctx),
         stopClock: () => enqueue(stopClock),
         resumeClock: (routineId) => enqueue(() => resumeClock(routineId)),
         clearCycle,

@@ -1668,6 +1668,39 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.noteTime('task-1'), '20:00', 'the row counts the time away too');
     });
 
+    await test('REGRESSION: after a reload mid-run, the task\'s own button asks the same question, then does what was pressed', async () => {
+        // Dec 2026: the button answered "Stop at" silently, and only the Help
+        // window asked. Pause on the interrupted task asks (this test); Play on
+        // another task does too (the next).
+        const doc = await interruptedDocument();
+        const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false });
+        equal(world.timer().isAwaitingResume(), true, 'fixture: the run is waiting for an answer');
+        world.answers.choose = null;   // Not now
+        await world.play('task-1');
+        equal(world.chooses.length, 1, 'Pause asked');
+        equal(world.chooses[0].title, getLabel('plugin.taskTimerInterruptedTitle'), 'the same question as the Help window');
+        equal(world.timer().isAwaitingResume(), true, 'Not now: still waiting');
+        equal(world.data().running.task.taskId, 'task-1', 'Not now: nothing changed');
+
+        world.answers.choose = 'keep';
+        await world.play('task-1');
+        equal(world.chooses.length, 2, 'asked again');
+        equal(world.data().running.task, null, 'Keep running, then the Pause: the task is paused');
+        equal(getTaskElapsed(world.data(), R, 'task-1', world.clock.now), 20 * MINUTE, 'the time away was counted');
+    });
+
+    await test('REGRESSION: after a reload mid-run, Play on another task asks first, then switches to it', async () => {
+        // Answered Stop at: the run closes at the checkpoint, then that task starts.
+        const doc = await interruptedDocument();
+        const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false });
+        world.answers.choose = 'stop-at';
+        await world.play('task-2');
+        equal(world.chooses.length, 1, 'Play on another task asked first');
+        equal(getTaskElapsed(world.data(), R, 'task-1', world.clock.now), 5 * MINUTE, 'only up to the checkpoint');
+        equal(world.data().running.task.taskId, 'task-2', 'then the pressed task started');
+        equal(world.timer().isAwaitingResume(), false, 'answered');
+    });
+
     await test('Stop at, chosen from the Help window\'s question, closes the run at the last checkpoint', async () => {
         const doc = await interruptedDocument();
         const world = await createWorld({ document: doc, at: T0 + 20 * MINUTE, add: false });
