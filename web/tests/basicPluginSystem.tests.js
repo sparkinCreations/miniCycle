@@ -759,7 +759,8 @@ export async function runBasicPluginSystemTests(resultsDiv, isPartOfSuite = fals
     });
 
     await test('derive: routine ids named like Object.prototype members are plain routines', () => {
-        const before = { appState: {}, data: { routine: { constructor: { tasks: [{ id: 't', completed: false }] } } } };
+        // Two tasks, so checking one off is all that happens (no allTasksCompleted).
+        const before = { appState: {}, data: { routine: { constructor: { tasks: [{ id: 't', completed: false }, { id: 'u', completed: false }] } } } };
         const events = derive(before, s => { s.data.routine.constructor.tasks[0].completed = true; });
         if (types(events) !== PLUGIN_EVENT.TASK_COMPLETED || events[0].routineId !== 'constructor') {
             throw new Error(`got ${JSON.stringify(events)}`);

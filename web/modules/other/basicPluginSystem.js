@@ -17,6 +17,7 @@ import { registerRoutineFooter, renderRoutineFooters } from '../ui/routineFooter
 import { registerHistoryTab, refreshHistoryTab, getHistoryTab } from '../features/historyTabRegistry.js';
 import { registerHelpLine, refreshHelpLines, isHelpWindowOn } from '../ui/helpLineRegistry.js';
 import { registerPluginIntro } from '../ui/pluginIntroRegistry.js';
+import { registerPluginReset } from '../ui/pluginResetRegistry.js';
 import { registerTaskNote, refreshTaskNote } from '../task/taskNoteRegistry.js';
 import { derivePluginEvents, derivePluginVisibilityEvents, PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 
@@ -561,6 +562,15 @@ class PluginManager {
              * @returns {Function} Removes it earlier
              */
             registerIntro: (definition) => plugin.addDisposer(registerPluginIntro({ ...definition, pluginId })),
+
+            /**
+             * Offer a reset of this plugin's data in Settings → Reset Options.
+             * Settings asks first, with the plugin's wording, then calls run().
+             * Removed automatically when the plugin is disabled.
+             * @param {Object} definition - See ui/pluginResetRegistry.js (pluginId is filled in)
+             * @returns {Function} Removes it earlier
+             */
+            registerResetOption: (definition) => plugin.addDisposer(registerPluginReset({ ...definition, pluginId })),
 
             /**
              * One of this plugin's on/off settings (the ones its catalog entry

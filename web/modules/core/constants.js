@@ -523,6 +523,7 @@ export const LIMITS = Object.freeze({
     TASK_TIMER_MAX_SEGMENT_MS: 86400000,  // 24h - Task Timer plugin: the longest time one run may record. Guards against a device clock that jumped forward; a longer run is saved as this
     TASK_TIMER_COUNT_FOLLOWS_RESET_MS: 5000,  // 5s - Task Timer plugin: how long after a reset a raised cycle count still belongs to it. The app writes the two a few milliseconds apart; this allows for a slow device and no more
     TASK_TIMER_TASK_NAME_MAX: 80,         // chars - Task Timer plugin: longest task name kept in a timing record
+    TASK_TIMER_TODO_HISTORY_MAX: 200,     // Task Timer plugin: To-Do times kept per routine for tasks that left the list (History → Times, To-Do section); the oldest go first
     NATIVE_REMINDER_SCHEDULE_MAX: 24      // Max future reminder occurrences pre-scheduled as native notifications (iOS caps pending local notifications at 64 app-wide)
 });
 
@@ -1350,6 +1351,9 @@ export const DOM_CLASSES = Object.freeze({
     ACHIEVEMENTS_BACK_BTN: 'achievements-back-btn',
     // Settings' full-width row layout; the look comes from .btn + a role.
     SETTINGS_BTN: 'settings-btn',
+    SETTINGS_DESC: 'settings-desc',             // a setting's explanation line
+    SETTINGS_BTN_DESC: 'settings-btn-desc',     // …under a Settings button (Reset Options)
+    PLUGIN_RESET_OPTIONS: 'plugin-reset-options',   // Reset Options: where the plugins' own resets are drawn
     SETTINGS_BTN_GHOST: 'settings-btn-ghost',
     AUTO_BACKUPS_TOGGLE_LABEL: 'auto-backups-toggle-label',
     AUTO_BACKUPS_LIST: 'auto-backups-list',
@@ -1494,6 +1498,9 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_HISTORY_LIST: 'task-timer-history-list',   /* the list of cycle timings */
     TASK_TIMER_HISTORY_EMPTY: 'task-timer-history-empty',
     TASK_TIMER_HISTORY_TOOLS: 'task-timer-history-tools',   /* Show older and Delete history */
+    TASK_TIMER_HISTORY_SECTION: 'task-timer-history-section',   /* "Cycles" / "To-Do tasks", once the tab has both kinds of time */
+    TASK_TIMER_TODO_LIST: 'task-timer-todo-list',   /* the To-Do section's task times */
+    TASK_TIMER_CLEAR_CYCLE: 'task-timer-clear-cycle',   /* "Clear this cycle's time", inside the cycle in progress */
     TASK_TIMER_CYCLE: 'task-timer-cycle',   /* one cycle timing (a <details>) */
     TASK_TIMER_CYCLE_SUMMARY: 'task-timer-cycle-summary',
     TASK_TIMER_CYCLE_HEADING: 'task-timer-cycle-heading',
@@ -1757,6 +1764,8 @@ export const DOM_IDS = Object.freeze({
     TOGGLE_NOTIFICATIONS: 'toggle-notifications',
     RESET_NOTIFICATION_POSITION: 'reset-notification-position',
     RESET_TASK_VIEW_LAYOUT: 'reset-task-view-layout',
+    // Settings → Reset Options: the resets plugins register (ui/pluginResetRegistry.js)
+    PLUGIN_RESET_OPTIONS: 'plugin-reset-options',
 
     // ---- Lite Version ----
     TRY_LITE_VERSION: 'try-lite-version',

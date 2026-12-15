@@ -6,10 +6,22 @@
  * the user turned it on for. Pressing Play on a task starts that task's timer
  * and the routine's cycle clock; the Times tab lists each cycle's time.
  *
+ * THE CYCLE CLOCK (Auto and Manual Cycle) keeps counting between tasks. It
+ * pauses on Stop, when the last task is checked off, on a mode change and on
+ * a routine switch; Resume (or Play on a task) continues the same cycle.
+ * While a cycle is paused the Help window line stays, with Resume, until the
+ * cycle ends.
+ *
+ * TO-DO MODE has no cycle clock: each task keeps its own time, the line and
+ * the strip show the Total of the tasks still in the list, and a cleared
+ * task's time moves to the Times tab's To-Do section. Nothing done in To-Do
+ * mode changes a cycle's time (taskTimerModel.js).
+ *
  * WHERE THE CYCLE TIME SHOWS (cycleTimePlace):
  *
  *   Help window on,  strip setting off (the default) → the Help window rests
- *       on a "Cycle time 12:34 · Stop" line while the clock runs.
+ *       on a "Cycle time 12:34 · Stop" line while the clock runs, and on
+ *       "Cycle time 12:34 · Paused · Resume" while the cycle is paused.
  *   Strip setting on (Personalization → Layout) → a strip at the bottom of the
  *       routine card, and the Help window is left alone.
  *   Help window off, strip setting off → nowhere live. The task rows still
@@ -44,13 +56,15 @@
 import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS, MEDIA_QUERIES } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
-import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { getActiveRoutineId, getRoutine, getCycleMode } from '../utils/cycleMode.js';
 import {
-    TIMER_DATA_VERSION, END_REASON,
+    TIMER_DATA_VERSION, END_REASON, TODO_MODE, RUN_MODE,
     ensureTimerData, migrateTimerData,
-    startTask, pauseTask, stopRoutine, closeInterrupted, checkpoint, deleteHistory, applyEvents,
-    getCycleElapsed, getTaskElapsed, getRunningTask, isRoutineRunning, hasOpenTiming,
-    listCycles, summarizeTasks, formatDuration
+    startTask, pauseTask, stopRoutine, startClock, closeInterrupted, checkpoint, deleteHistory,
+    clearOpenCycle, clearAllTimes, applyEvents,
+    getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
+    isCycleClockRunning, hasOpenTiming, hasTodoTiming,
+    listCycles, listTodoDone, summarizeTasks, formatDuration
 } from './taskTimerModel.js';
 
 export const TASK_TIMER_ID = 'taskTimer';
@@ -59,6 +73,7 @@ export const TASK_TIMER_FOOTER_ID = 'taskTimer.strip';
 export const TASK_TIMER_HISTORY_TAB_ID = 'taskTimer.times';
 export const TASK_TIMER_LINE_ID = 'taskTimer.line';
 export const TASK_TIMER_NOTE_ID = 'taskTimer.time';
+export const TASK_TIMER_RESET_ID = 'taskTimer.clearAll';
 /** The on/off setting in the timer's catalog entry (pluginCatalog.js): show the strip. Off by default. */
 export const TASK_TIMER_STRIP_SETTING = 'showStrip';
 
@@ -77,7 +92,10 @@ const REASON_LABELS = Object.freeze({
     [END_REASON.ROUTINE_DELETED]: 'plugin.taskTimerReasonRoutineDeleted',
     [END_REASON.CYCLE_COMPLETED]: 'plugin.taskTimerReasonCycleCompleted',
     [END_REASON.PLUGIN_DISABLED]: 'plugin.taskTimerReasonPluginDisabled',
-    [END_REASON.INTERRUPTED]: 'plugin.taskTimerReasonInterrupted'
+    [END_REASON.INTERRUPTED]: 'plugin.taskTimerReasonInterrupted',
+    [END_REASON.ALL_TASKS_COMPLETED]: 'plugin.taskTimerReasonAllTasksCompleted',
+    [END_REASON.MODE_CHANGED]: 'plugin.taskTimerReasonModeChanged',
+    [END_REASON.TASK_CLEARED]: 'plugin.taskTimerReasonTaskCleared'
 });
 
 const reasonLabel = (reason) => (Object.prototype.hasOwnProperty.call(REASON_LABELS, reason) ? getLabel(REASON_LABELS[reason]) : '');
@@ -121,7 +139,7 @@ export function createTaskTimer(host, env = {}) {
     let unloaded = false;
     /** The strip's root element; one for the life of the plugin, redrawn in place. */
     let strip = null;
-    /** Elements the tick rewrites: { routineId, cycle, task, taskId }. */
+    /** Elements the tick rewrites: { routineId, cycle, elapsed, task, taskId, taskElapsed }. */
     let display = null;
     /** The strip's buttons as last drawn, by action. */
     let stripButtons = {};
@@ -138,7 +156,7 @@ export function createTaskTimer(host, env = {}) {
     let historyShown = LIMITS.TASK_TIMER_HISTORY_PAGE;
     /** The Help window line; one element for the life of the plugin, redrawn in place. */
     let line = null;
-    /** What the tick rewrites in the line: { routineId, cycle }. */
+    /** What the tick rewrites in the line: { routineId, cycle, elapsed }. */
     let lineDisplay = null;
     /** True while the "keep running, or stop?" dialog is open. */
     let questionOpen = false;
@@ -165,6 +183,20 @@ export function createTaskTimer(host, env = {}) {
         return !!task && task.taskId === taskId;
     }
 
+    /** A routine's mode now (utils/cycleMode.js): 'auto', 'manual' or 'todo'. */
+    const modeOf = (routineId) => getCycleMode(getRoutine(host.getState(), routineId));
+    const inTodoMode = (routineId) => modeOf(routineId) === TODO_MODE;
+
+    /** The time shown as the routine's total: the cycle time, or To-Do mode's Total. */
+    const totalReader = (routineId) => (inTodoMode(routineId) ? getTodoTotal : getCycleElapsed);
+    /** A task's time as its row shows it: in the cycle in progress, or in To-Do mode. */
+    const taskReader = (routineId) => (inTodoMode(routineId) ? getTodoTaskElapsed : getTaskElapsed);
+
+    /** True while a task of this routine is being timed in To-Do mode. */
+    function isTodoTaskRunning(data, routineId) {
+        const run = currentRun(data);
+        return !!run && run.routineId === routineId && run.mode === RUN_MODE.TODO && !!run.task;
+    }
     /** Where the running cycle time shows right now (see the module header). */
     function cycleTimePlace() {
         if (host.getSetting(TASK_TIMER_STRIP_SETTING, false)) return CYCLE_TIME_PLACE.STRIP;
@@ -284,7 +316,16 @@ export function createTaskTimer(host, env = {}) {
             host.notify(getLabel('plugin.taskTimerTaskDone'), 'info');
             return;
         }
-        await mutate(data => startTask(data, { routineId, taskId, text: typeof task.text === 'string' ? task.text : '', now: now() }));
+        await mutate(data => startTask(data, {
+            routineId, taskId, text: typeof task.text === 'string' ? task.text : '', now: now(), mode: modeOf(routineId)
+        }));
+    }
+
+    /** Resume: continue the paused cycle's clock without a task. Not in To-Do mode, which has none. */
+    async function resumeClock(routineId) {
+        if (unloaded || !routineId || inTodoMode(routineId)) return;
+        if (awaitingResume) await mutate(data => closeInterrupted(data));
+        await mutate(data => startClock(data, { routineId, now: now() }));
     }
 
     /** Stop (in the Help window line or the strip): close the task and the routine clock. The cycle's time is kept. */
@@ -360,6 +401,33 @@ export function createTaskTimer(host, env = {}) {
         if (deleted) host.notify(getLabel('plugin.taskTimerHistoryDeleted'), 'success');
     }
 
+    /** "Clear this cycle's time" in the Times tab. */
+    async function clearCycle(routineId) {
+        const confirmed = await host.confirm({
+            title: getLabel('plugin.taskTimerClearCycleTitle'),
+            message: getLabel('plugin.taskTimerClearCycleMessage'),
+            confirmText: getLabel('plugin.taskTimerClearConfirm'),
+            cancelText: getLabel('button.cancel'),
+            destructive: true
+        });
+        if (!confirmed || unloaded) return;
+        const cleared = await enqueue(() => mutate(data => clearOpenCycle(data, routineId), { adopt: false }));
+        if (cleared) host.notify(getLabel('plugin.taskTimerCycleCleared'), 'success');
+    }
+
+    /**
+     * Settings → Reset Options → Clear Timer History (ui/pluginResetRegistry.js):
+     * Settings asks first, then calls this.
+     * @returns {Promise<boolean>} True when the times were cleared (or there were none)
+     */
+    async function clearEverything() {
+        if (unloaded) return false;
+        const stored = read();
+        const before = ensureTimerData(stored && typeof stored === 'object' ? JSON.parse(JSON.stringify(stored)) : {});
+        if (!clearAllTimes(before)) return true;
+        return enqueue(() => mutate(data => clearAllTimes(data), { adopt: false }));
+    }
+
     // ------------------------------------------------------------------
     // Plugin events
     // ------------------------------------------------------------------
@@ -381,9 +449,9 @@ export function createTaskTimer(host, env = {}) {
         const wasRunning = !!currentRun() && !awaitingResume;
         const follows = clockFollowsTask();
         const changed = await mutate(data => applyEvents(data, batch, now(), { clockFollowsTask: follows }));
-        if (changed && wasRunning && !currentRun() && batch.some(e => e.type === 'routineSwitched' && e.source !== 'external')) {
-            host.notify(getLabel('plugin.taskTimerStoppedOnSwitch'), 'info');
-        }
+        const stoppedBy = (type) => changed && wasRunning && !currentRun() && batch.some(e => e.type === type && e.source !== 'external');
+        if (stoppedBy('routineSwitched')) host.notify(getLabel('plugin.taskTimerStoppedOnSwitch'), 'info');
+        else if (stoppedBy('routineModeChanged')) host.notify(getLabel('plugin.taskTimerPausedOnModeChange'), 'info');
         // A routine switch redraws the task list before this ran; draw the
         // strip for the routine now open even when nothing was written.
         if (!changed) refreshUI();
@@ -421,11 +489,11 @@ export function createTaskTimer(host, env = {}) {
         const at = displayAt(data);
         for (const shown of [display, lineDisplay]) {
             if (shown && shown.cycle && shown.cycle.isConnected) {
-                shown.cycle.textContent = formatDuration(getCycleElapsed(data, shown.routineId, at));
+                shown.cycle.textContent = formatDuration(shown.elapsed(data, shown.routineId, at));
             }
         }
         if (display && display.task && display.task.isConnected && display.taskId) {
-            display.task.textContent = formatDuration(getTaskElapsed(data, display.routineId, display.taskId, at));
+            display.task.textContent = formatDuration(display.taskElapsed(data, display.routineId, display.taskId, at));
         }
         // The running task's time on its row.
         const run = currentRun(data);
@@ -512,7 +580,8 @@ export function createTaskTimer(host, env = {}) {
     /**
      * Draw the strip for a routine from the stored data. Returns the strip's
      * root (the same element every time), or null: the strip setting is off,
-     * or this routine has nothing to show (never timed, no finished cycle).
+     * or this routine has nothing to show (never timed, no finished cycle; in
+     * To-Do mode, no task in the list has a time).
      */
     function renderStrip({ routineId }) {
         if (unloaded) return null;
@@ -525,8 +594,9 @@ export function createTaskTimer(host, env = {}) {
         }
 
         const asking = awaitingResume && !!run && run.routineId === routineId;
-        const open = hasOpenTiming(data, routineId);
-        const last = open ? null : listCycles(data, routineId)[0];
+        const todoMode = inTodoMode(routineId);
+        const open = todoMode ? hasTodoTiming(data, routineId) : hasOpenTiming(data, routineId);
+        const last = open || todoMode ? null : listCycles(data, routineId)[0];
         if (!asking && !open && !last) {
             display = null;
             return null;
@@ -542,7 +612,7 @@ export function createTaskTimer(host, env = {}) {
         // its focus like rebuilding does: note the focus first, give it back after.
         const focused = strip.contains(document.activeElement) ? document.activeElement.dataset.footerFocus : null;
 
-        const running = isRoutineRunning(data, routineId) && !asking;
+        const running = !asking && (todoMode ? isTodoTaskRunning(data, routineId) : isCycleClockRunning(data, routineId));
         strip.classList.toggle(DOM_CLASSES.TASK_TIMER_STRIP_RUNNING, running);
         strip.classList.toggle(DOM_CLASSES.TASK_TIMER_STRIP_ASKING, asking);
 
@@ -561,24 +631,33 @@ export function createTaskTimer(host, env = {}) {
             actions.appendChild(stripButton('stop-at', 'plugin.taskTimerStopAt', null, { time: formatClock(run.checkpointAt) }));
         } else if (open) {
             const at = now();
-            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerCycleTime')));
-            const cycle = timeElement(getLabel('plugin.taskTimerCycleTime'), formatDuration(getCycleElapsed(data, routineId, at)));
+            const labelKey = todoMode ? 'plugin.taskTimerTotal' : 'plugin.taskTimerCycleTime';
+            const elapsed = totalReader(routineId);
+            const taskElapsed = taskReader(routineId);
+            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel(labelKey)));
+            const cycle = timeElement(getLabel(labelKey), formatDuration(elapsed(data, routineId, at)));
             readout.appendChild(cycle);
-            display = { routineId, cycle, task: null, taskId: null };
+            display = { routineId, cycle, elapsed, task: null, taskId: null, taskElapsed };
 
             const task = getRunningTask(data, routineId);
             if (task) {
                 const detail = el('span', DOM_CLASSES.TASK_TIMER_TASK);
                 detail.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, task.text || getLabel('plugin.taskTimerUnnamedTask')));
-                const taskTime = timeElement(task.text || getLabel('plugin.taskTimerUnnamedTask'), formatDuration(getTaskElapsed(data, routineId, task.taskId, at)));
+                const taskTime = timeElement(task.text || getLabel('plugin.taskTimerUnnamedTask'), formatDuration(taskElapsed(data, routineId, task.taskId, at)));
                 detail.appendChild(taskTime);
                 readout.appendChild(detail);
                 display.task = taskTime;
                 display.taskId = task.taskId;
-            } else if (!running) {
-                readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_STATUS, getLabel('plugin.taskTimerStopped')));
+            } else if (!running && !todoMode) {
+                readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_STATUS, getLabel('plugin.taskTimerPaused')));
             }
-            if (running) actions.appendChild(stripButton('stop', 'plugin.taskTimerStop', 'plugin.taskTimerStopAria'));
+            if (running) {
+                actions.appendChild(todoMode
+                    ? stripButton('stop', 'plugin.taskTimerStop', 'plugin.taskTimerStopTaskAria')
+                    : stripButton('stop', 'plugin.taskTimerStop', 'plugin.taskTimerStopAria'));
+            } else if (!todoMode) {
+                actions.appendChild(stripButton('resume', 'plugin.taskTimerResume', 'plugin.taskTimerResumeAria'));
+            }
             actions.appendChild(historyStripButton());
         } else {
             readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerLastCycle')));
@@ -589,7 +668,9 @@ export function createTaskTimer(host, env = {}) {
         strip.dataset.routineId = routineId;
         strip.replaceChildren(icon, readout, actions);
         if (focused) {
-            const next = stripButtons[focused] || actions.firstElementChild;
+            // Stop and Resume take each other's place.
+            const swapped = { stop: 'resume', resume: 'stop' }[focused];
+            const next = stripButtons[focused] || (swapped && stripButtons[swapped]) || actions.firstElementChild;
             if (next) next.focus();
         }
         return strip;
@@ -600,6 +681,11 @@ export function createTaskTimer(host, env = {}) {
         if (!button || !strip || !strip.contains(button)) return;
         switch (button.dataset.timerAction) {
             case 'stop': enqueue(stopClock); break;
+            case 'resume': {
+                const routineId = strip.dataset.routineId;
+                enqueue(() => resumeClock(routineId));
+                break;
+            }
             case 'keep': enqueue(keepRunning); break;
             case 'stop-at': enqueue(stopAtCheckpoint); break;
             case 'history': host.openHistoryTab(TASK_TIMER_HISTORY_TAB_ID); break;
@@ -613,9 +699,11 @@ export function createTaskTimer(host, env = {}) {
 
     /**
      * The line the Help window rests on: the cycle time and Stop while the
-     * clock runs, or the question about an interrupted run. Returns the same
-     * element every time, or null when there is nothing to show — the clock is
-     * not running, or the cycle time shows in the strip instead.
+     * clock runs, the cycle time and Resume while the cycle is paused, the
+     * To-Do Total and Stop while a To-Do task is timed, or the question about
+     * an interrupted run. Returns the same element every time, or null when
+     * there is nothing to show — no cycle in progress (in To-Do mode, no task
+     * being timed), or the cycle time shows in the strip instead.
      */
     function renderLine({ routineId }) {
         if (unloaded) return null;
@@ -623,8 +711,13 @@ export function createTaskTimer(host, env = {}) {
         const run = currentRun(data);
         lookAtForeignRun(run);
         const asking = awaitingResume && !!run && run.routineId === routineId;
-        const running = isRoutineRunning(data, routineId) && !asking;
-        if (cycleTimePlace() !== CYCLE_TIME_PLACE.LINE || (!asking && !running)) {
+        const todoMode = inTodoMode(routineId);
+        let kind = null;
+        if (asking) kind = 'asking';
+        else if (todoMode) kind = isTodoTaskRunning(data, routineId) ? 'todo' : null;
+        else if (isCycleClockRunning(data, routineId)) kind = 'running';
+        else if (hasOpenTiming(data, routineId)) kind = 'paused';
+        if (cycleTimePlace() !== CYCLE_TIME_PLACE.LINE || !kind) {
             lineDisplay = null;
             return null;
         }
@@ -634,10 +727,9 @@ export function createTaskTimer(host, env = {}) {
             line.addEventListener('click', onLineClick);
         }
         // Redrawn only when what it shows changes: the tick rewrites the time,
-        // and a Stop button rebuilt under the user's finger would miss the tap.
-        const kind = asking ? 'asking' : 'running';
+        // and a button rebuilt under the user's finger would miss the tap.
         if (line.dataset.kind === kind && line.dataset.routineId === routineId && (asking || lineDisplay)) {
-            if (lineDisplay) lineDisplay.cycle.textContent = formatDuration(getCycleElapsed(data, routineId, now()));
+            if (lineDisplay) lineDisplay.cycle.textContent = formatDuration(lineDisplay.elapsed(data, routineId, now()));
             return line;
         }
         line.dataset.kind = kind;
@@ -655,13 +747,21 @@ export function createTaskTimer(host, env = {}) {
             return line;
         }
 
-        const cycle = timeElement(getLabel('plugin.taskTimerCycleTime'), formatDuration(getCycleElapsed(data, routineId, now())));
-        lineDisplay = { routineId, cycle };
-        const stop = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`, getLabel('plugin.taskTimerStop'));
-        stop.type = 'button';
-        stop.dataset.timerAction = 'stop';
-        stop.setAttribute('aria-label', getLabel('plugin.taskTimerStopAria'));
-        line.replaceChildren(icon, el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerCycleTime')), cycle, stop);
+        const labelKey = todoMode ? 'plugin.taskTimerTotal' : 'plugin.taskTimerCycleTime';
+        const elapsed = totalReader(routineId);
+        const cycle = timeElement(getLabel(labelKey), formatDuration(elapsed(data, routineId, now())));
+        lineDisplay = { routineId, cycle, elapsed };
+        const paused = kind === 'paused';
+        const button = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`,
+            getLabel(paused ? 'plugin.taskTimerResume' : 'plugin.taskTimerStop'));
+        button.type = 'button';
+        button.dataset.timerAction = paused ? 'resume' : 'stop';
+        button.setAttribute('aria-label', getLabel(
+            paused ? 'plugin.taskTimerResumeAria' : (todoMode ? 'plugin.taskTimerStopTaskAria' : 'plugin.taskTimerStopAria')));
+        const parts = [icon, el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel(labelKey)), cycle];
+        if (paused) parts.push(el('span', DOM_CLASSES.TASK_TIMER_STATUS, getLabel('plugin.taskTimerPaused')));
+        parts.push(button);
+        line.replaceChildren(...parts);
         return line;
     }
 
@@ -674,15 +774,25 @@ export function createTaskTimer(host, env = {}) {
 
     function onLineClick(event) {
         const button = event.target instanceof Element ? event.target.closest('button') : null;
-        if (!button || !line || !line.contains(button) || button.dataset.timerAction !== 'stop') return;
-        // The line goes when the clock stops, and the focus on its Stop button
-        // with it: hand focus to the task that was being timed.
+        if (!button || !line || !line.contains(button)) return;
+        const action = button.dataset.timerAction;
+        if (action !== 'stop' && action !== 'resume') return;
+        // Stop and Resume take each other's place in the line; when the line
+        // goes (a To-Do task stopped), the focus goes to the task that was
+        // being timed.
         const hadFocus = document.activeElement === button;
         const run = currentRun();
         const taskId = run && run.task ? run.task.taskId : null;
-        enqueue(stopClock).then(() => {
-            if (!hadFocus || !taskId || (line && line.isConnected)) return;
-            const row = document.querySelector(DATA_SELECTORS.taskById(taskId));
+        const routineId = line.dataset.routineId;
+        const done = action === 'resume' ? enqueue(() => resumeClock(routineId)) : enqueue(stopClock);
+        done.then(() => {
+            if (!hadFocus) return;
+            const next = line && line.isConnected ? line.querySelector('button') : null;
+            if (next) {
+                next.focus();
+                return;
+            }
+            const row = taskId ? document.querySelector(DATA_SELECTORS.taskById(taskId)) : null;
             const name = row ? row.querySelector(DOM_SELECTORS.TASK_TEXT) : null;
             if (name) name.focus();
         });
@@ -695,7 +805,8 @@ export function createTaskTimer(host, env = {}) {
     /**
      * A task's time in the cycle in progress, after its name: ticking while it
      * is the task being timed, and kept as its total for the rest of the
-     * cycle. Null for a task that has not been timed this cycle.
+     * cycle. In To-Do mode, its To-Do time while it is in the list. Null for a
+     * task that has not been timed.
      * @param {{taskId: string, routineId: string}} ctx
      * @param {HTMLElement|null} existing - The note already on that row
      * @returns {HTMLElement|null}
@@ -705,7 +816,7 @@ export function createTaskTimer(host, env = {}) {
         const data = read();
         const task = getRunningTask(data, routineId);
         const running = !!task && task.taskId === taskId;
-        const elapsed = getTaskElapsed(data, routineId, taskId, displayAt(data));
+        const elapsed = taskReader(routineId)(data, routineId, taskId, displayAt(data));
         if (!running && elapsed <= 0) return null;
 
         let note = existing;
@@ -765,26 +876,33 @@ export function createTaskTimer(host, env = {}) {
         return task;
     }
 
-    /** The Help window resting on the cycle time, with Stop. */
+    /** True when the open routine is in To-Do mode: the slides then explain task times instead of the cycle clock. */
+    const introTodo = () => inTodoMode(getActiveRoutineId(host.getState()));
+
+    /** The Help window resting on the cycle time (To-Do mode: the Total), with Stop. */
     function introLineDiagram() {
         const line = el('div', DOM_CLASSES.TASK_TIMER_INTRO_LINE);
         line.append(
             introIcon('clock'),
-            el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerCycleTime')),
+            el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel(introTodo() ? 'plugin.taskTimerTotal' : 'plugin.taskTimerCycleTime')),
             el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((12 * 60 + 34) * 1000)),
             el('span', DOM_CLASSES.TASK_TIMER_INTRO_STOP, getLabel('plugin.taskTimerStop'))
         );
         return line;
     }
 
-    /** A finished cycle in the Times tab: its total, then each task's time. */
+    /** A finished cycle in the Times tab (To-Do mode: the To-Do tasks): its total, then each task's time. */
     function introTimesDiagram() {
         const card = el('div', DOM_CLASSES.TASK_TIMER_INTRO_TIMES);
         const heading = el('div', DOM_CLASSES.TASK_TIMER_CYCLE_SUMMARY);
-        heading.append(
-            el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, getLabel('plugin.taskTimerIntroSampleCycle')),
-            el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((18 * 60 + 20) * 1000))
-        );
+        if (introTodo()) {
+            heading.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, getLabel('plugin.taskTimerTodoSection')));
+        } else {
+            heading.append(
+                el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, getLabel('plugin.taskTimerIntroSampleCycle')),
+                el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((18 * 60 + 20) * 1000))
+            );
+        }
         card.appendChild(heading);
         for (const [key, seconds] of [['plugin.taskTimerIntroSampleTask', 4 * 60 + 10], ['plugin.taskTimerIntroSampleTask2', 2 * 60 + 5]]) {
             const row = el('div', DOM_CLASSES.TASK_TIMER_TASK_ROW);
@@ -810,8 +928,16 @@ export function createTaskTimer(host, env = {}) {
     function introSlides() {
         return [
             { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: introOpenButtonsKey, render: introRowDiagram },
-            { titleKey: 'plugin.taskTimerIntroCycleTitle', bodyKey: 'plugin.taskTimerIntroCycleBody', render: introLineDiagram },
-            { titleKey: 'plugin.taskTimerIntroTimesTitle', bodyKey: 'plugin.taskTimerIntroTimesBody', render: introTimesDiagram }
+            {
+                titleKey: () => (introTodo() ? 'plugin.taskTimerIntroTodoTitle' : 'plugin.taskTimerIntroCycleTitle'),
+                bodyKey: () => (introTodo() ? 'plugin.taskTimerIntroTodoBody' : 'plugin.taskTimerIntroCycleBody'),
+                render: introLineDiagram
+            },
+            {
+                titleKey: 'plugin.taskTimerIntroTimesTitle',
+                bodyKey: () => (introTodo() ? 'plugin.taskTimerIntroTimesBodyTodo' : 'plugin.taskTimerIntroTimesBody'),
+                render: introTimesDiagram
+            }
         ];
     }
 
@@ -819,7 +945,40 @@ export function createTaskTimer(host, env = {}) {
     // The Times tab in the History modal
     // ------------------------------------------------------------------
 
-    function cycleEntry({ title, when, elapsedMs, note, record, isOpen }) {
+    function sectionTitle(labelKey) {
+        return el('h3', DOM_CLASSES.TASK_TIMER_HISTORY_SECTION, getLabel(labelKey));
+    }
+
+    /**
+     * The To-Do section: the tasks still in the list that have a time, then
+     * the tasks that left it, newest first.
+     */
+    function todoList(data, routineId, at, shown) {
+        const list = el('ul', `${DOM_CLASSES.TASK_TIMER_TASK_LIST} ${DOM_CLASSES.TASK_TIMER_TODO_LIST}`);
+        const row = (text, when, note, elapsedMs) => {
+            const item = el('li', DOM_CLASSES.TASK_TIMER_TASK_ROW);
+            const name = el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, text || getLabel('plugin.taskTimerUnnamedTask'));
+            if (when) name.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_WHEN, when));
+            item.append(name, el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, note), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(elapsedMs)));
+            list.appendChild(item);
+        };
+        const todo = data && data.todo && typeof data.todo === 'object'
+            && Object.prototype.hasOwnProperty.call(data.todo, routineId) ? data.todo[routineId] : null;
+        const inList = summarizeTasks(todo || {});
+        const runningTask = isTodoTaskRunning(data, routineId) ? getRunningTask(data, routineId) : null;
+        if (runningTask && !inList.some(r => r.taskId === runningTask.taskId)) {
+            inList.push({ taskId: runningTask.taskId, text: runningTask.text, elapsedMs: 0 });
+        }
+        for (const entry of inList) {
+            row(entry.text, '', getLabel('plugin.taskTimerInList'), getTodoTaskElapsed(data, routineId, entry.taskId, at));
+        }
+        for (const record of listTodoDone(data, routineId).slice(0, shown)) {
+            row(record.text, formatWhen(record.closedAt), reasonLabel(record.endReason), record.elapsedMs);
+        }
+        return list;
+    }
+
+    function cycleEntry({ title, when, elapsedMs, note, record, isOpen, canClear }) {
         const details = el('details', DOM_CLASSES.TASK_TIMER_CYCLE);
         // Keyed by when the cycle started, which it keeps once it finishes, so
         // a refill can put back what the user opened or closed.
@@ -850,6 +1009,13 @@ export function createTaskTimer(host, env = {}) {
             }
             details.appendChild(list);
         }
+        if (canClear) {
+            const clear = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM} ${DOM_CLASSES.TASK_TIMER_CLEAR_CYCLE}`,
+                getLabel('plugin.taskTimerClearCycle'));
+            clear.type = 'button';
+            clear.dataset.timerAction = 'clear-cycle';
+            details.appendChild(clear);
+        }
         return details;
     }
 
@@ -871,10 +1037,11 @@ export function createTaskTimer(host, env = {}) {
         return { startedAt: open ? open.startedAt : (run ? run.startedAt : at), segments, tasks };
     }
 
-    /** True when a routine has anything for the Times tab: a cycle being timed, or a finished one. */
+    /** True when a routine has anything for the Times tab: a cycle being timed, a finished one, or To-Do times. */
     function hasHistory({ routineId }) {
         const data = read();
-        return hasOpenTiming(data, routineId) || listCycles(data, routineId).length > 0;
+        return hasOpenTiming(data, routineId) || listCycles(data, routineId).length > 0
+            || hasTodoTiming(data, routineId) || listTodoDone(data, routineId).length > 0;
     }
 
     function fillHistory() {
@@ -895,21 +1062,21 @@ export function createTaskTimer(host, env = {}) {
             return userOpen.has(key) ? userOpen.get(key) : byDefault;
         };
 
-        const entries = [];
+        const at = displayAt(data);
+        const cycleEntries = [];
         if (hasOpenTiming(data, routineId)) {
-            const at = displayAt(data);
             const record = openRecord(data, routineId, at);
-            entries.push(cycleEntry({
+            cycleEntries.push(cycleEntry({
                 title: getLabel('plugin.taskTimerThisCycle'),
                 when: formatWhen(record.startedAt),
                 elapsedMs: getCycleElapsed(data, routineId, at),
-                note: getLabel('plugin.taskTimerInProgress'),
-                record, isOpen: isOpen(record, true)
+                note: getLabel(isCycleClockRunning(data, routineId) ? 'plugin.taskTimerInProgress' : 'plugin.taskTimerPaused'),
+                record, isOpen: isOpen(record, true), canClear: true
             }));
         }
         const cycles = listCycles(data, routineId);
         for (const record of cycles.slice(0, historyShown)) {
-            entries.push(cycleEntry({
+            cycleEntries.push(cycleEntry({
                 title: Number.isInteger(record.cycleNumber)
                     ? getLabel('plugin.taskTimerCycleNumber', { vars: { number: record.cycleNumber } })
                     : getLabel('plugin.taskTimerUntitledCycle'),
@@ -919,10 +1086,24 @@ export function createTaskTimer(host, env = {}) {
                 record, isOpen: isOpen(record, false)
             }));
         }
+
+        // The To-Do section appears only once a task has To-Do time; with it,
+        // both sections are titled, and the open routine's mode goes first.
+        const todoDone = listTodoDone(data, routineId);
+        const hasTodo = hasTodoTiming(data, routineId) || todoDone.length > 0;
+        const entries = [];
+        if (hasTodo) {
+            const todoSection = [sectionTitle('plugin.taskTimerTodoSection'), todoList(data, routineId, at, historyShown)];
+            const cycleSection = cycleEntries.length > 0 ? [sectionTitle('plugin.taskTimerCyclesSection'), ...cycleEntries] : [];
+            if (inTodoMode(routineId)) entries.push(...todoSection, ...cycleSection);
+            else entries.push(...cycleSection, ...todoSection);
+        } else {
+            entries.push(...cycleEntries);
+        }
         if (entries.length === 0) entries.push(el('p', DOM_CLASSES.TASK_TIMER_HISTORY_EMPTY, getLabel('plugin.taskTimerHistoryEmpty')));
         body.replaceChildren(...entries);
-        older.hidden = cycles.length <= historyShown;
-        remove.disabled = cycles.length === 0;
+        older.hidden = cycles.length <= historyShown && todoDone.length <= historyShown;
+        remove.disabled = cycles.length === 0 && todoDone.length === 0;
     }
 
     function onHistoryClick(event) {
@@ -934,6 +1115,7 @@ export function createTaskTimer(host, env = {}) {
                 fillHistory();
                 break;
             case 'delete': removeHistory(historyRoot.dataset.routineId); break;
+            case 'clear-cycle': clearCycle(historyRoot.dataset.routineId); break;
             default: break;
         }
     }
@@ -1012,6 +1194,17 @@ export function createTaskTimer(host, env = {}) {
             tapLabelKey: () => (awaitingResume ? 'plugin.taskTimerInterruptedAction' : null)
         });
         host.registerIntro({ slides: introSlides() });
+        host.registerResetOption({
+            id: TASK_TIMER_RESET_ID,
+            icon: 'clock',
+            labelKey: 'plugin.taskTimerClearAll',
+            descriptionKey: 'plugin.taskTimerClearAllDesc',
+            confirmTitleKey: 'plugin.taskTimerClearAllTitle',
+            confirmMessageKey: 'plugin.taskTimerClearAllMessage',
+            confirmTextKey: 'plugin.taskTimerClearConfirm',
+            doneKey: 'plugin.taskTimerClearedAll',
+            run: clearEverything
+        });
         host.registerHistoryTab({
             id: TASK_TIMER_HISTORY_TAB_ID,
             icon: 'clock',
@@ -1072,6 +1265,9 @@ export function createTaskTimer(host, env = {}) {
         load, unload, handleEvent,
         toggleTask: (ctx) => enqueue(() => toggleTask(ctx)),
         stopClock: () => enqueue(stopClock),
+        resumeClock: (routineId) => enqueue(() => resumeClock(routineId)),
+        clearCycle,
+        clearEverything,
         keepRunning: () => enqueue(keepRunning),
         stopAtCheckpoint: () => enqueue(stopAtCheckpoint),
         askInterrupted,

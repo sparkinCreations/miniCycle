@@ -21,15 +21,33 @@
  *     },
  *     cycles: {                  // finished cycle timings, oldest first
  *       [routineId]: [{ startedAt, endedAt, closedAt, elapsedMs, endReason, cycleNumber, tasks, segments }]
+ *     },
+ *     todo: {                    // To-Do mode: times of tasks still in the list, per routine
+ *       [routineId]: { tasks: { [taskId]: text }, segments: [segment] }
+ *     },
+ *     todoDone: {                // To-Do times of tasks that left the list, oldest first
+ *       [routineId]: [{ taskId, text, startedAt, endedAt, closedAt, elapsedMs, endReason }]
  *     }
  *   }
+ *
+ *   running.mode is 'todo' for a task timed in To-Do mode, absent (or
+ *   'cycle') otherwise. `todo` and `todoDone` arrived in Dec 2026 without a
+ *   version bump: a document without them reads as having none.
  *
  *   segment = { taskId: string|null, startedAt, elapsedMs, endReason }
  *             taskId null = a run of the routine clock itself
  *
- * The unit is the CYCLE: a routine's clock runs from the first Play to Stop,
- * a routine switch, or the cycle's end, and the runs of one cycle add up to
- * that cycle's time. Task segments are the detail underneath.
+ * The unit is the CYCLE: a routine's clock runs from the first Play (or
+ * Resume) to Stop, a routine switch, a mode change, the last task checked off,
+ * or the cycle's end, and the runs of one cycle add up to that cycle's time.
+ * Task segments are the detail underneath. Auto and Manual Cycle share the
+ * cycle in progress: a mode change only pauses it.
+ *
+ * TO-DO MODE has no cycle clock. A task timed there records its own time in
+ * `todo`, kept apart from the cycle's: nothing done in To-Do mode adds to or
+ * takes from a cycle's time, and the cycle in progress waits, paused, for the
+ * routine to go back to a cycle mode. When a timed task leaves the list
+ * (cleared, deleted, or its routine deleted) its time moves to `todoDone`.
  *
  * Rules the functions keep (MINICYCLE_PLUGIN_SYSTEM_AND_TASK_TIMER_PLAN.md §4):
  * - one task runs at a time, in one routine at a time;
@@ -58,9 +76,18 @@ export const END_REASON = Object.freeze({
     ROUTINE_RESET: 'routine_reset',
     ROUTINE_DELETED: 'routine_deleted',
     CYCLE_COMPLETED: 'cycle_completed',
+    ALL_TASKS_COMPLETED: 'all_tasks_completed',
+    MODE_CHANGED: 'mode_changed',
+    TASK_CLEARED: 'task_cleared',
     PLUGIN_DISABLED: 'plugin_disabled',
     INTERRUPTED: 'interrupted'
 });
+
+/** The kind of run in progress: a cycle-mode run (the routine clock) or a To-Do task. */
+export const RUN_MODE = Object.freeze({ CYCLE: 'cycle', TODO: 'todo' });
+
+/** The routine mode (utils/cycleMode.js getCycleMode) that has no cycle clock. */
+export const TODO_MODE = 'todo';
 
 const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const isTime = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -88,6 +115,8 @@ export function ensureTimerData(data) {
     const doc = isPlainObject(data) ? data : {};
     if (!isPlainObject(doc.open)) doc.open = {};
     if (!isPlainObject(doc.cycles)) doc.cycles = {};
+    if (!isPlainObject(doc.todo)) doc.todo = {};
+    if (!isPlainObject(doc.todoDone)) doc.todoDone = {};
 
     const run = doc.running;
     const usable = isPlainObject(run) && typeof run.routineId === 'string' && run.routineId && isTime(run.startedAt);
@@ -99,8 +128,20 @@ export function ensureTimerData(data) {
         if (!(isPlainObject(task) && typeof task.taskId === 'string' && task.taskId && isTime(task.startedAt))) {
             run.task = null;
         }
+        if (run.mode !== RUN_MODE.TODO) run.mode = RUN_MODE.CYCLE;
+        // A To-Do run is its task: with the task gone there is nothing running.
+        if (run.mode === RUN_MODE.TODO && !run.task) doc.running = null;
     }
     return doc;
+}
+
+/** @returns {boolean} True when `run` is a task timed in To-Do mode (no cycle clock) */
+const isTodoRun = (run) => !!run && run.mode === RUN_MODE.TODO;
+
+/** The routine's cycle-mode run, or null (none, another routine's, or a To-Do task). */
+function cycleRunOf(data, routineId) {
+    const run = isPlainObject(data) ? data.running : null;
+    return run && run.routineId === routineId && !isTodoRun(run) ? run : null;
 }
 
 /**
@@ -128,6 +169,17 @@ function openFor(data, routineId, now) {
     return open;
 }
 
+/** @returns {Object} The routine's To-Do task times, created if missing */
+function todoFor(data, routineId) {
+    if (!own(data.todo, routineId) || !isPlainObject(data.todo[routineId])) {
+        data.todo[routineId] = { tasks: {}, segments: [] };
+    }
+    const todo = data.todo[routineId];
+    if (!isPlainObject(todo.tasks)) todo.tasks = {};
+    if (!Array.isArray(todo.segments)) todo.segments = [];
+    return todo;
+}
+
 /**
  * Add a closed segment unless the same one (taskId + startedAt) is there.
  * @returns {boolean} True when it was added
@@ -140,7 +192,8 @@ function addSegment(open, segment) {
 }
 
 /**
- * Close the running task's segment at `endAt`. The routine clock keeps running.
+ * Close the running task's segment at `endAt`, into the cycle in progress or,
+ * for a To-Do run, the routine's To-Do times. The routine clock keeps running.
  * @param {Object} data
  * @param {number} endAt
  * @param {string} reason - One of END_REASON
@@ -149,7 +202,7 @@ function addSegment(open, segment) {
 function closeTask(data, endAt, reason) {
     const run = data.running;
     if (!run || !run.task) return false;
-    const open = openFor(data, run.routineId, run.startedAt);
+    const open = isTodoRun(run) ? todoFor(data, run.routineId) : openFor(data, run.routineId, run.startedAt);
     const { taskId, text, startedAt } = run.task;
     addSegment(open, { taskId, startedAt, elapsedMs: elapsedBetween(startedAt, endAt), endReason: reason });
     if (typeof text === 'string' && text) open.tasks[taskId] = text.slice(0, LIMITS.TASK_TIMER_TASK_NAME_MAX);
@@ -158,31 +211,39 @@ function closeTask(data, endAt, reason) {
 }
 
 /**
- * Start (or resume) a task. Starts the routine clock when it is not running,
- * closes another running task first (`switched_task`), and stops a run in
- * another routine first (`routine_switched`): one task, in one routine.
+ * Start (or resume) a task. In a cycle mode it starts the routine clock when
+ * that is not running; in To-Do mode (`mode: 'todo'`) only the task is timed.
+ * Closes another running task first (`switched_task`), and stops a run in
+ * another routine (`routine_switched`) or of the other kind (`mode_changed`)
+ * first: one task, in one routine.
  * @param {Object} data
  * @param {Object} args
  * @param {string} args.routineId
  * @param {string} args.taskId
  * @param {string} [args.text] - The task's name, kept for the history
  * @param {number} args.now
+ * @param {string} [args.mode] - The routine's mode (getCycleMode); 'todo' times the task alone
  * @returns {boolean} True when something changed
  */
-export function startTask(data, { routineId, taskId, text = '', now }) {
+export function startTask(data, { routineId, taskId, text = '', now, mode = '' }) {
     if (typeof routineId !== 'string' || !routineId || typeof taskId !== 'string' || !taskId || !isTime(now)) return false;
     ensureTimerData(data);
+    const runMode = mode === TODO_MODE ? RUN_MODE.TODO : RUN_MODE.CYCLE;
 
     if (data.running && data.running.routineId !== routineId) {
         stopRoutine(data, { now, reason: END_REASON.ROUTINE_SWITCHED });
+    }
+    if (data.running && data.running.mode !== runMode) {
+        stopRoutine(data, { now, reason: END_REASON.MODE_CHANGED });
     }
     if (data.running && data.running.task && data.running.task.taskId === taskId) return false;
     if (data.running && data.running.task) closeTask(data, now, END_REASON.SWITCHED_TASK);
 
     if (!data.running) {
-        data.running = { routineId, startedAt: now, checkpointAt: now, task: null };
+        data.running = { routineId, startedAt: now, checkpointAt: now, task: null, mode: runMode };
     }
-    openFor(data, routineId, now);
+    if (runMode === RUN_MODE.TODO) todoFor(data, routineId);
+    else openFor(data, routineId, now);
     data.running.task = { taskId, text: String(text || '').slice(0, LIMITS.TASK_TIMER_TASK_NAME_MAX), startedAt: now };
     data.running.checkpointAt = Math.max(data.running.checkpointAt, now);
     return true;
@@ -203,7 +264,7 @@ export function startTask(data, { routineId, taskId, text = '', now }) {
 export function pauseTask(data, { now, reason = END_REASON.MANUAL_PAUSE, clockFollowsTask = false }) {
     ensureTimerData(data);
     if (!data.running || !data.running.task) return false;
-    if (clockFollowsTask) return stopRoutine(data, { now, reason });
+    if (clockFollowsTask || isTodoRun(data.running)) return stopRoutine(data, { now, reason });
     const closed = closeTask(data, now, reason);
     if (closed) data.running.checkpointAt = Math.max(data.running.checkpointAt, now);
     return closed;
@@ -211,7 +272,8 @@ export function pauseTask(data, { now, reason = END_REASON.MANUAL_PAUSE, clockFo
 
 /**
  * Stop the routine clock: closes the running task too, and adds this run to
- * the open cycle's time. The cycle's timing stays open — Play continues it.
+ * the open cycle's time. The cycle's timing stays open — Play or Resume
+ * continues it. For a To-Do run it closes the task, and that is all.
  * @param {Object} data
  * @param {Object} args
  * @param {number} args.now
@@ -223,12 +285,38 @@ export function stopRoutine(data, { now, reason = END_REASON.ROUTINE_STOPPED }) 
     const run = data.running;
     if (!run) return false;
     closeTask(data, now, reason);
+    if (isTodoRun(run)) {
+        data.running = null;
+        return true;
+    }
     const open = openFor(data, run.routineId, run.startedAt);
     const elapsedMs = elapsedBetween(run.startedAt, now);
     if (addSegment(open, { taskId: null, startedAt: run.startedAt, elapsedMs, endReason: reason })) {
         open.elapsedMs += elapsedMs;
     }
     data.running = null;
+    return true;
+}
+
+/**
+ * Resume: start the routine clock with no task, continuing the cycle in
+ * progress. Stops a run elsewhere first, as starting a task does.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {string} args.routineId
+ * @param {number} args.now
+ * @returns {boolean} True when the clock started
+ */
+export function startClock(data, { routineId, now }) {
+    if (typeof routineId !== 'string' || !routineId || !isTime(now)) return false;
+    ensureTimerData(data);
+    if (cycleRunOf(data, routineId)) return false;
+    if (data.running) {
+        const reason = data.running.routineId === routineId ? END_REASON.MODE_CHANGED : END_REASON.ROUTINE_SWITCHED;
+        stopRoutine(data, { now, reason });
+    }
+    data.running = { routineId, startedAt: now, checkpointAt: now, task: null, mode: RUN_MODE.CYCLE };
+    openFor(data, routineId, now);
     return true;
 }
 
@@ -246,7 +334,7 @@ export function stopRoutine(data, { now, reason = END_REASON.ROUTINE_STOPPED }) 
  */
 export function finishCycle(data, { routineId, now, reason, cycleNumber = null }) {
     ensureTimerData(data);
-    if (data.running && data.running.routineId === routineId) stopRoutine(data, { now, reason });
+    if (cycleRunOf(data, routineId)) stopRoutine(data, { now, reason });
     if (!own(data.open, routineId)) return false;
 
     const open = openFor(data, routineId, now);
@@ -327,17 +415,94 @@ export function checkpoint(data, now) {
 }
 
 /**
- * Delete a routine's finished cycle timings. The cycle in progress is kept.
+ * Delete a routine's finished cycle timings and the To-Do times of tasks that
+ * left its list. The cycle in progress, and the times of tasks still in the
+ * list, are kept.
  * @param {Object} data
  * @param {string} routineId
- * @returns {number} How many cycle timings were deleted
+ * @returns {number} How many records were deleted
  */
 export function deleteHistory(data, routineId) {
     ensureTimerData(data);
-    if (!own(data.cycles, routineId)) return 0;
-    const count = Array.isArray(data.cycles[routineId]) ? data.cycles[routineId].length : 0;
-    delete data.cycles[routineId];
+    let count = 0;
+    for (const store of [data.cycles, data.todoDone]) {
+        if (!own(store, routineId)) continue;
+        count += Array.isArray(store[routineId]) ? store[routineId].length : 0;
+        delete store[routineId];
+    }
     return count;
+}
+
+/**
+ * "Clear this cycle's time": throw away the timing of the routine's cycle in
+ * progress, the clock with it when it runs. Finished cycles and To-Do times
+ * are kept.
+ * @param {Object} data
+ * @param {string} routineId
+ * @returns {boolean} True when there was something to clear
+ */
+export function clearOpenCycle(data, routineId) {
+    ensureTimerData(data);
+    let cleared = false;
+    if (cycleRunOf(data, routineId)) {
+        data.running = null;
+        cleared = true;
+    }
+    if (own(data.open, routineId)) {
+        delete data.open[routineId];
+        cleared = true;
+    }
+    return cleared;
+}
+
+/**
+ * Settings → Reset Options → Clear Timer History: every routine's times,
+ * finished and in progress, and the run in progress.
+ * @param {Object} data
+ * @returns {boolean} True when there was something to clear
+ */
+export function clearAllTimes(data) {
+    ensureTimerData(data);
+    const had = !!data.running
+        || [data.open, data.cycles, data.todo, data.todoDone].some(store => Object.keys(store).length > 0);
+    data.running = null;
+    data.open = {};
+    data.cycles = {};
+    data.todo = {};
+    data.todoDone = {};
+    return had;
+}
+
+/**
+ * A task left the list: move its To-Do time, if it has any, to the routine's
+ * To-Do history. The running task must already be closed.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {string} args.routineId
+ * @param {string} args.taskId
+ * @param {number} args.now
+ * @param {string} args.reason - `task_cleared`, `task_deleted` or `routine_deleted`
+ * @returns {boolean} True when a time was filed
+ */
+export function fileTodoTask(data, { routineId, taskId, now, reason }) {
+    ensureTimerData(data);
+    if (!own(data.todo, routineId) || !isPlainObject(data.todo[routineId])) return false;
+    const todo = todoFor(data, routineId);
+    const mine = todo.segments.filter(s => s && s.taskId === taskId);
+    const text = own(todo.tasks, taskId) ? String(todo.tasks[taskId]) : '';
+    todo.segments = todo.segments.filter(s => !(s && s.taskId === taskId));
+    delete todo.tasks[taskId];
+    if (todo.segments.length === 0) delete data.todo[routineId];
+    if (mine.length === 0) return false;
+
+    const elapsedMs = mine.reduce((sum, s) => sum + (isTime(s.elapsedMs) ? s.elapsedMs : 0), 0);
+    const startedAt = mine.reduce((first, s) => Math.min(first, isTime(s.startedAt) ? s.startedAt : first), now);
+    const endedAt = mine.reduce((last, s) => Math.max(last, (s.startedAt || 0) + (s.elapsedMs || 0)), startedAt);
+    if (!own(data.todoDone, routineId) || !Array.isArray(data.todoDone[routineId])) data.todoDone[routineId] = [];
+    const list = data.todoDone[routineId];
+    list.push({ taskId, text, startedAt, endedAt, closedAt: now, elapsedMs, endReason: reason });
+    if (list.length > LIMITS.TASK_TIMER_TODO_HISTORY_MAX) list.splice(0, list.length - LIMITS.TASK_TIMER_TODO_HISTORY_MAX);
+    return true;
 }
 
 /**
@@ -355,6 +520,13 @@ export function deleteHistory(data, routineId) {
  * hidden-clock rule in taskTimerPlugin.js) the routine clock stops with the
  * running task when that task is checked off or removed, so the cycle's time
  * is the sum of its tasks' times.
+ *
+ * The routine clock also stops when the last task is checked off
+ * (`allTasksCompleted`) and when the routine changes mode; the cycle stays
+ * open. A cycle completion or reset that happens in To-Do mode (events carry
+ * the routine's `mode`) does not file the cycle in progress: that cycle is
+ * waiting for the routine to go back to a cycle mode. A task that leaves the
+ * list takes its To-Do time to the To-Do history (fileTodoTask).
  *
  * @param {Object} data
  * @param {Array<Object>} events - In the order the host delivered them
@@ -378,10 +550,12 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
     const at = (event) => (isTime(event.occurredAt) ? event.occurredAt : now);
     const runningTaskIs = (event) => !!data.running && data.running.routineId === event.routineId
         && !!data.running.task && data.running.task.taskId === event.taskId;
-    // The running task ended: close it, and the routine clock with it when the clock follows the task.
-    const endRunningTask = (event, reason) => (clockFollowsTask
+    // The running task ended: close it, and the routine clock with it when the
+    // clock follows the task. A To-Do run is its task, so it ends too.
+    const endRunningTask = (event, reason) => (clockFollowsTask || isTodoRun(data.running)
         ? stopRoutine(data, { now: at(event), reason })
         : closeTask(data, at(event), reason));
+    const inTodoMode = (event) => event.mode === TODO_MODE;
 
     for (const event of list) {
         switch (event.type) {
@@ -390,23 +564,49 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
                 break;
             case 'taskRemoved':
                 if (runningTaskIs(event)) changed = endRunningTask(event, END_REASON.TASK_DELETED) || changed;
+                // A checked-off task that goes was cleared; one still open was deleted.
+                changed = fileTodoTask(data, {
+                    routineId: event.routineId, taskId: event.taskId, now: at(event),
+                    reason: event.wasCompleted === true ? END_REASON.TASK_CLEARED : END_REASON.TASK_DELETED
+                }) || changed;
                 break;
             case 'taskUncompleted':
                 // Unchecking by hand or by Undo leaves recorded time alone.
-                if (event.source === 'reset' && !completedCycles.has(updateKey(event)) && !resetHandled.has(updateKey(event))) {
+                if (event.source === 'reset' && !inTodoMode(event)
+                    && !completedCycles.has(updateKey(event)) && !resetHandled.has(updateKey(event))) {
                     resetHandled.add(updateKey(event));
                     changed = finishCycle(data, { routineId: event.routineId, now: at(event), reason: END_REASON.ROUTINE_RESET }) || changed;
                 }
                 break;
+            case 'allTasksCompleted':
+                if (cycleRunOf(data, event.routineId)) {
+                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.ALL_TASKS_COMPLETED }) || changed;
+                }
+                break;
+            case 'routineModeChanged':
+                if (data.running && data.running.routineId === event.routineId) {
+                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.MODE_CHANGED }) || changed;
+                }
+                break;
             case 'cycleCompleted': {
+                if (inTodoMode(event)) break;
                 const completion = { routineId: event.routineId, now: at(event), cycleNumber: event.cycleCount };
                 changed = finishCycle(data, { ...completion, reason: END_REASON.CYCLE_COMPLETED })
                     || completeJustResetCycle(data, completion) || changed;
                 break;
             }
-            case 'routineRemoved':
+            case 'routineRemoved': {
+                if (data.running && data.running.routineId === event.routineId) {
+                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.ROUTINE_DELETED }) || changed;
+                }
                 changed = finishCycle(data, { routineId: event.routineId, now: at(event), reason: END_REASON.ROUTINE_DELETED }) || changed;
+                const todo = own(data.todo, event.routineId) ? todoFor(data, event.routineId) : null;
+                for (const taskId of todo ? [...new Set(todo.segments.map(s => s && s.taskId))] : []) {
+                    if (typeof taskId !== 'string') continue;
+                    changed = fileTodoTask(data, { routineId: event.routineId, taskId, now: at(event), reason: END_REASON.ROUTINE_DELETED }) || changed;
+                }
                 break;
+            }
             case 'routineSwitched':
                 if (data.running && data.running.routineId !== event.toRoutineId) {
                     changed = stopRoutine(data, { now: at(event), reason: END_REASON.ROUTINE_SWITCHED }) || changed;
@@ -440,7 +640,7 @@ export function getCycleElapsed(data, routineId, now) {
     if (!isPlainObject(data)) return 0;
     const open = isPlainObject(data.open) && own(data.open, routineId) ? data.open[routineId] : null;
     const closed = open && isTime(open.elapsedMs) ? open.elapsedMs : 0;
-    const run = data.running && data.running.routineId === routineId ? data.running : null;
+    const run = cycleRunOf(data, routineId);
     return closed + (run ? elapsedBetween(run.startedAt, now) : 0);
 }
 
@@ -457,9 +657,79 @@ export function getTaskElapsed(data, routineId, taskId, now) {
     const open = isPlainObject(data.open) && own(data.open, routineId) ? data.open[routineId] : null;
     const segments = open && Array.isArray(open.segments) ? open.segments : [];
     let total = segments.reduce((sum, s) => sum + (s && s.taskId === taskId && isTime(s.elapsedMs) ? s.elapsedMs : 0), 0);
-    const task = getRunningTask(data, routineId);
-    if (task && task.taskId === taskId) total += elapsedBetween(task.startedAt, now);
+    const run = cycleRunOf(data, routineId);
+    if (run && run.task && run.task.taskId === taskId) total += elapsedBetween(run.task.startedAt, now);
     return total;
+}
+
+/**
+ * Time on one task in To-Do mode, while it is in the list.
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @param {string} taskId
+ * @param {number} now
+ * @returns {number} Milliseconds
+ */
+export function getTodoTaskElapsed(data, routineId, taskId, now) {
+    if (!isPlainObject(data)) return 0;
+    const todo = isPlainObject(data.todo) && own(data.todo, routineId) ? data.todo[routineId] : null;
+    const segments = todo && Array.isArray(todo.segments) ? todo.segments : [];
+    let total = segments.reduce((sum, s) => sum + (s && s.taskId === taskId && isTime(s.elapsedMs) ? s.elapsedMs : 0), 0);
+    const run = data.running;
+    if (isTodoRun(run) && run.routineId === routineId && run.task && run.task.taskId === taskId) {
+        total += elapsedBetween(run.task.startedAt, now);
+    }
+    return total;
+}
+
+/**
+ * To-Do mode's Total: the time on the tasks still in the list.
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @param {number} now
+ * @returns {number} Milliseconds
+ */
+export function getTodoTotal(data, routineId, now) {
+    if (!isPlainObject(data)) return 0;
+    const todo = isPlainObject(data.todo) && own(data.todo, routineId) ? data.todo[routineId] : null;
+    const segments = todo && Array.isArray(todo.segments) ? todo.segments : [];
+    let total = segments.reduce((sum, s) => sum + (s && isTime(s.elapsedMs) ? s.elapsedMs : 0), 0);
+    const run = data.running;
+    if (isTodoRun(run) && run.routineId === routineId && run.task) total += elapsedBetween(run.task.startedAt, now);
+    return total;
+}
+
+/**
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @returns {boolean} True when a task in the list has To-Do time, or one is being timed in To-Do mode
+ */
+export function hasTodoTiming(data, routineId) {
+    if (!isPlainObject(data)) return false;
+    if (isTodoRun(data.running) && data.running.routineId === routineId) return true;
+    const todo = isPlainObject(data.todo) && own(data.todo, routineId) ? data.todo[routineId] : null;
+    return !!todo && Array.isArray(todo.segments) && todo.segments.length > 0;
+}
+
+/**
+ * The To-Do times of tasks that left a routine's list, newest first.
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @returns {Array<Object>}
+ */
+export function listTodoDone(data, routineId) {
+    if (!isPlainObject(data) || !isPlainObject(data.todoDone) || !own(data.todoDone, routineId)) return [];
+    const list = data.todoDone[routineId];
+    return Array.isArray(list) ? list.filter(isPlainObject).slice().reverse() : [];
+}
+
+/**
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @returns {boolean} True while this routine's cycle clock runs (not a To-Do task)
+ */
+export function isCycleClockRunning(data, routineId) {
+    return !!cycleRunOf(data, routineId);
 }
 
 /**
@@ -487,7 +757,7 @@ export function getRunningTask(data, routineId) {
  */
 export function hasOpenTiming(data, routineId) {
     if (!isPlainObject(data)) return false;
-    if (isRoutineRunning(data, routineId)) return true;
+    if (cycleRunOf(data, routineId)) return true;
     const open = isPlainObject(data.open) && own(data.open, routineId) ? data.open[routineId] : null;
     return !!open && Array.isArray(open.segments) && open.segments.length > 0;
 }

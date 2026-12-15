@@ -1070,6 +1070,7 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                         <p class="settings-desc settings-btn-desc" id="reset-task-view-layout-desc">${getLabel('settings.resetTaskViewLayoutDesc')}</p>
                         <button id="reset-recurring-default" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-recurring-default-desc"><span class="icon" aria-hidden="true">${getIcon('repeat')}</span> ${getLabel('settings.resetRecurringDefault')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-recurring-default-desc">${getLabel('settings.resetRecurringDefaultDesc')}</p>
+                        <div id="${DOM_IDS.PLUGIN_RESET_OPTIONS}" class="${DOM_CLASSES.PLUGIN_RESET_OPTIONS}" hidden></div>
                         <button id="reset-achievement-progress" class="btn btn-danger settings-btn" aria-describedby="reset-achievement-progress-desc"><span class="icon" aria-hidden="true">${getIcon('trophy')}</span> ${getLabel('settings.resetAchievements')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-achievement-progress-desc">${getLabel('settings.resetAchievementsDesc')}</p>
                         <button id="clear-undo-history" class="btn btn-danger settings-btn" aria-describedby="clear-undo-history-desc"><span class="icon" aria-hidden="true">${getIcon('history')}</span> ${getLabel('settings.clearUndoHistory')}</button>

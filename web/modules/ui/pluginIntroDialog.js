@@ -169,8 +169,8 @@ class PluginIntroDialog {
         }
         diagram.replaceChildren(...(picture instanceof HTMLElement ? [picture] : []));
         diagram.classList.toggle(DOM_CLASSES.HIDDEN, !(picture instanceof HTMLElement));
-        slideTitle.textContent = getLabel(slide.titleKey);
-        slideBody.textContent = getLabel(this._bodyKey(slide));
+        slideTitle.textContent = getLabel(this._slideKey(slide, 'titleKey'));
+        slideBody.textContent = getLabel(this._slideKey(slide, 'bodyKey'));
         position.textContent = getLabel('taskOptions.pluginIntroPosition', { vars: { current: this._index + 1, total: slides.length } });
         [...dots.children].forEach((dot, i) => dot.classList.toggle(DOM_CLASSES.ACTIVE, i === this._index));
 
@@ -183,16 +183,17 @@ class PluginIntroDialog {
     }
 
     /**
-     * A slide's text key: the key itself, or the one its function picks now
-     * (the plugin's wording for the user's setup). A throwing function gets
-     * no text rather than breaking the dialog.
+     * A slide's title or text key: the key itself, or the one its function
+     * picks now (the plugin's wording for the user's setup). A throwing
+     * function gets no text rather than breaking the dialog.
      * @param {Object} slide
+     * @param {'titleKey'|'bodyKey'} field
      * @returns {string}
      */
-    _bodyKey(slide) {
-        if (typeof slide.bodyKey !== 'function') return slide.bodyKey;
+    _slideKey(slide, field) {
+        if (typeof slide[field] !== 'function') return slide[field];
         try {
-            const key = slide.bodyKey();
+            const key = slide[field]();
             return typeof key === 'string' ? key : '';
         } catch (error) {
             console.error(`Plugin intro '${this._intro.pluginId}': slide ${this._index + 1} could not choose its text`, error);

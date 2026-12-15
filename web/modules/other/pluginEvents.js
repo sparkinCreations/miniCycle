@@ -20,7 +20,7 @@
  * @module pluginEvents
  */
 
-import { getRoutines, getRoutine, getActiveRoutineId } from '../utils/cycleMode.js';
+import { getRoutines, getRoutine, getActiveRoutineId, getCycleMode } from '../utils/cycleMode.js';
 import { getPluginNamespace } from '../utils/pluginData.js';
 
 /** Event types a plugin can receive through `onEvent(event)`. */
@@ -29,7 +29,11 @@ export const PLUGIN_EVENT = Object.freeze({
     TASK_COMPLETED: 'taskCompleted',
     TASK_UNCOMPLETED: 'taskUncompleted',
     TASK_REMOVED: 'taskRemoved',
+    // Every task of the routine is now checked off (it has at least one).
+    ALL_TASKS_COMPLETED: 'allTasksCompleted',
     CYCLE_COMPLETED: 'cycleCompleted',
+    // The routine moved between Auto Cycle, Manual Cycle and To-Do (utils/cycleMode.js getCycleMode).
+    ROUTINE_MODE_CHANGED: 'routineModeChanged',
     ROUTINE_REMOVED: 'routineRemoved',
     ROUTINE_SWITCHED: 'routineSwitched',
     // Sent only to the plugin they are about (derivePluginVisibilityEvents).
@@ -76,8 +80,22 @@ function cycleCountOf(routine) {
 }
 
 /**
+ * @param {Map<string, Object>} tasks
+ * @returns {boolean} True when there is at least one task and every one is checked off
+ */
+function allCompleted(tasks) {
+    if (tasks.size === 0) return false;
+    for (const task of tasks.values()) {
+        if (task.completed !== true) return false;
+    }
+    return true;
+}
+
+/**
  * Emit one routine's task and cycle events, in the documented order:
- * taskRemoved → taskCompleted / taskUncompleted → taskAdded → cycleCompleted.
+ * taskRemoved → taskCompleted / taskUncompleted → taskAdded →
+ * allTasksCompleted → cycleCompleted → routineModeChanged.
+ * Each of them carries `mode`: the routine's mode after the update.
  * @param {string} routineId
  * @param {Object} before - The routine before the update
  * @param {Object} after - The routine after the update
@@ -86,10 +104,13 @@ function cycleCountOf(routine) {
 function diffRoutine(routineId, before, after, emit) {
     const oldTasks = tasksById(before);
     const newTasks = tasksById(after);
+    const fromMode = getCycleMode(before);
+    const mode = getCycleMode(after);
+    const emitHere = (type, fields) => emit(type, { ...fields, mode });
 
     for (const [taskId, task] of oldTasks) {
         if (!newTasks.has(taskId)) {
-            emit(PLUGIN_EVENT.TASK_REMOVED, { routineId, taskId, wasCompleted: task.completed === true });
+            emitHere(PLUGIN_EVENT.TASK_REMOVED, { routineId, taskId, wasCompleted: task.completed === true });
         }
     }
 
@@ -98,17 +119,27 @@ function diffRoutine(routineId, before, after, emit) {
         if (!prev) continue;
         const was = prev.completed === true;
         const is = task.completed === true;
-        if (!was && is) emit(PLUGIN_EVENT.TASK_COMPLETED, { routineId, taskId });
-        else if (was && !is) emit(PLUGIN_EVENT.TASK_UNCOMPLETED, { routineId, taskId });
+        if (!was && is) emitHere(PLUGIN_EVENT.TASK_COMPLETED, { routineId, taskId });
+        else if (was && !is) emitHere(PLUGIN_EVENT.TASK_UNCOMPLETED, { routineId, taskId });
     }
 
     for (const taskId of newTasks.keys()) {
-        if (!oldTasks.has(taskId)) emit(PLUGIN_EVENT.TASK_ADDED, { routineId, taskId });
+        if (!oldTasks.has(taskId)) emitHere(PLUGIN_EVENT.TASK_ADDED, { routineId, taskId });
+    }
+
+    // Only on the update that checks the last one off: a routine already
+    // finished that gains or loses a checked task says nothing new.
+    if (allCompleted(newTasks) && !allCompleted(oldTasks)) {
+        emitHere(PLUGIN_EVENT.ALL_TASKS_COMPLETED, { routineId });
     }
 
     const newCount = cycleCountOf(after);
     if (newCount > cycleCountOf(before)) {
-        emit(PLUGIN_EVENT.CYCLE_COMPLETED, { routineId, cycleCount: newCount });
+        emitHere(PLUGIN_EVENT.CYCLE_COMPLETED, { routineId, cycleCount: newCount });
+    }
+
+    if (mode !== fromMode) {
+        emitHere(PLUGIN_EVENT.ROUTINE_MODE_CHANGED, { routineId, fromMode });
     }
 }
 
@@ -117,7 +148,10 @@ function diffRoutine(routineId, before, after, emit) {
  *
  * Order (stable, relied on by plugins):
  *   1. per routine present before and after, in the NEW state's key order:
- *      taskRemoved → taskCompleted / taskUncompleted → taskAdded → cycleCompleted
+ *      taskRemoved → taskCompleted / taskUncompleted → taskAdded →
+ *      allTasksCompleted → cycleCompleted → routineModeChanged
+ *      (each with `mode`, the routine's mode after the update;
+ *      routineModeChanged also has `fromMode`)
  *   2. routineRemoved, for each routine that no longer exists
  *   3. routineSwitched, if the active routine changed
  *

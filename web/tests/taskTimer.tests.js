@@ -18,15 +18,16 @@
  */
 
 import {
-    TIMER_DATA_VERSION, END_REASON,
-    elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, finishCycle,
-    closeInterrupted, checkpoint, deleteHistory, applyEvents,
-    getCycleElapsed, getTaskElapsed, isRoutineRunning, getRunningTask, hasOpenTiming, listCycles,
+    TIMER_DATA_VERSION, END_REASON, RUN_MODE,
+    elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle,
+    closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
+    getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
+    getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
     summarizeTasks, formatDuration
 } from '../modules/other/taskTimerModel.js';
 import {
     TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_FOOTER_ID, TASK_TIMER_HISTORY_TAB_ID,
-    TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_STRIP_SETTING, CYCLE_TIME_PLACE,
+    TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_RESET_ID, TASK_TIMER_STRIP_SETTING, CYCLE_TIME_PLACE,
     createTaskTimer, initTaskTimerPlugin
 } from '../modules/other/taskTimerPlugin.js';
 import {
@@ -36,7 +37,8 @@ import { registerTaskNote, renderTaskNotes, refreshTaskNote, clearTaskNotes } fr
 import {
     registerRoutineFooter, getRoutineFootersForRoutine, renderRoutineFooters, clearRoutineFooters
 } from '../modules/ui/routineFooterRegistry.js';
-import { PLUGIN_EVENT, derivePluginVisibilityEvents } from '../modules/other/pluginEvents.js';
+import { PLUGIN_EVENT, derivePluginEvents, derivePluginVisibilityEvents } from '../modules/other/pluginEvents.js';
+import { getPluginResets, getPluginReset, clearPluginResets } from '../modules/ui/pluginResetRegistry.js';
 import { FIRST_PARTY_PLUGINS, getCatalogEntry, getPluginSettingDefinitions, listAvailablePlugins } from '../modules/other/pluginCatalog.js';
 import { PluginController, setPluginControllerDependencies } from '../modules/other/pluginController.js';
 import { PluginManager, setBasicPluginSystemDependencies } from '../modules/other/basicPluginSystem.js';
@@ -120,6 +122,10 @@ function equal(actual, expected, what) {
     if (actual !== expected) throw new Error(`${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
 }
 
+/** True for timer data with no run and no times of any kind. */
+const isEmptyTimer = (data) => data.running === null
+    && ['open', 'cycles', 'todo', 'todoDone'].every(key => Object.keys(data[key]).length === 0);
+
 /** `type` events for the model, all of one update. */
 function events(at, source, ...list) {
     return list.map(event => ({ source, occurredAt: at, routineId: R, ...event }));
@@ -138,6 +144,7 @@ export async function runTaskTimerTests(resultsDiv) {
         clearHistoryTabs();
         clearHelpLines();
         clearTaskNotes();
+        clearPluginResets();
         try {
             await testFn();
             resultsDiv.innerHTML += `<div class="result pass">✅ ${name}</div>`;
@@ -155,6 +162,7 @@ export async function runTaskTimerTests(resultsDiv) {
             clearHistoryTabs();
             clearHelpLines();
             clearTaskNotes();
+            clearPluginResets();
             setHelpLineListener(null);
             setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null, showConfirmationModal: null, showChoiceModal: null, openHistoryModal: null });
             // History is a real modal <dialog>: left open it makes the page inert for every later test.
@@ -322,7 +330,7 @@ export async function runTaskTimerTests(resultsDiv) {
             if (data.running !== null) throw new Error('a damaged run survived');
             if (!data.open || Array.isArray(data.open) || !data.cycles || Array.isArray(data.cycles)) throw new Error('open/cycles not repaired');
         }
-        equal(JSON.stringify(migrateTimerData({ running: 3 }, 0)), JSON.stringify({ running: null, open: {}, cycles: {} }), 'migration of damaged data');
+        equal(JSON.stringify(migrateTimerData({ running: 3 }, 0)), JSON.stringify({ running: null, open: {}, cycles: {}, todo: {}, todoDone: {} }), 'migration of damaged data');
     });
 
     await test('Play starts the routine clock and the task together', () => {
@@ -923,7 +931,9 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(cycles.length, 1, 'cycles filed');
         equal(cycles[0].endReason, END_REASON.CYCLE_COMPLETED, 'reason');
         equal(cycles[0].cycleNumber, 5, 'cycle number');
-        equal(cycles[0].elapsedMs, 3 * MINUTE + SECOND, 'cycle time');
+        // The clock paused when the last task was checked off: the second
+        // before Complete Cycle is not the cycle's.
+        equal(cycles[0].elapsedMs, 3 * MINUTE, 'cycle time');
         equal(world.data().running, null, 'running');
         equal(hasOpenTiming(world.data(), R), false, 'open timing');
         equal(world.strip().querySelector('.task-timer-label').textContent, getLabel('plugin.taskTimerLastCycle'), 'strip shows the last cycle');
@@ -1198,6 +1208,235 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(getTaskOption(TASK_TIMER_OPTION_ID).isPressed({ taskId: 'task-1', routineId: R }), false, 'button not shown as running');
     });
 
+
+    // === PAUSES, RESUME AND TO-DO MODE (Dec 2026) ===
+    resultsDiv.innerHTML += '<h4 class="test-section">⏸️ Pauses, Resume and To-Do mode</h4>';
+
+    await test('the cycle clock runs on past a checked task and pauses when the last one is checked off', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
+        applyEvents(data, events(T0 + 2 * MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1' }), T0);
+        equal(isCycleClockRunning(data, R), true, 'one task done: the clock runs on');
+        equal(data.running.task, null, 'the task\'s own time stopped');
+        applyEvents(data, events(T0 + 3 * MINUTE, 'user', { type: 'allTasksCompleted' }), T0);
+        equal(data.running, null, 'paused at the last task');
+        equal(getCycleElapsed(data, R, T0 + 60 * MINUTE), 3 * MINUTE, 'the time after it does not count');
+        equal(hasOpenTiming(data, R), true, 'the cycle stays open');
+        const segments = data.open[R].segments;
+        equal(segments[segments.length - 1].endReason, END_REASON.ALL_TASKS_COMPLETED, 'why it paused');
+    });
+
+    await test('a mode change pauses the clock, and Resume continues the same cycle', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
+        applyEvents(data, events(T0 + MINUTE, 'user', { type: 'routineModeChanged', mode: 'auto', fromMode: 'manual' }), T0);
+        equal(data.running, null, 'paused');
+        equal(data.open[R].segments[1].endReason, END_REASON.MODE_CHANGED, 'why');
+        equal(startClock(data, { routineId: R, now: T0 + 10 * MINUTE }), true, 'Resume');
+        equal(data.running.task, null, 'the clock alone');
+        equal(data.running.mode, RUN_MODE.CYCLE, 'a cycle run');
+        equal(startClock(data, { routineId: R, now: T0 + 11 * MINUTE }), false, 'already running');
+        equal(getCycleElapsed(data, R, T0 + 12 * MINUTE), 3 * MINUTE, 'the same cycle, the paused time left out');
+    });
+
+    await test('To-Do mode times a task alone, apart from the cycle, and a cleared task keeps its time', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
+        stopRoutine(data, { now: T0 + 2 * MINUTE });
+
+        startTask(data, { routineId: R, taskId: 'task-2', text: 'Drink water', now: T0 + 10 * MINUTE, mode: 'todo' });
+        equal(data.running.mode, RUN_MODE.TODO, 'a To-Do run');
+        equal(isCycleClockRunning(data, R), false, 'no cycle clock');
+        equal(getCycleElapsed(data, R, T0 + 15 * MINUTE), 2 * MINUTE, 'the cycle waits');
+        equal(getTodoTotal(data, R, T0 + 15 * MINUTE), 5 * MINUTE, 'Total');
+        equal(getTodoTaskElapsed(data, R, 'task-2', T0 + 15 * MINUTE), 5 * MINUTE, 'the task\'s time');
+        equal(getTaskElapsed(data, R, 'task-2', T0 + 15 * MINUTE), 0, 'not a cycle task time');
+
+        pauseTask(data, { now: T0 + 16 * MINUTE });
+        equal(data.running, null, 'Pause ends a To-Do run');
+        equal(hasTodoTiming(data, R), true, 'its time stays with the task');
+
+        // To-Do's Clear: the checked task goes, and the cycle count goes up.
+        applyEvents(data, events(T0 + 17 * MINUTE, 'reset',
+            { type: 'taskRemoved', taskId: 'task-2', wasCompleted: true, mode: 'todo' },
+            { type: 'cycleCompleted', cycleCount: 5, mode: 'todo' }), T0);
+        equal(listCycles(data, R).length, 0, 'a completion in To-Do mode files no cycle');
+        equal(getCycleElapsed(data, R, T0 + 60 * MINUTE), 2 * MINUTE, 'the cycle in progress is untouched');
+        const done = listTodoDone(data, R);
+        equal(done.length, 1, 'filed');
+        equal(done[0].text, 'Drink water', 'name');
+        equal(done[0].elapsedMs, 6 * MINUTE, 'time');
+        equal(done[0].endReason, END_REASON.TASK_CLEARED, 'cleared');
+        equal(getTodoTotal(data, R, T0 + 60 * MINUTE), 0, 'Total counts only the tasks in the list');
+        equal(hasTodoTiming(data, R), false, 'nothing left in the list');
+    });
+
+    await test('starting a task in the other kind of mode closes the run of the first', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
+        startTask(data, { routineId: R, taskId: 'task-2', now: T0 + MINUTE, mode: 'todo' });
+        equal(data.running.mode, RUN_MODE.TODO, 'To-Do run');
+        equal(getCycleElapsed(data, R, T0 + 5 * MINUTE), MINUTE, 'the cycle clock stopped');
+        equal(data.open[R].segments[1].endReason, END_REASON.MODE_CHANGED, 'why');
+        // A deleted (not checked) task's To-Do time is kept as deleted.
+        applyEvents(data, events(T0 + 2 * MINUTE, 'user', { type: 'taskRemoved', taskId: 'task-2', wasCompleted: false, mode: 'todo' }), T0);
+        equal(data.running, null, 'the run ended with its task');
+        equal(listTodoDone(data, R)[0].endReason, END_REASON.TASK_DELETED, 'deleted');
+    });
+
+    await test('clearing: this cycle\'s time, a routine\'s history, everything', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
+        finishCycle(data, { routineId: R, now: T0 + MINUTE, reason: END_REASON.CYCLE_COMPLETED, cycleNumber: 5 });
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 + 2 * MINUTE });
+        equal(clearOpenCycle(data, R), true, 'cleared');
+        equal(data.running, null, 'the running clock went with it');
+        equal(hasOpenTiming(data, R), false, 'no cycle in progress');
+        equal(listCycles(data, R).length, 1, 'finished cycles kept');
+        equal(clearOpenCycle(data, R), false, 'nothing left to clear');
+
+        startTask(data, { routineId: R, taskId: 'task-2', now: T0 + 3 * MINUTE, mode: 'todo' });
+        pauseTask(data, { now: T0 + 4 * MINUTE });
+        fileTodoTask(data, { routineId: R, taskId: 'task-2', now: T0 + 5 * MINUTE, reason: END_REASON.TASK_CLEARED });
+        equal(deleteHistory(data, R), 2, 'a finished cycle and a To-Do time');
+        equal(listTodoDone(data, R).length, 0, 'To-Do history deleted too');
+
+        startTask(data, { routineId: 'routine-b', taskId: 'task-9', now: T0 + 6 * MINUTE });
+        equal(clearAllTimes(data), true, 'everything');
+        equal(isEmptyTimer(data), true, 'empty');
+        equal(clearAllTimes(data), false, 'nothing left');
+    });
+
+    await test('the To-Do history keeps the newest tasks up to its limit', () => {
+        const data = ensureTimerData({});
+        const count = LIMITS.TASK_TIMER_TODO_HISTORY_MAX + 3;
+        for (let i = 0; i < count; i++) {
+            startTask(data, { routineId: R, taskId: `t${i}`, text: `T${i}`, now: T0 + i * MINUTE, mode: 'todo' });
+            pauseTask(data, { now: T0 + i * MINUTE + SECOND });
+            fileTodoTask(data, { routineId: R, taskId: `t${i}`, now: T0 + i * MINUTE + 2 * SECOND, reason: END_REASON.TASK_CLEARED });
+        }
+        const done = listTodoDone(data, R);
+        equal(done.length, LIMITS.TASK_TIMER_TODO_HISTORY_MAX, 'capped');
+        equal(done[0].text, `T${count - 1}`, 'newest first');
+        equal(done[done.length - 1].text, 'T3', 'the oldest went');
+    });
+
+    await test('plugin events: the last task checked off and a mode change are told once, with the mode', () => {
+        const before = createDocument();
+        before.data.routine[R].tasks[0].completed = true;
+        before.data.routine[R].tasks[1].completed = true;
+        const after = structuredClone(before);
+        after.data.routine[R].tasks[2].completed = true;
+        let list = derivePluginEvents(before, after, { now: () => T0 });
+        equal(list.map(e => e.type).join(','), 'taskCompleted,allTasksCompleted', 'order');
+        equal(list.every(e => e.mode === 'manual'), true, 'each carries the mode');
+
+        // Already finished: a checked task added says nothing new.
+        const more = structuredClone(after);
+        more.data.routine[R].tasks.push({ id: 'task-4', text: 'Extra', completed: true });
+        list = derivePluginEvents(after, more, { now: () => T0 });
+        equal(list.some(e => e.type === PLUGIN_EVENT.ALL_TASKS_COMPLETED), false, 'not again');
+
+        const todo = structuredClone(before);
+        todo.data.routine[R].deleteCheckedTasks = true;
+        list = derivePluginEvents(before, todo, { now: () => T0 });
+        equal(list.length, 1, 'one event');
+        equal(list[0].type, PLUGIN_EVENT.ROUTINE_MODE_CHANGED, 'mode changed');
+        equal(list[0].fromMode, 'manual', 'from');
+        equal(list[0].mode, 'todo', 'to');
+    });
+
+    await test('switching modes pauses the timer and says so; Resume in the line continues the cycle', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        world.advance(2 * MINUTE);
+        await world.change(state => { state.data.routine[R].autoReset = true; });
+        equal(world.data().running, null, 'paused');
+        equal(world.notices.some(n => n.message === getLabel('plugin.taskTimerPausedOnModeChange')), true, 'said so');
+        const line = world.line();
+        equal(line.dataset.kind, 'paused', 'the line shows the paused cycle');
+        line.querySelector('[data-timer-action="resume"]').click();
+        await world.settle();
+        equal(isCycleClockRunning(world.data(), R), true, 'resumed');
+        equal(world.data().running.task, null, 'with no task');
+        equal(world.line().dataset.kind, 'running', 'Stop is back');
+        world.advance(MINUTE);
+        equal(getCycleElapsed(world.data(), R, world.clock.now), 3 * MINUTE, 'the same cycle');
+    });
+
+    await test('in To-Do mode the strip shows the Total and a cleared task\'s time moves to the Times tab', async () => {
+        const world = await createWorld({ strip: true });
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = true; });
+        await world.play('task-1');
+        equal(world.data().running.mode, RUN_MODE.TODO, 'a To-Do run');
+        equal(world.strip().querySelector(`.${DOM_CLASSES.TASK_TIMER_LABEL}`).textContent, getLabel('plugin.taskTimerTotal'), 'Total');
+        equal(world.stripButton('resume'), null, 'no Resume in To-Do mode');
+        equal(world.stripButton('stop').getAttribute('aria-label'), getLabel('plugin.taskTimerStopTaskAria'), 'Stop names the task');
+        world.advance(3 * MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        equal(world.data().running, null, 'checking it off ends its time');
+        equal(world.noteTime('task-1'), '3:00', 'the row keeps its time');
+        equal(world.strip().querySelector('[role="timer"]').textContent, '3:00', 'the Total still counts it');
+
+        world.stripButton('history').click();
+        equal(world.times().querySelector(`.${DOM_CLASSES.TASK_TIMER_HISTORY_SECTION}`).textContent, getLabel('plugin.taskTimerTodoSection'), 'To-Do section');
+        equal(world.times().querySelector(`.${DOM_CLASSES.TASK_TIMER_TODO_LIST} .${DOM_CLASSES.TASK_TIMER_TASK_REASON}`).textContent, getLabel('plugin.taskTimerInList'), 'still in the list');
+
+        await world.change(state => { state.data.routine[R].tasks.splice(0, 1); });
+        equal(listTodoDone(world.data(), R)[0].elapsedMs, 3 * MINUTE, 'filed');
+        equal(world.times().querySelector(`.${DOM_CLASSES.TASK_TIMER_TODO_LIST} .${DOM_CLASSES.TASK_TIMER_TASK_REASON}`).textContent, getLabel('plugin.taskTimerReasonTaskCleared'), 'shown as cleared');
+        equal(world.strip(), null, 'no strip: no task in the list has a time');
+        await world.closeHistory();
+    });
+
+    await test('Clear this cycle\'s time, in the Times tab, asks and clears only the cycle in progress', async () => {
+        const world = await createWorld({ strip: true });
+        await world.play('task-1');
+        world.advance(MINUTE);
+        world.stripButton('history').click();
+        const clear = () => world.times().querySelector('[data-timer-action="clear-cycle"]');
+        equal(clear().textContent, getLabel('plugin.taskTimerClearCycle'), 'the button');
+        world.answers.confirm = false;
+        clear().click();
+        await world.settle();
+        equal(hasOpenTiming(world.data(), R), true, 'kept when the user cancels');
+        world.answers.confirm = true;
+        clear().click();
+        await world.settle();
+        equal(world.confirms[world.confirms.length - 1].destructive, true, 'asked as destructive');
+        equal(hasOpenTiming(world.data(), R), false, 'cleared');
+        equal(world.data().running, null, 'the clock stopped');
+        equal(clear(), null, 'no cycle in progress, no button');
+        equal(world.notices.some(n => n.message === getLabel('plugin.taskTimerCycleCleared')), true, 'notice');
+        await world.closeHistory();
+    });
+
+    await test('the timer offers Clear Timer History in Reset Options while it is added', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        const reset = getPluginReset(TASK_TIMER_RESET_ID);
+        if (!reset) throw new Error('no reset registered');
+        equal(reset.pluginId, TASK_TIMER_ID, 'the timer\'s');
+        equal(reset.labelKey, 'plugin.taskTimerClearAll', 'label');
+        equal(await reset.run(), true, 'ran');
+        await world.settle();
+        equal(isEmptyTimer(world.data()), true, 'every time gone');
+        equal(await world.controller.removePlugin(TASK_TIMER_ID), 'ok', 'removed');
+        await world.settle();
+        equal(getPluginResets().length, 0, 'gone with the plugin');
+    });
+
+    await test('the intro\'s cycle slide follows the open routine\'s mode', async () => {
+        const world = await createWorld();
+        const intro = getPluginIntro(TASK_TIMER_ID);
+        equal(intro.slides[1].titleKey(), 'plugin.taskTimerIntroCycleTitle', 'cycle mode');
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = true; });
+        equal(intro.slides[1].titleKey(), 'plugin.taskTimerIntroTodoTitle', 'To-Do mode title');
+        equal(intro.slides[1].bodyKey(), 'plugin.taskTimerIntroTodoBody', 'To-Do mode text');
+        equal(intro.slides[2].bodyKey(), 'plugin.taskTimerIntroTimesBodyTodo', 'Times slide too');
+        equal(intro.slides[1].render().querySelector(`.${DOM_CLASSES.TASK_TIMER_LABEL}`).textContent, getLabel('plugin.taskTimerTotal'), 'the picture says Total');
+    });
+
     // === WHERE THE CYCLE TIME SHOWS ===
     resultsDiv.innerHTML += '<h4 class="test-section">📍 Where the times show</h4>';
 
@@ -1237,7 +1476,12 @@ export async function runTaskTimerTests(resultsDiv) {
         stop.click();
         await world.settle();
         equal(world.data().running, null, 'Stop stopped the clock');
-        equal(world.line(), null, 'the line goes when the clock stops');
+        equal(world.line(), line, 'the line stays while the cycle is paused');
+        equal(line.dataset.kind, 'paused', 'paused');
+        const resume = line.querySelector('[data-timer-action="resume"]');
+        if (!resume) throw new Error('no Resume in the paused line');
+        equal(resume.getAttribute('aria-label'), getLabel('plugin.taskTimerResumeAria'), 'Resume is named');
+        equal(line.querySelector(`.${DOM_CLASSES.TASK_TIMER_STATUS}`).textContent, getLabel('plugin.taskTimerPaused'), 'says Paused');
         equal(getCycleElapsed(world.data(), R, world.clock.now + 60 * MINUTE), 2 * MINUTE, 'cycle time kept');
         equal(getHistoryTabsForRoutine(world.appState.get(), R).length, 1, 'History has the Times tab');
     });
@@ -1329,7 +1573,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.data().running, null, 'stopped');
         equal(getCycleElapsed(world.data(), R, world.clock.now), 5 * MINUTE, 'only the time up to the checkpoint');
         equal(world.timer().isAwaitingResume(), false, 'answered');
-        equal(world.line(), null, 'no line');
+        equal(world.line().dataset.kind, 'paused', 'the line shows the paused cycle');
         equal(world.noteTime('task-1'), '5:00', 'the row keeps the task\'s time');
     });
 
