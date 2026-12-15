@@ -710,7 +710,12 @@ export const MODULE_MANIFESTS = {
             'createTaskDOMElements', 'setupTaskInteractions', 'finalizeTaskCreation',
             'captureStateSnapshot', 'enableUndoSystemOnFirstInteraction', 'updateUndoRedoButtons',
             'refreshUIFromState', 'helpWindowManager', 'recurringCore',
-            'showConfirmationModal', 'showPromptModal', 'updateRecurringInfoLink'],
+            'showConfirmationModal', 'showPromptModal', 'updateRecurringInfoLink',
+            // FORWARD-THROUGH → taskCompletion: the immediate respawn check after a
+            // recurring task is completed. Undeclared until Dec 2026, so it was null
+            // and the respawn waited for the watcher's next interval (a journey's
+            // DI-access warning found it).
+            'watchRecurringTasks'],
         provides: ['addTask', 'editTask', 'deleteTask', 'toggleTaskPriority', 'handleTaskCompletionChange', 'resetTasks', 'saveRoutineToState', 'handleCompleteAllTasks'],
         provideInstance: 'taskCore',
         api: 'task',
