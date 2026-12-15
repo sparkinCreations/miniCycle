@@ -399,3 +399,27 @@ body.focus-mode .task-timer-strip {
 .task-timer-intro-times .task-timer-cycle-summary {
     font-weight: var(--font-weight-semibold);
 }
+
+/* "Cycles" / "To-Do tasks": once the tab has both kinds of time (Dec 2026). */
+.task-timer-history-section {
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+}
+
+.task-timer-history-section:first-child {
+    margin-top: 0;
+}
+
+/* A To-Do task's day sits under its name. */
+.task-timer-todo-list .task-timer-cycle-when {
+    display: block;
+}
+
+/* Clear this cycle's time, at the end of the cycle in progress, on the
+   right like Delete timer history below it. */
+.task-timer-cycle .task-timer-clear-cycle {
+    display: flex;
+    width: fit-content;
+    margin: var(--space-2) 0 0 auto;
+}

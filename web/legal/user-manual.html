@@ -25,6 +25,7 @@
                 <li><a href="#customization">Customization</a></li>
                 <li><a href="#data-management">Data Management</a></li>
                 <li><a href="#advanced-features">Advanced Features</a></li>
+                <li><a href="#plugins">Plugins & Task Timer</a></li>
                 <li><a href="#keyboard-shortcuts">Keyboard Shortcuts</a></li>
                 <li><a href="#faq">FAQ</a></li>
                 <li><a href="#support">Support</a></li>
@@ -94,7 +95,7 @@
 
             <h3>Hamburger Menu</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/hamburger-menu.jpg" alt="The hamburger menu for Morning Routine with a Recently Used strip, collapsible sections for Routine Actions, Task Actions and Features, Rewards and Extras, Help and Support, Legal and Info, and Settings and Personalization, plus Mode Info, Welcome Screen, and Focus View." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
-            <p>The hamburger menu (☰) in the top right corner provides access to all app features organized into collapsible sections: Routine Actions, Task Actions, Rewards, Help, and Settings.</p>
+            <p>The hamburger menu (☰) in the top right corner provides access to all app features organized into collapsible sections: Routine Actions, Task Actions, Rewards, Help, and Settings. Rewards & Extras also holds <strong>Plugins</strong> (see <a href="#plugins-window">The Plugins Window</a>).</p>
         </div>
 
         <div class="section" id="managing-tasks">
@@ -360,6 +361,7 @@
                 <li><strong>Move Arrows:</strong> Up/down buttons for reordering tasks</li>
                 <li><strong>Three-Dots Menu:</strong> Alternative to long-press for accessing options</li>
             </ul>
+            <p>The <strong>Plugins</strong> section at the bottom adds plugins and chooses which routines show them, the same as the Plugins window (see <a href="#plugins">Plugins & Task Timer</a>).</p>
 
             <h3>Settings</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/settings.jpg" alt="The Settings dialog showing collapsible sections: Display, Accessibility, Behavior, Data Management, Reset Options, and Advanced. Version v2.672 is shown at the bottom." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
@@ -384,6 +386,7 @@
             <p><strong>Reset Options:</strong></p>
             <ul>
                 <li>Reset Onboarding, Reset Notification Position, Reset Home View Layout (see <a href="#home-view-layout">Rearranging Home View</a>), Reset Recurring Default, Reset Achievements, Enable Tour Prompts</li>
+                <li><strong>Clear Timer History:</strong> shown once you have added Task Timer. Deletes the saved times of every routine, including the times in progress (see <a href="#task-timer">Task Timer</a>). It cannot be undone.</li>
             </ul>
             <img src="../assets/images/screenshots/Example/user-manual/v4/accessibility-settings.jpg" alt="The Settings Accessibility section expanded, showing toggles for Show Move Arrows, Show Three Dots Menu, Reduced Motion, and High Contrast, and a Font Size dropdown set to Default." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
             <p><strong>Accessibility:</strong></p>
@@ -497,6 +500,7 @@
                 <li><strong>Events:</strong> Cycle completions, achievements unlocked, and tasks cleared — with timestamps</li>
                 <li><strong>Cleared Tasks:</strong> Non-recurring tasks removed in To-Do Mode. Select tasks with checkboxes and tap "Recreate Selected" to restore them to your routine. Recurring tasks are not added here — they continue on their own schedule, so there is nothing to restore.</li>
             </ul>
+            <p>With the Task Timer plugin, a third tab, <strong>Times</strong>, lists your timed cycles and tasks (see <a href="#task-timer">Task Timer</a>).</p>
             <img src="../assets/images/screenshots/Example/user-manual/v4/cleared-tasks-history.jpg" alt="The History panel Cleared Chores tab with 2 of 3 chores selected and a Recreate Selected button that restores them to the routine." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
             <p>You can also reset your routine progress (cycle count and history) from the bottom of the History panel.</p>
 
@@ -506,6 +510,56 @@
 
             <h3>App Diagnostics</h3>
             <p>Run app health checks, verify data integrity, and view debug information through Settings → Open App Diagnostics & Testing. This includes tools for backup management, data repair, and generating debug reports if you need to troubleshoot an issue.</p>
+        </div>
+
+        <div class="section" id="plugins">
+            <h2>Plugins & Task Timer</h2>
+            <p>Plugins add features to miniCycle. They are off until you add them, and adding one turns it on for this device. You then choose which routines show it.</p>
+
+            <h3 id="plugins-window">The Plugins Window</h3>
+            <p>Open it from the hamburger menu (☰) → Rewards & Extras → <strong>Plugins</strong>. Each plugin has a card that says whether it is added:</p>
+            <ul>
+                <li><strong>Add:</strong> turns the plugin on and shows it in the routine you have open. The first time, a short <strong>How it works</strong> introduction explains it.</li>
+                <li><strong>Show in this routine:</strong> switch the plugin on or off for the routine you have open. Other routines keep their own choice.</li>
+                <li><strong>How it works:</strong> shows the introduction again, any time.</li>
+                <li><strong>Settings:</strong> opens Personalization at the section that holds the plugin's settings.</li>
+                <li><strong>Remove:</strong> turns the plugin off on this device. Its data is kept, so adding it again brings it back as it was.</li>
+            </ul>
+            <p>The same choices are in Customize Task Buttons, in its Plugins section (see <a href="#task-option-buttons">Task Option Buttons</a>). Both show the same thing: a plugin added in one is added in the other.</p>
+
+            <h3 id="task-timer">Task Timer</h3>
+            <p>Task Timer adds a play button to each task in the routines it is shown in, and keeps how long each task and each cycle took.</p>
+            <ul>
+                <li><strong>Time a task:</strong> open a task's buttons (the three dots, hovering with a mouse, or a long press) and press play. In Focus View's Task panel, press <strong>Start timer</strong> under Complete task. The task's time shows under its name. Pause stops it, and starting another task switches to that one.</li>
+                <li><strong>Where the cycle time shows:</strong> in the Help window, with a Stop button. To see it in a strip under your routine instead, turn on <strong>Timer Strip</strong> in Personalization → Layout. With the Help window and the Timer Strip both off, the cycle time only counts while a task is being timed.</li>
+                <li><strong>If miniCycle closes while timing:</strong> the next time you open that routine, the Help window (or the Timer Strip) asks whether to count the time since it closed or stop at the moment it was last open. Nothing is counted until you choose. With the cycle time shown nowhere, it stops at the moment miniCycle was last open.</li>
+            </ul>
+
+            <h3 id="timer-modes">How Timing Works in Each Mode</h3>
+            <p><strong>Auto Cycle and Manual Cycle</strong> share one cycle time:</p>
+            <ul>
+                <li>Your first Start also starts the cycle time. It keeps counting between tasks, so it shows how long the routine took from start to finish.</li>
+                <li>It pauses when you press <strong>Stop</strong>, when you check off the <strong>last task</strong>, when you <strong>switch modes</strong>, and when you switch to another routine. Checking off any other task does not pause it.</li>
+                <li>While it is paused, the Help window shows the cycle time with <strong>Resume</strong>. Resume, or Play on a task, continues the same cycle.</li>
+                <li>Switching between Auto Cycle and Manual Cycle keeps the same cycle: it continues when you start it again.</li>
+            </ul>
+            <p><strong>To-Do Mode</strong> has no cycle time:</p>
+            <ul>
+                <li>Each task keeps its own time. The Help window (or the Timer Strip) shows the <strong>Total</strong> of the tasks still in your list.</li>
+                <li>When you clear a timed task, its time moves to the To-Do section of History → Times.</li>
+                <li>Time in To-Do Mode never changes your cycle time. A cycle you were timing waits, paused, and continues when you switch back to a cycle mode.</li>
+            </ul>
+            <p>Switching modes while the timer runs pauses it and says so. Start it again when you are ready.</p>
+
+            <h3 id="timer-history">Your Times</h3>
+            <p>Open History and choose the <strong>Times</strong> tab, or press <strong>History</strong> on the Timer Strip:</p>
+            <ul>
+                <li><strong>This cycle:</strong> the cycle in progress, with each task's time. <strong>Clear this cycle's time</strong> sets it back to zero and keeps your finished cycles.</li>
+                <li><strong>Finished cycles:</strong> each with its total and every task's time.</li>
+                <li><strong>To-Do tasks:</strong> appears once a task has To-Do time: the tasks still in your list, then the ones you cleared.</li>
+                <li><strong>Delete timer history:</strong> deletes this routine's finished cycles and cleared To-Do times.</li>
+            </ul>
+            <p>To clear the times of every routine at once, use Settings → Reset Options → <strong>Clear Timer History</strong>. None of these can be undone.</p>
         </div>
 
         <div class="section" id="keyboard-shortcuts">
