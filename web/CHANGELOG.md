@@ -1,3 +1,10 @@
+## [2.717] - 2026-12-15
+- Test count: 4637
+- Import: name the keep-both / replace answers (SAME_NAME_CHOICE)
+- Import: Keep both or Replace a routine with the same name
+- Contrast: retry the Times tab read when a checkpoint redraw cuts it short
+
+
 ## [2.716] - 2026-12-15
 - Wire watchRecurringTasks through taskCore to taskCompletion
 - Timer: a task's button asks the interrupted-run question too
