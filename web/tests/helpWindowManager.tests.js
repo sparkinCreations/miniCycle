@@ -781,6 +781,20 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         assert(manager.activeMessageKind === 'celebration', 'the celebration was lost');
     });
 
+    await test('a clear with recurring tasks says, in one line, what was cleared and what the recurring ones will do', () => {
+        const { manager } = makeManager();
+        manager.showTasksClearedMessage(1, { returning: 1, paused: 0 });
+        const one = shownText();
+        const expected = [getLabel('help.tasksClearedPart', { count: 1 }), getLabel('help.recurringReturnPart', { count: 1 })].join(getLabel('help.clearedPartSeparator'));
+        assert(one === expected, `window shows "${one}", expected "${expected}"`);
+        assert(one === '1 task cleared · 1 recurring task will return on schedule', `the reviewer's wording: "${one}"`);
+        // Each clear on a window of its own: one Clear shows one message.
+        makeManager().manager.showTasksClearedMessage(0, { returning: 2, paused: 1 });
+        assert(shownText() === '2 recurring tasks will return on schedule · 1 recurring task is paused', `window shows "${shownText()}"`);
+        makeManager().manager.showTasksClearedMessage(2);
+        assert(/2 tasks cleared!/.test(shownText()), `an ordinary clear: "${shownText()}"`);
+    });
+
     await test('a celebration takes the window from a mode description, which does not come back', async () => {
         await withFakeTimers(async (clock) => {
             const { manager } = makeManager();

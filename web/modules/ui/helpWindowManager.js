@@ -1183,10 +1183,21 @@ export class HelpWindowManager {
 
     /**
      * Shows tasks cleared message (for To-Do mode).
-     * @param {number} count - Number of tasks cleared
+     *
+     * A Clear that took recurring tasks too says so in the same line: "1 task
+     * cleared · 1 recurring task will return on schedule" (or "is paused", for
+     * one paused in the Recurring panel, which will not come back by itself).
+     * `count` is then the non-recurring tasks only, the number Stats counts.
+     * That line is announced; a plain "2 tasks cleared!" is not
+     * (cycleCompletion announces the clear).
+     * @param {number} count - Number of tasks cleared (without the recurring ones when those are given)
+     * @param {Object} [recurring]
+     * @param {number} [recurring.returning=0] - Recurring tasks cleared that will return on schedule
+     * @param {number} [recurring.paused=0] - Recurring tasks cleared whose schedule is paused
      * @returns {void}
      */
-    showTasksClearedMessage(count = 0) {
+    showTasksClearedMessage(count = 0, { returning = 0, paused = 0 } = {}) {
+        const withRecurring = returning > 0 || paused > 0;
         this._enqueue({
             kind: 'celebration',
             key: 'tasks-cleared',
@@ -1196,9 +1207,19 @@ export class HelpWindowManager {
             waitsToBeSeen: false,
             replacesSameRank: true,
             routineBound: true,
+            announce: withRecurring,
             render: () => {
-                const taskWord = getLabel('noun.task', { count });
-                return `<p><span class="icon help-window-icon" aria-hidden="true">${getSvgIcon('broom')}</span> ${getLabel('help.tasksCleared', { vars: { count, taskWord } })}</p>`;
+                const icon = `<span class="icon help-window-icon" aria-hidden="true">${getSvgIcon('broom')}</span>`;
+                if (!withRecurring) {
+                    const taskWord = getLabel('noun.task', { count });
+                    return `<p>${icon} ${getLabel('help.tasksCleared', { vars: { count, taskWord } })}</p>`;
+                }
+                // Labels and counts only: safe for innerHTML (no user text).
+                const parts = [];
+                if (count > 0) parts.push(getLabel('help.tasksClearedPart', { count }));
+                if (returning > 0) parts.push(getLabel('help.recurringReturnPart', { count: returning }));
+                if (paused > 0) parts.push(getLabel('help.recurringPausedPart', { count: paused }));
+                return `<p>${icon} ${parts.join(getLabel('help.clearedPartSeparator'))}</p>`;
             }
         });
     }

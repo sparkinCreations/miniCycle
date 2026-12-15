@@ -3131,6 +3131,17 @@ export const DEFAULT_LABELS = deepFreeze({
         modeTodoShort:     { touch: 'Completed {taskWord} are removed when you tap {clearButton}.', pointer: 'Completed {taskWord} are removed when you click {clearButton}.' },
         cycleComplete:     'Cycle Complete! Tasks reset.',
         tasksCleared:      '{count} {taskWord} cleared!',
+        // A To-Do Clear that took recurring tasks too (helpWindowManager
+        // showTasksClearedMessage): one line, its parts joined by
+        // clearedPartSeparator — "1 task cleared · 1 recurring task will return
+        // on schedule". The cleared count leaves the recurring ones out, as
+        // Stats does; until Dec 2026 the window said "2 tasks cleared!" while
+        // Stats said 1, and the reason came in a second message (a review).
+        tasksClearedPart:  { one: '{count} {taskOne} cleared', other: '{count} {taskWord} cleared' },
+        recurringReturnPart: { one: '{count} recurring {taskOne} will return on schedule', other: '{count} recurring {taskWord} will return on schedule' },
+        // Paused in the Recurring panel: it will NOT come back on its own.
+        recurringPausedPart: { one: '{count} recurring {taskOne} is paused', other: '{count} recurring {taskWord} are paused' },
+        clearedPartSeparator: ' · ',
         addFirstTask:      'Add your first task to get started!',
         allComplete:       'All {taskWord} complete!',
         tasksRemaining:    '{remaining} {taskWord} remaining',

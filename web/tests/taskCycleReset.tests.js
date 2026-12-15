@@ -292,6 +292,42 @@ export async function runTaskCycleResetTests(resultsDiv) {
         } finally { h.cleanup(); }
     });
 
+    await test('REGRESSION: a mixed clear tells the Help window what Stats counts, and what the recurring task will do', async () => {
+        // Review, Dec 2026: the window said "2 tasks cleared!" while Stats counted
+        // 1, and a second message explained the recurring one. Now one line:
+        // the non-recurring count, then the recurring tasks returning or paused.
+        const PAUSED = { id: 'Q', text: 'Paused one', completed: true, recurring: true, autoClear: { cycle: true, todo: true } };
+        const h = makeClearHarness([RECURRING, PLAIN, PAUSED]);
+        h.stateObj.data.routine.c1.recurringTemplates = {
+            R: { id: 'R', paused: false, recurringSettings: { frequency: 'daily' } },
+            Q: { id: 'Q', paused: true, recurringSettings: { frequency: 'daily' } }
+        };
+        const calls = [];
+        let followUps = 0;
+        h.deps.helpWindowManager = {
+            showTasksClearedMessage: (count, recurring) => calls.push({ count, recurring }),
+            showRecurringRemovedMessage: () => { followUps++; }
+        };
+        try {
+            await mod.deleteCompletedTasksImpl('c1', h.stateObj.data.routine.c1, h.taskList, h.deps);
+            if (calls.length !== 1) throw new Error(`cleared message shown ${calls.length} times`);
+            const [call] = calls;
+            if (call.count !== 1) throw new Error(`cleared count ${call.count}; expected 1, as Stats counts`);
+            if (call.recurring?.returning !== 1 || call.recurring?.paused !== 1) throw new Error(`recurring parts ${JSON.stringify(call.recurring)}`);
+            if (followUps !== 0) throw new Error('the second recurring message still followed');
+        } finally { h.cleanup(); }
+    });
+
+    await test('an ordinary clear keeps the plain count, with no recurring parts', async () => {
+        const h = makeClearHarness([PLAIN, { ...PLAIN, id: 'P2', text: 'Plain 2' }]);
+        const calls = [];
+        h.deps.helpWindowManager = { showTasksClearedMessage: (count, recurring) => calls.push({ count, recurring }) };
+        try {
+            await mod.deleteCompletedTasksImpl('c1', h.stateObj.data.routine.c1, h.taskList, h.deps);
+            if (calls.length !== 1 || calls[0].count !== 2 || calls[0].recurring !== undefined) throw new Error(JSON.stringify(calls));
+        } finally { h.cleanup(); }
+    });
+
     await test('mixed batch archives and counts only the non-recurring task', async () => {
         const h = makeClearHarness([RECURRING, PLAIN]);
         try {

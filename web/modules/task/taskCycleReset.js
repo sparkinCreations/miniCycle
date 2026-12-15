@@ -912,17 +912,25 @@ export async function deleteCompletedTasksImpl(activeCycleId, cycleData, taskLis
         });
     }
 
-    // Show tasks cleared message in help window
+    // Show tasks cleared message in help window. With recurring tasks among
+    // them, one line says both what was cleared (the number Stats counts) and
+    // what happens to the recurring ones: they return on schedule, unless
+    // their schedule is paused in the Recurring panel (Dec 2026 review: the
+    // window said "2 tasks cleared!", Stats 1, and a second message said why).
     const helpWindowMgr = deps.helpWindowManager || _deps.helpWindowManager;
     const resolvedHelpMgr = typeof helpWindowMgr === 'function' ? helpWindowMgr() : helpWindowMgr;
     if (resolvedHelpMgr?.showTasksClearedMessage) {
-        resolvedHelpMgr.showTasksClearedMessage(tasksToDelete.length);
-    }
-
-    // Recurring-removed message (if applicable): the Help window queues it
-    // behind the tasks-cleared message and shows it next.
-    if (recurringDeleteCount > 0) {
-        resolvedHelpMgr?.showRecurringRemovedMessage?.();
+        if (recurringDeleteCount > 0) {
+            const recurringIds = tasksToDelete.map(({ taskId }) => taskId).filter(isRecurringTask);
+            const templates = cycleData.recurringTemplates || {};
+            const template = (taskId) => (Object.prototype.hasOwnProperty.call(templates, taskId) ? templates[taskId] : null);
+            // Only a task with a schedule comes back; paused, it does not.
+            const paused = recurringIds.filter(taskId => template(taskId)?.paused === true).length;
+            const returning = recurringIds.filter(taskId => template(taskId) && template(taskId).paused !== true).length;
+            resolvedHelpMgr.showTasksClearedMessage(nonRecurringToDelete.length, { returning, paused });
+        } else {
+            resolvedHelpMgr.showTasksClearedMessage(tasksToDelete.length);
+        }
     }
 
     // Animate and remove from DOM, collect IDs
