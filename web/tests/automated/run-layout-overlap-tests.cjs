@@ -1825,6 +1825,19 @@ async function run() {
                     await tp.evaluate(() => document.getElementById('open-recurring-panel').click());
                     await tp.waitForSelector('#recurring-panel-overlay[open]', { timeout: 10000 });
                     await tp.waitForTimeout(500);
+                    // Measured while still sliding in, the panel read 563px down a
+                    // 1112px tablet (Dec 2026 run; the next two passed): wait until
+                    // it holds still for a few frames.
+                    await tp.waitForFunction(() => new Promise(resolve => {
+                        const panel = document.getElementById('recurring-panel');
+                        const tops = [];
+                        const step = () => {
+                            tops.push(Math.round(panel.getBoundingClientRect().top));
+                            if (tops.length < 4) requestAnimationFrame(step);
+                            else resolve(tops.every(t => t === tops[0]));
+                        };
+                        requestAnimationFrame(step);
+                    }), null, { timeout: 5000 }).catch(() => {});
                     const rp = await tp.evaluate(() => {
                         const panel = document.getElementById('recurring-panel');
                         const list = document.getElementById('recurring-task-list');

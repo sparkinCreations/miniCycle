@@ -1219,7 +1219,7 @@ export class HelpWindowManager {
                 if (count > 0) parts.push(getLabel('help.tasksClearedPart', { count }));
                 if (returning > 0) parts.push(getLabel('help.recurringReturnPart', { count: returning }));
                 if (paused > 0) parts.push(getLabel('help.recurringPausedPart', { count: paused }));
-                return `<p>${icon} ${parts.join(getLabel('help.clearedPartSeparator'))}</p>`;
+                return `<p>${icon} ${parts.join(` ${getLabel('help.clearedPartSeparator')} `)}</p>`;
             }
         });
     }

@@ -785,7 +785,7 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         const { manager } = makeManager();
         manager.showTasksClearedMessage(1, { returning: 1, paused: 0 });
         const one = shownText();
-        const expected = [getLabel('help.tasksClearedPart', { count: 1 }), getLabel('help.recurringReturnPart', { count: 1 })].join(getLabel('help.clearedPartSeparator'));
+        const expected = [getLabel('help.tasksClearedPart', { count: 1 }), getLabel('help.recurringReturnPart', { count: 1 })].join(` ${getLabel('help.clearedPartSeparator')} `);
         assert(one === expected, `window shows "${one}", expected "${expected}"`);
         assert(one === '1 task cleared · 1 recurring task will return on schedule', `the reviewer's wording: "${one}"`);
         // Each clear on a window of its own: one Clear shows one message.

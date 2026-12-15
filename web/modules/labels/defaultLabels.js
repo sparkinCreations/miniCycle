@@ -3141,7 +3141,7 @@ export const DEFAULT_LABELS = deepFreeze({
         recurringReturnPart: { one: '{count} recurring {taskOne} will return on schedule', other: '{count} recurring {taskWord} will return on schedule' },
         // Paused in the Recurring panel: it will NOT come back on its own.
         recurringPausedPart: { one: '{count} recurring {taskOne} is paused', other: '{count} recurring {taskWord} are paused' },
-        clearedPartSeparator: ' · ',
+        clearedPartSeparator: '·',   // set between spaces by the renderer
         addFirstTask:      'Add your first task to get started!',
         allComplete:       'All {taskWord} complete!',
         tasksRemaining:    '{remaining} {taskWord} remaining',
