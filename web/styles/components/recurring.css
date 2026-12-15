@@ -77,17 +77,23 @@
     filter: brightness(1.2);
 }
 
+/* No gap between lines when the group moves under the name: the buttons'
+   own touch height already spaces it (the 8px gap stays between items on a
+   line). */
 .recurring-task-item {
     flex-wrap: wrap;
+    row-gap: 0;
 }
 
-/* The name takes the row; it needs room for about a dozen characters before
-   the badge and buttons give way and move under it (as one group). It breaks
-   between words; only a word longer than the whole line splits. Until Dec
-   2026 the badge and buttons kept their place beside it and a long name
-   split mid-word ("ingredient / s"). */
+/* The name asks for its whole width on one line (basis auto). When it and
+   the badge and buttons fit, they share the line; when they do not, the
+   group moves under it together and the name has the row's full width. It
+   breaks between words; only a word longer than the whole row splits. Until
+   Dec 2026 the badge and buttons kept their place beside it and a long name
+   split mid-word ("ingredient / s"); then, briefly, a 12em floor kept a
+   long name in a narrow column beside them and dropped a short paused one. */
 .recurring-task-item .recurring-task-text {
-    flex: 1 1 12em;
+    flex: 1 1 auto;
     min-width: 0;
     overflow-wrap: break-word;
 }
