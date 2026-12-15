@@ -844,6 +844,27 @@ dialog.due-date-picker-overlay[open] {
     stroke-width: 2.75;
 }
 
+/* A collapsed search that still narrows the list (ui/taskSearch.js): a dot at
+   the icon's top right. Red, ringed in the icon's own colour so it stands
+   apart on the light title bar, the dark one and a photo alike; the button's
+   name says "(filter on)" too, so the dot is not the only sign. */
+.task-search-dot {
+    display: none;
+    position: absolute;
+    top: var(--space-0-5);
+    right: var(--space-0-5);
+    width: var(--space-2);
+    height: var(--space-2);
+    border-radius: var(--radius-full);
+    background: var(--theme-danger-fill);
+    box-shadow: 0 0 0 1.5px currentColor;
+    pointer-events: none;
+}
+
+.task-search-btn--filtering .task-search-dot {
+    display: block;
+}
+
 .task-search-input-row {
     display: flex;
     align-items: center;

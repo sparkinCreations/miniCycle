@@ -368,7 +368,7 @@ export function getLensSensitiveKeys() {
 // ============================================================================
 
 /** The theme-noun placeholders getLabel() fills on its own (see themeNounVars). */
-const THEME_NOUN_TOKEN = /\{(tasks|taskWord|taskOne|taskTitle|aTask|cycleWord|cycleOne)\}/;
+const THEME_NOUN_TOKEN = /\{(tasks|taskWord|taskOne|taskTitle|aTask|cycles|cycleWord|cycleOne|cycleTitle)\}/;
 
 /**
  * The active vocabulary theme's nouns, as interpolation variables.
@@ -379,7 +379,10 @@ const THEME_NOUN_TOKEN = /\{(tasks|taskWord|taskOne|taskTitle|aTask|cycleWord|cy
  *   taskTitle — singular, capitalised ("Habit")
  *   aTask     — singular with its article ("a habit", "an exercise"); its own
  *               label, noun.aTask, because no rule picks "a" or "an" safely
+ *   cycles    — the cycle noun, plural, capitalised ("Check-ins")
  *   cycleWord / cycleOne — the cycle nouns ("check-ins", "check-in")
+ *   cycleTitle — singular, capitalised ("Check-in"; Task Timer's
+ *               "Check-in time", Dec 2026)
  *
  * getLabel() supplies these to any label that uses one and whose caller did
  * not pass it, so a string themes itself by naming them: until Dec 2026 every
@@ -388,19 +391,24 @@ const THEME_NOUN_TOKEN = /\{(tasks|taskWord|taskOne|taskTitle|aTask|cycleWord|cy
  * (docs/future-work/VOCAB_THEME_LABEL_COVERAGE.md).
  *
  * @param {string|null} [routineId] - Per-routine lens, as getLabel's option
- * @returns {{tasks: string, taskWord: string, taskOne: string, taskTitle: string, aTask: string, cycleWord: string, cycleOne: string}}
+ * @returns {{tasks: string, taskWord: string, taskOne: string, taskTitle: string, aTask: string, cycles: string, cycleWord: string, cycleOne: string, cycleTitle: string}}
  */
 export function themeNounVars(routineId = null) {
+    const capitalize = (word) => word.charAt(0).toUpperCase() + word.slice(1);
     const taskWord = getLabel('noun.task', { count: 2, routineId });
     const taskOne = getLabel('noun.task', { count: 1, routineId });
+    const cycleWord = getLabel('noun.cycle', { count: 2, routineId });
+    const cycleOne = getLabel('noun.cycle', { count: 1, routineId });
     return {
-        tasks: taskWord.charAt(0).toUpperCase() + taskWord.slice(1),
+        tasks: capitalize(taskWord),
         taskWord,
         taskOne,
-        taskTitle: taskOne.charAt(0).toUpperCase() + taskOne.slice(1),
+        taskTitle: capitalize(taskOne),
         aTask: getLabel('noun.aTask', { routineId }),
-        cycleWord: getLabel('noun.cycle', { count: 2, routineId }),
-        cycleOne: getLabel('noun.cycle', { count: 1, routineId })
+        cycles: capitalize(cycleWord),
+        cycleWord,
+        cycleOne,
+        cycleTitle: capitalize(cycleOne)
     };
 }
 

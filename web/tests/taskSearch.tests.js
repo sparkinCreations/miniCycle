@@ -5,6 +5,8 @@
 
 import { setupTestEnvironment, createProtectedTest } from './testHelpers.js';
 
+import { getLabel } from '../modules/labels/labelResolver.js';
+
 export async function runTaskSearchTests(resultsDiv) {
     const cacheBuster = window.testCacheBuster || Date.now();
     const mod = await import(`../modules/ui/taskSearch.js?v=${cacheBuster}`);
@@ -204,6 +206,34 @@ export async function runTaskSearchTests(resultsDiv) {
             if (list.hidden() !== 2) {
                 throw new Error(`Expected 2 non-matching tasks hidden, got ${list.hidden()}`);
             }
+        } finally {
+            list.setQuery('');
+            mod.reapplyActiveFilter();
+            list.cleanup();
+        }
+    });
+
+    await test('a collapsed search that still filters marks the search button, and lets go when cleared', async () => {
+        const list = buildList();
+        const btn = document.createElement('button');
+        btn.id = 'task-search-btn';
+        btn.dataset.labelAriaKey = 'action.searchTasks';
+        btn.innerHTML = '<span class="task-search-dot" aria-hidden="true"></span>';
+        document.getElementById('search-probe-root').appendChild(btn);
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+        try {
+            list.setQuery('reset');
+            mod.reapplyActiveFilter();
+            await settle();
+            if (!btn.classList.contains('task-search-btn--filtering')) throw new Error('no mark while a search hides tasks');
+            if (btn.getAttribute('aria-label') !== getLabel('action.searchTasksFiltering')) throw new Error(`named "${btn.getAttribute('aria-label')}"`);
+            if (btn.dataset.labelAriaKey !== 'action.searchTasksFiltering') throw new Error('the theme sweep would put the plain name back');
+            if (getComputedStyle(btn.querySelector('.task-search-dot')).display === 'none' && document.querySelector('link[href*="task-list.css"]')) throw new Error('dot hidden');
+            list.setQuery('');
+            mod.reapplyActiveFilter();
+            await settle();
+            if (btn.classList.contains('task-search-btn--filtering')) throw new Error('still marked with nothing filtered');
+            if (btn.getAttribute('aria-label') !== getLabel('action.searchTasks')) throw new Error('name not restored');
         } finally {
             list.setQuery('');
             mod.reapplyActiveFilter();

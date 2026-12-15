@@ -245,6 +245,7 @@ function expandSearch() {
         // Re-apply current filter/sort in case tasks changed while closed
         applyFiltersAndSort(searchInput?.value || '');
     }
+    syncSearchIndicator();
 }
 
 /**
@@ -352,6 +353,7 @@ function collapseSearch() {
             filterChipGroup.setAttribute('aria-expanded', 'false');
         }
     }
+    syncSearchIndicator();
 }
 
 /**
@@ -482,10 +484,43 @@ function applySortToDOM(tasks, taskList, dataFor, themes) {
  * Apply both text search and category filter + sort to the task list.
  * @param {string} query - Current text search query
  */
+/**
+ * True while a search, a filter or a sort still changes the list: they stay
+ * applied when search is collapsed (currentFilter / currentSort persist, and
+ * the typed text stays in the input).
+ * @returns {boolean}
+ */
+function isListNarrowed() {
+    const searchInput = di.resolve().getElementById(DOM_IDS.TASK_SEARCH_INPUT);
+    return !!(searchInput && searchInput.value.trim()) || currentFilter !== 'all' || currentSort !== 'default';
+}
+
+/**
+ * The search button says when a collapsed search is still at work: a dot
+ * (task-list.css) and the name "Search tasks (filter on)". Until Dec 2026 it
+ * looked the same as with no search, so hidden tasks seemed to have gone.
+ * The name is set through the label keys too, so the theme sweep
+ * (data-label-aria-key) keeps it.
+ */
+function syncSearchIndicator() {
+    const searchBtn = di.resolve().getElementById(DOM_IDS.TASK_SEARCH_BTN);
+    if (!searchBtn) return;
+    const filtering = !isSearchExpanded && isListNarrowed();
+    searchBtn.classList.toggle(DOM_CLASSES.TASK_SEARCH_BTN_FILTERING, filtering);
+    const key = filtering ? 'action.searchTasksFiltering' : 'action.searchTasks';
+    searchBtn.dataset.labelAriaKey = key;
+    searchBtn.dataset.labelTitleKey = key;
+    const label = getLabel(key);
+    searchBtn.setAttribute('aria-label', label);
+    searchBtn.title = label;
+}
+
 function applyFiltersAndSort(query) {
     const deps = di.resolve();
     const taskList = deps.getElementById(DOM_IDS.TASK_LIST);
     if (!taskList) return;
+    // However this returns, the button's dot follows the state.
+    queueMicrotask(syncSearchIndicator);
 
     const tasks = [...taskList.querySelectorAll(DOM_SELECTORS.TASK)];
     const lowerQuery = query.toLowerCase().trim();
@@ -584,7 +619,11 @@ export function reapplyActiveFilter() {
     // never let this return early — turning the guard into dead code and
     // running a full DOM pass on every render. Sort is checked too: a
     // non-default sort is lost by the same mechanism.
-    if (!query && currentFilter === 'all' && currentSort === 'default') return;
+    if (!query && currentFilter === 'all' && currentSort === 'default') {
+        // Nothing narrows the list: the search button's dot must not linger.
+        syncSearchIndicator();
+        return;
+    }
 
     applyFiltersAndSort(query);
 }

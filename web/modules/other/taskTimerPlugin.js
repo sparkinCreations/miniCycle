@@ -624,8 +624,12 @@ export function createTaskTimer(host, env = {}) {
 
     /** The strip between cycles: the last cycle's time and History. */
     function fillStripLast(readout, actions, last) {
-        readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerLastCycle')));
-        readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(last.elapsedMs)));
+        // "Last cycle took 12:34": one sentence, the time in it marked as a time.
+        const sentence = getLabel('plugin.taskTimerLastCycleTook', { vars: { time: '\u0000' } });
+        const [before, after = ''] = sentence.split('\u0000');
+        const label = el('span', DOM_CLASSES.TASK_TIMER_LABEL);
+        label.append(before, el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(last.elapsedMs)), after);
+        readout.appendChild(label);
         actions.appendChild(historyStripButton());
     }
 

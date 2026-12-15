@@ -124,6 +124,8 @@ export const DEFAULT_LABELS = deepFreeze({
         taskItemLabel:        '{name}, {status}',
         taskItemRecurring:    '{name}, {status}, recurring',
         searchTasks:          'Search {taskWord}',
+        // The search button while search is collapsed but still narrows the list (ui/taskSearch.js).
+        searchTasksFiltering: 'Search {taskWord} (filter on)',
         searchTasksPlaceholder: 'Search {taskWord}...',
         // The task list and its filter / sort chip groups, for screen readers.
         taskListAria:         '{taskTitle} list',
@@ -252,20 +254,25 @@ export const DEFAULT_LABELS = deepFreeze({
 
         // Task Timer (other/taskTimerPlugin.js).
         taskTimerName:            'Task Timer',
-        taskTimerDescription:     'Track elapsed time for your routine and individual tasks.',
+        // Labels about the open routine name its words through the theme tokens
+        // ({cycleTitle}, {cycleOne}, {taskWord}, …; labelResolver themeNounVars), so
+        // Fitness reads "Workout time". Labels for every routine (Clear Timer
+        // History, the Timer Strip setting) keep the plain words (Dec 2026).
+        taskTimerDescription:     'Track elapsed time for your routine and individual {taskWord}.',
         // The task button.
         taskTimerStart:           'Start timer',
         taskTimerPause:           'Pause timer',
         // The strip at the bottom of the routine card.
         taskTimerStripAria:       'Task Timer',
-        taskTimerCycleTime:       'Cycle time',
-        taskTimerLastCycle:       'Last cycle',
+        taskTimerCycleTime:       '{cycleTitle} time',
+        // The strip between cycles: how long the last finished one took ("Last cycle took 12:34").
+        taskTimerLastCycleTook:   'Last {cycleOne} took {time}',
         taskTimerPaused:          'Paused',
         taskTimerStop:            'Stop',
         taskTimerStopAria:        'Stop the routine timer',
-        taskTimerStopTaskAria:    'Stop timing this task',
+        taskTimerStopTaskAria:    'Stop timing this {taskOne}',
         taskTimerResume:          'Resume',
-        taskTimerResumeAria:      'Resume the cycle time',
+        taskTimerResumeAria:      'Resume the {cycleOne} time',
         // To-Do mode has no cycle clock: the time on the tasks still in the list.
         taskTimerTotal:           'Total',
         taskTimerHistory:         'History',
@@ -281,7 +288,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerStopAtDetail:      'Leave out the time since miniCycle closed.',
         taskTimerDecideLater:       'Not now',
         // A task's time on its row (screen readers: "Time on this task, 2:05").
-        taskTimerTaskTime:        'Time on this task',
+        taskTimerTaskTime:        'Time on this {taskOne}',
         // The timer's on/off setting, in Personalization → Layout (catalog place),
         // named for the thing like its neighbours there (Help Window, Quick Actions).
         taskTimerShowStrip:            'Timer Strip',
@@ -292,39 +299,39 @@ export const DEFAULT_LABELS = deepFreeze({
         // The first slide says how THIS user opens a task's buttons (taskTimerPlugin
         // introOpenButtonsKey): the three dots when they are on, else hover with a
         // mouse, else a long press. A tap on a task completes it, so never "tap the task".
-        taskTimerIntroTimeBodyThreeDots: { touch: 'Tap ⋮ on a task to open its buttons, and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.', pointer: 'Click ⋮ on a task to open its buttons, and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.' },
-        taskTimerIntroTimeBodyHover:     'Hover over a task to show its buttons, and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.',
-        taskTimerIntroTimeBodyLongPress: 'Long-press a task to open its buttons, and press the play button. In Focus View it is Start timer, under Complete task. The task\'s time shows under its name. Pause stops it, and starting another task switches to that one.',
+        taskTimerIntroTimeBodyThreeDots: { touch: 'Tap ⋮ on a {taskOne} to open its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button. The {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.', pointer: 'Click ⋮ on a {taskOne} to open its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button. The {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.' },
+        taskTimerIntroTimeBodyHover:     'Hover over a {taskOne} to show its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button. The {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.',
+        taskTimerIntroTimeBodyLongPress: 'Long-press a {taskOne} to open its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button. The {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.',
         // The second slide follows the open routine's mode (taskTimerPlugin introCycleKeys).
-        taskTimerIntroCycleTitle: 'The cycle clock',
-        taskTimerIntroCycleBody:  'Your first Start also starts the cycle clock. It keeps counting between tasks, and pauses when you press Stop, check off the last task, or switch modes. Resume continues it. It shows in the Help window; to see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
-        taskTimerIntroTodoTitle:  'Task times in To-Do',
-        taskTimerIntroTodoBody:   'To-Do mode has no cycle clock. Each task keeps its own time, and the Help window shows the Total for the tasks in your list. Clearing a task moves its time to History. Your cycle time waits, paused, until you switch back to a cycle mode.',
+        taskTimerIntroCycleTitle: 'The {cycleOne} clock',
+        taskTimerIntroCycleBody:  'Your first Start also starts the {cycleOne} clock. It keeps counting between {taskWord}, and pauses when you press Stop, check off the last {taskOne}, or switch modes. Resume continues it. It shows in the Help window; to see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
+        taskTimerIntroTodoTitle:  '{taskTitle} times in To-Do',
+        taskTimerIntroTodoBody:   'To-Do mode has no {cycleOne} clock. Each {taskOne} keeps its own time, and the Help window shows the Total for the {taskWord} in your list. Clearing a {taskOne} moves its time to History. Your {cycleOne} time waits, paused, until you switch back to a cycle mode.',
         taskTimerIntroTimesTitle: 'Your times',
-        taskTimerIntroTimesBody:  'Each finished cycle is saved with its total and every task\'s time. Open History and choose the Times tab.',
-        taskTimerIntroTimesBodyTodo: 'Your To-Do task times are kept in History, in the Times tab: the tasks still in your list, then the ones you cleared.',
+        taskTimerIntroTimesBody:  'Each finished {cycleOne} is saved with its total and every {taskOne}\'s time. Open History and choose the Times tab.',
+        taskTimerIntroTimesBodyTodo: 'Your To-Do {taskOne} times are kept in History, in the Times tab: the {taskWord} still in your list, then the ones you cleared.',
         taskTimerIntroSampleTask:  'Morning stretch',
         taskTimerIntroSampleTask2: 'Make coffee',
-        taskTimerIntroSampleCycle: 'Cycle 3',
+        taskTimerIntroSampleCycle: '{cycleTitle} 3',
         // The Times tab in the History modal.
         taskTimerTab:             'Times',
-        taskTimerHistoryEmpty:    'No finished cycles have been timed yet.',
-        taskTimerThisCycle:       'This cycle',
+        taskTimerHistoryEmpty:    'No finished {cycleWord} have been timed yet.',
+        taskTimerThisCycle:       'This {cycleOne}',
         taskTimerInProgress:      'In progress',
-        taskTimerCycleNumber:     'Cycle {number}',
-        taskTimerUntitledCycle:   'Cycle',
-        taskTimerUnnamedTask:     'Task',
-        taskTimerNoTaskTimes:     'No task was timed.',
+        taskTimerCycleNumber:     '{cycleTitle} {number}',
+        taskTimerUntitledCycle:   '{cycleTitle}',
+        taskTimerUnnamedTask:     '{taskTitle}',
+        taskTimerNoTaskTimes:     'No {taskOne} was timed.',
         taskTimerShowOlder:       'Show older',
         taskTimerDeleteHistory:   'Delete timer history',
         taskTimerDeleteTitle:     'Delete timer history?',
-        taskTimerDeleteMessage:   'This deletes the saved cycle times, and the times of To-Do tasks that were cleared, for this routine. It cannot be undone.',
-        taskTimerCyclesSection:   'Cycles',
-        taskTimerTodoSection:     'To-Do tasks',
-        taskTimerClearCycle:      'Clear this cycle\'s time',
-        taskTimerClearCycleTitle: 'Clear this cycle\'s time?',
-        taskTimerClearCycleMessage: 'This sets this cycle\'s time and its task times back to zero. Finished cycles and To-Do times are kept. It cannot be undone.',
-        taskTimerCycleCleared:    'This cycle\'s time was cleared.',
+        taskTimerDeleteMessage:   'This deletes the saved {cycleOne} times, and the times of To-Do {taskWord} that were cleared, for this routine. It cannot be undone.',
+        taskTimerCyclesSection:   '{cycles}',
+        taskTimerTodoSection:     'To-Do {taskWord}',
+        taskTimerClearCycle:      'Clear this {cycleOne}\'s time',
+        taskTimerClearCycleTitle: 'Clear this {cycleOne}\'s time?',
+        taskTimerClearCycleMessage: 'This sets this {cycleOne}\'s time and its {taskOne} times back to zero. Finished {cycleWord} and To-Do times are kept. It cannot be undone.',
+        taskTimerCycleCleared:    'This {cycleOne}\'s time was cleared.',
         taskTimerClearConfirm:    'Clear',
         taskTimerInList:          'In your list',
         // Settings → Reset Options (registered by the plugin: ui/pluginResetRegistry.js).
@@ -336,21 +343,21 @@ export const DEFAULT_LABELS = deepFreeze({
         // Why a timing ended (taskTimerModel.js END_REASON).
         taskTimerReasonManualPause:     'Paused',
         taskTimerReasonTaskCompleted:   'Completed',
-        taskTimerReasonSwitchedTask:    'Switched task',
-        taskTimerReasonTaskDeleted:     'Task deleted',
+        taskTimerReasonSwitchedTask:    'Switched {taskOne}',
+        taskTimerReasonTaskDeleted:     '{taskTitle} deleted',
         taskTimerReasonRoutineStopped:  'Stopped',
         taskTimerReasonRoutineSwitched: 'Switched routine',
         taskTimerReasonRoutineReset:    'Reset',
         taskTimerReasonRoutineDeleted:  'Routine deleted',
-        taskTimerReasonCycleCompleted:  'Cycle completed',
+        taskTimerReasonCycleCompleted:  '{cycleTitle} completed',
         taskTimerReasonPluginDisabled:  'Timer turned off',
         taskTimerReasonInterrupted:     'App closed',
-        taskTimerReasonAllTasksCompleted: 'All tasks done',
+        taskTimerReasonAllTasksCompleted: 'All {taskWord} done',
         taskTimerReasonModeChanged:     'Mode changed',
         taskTimerReasonTaskCleared:     'Cleared',
         // Notifications.
-        taskTimerTaskDone:        'That task is already checked off.',
-        taskTimerStoppedOnSwitch: 'Timer stopped. Press Play on a task to continue when you come back.',
+        taskTimerTaskDone:        'That {taskOne} is already checked off.',
+        taskTimerStoppedOnSwitch: 'Timer stopped. Press Play on a {taskOne} to continue when you come back.',
         taskTimerPausedOnModeChange: 'Switching modes paused the timer. Start it again when you are ready.',
         taskTimerNotSaved:        'The timer could not save. Its history may be full: open History, then Times, and delete timer history.',
         taskTimerHistoryDeleted:  'Timer history deleted.'
@@ -3313,6 +3320,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'action.taskItemLabel',
     'action.taskItemRecurring',
     'action.searchTasks',
+    'action.searchTasksFiltering',
     'action.searchTasksPlaceholder',
 
     // Task option buttons

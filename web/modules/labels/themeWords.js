@@ -16,10 +16,11 @@ import { DOM_CLASSES } from '../core/constants.js';
 
 /**
  * @param {Object} [overrides] - e.g. { button } for Focus View's own action label
- * @returns {{tasks: string, taskWord: string, taskOne: string, taskTitle: string, aTask: string, cycleWord: string, cycleOne: string, completeButton: string, clearButton: string}}
+ * @returns {{tasks: string, taskWord: string, taskOne: string, taskTitle: string, aTask: string, cycles: string, cycleWord: string, cycleOne: string, cycleTitle: string, completeButton: string, clearButton: string}}
  *   tasks — the plural task noun capitalised to open a sentence ("Habits");
  *   taskWord / cycleWord — the plural nouns mid-sentence ("habits", "check-ins");
  *   taskOne / cycleOne — the singular nouns ("habit", "check-in");
+ *   cycles / cycleTitle — the cycle nouns capitalised ("Check-ins", "Check-in");
  *   taskTitle — the singular task noun capitalised for a menu item ("Habit");
  *   aTask — the singular with its article ("a habit", "an exercise");
  *   completeButton / clearButton — Home View's button names.

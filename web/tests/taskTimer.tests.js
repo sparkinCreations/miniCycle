@@ -46,7 +46,8 @@ import { getTaskOption, getTaskOptionsForRoutine, clearTaskOptions } from '../mo
 import { MODULE_MANIFESTS } from '../modules/boot/moduleManifests.js';
 import { describePluginsInBackup, getPluginNamespace, getPluginSetting, preparePluginsForRestore } from '../modules/utils/pluginData.js';
 import { buildRestoreMessage } from '../modules/ui/backupRestoreManager.js';
-import { getLabel } from '../modules/labels/labelResolver.js';
+import { getLabel, setLabelResolverDependencies } from '../modules/labels/labelResolver.js';
+import { THEME_DEFINITIONS } from '../modules/labels/themes.js';
 import { getPluginIntro } from '../modules/ui/pluginIntroRegistry.js';
 import { HistoryManager, setHistoryManagerDependencies } from '../modules/features/historyManager.js';
 import { clearHistoryTabs, getHistoryTab, getHistoryTabsForRoutine } from '../modules/features/historyTabRegistry.js';
@@ -936,7 +937,8 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(cycles[0].elapsedMs, 3 * MINUTE, 'cycle time');
         equal(world.data().running, null, 'running');
         equal(hasOpenTiming(world.data(), R), false, 'open timing');
-        equal(world.strip().querySelector('.task-timer-label').textContent, getLabel('plugin.taskTimerLastCycle'), 'strip shows the last cycle');
+        equal(world.strip().querySelector('.task-timer-label').textContent,
+            getLabel('plugin.taskTimerLastCycleTook', { vars: { time: formatDuration(3 * MINUTE) } }), 'strip says how long the last cycle took');
         equal(world.stripButton('stop'), null, 'no Stop');
     });
 
@@ -1424,6 +1426,42 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(await world.controller.removePlugin(TASK_TIMER_ID), 'ok', 'removed');
         await world.settle();
         equal(getPluginResets().length, 0, 'gone with the plugin');
+    });
+
+    await test('the timer speaks the theme\'s words: a Fitness routine has Workout time', async () => {
+        const world = await createWorld({ strip: true });
+        setLabelResolverDependencies({ getActiveLens: () => THEME_DEFINITIONS.fitness, getRoutineLens: null }, { replace: true });
+        try {
+            await world.play('task-1');
+            world.advance(MINUTE);
+            await world.change(state => { state.data.routine[R].tasks[1].completed = true; });
+            renderRoutineFooters(world.appState.get());
+            const label = () => world.strip().querySelector(`.${DOM_CLASSES.TASK_TIMER_LABEL}`).textContent;
+            equal(label(), 'Workout time', 'the strip');
+            equal(getLabel('plugin.taskTimerThisCycle'), 'This workout', 'This workout');
+            equal(getLabel('plugin.taskTimerCyclesSection'), 'Workouts', 'section title');
+            equal(getLabel('plugin.taskTimerTodoSection'), 'To-Do exercises', 'To-Do section');
+            equal(getLabel('plugin.taskTimerLastCycleTook', { vars: { time: '1:00' } }), 'Last workout took 1:00', 'last cycle line');
+            equal(getLabel('plugin.taskTimerReasonCycleCompleted'), 'Workout completed', 'reason');
+            equal(getLabel('plugin.taskTimerIntroTimeBodyHover').includes('{'), false, 'intro text fills in');
+        } finally {
+            setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true });
+        }
+    });
+
+    await test('between cycles the strip says how long the last one took, in one sentence', async () => {
+        const world = await createWorld({ strip: true });
+        await world.play('task-1');
+        world.advance(2 * MINUTE);
+        await world.change(state => { state.data.routine[R].tasks.forEach(task => { task.completed = true; }); });
+        world.globalState.isResetting = true;
+        await world.appState.update(state => { state.data.routine[R].tasks.forEach(task => { task.completed = false; }); }, true);
+        await world.appState.update(state => { state.data.routine[R].cycleCount += 1; }, true);
+        world.globalState.isResetting = false;
+        await world.settle();
+        const label = world.strip().querySelector(`.${DOM_CLASSES.TASK_TIMER_LABEL}`);
+        equal(label.textContent, getLabel('plugin.taskTimerLastCycleTook', { vars: { time: '2:00' } }), 'the sentence');
+        equal(label.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`).textContent, '2:00', 'the time is marked as a time');
     });
 
     await test('the intro\'s cycle slide follows the open routine\'s mode', async () => {
