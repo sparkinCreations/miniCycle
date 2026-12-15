@@ -77,6 +77,9 @@ export const TASK_TIMER_RESET_ID = 'taskTimer.clearAll';
 /** The on/off setting in the timer's catalog entry (pluginCatalog.js): show the strip. Off by default. */
 export const TASK_TIMER_STRIP_SETTING = 'showStrip';
 
+/** What the Help window line shows (its data-kind): the question, the running clock, a paused cycle, a To-Do task's Total. */
+export const TIMER_LINE_KIND = Object.freeze({ ASKING: 'asking', RUNNING: 'running', PAUSED: 'paused', TODO: 'todo' });
+
 /** Where the running cycle time is shown (see the module header). */
 export const CYCLE_TIME_PLACE = Object.freeze({ LINE: 'line', STRIP: 'strip', NONE: 'none' });
 
@@ -577,6 +580,55 @@ export function createTaskTimer(host, env = {}) {
         if (!awaitingResume || cycleTimePlace() === CYCLE_TIME_PLACE.NONE) enqueue(reconcile);
     }
 
+    /** The strip asking what to do with an interrupted run. */
+    function fillStripAsking(readout, actions, run) {
+        readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_MESSAGE, getLabel('plugin.taskTimerInterrupted')));
+        actions.appendChild(stripButton('keep', 'plugin.taskTimerKeepRunning'));
+        actions.appendChild(stripButton('stop-at', 'plugin.taskTimerStopAt', null, { time: formatClock(run.checkpointAt) }));
+    }
+
+    /**
+     * The strip for time in progress: the cycle time (To-Do mode: the Total),
+     * the task being timed or "Paused", and Stop or Resume.
+     */
+    function fillStripOpen(readout, actions, { data, routineId, todoMode, running }) {
+        const at = now();
+        const labelKey = todoMode ? 'plugin.taskTimerTotal' : 'plugin.taskTimerCycleTime';
+        const elapsed = totalReader(routineId);
+        const taskElapsed = taskReader(routineId);
+        readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel(labelKey)));
+        const cycle = timeElement(getLabel(labelKey), formatDuration(elapsed(data, routineId, at)));
+        readout.appendChild(cycle);
+        display = { routineId, cycle, elapsed, task: null, taskId: null, taskElapsed };
+
+        const task = getRunningTask(data, routineId);
+        if (task) {
+            const name = task.text || getLabel('plugin.taskTimerUnnamedTask');
+            const detail = el('span', DOM_CLASSES.TASK_TIMER_TASK);
+            detail.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, name));
+            const taskTime = timeElement(name, formatDuration(taskElapsed(data, routineId, task.taskId, at)));
+            detail.appendChild(taskTime);
+            readout.appendChild(detail);
+            display.task = taskTime;
+            display.taskId = task.taskId;
+        } else if (!running && !todoMode) {
+            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_STATUS, getLabel('plugin.taskTimerPaused')));
+        }
+        if (running) {
+            actions.appendChild(stripButton('stop', 'plugin.taskTimerStop', todoMode ? 'plugin.taskTimerStopTaskAria' : 'plugin.taskTimerStopAria'));
+        } else if (!todoMode) {
+            actions.appendChild(stripButton('resume', 'plugin.taskTimerResume', 'plugin.taskTimerResumeAria'));
+        }
+        actions.appendChild(historyStripButton());
+    }
+
+    /** The strip between cycles: the last cycle's time and History. */
+    function fillStripLast(readout, actions, last) {
+        readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerLastCycle')));
+        readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(last.elapsedMs)));
+        actions.appendChild(historyStripButton());
+    }
+
     /**
      * Draw the strip for a routine from the stored data. Returns the strip's
      * root (the same element every time), or null: the strip setting is off,
@@ -625,45 +677,9 @@ export function createTaskTimer(host, env = {}) {
         display = null;
         stripButtons = {};
 
-        if (asking) {
-            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_MESSAGE, getLabel('plugin.taskTimerInterrupted')));
-            actions.appendChild(stripButton('keep', 'plugin.taskTimerKeepRunning'));
-            actions.appendChild(stripButton('stop-at', 'plugin.taskTimerStopAt', null, { time: formatClock(run.checkpointAt) }));
-        } else if (open) {
-            const at = now();
-            const labelKey = todoMode ? 'plugin.taskTimerTotal' : 'plugin.taskTimerCycleTime';
-            const elapsed = totalReader(routineId);
-            const taskElapsed = taskReader(routineId);
-            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel(labelKey)));
-            const cycle = timeElement(getLabel(labelKey), formatDuration(elapsed(data, routineId, at)));
-            readout.appendChild(cycle);
-            display = { routineId, cycle, elapsed, task: null, taskId: null, taskElapsed };
-
-            const task = getRunningTask(data, routineId);
-            if (task) {
-                const detail = el('span', DOM_CLASSES.TASK_TIMER_TASK);
-                detail.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, task.text || getLabel('plugin.taskTimerUnnamedTask')));
-                const taskTime = timeElement(task.text || getLabel('plugin.taskTimerUnnamedTask'), formatDuration(taskElapsed(data, routineId, task.taskId, at)));
-                detail.appendChild(taskTime);
-                readout.appendChild(detail);
-                display.task = taskTime;
-                display.taskId = task.taskId;
-            } else if (!running && !todoMode) {
-                readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_STATUS, getLabel('plugin.taskTimerPaused')));
-            }
-            if (running) {
-                actions.appendChild(todoMode
-                    ? stripButton('stop', 'plugin.taskTimerStop', 'plugin.taskTimerStopTaskAria')
-                    : stripButton('stop', 'plugin.taskTimerStop', 'plugin.taskTimerStopAria'));
-            } else if (!todoMode) {
-                actions.appendChild(stripButton('resume', 'plugin.taskTimerResume', 'plugin.taskTimerResumeAria'));
-            }
-            actions.appendChild(historyStripButton());
-        } else {
-            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel('plugin.taskTimerLastCycle')));
-            readout.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(last.elapsedMs)));
-            actions.appendChild(historyStripButton());
-        }
+        if (asking) fillStripAsking(readout, actions, run);
+        else if (open) fillStripOpen(readout, actions, { data, routineId, todoMode, running });
+        else fillStripLast(readout, actions, last);
 
         strip.dataset.routineId = routineId;
         strip.replaceChildren(icon, readout, actions);
@@ -713,10 +729,10 @@ export function createTaskTimer(host, env = {}) {
         const asking = awaitingResume && !!run && run.routineId === routineId;
         const todoMode = inTodoMode(routineId);
         let kind = null;
-        if (asking) kind = 'asking';
-        else if (todoMode) kind = isTodoTaskRunning(data, routineId) ? 'todo' : null;
-        else if (isCycleClockRunning(data, routineId)) kind = 'running';
-        else if (hasOpenTiming(data, routineId)) kind = 'paused';
+        if (asking) kind = TIMER_LINE_KIND.ASKING;
+        else if (todoMode) kind = isTodoTaskRunning(data, routineId) ? TIMER_LINE_KIND.TODO : null;
+        else if (isCycleClockRunning(data, routineId)) kind = TIMER_LINE_KIND.RUNNING;
+        else if (hasOpenTiming(data, routineId)) kind = TIMER_LINE_KIND.PAUSED;
         if (cycleTimePlace() !== CYCLE_TIME_PLACE.LINE || !kind) {
             lineDisplay = null;
             return null;
@@ -751,7 +767,7 @@ export function createTaskTimer(host, env = {}) {
         const elapsed = totalReader(routineId);
         const cycle = timeElement(getLabel(labelKey), formatDuration(elapsed(data, routineId, now())));
         lineDisplay = { routineId, cycle, elapsed };
-        const paused = kind === 'paused';
+        const paused = kind === TIMER_LINE_KIND.PAUSED;
         const button = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`,
             getLabel(paused ? 'plugin.taskTimerResume' : 'plugin.taskTimerStop'));
         button.type = 'button';

@@ -401,8 +401,11 @@ html.mc-first-run #app-loader .first-run-usecase,
    allows at AA on real pixels.
    The height is a flex BASIS with a minimum of the reach, so on a short
    screen the CLEAR part is what gives up room: the text and buttons keep
-   their size. Below 830px tall the band would be a sliver, so the faint
-   picture moves behind the whole screen instead (max-height: 829px rule). */
+   their size. Below 760px tall the band would be a sliver, so the faint
+   picture moves behind the whole screen instead (max-height: 759px rule).
+   It was 830px until Dec 2026, which put an iPhone 16 Pro (about 778px once
+   its status bar and home indicator are taken out) on the faint picture;
+   measured then: 72px of clear band at 778, 54px at 760, 34px at 740. */
 .first-run-art {
   display: none;
 }
@@ -835,7 +838,7 @@ html[data-app-loaded="true"] .first-run-lite {
     font-size: 25px;
   }
 }
-@media (max-height: 829px) and (max-width: 959px), (max-height: 639px) {
+@media (max-height: 759px) and (max-width: 959px), (max-height: 639px) {
   /* No room for the band: the picture sits behind the text alone, faded
      until it is barely there. The wide layout's file, anchored top-right as
      there: its left edge and bottom fade out in the file and its other two

@@ -21,7 +21,7 @@
  * @module ui/pluginsWindow
  */
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_CLASSES, PREFERENCES_SECTIONS } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, PREFERENCES_SECTIONS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon, setIconText } from '../utils/icons.js';
 import { getActiveRoutineId } from '../utils/cycleMode.js';
@@ -45,6 +45,9 @@ const di = createDIModule('PluginsWindow', {
 });
 
 export const setPluginsWindowDependencies = di.setDependencies;
+
+/** The window's own card actions, beside Add / Remove / Show / Hide (PLUGIN_ACTION). */
+const WINDOW_ACTION = Object.freeze({ INTRO: 'intro', SETTINGS: 'settings' });
 
 /** Where each place a plugin setting can live opens Personalization (PLUGIN_SETTING_PLACES). */
 const SETTING_PLACE_SECTIONS = Object.freeze({
@@ -151,7 +154,7 @@ export class PluginsWindow {
         dialog._previousFocus = this._menuButton || document.activeElement;
         this._render();
         dialog.showModal();
-        const first = list.querySelector('button, input');
+        const first = list.querySelector(DOM_SELECTORS.PLUGIN_WINDOW_CONTROL);
         if (first) first.focus({ focusVisible: false });
     }
 
@@ -229,13 +232,13 @@ export class PluginsWindow {
         }
 
         if (getPluginIntro(plugin.id)) {
-            const how = button(compact(DOM_CLASSES.BTN_SECONDARY), getLabel('taskOptions.pluginHowItWorks'), { pluginAction: 'intro' });
+            const how = button(compact(DOM_CLASSES.BTN_SECONDARY), getLabel('taskOptions.pluginHowItWorks'), { pluginAction: WINDOW_ACTION.INTRO });
             how.setAttribute('aria-label', getLabel('taskOptions.pluginIntroAria', { vars: { name } }));
             actions.appendChild(how);
         }
         const place = plugin.settings.map(setting => setting.place).find(p => Object.prototype.hasOwnProperty.call(SETTING_PLACE_SECTIONS, p));
         if (place && this._preferences()) {
-            const settings = button(compact(DOM_CLASSES.BTN_SECONDARY), getLabel('taskOptions.pluginSettings'), { pluginAction: 'settings', section: SETTING_PLACE_SECTIONS[place] });
+            const settings = button(compact(DOM_CLASSES.BTN_SECONDARY), getLabel('taskOptions.pluginSettings'), { pluginAction: WINDOW_ACTION.SETTINGS, section: SETTING_PLACE_SECTIONS[place] });
             settings.setAttribute('aria-label', getLabel('taskOptions.pluginSettingsAria', { vars: { name } }));
             actions.appendChild(settings);
         }
@@ -247,14 +250,14 @@ export class PluginsWindow {
     }
 
     _onListClick(event) {
-        const target = event.target instanceof Element ? event.target.closest('[data-plugin-action]') : null;
+        const target = event.target instanceof Element ? event.target.closest(DOM_SELECTORS.PLUGIN_WINDOW_ACTION) : null;
         const card = target ? target.closest(`.${DOM_CLASSES.PLUGINS_WINDOW_CARD}`) : null;
         if (!target || !card) return;
         const pluginId = card.dataset.pluginId;
         const action = target.dataset.pluginAction;
-        if (action === 'intro') {
+        if (action === WINDOW_ACTION.INTRO) {
             openPluginIntro({ controller: this._controller(), AppState: this.deps.AppState, routineId: this._routineId(), pluginId });
-        } else if (action === 'settings') {
+        } else if (action === WINDOW_ACTION.SETTINGS) {
             const section = target.dataset.section;
             const preferences = this._preferences();
             this.close();
@@ -290,8 +293,8 @@ export class PluginsWindow {
         this._render();
         const card = [...this._list.children].find(item => item.dataset.pluginId === pluginId);
         const focusTarget = card && (action === PLUGIN_ACTION.SHOW || action === PLUGIN_ACTION.HIDE
-            ? card.querySelector('[data-plugin-toggle]')
-            : card.querySelector('button, input'));
+            ? card.querySelector(DOM_SELECTORS.PLUGIN_WINDOW_TOGGLE)
+            : card.querySelector(DOM_SELECTORS.PLUGIN_WINDOW_CONTROL));
         if (focusTarget) focusTarget.focus({ focusVisible: false });
         if (action === PLUGIN_ACTION.ADD && result === PLUGIN_RESULT.OK) {
             await openPluginIntro({ controller, AppState: this.deps.AppState, routineId, pluginId, firstTimeOnly: true });

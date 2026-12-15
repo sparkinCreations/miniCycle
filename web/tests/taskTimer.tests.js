@@ -27,7 +27,7 @@ import {
 } from '../modules/other/taskTimerModel.js';
 import {
     TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_FOOTER_ID, TASK_TIMER_HISTORY_TAB_ID,
-    TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_RESET_ID, TASK_TIMER_STRIP_SETTING, CYCLE_TIME_PLACE,
+    TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_RESET_ID, TASK_TIMER_STRIP_SETTING, CYCLE_TIME_PLACE, TIMER_LINE_KIND,
     createTaskTimer, initTaskTimerPlugin
 } from '../modules/other/taskTimerPlugin.js';
 import {
@@ -1354,12 +1354,12 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.data().running, null, 'paused');
         equal(world.notices.some(n => n.message === getLabel('plugin.taskTimerPausedOnModeChange')), true, 'said so');
         const line = world.line();
-        equal(line.dataset.kind, 'paused', 'the line shows the paused cycle');
+        equal(line.dataset.kind, TIMER_LINE_KIND.PAUSED, 'the line shows the paused cycle');
         line.querySelector('[data-timer-action="resume"]').click();
         await world.settle();
         equal(isCycleClockRunning(world.data(), R), true, 'resumed');
         equal(world.data().running.task, null, 'with no task');
-        equal(world.line().dataset.kind, 'running', 'Stop is back');
+        equal(world.line().dataset.kind, TIMER_LINE_KIND.RUNNING, 'Stop is back');
         world.advance(MINUTE);
         equal(getCycleElapsed(world.data(), R, world.clock.now), 3 * MINUTE, 'the same cycle');
     });
@@ -1477,7 +1477,7 @@ export async function runTaskTimerTests(resultsDiv) {
         await world.settle();
         equal(world.data().running, null, 'Stop stopped the clock');
         equal(world.line(), line, 'the line stays while the cycle is paused');
-        equal(line.dataset.kind, 'paused', 'paused');
+        equal(line.dataset.kind, TIMER_LINE_KIND.PAUSED, 'paused');
         const resume = line.querySelector('[data-timer-action="resume"]');
         if (!resume) throw new Error('no Resume in the paused line');
         equal(resume.getAttribute('aria-label'), getLabel('plugin.taskTimerResumeAria'), 'Resume is named');
@@ -1573,7 +1573,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.data().running, null, 'stopped');
         equal(getCycleElapsed(world.data(), R, world.clock.now), 5 * MINUTE, 'only the time up to the checkpoint');
         equal(world.timer().isAwaitingResume(), false, 'answered');
-        equal(world.line().dataset.kind, 'paused', 'the line shows the paused cycle');
+        equal(world.line().dataset.kind, TIMER_LINE_KIND.PAUSED, 'the line shows the paused cycle');
         equal(world.noteTime('task-1'), '5:00', 'the row keeps the task\'s time');
     });
 

@@ -2629,6 +2629,10 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_OPTION_ITEM: '.task-option-item',
     TASK_OPTION_ITEM_SELECTED: '.task-option-item.selected',
     PLUGIN_OPTION_ITEM: '.task-option-item.plugin-option-item',   /* a plugin's row in the customizer */
+    PLUGIN_WINDOW_ACTION: '[data-plugin-action]',   /* a button on a Plugins window card (ui/pluginsWindow.js) */
+    PLUGIN_WINDOW_TOGGLE: '[data-plugin-toggle]',   /* a card's "Show in this routine" switch */
+    PLUGIN_WINDOW_CONTROL: 'button, input',         /* a card's first control, for focus after a redraw */
+    PLUGIN_RESET_BUTTON: '[data-plugin-reset]',     /* a plugin's button in Settings → Reset Options (settingsUIManager) */
     PLUGIN_SETTING_INPUT: 'input[data-plugin-setting]',           /* a plugin setting's switch (Personalization → Layout) */
     TASK_OPTION_PREVIEW: '.task-option-preview',
     OPTION_CHECKBOX: '.option-checkbox',

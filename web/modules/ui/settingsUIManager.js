@@ -132,7 +132,7 @@ function renderPluginResets() {
 
 /** A plugin's reset: ask with its wording, then let the plugin do it. */
 function onPluginResetClick(event) {
-    const button = event.target instanceof Element ? event.target.closest('[data-plugin-reset]') : null;
+    const button = event.target instanceof Element ? event.target.closest(DOM_SELECTORS.PLUGIN_RESET_BUTTON) : null;
     if (!button) return;
     const reset = getPluginReset(button.dataset.pluginReset);
     if (!reset) {

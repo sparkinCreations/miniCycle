@@ -544,85 +544,100 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
     // update" means here, so events that queued up from two updates are not
     // mistaken for one.
     const updateKey = (event) => `${event.routineId}@${event.occurredAt}`;
-    const completedCycles = new Set(list.filter(e => e.type === 'cycleCompleted').map(updateKey));
-    const resetHandled = new Set();
+    const ctx = {
+        data,
+        clockFollowsTask,
+        updateKey,
+        completedCycles: new Set(list.filter(e => e.type === 'cycleCompleted').map(updateKey)),
+        resetHandled: new Set(),
+        timeOf: (event) => (isTime(event.occurredAt) ? event.occurredAt : now)
+    };
     let changed = false;
-    const at = (event) => (isTime(event.occurredAt) ? event.occurredAt : now);
-    const runningTaskIs = (event) => !!data.running && data.running.routineId === event.routineId
-        && !!data.running.task && data.running.task.taskId === event.taskId;
-    // The running task ended: close it, and the routine clock with it when the
-    // clock follows the task. A To-Do run is its task, so it ends too.
-    const endRunningTask = (event, reason) => (clockFollowsTask || isTodoRun(data.running)
-        ? stopRoutine(data, { now: at(event), reason })
-        : closeTask(data, at(event), reason));
-    const inTodoMode = (event) => event.mode === TODO_MODE;
-
     for (const event of list) {
-        switch (event.type) {
-            case 'taskCompleted':
-                if (runningTaskIs(event)) changed = endRunningTask(event, END_REASON.TASK_COMPLETED) || changed;
-                break;
-            case 'taskRemoved':
-                if (runningTaskIs(event)) changed = endRunningTask(event, END_REASON.TASK_DELETED) || changed;
-                // A checked-off task that goes was cleared; one still open was deleted.
-                changed = fileTodoTask(data, {
-                    routineId: event.routineId, taskId: event.taskId, now: at(event),
-                    reason: event.wasCompleted === true ? END_REASON.TASK_CLEARED : END_REASON.TASK_DELETED
-                }) || changed;
-                break;
-            case 'taskUncompleted':
-                // Unchecking by hand or by Undo leaves recorded time alone.
-                if (event.source === 'reset' && !inTodoMode(event)
-                    && !completedCycles.has(updateKey(event)) && !resetHandled.has(updateKey(event))) {
-                    resetHandled.add(updateKey(event));
-                    changed = finishCycle(data, { routineId: event.routineId, now: at(event), reason: END_REASON.ROUTINE_RESET }) || changed;
-                }
-                break;
-            case 'allTasksCompleted':
-                if (cycleRunOf(data, event.routineId)) {
-                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.ALL_TASKS_COMPLETED }) || changed;
-                }
-                break;
-            case 'routineModeChanged':
-                if (data.running && data.running.routineId === event.routineId) {
-                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.MODE_CHANGED }) || changed;
-                }
-                break;
-            case 'cycleCompleted': {
-                if (inTodoMode(event)) break;
-                const completion = { routineId: event.routineId, now: at(event), cycleNumber: event.cycleCount };
-                changed = finishCycle(data, { ...completion, reason: END_REASON.CYCLE_COMPLETED })
-                    || completeJustResetCycle(data, completion) || changed;
-                break;
-            }
-            case 'routineRemoved': {
-                if (data.running && data.running.routineId === event.routineId) {
-                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.ROUTINE_DELETED }) || changed;
-                }
-                changed = finishCycle(data, { routineId: event.routineId, now: at(event), reason: END_REASON.ROUTINE_DELETED }) || changed;
-                const todo = own(data.todo, event.routineId) ? todoFor(data, event.routineId) : null;
-                for (const taskId of todo ? [...new Set(todo.segments.map(s => s && s.taskId))] : []) {
-                    if (typeof taskId !== 'string') continue;
-                    changed = fileTodoTask(data, { routineId: event.routineId, taskId, now: at(event), reason: END_REASON.ROUTINE_DELETED }) || changed;
-                }
-                break;
-            }
-            case 'routineSwitched':
-                if (data.running && data.running.routineId !== event.toRoutineId) {
-                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.ROUTINE_SWITCHED }) || changed;
-                }
-                break;
-            case 'pluginHidden':
-                if (data.running && data.running.routineId === event.routineId) {
-                    changed = stopRoutine(data, { now: at(event), reason: END_REASON.PLUGIN_DISABLED }) || changed;
-                }
-                break;
-            default:
-                break;
-        }
+        const handle = own(EVENT_HANDLERS, event.type) ? EVENT_HANDLERS[event.type] : null;
+        if (handle) changed = handle(ctx, event) || changed;
     }
     return changed;
 }
+
+/** True when the run in progress is timing this event's task. */
+function runningTaskIs(data, event) {
+    return !!data.running && data.running.routineId === event.routineId
+        && !!data.running.task && data.running.task.taskId === event.taskId;
+}
+
+/**
+ * The running task ended: close it, and the routine clock with it when the
+ * clock follows the task. A To-Do run is its task, so it ends too.
+ */
+function endRunningTask(ctx, event, reason) {
+    const { data } = ctx;
+    return ctx.clockFollowsTask || isTodoRun(data.running)
+        ? stopRoutine(data, { now: ctx.timeOf(event), reason })
+        : closeTask(data, ctx.timeOf(event), reason);
+}
+
+/** Stop the run in progress when it is in this routine. */
+function stopRunIn(ctx, event, reason) {
+    const { data } = ctx;
+    return !!data.running && data.running.routineId === event.routineId
+        && stopRoutine(data, { now: ctx.timeOf(event), reason });
+}
+
+const inTodoMode = (event) => event.mode === TODO_MODE;
+
+/** Each plugin event's effect on the timer (applyEvents). Each returns true when the data changed. */
+const EVENT_HANDLERS = Object.freeze({
+    taskCompleted: (ctx, event) => runningTaskIs(ctx.data, event) && endRunningTask(ctx, event, END_REASON.TASK_COMPLETED),
+
+    taskRemoved: (ctx, event) => {
+        const ended = runningTaskIs(ctx.data, event) && endRunningTask(ctx, event, END_REASON.TASK_DELETED);
+        // A checked-off task that goes was cleared; one still open was deleted.
+        const filed = fileTodoTask(ctx.data, {
+            routineId: event.routineId, taskId: event.taskId, now: ctx.timeOf(event),
+            reason: event.wasCompleted === true ? END_REASON.TASK_CLEARED : END_REASON.TASK_DELETED
+        });
+        return ended || filed;
+    },
+
+    // Unchecking by hand or by Undo leaves recorded time alone.
+    taskUncompleted: (ctx, event) => {
+        const key = ctx.updateKey(event);
+        if (event.source !== 'reset' || inTodoMode(event) || ctx.completedCycles.has(key) || ctx.resetHandled.has(key)) return false;
+        ctx.resetHandled.add(key);
+        return finishCycle(ctx.data, { routineId: event.routineId, now: ctx.timeOf(event), reason: END_REASON.ROUTINE_RESET });
+    },
+
+    allTasksCompleted: (ctx, event) => !!cycleRunOf(ctx.data, event.routineId)
+        && stopRoutine(ctx.data, { now: ctx.timeOf(event), reason: END_REASON.ALL_TASKS_COMPLETED }),
+
+    routineModeChanged: (ctx, event) => stopRunIn(ctx, event, END_REASON.MODE_CHANGED),
+
+    cycleCompleted: (ctx, event) => {
+        if (inTodoMode(event)) return false;
+        const completion = { routineId: event.routineId, now: ctx.timeOf(event), cycleNumber: event.cycleCount };
+        return finishCycle(ctx.data, { ...completion, reason: END_REASON.CYCLE_COMPLETED })
+            || completeJustResetCycle(ctx.data, completion);
+    },
+
+    routineRemoved: (ctx, event) => {
+        const { data } = ctx;
+        const stopped = stopRunIn(ctx, event, END_REASON.ROUTINE_DELETED);
+        const filed = finishCycle(data, { routineId: event.routineId, now: ctx.timeOf(event), reason: END_REASON.ROUTINE_DELETED });
+        const todo = own(data.todo, event.routineId) ? todoFor(data, event.routineId) : null;
+        const taskIds = todo ? [...new Set(todo.segments.map(s => s && s.taskId))].filter(id => typeof id === 'string') : [];
+        let todoFiled = false;
+        for (const taskId of taskIds) {
+            todoFiled = fileTodoTask(data, { routineId: event.routineId, taskId, now: ctx.timeOf(event), reason: END_REASON.ROUTINE_DELETED }) || todoFiled;
+        }
+        return stopped || filed || todoFiled;
+    },
+
+    routineSwitched: (ctx, event) => !!ctx.data.running && ctx.data.running.routineId !== event.toRoutineId
+        && stopRoutine(ctx.data, { now: ctx.timeOf(event), reason: END_REASON.ROUTINE_SWITCHED }),
+
+    pluginHidden: (ctx, event) => stopRunIn(ctx, event, END_REASON.PLUGIN_DISABLED)
+});
 
 // ---------------------------------------------------------------------------
 // Reading
