@@ -1184,9 +1184,21 @@ async function runTaskTimerPass(page, serious) {
         }
         return lines;
     };
+    // The Times tab is redrawn by the same checkpoint saves (fillHistory), which
+    // drops the dialog's text flags mid-read: retried like the strip. Dec 2026,
+    // CI: one theme read 7 lines where the 20 others read 18 — the v2.716 deploy
+    // was held back by it.
+    const historyLines = async (sel, minLines) => {
+        let lines = [];
+        for (let attempt = 0; attempt < 3 && lines.length < minLines; attempt++) {
+            if (attempt > 0) await page.waitForTimeout(400);
+            lines = await measureDialogText(page, sel);
+        }
+        return lines;
+    };
     const measure = async (label, sel, minLines) => {
         try {
-            const lines = sel === HISTORY ? await measureDialogText(page, sel) : await stripLines(sel, minLines);
+            const lines = sel === HISTORY ? await historyLines(sel, minLines) : await stripLines(sel, minLines);
             if (lines.length < minLines) throw new Error(`only ${lines.length} lines found`);
             const failing = lines.filter(l => l.ratio < l.min);
             const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
