@@ -1,3 +1,23 @@
+## [2.716] - 2026-12-15
+- Wire watchRecurringTasks through taskCore to taskCompletion
+- Timer: a task's button asks the interrupted-run question too
+- Test count after the latest full unit run
+- Timer: Undo of a cycle completion brings its times back; Times tab hint
+- Quick Actions arrows: SVG icons instead of the characters ◀ ▶
+- Fix the separator label rule and a layout check that measured mid-slide
+- To-Do Clear with recurring tasks: one line that matches Stats
+- Test count after the latest full unit run
+- Pinned recurring tasks: name the control, and read unchecked after reset
+- Timer speaks the theme's words; Last cycle took; search dot
+- Test count after the latest full unit run
+- Startup checklist on more phones; timer and plugin code to the rules
+- Test count: 4616
+- Manual: Plugins & Task Timer; Times tab styles; plan notes
+- Plugins window in the main menu (Rewards & Extras)
+- Task Timer: pause rules, Resume, To-Do task times, clear options
+- Manual: add a Rearranging Home View section
+
+
 ## [2.715] - 2026-12-14
 - Task Timer intro: the first slide says how THIS user opens a task's buttons
 - Task Timer intro: the play button is among the task's buttons, not on the row
