@@ -131,7 +131,7 @@ export class FocusTaskPanel {
             this._celebrationTimer = null;
         }
         if (this._subscribed) {
-            this.deps.AppState.unsubscribe?.(SUBSCRIBER_KEY, this._onStateChange);
+            this.deps.AppState.unsubscribe(SUBSCRIBER_KEY, this._onStateChange);
             this._subscribed = false;
         }
         if (this._boundSortChanged) {
@@ -158,10 +158,18 @@ export class FocusTaskPanel {
 
     /**
      * Clear the ‹ › browse override (D2). Called on routine switch, cycle
-     * reset, and — in Phase 2 — when the carousel leaves this panel.
+     * reset, and when the carousel leaves this panel.
+     *
+     * Redraws when it changed anything. The card and the arrows must agree on
+     * which task is shown: _step() works from _currentTask(), so a card left
+     * on the browsed task after the override went made ‹ do nothing (the place
+     * had moved back to the first incomplete task, with nothing before it)
+     * until some later state change redrew it. Dec 2026, reported by the user.
      */
     clearOverride() {
+        if (this._overrideTaskId === null) return;
         this._overrideTaskId = null;
+        this.render();
     }
 
     // ------------------------------------------------------------------
@@ -169,7 +177,7 @@ export class FocusTaskPanel {
     // ------------------------------------------------------------------
 
     _getActiveCycle(state = null) {
-        const s = state || this.deps.AppState.get?.();
+        const s = state || this.deps.AppState.get();
         const cycleId = getActiveRoutineId(s);
         const cycle = cycleId ? getRoutine(s, cycleId) : null;
         return { cycleId: cycleId ?? null, cycle: cycle ?? null };
@@ -434,6 +442,12 @@ export class FocusTaskPanel {
 
         const wasCompleted = checkbox.checked;
         this.deps.enableUndoSystemOnFirstInteraction?.();
+        // Auto-advance (D2): drop any browse override BEFORE the change, so the
+        // render its state update triggers shows the first incomplete task.
+        // AppState.update runs its producer and notifies synchronously, so
+        // clearing afterwards (as this did until Dec 2026) left the card on the
+        // task just completed while _currentTask() had already moved on.
+        this._overrideTaskId = null;
         checkbox.checked = !checkbox.checked;
         checkbox.dispatchEvent(new Event('change'));
         this.deps.checkMiniCycle?.({ lastToggledElement: taskEl });
@@ -443,15 +457,11 @@ export class FocusTaskPanel {
         // userProgress (stats home), NOT quickActions counts — those drive
         // the quick-actions MRU UI and must only contain action-button ids.
         if (!wasCompleted) {
-            this.deps.AppState.update?.(s => {
+            this.deps.AppState.update(s => {
                 if (!s.userProgress) s.userProgress = {};
                 s.userProgress.focusTaskCompletions = (s.userProgress.focusTaskCompletions || 0) + 1;
             });
         }
-
-        // Auto-advance (D2): drop any browse override so the next render
-        // shows the first incomplete task.
-        this._overrideTaskId = null;
     }
 
     /** ‹ › browse (D3/D4): step through the FULL task list, clamped. */
@@ -481,8 +491,9 @@ export class FocusTaskPanel {
         const oldActive = getActiveRoutineId(oldState);
 
         if (newActive !== oldActive) {
-            // Routine switch: override + celebration are meaningless now
-            this.clearOverride();
+            // Routine switch: override + celebration are meaningless now.
+            // The field, not clearOverride(): the render below draws it once.
+            this._overrideTaskId = null;
             this._cancelCelebration();
             this.render();
             return;
@@ -494,7 +505,7 @@ export class FocusTaskPanel {
         const newCount = getRoutine(newState, newActive)?.cycleCount ?? 0;
         const oldCount = getRoutine(oldState, oldActive)?.cycleCount ?? 0;
         if (newCount > oldCount) {
-            this.clearOverride();
+            this._overrideTaskId = null; // drawn by the render or the celebration's end below
             if (this._isPanelVisible()) {
                 this._celebrate();
                 return; // render happens when the celebration ends

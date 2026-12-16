@@ -297,6 +297,56 @@ export async function runFocusTaskPanelTests(resultsDiv) {
         } finally { host.remove(); }
     });
 
+    // Dec 2026, reported by the user: skip ahead with ›, complete that task,
+    // and ‹ did nothing. The real AppState notifies SYNCHRONOUSLY inside the
+    // change, so the card redrew while the override still named the task just
+    // completed, and only then was the override dropped — the card stayed on
+    // that task while _step() worked from the first incomplete one (index 0,
+    // nothing before it). The list checkbox here updates state the same way.
+    await test('REGRESSION: completing a task reached with › shows the first incomplete one, and the arrows work from it', async () => {
+        const host = buildPanelFixture();
+        try {
+            const state = makeState([T('a'), T('b'), T('c')]);
+            const { panel, AppState } = await makeManager(state);
+            for (const id of ['a', 'b', 'c']) {
+                addListTask(host, id).addEventListener('change', (e) => {
+                    const old = structuredClone(state);
+                    state.data.routine.r1.tasks.find(t => t.id === id).completed = e.target.checked;
+                    AppState._emit(state, old);
+                });
+            }
+            const text = () => document.getElementById('focus-task-text').textContent;
+            const prev = document.getElementById('focus-task-prev-btn');
+            document.getElementById('focus-task-next-btn').click();
+            if (text() !== 'Task b') throw new Error(`› should show Task b, shows "${text()}"`);
+            document.getElementById('focus-task-complete-btn').click();
+            if (text() !== 'Task a') throw new Error(`after completing Task b the card should show the first incomplete task (Task a), it shows "${text()}"`);
+            if (!prev.disabled) throw new Error('‹ should be disabled on the first task — the card and the arrows disagree about where they are');
+            document.getElementById('focus-task-next-btn').click();
+            if (text() !== 'Task b') throw new Error(`› from Task a should reach Task b, shows "${text()}"`);
+            prev.click();
+            if (text() !== 'Task a') throw new Error(`‹ should step back to Task a, shows "${text()}"`);
+            panel.destroy();
+        } finally { host.remove(); }
+    });
+
+    await test('REGRESSION: leaving the panel (clearOverride) redraws the card on the first incomplete task', async () => {
+        // Same fault line, other door: statsPanelGestures clears the override
+        // when the carousel leaves this panel, and nothing redraws on return.
+        const host = buildPanelFixture();
+        try {
+            const { panel } = await makeManager(makeState([T('a'), T('b'), T('c')]));
+            const text = () => document.getElementById('focus-task-text').textContent;
+            document.getElementById('focus-task-next-btn').click();
+            document.getElementById('focus-task-next-btn').click();
+            if (text() !== 'Task c') throw new Error(`fixture: › › should show Task c, shows "${text()}"`);
+            panel.clearOverride();
+            if (text() !== 'Task a') throw new Error(`after clearOverride the card should show Task a, it shows "${text()}"`);
+            if (!document.getElementById('focus-task-prev-btn').disabled) throw new Error('‹ should be disabled on the first task');
+            panel.destroy();
+        } finally { host.remove(); }
+    });
+
     await test('override resets on routine switch', async () => {
         const host = buildPanelFixture();
         try {
