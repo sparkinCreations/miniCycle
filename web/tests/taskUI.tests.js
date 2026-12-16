@@ -717,6 +717,15 @@ export async function runTaskUITests(resultsDiv, isPartOfSuite = false) {
         }
     });
 
+    await test('REGRESSION: the tooltip says what this mode\'s press does (it read "Complete all checked tasks" in every mode)', async () => {
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const btn = document.createElement('button');
+        renderCompleteAllButton(btn, true, 'Clear Completed Tasks');
+        if (btn.title !== getLabel('action.clearCompletedTitle') || /complete all/i.test(btn.title)) throw new Error(`To-Do tooltip: "${btn.title}"`);
+        renderCompleteAllButton(btn, false, 'Complete Cycle');
+        if (btn.title !== getLabel('action.completeCycleTitle')) throw new Error(`cycle tooltip: "${btn.title}"`);
+    });
+
     await test('does not rebuild the glyph when nothing changed (a press animation keeps running)', () => {
         const btn = document.createElement('button');
         renderCompleteAllButton(btn, false, 'Complete Cycle');

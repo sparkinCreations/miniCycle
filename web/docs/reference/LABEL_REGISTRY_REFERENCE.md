@@ -110,7 +110,8 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 | `action.deleteTaskTitle` | Delete Task | taskCRUD.js | Yes | Delete modal title |
 | `action.deleteTaskMessage` | Are you sure you want to delete "{name}"? | taskCRUD.js | Yes | Delete modal body |
 | `action.completeAll` | Complete | No literal reference found | Yes | Complete all button |
-| `action.completeAllTitle` | Complete all checked tasks | miniCycle.html | Yes | Complete all tooltip |
+| `action.completeCycleTitle` | Finish this {cycleOne}: count it and reset the {taskWord} | ui/completeAllButton.js | Yes | Complete Cycle button tooltip (cycle modes) |
+| `action.clearCompletedTitle` | Clear completed {taskWord} from the list | ui/completeAllButton.js | Yes | Clear button tooltip (To-Do mode) |
 | `action.completeCycle` | Complete Cycle | historyManager.js, themeManager.js, themeWords.js, onboardingDemo.js, taskUI.js | Yes | Manual mode button |
 | `action.clearAllMenu` | Uncheck All | themeManager.js | No | Menu button |
 | `action.clearAllTitle` | Uncheck all tasks in this routine | themeManager.js | Yes | Menu tooltip |
