@@ -1,3 +1,16 @@
+## [2.719] - 2026-12-16
+- Test count
+- Test count
+- Stats: no "0 …" counts, and the whole panel fits on an iPhone 16 Pro
+- Start screens: the checklist photo sits lower, with a smoother fade
+- Stats in To-Do mode: "6 of 10 tasks completed" and "4 tasks cleared"
+- Test count
+- Task panel timer: a smaller circle, a larger time
+- Factory reset with the app open in other tabs: no write loop, undo DB freed
+- Round icon button: icon centred and a size up
+- Task panel: the timer sits below the arrows, as an icon beside its time
+
+
 ## [2.718] - 2026-12-15
 - Update test count
 - Recurring rows: a name keeps its line when the buttons fit beside it
