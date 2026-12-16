@@ -1021,13 +1021,22 @@ body.hide-help-window .help-window {
    any .btn-label hidden. Give it an aria-label (its visible text is gone).
    The Focus View Task panel draws a plugin's button this way beside its note
    (Task Timer: "0:07" and pause), and labelled when there is no note yet
-   ("Start timer"). Keeps its role's colours. */
+   ("Start timer"). Keeps its role's colours. A feature may draw it smaller
+   by setting --btn-icon-size (--btn-icon-size-small): the ::before keeps the
+   tap area at --btn-touch-target, as .btn-compact does. */
 .btn.btn-icon {
-    width: var(--btn-touch-target);
-    height: var(--btn-touch-target);
+    position: relative;
+    width: var(--btn-icon-size, var(--btn-touch-target));
+    height: var(--btn-icon-size, var(--btn-touch-target));
     min-height: 0;
     padding: 0;
     border-radius: var(--radius-full);
+}
+
+.btn.btn-icon::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - var(--btn-touch-target)) / 2));
 }
 
 .btn.btn-icon .btn-label {

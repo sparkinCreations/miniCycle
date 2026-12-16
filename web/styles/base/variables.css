@@ -540,6 +540,10 @@
      than its neighbours (Plugins rows in Customize Task Buttons, Dec 2026). */
   --btn-touch-target: 44px;
   --btn-compact-height: 32px;
+  /* A round icon-only button drawn smaller than the touch target (.btn-icon
+     sized with --btn-icon-size); the tap area stays --btn-touch-target. The
+     Task panel's play / pause beside the time (Dec 2026). */
+  --btn-icon-size-small: 36px;
 
   /* A task row's checkbox (task-list.css) and where the task's text starts
      after it: the lines under the text (the due date, plugin notes) are set in
