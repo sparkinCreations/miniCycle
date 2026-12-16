@@ -104,7 +104,7 @@ export function runFullAnalysis() {
  * Export debug data package
  */
 export function exportDebugData() {
-    appendToTestResults("Exporting Debug Package...\n");
+    appendToTestResults(`${getLabel('diagMisc.debugExporting')}\n`);
 
     // One timestamp for BOTH the filename and the message below — these were
     // two separate Date.now() calls, so the "File: ..." line could name a file
@@ -151,8 +151,8 @@ export function exportDebugData() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
-    appendToTestResults(`Debug package exported successfully\n`);
-    appendToTestResults(`File: ${filename}\n\n`);
+    appendToTestResults(`${getLabel('diagMisc.debugExported')}\n`);
+    appendToTestResults(`${getLabel('diagMisc.debugFile', { vars: { filename } })}\n\n`);
 
     showNotification(getLabel('notify.debugPackageExported'), "success", UI_TIMEOUTS.NOTIFICATION_LONG);
 }
@@ -232,7 +232,7 @@ export function generateRepairedTaskId(index) {
  */
 export function repairData() {
     const deps = getDeps();
-    appendToTestResults("Repairing Data Issues...\n");
+    appendToTestResults(`${getLabel('diagMisc.repairStarting')}\n`);
     showNotification(getLabel('notify.analysisRepairing'), "warning", UI_TIMEOUTS.NOTIFICATION_LONG);
 
     {
@@ -243,38 +243,25 @@ export function repairData() {
         // looked (Dec 2026, four tabs and a factory reset). Say so instead.
         let storedRaw = null;
         try { storedRaw = localStorage.getItem(STORAGE_KEYS.DATA); } catch (e) { /* storage blocked — treated as nothing saved */ }
-        if (deps.AppState && deps.AppState.isReady?.() !== true && storedRaw) {
+        if (deps.AppState.isReady() !== true && storedRaw) {
             appendToTestResults(`${getLabel('diagnostic.repairNotConnected')}\n\n`);
             showNotification(getLabel('diagnostic.repairNotConnected'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
             return;
         }
 
-        let state = deps.AppState?.get?.();
-
-        // If AppState not available, try reading localStorage directly as diagnostic
+        // AppState is a required dep: the repair always goes through
+        // AppState.update (and so through undo). A fallback that read and
+        // wrote localStorage directly when AppState was missing stood here
+        // until Dec 2026 — it could only run with the wiring broken, and then
+        // it repaired behind the app's back.
+        const state = deps.AppState.get();
         if (!state) {
-            console.warn('⚠️ Repair: AppState.get() returned null, trying localStorage directly');
-            appendToTestResults("AppState not available, reading localStorage directly...\n");
-
-            try {
-                const rawData = localStorage.getItem(STORAGE_KEYS.DATA);
-                if (rawData) {
-                    state = JSON.parse(rawData);
-                    appendToTestResults(`Found data in localStorage (${rawData.length} chars)\n`);
-                }
-            } catch (e) {
-                console.error('❌ Repair: Failed to read localStorage:', e);
-            }
-        }
-
-        if (!state) {
-            appendToTestResults("No state data available\n\n");
+            appendToTestResults(`${getLabel('diagMisc.repairNoState')}\n\n`);
             return;
         }
 
         const repairs = [];
         const testDataFound = [];
-        const useLocalStorage = !deps.AppState?.update;
 
         // Helper to perform repairs on data object
         function performRepairs(data, appState) {
@@ -283,9 +270,9 @@ export function repairData() {
             for (const cycleId of allCycleIds) {
                 const cycle = data.routine[cycleId];
                 if (isTestDataCycle(cycleId, cycle)) {
-                    testDataFound.push(`"${cycle.title || cycle.name || cycleId}" (id: ${cycleId})`);
+                    testDataFound.push(getLabel('diagMisc.testDataEntry', { vars: { routine: cycle.title || cycle.name || cycleId, id: cycleId } }));
                     delete data.routine[cycleId];
-                    repairs.push(`Removed test data cycle: "${cycle.title || cycleId}"`);
+                    repairs.push(getLabel('diagMisc.repairRemovedTestRoutine', { vars: { routine: cycle.title || cycleId } }));
 
                     // If this was the active cycle, we'll fix that below
                     if (appState?.activeRoutineId === cycleId) {
@@ -297,7 +284,7 @@ export function repairData() {
             // Fix missing cycles object
             if (!data.routine || typeof data.routine !== 'object') {
                 data.routine = {};
-                repairs.push("Created missing cycles object");
+                repairs.push(getLabel('diagMisc.repairCreatedRoutineList'));
             }
 
             // Fix corrupted cycles
@@ -307,18 +294,18 @@ export function repairData() {
 
                 if (!cycle || typeof cycle !== 'object' || Array.isArray(cycle)) {
                     delete data.routine[cycleId];
-                    repairs.push(`Removed corrupted cycle: ${cycleId}`);
+                    repairs.push(getLabel('diagMisc.repairRemovedBrokenRoutine', { vars: { id: cycleId } }));
                     continue;
                 }
 
                 if (!cycle.tasks || !Array.isArray(cycle.tasks)) {
                     cycle.tasks = [];
-                    repairs.push(`Fixed missing tasks array in "${cycle.title || cycleId}"`);
+                    repairs.push(getLabel('diagMisc.repairFixedTasksArray', { vars: { routine: cycle.title || cycleId } }));
                 }
 
                 if (!cycle.title || typeof cycle.title !== 'string') {
                     cycle.title = cycleId;
-                    repairs.push(`Fixed missing title for cycle ${cycleId}`);
+                    repairs.push(getLabel('diagMisc.repairFixedTitle', { vars: { id: cycleId } }));
                 }
 
                 // (A `mode` field was "repaired" in here until Dec 2026: routines
@@ -330,13 +317,13 @@ export function repairData() {
                 const seenIds = new Set();
                 cycle.tasks.forEach((task, index) => {
                     if (!task || typeof task !== 'object') {
-                        repairs.push(`Removed corrupted task at index ${index} in "${cycle.title}"`);
+                        repairs.push(getLabel('diagMisc.repairRemovedBrokenTask', { vars: { index, routine: cycle.title } }));
                         return;
                     }
 
                     if (task.id === undefined || task.id === null) {
                         task.id = generateRepairedTaskId(index);
-                        repairs.push(`Generated unique ID for task in "${cycle.title}"`);
+                        repairs.push(getLabel('diagMisc.repairGeneratedTaskId', { vars: { routine: cycle.title } }));
                     } else if (seenIds.has(task.id)) {
                         // A second task with the same id: completing, editing or
                         // undoing one acts on the other. The first keeps the id
@@ -347,13 +334,13 @@ export function repairData() {
                     seenIds.add(task.id);
 
                     if (!task.text || typeof task.text !== 'string') {
-                        task.text = task.text ? String(task.text) : `Task ${task.id}`;
-                        repairs.push(`Fixed invalid text for task ${task.id}`);
+                        task.text = task.text ? String(task.text) : getLabel('diagMisc.repairPlaceholderTaskText', { vars: { id: task.id } });
+                        repairs.push(getLabel('diagMisc.repairFixedTaskText', { vars: { id: task.id } }));
                     }
 
                     if (typeof task.completed !== 'boolean') {
                         task.completed = false;
-                        repairs.push(`Fixed missing completed status for "${task.text}"`);
+                        repairs.push(getLabel('diagMisc.repairFixedCompleted', { vars: { task: task.text } }));
                     }
 
                     const autoClear = getAutoClearSettings(task);
@@ -381,10 +368,10 @@ export function repairData() {
                     const availableCycles = Object.keys(data.routine);
                     if (availableCycles.length > 0) {
                         appState.activeRoutineId = availableCycles[0];
-                        repairs.push(`Fixed invalid activeCycle reference`);
+                        repairs.push(getLabel('diagMisc.repairFixedActiveRoutine', { vars: { routine: data.routine[availableCycles[0]]?.title || availableCycles[0] } }));
                     } else {
                         appState.activeRoutineId = null;
-                        repairs.push("Cleared activeCycle (no routines exist)");
+                        repairs.push(getLabel('diagMisc.repairClearedActiveRoutine'));
                     }
                 }
             }
@@ -397,16 +384,16 @@ export function repairData() {
 
         // Report what the repair pass did (called after repairs are applied).
         const reportResults = () => {
-            appendToTestResults(`Data Repair Complete:\n`);
-            appendToTestResults(`- Total repairs: ${repairs.length}\n`);
+            appendToTestResults(`${getLabel('diagMisc.repairCompleteHeading')}\n`);
+            appendToTestResults(`- ${getLabel('diagMisc.repairTotal', { vars: { count: repairs.length } })}\n`);
 
             if (testDataFound.length > 0) {
-                appendToTestResults(`- Test data removed: ${testDataFound.length} cycle(s)\n`);
+                appendToTestResults(`- ${getLabel('diagMisc.repairTestDataRemoved', { count: testDataFound.length, vars: { count: testDataFound.length } })}\n`);
                 testDataFound.forEach(t => appendToTestResults(`  - ${t}\n`));
             }
 
             if (repairs.length > 0) {
-                appendToTestResults(`- Repair details:\n`);
+                appendToTestResults(`- ${getLabel('diagMisc.repairDetailsHeading')}\n`);
                 repairs.forEach(r => appendToTestResults(`  - ${r}\n`));
             } else {
                 appendToTestResults(`- ${getLabel('notify.analysisNoRepairs')}\n`);
@@ -427,35 +414,18 @@ export function repairData() {
         // the Diagnostics modal behind a plain Settings button, so the person
         // clicking it is someone who already thinks their data is broken.
         const applyRepairs = async () => {
-            if (useLocalStorage) {
-                appendToTestResults("Using localStorage fallback for repairs...\n");
-                performRepairs(state.data, state.appState);
-
-                // Save back to localStorage. NOTE: this branch bypasses AppState
-                // and therefore undo — it only runs when AppState.update is
-                // unavailable, and the backup above is the recovery path.
-                try {
-                    state.metadata = state.metadata || {};
-                    state.metadata.lastModified = Date.now();
-                    localStorage.setItem(STORAGE_KEYS.DATA, JSON.stringify(state));
-                } catch (e) {
-                    console.error('❌ Repair: Failed to save to localStorage:', e);
-                    appendToTestResults(`ERROR: Failed to save repairs: ${e.message}\n`);
-                }
-            } else {
-                // Awaited, and checked: update() skips its producer when the
-                // state is not ready, and the report below is built from what
-                // the producer found — so a skipped repair read as "healthy".
-                let ran = false;
-                await deps.AppState.update(appState => {
-                    ran = true;
-                    performRepairs(appState.data, appState.appState);
-                }, true);
-                if (!ran) {
-                    appendToTestResults(`${getLabel('diagnostic.repairNotSaved')}\n\n`);
-                    showNotification(getLabel('diagnostic.repairNotSaved'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
-                    return;
-                }
+            // Awaited, and checked: update() skips its producer when the
+            // state is not ready, and the report below is built from what
+            // the producer found — so a skipped repair read as "healthy".
+            let ran = false;
+            await deps.AppState.update(appState => {
+                ran = true;
+                performRepairs(appState.data, appState.appState);
+            }, true);
+            if (!ran) {
+                appendToTestResults(`${getLabel('diagnostic.repairNotSaved')}\n\n`);
+                showNotification(getLabel('diagnostic.repairNotSaved'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
+                return;
             }
             reportResults();
         };
@@ -467,17 +437,18 @@ export function repairData() {
             try {
                 const backupFn = deps.backupManager?.createManualBackup;
                 if (typeof backupFn === 'function') {
-                    await deps.backupManager.createManualBackup('Before data repair');
-                    appendToTestResults("Backup saved: \"Before data repair\"\n");
+                    const backupName = getLabel('diagMisc.repairBackupName');
+                    await deps.backupManager.createManualBackup(backupName);
+                    appendToTestResults(`${getLabel('diagMisc.repairBackupSaved', { vars: { name: backupName } })}\n`);
                 } else {
                     console.warn('⚠️ Repair: backupManager unavailable — aborting to protect data');
-                    appendToTestResults("ABORTED: no backup available — nothing was changed.\n");
+                    appendToTestResults(`${getLabel('diagMisc.repairAbortedNoBackup')}\n`);
                     showNotification(getLabel('notify.analysisBackupFailed'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
                     return;
                 }
             } catch (e) {
                 console.error('❌ Repair: backup failed:', e);
-                appendToTestResults(`ABORTED: backup failed (${e.message}) — nothing was changed.\n`);
+                appendToTestResults(`${getLabel('diagMisc.repairAbortedBackupFailed', { vars: { error: e.message } })}\n`);
                 showNotification(getLabel('notify.analysisBackupFailed'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
                 return;
             }
@@ -508,7 +479,7 @@ export function repairData() {
                 destructive: true
             }).then(confirmed => {
                 if (!confirmed) {
-                    appendToTestResults("Repair cancelled — nothing was changed.\n");
+                    appendToTestResults(`${getLabel('diagMisc.repairCancelled')}\n`);
                     showNotification(getLabel('notify.analysisRepairCancelled'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
                     return;
                 }

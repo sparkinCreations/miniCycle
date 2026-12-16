@@ -13,6 +13,7 @@ import {
 } from './testing-modal-core.js';
 import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, Z_INDEX } from '../core/constants.js';
 import { getLocalStorageEntryBytes, formatBytes } from '../utils/storageUtils.js';
+import { getLabel } from '../labels/labelResolver.js';
 
 // ==========================================
 // BUTTON SETUP
@@ -49,11 +50,10 @@ export function openStorageViewer() {
     contentEl.innerHTML = "";
 
     if (localStorage.length === 0) {
-        contentEl.innerHTML = `
-            <div class="storage-empty-state">
-                No data found in localStorage
-            </div>
-        `;
+        const emptyState = document.createElement("div");
+        emptyState.className = "storage-empty-state";
+        emptyState.textContent = getLabel('diagMisc.storageEmpty');
+        contentEl.appendChild(emptyState);
     } else {
         for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
@@ -310,7 +310,7 @@ function renderExpandableJSON(data, deps, depth = 0) {
     container.className = "json-container";
 
     if (depth > 10) {
-        container.textContent = "[Maximum depth exceeded]";
+        container.textContent = `[${getLabel('diagMisc.storageMaxDepth')}]`;
         container.className = "json-container json-depth-exceeded";
         return container;
     }
@@ -319,7 +319,7 @@ function renderExpandableJSON(data, deps, depth = 0) {
         if (Array.isArray(data)) {
             const arrayInfo = document.createElement("div");
             arrayInfo.className = "json-array-info";
-            arrayInfo.textContent = `Array (${data.length} items)`;
+            arrayInfo.textContent = getLabel('diagMisc.storageArrayItems', { count: data.length, vars: { count: data.length } });
             container.appendChild(arrayInfo);
         }
 
@@ -386,7 +386,7 @@ function renderExpandableJSON(data, deps, depth = 0) {
     } catch (error) {
         const errorEl = document.createElement("div");
         errorEl.className = "json-render-error";
-        errorEl.textContent = `Error rendering object: ${error.message}`;
+        errorEl.textContent = getLabel('diagMisc.storageRenderError', { vars: { error: error.message } });
         container.appendChild(errorEl);
     }
 

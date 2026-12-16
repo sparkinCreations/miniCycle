@@ -69,8 +69,9 @@ function setupAutomatedTestingFunctions() {
 function updateQuickTestHint(totalTests, duration) {
     const hint = document.getElementById(DOM_IDS.QUICK_TEST_HINT);
     if (!hint || !Number.isFinite(totalTests) || totalTests <= 0) return;
-    hint.textContent = `Runs the full suite and shows a pass/fail summary. `
-        + `Last run: ${totalTests.toLocaleString()} tests in ${Number(duration).toFixed(1)}s.`;
+    hint.textContent = getLabel('diagMisc.quickTestHint', {
+        vars: { total: totalTests.toLocaleString(), seconds: Number(duration).toFixed(1) }
+    });
 }
 
 function displayTestResults(resultData) {
@@ -85,9 +86,9 @@ function displayTestResults(resultData) {
 
     // Clean pass (no failures, no timeouts).
     if (allPassed) {
-        appendToAutomatedTestResults(`ALL TESTS PASSED\n\n`);
-        appendToAutomatedTestResults(`${totalPassed}/${totalTests} tests passed (100%)\n`);
-        appendToAutomatedTestResults(`Completed in ${duration}s\n`);
+        appendToAutomatedTestResults(`${getLabel('diagMisc.testsAllPassedHeading')}\n\n`);
+        appendToAutomatedTestResults(`${getLabel('diagMisc.testsPassedAll', { vars: { passed: totalPassed, total: totalTests } })}\n`);
+        appendToAutomatedTestResults(`${getLabel('test.runnerCompletedIn', { vars: { seconds: duration } })}\n`);
         getShowNotification()(getLabel('notify.testsAllPassed', { vars: { count: totalTests } }), "success", UI_TIMEOUTS.NOTIFICATION_SLOW);
         return;
     }
@@ -96,8 +97,8 @@ function displayTestResults(resultData) {
     // timing-sensitive tests fail OR time out spuriously, so anything below may be
     // false. (Foreground runs are 100%.)
     if (suiteWentHidden) {
-        appendToAutomatedTestResults(`THIS RUN WAS BACKGROUNDED — results below may be FALSE.\n`);
-        appendToAutomatedTestResults(`Hidden tabs pause animation frames and throttle timers, so timing-sensitive tests stall. Re-run with this tab kept in the foreground (don't switch tabs/apps) before treating anything below as a real bug.\n\n`);
+        appendToAutomatedTestResults(`${getLabel('diagMisc.testsBackgroundedHeading')}\n`);
+        appendToAutomatedTestResults(`${getLabel('diagMisc.testsBackgroundedBody')}\n\n`);
     }
 
     // Real failures = failed assertions in modules that did NOT time out. Timed-out
@@ -105,13 +106,13 @@ function displayTestResults(resultData) {
     // all passed, but later tests may never have run — don't call those "failures").
     const realFailures = failedModules.filter(m => !m.timedOut);
 
-    appendToAutomatedTestResults(realFailures.length > 0
-        ? `SOME TESTS FAILED\n\n`
-        : `TESTS INCOMPLETE (timeouts, no real failures)\n\n`);
-    appendToAutomatedTestResults(`${totalPassed}/${totalTests} tests passed\n\n`);
+    appendToAutomatedTestResults(`${realFailures.length > 0
+        ? getLabel('diagMisc.testsSomeFailedHeading')
+        : getLabel('diagMisc.testsIncompleteHeading')}\n\n`);
+    appendToAutomatedTestResults(`${getLabel('diagMisc.testsPassed', { vars: { passed: totalPassed, total: totalTests } })}\n\n`);
 
     if (realFailures.length > 0) {
-        appendToAutomatedTestResults(`Failed modules:\n`);
+        appendToAutomatedTestResults(`${getLabel('diagMisc.testsFailedModules')}\n`);
         realFailures.forEach(m => {
             const errorMsg = m.error ? ` - ${m.error}` : '';
             appendToAutomatedTestResults(`  ✗ ${m.name}: ${m.passed}/${m.total}${errorMsg}\n`);
@@ -119,16 +120,16 @@ function displayTestResults(resultData) {
     }
 
     if (incompleteModules.length > 0) {
-        appendToAutomatedTestResults(`\nTimed out — may be incomplete (count is the rendered subset; later tests may not have run):\n`);
+        appendToAutomatedTestResults(`\n${getLabel('diagMisc.testsTimedOutHeading')}\n`);
         incompleteModules.forEach(m => {
-            const tag = m.backgrounded ? ' — while tab was backgrounded' : '';
-            appendToAutomatedTestResults(`  … ${m.name}: ${m.passed}/${m.total} rendered${tag}\n`);
+            const tag = m.backgrounded ? ` — ${getLabel('diagMisc.testsWhileBackgrounded')}` : '';
+            appendToAutomatedTestResults(`  … ${getLabel('diagMisc.testsModuleRendered', { vars: { name: m.name, passed: m.passed, total: m.total } })}${tag}\n`);
         });
-        appendToAutomatedTestResults(`Re-run (tab focused) to confirm these.\n`);
+        appendToAutomatedTestResults(`${getLabel('diagMisc.testsRerunToConfirm')}\n`);
     }
 
-    appendToAutomatedTestResults(`\nCompleted in ${duration}s\n`);
-    appendToAutomatedTestResults(`\nSee Test Suite Browser for detailed debugging.\n`);
+    appendToAutomatedTestResults(`\n${getLabel('test.runnerCompletedIn', { vars: { seconds: duration } })}\n`);
+    appendToAutomatedTestResults(`\n${getLabel('diagMisc.testsSeeSuiteBrowser')}\n`);
 
     if (suiteWentHidden) {
         getShowNotification()(getLabel('notify.testsBackgrounded'), "warning", UI_TIMEOUTS.NOTIFICATION_PERSISTENT);
@@ -264,13 +265,13 @@ function runAllAutomatedTests() {
         output.textContent = '';
     }
 
-    appendToAutomatedTestResults("Opening Test Runner (separate origin)...\n\n");
+    appendToAutomatedTestResults(`${getLabel('diagMisc.testsOpeningRunner')}\n\n`);
 
     // Create and show the iframe modal (loads the runner from the test origin)
     createTestRunnerModal();
 
-    appendToAutomatedTestResults("Tests running...\n");
-    appendToAutomatedTestResults("Modal will close automatically when complete.\n\n");
+    appendToAutomatedTestResults(`${getLabel('diagMisc.testsRunning')}\n`);
+    appendToAutomatedTestResults(`${getLabel('diagMisc.testsRunnerClosesItself')}\n\n`);
 
     // Listen for progress and results via postMessage from the cross-origin iframe.
     let resultsReceived = false;
@@ -329,9 +330,9 @@ function runAllAutomatedTests() {
                 if (estimatedRemaining > 60) {
                     const mins = Math.floor(estimatedRemaining / 60);
                     const secs = estimatedRemaining % 60;
-                    timeEstimate.textContent = getLabel('test.runnerRemaining', { vars: { time: `${mins}m ${secs}s` } });
+                    timeEstimate.textContent = getLabel('test.runnerRemaining', { vars: { time: getLabel('diagMisc.durationMinSec', { vars: { minutes: mins, seconds: secs } }) } });
                 } else {
-                    timeEstimate.textContent = getLabel('test.runnerRemaining', { vars: { time: `${estimatedRemaining}s` } });
+                    timeEstimate.textContent = getLabel('test.runnerRemaining', { vars: { time: getLabel('diagMisc.durationSec', { vars: { seconds: estimatedRemaining } }) } });
                 }
             }
 
@@ -372,7 +373,7 @@ function runAllAutomatedTests() {
     setTimeout(() => {
         if (!resultsReceived) {
             window.removeEventListener('message', handleTestMessages);
-            appendToAutomatedTestResults("Test timeout - closing modal.\n");
+            appendToAutomatedTestResults(`${getLabel('diagMisc.testsTimeout')}\n`);
             closeTestRunnerModal();
         }
     }, 1200000);

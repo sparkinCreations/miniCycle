@@ -72,9 +72,10 @@ export function applyResultsAreaSavedHeight() {
 function loadResultsAreaHeight() {
     try {
         const deps = getDeps();
-        const appState = deps.AppState?.get?.();
+        const appState = deps.AppState.get();
         return appState?.settings?.testingModalResultsHeight || null;
     } catch (e) {
+        console.warn('Could not read results height:', e);
         return null;
     }
 }
@@ -86,12 +87,10 @@ function loadResultsAreaHeight() {
 function saveResultsAreaHeight(height) {
     try {
         const deps = getDeps();
-        if (deps.AppState?.update) {
-            deps.AppState.update(state => {
-                state.settings = state.settings || {};
-                state.settings.testingModalResultsHeight = height;
-            });
-        }
+        deps.AppState.update(state => {
+            state.settings = state.settings || {};
+            state.settings.testingModalResultsHeight = height;
+        });
     } catch (e) {
         console.warn('Could not save results height:', e);
     }
