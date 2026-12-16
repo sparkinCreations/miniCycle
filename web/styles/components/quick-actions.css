@@ -26,8 +26,8 @@
        to scroll, and the narrowest phones (265px of row) still fit all three. */
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    padding: 2px;
+    gap: var(--space-0-5);
+    padding: var(--space-0-5);
     border-radius: var(--radius-full);
     background: var(--color-white-a10);
 }
@@ -45,7 +45,7 @@
     font-family: inherit;
     font-size: var(--font-size-xs);
     font-weight: 500;
-    line-height: 1.2;
+    line-height: var(--line-height-tight);
     white-space: nowrap;
     cursor: pointer;
     transition: background var(--transition-fast) ease, color var(--transition-fast) ease;
@@ -58,7 +58,7 @@
 }
 
 .quick-actions-tabs .quick-actions-tab:focus-visible {
-    outline: 2px solid var(--theme-input-focus-border, var(--color-primary));
+    outline: var(--space-0-5) solid var(--theme-input-focus-border, var(--color-primary));
     outline-offset: 1px;
 }
 

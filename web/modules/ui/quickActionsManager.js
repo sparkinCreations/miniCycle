@@ -307,6 +307,14 @@ export class QuickActionsManager {
         this._longPressTimer = null;
         this._tooltip = null;
         this._swipeStartX = null;
+        /** @type {Array<[EventTarget, string, Function, Object|undefined]>} Panel listeners, removed by destroy() */
+        this._panelListeners = [];
+    }
+
+    /** addEventListener, remembered so destroy() can take it off again. */
+    _listen(target, type, handler, options) {
+        target.addEventListener(type, handler, options);
+        this._panelListeners.push([target, type, handler, options]);
     }
 
     async init() {
@@ -1314,11 +1322,11 @@ export class QuickActionsManager {
         // activation: the slots are cheap to draw).
         const tablist = panel.querySelector(DOM_SELECTORS.QUICK_ACTIONS_TABS);
         if (tablist) {
-            tablist.addEventListener('click', (e) => {
+            this._listen(tablist, 'click', (e) => {
                 const tab = e.target.closest(DOM_SELECTORS.QUICK_ACTIONS_TAB);
                 if (tab && tablist.contains(tab)) this._animatedSetView(tab.dataset.qaView, panel);
             });
-            tablist.addEventListener('keydown', (e) => {
+            this._listen(tablist, 'keydown', (e) => {
                 const index = VIEWS.indexOf(this._getActiveView());
                 const target = {
                     ArrowRight: VIEWS[(index + 1) % VIEWS.length],
@@ -1336,7 +1344,7 @@ export class QuickActionsManager {
         // Keyboard arrow navigation between slots
         const slotsContainer = panel.querySelector(DOM_SELECTORS.QUICK_ACTIONS_SLOTS);
         if (slotsContainer) {
-            slotsContainer.addEventListener('keydown', (e) => {
+            this._listen(slotsContainer, 'keydown', (e) => {
                 const slot = e.target.closest(DOM_SELECTORS.QUICK_ACTIONS_SLOT);
                 if (!slot) return;
                 handleHorizontalArrowNav(e, slotsContainer, DOM_SELECTORS.QUICK_ACTIONS_SLOT, {
@@ -1489,13 +1497,13 @@ export class QuickActionsManager {
         // started on the header and drifted sideways used to cycle the view.
         let startY = 0;
         let touchIsScroll = false;
-        element.addEventListener('touchstart', (e) => {
+        this._listen(element, 'touchstart', (e) => {
             startX = e.touches[0].clientX;
             startY = e.touches[0].clientY;
             touchIsScroll = false;
         }, { passive: true });
 
-        element.addEventListener('touchmove', (e) => {
+        this._listen(element, 'touchmove', (e) => {
             if (touchIsScroll) return;
             const diff = e.touches[0].clientX - startX;
             const dy = Math.abs(e.touches[0].clientY - startY);
@@ -1507,7 +1515,7 @@ export class QuickActionsManager {
             applyDragOffset(diff);
         }, { passive: true });
 
-        element.addEventListener('touchend', (e) => {
+        this._listen(element, 'touchend', (e) => {
             if (touchIsScroll) return;
             const diff = e.changedTouches[0].clientX - startX;
             releaseDrag(diff);
@@ -1515,7 +1523,7 @@ export class QuickActionsManager {
 
         // A cancelled touch (system gesture, incoming call) never gets a
         // touchend; the slots stayed translated and faded until the next touch.
-        element.addEventListener('touchcancel', () => {
+        this._listen(element, 'touchcancel', () => {
             touchIsScroll = false;
             releaseDrag(0);
         }, { passive: true });
@@ -1538,7 +1546,7 @@ export class QuickActionsManager {
             document.removeEventListener('mousemove', onDocMouseMove);
             document.removeEventListener('mouseup', onDocMouseUp);
         };
-        element.addEventListener('mousedown', (e) => {
+        this._listen(element, 'mousedown', (e) => {
             if (e.button !== 0) return;
             this._swipeStartX = e.clientX;
             document.addEventListener('mousemove', onDocMouseMove);
@@ -1584,8 +1592,10 @@ export class QuickActionsManager {
         this._tooltip = tooltip;
     }
 
-    /** Boot-retry teardown: the document-level listeners this module owns. */
+    /** Boot-retry teardown: the document-level listeners this module owns, and the panels' own (tabs, slots keyboard, header swipe). */
     destroy() {
+        this._panelListeners.forEach(([target, type, handler, options]) => target.removeEventListener(type, handler, options));
+        this._panelListeners = [];
         if (this._escapeResetHandler) {
             document.removeEventListener(EVENTS.UI_ESCAPE_RESET, this._escapeResetHandler);
             this._escapeResetHandler = null;

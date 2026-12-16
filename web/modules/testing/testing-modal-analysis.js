@@ -56,7 +56,7 @@ export function runFullAnalysis() {
     appendToTestResults(`${rule}\n${getLabel('diagnostic.analysisHeading')}\n${rule}\n\n`);
     showNotification(getLabel('notify.analysisRunning'), "info", UI_TIMEOUTS.NOTIFICATION_LONG);
 
-    const state = deps.AppState?.isReady?.() === true ? deps.AppState.get() : null;
+    const state = deps.AppState.isReady() === true ? deps.AppState.get() : null;
     if (!state) {
         appendToTestResults(`${getLabel('diagnostic.tabNotConnected')}\n\n`);
         showNotification(getLabel('notify.diagNoData'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);

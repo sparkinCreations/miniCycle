@@ -133,8 +133,8 @@ function readStoredDocument() {
  */
 export function collectFindings(watched) {
     const deps = getDeps();
-    const ready = deps.AppState?.isReady?.() === true;
-    const clearedElsewhere = deps.AppState?.wasClearedElsewhere?.() === true;
+    const ready = deps.AppState.isReady() === true;
+    const clearedElsewhere = deps.AppState.wasClearedElsewhere() === true;
     const findings = [...checkTabConnection({ ready, storedRaw: readStoredDocument(), clearedElsewhere })];
     if (watched) findings.push(...checkOtherTabs(watched, UI_TIMEOUTS.DIAG_TAB_WATCH / 1000));
     // Only a connected tab's data is the data: a disconnected tab holds none.
@@ -173,7 +173,7 @@ export async function runHealthCheck() {
 export function checkDataIntegrity() {
     const deps = getDeps();
     appendToTestResults(`${getLabel('test.btnCheckDataIntegrity')}\n`);
-    const ready = deps.AppState?.isReady?.() === true;
+    const ready = deps.AppState.isReady() === true;
     const findings = ready ? checkIntegrity(deps.AppState.get()) : checkTabConnection({ ready, storedRaw: readStoredDocument() });
     const verdict = verdictOf(findings);
     appendToTestResults(`${verdict.text}\n${formatFindings(findings)}\n\n`);
@@ -188,7 +188,7 @@ export function checkDataIntegrity() {
 export function validateSchema() {
     const deps = getDeps();
     appendToTestResults(`${getLabel('test.btnValidateSchema')}\n`);
-    const ready = deps.AppState?.isReady?.() === true;
+    const ready = deps.AppState.isReady() === true;
     const findings = ready ? checkSchema(deps.AppState.get()) : checkTabConnection({ ready, storedRaw: readStoredDocument() });
     const verdict = verdictOf(findings);
     appendToTestResults(`${verdict.text}\n${formatFindings(findings)}\n\n`);

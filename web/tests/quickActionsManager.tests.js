@@ -98,6 +98,10 @@ export async function runQuickActionsManagerTests(resultsDiv) {
             if (document.activeElement !== tab('pinned')) throw new Error('focus did not move with the arrow key');
             tab('pinned').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
             if (state.settings.quickActions.activeView !== 'frequent') throw new Error('End goes to the last tab');
+            // destroy() takes the panel's listeners off (CLAUDE.md #6): a tap does nothing after it.
+            instance.destroy();
+            tab('recent').click();
+            if (state.settings.quickActions.activeView !== 'frequent') throw new Error('the tabs still answered after destroy()');
         } finally {
             document.body.classList.remove('reduced-motion');
             panel.remove();

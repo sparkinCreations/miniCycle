@@ -89,6 +89,7 @@ export async function runTestingModalTests(resultsDiv, isPartOfSuite = false) {
     let mockState = cleanState();
     const mockAppState = {
         isReady: () => true,
+        wasClearedElsewhere: () => false,
         get: () => mockState,
         update: (fn) => fn(mockState)
     };
@@ -248,7 +249,7 @@ export async function runTestingModalTests(resultsDiv, isPartOfSuite = false) {
     await test('Full Diagnostic: a cut-off tab is a problem with what to do, never "healthy"', async () => {
         const realState = localStorage.getItem('miniCycleData');
         localStorage.setItem('miniCycleData', JSON.stringify(cleanState()));
-        setTestingModalCoreDependencies({ AppState: { isReady: () => false, get: () => null, update: async () => {} } });
+        setTestingModalCoreDependencies({ AppState: { isReady: () => false, wasClearedElsewhere: () => false, get: () => null, update: async () => {} } });
         try {
             const findings = await diagnostics.runHealthCheck();
             const text = outputText();
@@ -281,7 +282,7 @@ export async function runTestingModalTests(resultsDiv, isPartOfSuite = false) {
         const stored = JSON.stringify(cleanState());
         localStorage.setItem('miniCycleData', stored);
         let updates = 0;
-        setTestingModalCoreDependencies({ AppState: { isReady: () => false, get: () => null, update: async () => { updates++; } } });
+        setTestingModalCoreDependencies({ AppState: { isReady: () => false, wasClearedElsewhere: () => false, get: () => null, update: async () => { updates++; } } });
         try {
             analysis.repairData();
             await new Promise(r => setTimeout(r, 50));
@@ -301,7 +302,7 @@ export async function runTestingModalTests(resultsDiv, isPartOfSuite = false) {
         mockState.data.routine = { 'routine-a': { ...routine0, id: 'routine-a' } };
         mockState.appState.activeRoutineId = null;
         mockState.data.routine['routine-a'].tasks.push({ id: 't1', text: 'Twin', completed: false, schemaVersion: 2 });
-        setTestingModalCoreDependencies({ AppState: { isReady: () => true, get: () => mockState, update: async (fn) => fn(mockState) }, backupManager: { createManualBackup: async () => ({}) } });
+        setTestingModalCoreDependencies({ AppState: { isReady: () => true, wasClearedElsewhere: () => false, get: () => mockState, update: async (fn) => fn(mockState) }, backupManager: { createManualBackup: async () => ({}) } });
         try {
             analysis.repairData();
             await new Promise(r => setTimeout(r, 100));
