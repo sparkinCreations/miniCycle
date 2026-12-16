@@ -1034,6 +1034,14 @@ body.hide-help-window .help-window {
     display: none;
 }
 
+/* The icon alone, centred and a size up. icons.css gives a button's icon
+   0.4em on its right as the gap before its label; with the label hidden that
+   margin pushed the icon 3px left of centre (measured Dec 2026). */
+.btn.btn-icon .icon {
+    margin: 0;
+    font-size: var(--font-size-xl);
+}
+
 .btn-lg {
     padding: var(--space-3-5) var(--space-7);
     font-size: var(--font-size-lg);
