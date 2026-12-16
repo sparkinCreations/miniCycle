@@ -149,6 +149,11 @@ class MiniCycleState {
         // can't distinguish "another tab saved" from "our own rapid-fire saves",
         // so every save stamps metadata.lastModifiedBy with this id.
         this._tabId = `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        // Set when another tab cleared the saved data (a factory reset or a
+        // restore) while this tab was open; a refresh starts a new page without
+        // it. The state can be adopted again afterwards, but the screen still
+        // shows what was there before, so the Full Diagnostic reports it.
+        this._clearedElsewhere = false;
     }
 
     // ✅ Show saving indicator (subtle UI feedback)
@@ -204,6 +209,14 @@ class MiniCycleState {
      * Check if state manager is initialized and has data
      * @returns {boolean} True if ready for operations
      */
+    /**
+     * Whether another tab cleared the saved data since this page loaded.
+     * @returns {boolean}
+     */
+    wasClearedElsewhere() {
+        return this._clearedElsewhere === true;
+    }
+
     isReady() {
         return this.isInitialized && this.data !== null;
     }
@@ -508,6 +521,7 @@ class MiniCycleState {
                     this.saveTimeout = null;
                 }
                 const hadData = this.data !== null;
+                if (hadData) this._clearedElsewhere = true;
                 this.data = null;
                 this.isDirty = false;
                 this.isInitialized = false;

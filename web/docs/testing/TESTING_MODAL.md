@@ -148,6 +148,7 @@ post-run restore). The app tears down the modal a moment after `TEST_RESULTS`.
 | File | Purpose |
 |------|---------|
 | `modules/core/constants.js` | `getTestOrigin()` — resolves the test origin |
+| `modules/testing/diagnosticChecks.js` | The Full Diagnostic's checks, pure (see below) |
 | `modules/testing/testing-modal-integration.js` | Builds the cross-origin iframe, validates `event.origin`, renders results |
 | `tests/module-test-suite.html` | The runner (loads on the test origin); clears its own storage, runs modules, posts results |
 | `netlify.toml` | CSP `frame-ancestors`/`frame-src` for the test origin + relaxed `/tests/*` CSP |
@@ -157,6 +158,33 @@ post-run restore). The app tears down the modal a moment after `TEST_RESULTS`.
 > was removed with the separate-origin migration. `modules/storage/backupManager.js` no
 > longer writes a test backup, but the empty `test_backups` store (`TEST_BACKUP_STORE`) is
 > still created and listed.
+
+---
+
+## The Diagnostics tab: Full Diagnostic (Dec 2026)
+
+**Run Full Diagnostic** runs every check and gives one verdict (healthy, N problems, or
+N things to look at), each finding with what to do. The checks are pure functions in
+`modules/testing/diagnosticChecks.js`, drawn by `testing-modal-diagnostics.js`
+(`collectFindings`, `formatFindings`, `verdictOf`):
+
+| Check | Reads | Flags |
+|-------|-------|-------|
+| `checkTabConnection` | `AppState.isReady()`, the stored document, `AppState.wasClearedElsewhere()` | a document saved but none loaded (its saves are skipped); data cleared in another tab since this page loaded (the screen is stale) |
+| `watchOtherTabWrites` + `checkOtherTabs` | `storage` events for `UI_TIMEOUTS.DIAG_TAB_WATCH` | `LIMITS.DIAG_OTHER_TAB_WRITES`+ saves from other tabs in one watch: tabs overwriting each other |
+| `checkIntegrity` | the state | no open routine or a missing one, key ≠ id, broken task list, tasks without id / name, duplicate ids, unnamed recurring templates, unknown priority, broken clearing settings |
+| `checkSchema` | the state | an older document format, tasks in an older task format |
+| `checkStorage` | storageUtils | `LIMITS.STORAGE_WARNING_PERCENTAGE`+ used |
+
+Why: with the app open in four tabs, a factory reset in one left the others rewriting each
+other's empty documents and every Add failing, while the old Full Diagnostic (a routine
+count and a hardcoded "Storage Status: OK") said healthy, and **Repair Corrupted Data**
+said "data is healthy" without having read anything (its save was skipped in a tab that
+was not ready). The repair now refuses in such a tab, confirms its save ran, opens a
+routine when none is open and gives duplicate task ids their own; it no longer writes the
+retired `mode` field or a `data.settings` object. **Run Full Analysis** is a summary of
+what is in the routines; problems are the diagnostic's. The **debug package** carries the
+diagnostic report (`diagnostic.now`, `diagnostic.lastFull`). Tests: `tests/testingModal.tests.js`.
 
 ---
 

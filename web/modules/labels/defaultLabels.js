@@ -1159,7 +1159,7 @@ export const DEFAULT_LABELS = deepFreeze({
 
         // Testing analysis notifications
         analysisRunning:          'Running full data analysis...',
-        analysisComplete:         'Analysis complete: {routineCount} routines, {taskCount} tasks, {issueCount} issues',
+        analysisComplete:         'Summary ready: {routineCount} routines, {taskCount} tasks',
         analysisRepairing:        'Attempting to repair data issues...',
         analysisNoRepairs:        'No repairs needed',
         analysisRepairCancelled:  'Repair cancelled — nothing was changed',
@@ -3232,6 +3232,79 @@ export const DEFAULT_LABELS = deepFreeze({
         // ICONS registry (utils/icons.js), not these emoji.
         // Vocabulary themes override cycleComplete / celebrate / badge in
         // their own `icons` block (labels/themes.js); nothing for them here.
+    },
+
+    // ========================================================================
+    // 36b. DIAGNOSTIC FINDINGS (testing/diagnosticChecks.js; drawn by
+    // testing-modal-diagnostics.js). Each finding says what was found; its
+    // fix* says what to do. Plain words, not theme words: this is the report a
+    // user reads, or sends, when something is wrong.
+    // ========================================================================
+
+    diagnostic: {
+        heading:             'Full diagnostic',
+        watching:            'Checking for other tabs ({seconds} seconds)…',
+        verdictHealthy:      'Healthy: every check passed',
+        verdictProblems:     { one: '{count} problem found', other: '{count} problems found' },
+        verdictWarnings:     { one: '{count} thing to look at', other: '{count} things to look at' },
+        levelProblem:        'Problem',
+        levelWarning:        'Look at',
+        levelOk:             'OK',
+        fixPrefix:           'What to do: {fix}',
+        // This tab and other tabs
+        tabConnected:        'This tab is connected to your saved data',
+        tabNotConnected:     'This tab is not connected to your saved data: it was cleared or replaced in another tab, so nothing you do here is saved',
+        tabNoData:           'Nothing is saved yet (a first launch)',
+        tabClearedElsewhere: 'Your data was cleared in another tab after this tab opened: what this tab shows is out of date',
+        otherTabsQuiet:      'No other tab saved during the {seconds}-second check',
+        otherTabsSome:       { one: 'Another tab saved once during the check: normal if you are using it there', other: 'Another tab saved {count} times during the check: normal if you are using it there' },
+        otherTabsLoop:       'Your saved data was rewritten {count} times in {seconds} seconds by other tabs: they are overwriting each other',
+        // Saved data
+        noRoutines:          'No routines yet',
+        dataSound:           { one: 'Your routine is sound', other: 'All {count} routines are sound' },
+        noOpenRoutine:       'No routine is open, so tasks cannot be added',
+        openRoutineMissing:  'The routine marked as open is not in your data, so tasks cannot be added',
+        routineKeyMismatch:  { one: '1 routine is filed under a key that is not its id', other: '{count} routines are filed under a key that is not their id' },
+        routineNoTitle:      'A routine has no name ({routine})',
+        routineTasksBroken:  '"{routine}" has a broken task list',
+        taskNoId:            { one: '"{routine}": 1 task has no id', other: '"{routine}": {count} tasks have no id' },
+        taskDuplicateIds:    { one: '"{routine}": 1 task shares its id with another', other: '"{routine}": {count} tasks share an id with another' },
+        taskNoText:          { one: '"{routine}": 1 task has no name', other: '"{routine}": {count} tasks have no name' },
+        templateNoName:      { one: '"{routine}": 1 recurring task has no name (it returns as "Untitled Task")', other: '"{routine}": {count} recurring tasks have no name (they return as "Untitled Task")' },
+        taskBadPriority:     { one: '"{routine}": 1 task has an unknown priority', other: '"{routine}": {count} tasks have an unknown priority' },
+        taskBadClearing:     { one: '"{routine}": 1 task has broken clearing settings', other: '"{routine}": {count} tasks have broken clearing settings' },
+        // Format and storage
+        schemaCurrent:       'Data format {version}, the current one',
+        schemaOld:           'Data format {version}; this version of the app uses {current}',
+        tasksOldFormat:      { one: '1 task is in an older format', other: '{count} tasks are in an older format' },
+        storageOk:           'Storage {percent}% used',
+        storageTight:        'Storage {percent}% used: nearly full',
+        // What to do
+        fixRefreshTab:       'Refresh this tab.',
+        fixCloseOtherTabs:   'Close the other miniCycle tabs, then refresh this one.',
+        fixOpenRoutine:      'Run Repair Corrupted Data, or open a routine from Routines.',
+        fixNextLaunch:       'Nothing: the app fixes this the next time it starts.',
+        fixOpenToRepair:     'Nothing: the app fixes this when the routine is next opened.',
+        fixRepair:           'Run Repair Corrupted Data.',
+        fixRename:           'Rename the routine from Routines.',
+        fixRecurringPanel:   'Open Recurring Tasks for that routine and remove or rename the "Untitled Task".',
+        fixStorage:          'Export routines you no longer use, then delete them.',
+        // Repair and analysis
+        repairNotConnected:  'This tab is not connected to your saved data, so nothing could be checked or repaired. Refresh this tab, then run the repair again.',
+        repairNotSaved:      'The repair could not be saved: this tab is not ready. Refresh it, then run the repair again.',
+        repairDuplicateId:   'Gave "{task}" in "{routine}" its own id (it shared one with another task)',
+        repairOpenedRoutine: 'Opened "{routine}" (no routine was open)',
+        repairDone:          { one: 'Made 1 repair', other: 'Made {count} repairs' },
+        repairDoneWithTestData: 'Removed {removed} test routine(s), made {count} repairs in all',
+        analysisSeeDiagnostic: 'For problems in your data, run Full Diagnostic.',
+        analysisHeading:     'What is in your routines',
+        analysisRoutines:    { one: '1 routine (Auto Cycle {auto}, Manual Cycle {manual}, To-Do {todo})', other: '{count} routines (Auto Cycle {auto}, Manual Cycle {manual}, To-Do {todo})' },
+        analysisTasks:       { one: '1 task, {completed} completed ({percent}%)', other: '{count} tasks, {completed} completed ({percent}%)' },
+        analysisRecurring:   { one: '1 recurring task', other: '{count} recurring tasks' },
+        analysisPriority:    { one: '1 task with a priority', other: '{count} tasks with a priority' },
+        analysisDue:         { one: '1 task with a due date ({overdue} overdue)', other: '{count} tasks with a due date ({overdue} overdue)' },
+        analysisReminders:   { one: '1 task with reminders', other: '{count} tasks with reminders' },
+        analysisClearing:    { one: '1 task set to clear (Clear on Reset / Marked for Clearing)', other: '{count} tasks set to clear (Clear on Reset / Marked for Clearing)' },
     },
 
     // ========================================================================

@@ -7,7 +7,8 @@
  * @module testing-modal-diagnostics
  */
 
-import { UI_TIMEOUTS, SCHEMA, PRIORITY_LEVELS, DOM_IDS } from '../core/constants.js';
+import { UI_TIMEOUTS, SCHEMA, PRIORITY_LEVELS, DOM_IDS, STORAGE_KEYS } from '../core/constants.js';
+import { FINDING, checkTabConnection, watchOtherTabWrites, checkOtherTabs, checkIntegrity, checkSchema, checkStorage, summarize } from './diagnosticChecks.js';
 import { getLocalStorageQuota, getLocalStorageUsedBytes, formatBytes } from '../utils/storageUtils.js';
 import { GlobalUtils } from '../utils/globalUtils.js';
 import { THEME_DEFINITIONS } from '../labels/themes.js';
@@ -71,168 +72,128 @@ export function setupDiagnosticsButtons() {
 // ==========================================
 // HEALTH CHECK FUNCTIONS
 // ==========================================
+// The checks themselves are pure (diagnosticChecks.js); these draw them. No
+// artificial delays: the 0.8–1.5s setTimeouts these used to wait in front of
+// instant work only made the tool feel slow (Dec 2026).
+
+/** The last Full Diagnostic's report, for the debug package. */
+let lastFullReport = null;
+
+/** @returns {string|null} The last Full Diagnostic's report text */
+export function getLastDiagnosticReport() {
+    return lastFullReport;
+}
+
+const LEVEL_LABEL = {
+    [FINDING.PROBLEM]: 'diagnostic.levelProblem',
+    [FINDING.WARNING]: 'diagnostic.levelWarning',
+    [FINDING.OK]: 'diagnostic.levelOk'
+};
 
 /**
- * Run full health check on application state
+ * Findings as report lines, problems first: what was found, then what to do.
+ * @param {Object[]} findings
+ * @returns {string}
  */
-export function runHealthCheck() {
-    const deps = getDeps();
-    appendToTestResults("Running Full Health Check...\n");
-    showNotification(getLabel('notify.diagHealthCheck'), "info", UI_TIMEOUTS.NOTIFICATION_LONG);
-
-    setTimeout(() => {
-        if (!deps.AppState?.isReady?.()) {
-            appendToTestResults("AppState not ready\n\n");
-            showNotification(getLabel('notify.diagNoAppState'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
-            return;
-        }
-
-        const currentState = deps.AppState.get();
-        if (!currentState) {
-            appendToTestResults("No state data available\n\n");
-            showNotification(getLabel('notify.diagNoData'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
-            return;
-        }
-
-        const { data, metadata } = currentState;
-        const cycles = data.routine || {};
-        const cycleCount = Object.keys(cycles).length;
-
-        let totalTasks = 0;
-        Object.values(cycles).forEach(cycle => {
-            totalTasks += (cycle.tasks?.length || 0);
-        });
-
-        appendToTestResults(`Health Check Complete!\n`);
-        appendToTestResults(`Found ${cycleCount} routines\n`);
-        appendToTestResults(`Total Tasks: ${totalTasks}\n`);
-        appendToTestResults(`Storage Status: OK\n`);
-        appendToTestResults(`Schema Version: ${metadata?.schemaVersion || SCHEMA.CURRENT}\n\n`);
-
-        showNotification(getLabel('notify.diagHealthCheckDone'), "success", UI_TIMEOUTS.NOTIFICATION_LONG);
-    }, 1500);
+export function formatFindings(findings) {
+    const order = [FINDING.PROBLEM, FINDING.WARNING, FINDING.OK];
+    return [...findings]
+        .sort((a, b) => order.indexOf(a.level) - order.indexOf(b.level))
+        .map(f => {
+            const line = `${getLabel(LEVEL_LABEL[f.level])}: ${getLabel(f.key, { count: f.vars?.count, vars: f.vars || {} })}`;
+            return f.fix ? `${line}\n    ${getLabel('diagnostic.fixPrefix', { vars: { fix: getLabel(f.fix) } })}` : line;
+        })
+        .join('\n');
 }
 
 /**
- * Check data integrity of all cycles and tasks
+ * One verdict line and the notification type that goes with it.
+ * @param {Object[]} findings
+ * @returns {{text: string, type: string}}
+ */
+export function verdictOf(findings) {
+    const { level, problems, warnings } = summarize(findings);
+    if (level === FINDING.PROBLEM) return { text: getLabel('diagnostic.verdictProblems', { count: problems, vars: { count: problems } }), type: 'error' };
+    if (level === FINDING.WARNING) return { text: getLabel('diagnostic.verdictWarnings', { count: warnings, vars: { count: warnings } }), type: 'warning' };
+    return { text: getLabel('diagnostic.verdictHealthy'), type: 'success' };
+}
+
+/** The stored document as text, or null (storage blocked or empty). */
+function readStoredDocument() {
+    try { return localStorage.getItem(STORAGE_KEYS.DATA); }
+    catch (error) { return null; }
+}
+
+/**
+ * Every check that needs no waiting: this tab's connection, the saved data,
+ * its format, storage room. `watched` adds the other-tabs result when the
+ * caller ran the watch.
+ * @param {{writes: number, tabs: number}|null} watched
+ * @returns {Object[]} findings
+ */
+export function collectFindings(watched) {
+    const deps = getDeps();
+    const ready = deps.AppState?.isReady?.() === true;
+    const clearedElsewhere = deps.AppState?.wasClearedElsewhere?.() === true;
+    const findings = [...checkTabConnection({ ready, storedRaw: readStoredDocument(), clearedElsewhere })];
+    if (watched) findings.push(...checkOtherTabs(watched, UI_TIMEOUTS.DIAG_TAB_WATCH / 1000));
+    // Only a connected tab's data is the data: a disconnected tab holds none.
+    const state = ready ? deps.AppState.get() : null;
+    if (state) findings.push(...checkIntegrity(state), ...checkSchema(state));
+    findings.push(...checkStorage(getLocalStorageUsedBytes(), getLocalStorageQuota()));
+    return findings;
+}
+
+/**
+ * Full Diagnostic: every check, then one verdict. It watches for other tabs'
+ * saves for UI_TIMEOUTS.DIAG_TAB_WATCH, the one thing that takes time.
+ * @returns {Promise<Object[]>} the findings
+ */
+export async function runHealthCheck() {
+    const seconds = UI_TIMEOUTS.DIAG_TAB_WATCH / 1000;
+    appendToTestResults(`${getLabel('diagnostic.heading')}\n`);
+    appendToTestResults(`${getLabel('diagnostic.watching', { vars: { seconds } })}\n`);
+    showNotification(getLabel('notify.diagHealthCheck'), "info", UI_TIMEOUTS.NOTIFICATION_LONG);
+
+    const watched = await watchOtherTabWrites(window, UI_TIMEOUTS.DIAG_TAB_WATCH);
+    const findings = collectFindings(watched);
+    const verdict = verdictOf(findings);
+    const report = `${verdict.text}\n${formatFindings(findings)}`;
+    lastFullReport = report;
+    appendToTestResults(`${report}\n\n`);
+    showNotification(verdict.text, verdict.type, UI_TIMEOUTS.NOTIFICATION_LONG);
+    return findings;
+}
+
+/**
+ * The saved data's structure (diagnosticChecks.checkIntegrity), in a
+ * connected tab; otherwise why it cannot be checked.
+ * @returns {Object[]} the findings
  */
 export function checkDataIntegrity() {
     const deps = getDeps();
-    appendToTestResults("Checking Data Integrity...\n");
-    showNotification(getLabel('notify.diagIntegrityCheck'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
-
-    setTimeout(() => {
-        if (!deps.AppState?.isReady?.()) {
-            appendToTestResults("AppState not ready\n\n");
-            showNotification(getLabel('notify.diagNoAppState'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
-            return;
-        }
-
-        const currentState = deps.AppState.get();
-        if (!currentState) {
-            appendToTestResults("No state data available\n\n");
-            return;
-        }
-
-        const { data } = currentState;
-        const cycles = data.routine || {};
-        const results = [];
-
-        Object.entries(cycles).forEach(([cycleId, cycle]) => {
-            if (!cycle.title) {
-                results.push({ cycle: cycleId, issue: 'Missing title' });
-            }
-            if (!Array.isArray(cycle.tasks)) {
-                results.push({ cycle: cycleId, issue: 'Tasks is not an array' });
-                return;
-            }
-
-            cycle.tasks.forEach((task, index) => {
-                if (!task.text || typeof task.text !== 'string') {
-                    results.push({ cycle: cycle.title, taskIndex: index, issue: 'Missing or invalid task text' });
-                }
-                if (task.id === undefined) {
-                    results.push({ cycle: cycle.title, taskIndex: index, issue: 'Missing task ID' });
-                }
-            });
-        });
-
-        if (results.length === 0) {
-            appendToTestResults("Data Integrity: PASSED\n");
-            appendToTestResults("All cycles and tasks have valid structure\n\n");
-            showNotification(getLabel('notify.diagIntegrityPassed'), "success", UI_TIMEOUTS.NOTIFICATION_LONG);
-        } else {
-            appendToTestResults(`Data Integrity: ${results.length} issues found\n`);
-            results.forEach(result => {
-                appendToTestResults(`- Cycle: ${result.cycle}, Issue: ${result.issue}\n`);
-            });
-            appendToTestResults("\n");
-            showNotification(`Found ${results.length} data integrity issues`, "warning", UI_TIMEOUTS.NOTIFICATION_LONG);
-        }
-    }, 1000);
+    appendToTestResults(`${getLabel('test.btnCheckDataIntegrity')}\n`);
+    const ready = deps.AppState?.isReady?.() === true;
+    const findings = ready ? checkIntegrity(deps.AppState.get()) : checkTabConnection({ ready, storedRaw: readStoredDocument() });
+    const verdict = verdictOf(findings);
+    appendToTestResults(`${verdict.text}\n${formatFindings(findings)}\n\n`);
+    showNotification(verdict.text, verdict.type, UI_TIMEOUTS.NOTIFICATION_LONG);
+    return findings;
 }
 
 /**
- * Validate schema versions across all cycles
+ * The document's format and tasks in an older format (diagnosticChecks.checkSchema).
+ * @returns {Object[]} the findings
  */
 export function validateSchema() {
     const deps = getDeps();
-    appendToTestResults("Validating Schema Versions...\n");
-    showNotification(getLabel('notify.diagSchemaValidating'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
-
-    setTimeout(() => {
-        if (!deps.AppState?.isReady?.()) {
-            appendToTestResults("AppState not ready\n\n");
-            showNotification(getLabel('notify.diagNoAppState'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
-            return;
-        }
-
-        const currentState = deps.AppState.get();
-        if (!currentState) {
-            appendToTestResults("No state data available\n\n");
-            return;
-        }
-
-        const { data, metadata } = currentState;
-        const cycles = data.routine || {};
-        const schemaVersion = metadata?.schemaVersion || 'unknown';
-
-        // This used to test `cycle.schemaVersion < 2.5`. CYCLES CARRY NO
-        // schemaVersion — only tasks/templates do (the NUMBER 2), and the
-        // top-level metadata carries the STRING "2.5". So the condition was
-        // always false: "needing migration" was permanently 0 and this tool
-        // always reported "valid" no matter how stale the data was. Check the
-        // two versions that actually exist instead (fixed Aug 2026).
-        let totalTasks = 0;
-        let tasksNeedingMigration = 0;
-
-        Object.values(cycles).forEach(cycle => {
-            const tasks = Array.isArray(cycle.tasks) ? cycle.tasks : [];
-            totalTasks += tasks.length;
-            tasks.forEach(task => {
-                const v = task?.schemaVersion;
-                if (typeof v !== 'number' || v < SCHEMA.CURRENT_TASK) {
-                    tasksNeedingMigration++;
-                }
-            });
-        });
-
-        const schemaCurrent = schemaVersion === SCHEMA.CURRENT;
-
-        appendToTestResults(`Schema Analysis:\n`);
-        appendToTestResults(`- Current Schema Version: ${schemaVersion}${schemaCurrent ? '' : ` (expected ${SCHEMA.CURRENT})`}\n`);
-        appendToTestResults(`- Total Routines: ${Object.keys(cycles).length}\n`);
-        appendToTestResults(`- Total Tasks: ${totalTasks}\n`);
-        appendToTestResults(`- Tasks needing migration: ${tasksNeedingMigration}\n\n`);
-
-        if (!schemaCurrent) {
-            showNotification(`Schema is ${schemaVersion}, expected ${SCHEMA.CURRENT}`, "warning", UI_TIMEOUTS.NOTIFICATION_LONG);
-        } else if (tasksNeedingMigration > 0) {
-            showNotification(`Found ${tasksNeedingMigration} task(s) that may need migration`, "warning", UI_TIMEOUTS.NOTIFICATION_LONG);
-        } else {
-            showNotification(getLabel('notify.diagSchemaValid'), "success", UI_TIMEOUTS.NOTIFICATION_LONG);
-        }
-    }, 800);
+    appendToTestResults(`${getLabel('test.btnValidateSchema')}\n`);
+    const ready = deps.AppState?.isReady?.() === true;
+    const findings = ready ? checkSchema(deps.AppState.get()) : checkTabConnection({ ready, storedRaw: readStoredDocument() });
+    const verdict = verdictOf(findings);
+    appendToTestResults(`${verdict.text}\n${formatFindings(findings)}\n\n`);
+    showNotification(verdict.text, verdict.type, UI_TIMEOUTS.NOTIFICATION_LONG);
+    return findings;
 }
 
 // ==========================================
@@ -500,7 +461,7 @@ export function showStorageInfo() {
     appendToTestResults(`- Usage: ${usagePercent}%\n`);
     appendToTestResults(`- Keys Stored: ${Object.keys(localStorage).length}\n\n`);
 
-    showNotification(`Storage: ${usagePercent}% used`, "info", UI_TIMEOUTS.NOTIFICATION_LONG);
+    showNotification(getLabel('diagnostic.storageOk', { vars: { percent: Math.round(Number(usagePercent)) } }), "info", UI_TIMEOUTS.NOTIFICATION_LONG);
 }
 
 /**

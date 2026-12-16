@@ -53,6 +53,7 @@ export async function runTestingModalTests(resultsDiv, isPartOfSuite = false) {
             metadata: { schemaVersion: '2.6', lastModified: Date.now() },
             data: { routine: {
                     'test-cycle': {
+                        id: 'test-cycle',   // a routine's key is its id (repairRoutineKeys)
                         title: 'Test Routine',
                         tasks: [
                             { id: 't1', text: 'Task one', completed: false, schemaVersion: 2 },
@@ -176,85 +177,144 @@ export async function runTestingModalTests(resultsDiv, isPartOfSuite = false) {
     });
 
     // =====================================================
-    // Diagnostics: checkDataIntegrity (real, async — setTimeout 1000ms)
+    // Diagnostics: the checks (diagnosticChecks.js) and the buttons that draw them
+    // (Dec 2026: the Full Diagnostic said "healthy" while this tab was cut off
+    // from its data and three other tabs rewrote it several times a second)
     // =====================================================
-    resultsDiv.innerHTML += '<h4>🔍 checkDataIntegrity</h4>';
+    resultsDiv.innerHTML += '<h4>🩺 Diagnostic checks</h4>';
+    const checks = await import('../modules/testing/diagnosticChecks.js');
+    const { getLabel } = await import('../modules/labels/labelResolver.js');
+    const keysOf = (findings) => findings.map(f => f.key);
+    const has = (findings, key, level) => findings.some(f => f.key === key && (!level || f.level === level));
 
-    await test('checkDataIntegrity reports PASSED for a valid Schema 2.5 state', async () => {
-        checkDataIntegrity();
-        await new Promise(r => setTimeout(r, 1200));
-        if (!outputText().includes('PASSED')) throw new Error(`expected PASSED, got: "${outputText()}"`);
+    await test('tab connection: a tab with saved data but none loaded is a problem, with "refresh"', () => {
+        const cut = checks.checkTabConnection({ ready: false, storedRaw: '{"schemaVersion":"2.6"}' });
+        if (!has(cut, 'diagnostic.tabNotConnected', 'problem') || cut[0].fix !== 'diagnostic.fixRefreshTab') throw new Error(JSON.stringify(cut));
+        if (!has(checks.checkTabConnection({ ready: true, storedRaw: '{}' }), 'diagnostic.tabConnected', 'ok')) throw new Error('a ready tab is connected');
+        if (!has(checks.checkTabConnection({ ready: false, storedRaw: null }), 'diagnostic.tabNoData', 'ok')) throw new Error('a first launch is not a problem');
+        // Cleared in another tab, then read again: ready, but the screen is stale.
+        if (!has(checks.checkTabConnection({ ready: true, storedRaw: '{}', clearedElsewhere: true }), 'diagnostic.tabClearedElsewhere', 'problem')) throw new Error('a clear elsewhere not reported');
     });
 
-    await test('checkDataIntegrity detects a task with a missing id', async () => {
-        delete mockState.data.routine['test-cycle'].tasks[0].id;
-        checkDataIntegrity();
-        await new Promise(r => setTimeout(r, 1200));
-        if (!outputText().includes('Missing task ID')) throw new Error(`expected "Missing task ID", got: "${outputText()}"`);
+    await test('other tabs: counts only the data key, names the tabs, and calls a burst a loop', async () => {
+        const target = new EventTarget();
+        const watching = checks.watchOtherTabWrites(target, 60);
+        const save = (tab) => { const e = new Event('storage'); e.key = 'miniCycleData'; e.newValue = JSON.stringify({ metadata: { lastModifiedBy: tab } }); target.dispatchEvent(e); };
+        ['a', 'b', 'a', 'c', 'b', 'a'].forEach(save);
+        const other = new Event('storage'); other.key = 'somethingElse'; target.dispatchEvent(other);
+        const removed = new Event('storage'); removed.key = 'miniCycleData'; removed.newValue = null; target.dispatchEvent(removed);
+        const watched = await watching;
+        if (watched.writes !== 7 || watched.tabs !== 3) throw new Error(`watched ${JSON.stringify(watched)}, expected 7 writes by 3 tabs`);
+        if (!has(checks.checkOtherTabs(watched, 3), 'diagnostic.otherTabsLoop', 'problem')) throw new Error('7 saves in one watch is a loop');
+        if (!has(checks.checkOtherTabs({ writes: 2, tabs: 1 }, 3), 'diagnostic.otherTabsSome', 'ok')) throw new Error('two saves are another tab in use');
+        if (!has(checks.checkOtherTabs({ writes: 0, tabs: 0 }, 3), 'diagnostic.otherTabsQuiet', 'ok')) throw new Error('no saves is quiet');
     });
 
-    await test('checkDataIntegrity detects a cycle with a missing title', async () => {
-        delete mockState.data.routine['test-cycle'].title;
-        checkDataIntegrity();
-        await new Promise(r => setTimeout(r, 1200));
-        if (!outputText().includes('Missing title')) throw new Error(`expected "Missing title", got: "${outputText()}"`);
+    await test('integrity: a sound document says so; no open routine and a missing one are problems', () => {
+        if (!has(checks.checkIntegrity(cleanState()), 'diagnostic.dataSound', 'ok')) throw new Error(JSON.stringify(checks.checkIntegrity(cleanState())));
+        const none = cleanState(); none.appState.activeRoutineId = null;
+        if (!has(checks.checkIntegrity(none), 'diagnostic.noOpenRoutine', 'problem')) throw new Error('no open routine not flagged');
+        const gone = cleanState(); gone.appState.activeRoutineId = 'routine-gone';
+        if (!has(checks.checkIntegrity(gone), 'diagnostic.openRoutineMissing', 'problem')) throw new Error('missing open routine not flagged');
+        const empty = cleanState(); empty.data.routine = {}; empty.appState.activeRoutineId = null;
+        if (!has(checks.checkIntegrity(empty), 'diagnostic.noRoutines', 'ok')) throw new Error('an empty document is not a problem by itself');
     });
 
-    await test('checkDataIntegrity detects a cycle whose tasks is not an array', async () => {
-        mockState.data.routine['test-cycle'].tasks = 'not-an-array';
-        checkDataIntegrity();
-        await new Promise(r => setTimeout(r, 1200));
-        if (!outputText().includes('not an array')) throw new Error(`expected "not an array", got: "${outputText()}"`);
+    await test('integrity: duplicate ids, missing ids and names, unnamed templates, bad priority and clearing, key ≠ id', () => {
+        const st = cleanState();
+        const r = st.data.routine['test-cycle'];
+        r.tasks.push({ id: 't1', text: 'Same id', schemaVersion: 2 }, { text: 'No id', schemaVersion: 2 }, { id: 't9', text: ' ', priority: 'urgent', autoClear: 'yes', schemaVersion: 2 });
+        r.recurringTemplates = { t1: { text: 'Fine' }, gone: { text: '' } };
+        st.data.routine['Titled Key'] = { id: 'routine-x', title: 'Mis-keyed', tasks: [] };
+        const found = checks.checkIntegrity(st);
+        for (const key of ['diagnostic.taskDuplicateIds', 'diagnostic.taskNoId', 'diagnostic.taskNoText', 'diagnostic.templateNoName', 'diagnostic.taskBadPriority', 'diagnostic.taskBadClearing', 'diagnostic.routineKeyMismatch']) {
+            if (!keysOf(found).includes(key)) throw new Error(`${key} not reported: ${keysOf(found).join(', ')}`);
+        }
+        // A template whose task is not in the list is normal: it returns on schedule.
+        const cleared = cleanState(); cleared.data.routine['test-cycle'].recurringTemplates = { 'cleared-task': { text: 'Water plants' } };
+        if (!has(checks.checkIntegrity(cleared), 'diagnostic.dataSound', 'ok')) throw new Error('a cleared recurring task was flagged');
     });
 
-    // =====================================================
-    // Diagnostics: validateSchema (real, async — setTimeout 800ms)
-    // =====================================================
-    resultsDiv.innerHTML += '<h4>🧬 validateSchema</h4>';
-
-    await test('validateSchema reports the analysis with the real task total', async () => {
-        validateSchema();
-        await new Promise(r => setTimeout(r, 1000));
-        const text = outputText();
-        if (!text.includes('Schema Analysis')) throw new Error('expected Schema Analysis header');
-        // cleanState has 2 tasks across 1 routine.
-        if (!text.includes('Total Tasks: 2')) throw new Error(`expected 2 total tasks, got: "${text}"`);
-        if (!text.includes('Total Routines: 1')) throw new Error('expected 1 routine');
+    await test('format and storage: an old document or old tasks, and storage near full, are flagged', () => {
+        if (!has(checks.checkSchema(cleanState()), 'diagnostic.schemaCurrent', 'ok')) throw new Error('current format not ok');
+        const old = cleanState(); old.schemaVersion = '2.5';
+        if (!has(checks.checkSchema(old), 'diagnostic.schemaOld', 'warning')) throw new Error('old format not flagged');
+        const oldTasks = cleanState(); delete oldTasks.data.routine['test-cycle'].tasks[0].schemaVersion;
+        const t = checks.checkSchema(oldTasks).find(f => f.key === 'diagnostic.tasksOldFormat');
+        if (!t || t.vars.count !== 1) throw new Error('an older-format task not counted');
+        if (!has(checks.checkStorage(90, 100), 'diagnostic.storageTight', 'warning') || !has(checks.checkStorage(10, 100), 'diagnostic.storageOk', 'ok')) throw new Error('storage thresholds');
     });
 
-    await test('validateSchema reports a healthy schema as needing no migration', async () => {
-        // Baseline: production-shaped data must come back clean, so the
-        // "flags" tests below prove detection rather than a constant.
-        validateSchema();
-        await new Promise(r => setTimeout(r, 1000));
-        if (!outputText().includes('Tasks needing migration: 0')) {
-            throw new Error(`expected 0 needing migration, got: "${outputText()}"`);
+    await test('Full Diagnostic: a cut-off tab is a problem with what to do, never "healthy"', async () => {
+        const realState = localStorage.getItem('miniCycleData');
+        localStorage.setItem('miniCycleData', JSON.stringify(cleanState()));
+        setTestingModalCoreDependencies({ AppState: { isReady: () => false, get: () => null, update: async () => {} } });
+        try {
+            const findings = await diagnostics.runHealthCheck();
+            const text = outputText();
+            if (!has(findings, 'diagnostic.tabNotConnected', 'problem')) throw new Error(`not reported: ${keysOf(findings).join(', ')}`);
+            if (text.includes(getLabel('diagnostic.verdictHealthy'))) throw new Error('said healthy');
+            if (!text.includes(getLabel('diagnostic.fixRefreshTab'))) throw new Error('no "what to do"');
+            if (!diagnostics.getLastDiagnosticReport()?.includes(getLabel('diagnostic.tabNotConnected'))) throw new Error('report not kept for the debug package');
+        } finally {
+            setTestingModalCoreDependencies({ AppState: mockAppState });
+            if (realState === null) localStorage.removeItem('miniCycleData'); else localStorage.setItem('miniCycleData', realState);
         }
     });
 
-    await test('validateSchema flags tasks with a missing or outdated schemaVersion', async () => {
-        // The REAL signal. This previously tested `cycle.schemaVersion`, a field
-        // production never writes — so the check could not fire on real data and
-        // the tool always reported "valid". A task with no schemaVersion is what
-        // genuinely-unmigrated data looks like.
-        delete mockState.data.routine['test-cycle'].tasks[0].schemaVersion;
+    await test('Check Data Integrity and Validate Schema draw the same checks, at once', () => {
+        diagnostics.checkDataIntegrity();
+        if (!outputText().includes(getLabel('diagnostic.dataSound', { count: 1, vars: { count: 1 } }))) throw new Error(`integrity: "${outputText()}"`);
+        ensureOutput();
         mockState.data.routine['test-cycle'].tasks[1].schemaVersion = 1;
-        validateSchema();
-        await new Promise(r => setTimeout(r, 1000));
-        if (!outputText().includes('Tasks needing migration: 2')) {
-            throw new Error(`expected 2 tasks needing migration, got: "${outputText()}"`);
-        }
-        mockState = cleanState();
+        diagnostics.validateSchema();
+        if (!outputText().includes(getLabel('diagnostic.tasksOldFormat', { count: 1, vars: { count: 1 } }))) throw new Error(`schema: "${outputText()}"`);
     });
 
-    await test('validateSchema warns when the top-level schema version is not current', async () => {
-        mockState.metadata.schemaVersion = '2.0';
-        validateSchema();
-        await new Promise(r => setTimeout(r, 1000));
-        if (!outputText().includes('expected 2.6')) {
-            throw new Error(`expected an outdated-schema note, got: "${outputText()}"`);
+    // =====================================================
+    // Repair Corrupted Data: never "healthy" without having looked
+    // =====================================================
+    resultsDiv.innerHTML += '<h4>🔧 Repair Corrupted Data</h4>';
+
+    await test('REGRESSION: in a tab cut off from its data, the repair says so and changes nothing', async () => {
+        const realState = localStorage.getItem('miniCycleData');
+        const stored = JSON.stringify(cleanState());
+        localStorage.setItem('miniCycleData', stored);
+        let updates = 0;
+        setTestingModalCoreDependencies({ AppState: { isReady: () => false, get: () => null, update: async () => { updates++; } } });
+        try {
+            analysis.repairData();
+            await new Promise(r => setTimeout(r, 50));
+            const text = outputText();
+            if (!text.includes(getLabel('diagnostic.repairNotConnected'))) throw new Error(`got: "${text}"`);
+            if (/healthy/i.test(text) || text.includes(getLabel('notify.analysisNoRepairs'))) throw new Error('reported a result without having looked');
+            if (updates !== 0 || localStorage.getItem('miniCycleData') !== stored) throw new Error('something was written');
+        } finally {
+            setTestingModalCoreDependencies({ AppState: mockAppState });
+            if (realState === null) localStorage.removeItem('miniCycleData'); else localStorage.setItem('miniCycleData', realState);
         }
-        mockState = cleanState();
+    });
+
+    await test('repair: opens a routine when none is open, gives a duplicate its own id, and adds no `mode`', async () => {
+        // Not keyed 'test-cycle': the repair offers to remove that key as leftover test data.
+        const routine0 = mockState.data.routine['test-cycle'];
+        mockState.data.routine = { 'routine-a': { ...routine0, id: 'routine-a' } };
+        mockState.appState.activeRoutineId = null;
+        mockState.data.routine['routine-a'].tasks.push({ id: 't1', text: 'Twin', completed: false, schemaVersion: 2 });
+        setTestingModalCoreDependencies({ AppState: { isReady: () => true, get: () => mockState, update: async (fn) => fn(mockState) }, backupManager: { createManualBackup: async () => ({}) } });
+        try {
+            analysis.repairData();
+            await new Promise(r => setTimeout(r, 100));
+            const routine = mockState.data.routine['routine-a'];
+            if (mockState.appState.activeRoutineId !== 'routine-a') throw new Error(`no routine opened: ${outputText()}`);
+            const ids = routine.tasks.map(t => t.id);
+            if (new Set(ids).size !== ids.length || ids[0] !== 't1') throw new Error(`ids ${ids.join(',')}: the first keeps t1, the twin gets its own`);
+            if ('mode' in routine) throw new Error('wrote the retired `mode` field');
+            if ('settings' in mockState.data) throw new Error('wrote settings under data (they live at the top)');
+            if (/settings object/i.test(outputText())) throw new Error('reported a settings repair that is not one');
+        } finally {
+            setTestingModalCoreDependencies({ AppState: mockAppState, backupManager: null });
+        }
     });
 
     // =====================================================

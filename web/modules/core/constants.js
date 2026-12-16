@@ -156,6 +156,7 @@ export const TASK_TIMEOUTS = Object.freeze({
  * @constant {Object}
  */
 export const UI_TIMEOUTS = Object.freeze({
+    DIAG_TAB_WATCH: 3000,                  // 3s - Full Diagnostic watches for other tabs' saves this long (testing/diagnosticChecks.js)
     RECREATE_LANDING_DELAY: 350,   // modal close animation + panel switch before scrolling to a recreated task
     RECREATE_FLASH: 2000,          // how long a recreated row keeps its highlight
     CYCLE_SWITCH_TRANSITION: 300,  // 300ms - Delay during cycle switch
@@ -504,6 +505,10 @@ export const LIMITS = Object.freeze({
     RATING_HISTORY: 10,            // Max entries kept in userProgress.uxRatingHistory
     CONSOLE_BUFFER_MAX: 500,       // Max console log entries kept in the in-memory buffer
     CONSOLE_BUFFER_TRIM_TARGET: 100, // After overflow, trim the buffer down to this size
+    // Saves by OTHER tabs during one Full Diagnostic watch (UI_TIMEOUTS.DIAG_TAB_WATCH)
+    // that read as tabs overwriting each other rather than another tab in use.
+    // Measured Dec 2026: the cross-tab write loop rewrote storage ~15 times a second.
+    DIAG_OTHER_TAB_WRITES: 5,
     STORAGE_WARNING_PERCENTAGE: 75,  // Show storage warning notification when localStorage usage exceeds this percentage
     BACKUP_REMINDER_EVERY_N_CYCLES: 25,  // Trigger backup reminder every N completed cycles
     BACKUP_REMINDER_EVERY_N_TASKS: 100,  // Trigger backup reminder every N cleared tasks (To-Do mode)

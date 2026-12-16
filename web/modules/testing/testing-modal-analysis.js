@@ -15,10 +15,11 @@ import {
 } from './testing-modal-core.js';
 import { STORAGE_KEYS, UI_TIMEOUTS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS, SCHEMA } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { collectFindings, formatFindings, getLastDiagnosticReport } from './testing-modal-diagnostics.js';
 // Local-midnight parse: date-only dueDates read as UTC midnight counted an
 // extra task as overdue in negative UTC offsets.
 import { parseDateAsLocal } from '../recurring/recurringDateUtils.js';
-import { getAutoClear, getAutoClearSettings, getRoutines, setAutoClearSettings } from '../utils/cycleMode.js';
+import { getAutoClear, getAutoClearSettings, getRoutines, setAutoClearSettings, getCycleMode } from '../utils/cycleMode.js';
 import { hasPriority } from '../utils/priorityLevel.js';
 
 // ==========================================
@@ -51,111 +52,52 @@ export function setupAnalysisButtons() {
  */
 export function runFullAnalysis() {
     const deps = getDeps();
-    appendToTestResults("=".repeat(50) + "\n");
-    appendToTestResults("RUNNING FULL DATA ANALYSIS\n");
-    appendToTestResults("=".repeat(50) + "\n\n");
+    const rule = "=".repeat(50);
+    appendToTestResults(`${rule}\n${getLabel('diagnostic.analysisHeading')}\n${rule}\n\n`);
     showNotification(getLabel('notify.analysisRunning'), "info", UI_TIMEOUTS.NOTIFICATION_LONG);
 
-    const state = deps.AppState?.get();
+    const state = deps.AppState?.isReady?.() === true ? deps.AppState.get() : null;
     if (!state) {
-        appendToTestResults("No state data available\n\n");
+        appendToTestResults(`${getLabel('diagnostic.tabNotConnected')}\n\n`);
         showNotification(getLabel('notify.diagNoData'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
         return;
     }
 
-    const cycles = getRoutines(state) || {};
-    const metadata = state.metadata || {};
-
-    // ROUTINE ANALYSIS
-    appendToTestResults("ROUTINE ANALYSIS\n");
-    appendToTestResults("-".repeat(30) + "\n");
-
-    let totalCycles = 0;
-    let totalTasks = 0;
-    let completedTasks = 0;
-    let recurringTasks = 0;
-    let cyclesWithAutoMode = 0;
-
-    Object.values(cycles).forEach(cycle => {
-        totalCycles++;
-        if (cycle.mode === 'auto' || cycle.autoReset) cyclesWithAutoMode++;
-        cycle.tasks?.forEach(task => {
-            totalTasks++;
-            if (task.completed) completedTasks++;
-            if (task.recurring || task.recurringTemplateId) recurringTasks++;
-        });
-    });
-
-    appendToTestResults(`- Total Routines: ${totalCycles}\n`);
-    appendToTestResults(`- Total Tasks: ${totalTasks}\n`);
-    appendToTestResults(`- Completed: ${completedTasks} (${totalTasks > 0 ? ((completedTasks / totalTasks) * 100).toFixed(1) : 0}%)\n`);
-    appendToTestResults(`- Recurring: ${recurringTasks}\n`);
-    appendToTestResults(`- Auto Mode Routines: ${cyclesWithAutoMode}\n\n`);
-
-    // TASK ANALYSIS
-    appendToTestResults("TASK ANALYSIS\n");
-    appendToTestResults("-".repeat(30) + "\n");
-
-    let prioritizedTasks = 0;
-    let tasksWithDueDates = 0;
-    let overdueTasks = 0;
-    let tasksWithReminders = 0;
-    let deleteWhenCompleteTasks = 0;
+    // What is IN the routines. Whether anything is WRONG is Full Diagnostic's
+    // question: this used to run a second, slightly different integrity scan
+    // of its own, so the two buttons could disagree (Dec 2026).
+    const routines = getRoutines(state) || {};
+    const counts = { routines: 0, tasks: 0, completed: 0, recurring: 0, auto: 0, manual: 0, todo: 0, priority: 0, due: 0, overdue: 0, reminders: 0, clearing: 0 };
     const today = new Date();
-
-    Object.values(cycles).forEach(cycle => {
-        cycle.tasks?.forEach(task => {
-            if (hasPriority(task)) prioritizedTasks++;
+    Object.values(routines).forEach(routine => {
+        counts.routines++;
+        counts[getCycleMode(routine)]++;
+        (routine.tasks || []).forEach(task => {
+            counts.tasks++;
+            if (task.completed) counts.completed++;
+            if (task.recurring) counts.recurring++;
+            if (hasPriority(task)) counts.priority++;
             if (task.dueDate) {
-                tasksWithDueDates++;
-                if ((parseDateAsLocal(task.dueDate) || new Date(task.dueDate)) < today) overdueTasks++;
+                counts.due++;
+                if ((parseDateAsLocal(task.dueDate) || new Date(task.dueDate)) < today) counts.overdue++;
             }
-            if (task.remindersEnabled) tasksWithReminders++;
-            if (getAutoClear(task, cycle, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS) || getAutoClearSettings(task)?.todo) {
-                deleteWhenCompleteTasks++;
-            }
+            if (task.remindersEnabled) counts.reminders++;
+            if (getAutoClear(task, routine, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS)) counts.clearing++;
         });
     });
+    const percent = counts.tasks > 0 ? ((counts.completed / counts.tasks) * 100).toFixed(1) : '0';
+    const line = (key, vars) => appendToTestResults(`- ${getLabel(key, { count: vars.count, vars })}\n`);
+    line('diagnostic.analysisRoutines', { count: counts.routines, auto: counts.auto, manual: counts.manual, todo: counts.todo });
+    line('diagnostic.analysisTasks', { count: counts.tasks, completed: counts.completed, percent });
+    line('diagnostic.analysisRecurring', { count: counts.recurring });
+    line('diagnostic.analysisPriority', { count: counts.priority });
+    line('diagnostic.analysisDue', { count: counts.due, overdue: counts.overdue });
+    line('diagnostic.analysisReminders', { count: counts.reminders });
+    line('diagnostic.analysisClearing', { count: counts.clearing });
+    appendToTestResults(`- ${getLabel('diagnostic.schemaCurrent', { vars: { version: state.schemaVersion || state.metadata?.schemaVersion || SCHEMA.CURRENT } })}\n\n`);
+    appendToTestResults(`${getLabel('diagnostic.analysisSeeDiagnostic')}\n\n`);
 
-    appendToTestResults(`- High Priority: ${prioritizedTasks}\n`);
-    appendToTestResults(`- With Due Dates: ${tasksWithDueDates}\n`);
-    appendToTestResults(`- Overdue: ${overdueTasks}\n`);
-    appendToTestResults(`- With Reminders: ${tasksWithReminders}\n`);
-    appendToTestResults(`- Delete When Complete: ${deleteWhenCompleteTasks}\n\n`);
-
-    // DATA ISSUES
-    appendToTestResults("DATA ISSUES SCAN\n");
-    appendToTestResults("-".repeat(30) + "\n");
-
-    const issues = [];
-    Object.entries(cycles).forEach(([cycleId, cycle]) => {
-        if (!cycle.tasks) issues.push(`Routine "${cycle.title || cycleId}" missing tasks array`);
-        if (!cycle.title) issues.push(`Routine "${cycleId}" missing title`);
-        cycle.tasks?.forEach((task, index) => {
-            if (task.id === undefined) issues.push(`Task ${index} in "${cycle.title}" missing ID`);
-            if (!task.text || task.text.trim() === '') issues.push(`Task ${index} in "${cycle.title}" has empty text`);
-            if (task.recurring && (!task.recurringSettings || Object.keys(task.recurringSettings).length === 0)) {
-                issues.push(`Task "${task.text}" marked recurring but missing settings`);
-            }
-        });
-    });
-
-    if (issues.length === 0) {
-        appendToTestResults("No data issues found!\n\n");
-    } else {
-        appendToTestResults(`Found ${issues.length} issues:\n`);
-        issues.forEach(issue => appendToTestResults(`  - ${issue}\n`));
-        appendToTestResults("\n");
-    }
-
-    // SUMMARY
-    appendToTestResults("=".repeat(50) + "\n");
-    appendToTestResults("ANALYSIS COMPLETE\n");
-    appendToTestResults(`Schema Version: ${metadata.schemaVersion || SCHEMA.CURRENT}\n`);
-    appendToTestResults("=".repeat(50) + "\n\n");
-
-    const status = issues.length === 0 ? "success" : "warning";
-    showNotification(getLabel('notify.analysisComplete', { vars: { routineCount: totalCycles, taskCount: totalTasks, issueCount: issues.length } }), status, UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+    showNotification(getLabel('notify.analysisComplete', { vars: { routineCount: counts.routines, taskCount: counts.tasks } }), "success", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
 }
 
 /**
@@ -184,7 +126,19 @@ export function exportDebugData() {
             )
         ),
         performanceData: performance.getEntriesByType("navigation")[0],
-        memoryInfo: performance.memory || "Not available"
+        memoryInfo: performance.memory || "Not available",
+        // What the Full Diagnostic would say, so one file tells the story: the
+        // checks run now (all but the few-second watch for other tabs), plus
+        // the last Full Diagnostic's report when one ran this session. Captured
+        // console logs are in `localStorage` above (miniCycle_console_logs).
+        diagnostic: {
+            now: formatFindings(collectFindings(null)),
+            lastFull: getLastDiagnosticReport()
+        },
+        capturedLogs: (() => {
+            try { return getDeps().consoleCapture?.getConsoleCaptureStats?.() || null; }
+            catch (e) { return null; }
+        })()
     };
 
     const blob = new Blob([JSON.stringify(debugData, null, 2)], { type: 'application/json' });
@@ -281,8 +235,19 @@ export function repairData() {
     appendToTestResults("Repairing Data Issues...\n");
     showNotification(getLabel('notify.analysisRepairing'), "warning", UI_TIMEOUTS.NOTIFICATION_LONG);
 
-    setTimeout(() => {
-        // Debug: Log what deps contains
+    {
+        // A tab not connected to its data (another tab reset or replaced it)
+        // has a document in storage and none loaded. Its saves are skipped, so
+        // a repair here changes nothing — and the report, built from what the
+        // skipped step found, used to say "data is healthy" without having
+        // looked (Dec 2026, four tabs and a factory reset). Say so instead.
+        let storedRaw = null;
+        try { storedRaw = localStorage.getItem(STORAGE_KEYS.DATA); } catch (e) { /* storage blocked — treated as nothing saved */ }
+        if (deps.AppState && deps.AppState.isReady?.() !== true && storedRaw) {
+            appendToTestResults(`${getLabel('diagnostic.repairNotConnected')}\n\n`);
+            showNotification(getLabel('diagnostic.repairNotConnected'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
+            return;
+        }
 
         let state = deps.AppState?.get?.();
 
@@ -356,12 +321,13 @@ export function repairData() {
                     repairs.push(`Fixed missing title for cycle ${cycleId}`);
                 }
 
-                if (!cycle.mode) {
-                    cycle.mode = 'manual';
-                    repairs.push(`Added default mode to "${cycle.title}"`);
-                }
+                // (A `mode` field was "repaired" in here until Dec 2026: routines
+                // have no such field since 2.6 — the mode is autoReset +
+                // deleteCheckedTasks — so every run reported a repair for every
+                // routine and wrote a dead field into it.)
 
                 const validTasks = [];
+                const seenIds = new Set();
                 cycle.tasks.forEach((task, index) => {
                     if (!task || typeof task !== 'object') {
                         repairs.push(`Removed corrupted task at index ${index} in "${cycle.title}"`);
@@ -371,7 +337,14 @@ export function repairData() {
                     if (task.id === undefined || task.id === null) {
                         task.id = generateRepairedTaskId(index);
                         repairs.push(`Generated unique ID for task in "${cycle.title}"`);
+                    } else if (seenIds.has(task.id)) {
+                        // A second task with the same id: completing, editing or
+                        // undoing one acts on the other. The first keeps the id
+                        // (and any recurring template filed under it).
+                        task.id = generateRepairedTaskId(index);
+                        repairs.push(getLabel('diagnostic.repairDuplicateId', { vars: { routine: cycle.title, task: task.text } }));
                     }
+                    seenIds.add(task.id);
 
                     if (!task.text || typeof task.text !== 'string') {
                         task.text = task.text ? String(task.text) : `Task ${task.id}`;
@@ -396,6 +369,12 @@ export function repairData() {
 
             // Fix active cycle reference
             const activeCycleKey = appState?.activeRoutineId;
+            // None open while routines exist: every Add fails with "No active
+            // cycle found". Open the first one (the Full Diagnostic reports it).
+            if (appState && !activeCycleKey && Object.keys(data.routine).length > 0) {
+                appState.activeRoutineId = Object.keys(data.routine)[0];
+                repairs.push(getLabel('diagnostic.repairOpenedRoutine', { vars: { routine: data.routine[appState.activeRoutineId]?.title || appState.activeRoutineId } }));
+            }
             if (activeCycleKey) {
                 const activeCycleExists = data.routine[activeCycleKey];
                 if (!activeCycleExists) {
@@ -410,11 +389,10 @@ export function repairData() {
                 }
             }
 
-            // Fix missing settings
-            if (!data.settings || typeof data.settings !== 'object') {
-                data.settings = {};
-                repairs.push("Created missing settings object");
-            }
+            // (A "missing settings" repair stood here until Dec 2026. It looked
+            // for `data.settings`, but settings are at the top of the document
+            // (state.settings), so it "repaired" on every run, reported a
+            // repair that was not one, and wrote an empty object nothing reads.)
         }
 
         // Report what the repair pass did (called after repairs are applied).
@@ -431,14 +409,14 @@ export function repairData() {
                 appendToTestResults(`- Repair details:\n`);
                 repairs.forEach(r => appendToTestResults(`  - ${r}\n`));
             } else {
-                appendToTestResults(`- No issues found - data is healthy!\n`);
+                appendToTestResults(`- ${getLabel('notify.analysisNoRepairs')}\n`);
             }
             appendToTestResults("\n");
 
             if (testDataFound.length > 0) {
-                showNotification(`Removed ${testDataFound.length} test cycle(s), made ${repairs.length} total repairs`, "success", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+                showNotification(getLabel('diagnostic.repairDoneWithTestData', { vars: { removed: testDataFound.length, count: repairs.length } }), "success", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
             } else if (repairs.length > 0) {
-                showNotification(`Made ${repairs.length} repairs`, "success", UI_TIMEOUTS.NOTIFICATION_LONG);
+                showNotification(getLabel('diagnostic.repairDone', { count: repairs.length, vars: { count: repairs.length } }), "success", UI_TIMEOUTS.NOTIFICATION_LONG);
             } else {
                 showNotification(getLabel('notify.analysisNoRepairs'), "success", UI_TIMEOUTS.NOTIFICATION_SHORT);
             }
@@ -448,7 +426,7 @@ export function repairData() {
         // to be deleted) get explicit consent naming them — this button ships in
         // the Diagnostics modal behind a plain Settings button, so the person
         // clicking it is someone who already thinks their data is broken.
-        const applyRepairs = () => {
+        const applyRepairs = async () => {
             if (useLocalStorage) {
                 appendToTestResults("Using localStorage fallback for repairs...\n");
                 performRepairs(state.data, state.appState);
@@ -465,9 +443,19 @@ export function repairData() {
                     appendToTestResults(`ERROR: Failed to save repairs: ${e.message}\n`);
                 }
             } else {
-                deps.AppState.update(appState => {
+                // Awaited, and checked: update() skips its producer when the
+                // state is not ready, and the report below is built from what
+                // the producer found — so a skipped repair read as "healthy".
+                let ran = false;
+                await deps.AppState.update(appState => {
+                    ran = true;
                     performRepairs(appState.data, appState.appState);
                 }, true);
+                if (!ran) {
+                    appendToTestResults(`${getLabel('diagnostic.repairNotSaved')}\n\n`);
+                    showNotification(getLabel('diagnostic.repairNotSaved'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
+                    return;
+                }
             }
             reportResults();
         };
@@ -493,7 +481,7 @@ export function repairData() {
                 showNotification(getLabel('notify.analysisBackupFailed'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
                 return;
             }
-            applyRepairs();
+            await applyRepairs();
         };
 
         // safeShowConfirmationModal answers via `callback` on the real modal but
@@ -532,7 +520,6 @@ export function repairData() {
         // Nothing would be deleted — the remaining repairs only fix malformed
         // fields and drop non-object junk. Still backed up.
         backupThenApply();
-
-    }, 1000);
+    }
 }
 
