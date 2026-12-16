@@ -828,6 +828,33 @@ export async function runUndoRedoManagerTests(resultsDiv, isPartOfSuite = false)
         }
     });
 
+    await test('REGRESSION: Redo that brings back every task done hands it to cycle completion', async () => {
+        // Dec 2026 report: Undo during the reset's delay, then Redo, brought the
+        // last task back checked and the list never reset. Checking the box runs
+        // checkMiniCycle; a restore writes state directly, so nothing did.
+        const mockDeps = createMockDependencies();
+        mockDeps.AppGlobalState.isInitializing = false;
+        let checks = 0;
+        mockDeps.checkMiniCycle = () => { checks++; };
+        setUndoRedoManagerDependencies(mockDeps);
+
+        await captureStateSnapshot(mockDeps.AppState.get());
+        await new Promise(resolve => setTimeout(resolve, 350));
+        // task-2 is already done; completing task-1 finishes the routine.
+        await mockDeps.AppState.update(state => {
+            state.data.routine['Test Cycle'].tasks[0].completed = true;
+        });
+        await captureStateSnapshot(mockDeps.AppState.get());
+
+        await performStateBasedUndo();
+        if (checks !== 0) throw new Error(`an undo that leaves a task unchecked must not complete the cycle (${checks} checks)`);
+
+        await performStateBasedRedo();
+        const tasks = mockDeps.AppState.get().data.routine['Test Cycle'].tasks;
+        if (!tasks.every(t => t.completed)) throw new Error('redo should restore every task done');
+        if (checks !== 1) throw new Error(`redo landing on every task done should run cycle completion once, ran ${checks}`);
+    });
+
     await test('undo names the step it takes back, redo the step it repeats', async () => {
         // An undone delete used to say "Undone: Task added" — the undo's own
         // effect, read off a diff that runs current → restored (Oct 2026).

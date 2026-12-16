@@ -904,6 +904,67 @@ async function journeyPinnedRecurringReset(browser, baseURL) {
     return { name: 'a pinned recurring task reads unchecked after an Auto Cycle reset', failures };
 }
 
+// Dec 2026 report: Undo pressed while an Auto Cycle routine was about to reset
+// put the last task back unchecked (right), but Redo then brought it back checked
+// and the list never reset. A restore writes state directly, so the completion
+// check that the checkbox runs never ran.
+async function journeyUndoRedoDuringReset(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            const routine = d.data.routine[d.appState.activeRoutineId];
+            routine.autoReset = true;
+            routine.deleteCheckedTasks = false;
+            routine.cycleCount = 3;
+            routine.tasks = ['One', 'Two', 'Three'].map((text, i) => ({ id: `ur-${i}`, text, completed: false, recurring: false,
+                autoClear: { cycle: false, todo: false }, schemaVersion: 2 }));
+            routine.recurringTemplates = {};
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.evaluate(normalizeLayoutInPage);
+        await page.waitForTimeout(600);
+
+        const routineNow = () => page.evaluate(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData'));
+            const r = p.data.routine[p.appState.activeRoutineId];
+            return { done: r.tasks.map(t => (t.completed ? 1 : 0)).join(''), cycleCount: r.cycleCount,
+                boxes: [...document.querySelectorAll('#taskList .task input[type="checkbox"]')].map(b => (b.checked ? 1 : 0)).join('') };
+        });
+        for (const id of ['ur-0', 'ur-1', 'ur-2']) {
+            await page.evaluate((taskId) => document.querySelector(`#taskList .task[data-task-id="${taskId}"] input[type="checkbox"]`)?.click(), id);
+            if (id !== 'ur-2') await page.waitForTimeout(400);
+        }
+        // Undo inside the reset's delay.
+        await page.waitForTimeout(150);
+        await page.evaluate(() => document.getElementById('undo-btn')?.click());
+        await page.waitForTimeout(2500);
+        const afterUndo = await routineNow();
+        record('Undo puts the last task back unchecked and the routine does not reset',
+            afterUndo.done === '110' && afterUndo.cycleCount === 3 && afterUndo.boxes === '110', JSON.stringify(afterUndo));
+
+        await page.evaluate(() => document.getElementById('redo-btn')?.click());
+        const reset = await page.waitForFunction(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData'));
+            const r = p.data.routine[p.appState.activeRoutineId];
+            return r.cycleCount === 4 && r.tasks.every(t => t.completed !== true);
+        }, null, { timeout: 8000 }).then(() => true, () => false);
+        await page.waitForTimeout(800);
+        const afterRedo = await routineNow();
+        record('Redo completes the task again and the routine resets', reset && afterRedo.boxes === '000', JSON.stringify(afterRedo));
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'Undo while a routine resets, then Redo, resets it', failures };
+}
+
 async function journeyRecurring(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
@@ -8942,6 +9003,7 @@ const JOURNEYS = [
     { name: 'core (add → persist → cycle → offline)', fn: journeyCore },
     { name: 'routine switching', fn: journeyRoutineSwitch },
     { name: 'undo / redo', fn: journeyUndoRedo },
+    { name: 'Undo while a routine resets, then Redo, resets it', fn: journeyUndoRedoDuringReset },
     { name: 'theme & settings persistence', fn: journeyTheme },
     { name: "device dark mode with the app in light mode keeps the app's colours", fn: journeyDeviceDarkAppLight },
     { name: 'recurring tasks', fn: journeyRecurring },

@@ -35,7 +35,7 @@ import { LIMITS, DEBOUNCE, DOM_IDS, APP_VERSION, UI_TIMEOUTS, EVENTS } from '../
 // Aug 2026. The parent calls `computeTransactionDiff`, which is the entry point;
 // undo also calls `describeChange` directly, to name the step it takes back.
 import { computeTransactionDiff, describeChange } from './undoTransactionDiff.js';
-import { clearsCountTowardAchievements, getActiveRoutine, getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
+import { areAllTasksComplete, clearsCountTowardAchievements, getActiveRoutine, getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { undoRedoShortcut } from '../utils/keyboardNav.js';
 
 // Re-exported because it was part of this module's public surface before the
@@ -290,7 +290,8 @@ const di = createDIModule('UndoRedoManager', {
   syncModeFromToggles: optional(null),  // () => void — syncs delete-checked/auto-reset toggles from state
   refreshThemeLabels: optional(null),  // () => void — refreshes vocab theme labels/colors after undo/redo
   updateRecurringPanel: optional(null),  // () => void — refreshes recurring panel after undo/redo
-  refreshTaskViewLayout: optional(null)  // () => void — reconciles drag positions after undo/redo restores state.settings.taskViewLayout
+  refreshTaskViewLayout: optional(null),  // () => void — reconciles drag positions after undo/redo restores state.settings.taskViewLayout
+  checkMiniCycle: optional(null)  // () => void — completes the cycle when a restore lands on every task done (see resumeCycleCompletion)
 });
 
 // Module-level state: whether the AppState.update wrapper is installed (the
@@ -973,6 +974,22 @@ function countStepsThatChangeState(stack) {
 }
 
 /**
+ * Finish the cycle a restore left complete.
+ *
+ * Checking the last box is what completes a cycle: its change handler calls
+ * checkMiniCycle, which resets the list in Auto Cycle mode. A restore writes the
+ * tasks straight into state, so nothing ran it. Undo during the reset's delay
+ * pushes the all-done state onto the redo stack; Redo then brought every task
+ * back checked and the list never reset (Dec 2026 report). Only when every task
+ * is done — checkMiniCycle itself decides whether the mode resets.
+ * @returns {void}
+ */
+function resumeCycleCompletion() {
+  if (!areAllTasksComplete(getActiveRoutine(_deps.AppState.get()))) return;
+  _deps.checkMiniCycle?.();
+}
+
+/**
  * Perform undo operation
  */
 export async function performStateBasedUndo() {
@@ -1099,6 +1116,8 @@ export async function performStateBasedUndo() {
     _deps.refreshTaskViewLayout?.();
 
     updateUndoRedoButtons();
+
+    resumeCycleCompletion();
 
     // ✅ Save updated stacks to IndexedDB (async, doesn't block UI)
     // Use current cycle (undo never switches cycles)
@@ -1300,6 +1319,8 @@ export async function performStateBasedRedo() {
     _deps.refreshTaskViewLayout?.();
 
     updateUndoRedoButtons();
+
+    resumeCycleCompletion();
 
     // ✅ Save updated stacks to IndexedDB (async, doesn't block UI)
     // Use current cycle (redo never switches cycles)

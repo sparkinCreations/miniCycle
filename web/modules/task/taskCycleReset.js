@@ -54,7 +54,7 @@ import { applyTaskStatusLabel } from './taskUtils.js';
 import { TASK_TIMEOUTS, UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, MILESTONES, LIMITS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { themeWordVars } from '../labels/themeWords.js';
-import { autoClearFields, clearsCountTowardAchievements, getActiveRoutine, getActiveRoutineId, getAutoClear, getAutoClearMode, getAutoClearSettings, getCycleMode, getRoutine, getRoutines } from '../utils/cycleMode.js';
+import { areAllTasksComplete, autoClearFields, clearsCountTowardAchievements, getActiveRoutine, getActiveRoutineId, getAutoClear, getAutoClearMode, getAutoClearSettings, getCycleMode, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { replayAnimationClass } from '../utils/motionPreference.js';
 import { priorityFields } from '../utils/priorityLevel.js';
 import { renderDueDateChip } from '../utils/dueDateUtils.js';
@@ -691,6 +691,19 @@ export async function resetTasksImpl(deps = {}) {
         // Step 3: Animate progress bar fill (delegated to cycleCompletion)
         if (typeof mergedDeps.animateProgressBarFill === 'function') {
             await mergedDeps.animateProgressBarFill();
+        }
+
+        // Step 3.1: The cycle must still be complete. Undo can land during the
+        // waits above, and resetTasksData does not re-check completion — it
+        // unchecked the task Undo had just restored, wiped due dates and counted
+        // a cycle that was never finished (Dec 2026 report: Undo pressed as the
+        // routine reset). checkMiniCycle's delay timer has the same guard; this
+        // is the window after it. Redo re-enters through checkMiniCycle, so the
+        // reset still happens if the user redoes the completion.
+        if (!areAllTasksComplete(getRoutine(mergedDeps.AppState.get(), activeCycle))) {
+            setResettingFlag(false, deps);
+            _deps.requestUIUpdate?.({ progress: true });
+            return;
         }
 
         // Step 3.5: Spin the logo (coin-flip animation)

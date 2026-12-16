@@ -638,6 +638,59 @@ export async function runTaskCycleResetTests(resultsDiv) {
         } };
     }
 
+    await test('REGRESSION: Undo during the reset\'s progress-bar wait stops the reset', async () => {
+        // Dec 2026 report: Undo pressed as the routine reset put the last task
+        // back unchecked, and the reset carried on anyway — it unchecked every
+        // task and counted a cycle that was no longer finished. The undo lands
+        // while resetTasksImpl awaits the progress-bar fill.
+        const h = makeResetHarness([
+            { id: 'A', text: 'A', autoClear: { cycle: false, todo: false } },
+            { id: 'B', text: 'B', autoClear: { cycle: false, todo: false } }
+        ], 'auto');
+        let increments = 0;
+        const deps = {
+            ...h.deps,
+            incrementCycleCount: () => { increments++; },
+            showCompletionAnimation: () => {},
+            helpWindowManager: { showCycleCompleteMessage: () => {} },
+            animateProgressBarFill: async () => { h.stateObj.data.routine.c1.tasks[1].completed = false; }
+        };
+        try {
+            await mod.resetTasksImpl(deps);
+            const tasks = h.stateObj.data.routine.c1.tasks;
+            if (tasks[0].completed !== true) throw new Error('the reset still unchecked task A after Undo unchecked B');
+            if (increments !== 0) throw new Error(`a cycle was counted for an unfinished routine (${increments})`);
+            if (mod.isResetInProgress()) throw new Error('the reset lock was left held after stopping');
+        } finally {
+            mod.clearAllTimeouts();
+            h.taskList.remove();
+        }
+    });
+
+    await test('the reset still runs when every task is done after the progress-bar wait', async () => {
+        const h = makeResetHarness([
+            { id: 'A', text: 'A', autoClear: { cycle: false, todo: false } },
+            { id: 'B', text: 'B', autoClear: { cycle: false, todo: false } }
+        ], 'auto');
+        let increments = 0;
+        const deps = {
+            ...h.deps,
+            incrementCycleCount: () => { increments++; },
+            showCompletionAnimation: () => {},
+            helpWindowManager: { showCycleCompleteMessage: () => {} },
+            animateProgressBarFill: async () => {}
+        };
+        try {
+            await mod.resetTasksImpl(deps);
+            const tasks = h.stateObj.data.routine.c1.tasks;
+            if (tasks.some(t => t.completed)) throw new Error('the reset did not uncheck the tasks');
+            if (increments !== 1) throw new Error(`expected one cycle counted, got ${increments}`);
+        } finally {
+            mod.clearAllTimeouts();
+            h.taskList.remove();
+        }
+    });
+
     await test('To-Do reset advances totalTasksCompleted by the tasks it deleted', async () => {
         // To-Do mode reads each task's `todo` key: A and B are marked, C is not.
         const h = makeResetHarness([
