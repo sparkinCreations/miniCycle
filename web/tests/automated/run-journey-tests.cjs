@@ -3045,25 +3045,25 @@ async function journeyFirstRunQuickActions(browser, baseURL) {
             'before state is ready, so _ensureData() was refused');
 
         // ── A view change, made AFTER state became ready ────────────────────
-        // VIEWS = ['pinned', 'recent', 'frequent']; the default view is 'recent',
-        // so one 'next' lands on 'frequent'.
+        // The views are tabs (Pinned · Recent · Frequent; ◀ ▶ until Dec 2026).
+        // The default view is 'recent'; the Frequent tab shows 'frequent'.
         const cycled = await page.evaluate(() => {
-            const btn = document.querySelector('.quick-actions-next');
-            if (!btn) return false;
-            btn.click();
+            const tab = document.querySelector('.quick-actions-tab[data-qa-view="frequent"]');
+            if (!tab) return false;
+            tab.click();
             return true;
         });
-        record('the panel rendered its next-view control', cycled === true,
-            'no .quick-actions-next in the DOM — the panel never built its nav, so the rest of this journey is untested');
+        record('the panel rendered its view tabs', cycled === true,
+            'no .quick-actions-tab in the DOM — the panel never built its tabs, so the rest of this journey is untested');
 
         const afterCycle = await pollFor(readQA, (v) => v?.activeView === 'frequent');
         record('a first-run view change is persisted', afterCycle?.activeView === 'frequent',
             `settings.quickActions is ${JSON.stringify(afterCycle)} — the view change never reached storage`);
 
         // ── A pin, through the real picker ──────────────────────────────────
-        // One more 'next' wraps to 'pinned', which is the view that renders empty
-        // slots; slot 0 holds the default 'stats' pin, so the first empty one is 1.
-        await page.evaluate(() => document.querySelector('.quick-actions-next')?.click());
+        // The Pinned tab: the view that renders empty slots; slot 0 holds the
+        // default 'stats' pin, so the first empty one is 1.
+        await page.evaluate(() => document.querySelector('.quick-actions-tab[data-qa-view="pinned"]')?.click());
         await page.waitForFunction(
             () => !!document.querySelector('.quick-actions-slot.empty'), null, { timeout: 8000 }
         ).catch(() => { /* reported by the assertion below */ });
@@ -6899,10 +6899,16 @@ async function journeySettingsDescribedAndTourToggle(browser, baseURL) {
         // The one Quick Actions tip: once, on the first switch (prompts were just enabled, so it is due).
         await dismissToasts();
         await page.waitForTimeout(300);
-        const tip = 'switch between Pinned';
+        const tip = 'or swipe, to switch between them';
         let tips = 0;
         for (let i = 0; i < 3; i++) {
-            await page.evaluate(() => document.querySelector('.quick-actions-next')?.click());
+            // The tab after the one showing, so each press is a switch.
+            await page.evaluate(() => {
+                const tabs = [...document.querySelectorAll('.quick-actions-tabs')].find(t => t.getClientRects().length)?.querySelectorAll('.quick-actions-tab') || [];
+                const list = [...tabs];
+                const at = list.findIndex(t => t.getAttribute('aria-selected') === 'true');
+                list[(at + 1) % list.length]?.click();
+            });
             await page.waitForTimeout(250);
             if ((await toastText()).includes(tip)) { tips++; await dismissToasts(); await page.waitForTimeout(150); }
         }

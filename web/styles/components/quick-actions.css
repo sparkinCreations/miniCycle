@@ -18,46 +18,55 @@
     -webkit-user-select: none;
 }
 
-.quick-actions-title {
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    color: var(--pref-panel-text, var(--help-window-text));
-    white-space: nowrap;
-    min-width: 100px;
-    text-align: center;
+.quick-actions-tabs {
+    /* The three views as tabs (quickActionsManager): Pinned · Recent ·
+       Frequent. Until Dec 2026 it was ◀ title ▶, and nobody found the other
+       two views. Compact on purpose: the row stays the 26px the arrows took,
+       so the main menu (which fits an iPhone 16 Pro exactly) does not start
+       to scroll, and the narrowest phones (265px of row) still fit all three. */
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-full);
+    background: var(--color-white-a10);
 }
 
-.quick-actions-nav {
-    background: var(--color-white-a10);
+/* Two classes, not one: `.menu-container button` (a class and an element)
+   would otherwise out-rank this in the main menu and put its 8px x 12px
+   padding and 14px type back, which made the menu's row 37px tall. */
+.quick-actions-tabs .quick-actions-tab {
+    margin: 0;
+    padding: var(--space-1) var(--space-2-5);
     border: none;
+    border-radius: var(--radius-full);
+    background: transparent;
     color: var(--pref-panel-text, var(--help-window-text));
-    font-size: 12px;
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-6);
+    font-family: inherit;
+    font-size: var(--font-size-xs);
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
     cursor: pointer;
     transition: background var(--transition-fast) ease, color var(--transition-fast) ease;
-    line-height: 1;
 }
 
-.quick-actions-nav .icon {
-    display: inline-flex;
-    width: 1em;
-    height: 1em;
-    vertical-align: middle;
+.quick-actions-tabs .quick-actions-tab[aria-selected="true"] {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+    font-weight: 600;
 }
 
-.quick-actions-nav .icon svg {
-    width: 100%;
-    height: 100%;
+.quick-actions-tabs .quick-actions-tab:focus-visible {
+    outline: 2px solid var(--theme-input-focus-border, var(--color-primary));
+    outline-offset: 1px;
 }
 
-.quick-actions-nav:hover {
-    background: var(--overlay-white-light);
-    color: var(--pref-panel-text, var(--help-window-text));
-}
-
-.quick-actions-nav:active {
-    transform: scale(0.95);
+/* Hover only where a pointer can hover (iOS keeps :hover after a tap). */
+@media (hover: hover) and (pointer: fine) {
+    .quick-actions-tabs .quick-actions-tab:not([aria-selected="true"]):hover {
+        background: var(--overlay-white-light);
+    }
 }
 
 .quick-actions-slots {
@@ -279,24 +288,21 @@ body.hide-quick-actions .quick-actions-menu-row {
     gap: var(--space-1-5);
 }
 
-.quick-actions-menu-row .quick-actions-title {
+/* On the menu's light surface: a dark track, and the unselected names at
+   the 70% black the row's title used (50% read 3.8:1, Dec 2026). */
+.quick-actions-menu-row .quick-actions-tabs {
+    background: var(--color-black-a5);
+}
+
+.quick-actions-menu-row .quick-actions-tab:not([aria-selected="true"]) {
     color: var(--color-black-a70);
-    /* Readable row-title text — use the token so it scales with the Font Size
-       setting and the mobile bump (was a fixed 11px). */
-    font-size: var(--font-size-xs);
-    min-width: 80px;
 }
 
-.quick-actions-menu-row .quick-actions-nav {
-    background: transparent;
-    color: var(--color-black-a70);   /* 50% read 3.8:1 (Dec 2026) */
-    font-size: 10px;
-    padding: 2px var(--space-1-5);
-}
-
-.quick-actions-menu-row .quick-actions-nav:hover {
-    background: transparent;
-    color: var(--color-black-a85);
+@media (hover: hover) and (pointer: fine) {
+    .quick-actions-menu-row .quick-actions-tab:not([aria-selected="true"]):hover {
+        background: var(--color-black-a8);
+        color: var(--color-black-a85);
+    }
 }
 
 .quick-actions-menu-row .quick-actions-slot.filled {
@@ -517,12 +523,19 @@ body.dark-mode .quick-actions-slot.empty {
 }
 
 /* Mobile menu row dark mode — override light-mode rgba(0,0,0) colors */
-body.dark-mode .quick-actions-menu-row .quick-actions-nav {
+body.dark-mode .quick-actions-menu-row .quick-actions-tabs {
+    background: var(--color-white-a8);
+}
+
+body.dark-mode .quick-actions-menu-row .quick-actions-tab:not([aria-selected="true"]) {
     color: var(--color-white-a70);   /* 50% held only 4.55:1 (Dec 2026) */
 }
 
-body.dark-mode .quick-actions-menu-row .quick-actions-nav:hover {
-    color: var(--color-white-a95);
+@media (hover: hover) and (pointer: fine) {
+    body.dark-mode .quick-actions-menu-row .quick-actions-tab:not([aria-selected="true"]):hover {
+        background: var(--color-white-a12);
+        color: var(--color-white-a95);
+    }
 }
 
 body.dark-mode .quick-actions-menu-row .quick-actions-slot.filled {

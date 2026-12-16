@@ -704,7 +704,7 @@ const EMPTY_STATES = [
     // Used arrows, the section arrows and the current mode's name beside
     // "Mode Info" were all faded (50-70%) and read 2.4-3.8:1 on its glass, in
     // light or dark (Dec 2026). axe calls glass "incomplete", so no pass saw them.
-    { name: 'main menu, sections collapsed', sel: '#current-date, .quick-actions-menu-row .quick-actions-nav, .menu-section.collapsed .menu-section-toggle, .mode-description-toggle .mode-badge', phone: true,
+    { name: 'main menu, sections collapsed', sel: '#current-date, .quick-actions-menu-row .quick-actions-tab, .menu-section.collapsed .menu-section-toggle, .mode-description-toggle .mode-badge', phone: true,
       on: async (p) => {
           await p.evaluate(() => document.querySelector('.menu-button')?.click());
           await p.waitForTimeout(600);
@@ -787,7 +787,7 @@ function measurePriorityEdge() {
 // 2.9:1, unseen because only High Contrast was gated.
 const GLASS_TARGETS = [
     { name: 'status bubble text', sel: '#help-window p', min: 4.5 },
-    { name: 'Recently Used title', sel: '#quick-actions-window .quick-actions-title', min: 4.5 },
+    { name: 'Quick Actions tabs', sel: '#quick-actions-window .quick-actions-tab', min: 4.5 },
     { name: 'Complete / Clear button text', sel: '#completeAll', min: 4.5 },
     { name: 'Focus View button (icon)', sel: '#focus-mode-btn', min: 3, everyTheme: true },
     // Focus View's own controls, white on the Help line's frost since Dec 2026

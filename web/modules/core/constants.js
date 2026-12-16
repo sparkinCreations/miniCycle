@@ -2603,10 +2603,9 @@ export const DOM_SELECTORS = Object.freeze({
 
     // ---- Quick Actions ----
     QUICK_ACTIONS_MENU_ROW: '.quick-actions-menu-row',
-    QUICK_ACTIONS_PREV: '.quick-actions-prev',
-    QUICK_ACTIONS_NEXT: '.quick-actions-next',
     QUICK_ACTIONS_HEADER: '.quick-actions-header',
-    QUICK_ACTIONS_TITLE: '.quick-actions-title',
+    QUICK_ACTIONS_TABS: '.quick-actions-tabs',     // the views' tablist (Pinned · Recent · Frequent; ◀ title ▶ until Dec 2026)
+    QUICK_ACTIONS_TAB: '.quick-actions-tab',       // one view's tab; data-qa-view names it
     QUICK_ACTIONS_PICKER: '.quick-actions-picker',
     QUICK_ACTIONS_PICKER_GRID: '.quick-actions-picker-grid',
     QUICK_ACTIONS_SLOT: '.quick-actions-slot',

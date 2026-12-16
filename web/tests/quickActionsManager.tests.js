@@ -66,38 +66,41 @@ export async function runQuickActionsManagerTests(resultsDiv) {
         if (typeof instance.init !== 'function') throw new Error('Missing init method');
     });
 
-    await test('Quick Actions ◀ ▶ arrows: a long press shows the label on touch and does not switch views', async () => {
-        const { UI_TIMEOUTS, DOM_CLASSES } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
-        const { resetLongPressHints } = await import(`../modules/utils/longPressHint.js?v=${cacheBuster}`);
-        const panel = document.createElement('div'); panel.id = 'qa-arrow-fixture';
-        panel.innerHTML = '<button class="quick-actions-nav quick-actions-prev" title="Previous view" aria-label="Previous view">◀</button>'
-            + '<button class="quick-actions-nav quick-actions-next" title="Next view" aria-label="Next view">▶</button>'
-            + '<div id="quick-actions-slots" class="quick-actions-slots"></div>';
+    await test('Quick Actions tabs: a tap shows that view, the arrow keys move along them, and the selected tab follows', async () => {
+        // Dec 2026: ◀ title ▶ became named tabs; nobody found Recent / Frequent behind the arrows.
+        const panel = document.createElement('div'); panel.id = 'qa-tabs-fixture';
+        panel.innerHTML = '<div class="quick-actions-header"><div class="quick-actions-tabs" role="tablist">'
+            + ['pinned', 'recent', 'frequent'].map((v, i) => `<button type="button" class="quick-actions-tab" role="tab" data-qa-view="${v}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${v}</button>`).join('')
+            + '</div></div><div id="quick-actions-slots" class="quick-actions-slots"></div>';
         document.body.appendChild(panel);
+        const state = { settings: { quickActions: { activeView: 'pinned', pinned: [], recent: [], usage: {} } } };
         mod.setQuickActionsManagerDependencies({
-            AppState: { get: () => ({ settings: {} }), update: () => {} },
+            AppState: { get: () => state, update: (fn) => fn(state), isReady: () => true },
             showNotification: () => {},
             safeAddEventListener: (el, ev, fn) => el.addEventListener(ev, fn),
             getElementById: (id) => document.getElementById(id),
             querySelector: (sel) => document.querySelector(sel)
         });
         const instance = new mod.QuickActionsManager();
-        let cycled = 0; instance._animatedCycleView = () => { cycled++; };
+        instance._renderAllPanels = () => instance._updateTabs();   // the slots are not under test
+        instance._showViewTip = () => {};
+        const tab = (v) => panel.querySelector(`[data-qa-view="${v}"]`);
+        const selected = () => [...panel.querySelectorAll('.quick-actions-tab')].filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.dataset.qaView);
         try {
-            instance._bindPanelEvents('qa-arrow-fixture');
-            const prev = panel.querySelector('.quick-actions-prev');
-            prev.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }));
-            await new Promise(r => setTimeout(r, UI_TIMEOUTS.LONG_PRESS_HINT + 120));
-            prev.dispatchEvent(new Event('touchend', { bubbles: true, cancelable: true }));
-            prev.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-            const hint = document.getElementById('long-press-hint');
-            if (!hint || !hint.classList.contains(DOM_CLASSES.VISIBLE) || hint.textContent !== 'Previous view') throw new Error('a long press must show "Previous view", got ' + JSON.stringify(hint && hint.textContent));
-            if (cycled !== 0) throw new Error('asking what the arrow does must not switch views');
-            prev.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));   // a plain tap later still works
-            await new Promise(r => setTimeout(r, 50));
+            instance._bindPanelEvents('qa-tabs-fixture');
+            document.body.classList.add('reduced-motion');   // straight to the view, no slide
+            tab('frequent').click();
+            if (state.settings.quickActions.activeView !== 'frequent') throw new Error(`a tap on Frequent showed ${state.settings.quickActions.activeView}`);
+            if (selected().join() !== 'frequent' || tab('frequent').tabIndex !== 0 || tab('pinned').tabIndex !== -1) throw new Error(`selected ${selected()}, tabindex not roving`);
+            tab('frequent').focus();
+            tab('frequent').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+            if (state.settings.quickActions.activeView !== 'pinned') throw new Error('ArrowRight from the last tab wraps to the first');
+            if (document.activeElement !== tab('pinned')) throw new Error('focus did not move with the arrow key');
+            tab('pinned').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+            if (state.settings.quickActions.activeView !== 'frequent') throw new Error('End goes to the last tab');
         } finally {
+            document.body.classList.remove('reduced-motion');
             panel.remove();
-            resetLongPressHints();
         }
     });
 

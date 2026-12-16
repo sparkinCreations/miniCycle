@@ -630,10 +630,6 @@ body.dark-mode .menu-container .menu-grid button:hover {
     border-color: var(--dark-border-hover);
 }
 
-/* Quick Actions title in menu */
-body.dark-mode .quick-actions-menu-row .quick-actions-title {
-    color: var(--dark-text-dim);
-}
 
 /* Menu section headers (ROUTINE ACTIONS, TASK ACTIONS & FEATURES) */
 body.dark-mode .menu-section-header {

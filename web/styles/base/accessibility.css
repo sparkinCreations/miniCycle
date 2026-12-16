@@ -216,12 +216,11 @@ body.high-contrast:not(.dark-mode) #quick-actions-window {
     backdrop-filter: none;
 }
 
-body.high-contrast:not(.dark-mode) #quick-actions-window .quick-actions-title,
-body.high-contrast:not(.dark-mode) #quick-actions-window .quick-actions-nav {
+body.high-contrast:not(.dark-mode) #quick-actions-window .quick-actions-tab:not([aria-selected="true"]) {
     color: var(--color-neutral-111111);
 }
 
-body.high-contrast:not(.dark-mode) #quick-actions-window .quick-actions-nav,
+body.high-contrast:not(.dark-mode) #quick-actions-window .quick-actions-tabs,
 body.high-contrast:not(.dark-mode) #quick-actions-window .quick-actions-slot.filled {
     background: var(--overlay-light);
     border: 1px solid var(--color-neutral-333333);
@@ -1165,11 +1164,11 @@ body.high-contrast.dark-mode .menu-section-header {
     color: var(--color-neutral-e0e0e0);
 }
 
-/* The section arrows and the Recently Used arrows take the headers' near-white:
+/* The section arrows and the Quick Actions tabs take the headers' near-white:
    the plain dark-mode slate and white read 4.1-4.5:1 on High Contrast's
    lighter section rows (Dec 2026). */
 body.high-contrast.dark-mode .menu-section-toggle,
-body.high-contrast.dark-mode .quick-actions-menu-row .quick-actions-nav {
+body.high-contrast.dark-mode .quick-actions-menu-row .quick-actions-tab:not([aria-selected="true"]) {
     color: var(--color-neutral-e0e0e0);
 }
 

@@ -33,12 +33,8 @@ import { recordActionUsage, setupActionUsageTracking, createQuickActionsDefaults
 const SLOT_COUNT = 5;
 const MAX_RECENT = 10;
 const FREQUENT_MIN_USES = 3;
+// The panel's views, in tab order (miniCycle.html: .quick-actions-tab[data-qa-view]).
 const VIEWS = ['pinned', 'recent', 'frequent'];
-const VIEW_TITLE_KEYS = {
-    pinned: 'nav.quickActions',
-    recent: 'quickAction.recentlyUsed',
-    frequent: 'quickAction.frequentlyUsed'
-};
 
 // ============================================================================
 // ACTION REGISTRY (Phase 1: 5 actions)
@@ -357,7 +353,7 @@ export class QuickActionsManager {
         this._renderPanel(DOM_IDS.QUICK_ACTIONS_MENU_SLOTS);
 
         // Update titles to match active view
-        this._updateTitles();
+        this._updateTabs();
 
         // Bind events for desktop panel
         this._bindPanelEvents(DOM_IDS.QUICK_ACTIONS_WINDOW);
@@ -429,25 +425,26 @@ export class QuickActionsManager {
     // VIEW CYCLING
     // ========================================================================
 
+    /** The view beside the active one (the header swipe). */
     cycleView(direction) {
-        const data = this._getData();
-        const currentIndex = VIEWS.indexOf(data.activeView || 'pinned');
-        let nextIndex;
+        const currentIndex = VIEWS.indexOf(this._getActiveView());
+        const nextIndex = direction === 'next'
+            ? (currentIndex + 1) % VIEWS.length
+            : (currentIndex - 1 + VIEWS.length) % VIEWS.length;
+        this.setView(VIEWS[nextIndex]);
+    }
 
-        if (direction === 'next') {
-            nextIndex = (currentIndex + 1) % VIEWS.length;
-        } else {
-            nextIndex = (currentIndex - 1 + VIEWS.length) % VIEWS.length;
-        }
-
-        const nextView = VIEWS[nextIndex];
-
+    /**
+     * Show one view (a tab, the swipe, the keyboard).
+     * @param {string} view - one of VIEWS
+     */
+    setView(view) {
+        if (!VIEWS.includes(view) || view === this._getActiveView()) return;
         this.deps.AppState.update(s => {
-            ensureQuickActions(s).activeView = nextView;
+            ensureQuickActions(s).activeView = view;
         });
-
         this._renderAllPanels();
-        this._showViewTip(nextView);
+        this._showViewTip(view);
     }
 
     /**
@@ -486,7 +483,7 @@ export class QuickActionsManager {
     _renderAllPanels() {
         this._renderPanel(DOM_IDS.QUICK_ACTIONS_SLOTS);
         this._renderPanel(DOM_IDS.QUICK_ACTIONS_MENU_SLOTS);
-        this._updateTitles();
+        this._updateTabs();
     }
 
     _renderPanel(containerId) {
@@ -588,12 +585,16 @@ export class QuickActionsManager {
         container.appendChild(fragment);
     }
 
-    _updateTitles() {
+    /**
+     * Mark the active view's tab in every panel (the menu row and the window):
+     * aria-selected, and the roving tabindex so Tab lands on the selected tab.
+     */
+    _updateTabs() {
         const view = this._getActiveView();
-        const titleKey = VIEW_TITLE_KEYS[view] || 'nav.quickActions';
-        const title = getLabel(titleKey);
-        document.querySelectorAll(DOM_SELECTORS.QUICK_ACTIONS_TITLE).forEach(el => {
-            el.textContent = title;
+        document.querySelectorAll(DOM_SELECTORS.QUICK_ACTIONS_TAB).forEach(tab => {
+            const on = tab.dataset.qaView === view;
+            tab.setAttribute('aria-selected', String(on));
+            tab.tabIndex = on ? 0 : -1;
         });
     }
 
@@ -1308,23 +1309,27 @@ export class QuickActionsManager {
             : this.deps.querySelector(panelSelector);
         if (!panel) return;
 
-        // Arrow buttons
-        const prevBtn = panel.querySelector(DOM_SELECTORS.QUICK_ACTIONS_PREV);
-        const nextBtn = panel.querySelector(DOM_SELECTORS.QUICK_ACTIONS_NEXT);
-
-        if (prevBtn) {
-            prevBtn.addEventListener('click', () => this._animatedCycleView('prev', panel));
-        }
-        if (nextBtn) {
-            nextBtn.addEventListener('click', () => this._animatedCycleView('next', panel));
-        }
-        // Icon-only arrows: `title` covers hover; on touch a long press shows the
-        // same label (the slots already do this via _addLongPressHandler). Text
-        // is read from the button at press time so a relabel is picked up.
-        for (const arrow of [prevBtn, nextBtn]) {
-            if (!arrow) continue;
-            attachLongPressHint(arrow, {
-                getText: () => arrow.getAttribute('aria-label') || arrow.title
+        // The views' tabs: a tap shows that view; the arrow keys, Home and End
+        // move along the tabs and show each (a tablist with automatic
+        // activation: the slots are cheap to draw).
+        const tablist = panel.querySelector(DOM_SELECTORS.QUICK_ACTIONS_TABS);
+        if (tablist) {
+            tablist.addEventListener('click', (e) => {
+                const tab = e.target.closest(DOM_SELECTORS.QUICK_ACTIONS_TAB);
+                if (tab && tablist.contains(tab)) this._animatedSetView(tab.dataset.qaView, panel);
+            });
+            tablist.addEventListener('keydown', (e) => {
+                const index = VIEWS.indexOf(this._getActiveView());
+                const target = {
+                    ArrowRight: VIEWS[(index + 1) % VIEWS.length],
+                    ArrowLeft: VIEWS[(index - 1 + VIEWS.length) % VIEWS.length],
+                    Home: VIEWS[0],
+                    End: VIEWS[VIEWS.length - 1]
+                }[e.key];
+                if (!target) return;
+                e.preventDefault();
+                this.setView(target);
+                tablist.querySelector(`${DOM_SELECTORS.QUICK_ACTIONS_TAB}[data-qa-view="${target}"]`)?.focus();
             });
         }
 
@@ -1347,23 +1352,32 @@ export class QuickActionsManager {
         }
     }
 
-    _animatedCycleView(direction, panel) {
+    /**
+     * Show a view with the slots sliding the way the tabs run: out toward the
+     * view left behind, in from the new one's side.
+     * @param {string} view
+     * @param {HTMLElement} panel
+     */
+    _animatedSetView(view, panel) {
+        const from = VIEWS.indexOf(this._getActiveView());
+        const to = VIEWS.indexOf(view);
+        if (to < 0 || to === from) return;
         const isReducedMotion =
             document.body.classList.contains(DOM_CLASSES.REDUCED_MOTION) ||
             document.documentElement.classList.contains(DOM_CLASSES.REDUCED_MOTION);
 
         if (isReducedMotion) {
-            this.cycleView(direction);
+            this.setView(view);
             return;
         }
 
         const slots = panel?.querySelector(DOM_SELECTORS.QUICK_ACTIONS_SLOTS);
         if (!slots) {
-            this.cycleView(direction);
+            this.setView(view);
             return;
         }
 
-        const offset = direction === 'next' ? -80 : 80;
+        const offset = to > from ? -80 : 80;
 
         // Slide out
         slots.style.transition = 'transform var(--transition-fast) ease-in, opacity var(--transition-fast) ease-in';
@@ -1375,7 +1389,7 @@ export class QuickActionsManager {
             if (fired) return;
             fired = true;
             slots.removeEventListener('transitionend', onEnd);
-            this.cycleView(direction);
+            this.setView(view);
             // Slide in from opposite side
             requestAnimationFrame(() => {
                 slots.style.transition = 'none';

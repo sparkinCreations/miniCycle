@@ -2468,6 +2468,10 @@ export const DEFAULT_LABELS = deepFreeze({
         settings:       'Settings',
         recentlyUsed:   'Recently Used',
         frequentlyUsed: 'Frequently Used',
+        // The panel's three views as tabs (miniCycle.html; quickActionsManager._updateTabs)
+        tabPinned:      'Pinned',
+        tabRecent:      'Recent',
+        tabFrequent:    'Frequent',
         addAction:      'Add action',
         pickerTitle:    'Add Quick Action',
         unpinAria:      'Unpin {name}',
@@ -2494,7 +2498,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskOptions:    'Task Options',
         // One tip, on the first switch between the three views (it was one per
         // view, so the first three switches each raised a notification).
-        tipViews:       'Use the arrows or swipe to switch between Pinned (your favorites), Recent and Frequent actions.'
+        tipViews:       'Tap Pinned (your favorites), Recent or Frequent, or swipe, to switch between them.'
     },
 
     // ========================================================================
