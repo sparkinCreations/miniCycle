@@ -494,8 +494,12 @@ export const DEFAULT_LABELS = deepFreeze({
         currentRoutine:     'Current Routine',
         completion:         '{completed} of {total} {taskWord}',
         completionRound:    'this {cycleWord}',   // follows stats.completion: on its own line on narrow cards
+        // To-Do mode has no cycles: finished tasks are cleared, not reset, so
+        // the count says what was done, and the routine line under it counts
+        // the clears (statsPanel.updateStatsPanel).
+        completionTodo:     '{completed} of {total} {taskWord} completed',
         cyclesCompleted:    '{count} {cycleWord} completed',
-        clearedTasks:       '{count} Cleared {taskWord}',
+        clearedTasks:       '{count} {taskWord} cleared',   // worded like cyclesCompleted (was "{count} Cleared {taskWord}" until Dec 2026)
         // ── REWARD VOCABULARY — keep these three distinct ──────────────────
         // Measured Aug 2026, because the words had drifted into each other and
         // the panel read like two competing answers to "what unlocks next?":
@@ -3435,6 +3439,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'stats.currentRoutine',
     'stats.completion',
     'stats.completionRound',
+    'stats.completionTodo',
     'stats.cyclesCompleted',
     'stats.clearedTasks',
     'stats.history',

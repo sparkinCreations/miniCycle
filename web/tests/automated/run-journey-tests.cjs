@@ -1251,8 +1251,9 @@ async function journeyTodoStatsSync(browser, baseURL) {
         const result = await page.evaluate(() => {
             const panelText = (document.getElementById('stats-panel')?.innerText || '')
                 .replace(/\s+/g, ' ').trim();
-            // Case-insensitive; the line reads "3 of 5 tasks this cycle" since Nov 2026.
-            const m = panelText.match(/(\d+) of (\d+) tasks? this cycle/i);
+            // Case-insensitive. To-Do mode reads "3 of 5 tasks completed" (Dec 2026;
+            // "3 of 5 tasks this cycle" before, in every mode).
+            const m = panelText.match(/(\d+) of (\d+) tasks? completed/i);
             const p = JSON.parse(localStorage.getItem('miniCycleData') || 'null');
             const id = p.appState.activeRoutineId;
             const tasks = (p.data.routine[id] || {}).tasks || [];
@@ -1270,7 +1271,9 @@ async function journeyTodoStatsSync(browser, baseURL) {
             `${result.stateTotal} task(s) left in state, expected ${expectedRemaining} ` +
             `(${pre.total} total minus ${pre.completed} completed)`);
         record('stats panel reports a task count', result.panelTotal !== null,
-            `could not parse "N of M tasks this cycle" from: ${result.panelText.slice(0, 120)}`);
+            `could not parse "N of M tasks completed" from: ${result.panelText.slice(0, 120)}`);
+        record('stats panel says nothing about a cycle in To-Do mode', !/this cycle|cycles? completed/i.test(result.panelText),
+            `To-Do mode has no cycles, the panel reads: ${result.panelText.slice(0, 160)}`);
         record('stats panel total matches state after clearing',
             result.panelTotal === result.stateTotal,
             `panel says ${result.panelTotal}, state has ${result.stateTotal} ` +

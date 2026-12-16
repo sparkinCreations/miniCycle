@@ -29,7 +29,7 @@ import { createDIModule, optional } from '../core/diBase.js';
 import { UI_TIMEOUTS, CHART, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION } from '../core/constants.js';
 import { getLabel, getIcon } from '../labels/labelResolver.js';
 import { ICONS, createIconElement } from '../utils/icons.js';
-import { getActiveRoutineId, getRoutine, getActiveRoutine } from '../utils/cycleMode.js';
+import { getActiveRoutineId, getRoutine, getActiveRoutine, getCycleMode } from '../utils/cycleMode.js';
 // Pure utility class (no side effects/module state) — safe static import.
 // Owns the ordered panel registry; statsPanel registers its panels into it.
 // See docs/archive/FOCUS_TASK_VIEW_PLAN.md Phase 0.
@@ -777,8 +777,8 @@ export class StatsPanelManager {
         const completedTasks = stateTasks.filter(t => t?.completed === true).length;
         const taskCompletionRate = totalTasks > 0 ? ((completedTasks / totalTasks) * 100).toFixed(1) + "%" : "0%";
 
-        // ✅ Detect mode: deleteCheckedTasks = true means To-Do mode
-        const isToDoMode = activeCycleData?.deleteCheckedTasks === true;
+        // To-Do mode: finished tasks are cleared, there are no cycles.
+        const isToDoMode = getCycleMode(activeCycleData) === 'todo';
 
         // ✅ Calculate progress to next milestone badge (mode-aware)
         const cycleMilestones = MILESTONES.TIERS.map(t => t.cycles);
@@ -829,15 +829,20 @@ export class StatsPanelManager {
         // ✅ Update current cycle progress text with proper singular/plural
         if (this.elements.currentCycleProgressText) {
             // "this cycle" separates this round from the all-time cycle count
-            // printed under it, so it is never dropped: CSS only moves it to its
-            // own line where the card is narrow.
+            // printed under it, so it is never dropped in the cycle modes: CSS
+            // only moves it to its own line where the card is narrow. To-Do
+            // mode has no cycle: "6 of 10 tasks completed", one line.
             const progressVars = { completed: completedTasks, total: totalTasks, taskWord: getLabel('noun.task', { count: totalTasks }), cycleWord: getLabel('noun.cycle', { count: 1 }) };
-            const progressRound = document.createElement('span');
-            progressRound.className = DOM_CLASSES.STATS_PROGRESS_ROUND;
-            progressRound.textContent = getLabel('stats.completionRound', { vars: progressVars });
             const progressText = this.elements.currentCycleProgressText;
-            progressText.textContent = `${getLabel('stats.completion', { vars: progressVars })} `;
-            progressText.appendChild(progressRound);
+            if (isToDoMode) {
+                progressText.textContent = getLabel('stats.completionTodo', { vars: progressVars });
+            } else {
+                const progressRound = document.createElement('span');
+                progressRound.className = DOM_CLASSES.STATS_PROGRESS_ROUND;
+                progressRound.textContent = getLabel('stats.completionRound', { vars: progressVars });
+                progressText.textContent = `${getLabel('stats.completion', { vars: progressVars })} `;
+                progressText.appendChild(progressRound);
+            }
         }
 
         // ✅ Show global cycles count (primary metric for rewards) with proper singular/plural
@@ -852,16 +857,20 @@ export class StatsPanelManager {
             }
         }
 
-        // ✅ Show per-cycle count (this specific routine) with proper singular/plural
+        // ✅ Show per-cycle count (this specific routine) with proper singular/plural.
+        // Not in To-Do mode, which has no cycles: its line is the cleared count below.
         if (this.elements.perCycleCount) {
             this.elements.perCycleCount.textContent =
                 getLabel('stats.cyclesCompleted', { vars: { count: perCycleCount, cycleWord: getLabel('noun.cycle', { count: perCycleCount }) } });
         }
+        this.elements.currentRoutineCycleCount?.classList.toggle(DOM_CLASSES.HIDDEN, isToDoMode);
 
-        // ✅ Show per-routine cleared tasks count (regardless of mode, if at least 1 cleared)
+        // ✅ Per-routine cleared tasks count: in the cycle modes once at least one
+        // was cleared; in To-Do mode always (it stands in for "cycles completed",
+        // so "0 tasks cleared" on a new routine, as a new cycle routine reads 0).
         const perRoutineCleared = activeCycleData?.clearedTasks?.totalCleared || 0;
         if (this.elements.currentRoutineClearedCount && this.elements.perRoutineCleared) {
-            if (perRoutineCleared > 0) {
+            if (perRoutineCleared > 0 || isToDoMode) {
                 this.elements.perRoutineCleared.textContent =
                     getLabel('stats.clearedTasks', { vars: { count: perRoutineCleared, taskWord: getLabel('noun.task', { count: perRoutineCleared }) } });
                 // Mark as having content; shown whenever it has some.
