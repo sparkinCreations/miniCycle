@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.719 |
+| **App Version** | 2.720 |
 | **Lite Version** | 2.098 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 195 |
-| **Total Tests** | 4642 |
+| **Total Modules** | 196 |
+| **Total Tests** | 4644 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 2023 |
+| **JSDoc Blocks** | 2037 |
 | **Documentation Files** | 263 |
 
 ---
@@ -47,9 +47,9 @@
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
 | `progress/` | 1 | Cycle completion tracking |
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
-| `testing/` | 9 | Test infrastructure |
+| `testing/` | 10 | Test infrastructure |
 | `other/` | 7 | Plugins, experimental |
-| **Total** | **195** | |
+| **Total** | **196** | |
 
 ---
 
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4642 |
+| Total Tests | 4644 |
 | Test Files | 158 |
 | Platforms Tested | Mac, iPad, iPhone |
 

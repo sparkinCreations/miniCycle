@@ -1,3 +1,16 @@
+## [2.720] - 2026-12-16
+- Diagnostics labels that name the browser get an app side
+- Diagnostics analysis, viewer, runner and UI: text through getLabel; AppState direct
+- WIP: diagnostics analysis/viewer/UI text to labels (in progress)
+- Diagnostics tab tools: text through getLabel, AppState unguarded
+- Diagnostics debug, console capture and backup tools: text through getLabel
+- Focus View action button: tooltip and name in the theme's words
+- v2.720 work to the rules: listener cleanup, tokens, required deps read unguarded
+- Complete / Clear button: the tooltip follows the mode
+- Quick Actions: named tabs (Pinned · Recent · Frequent) instead of ◀ ▶
+- Diagnostics: one honest verdict, and the checks that would have caught the tab loop
+
+
 ## [2.719] - 2026-12-16
 - Test count
 - Test count
