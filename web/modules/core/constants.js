@@ -137,6 +137,10 @@ export const TASK_TIMEOUTS = Object.freeze({
     UI_FUNC_CHECK_INTERVAL: 50,   // 50ms - Interval for checking UI functions
     UI_FUNC_MAX_WAIT: 100,        // 100ms - Max wait for UI functions (short timeout)
     UI_FUNC_WAIT_TOTAL: 2000,     // 2s - Total wait time for UI functions (long timeout)
+    // Auto Cycle: the pause between checking the last task and the reset, so the
+    // finished list is seen before it clears. Undo inside it stops the reset
+    // (checkMiniCycle re-checks completion when it ends).
+    AUTO_RESET_DELAY: 1000,
     POST_RESET_CLEANUP: 500,      // 500ms - Cleanup delay after reset
     RESET_LOCK_RELEASE: 1500,     // 1.5s - Release reset lock
     DELETE_NOTIFICATION: 2500,    // 2.5s - Delete notification duration

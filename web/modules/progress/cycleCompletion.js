@@ -48,7 +48,7 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS } from '../core/constants.js';
+import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLabel, getIcon } from '../labels/labelResolver.js';
 import { announce } from '../utils/announce.js';
@@ -700,7 +700,7 @@ export function checkMiniCycle(options = {}) {
                 return;
             }
 
-            // No due dates — auto-reset after 1 second (existing behavior)
+            // No due dates — auto-reset after TASK_TIMEOUTS.AUTO_RESET_DELAY
             // Store expected cycle to verify it hasn't changed during delay
             const expectedCycleId = activeCycleId;
             setTimeout(() => {
@@ -733,7 +733,7 @@ export function checkMiniCycle(options = {}) {
                 }
 
                 deps.resetTasks?.();
-            }, 1000);
+            }, TASK_TIMEOUTS.AUTO_RESET_DELAY);
             return;
         }
     }
