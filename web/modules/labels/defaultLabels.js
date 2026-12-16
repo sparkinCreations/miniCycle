@@ -3339,7 +3339,10 @@ export const DEFAULT_LABELS = deepFreeze({
         reportHeading:              'Debug report',
 
         // Browser info
-        browserInfoHeading:         'Browser information:',
+        browserInfoHeading:         {
+            browser: 'Browser information:',
+            app:     'Device information:'
+        },
         userAgent:                  'User agent: {value}',
         platform:                   'Platform: {value}',
         language:                   'Language: {value}',
@@ -3361,7 +3364,10 @@ export const DEFAULT_LABELS = deepFreeze({
 
         // Service worker update test
         swTestingUpdate:            'Testing service worker update…',
-        swNotSupported:             'Service workers are not supported in this browser',
+        swNotSupported:             {
+            browser: 'Service workers are not supported in this browser',
+            app:     'Service workers are not supported here'
+        },
         swNotRegistered:            'No service worker registered',
         swRefreshToRegister:        'Refresh the page to register the service worker',
         swFound:                    'Service worker found: {scope}',
@@ -3651,7 +3657,10 @@ export const DEFAULT_LABELS = deepFreeze({
         testsModuleRendered:        '{name}: {passed}/{total} rendered',
         testsWhileBackgrounded:     'while the tab was in the background',
         testsRerunToConfirm:        'Run again with the tab in front to confirm these.',
-        testsSeeSuiteBrowser:       'See the Test Suite Browser for details.',
+        testsSeeSuiteBrowser:       {
+            browser: 'See the Test Suite Browser for details.',
+            app:     'See the full test suite for details.'
+        },
         testsOpeningRunner:         'Opening the test runner (separate origin)…',
         testsRunning:               'Tests running…',
         testsRunnerClosesItself:    'The runner closes by itself when the tests finish.',
