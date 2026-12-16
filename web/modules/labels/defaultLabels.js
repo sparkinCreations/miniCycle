@@ -2249,11 +2249,14 @@ export const DEFAULT_LABELS = deepFreeze({
         // verb prefix when the noun ("Cycle"/"Clear") already reads as
         // an action.
         cycleActionLabel: 'Cycle',
-        cycleActionTitle: 'Complete cycle',
-        cycleActionAria:  'Complete cycle and reset tasks',
+        // Tooltip and screen-reader name in the theme's words too ("Complete
+        // this workout"); they said "cycle" and "tasks" in every theme until
+        // Dec 2026 while the visible label above followed it.
+        cycleActionTitle: 'Complete this {cycleOne}',
+        cycleActionAria:  'Complete this {cycleOne} and reset the {taskWord}',
         clearActionLabel: 'Clear\nTasks',
-        clearActionTitle: 'Clear completed tasks',
-        clearActionAria:  'Clear all completed tasks',
+        clearActionTitle: 'Clear completed {taskWord}',
+        clearActionAria:  'Clear all completed {taskWord}',
         // The Switch Mode dialog's descriptions, Focus View's own: there is no
         // "Complete Cycle" / "Clear Completed" button in Focus View, so these
         // name the round action button by its live label ({button} — the
