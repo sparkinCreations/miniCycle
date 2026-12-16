@@ -1621,6 +1621,7 @@ export const DOM_CLASSES = Object.freeze({
     // ---- Achievements / Badges ----
     UNLOCKED: 'unlocked',
     UNLOCKED_MESSAGE: 'unlocked-message',
+    THEME_UNLOCK_ITEM: 'theme-unlock-item',   // one unlocked theme in the Stats Milestones list (statsPanelRewards; stats-panel.css)
     GAME_UNLOCKED: 'game-unlocked',
     HAS_CONTENT: 'has-content',
     INFO_BTN: 'info-btn',                 // the shared ⓘ toggle (buttons.css): Stats panel, recurring popup

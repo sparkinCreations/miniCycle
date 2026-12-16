@@ -142,13 +142,18 @@ export class StatsPanelRewards {
                 const unlockedIds = vtm.getUnlockedThemeIds()
                     .filter(id => id !== 'classic' && vtm.getThemeDefinition(id) !== null);
                 if (unlockedIds.length > 0) {
-                    themeUnlockMessage.textContent = unlockedIds.map(id => {
+                    // One element per theme: a line each, or on an upright phone
+                    // one wrapping row with each name kept whole (stats-panel.css).
+                    themeUnlockMessage.replaceChildren(...unlockedIds.map(id => {
                         const def = vtm.getThemeDefinition(id);
                         // badge (not celebrate) so the list matches the badge row
                         // and the manual — 💪 Fitness, 📚 Scholar (drift-review B-03)
                         const icon = def?.icons?.badge ?? def?.icons?.celebrate ?? '✅';
-                        return `${icon} ${def.name}`;
-                    }).join('\n');
+                        const item = document.createElement('span');
+                        item.className = DOM_CLASSES.THEME_UNLOCK_ITEM;
+                        item.textContent = `${icon} ${def.name}`;
+                        return item;
+                    }));
                     themeUnlockMessage.classList.toggle(DOM_CLASSES.UNLOCKED_MESSAGE, true);
                     themeUnlockMessage.classList.add(DOM_CLASSES.VISIBLE);
                 } else {

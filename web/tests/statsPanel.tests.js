@@ -309,7 +309,7 @@ export async function runStatsPanelTests(resultsDiv) {
         }
     });
 
-    await test('To-Do mode: "6 of 10 tasks completed" and the routine\'s cleared count, no cycle wording', async () => {
+    await test('To-Do mode: "6 of 10 tasks completed" and the routine\'s cleared count, no cycle wording; no count shown at 0', async () => {
         // Dec 2026: the card read "6 of 10 tasks this cycle" and "0 cycles
         // completed" in To-Do mode, which has no cycles (tasks are cleared).
         const { getLabel } = await import('../modules/labels/labelResolver.js');
@@ -320,10 +320,10 @@ export async function runStatsPanelTests(resultsDiv) {
             <p id="current-routine-cleared-count"><span id="per-routine-cleared"></span></p>`;
         panel.appendChild(extra);
         const tasks = Array.from({ length: 10 }, (_, i) => ({ id: `t${i}`, text: `t${i}`, completed: i < 6 }));
-        const run = async (todo, cleared) => {
+        const run = async (todo, cleared, cycles = 2) => {
             const state = statsMockState(tasks);
             state.data.routine.c1.deleteCheckedTasks = todo;
-            state.data.routine.c1.cycleCount = 2;
+            state.data.routine.c1.cycleCount = cycles;
             state.data.routine.c1.clearedTasks = { entries: [], totalCleared: cleared, autoPruneEnabled: true };
             setStatsPanelDependencies({ AppState: { isReady: () => true, get: () => state, update: () => {} } });
             const statsPanel = new StatsPanelManager();
@@ -344,12 +344,15 @@ export async function runStatsPanelTests(resultsDiv) {
             if (/cycle/i.test(todo.progress)) throw new Error('To-Do progress mentions a cycle');
             if (!todo.cycleHidden) throw new Error('"cycles completed" still shown in To-Do mode');
             if (!todo.clearedShown || todo.cleared !== getLabel('stats.clearedTasks', { vars: { count: 4, taskWord: getLabel('noun.task', { count: 4 }) } })) throw new Error(`cleared line: shown ${todo.clearedShown}, "${todo.cleared}"`);
+            // A count shows from 1, never as "0 …".
             const fresh = await run(true, 0);
-            if (!fresh.clearedShown) throw new Error('a new To-Do routine should read "0 tasks cleared", in place of "0 cycles completed"');
+            if (fresh.clearedShown) throw new Error('"0 tasks cleared" shown on a new To-Do routine');
             const cycle = await run(false, 0);
             if (!cycle.progress.includes(getLabel('stats.completionRound', { vars: { cycleWord: getLabel('noun.cycle', { count: 1 }) } }))) throw new Error(`cycle mode lost "this cycle": "${cycle.progress}"`);
-            if (cycle.cycleHidden) throw new Error('cycle mode hid "cycles completed"');
+            if (cycle.cycleHidden) throw new Error('cycle mode with 2 cycles hid "cycles completed"');
             if (cycle.clearedShown) throw new Error('cycle mode with nothing cleared should not show the cleared line');
+            const none = await run(false, 0, 0);
+            if (!none.cycleHidden) throw new Error('"0 cycles completed" shown on a routine with no cycle yet');
         } finally {
             extra.remove();
             setStatsPanelDependencies({ AppState: null });

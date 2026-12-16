@@ -857,20 +857,19 @@ export class StatsPanelManager {
             }
         }
 
-        // ✅ Show per-cycle count (this specific routine) with proper singular/plural.
-        // Not in To-Do mode, which has no cycles: its line is the cleared count below.
+        // ✅ This routine's counts, each shown from 1: "0 cycles completed" under
+        // "0 of 10 tasks this cycle" only repeated it (the user's call, Dec 2026).
+        // Not in To-Do mode, which has no cycles: its count is the cleared line below.
         if (this.elements.perCycleCount) {
             this.elements.perCycleCount.textContent =
                 getLabel('stats.cyclesCompleted', { vars: { count: perCycleCount, cycleWord: getLabel('noun.cycle', { count: perCycleCount }) } });
         }
-        this.elements.currentRoutineCycleCount?.classList.toggle(DOM_CLASSES.HIDDEN, isToDoMode);
+        this.elements.currentRoutineCycleCount?.classList.toggle(DOM_CLASSES.HIDDEN, isToDoMode || perCycleCount === 0);
 
-        // ✅ Per-routine cleared tasks count: in the cycle modes once at least one
-        // was cleared; in To-Do mode always (it stands in for "cycles completed",
-        // so "0 tasks cleared" on a new routine, as a new cycle routine reads 0).
+        // ✅ Per-routine cleared tasks count, in any mode, once at least one was cleared.
         const perRoutineCleared = activeCycleData?.clearedTasks?.totalCleared || 0;
         if (this.elements.currentRoutineClearedCount && this.elements.perRoutineCleared) {
-            if (perRoutineCleared > 0 || isToDoMode) {
+            if (perRoutineCleared > 0) {
                 this.elements.perRoutineCleared.textContent =
                     getLabel('stats.clearedTasks', { vars: { count: perRoutineCleared, taskWord: getLabel('noun.task', { count: perRoutineCleared }) } });
                 // Mark as having content; shown whenever it has some.
