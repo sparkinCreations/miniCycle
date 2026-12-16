@@ -3602,6 +3602,67 @@ export const DEFAULT_LABELS = deepFreeze({
         cacheUnavailable:           'cache enumeration unavailable',
     },
 
+    diagMisc: {
+        // testing-modal-analysis.js — Export Debug Package
+        debugExporting:             'Exporting the debug package…',
+        debugExported:              'Debug package exported',
+        debugFile:                  'File: {filename}',
+        // testing-modal-analysis.js — Repair Corrupted Data
+        repairStarting:             'Repairing data issues…',
+        repairNoState:              'No data to repair: nothing is loaded in this tab and nothing is saved.',
+        testDataEntry:              '"{routine}" (id: {id})',
+        repairRemovedTestRoutine:   'Removed the test routine "{routine}"',
+        repairCreatedRoutineList:   'Created the missing routine list',
+        repairRemovedBrokenRoutine: 'Removed a broken routine ({id})',
+        repairFixedTasksArray:      'Fixed the missing task list in "{routine}"',
+        repairFixedTitle:           'Gave routine {id} its missing title',
+        repairRemovedBrokenTask:    'Removed a broken task at position {index} in "{routine}"',
+        repairGeneratedTaskId:      'Gave a task in "{routine}" its missing id',
+        repairPlaceholderTaskText:  'Task {id}',
+        repairFixedTaskText:        'Fixed the text of task {id}',
+        repairFixedCompleted:       'Fixed the missing done state of "{task}"',
+        repairFixedActiveRoutine:   'Opened "{routine}" (the open routine no longer existed)',
+        repairClearedActiveRoutine: 'Closed the open routine (no routines exist)',
+        repairCompleteHeading:      'Data repair complete:',
+        repairTotal:                'Total repairs: {count}',
+        repairTestDataRemoved:      { one: 'Test data removed: 1 routine', other: 'Test data removed: {count} routines' },
+        repairDetailsHeading:       'Repair details:',
+        repairBackupName:           'Before data repair',
+        repairBackupSaved:          'Backup saved: "{name}"',
+        repairAbortedNoBackup:      'Stopped: backups are not available, so nothing was changed.',
+        repairAbortedBackupFailed:  'Stopped: the backup failed ({error}), so nothing was changed.',
+        repairCancelled:            'Repair cancelled. Nothing was changed.',
+        // testing-modal-storage-viewer.js — View Local Storage
+        storageEmpty:               'No data found in localStorage',
+        storageMaxDepth:            'Maximum depth exceeded',
+        storageArrayItems:          { one: 'Array (1 item)', other: 'Array ({count} items)' },
+        storageRenderError:         'Could not show this value: {error}',
+        // testing-modal-integration.js — Run All Tests
+        quickTestHint:              'Runs the full suite and shows a pass/fail summary. Last run: {total} tests in {seconds}s.',
+        testsAllPassedHeading:      'ALL TESTS PASSED',
+        testsPassedAll:             '{passed}/{total} tests passed (100%)',
+        testsBackgroundedHeading:   'THIS RUN WAS BACKGROUNDED — results below may be FALSE.',
+        testsBackgroundedBody:      'Hidden tabs pause animation frames and throttle timers, so timing-sensitive tests stall. Run again with this tab kept in front (don\'t switch tabs or apps) before treating anything below as a real bug.',
+        testsSomeFailedHeading:     'SOME TESTS FAILED',
+        testsIncompleteHeading:     'TESTS INCOMPLETE (timeouts, no real failures)',
+        testsPassed:                '{passed}/{total} tests passed',
+        testsFailedModules:         'Failed modules:',
+        testsTimedOutHeading:       'Timed out, may be incomplete (the count is what rendered; later tests may not have run):',
+        testsModuleRendered:        '{name}: {passed}/{total} rendered',
+        testsWhileBackgrounded:     'while the tab was in the background',
+        testsRerunToConfirm:        'Run again with the tab in front to confirm these.',
+        testsSeeSuiteBrowser:       'See the Test Suite Browser for details.',
+        testsOpeningRunner:         'Opening the test runner (separate origin)…',
+        testsRunning:               'Tests running…',
+        testsRunnerClosesItself:    'The runner closes by itself when the tests finish.',
+        testsTimeout:               'The tests timed out. Closing the runner.',
+        durationMinSec:             '{minutes}m {seconds}s',
+        durationSec:                '{seconds}s',
+        // testing-modal-core.js — browser confirm()/prompt() fallbacks
+        confirmFallback:            'Confirm this action?',
+        promptFallback:             'Enter a value:'
+    },
+
     // ========================================================================
     // 37. TESTING PANEL UI
     // ========================================================================
