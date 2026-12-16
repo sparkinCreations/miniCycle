@@ -249,33 +249,33 @@ function findKeys(value, keys, path = '', hits = []) {
  * @returns {string}
  */
 function describeLegacyThemeRetirement(report) {
-    if (!report) return '- Colour theme: no legacy theme - nothing to retire\n';
-    let outcome = 'nothing else changes';
-    if (report.preset) outcome = `the ${report.preset} preset is applied`;
-    else if (report.keptCustomColors) outcome = "the user's own colours are kept";
-    else if (report.darkMode) outcome = 'dark mode is turned on';
-    return `- Colour theme: legacy "${report.from}" would be retired at next launch (${outcome})\n`;
+    if (!report) return `- ${getLabel('diagTools.themeNothingToRetire')}\n`;
+    let outcome = getLabel('diagTools.themeOutcomeNothing');
+    if (report.preset) outcome = getLabel('diagTools.themeOutcomePreset', { vars: { preset: report.preset } });
+    else if (report.keptCustomColors) outcome = getLabel('diagTools.themeOutcomeOwnColours');
+    else if (report.darkMode) outcome = getLabel('diagTools.themeOutcomeDarkMode');
+    return `- ${getLabel('diagTools.themeRetire', { vars: { from: report.from, outcome } })}\n`;
 }
 
 export function dryRunSchema26Migration() {
     const deps = getDeps();
-    appendToTestResults(`Schema 2.5 -> ${SCHEMA_2_6} migration dry run (nothing is written):\n`);
+    appendToTestResults(`${getLabel('diagTools.dryRunHeading', { vars: { version: SCHEMA_2_6 } })}\n`);
 
-    if (!deps.AppState?.isReady?.()) {
-        appendToTestResults("AppState not ready\n\n");
+    if (!deps.AppState.isReady()) {
+        appendToTestResults(`${getLabel('diagTools.appStateNotReady')}\n\n`);
         showNotification(getLabel('notify.diagNoAppState'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
         return null;
     }
     const live = deps.AppState.get();
     if (!live) {
-        appendToTestResults("No state data available\n\n");
+        appendToTestResults(`${getLabel('diagTools.noStateData')}\n\n`);
         return null;
     }
 
     const liveBefore = JSON.stringify(live);
     const kind = classifyStoredVersion(live, SCHEMA_2_6);
     if (kind !== 'older') {
-        appendToTestResults(`- Stored schema is ${live.schemaVersion ?? live.metadata?.schemaVersion} (${kind} for ${SCHEMA_2_6}) - nothing to migrate\n`);
+        appendToTestResults(`- ${getLabel('diagTools.nothingToMigrate', { vars: { stored: live.schemaVersion ?? live.metadata?.schemaVersion, kind, target: SCHEMA_2_6 } })}\n`);
         // A 2.6 document can still hold title-keyed routines (creation, import and
         // rename wrote them until Nov 2026). Boot re-keys them; report what it would do.
         let repaired = [];
@@ -283,17 +283,17 @@ export function dryRunSchema26Migration() {
             const clone = structuredClone(live);
             repaired = repairRoutineKeys(clone, () => GlobalUtils.generateId('routine'));
             if (repaired.length === 0) {
-                appendToTestResults('- Routine keys: every routine is keyed by its id - nothing to repair\n');
+                appendToTestResults(`- ${getLabel('diagTools.routineKeysNothingToRepair')}\n`);
             } else {
-                appendToTestResults(`- Routine keys: ${repaired.length} title-keyed routine(s) would be re-keyed at next launch:\n`);
+                appendToTestResults(`- ${getLabel('diagTools.routineKeysToRepair', { count: repaired.length, vars: { count: repaired.length } })}\n`);
                 repaired.slice(0, 5).forEach(([oldKey, newKey]) => appendToTestResults(`    "${oldKey}" -> ${newKey}\n`));
-                if (repaired.length > 5) appendToTestResults(`    ... ${repaired.length - 5} more\n`);
+                if (repaired.length > 5) appendToTestResults(`    ... ${getLabel('diagTools.moreItems', { vars: { count: repaired.length - 5 } })}\n`);
             }
         }
         // A 2.6 document can also hold a legacy colour theme; boot retires it.
         const retired = kind === 'current' ? retireLegacyColorTheme(structuredClone(live)) : null;
         if (kind === 'current') appendToTestResults(describeLegacyThemeRetirement(retired));
-        if (JSON.stringify(live) !== liveBefore) appendToTestResults('- PROBLEM: the LIVE state was modified\n');
+        if (JSON.stringify(live) !== liveBefore) appendToTestResults(`- ${getLabel('diagTools.problemLine', { vars: { problem: getLabel('diagTools.problemLiveModified') } })}\n`);
         appendToTestResults('\n');
         return { kind, migrated: false, repaired: repaired.length, retiredTheme: retired };
     }
@@ -306,7 +306,7 @@ export function dryRunSchema26Migration() {
     try {
         migrated = migrateSchema_2_5_to_2_6(live, options);
     } catch (error) {
-        appendToTestResults(`- FAILED: ${error.message}\n\n`);
+        appendToTestResults(`- ${getLabel('diagTools.dryRunFailed', { vars: { error: error.message } })}\n\n`);
         showNotification(getLabel('notify.diagMigrationDryRunFailed'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
         return { kind, migrated: false, error: error.message };
     }
@@ -322,42 +322,43 @@ export function dryRunSchema26Migration() {
     const levels = Object.fromEntries([...PRIORITY_LEVELS, 'none'].map(l => [l, 0]));
     tasksAfter.forEach(t => { levels[t.priority ?? 'none']++; });
 
-    appendToTestResults(`- Routines: ${keyMap.length} re-keyed, active -> ${migrated.appState?.activeRoutineId ? 'mapped' : 'NONE'}\n`);
+    const activeMapping = getLabel(migrated.appState?.activeRoutineId ? 'diagTools.activeMapped' : 'diagTools.activeNone');
+    appendToTestResults(`- ${getLabel('diagTools.routinesRekeyed', { vars: { count: keyMap.length, active: activeMapping } })}\n`);
     keyMap.slice(0, 5).forEach(([name, key]) => appendToTestResults(`    "${name}" -> ${key}\n`));
-    if (keyMap.length > 5) appendToTestResults(`    ... ${keyMap.length - 5} more\n`);
-    appendToTestResults(`- Tasks: ${tasksAfter.length}, recurring templates: ${templatesAfter.length}, cleared entries: ${entriesAfter.length}\n`);
-    appendToTestResults(`- Priority levels: ${PRIORITY_LEVELS.map(l => `${l} ${levels[l]}`).join(', ')}, none ${levels.none}\n`);
-    appendToTestResults(`- Default priority: ${migrated.settings?.defaultPriority ?? 'none'}\n`);
+    if (keyMap.length > 5) appendToTestResults(`    ... ${getLabel('diagTools.moreItems', { vars: { count: keyMap.length - 5 } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.migratedCounts', { vars: { tasks: tasksAfter.length, templates: templatesAfter.length, entries: entriesAfter.length } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.priorityLevels', { vars: { levels: PRIORITY_LEVELS.map(l => `${l} ${levels[l]}`).join(', '), none: levels.none } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.defaultPriority', { vars: { priority: migrated.settings?.defaultPriority ?? getLabel('diagTools.priorityNone') } })}\n`);
     appendToTestResults(describeLegacyThemeRetirement(retireLegacyColorTheme(structuredClone(migrated))));
 
     // Release checks
     const problems = [];
-    if (JSON.stringify(live) !== liveBefore) problems.push('the LIVE state was modified');
+    if (JSON.stringify(live) !== liveBefore) problems.push(getLabel('diagTools.problemLiveModified'));
     const stale = findKeys(migrated, STALE_25_KEYS);
-    if (stale.length) problems.push(`${stale.length} stale 2.5 key(s) survive: ${stale.slice(0, 5).join(', ')}${stale.length > 5 ? ', ...' : ''}`);
+    if (stale.length) problems.push(getLabel('diagTools.problemStaleKeys', { count: stale.length, vars: { count: stale.length, keys: `${stale.slice(0, 5).join(', ')}${stale.length > 5 ? ', ...' : ''}` } }));
     const tasksBefore = Object.values(before).reduce((n, r) => n + (Array.isArray(r.tasks) ? r.tasks.length : 0), 0);
-    if (tasksBefore !== tasksAfter.length) problems.push(`task count changed: ${tasksBefore} -> ${tasksAfter.length}`);
+    if (tasksBefore !== tasksAfter.length) problems.push(getLabel('diagTools.problemTaskCount', { vars: { before: tasksBefore, after: tasksAfter.length } }));
     const textsBefore = Object.values(before).flatMap(r => (r.tasks || []).map(t => t.text)).join(' ');
     const textsAfter = tasksAfter.map(t => t.text).join(' ');
-    if (textsBefore !== textsAfter) problems.push('task texts or order changed');
+    if (textsBefore !== textsAfter) problems.push(getLabel('diagTools.problemTaskTexts'));
     const badAutoClear = tasksAfter.filter(t => !t.autoClear || typeof t.autoClear.cycle !== 'boolean' || typeof t.autoClear.todo !== 'boolean');
-    if (badAutoClear.length) problems.push(`${badAutoClear.length} task(s) without a complete autoClear map`);
+    if (badAutoClear.length) problems.push(getLabel('diagTools.problemAutoClear', { count: badAutoClear.length, vars: { count: badAutoClear.length } }));
     const badPriority = [...tasksAfter, ...templatesAfter, ...entriesAfter].filter(t => t.priority !== null && !PRIORITY_LEVELS.includes(t.priority));
-    if (badPriority.length) problems.push(`${badPriority.length} record(s) with an invalid priority`);
-    if (!Object.prototype.hasOwnProperty.call(after, migrated.appState?.activeRoutineId)) problems.push('activeRoutineId does not name a routine');
-    if (String(migrated.schemaVersion) !== SCHEMA_2_6 || String(migrated.metadata?.schemaVersion) !== SCHEMA_2_6) problems.push('version not stamped on both document and metadata');
+    if (badPriority.length) problems.push(getLabel('diagTools.problemInvalidPriority', { count: badPriority.length, vars: { count: badPriority.length } }));
+    if (!Object.prototype.hasOwnProperty.call(after, migrated.appState?.activeRoutineId)) problems.push(getLabel('diagTools.problemActiveRoutine'));
+    if (String(migrated.schemaVersion) !== SCHEMA_2_6 || String(migrated.metadata?.schemaVersion) !== SCHEMA_2_6) problems.push(getLabel('diagTools.problemVersionStamp'));
     try {
         const again = migrateSchema_2_5_to_2_6(migrated, options);
-        if (JSON.stringify(again) !== JSON.stringify(migrated)) problems.push('running the migration twice changes the result');
+        if (JSON.stringify(again) !== JSON.stringify(migrated)) problems.push(getLabel('diagTools.problemNotIdempotent'));
     } catch (error) {
-        problems.push(`second run threw: ${error.message}`);
+        problems.push(getLabel('diagTools.problemSecondRun', { vars: { error: error.message } }));
     }
 
     if (problems.length === 0) {
-        appendToTestResults('- Checks: live state untouched, no 2.5 keys survive, nothing lost, idempotent - PASS\n\n');
+        appendToTestResults(`- ${getLabel('diagTools.checksPass')}\n\n`);
         showNotification(getLabel('notify.diagMigrationDryRunOk'), "success", UI_TIMEOUTS.NOTIFICATION_LONG);
     } else {
-        problems.forEach(problem => appendToTestResults(`- PROBLEM: ${problem}\n`));
+        problems.forEach(problem => appendToTestResults(`- ${getLabel('diagTools.problemLine', { vars: { problem } })}\n`));
         appendToTestResults('\n');
         showNotification(getLabel('notify.diagMigrationDryRunProblems', { vars: { count: problems.length } }), "warning", UI_TIMEOUTS.NOTIFICATION_LONG);
     }
@@ -377,10 +378,10 @@ export function dryRunSchema26Migration() {
  */
 export function showRoutineKeys() {
     const deps = getDeps();
-    appendToTestResults("Routine keys (key -> title, task count; * = active):\n");
-    const state = deps.AppState?.isReady?.() ? deps.AppState.get() : null;
+    appendToTestResults(`${getLabel('diagTools.routineKeysHeading')}\n`);
+    const state = deps.AppState.isReady() ? deps.AppState.get() : null;
     if (!state) {
-        appendToTestResults("AppState not ready\n\n");
+        appendToTestResults(`${getLabel('diagTools.appStateNotReady')}\n\n`);
         showNotification(getLabel('notify.diagNoAppState'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
         return null;
     }
@@ -388,16 +389,16 @@ export function showRoutineKeys() {
     const activeKey = getActiveRoutineId(state);
     const rows = Object.entries(routines).map(([key, routine]) => ({
         key,
-        title: typeof routine?.title === 'string' ? routine.title : '(no title)',
+        title: typeof routine?.title === 'string' ? routine.title : `(${getLabel('diagTools.noTitle')})`,
         tasks: Array.isArray(routine?.tasks) ? routine.tasks.length : 0,
         keyedById: isRoutineKeyedById(key, routine),
         active: key === activeKey
     }));
     rows.forEach(row => appendToTestResults(
-        `${row.active ? '*' : ' '} ${row.key} -> "${row.title}" (${row.tasks} task${row.tasks === 1 ? '' : 's'})${row.keyedById ? '' : '  [key is not its id]'}\n`
+        `${row.active ? '*' : ' '} ${row.key} -> "${row.title}" (${getLabel('diagTools.taskCount', { count: row.tasks, vars: { count: row.tasks } })})${row.keyedById ? '' : `  [${getLabel('diagTools.keyNotId')}]`}\n`
     ));
     const notKeyedById = rows.filter(row => !row.keyedById).length;
-    appendToTestResults(`- ${rows.length} routine(s), ${notKeyedById} not keyed by id\n\n`);
+    appendToTestResults(`- ${getLabel('diagTools.routineKeysSummary', { count: rows.length, vars: { count: rows.length, mismatched: notKeyedById } })}\n\n`);
     if (notKeyedById > 0) {
         showNotification(getLabel('notify.diagRoutineKeysMismatch', { vars: { count: notKeyedById } }), "warning", UI_TIMEOUTS.NOTIFICATION_LONG);
     } else {
@@ -411,9 +412,9 @@ export function showRoutineKeys() {
  */
 export function showAppInfo() {
     const deps = getDeps();
-    appendToTestResults("Application Information:\n");
+    appendToTestResults(`${getLabel('diagTools.appInfoHeading')}\n`);
 
-    const state = deps.AppState?.get();
+    const state = deps.AppState.get();
     const metadata = state?.metadata || {};
     // APP version comes from version.js — the single source of truth, and what
     // showBootTiming below already uses. This previously read
@@ -422,18 +423,19 @@ export function showAppInfo() {
     // "Version: 2.5" next to "Schema Version: 2.5" — the same number twice, one
     // mislabelled, with the real app version shown nowhere. Anyone reporting a
     // bug from this panel reported the wrong version (fixed Aug 2026).
-    const version = globalThis.APP_VERSION || 'unknown';
+    const unknown = getLabel('diagTools.unknown');
+    const version = globalThis.APP_VERSION || unknown;
     const dataLastModified = metadata.lastModified
         ? new Date(metadata.lastModified).toLocaleString()
-        : "Unknown";
+        : unknown;
 
-    appendToTestResults(`- App Version: ${version}\n`);
-    appendToTestResults(`- Cache Version: ${globalThis.CACHE_VERSION || 'unknown'}\n`);
-    appendToTestResults(`- Schema Version: ${metadata.schemaVersion || SCHEMA.CURRENT}\n`);
-    appendToTestResults(`- Name: miniCycle\n`);
-    appendToTestResults(`- Developer: Sparkin Creations\n`);
-    appendToTestResults(`- Data Last Modified: ${dataLastModified}\n`);
-    appendToTestResults(`- User Agent: ${navigator.userAgent}\n\n`);
+    appendToTestResults(`- ${getLabel('diagTools.appVersion', { vars: { version } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.cacheVersion', { vars: { version: globalThis.CACHE_VERSION || unknown } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.schemaVersion', { vars: { version: metadata.schemaVersion || SCHEMA.CURRENT } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.appName')}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.developer')}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.dataLastModified', { vars: { date: dataLastModified } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.userAgent', { vars: { agent: navigator.userAgent } })}\n\n`);
 
     showNotification(getLabel('notify.diagAppInfo'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
 }
@@ -442,7 +444,7 @@ export function showAppInfo() {
  * Display storage usage information
  */
 export function showStorageInfo() {
-    appendToTestResults("Storage Analysis:\n");
+    appendToTestResults(`${getLabel('diagTools.storageHeading')}\n`);
 
     // Keys and values at 2 bytes a character, from storageUtils — the same
     // meter as the switcher's storage bar, the debug report and the storage
@@ -456,10 +458,10 @@ export function showStorageInfo() {
     const storageLimit = getLocalStorageQuota();
     const usagePercent = ((storageUsed / storageLimit) * 100).toFixed(2);
 
-    appendToTestResults(`- Storage Used: ${formatBytes(storageUsed)}\n`);
-    appendToTestResults(`- Estimated Limit: ${(storageLimit / 1024 / 1024).toFixed(2)} MB\n`);
-    appendToTestResults(`- Usage: ${usagePercent}%\n`);
-    appendToTestResults(`- Keys Stored: ${Object.keys(localStorage).length}\n\n`);
+    appendToTestResults(`- ${getLabel('diagTools.storageUsed', { vars: { size: formatBytes(storageUsed) } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.estimatedLimit', { vars: { size: `${(storageLimit / 1024 / 1024).toFixed(2)} MB` } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.storageUsage', { vars: { percent: usagePercent } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.keysStored', { vars: { count: Object.keys(localStorage).length } })}\n\n`);
 
     showNotification(getLabel('diagnostic.storageOk', { vars: { percent: Math.round(Number(usagePercent)) } }), "info", UI_TIMEOUTS.NOTIFICATION_LONG);
 }
@@ -468,24 +470,25 @@ export function showStorageInfo() {
  * Display performance metrics
  */
 export function showPerformanceInfo() {
-    appendToTestResults("Performance Information:\n");
+    appendToTestResults(`${getLabel('diagTools.perfHeading')}\n`);
+    const notAvailable = getLabel('diagTools.notAvailable');
 
     const performanceInfo = performance.getEntriesByType("navigation")[0];
     if (performanceInfo) {
         const pageLoadTime = performanceInfo.loadEventEnd - performanceInfo.fetchStart;
         const domLoadTime = performanceInfo.domContentLoadedEventEnd - performanceInfo.fetchStart;
 
-        appendToTestResults(`- Page Load Time: ${pageLoadTime > 0 ? pageLoadTime.toFixed(2) + 'ms' : 'N/A'}\n`);
-        appendToTestResults(`- DOM Content Loaded: ${domLoadTime > 0 ? domLoadTime.toFixed(2) + 'ms' : 'N/A'}\n`);
-        appendToTestResults(`- DNS Lookup: ${(performanceInfo.domainLookupEnd - performanceInfo.domainLookupStart).toFixed(2)}ms\n`);
-        appendToTestResults(`- Server Response: ${(performanceInfo.responseEnd - performanceInfo.requestStart).toFixed(2)}ms\n`);
+        appendToTestResults(`- ${getLabel('diagTools.pageLoadTime', { vars: { time: pageLoadTime > 0 ? pageLoadTime.toFixed(2) + 'ms' : notAvailable } })}\n`);
+        appendToTestResults(`- ${getLabel('diagTools.domContentLoaded', { vars: { time: domLoadTime > 0 ? domLoadTime.toFixed(2) + 'ms' : notAvailable } })}\n`);
+        appendToTestResults(`- ${getLabel('diagTools.dnsLookup', { vars: { time: `${(performanceInfo.domainLookupEnd - performanceInfo.domainLookupStart).toFixed(2)}ms` } })}\n`);
+        appendToTestResults(`- ${getLabel('diagTools.serverResponse', { vars: { time: `${(performanceInfo.responseEnd - performanceInfo.requestStart).toFixed(2)}ms` } })}\n`);
     } else {
-        appendToTestResults(`- Performance data not available\n`);
+        appendToTestResults(`- ${getLabel('diagTools.perfUnavailable')}\n`);
     }
 
-    appendToTestResults(`- Memory Used: ${(performance.memory?.usedJSHeapSize / 1024 / 1024 || 0).toFixed(2)} MB\n`);
-    appendToTestResults(`- Memory Limit: ${(performance.memory?.jsHeapSizeLimit / 1024 / 1024 || 0).toFixed(2)} MB\n`);
-    appendToTestResults(`- Viewport: ${window.innerWidth}x${window.innerHeight}\n\n`);
+    appendToTestResults(`- ${getLabel('diagTools.memoryUsed', { vars: { size: `${(performance.memory?.usedJSHeapSize / 1024 / 1024 || 0).toFixed(2)} MB` } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.memoryLimit', { vars: { size: `${(performance.memory?.jsHeapSizeLimit / 1024 / 1024 || 0).toFixed(2)} MB` } })}\n`);
+    appendToTestResults(`- ${getLabel('diagTools.viewport', { vars: { width: window.innerWidth, height: window.innerHeight } })}\n\n`);
 
     showNotification(getLabel('notify.diagPerfInfo'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
 }
@@ -499,7 +502,7 @@ export function showPerformanceInfo() {
 export function showBootTiming() {
     const timing = window.getMiniCycleBootTiming?.();
     if (!timing || timing.interactiveSinceNavigation_ms == null) {
-        appendToTestResults("⏱️ BOOT TIMING\n- Not available (page may have booted before instrumentation, or perf API blocked)\n\n");
+        appendToTestResults(`⏱️ ${getLabel('diagTools.bootTimingHeading')}\n- ${getLabel('diagTools.bootTimingUnavailable')}\n\n`);
         showNotification(getLabel('notify.diagBootTiming'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
         return;
     }
@@ -507,7 +510,8 @@ export function showBootTiming() {
     // Output renders in .testing-output (monospace, pre-wrap) — aligned columns
     // and bars display correctly. Keep lines ≤ ~45 chars for the mobile modal.
     const RULE_W = 34;
-    const ms = (v) => (v == null ? 'N/A' : `${v}ms`);
+    const ms = (v) => (v == null ? getLabel('diagTools.notAvailable') : `${v}ms`);
+    const sincePageOpen = `(${getLabel('diagTools.sincePageOpen')})`;
     const p = timing.phases || {};
     const boot = timing.bootSequence_ms;
     const out = [];
@@ -516,17 +520,17 @@ export function showBootTiming() {
     // feedback form) — without these a trace can't be attributed to a build or
     // placed in a rollout timeline (July 14 lesson: an Android trace arrived
     // unidentifiable mid-rollout). Time = when the trace was captured, local.
-    out.push(`⏱️ BOOT TIMING (v${globalThis.APP_VERSION || '?'} · cache ${globalThis.CACHE_VERSION || '?'})`);
+    out.push(`⏱️ ${getLabel('diagTools.bootTimingVersion', { vars: { version: globalThis.APP_VERSION || '?', cache: globalThis.CACHE_VERSION || '?' } })}`);
     out.push(new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }));
     out.push('═'.repeat(RULE_W));
-    out.push(`${'Interactive'.padEnd(15)}${ms(timing.interactiveSinceNavigation_ms).padStart(8)}  (since page open)`);
-    out.push(`${'Boot started'.padEnd(15)}${ms(timing.bootStartSinceNavigation_ms).padStart(8)}`);
-    out.push(`${'Boot sequence'.padEnd(15)}${ms(boot).padStart(8)}`);
+    out.push(`${getLabel('diagTools.bootInteractive').padEnd(15)}${ms(timing.interactiveSinceNavigation_ms).padStart(8)}  ${sincePageOpen}`);
+    out.push(`${getLabel('diagTools.bootStarted').padEnd(15)}${ms(timing.bootStartSinceNavigation_ms).padStart(8)}`);
+    out.push(`${getLabel('diagTools.bootSequence').padEnd(15)}${ms(boot).padStart(8)}`);
     const pctOf = (v, total) => (v != null && total ? `${String(Math.round((v / total) * 100)).padStart(4)}%` : '');
-    [['Imports', p.moduleImport_ms],
-     ['Core', p.core_ms],
-     ['Features', p.features_ms],
-     ['UI finalize', p.ui_ms]].forEach(([label, v]) => {
+    [[getLabel('diagTools.phaseImports'), p.moduleImport_ms],
+     [getLabel('diagTools.phaseCore'), p.core_ms],
+     [getLabel('diagTools.phaseFeatures'), p.features_ms],
+     [getLabel('diagTools.phaseUiFinalize'), p.ui_ms]].forEach(([label, v]) => {
         out.push(`  ${label.padEnd(13)}${ms(v).padStart(8)}${pctOf(v, boot)}`);
     });
 
@@ -536,13 +540,13 @@ export function showBootTiming() {
     const fr = timing.firstRun;
     if (fr) {
         out.push('');
-        out.push('FIRST-RUN PERCEPTION');
+        out.push(getLabel('diagTools.firstRunHeading'));
         out.push('─'.repeat(RULE_W));
-        out.push(`${'Choice shown'.padEnd(16)}${ms(fr.choiceShownAt_ms).padStart(8)}  (since page open)`);
-        out.push(`${'User decided in'.padEnd(16)}${ms(fr.decisionTime_ms).padStart(8)}`);
-        out.push(`${'Perceived wait'.padEnd(16)}${ms(fr.perceivedWait_ms).padStart(8)}  (after tapping)`);
-        out.push(`${'Real boot'.padEnd(16)}${ms(boot).padStart(8)}`);
-        if (fr.bootDoneBeforeTap === true) out.push('  ✓ boot finished before the user picked');
+        out.push(`${getLabel('diagTools.choiceShown').padEnd(16)}${ms(fr.choiceShownAt_ms).padStart(8)}  ${sincePageOpen}`);
+        out.push(`${getLabel('diagTools.userDecidedIn').padEnd(16)}${ms(fr.decisionTime_ms).padStart(8)}`);
+        out.push(`${getLabel('diagTools.perceivedWait').padEnd(16)}${ms(fr.perceivedWait_ms).padStart(8)}  (${getLabel('diagTools.afterTapping')})`);
+        out.push(`${getLabel('diagTools.realBoot').padEnd(16)}${ms(boot).padStart(8)}`);
+        if (fr.bootDoneBeforeTap === true) out.push(`  ✓ ${getLabel('diagTools.bootDoneBeforeTap')}`);
     }
 
     // Per-phase breakdown of the Features window, ranked with bars — the dominant
@@ -552,7 +556,7 @@ export function showBootTiming() {
         .sort((a, b) => b[1] - a[1]);
     if (rankedPhases.length) {
         out.push('');
-        out.push('FEATURES BY PHASE');
+        out.push(getLabel('diagTools.featuresByPhaseHeading'));
         out.push('─'.repeat(RULE_W));
         const maxPhase = rankedPhases[0][1] || 1;
         const featTotal = p.features_ms || rankedPhases.reduce((s, [, v]) => s + v, 0) || 1;
@@ -570,15 +574,15 @@ export function showBootTiming() {
         const interactiveAt = timing.interactiveSinceNavigation_ms;
         const n = (v) => (v == null ? '–' : String(v));
         out.push('');
-        out.push(`TOP MODULES (15 of ${mods.length}, ms)`);
+        out.push(getLabel('diagTools.topModulesHeading', { vars: { shown: 15, count: mods.length } }));
         out.push('─'.repeat(RULE_W));
-        out.push(`${'module'.padEnd(22)}${'total'.padStart(6)}${'imp'.padStart(5)}${'init'.padStart(5)}`);
+        out.push(`${getLabel('diagTools.colModule').padEnd(22)}${getLabel('diagTools.colTotal').padStart(6)}${getLabel('diagTools.colImport').padStart(5)}${getLabel('diagTools.colInit').padStart(5)}`);
         mods.slice(0, 15).forEach(m => {
             const post = interactiveAt != null && m.at_ms != null && m.at_ms >= interactiveAt;
             out.push(`${(m.name + (post ? '⁺' : '')).padEnd(22)}${n(m.total_ms).padStart(6)}${n(m.import_ms).padStart(5)}${n(m.init_ms).padStart(5)}`);
         });
-        out.push('⁺ = post-boot (loaded after interactive)');
-        out.push('init exact · imp overlaps — rank, don\'t sum');
+        out.push(`⁺ = ${getLabel('diagTools.postBootLegend')}`);
+        out.push(getLabel('diagTools.importTimingNote'));
     }
 
     // ── Network/cache accounting for THIS load + precache completeness ──
@@ -591,9 +595,9 @@ export function showBootTiming() {
     const networked = js.filter(e => e.transferSize > 0);
     const netKB = Math.round(networked.reduce((s, e) => s + e.transferSize, 0) / 1024);
     out.push('');
-    out.push('NETWORK (this load, JS)');
+    out.push(getLabel('diagTools.networkHeading'));
     out.push('─'.repeat(RULE_W));
-    out.push(`${'served'.padEnd(12)}${String(js.length).padStart(5)}   cached ${cached} · networked ${networked.length} (${netKB}KB)`);
+    out.push(`${getLabel('diagTools.colServed').padEnd(12)}${String(js.length).padStart(5)}   ${getLabel('diagTools.networkCounts', { vars: { cached, networked: networked.length, kb: netKB } })}`);
     [...networked].sort((a, b) => b.duration - a.duration).slice(0, 5).forEach(e => {
         out.push(`  ${Math.round(e.duration)}ms ${Math.round(e.transferSize / 1024)}KB ${e.name.split('/').pop().split('?')[0].slice(0, 28)}`);
     });
@@ -609,11 +613,11 @@ export function showBootTiming() {
             for (const name of names.filter(n => n.includes('miniCycle'))) {
                 const c = await caches.open(name);
                 const count = (await c.keys()).length;
-                lines.push(`${name}: ${count} entries`);
+                lines.push(getLabel('diagTools.cacheEntries', { count, vars: { name, count } }));
             }
-            const controlled = navigator.serviceWorker?.controller ? 'controlling' : 'NOT controlling';
-            appendToTestResults(`SW ${controlled} · ` + (lines.join(' · ') || 'no caches') + '\n\n');
-        }).catch(() => appendToTestResults('cache enumeration unavailable\n\n'));
+            const controlled = getLabel(navigator.serviceWorker?.controller ? 'diagTools.swControlling' : 'diagTools.swNotControlling');
+            appendToTestResults(`${controlled} · ` + (lines.join(' · ') || getLabel('diagTools.noCaches')) + '\n\n');
+        }).catch(() => appendToTestResults(`${getLabel('diagTools.cacheUnavailable')}\n\n`));
     } else {
         appendToTestResults('\n');
     }
