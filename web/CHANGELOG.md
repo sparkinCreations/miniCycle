@@ -1,3 +1,10 @@
+## [2.721] - 2026-12-16
+- Auto Cycle reset delay is a named constant
+- Undo while a routine resets, then Redo, resets it
+- Task panel: ‹ works after completing a task reached with ›
+- Quick Actions: the slot list is the tabs' tabpanel
+
+
 ## [2.720] - 2026-12-16
 - Diagnostics labels that name the browser get an app side
 - Diagnostics analysis, viewer, runner and UI: text through getLabel; AppState direct
