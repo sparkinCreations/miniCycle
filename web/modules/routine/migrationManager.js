@@ -20,7 +20,7 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { SCHEMA, ROUTINE_OPEN_VIEW, ROUTINE_BROWSER_LAYOUT, BREAKPOINTS } from '../core/constants.js';
+import { SCHEMA, ROUTINE_OPEN_VIEW, ROUTINE_BROWSER_LAYOUT, BREAKPOINTS, STORAGE_KEYS } from '../core/constants.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -81,11 +81,24 @@ function assertInjected(name, value) {
  * Create the initial state document for a fresh install (SCHEMA.CURRENT)
  * Used for first-time users or fresh start
  *
+ * Only into EMPTY storage. Every caller means "there is no data yet", and the
+ * ones that replace bad data remove it first. A document already there belongs
+ * to someone — another tab's routine, saved a moment ago — and writing the
+ * empty shape over it erased it (Dec 2026: a factory reset with the app open in
+ * four tabs; each tab's redraw wrote this over the routine the user had just
+ * created). Same outcome for the caller either way: a document is in storage.
+ *
  * @public
+ * @returns {boolean} true when it wrote the document, false when one was there
  */
 export function createInitialSchemaData() {
     assertInjected('storage', _deps.storage);
     assertInjected('now', _deps.now);
+
+    if (_deps.storage.getItem(STORAGE_KEYS.DATA)) {
+        console.warn('⚠️ createInitialSchemaData: storage already holds a document — left as it is');
+        return false;
+    }
 
     const initialData = {
         schemaVersion: SCHEMA.CURRENT,
@@ -189,7 +202,8 @@ export function createInitialSchemaData() {
         }
     };
 
-    _deps.storage.setItem("miniCycleData", JSON.stringify(initialData));
+    _deps.storage.setItem(STORAGE_KEYS.DATA, JSON.stringify(initialData));
+    return true;
 }
 
 // ==========================================

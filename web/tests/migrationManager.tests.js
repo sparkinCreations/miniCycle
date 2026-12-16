@@ -298,6 +298,8 @@ export async function runMigrationManagerTests(resultsDiv, isPartOfSuite = false
     await test('a new phone user browses routines in Grid; a tablet or mouse user keeps Cards', () => {
         const realMatchMedia = window.matchMedia;
         const run = (device) => {
+            // Each run is a fresh install: empty storage (it never writes over a document).
+            localStorage.removeItem('miniCycleData');
             // Answer the two device questions createInitialSchemaData asks.
             window.matchMedia = (query) => ({
                 matches: /max-width/.test(query) ? device.coarse && device.phone : /pointer: coarse/.test(query) ? device.coarse : false,
@@ -326,6 +328,24 @@ export async function runMigrationManagerTests(resultsDiv, isPartOfSuite = false
         } finally {
             window.matchMedia = realMatchMedia;
         }
+    });
+
+    await test('REGRESSION: never writes over a document already in storage (another tab\'s routine)', () => {
+        // Dec 2026: with the app open in four tabs, a factory reset in one left
+        // the others not ready, and each tab's redraw called this — writing the
+        // empty fresh-install shape over the routine the user had just created.
+        MigrationManager.setMigrationManagerDependencies({
+            storage: localStorage, sessionStorage, showNotification: () => {},
+            initialSetup: () => {}, now: () => Date.now(), document
+        });
+        const theirs = JSON.stringify({ schemaVersion: '2.6', data: { routine: { r1: { id: 'r1', title: 'Made in another tab', tasks: [] } } } });
+        localStorage.setItem('miniCycleData', theirs);
+        const wrote = MigrationManager.createInitialSchemaData();
+        if (wrote !== false) throw new Error(`returned ${wrote}, expected false`);
+        if (localStorage.getItem('miniCycleData') !== theirs) throw new Error('the existing document was overwritten');
+        localStorage.removeItem('miniCycleData');
+        if (MigrationManager.createInitialSchemaData() !== true) throw new Error('empty storage: should write and return true');
+        if (!localStorage.getItem('miniCycleData')) throw new Error('nothing written into empty storage');
     });
 
     // === BOOT ENTRY TESTS ===

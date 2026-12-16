@@ -2057,6 +2057,126 @@ async function journeyFactoryResetRepeat(browser, baseURL) {
     return { name: 'factory reset (repeat)', failures };
 }
 
+// ── Journey 8b: factory reset with the app open in other tabs ───────────────
+//
+// Reported Dec 2026: with the app open in three other tabs, a factory reset in
+// a fourth left the user unable to start again — "No active cycle found" on
+// every Add, and the routine they created gone. Two causes, both other tabs:
+//   • a cross-tab write loop. The other tabs drop their state on the reset (as
+//     they should) and are then not ready; each answered every save it saw by
+//     redrawing, and a redraw with no state WROTE a fresh empty document, which
+//     woke the others — without end (945 errors in 60s, measured), erasing the
+//     reset tab's new routine a moment after it was saved;
+//   • the other tabs' open connection to the undo database blocked its delete:
+//     the old undo history survived, the reset called itself partial, and the
+//     reset tab's own reopen timed out.
+// Asserted here on one browser profile with four tabs, as a person has them.
+async function journeyFactoryResetOtherTabs(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    // saveDialog: the reset will not wipe without a written backup — see SAVE_DIALOG_STUB.
+    const { context, page: first } = await openFresh(browser, baseURL, { saveDialog: 'save' });
+    const notices = [];
+    const watch = (p) => p.on('console', (m) => {
+        const t = m.text();
+        if (/could not be removed|databases were not removed|initUndoIndexedDB timed out/i.test(t)) notices.push(t.slice(0, 160));
+    });
+    watch(first);
+    const stored = (p) => p.evaluate(() => {
+        const d = JSON.parse(localStorage.getItem('miniCycleData') || 'null');
+        if (!d) return null;
+        const routines = Object.values((d.data && d.data.routine) || {});
+        return { routines: routines.length, tasks: routines.reduce((n, r) => n + ((r.tasks || []).length), 0), modified: d.metadata && d.metadata.lastModified };
+    });
+    try {
+        await first.evaluate(() => document.querySelector('.first-run-btn[data-choice="learn"]')?.click());
+        await first.waitForFunction(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData') || 'null');
+            return p && Object.keys((p.data && p.data.routine) || {}).length > 0;
+        }, null, { timeout: 25000 });
+        await first.waitForTimeout(2000);
+        const tabs = [first];
+        for (let n = 0; n < 3; n++) {
+            const p = await context.newPage();
+            watch(p);
+            await p.route(RESET_PROBE, (r) => r.abort());
+            await p.goto(`${baseURL}/miniCycle.html`, { waitUntil: 'domcontentloaded' });
+            await p.waitForFunction(() => document.documentElement.dataset.appLoaded === 'true', null, { timeout: 25000 });
+            await p.waitForTimeout(800);
+            tabs.push(p);
+        }
+        const page = tabs[3];
+        await page.bringToFront();
+        await page.evaluate(() => document.getElementById('first-run-welcome-dismiss')?.click());
+        await openMenu(page).catch(() => {});
+        await clickEl(page, '#open-settings');
+        await page.waitForTimeout(1200);
+        await clickEl(page, '#factory-reset');
+        await page.waitForTimeout(1000);
+        await clickEl(page, 'button.btn-confirm.btn-destructive');
+        await page.waitForFunction(() => document.documentElement.classList.contains('mc-first-run')
+            && [...document.querySelectorAll('.first-run-btn')].every(b => !b.disabled), null, { timeout: 40000 });
+
+        // Quiet storage: with nothing being done, no tab writes. The loop
+        // rewrote the document several times a second. (The reset tab's own
+        // first save after the re-arm is allowed to land first.)
+        await page.waitForTimeout(2000);
+        const a = await stored(page);
+        await page.waitForTimeout(2500);
+        const b = await stored(page);
+        record('after the reset, the other tabs leave storage alone',
+            JSON.stringify(a) === JSON.stringify(b),
+            `storage changed with nothing being done: ${JSON.stringify(a)} -> ${JSON.stringify(b)} (tabs writing each other's empty documents)`);
+
+        // Start again in the reset tab: a routine, two tasks — and they stay.
+        // "Show How Cycles Work" makes the new routine (as the other reset
+        // journeys do); the loop overwrote whatever the tab saved.
+        await page.evaluate(() => document.querySelector('.first-run-btn[data-choice="learn"]')?.click());
+        await page.waitForFunction(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData') || 'null');
+            return p && Object.keys((p.data && p.data.routine) || {}).length === 1;
+        }, null, { timeout: 25000 }).catch(() => {});
+        await page.waitForTimeout(2500);
+        if (await page.evaluate(() => document.body.classList.contains('focus-mode'))) {
+            await page.evaluate(() => document.getElementById('focus-mode-exit-btn')?.click());
+            await page.waitForTimeout(900);
+        }
+        await page.evaluate(() => document.getElementById('first-run-welcome-dismiss')?.click());
+        await page.waitForTimeout(600);
+        const before = await stored(page);
+        for (const text of ['After reset one', 'After reset two']) {
+            await page.fill('#taskInput', text);
+            await clickEl(page, '#addTaskBtn');
+            await page.waitForTimeout(700);
+        }
+        await page.waitForTimeout(3000);   // long enough for any tab's write to land
+        const after = await stored(page);
+        const added = after && before ? after.tasks - before.tasks : null;
+        record('the reset tab creates a routine and adds tasks, and they stay saved',
+            !!after && after.routines === 1 && added === 2,
+            `storage holds ${JSON.stringify(after)} (was ${JSON.stringify(before)}) — the new routine was overwritten`);
+        record('the tasks are on screen',
+            await page.evaluate(() => [...document.querySelectorAll('#taskList .task')].some(t => /After reset two/.test(t.textContent))),
+            'the added tasks are not in the list');
+
+        // Undo works: its database was deleted and reopened, not left blocked.
+        await page.evaluate(() => { const u = document.getElementById('undo-btn'); if (u) u.hidden = false; });
+        await clickEl(page, '#undo-btn');
+        await page.waitForTimeout(1200);
+        const undone = await stored(page);
+        record('Undo works in the reset tab', !!undone && undone.tasks === after.tasks - 1,
+            `after Undo storage holds ${JSON.stringify(undone)} (expected ${after ? after.tasks - 1 : '?'} tasks)`);
+
+        record('the reset removed everything, the undo history included', notices.length === 0,
+            `saw: ${notices.join(' | ')}`);
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'factory reset with the app open in other tabs', failures };
+}
+
 // ── Journey 9: the factory reset must not claim success it cannot verify ─────
 //
 // The reset has two independent sources of truth: indexedDB.databases(), which
@@ -8822,6 +8942,7 @@ const JOURNEYS = [
     { name: 'to-do stats stay in sync', fn: journeyTodoStatsSync },
     { name: 'Backup All saves where the user chooses', fn: journeyBackupButtonSaveAs },
     { name: 'factory reset repeats cleanly', fn: journeyFactoryResetRepeat },
+    { name: 'factory reset with the app open in other tabs', fn: journeyFactoryResetOtherTabs },
     { name: 'factory reset admits what it cannot verify', fn: journeyResetHonesty },
     { name: 'reminder settings survive the quick-actions path', fn: journeyReminderSettings },
     { name: 'first-run restore accepts both backup formats', fn: journeyFirstRunRestore },

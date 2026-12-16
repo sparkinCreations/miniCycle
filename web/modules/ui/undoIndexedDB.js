@@ -128,6 +128,17 @@ export async function initUndoIndexedDB() {
       request.onsuccess = (event) => {
         clearTimeout(timeout);
         undoDB = event.target.result;
+        // Another tab deleting this database (its factory reset) or upgrading
+        // it: let go, as BackupManager does. Holding on blocked the delete, so
+        // with the app open in other tabs the reset left the old undo history
+        // in place, said it was only partly done, and its own reopen timed out
+        // (Dec 2026). The pending writes go too (closeUndoIndexedDB): one
+        // landing after the delete would recreate the database with this
+        // tab's pre-reset stacks.
+        undoDB.onversionchange = () => {
+          console.warn('⚠️ Undo history: closing DB connection for version change');
+          closeUndoIndexedDB();
+        };
         resolve(true);
       };
 
