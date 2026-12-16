@@ -253,7 +253,7 @@ export class MiniCycleConsoleCapture {
         }
         
         if (!allLogs.length) {
-            this.appendToTestResults("📭 No console messages captured yet.\n\n");
+            this.appendToTestResults(`📭 ${getLabel('diagDebug.noLogsCaptured')}\n\n`);
             return;
         }
         
@@ -264,10 +264,14 @@ export class MiniCycleConsoleCapture {
             return timeA.localeCompare(timeB);
         });
         
-        this.appendToTestResults("📊 ALL CAPTURED CONSOLE MESSAGES:\n");
+        // allLogs is non-empty here (the empty case returned above).
+        const unknown = getLabel('diagDebug.unknown');
+        const firstTime = allLogs[0].match(/\[(.*?)\]/)?.[1] || unknown;
+        const lastTime = allLogs[allLogs.length - 1].match(/\[(.*?)\]/)?.[1] || unknown;
+        this.appendToTestResults(`📊 ${getLabel('diagDebug.allLogsHeading').toUpperCase()}:\n`);
         this.appendToTestResults("==========================================\n");
-        this.appendToTestResults(`📅 Capture Period: ${allLogs.length > 0 ? allLogs[0].match(/\[(.*?)\]/)?.[1] || 'Unknown' : 'N/A'} - ${allLogs.length > 0 ? allLogs[allLogs.length - 1].match(/\[(.*?)\]/)?.[1] || 'Unknown' : 'N/A'}\n`);
-        this.appendToTestResults(`🔢 Total Messages: ${allLogs.length}\n`);
+        this.appendToTestResults(`📅 ${getLabel('diagDebug.capturePeriod', { vars: { start: firstTime, end: lastTime } })}\n`);
+        this.appendToTestResults(`🔢 ${getLabel('diagDebug.totalMessages', { vars: { count: allLogs.length } })}\n`);
         this.appendToTestResults("==========================================\n\n");
         
         // Group by type for better organization
@@ -279,10 +283,10 @@ export class MiniCycleConsoleCapture {
             'TABLE': allLogs.filter(log => log.includes('📊 TABLE:'))
         };
         
-        this.appendToTestResults("📈 MESSAGE BREAKDOWN:\n");
+        this.appendToTestResults(`📈 ${getLabel('diagDebug.breakdownHeading').toUpperCase()}:\n`);
         Object.entries(logTypes).forEach(([type, logs]) => {
             if (logs.length > 0) {
-                this.appendToTestResults(`  ${type}: ${logs.length} messages\n`);
+                this.appendToTestResults(`  ${getLabel('diagDebug.typeCount', { count: logs.length, vars: { type, count: logs.length } })}\n`);
             }
         });
         this.appendToTestResults("\n");
@@ -293,7 +297,7 @@ export class MiniCycleConsoleCapture {
         });
         
         this.appendToTestResults("\n==========================================\n");
-        this.appendToTestResults(`📊 Console capture complete - ${allLogs.length} messages displayed\n\n`);
+        this.appendToTestResults(`📊 ${getLabel('diagDebug.captureComplete', { count: allLogs.length, vars: { count: allLogs.length } })}\n\n`);
 
         this.deps.showNotification(getLabel('notify.consoleCaptureDisplayed', { vars: { count: allLogs.length } }), "success", UI_TIMEOUTS.NOTIFICATION_EXTENDED, { icon: 'chart-bar' });
     }
@@ -301,8 +305,8 @@ export class MiniCycleConsoleCapture {
     clearAllConsoleLogs() {
         this.consoleLogBuffer = [];
         localStorage.removeItem(STORAGE_KEYS.CONSOLE_CAPTURE_BUFFER);
-        this.appendToTestResults("🧹 All console logs cleared (including stored buffer)\n");
-        this.appendToTestResults("✨ Ready to capture new migration activity\n\n");
+        this.appendToTestResults(`🧹 ${getLabel('diagDebug.logsCleared')}\n`);
+        this.appendToTestResults(`✨ ${getLabel('diagDebug.readyToCapture')}\n\n`);
 
         this.deps.showNotification(getLabel('notify.logsCleared'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT, { icon: 'eraser' });
     }
@@ -346,11 +350,11 @@ export class MiniCycleConsoleCapture {
         });
         
         if (errorMessages.length === 0) {
-            this.appendToTestResults("✅ No migration-related messages found!\n");
-            this.appendToTestResults("This could mean:\n");
-            this.appendToTestResults("  • No migration has run yet\n");
-            this.appendToTestResults("  • Migration completed without logging\n");
-            this.appendToTestResults("  • Console capture was not active during migration\n\n");
+            this.appendToTestResults(`✅ ${getLabel('diagDebug.noMigrationMessages')}\n`);
+            this.appendToTestResults(`${getLabel('diagDebug.thisCouldMean')}\n`);
+            this.appendToTestResults(`  • ${getLabel('diagDebug.reasonNoMigration')}\n`);
+            this.appendToTestResults(`  • ${getLabel('diagDebug.reasonNoLogging')}\n`);
+            this.appendToTestResults(`  • ${getLabel('diagDebug.reasonCaptureInactive')}\n\n`);
             return;
         }
         
@@ -361,23 +365,38 @@ export class MiniCycleConsoleCapture {
             return timeA.localeCompare(timeB);
         });
         
-        this.appendToTestResults("🚨 MIGRATION-RELATED MESSAGES:\n");
+        const notAvailable = getLabel('diagDebug.notAvailable');
+        this.appendToTestResults(`🚨 ${getLabel('diagDebug.migrationHeading').toUpperCase()}:\n`);
         this.appendToTestResults("==========================================\n");
-        this.appendToTestResults(`📅 Time Range: ${errorMessages[0]?.match(/\[(.*?)\]/)?.[1] || 'N/A'} - ${errorMessages[errorMessages.length - 1]?.match(/\[(.*?)\]/)?.[1] || 'N/A'}\n`);
+        this.appendToTestResults(`📅 ${getLabel('diagDebug.timeRange', { vars: {
+            start: errorMessages[0]?.match(/\[(.*?)\]/)?.[1] || notAvailable,
+            end: errorMessages[errorMessages.length - 1]?.match(/\[(.*?)\]/)?.[1] || notAvailable
+        } })}\n`);
         this.appendToTestResults("==========================================\n\n");
         
-        // Categorize messages
+        // Categorize messages — keyed by id; each heading is a diagDebug label
         const categories = {
-            'Critical Errors': errorMessages.filter(log => log.includes('❌ ERROR:') || log.includes('🚨')),
-            'Warnings': errorMessages.filter(log => log.includes('⚠️ WARN:')),
-            'Migration Progress': errorMessages.filter(log => log.includes('🔄') && !log.includes('ERROR') && !log.includes('WARN')),
-            'Backup Operations': errorMessages.filter(log => log.includes('📥') && !log.includes('ERROR') && !log.includes('WARN')),
-            'Success Messages': errorMessages.filter(log => log.includes('✅') && !log.includes('ERROR') && !log.includes('WARN'))
+            criticalErrors: errorMessages.filter(log => log.includes('❌ ERROR:') || log.includes('🚨')),
+            warnings: errorMessages.filter(log => log.includes('⚠️ WARN:')),
+            migrationProgress: errorMessages.filter(log => log.includes('🔄') && !log.includes('ERROR') && !log.includes('WARN')),
+            backupOperations: errorMessages.filter(log => log.includes('📥') && !log.includes('ERROR') && !log.includes('WARN')),
+            successMessages: errorMessages.filter(log => log.includes('✅') && !log.includes('ERROR') && !log.includes('WARN'))
+        };
+        const categoryLabelKeys = {
+            criticalErrors: 'diagDebug.categoryCriticalErrors',
+            warnings: 'diagDebug.categoryWarnings',
+            migrationProgress: 'diagDebug.categoryMigrationProgress',
+            backupOperations: 'diagDebug.categoryBackupOperations',
+            successMessages: 'diagDebug.categorySuccessMessages'
         };
         
         Object.entries(categories).forEach(([category, messages]) => {
             if (messages.length > 0) {
-                this.appendToTestResults(`\n📋 ${category.toUpperCase()} (${messages.length}):\n`);
+                const heading = getLabel('diagDebug.categoryHeading', { vars: {
+                    category: getLabel(categoryLabelKeys[category]).toUpperCase(),
+                    count: messages.length
+                } });
+                this.appendToTestResults(`\n📋 ${heading}:\n`);
                 this.appendToTestResults("─".repeat(40) + "\n");
                 messages.forEach((message, index) => {
                     this.appendToTestResults(`${String(index + 1).padStart(2, '0')}. ${message}\n`);
@@ -386,16 +405,16 @@ export class MiniCycleConsoleCapture {
         });
         
         this.appendToTestResults("\n==========================================\n");
-        this.appendToTestResults(`🔍 Analysis Complete: Found ${errorMessages.length} migration-related messages\n\n`);
+        this.appendToTestResults(`🔍 ${getLabel('diagDebug.analysisComplete', { count: errorMessages.length, vars: { count: errorMessages.length } })}\n\n`);
         
-        if (categories['Critical Errors'].length > 0) {
-            this.appendToTestResults("🚨 ATTENTION: Critical errors detected! Review the error messages above.\n\n");
-            this.deps.showNotification(getLabel('notify.migrationErrorsFound', { vars: { count: errorMessages.length, errorCount: categories['Critical Errors'].length } }), "error", UI_TIMEOUTS.NOTIFICATION_EXTRA_LONG);
-        } else if (categories['Warnings'].length > 0) {
-            this.appendToTestResults("⚠️ Warnings found but no critical errors detected.\n\n");
-            this.deps.showNotification(getLabel('notify.migrationWarningsFound', { vars: { count: errorMessages.length, warningCount: categories['Warnings'].length } }), "warning", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+        if (categories.criticalErrors.length > 0) {
+            this.appendToTestResults(`🚨 ${getLabel('diagDebug.criticalErrorsDetected')}\n\n`);
+            this.deps.showNotification(getLabel('notify.migrationErrorsFound', { vars: { count: errorMessages.length, errorCount: categories.criticalErrors.length } }), "error", UI_TIMEOUTS.NOTIFICATION_EXTRA_LONG);
+        } else if (categories.warnings.length > 0) {
+            this.appendToTestResults(`⚠️ ${getLabel('diagDebug.warningsOnly')}\n\n`);
+            this.deps.showNotification(getLabel('notify.migrationWarningsFound', { vars: { count: errorMessages.length, warningCount: categories.warnings.length } }), "warning", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         } else {
-            this.appendToTestResults("✅ No critical errors found in migration messages.\n\n");
+            this.appendToTestResults(`✅ ${getLabel('diagDebug.noCriticalErrors')}\n\n`);
             this.deps.showNotification(getLabel('notify.migrationNoErrors', { vars: { count: errorMessages.length } }), "success", UI_TIMEOUTS.NOTIFICATION_EXTENDED, { icon: 'chart-bar' });
         }
     }

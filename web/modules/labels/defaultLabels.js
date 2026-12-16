@@ -3316,6 +3316,178 @@ export const DEFAULT_LABELS = deepFreeze({
         analysisClearing:    { one: '1 task set to clear (Clear on Reset / Marked for Clearing)', other: '{count} tasks set to clear (Clear on Reset / Marked for Clearing)' },
     },
 
+    // Diagnostics window result lines (testing/*.js, utils/consoleCapture.js),
+    // one category per tool group. Formatting (bullets, rules, emoji) stays in
+    // the code around getLabel().
+    diagDebug: {
+        // Shared values
+        yes:                        'Yes',
+        no:                         'No',
+        unknown:                    'Unknown',
+        notAvailable:               'N/A',
+
+        // Console capture buttons (testing-modal-debug)
+        autoCaptureEnabled:         'Auto console capture on. It starts by itself on the next refresh.',
+        autoCaptureDisabled:        'Auto console capture off',
+        captureUnavailable:         'Console capture is not available',
+        migrationErrorsUnavailable: 'Migration error view is not available',
+        clearUnavailable:           'Console clear is not available',
+
+        // Debug report
+        generatingReport:           'Generating debug report…',
+        noStateData:                'No state data available',
+        reportHeading:              'Debug report',
+
+        // Browser info
+        browserInfoHeading:         'Browser information:',
+        userAgent:                  'User agent: {value}',
+        platform:                   'Platform: {value}',
+        language:                   'Language: {value}',
+        cookiesEnabled:             'Cookies enabled: {value}',
+        online:                     'Online: {value}',
+        viewport:                   'Viewport: {width}x{height}',
+        screen:                     'Screen: {width}x{height}',
+
+        // Service worker info
+        swInfoHeading:              'Service worker information:',
+        swSupported:                'Supported: {value}',
+        swRegistered:               'Registered: {value}',
+        swScope:                    'Scope: {scope}',
+        swState:                    'State: {state}',
+        swVersion:                  'Version: {version}',
+        swUpdateAvailable:          'Update available: {value}',
+        swScriptUrl:                'Script URL: {url}',
+        swError:                    'Error: {error}',
+
+        // Service worker update test
+        swTestingUpdate:            'Testing service worker update…',
+        swNotSupported:             'Service workers are not supported in this browser',
+        swNotRegistered:            'No service worker registered',
+        swRefreshToRegister:        'Refresh the page to register the service worker',
+        swFound:                    'Service worker found: {scope}',
+        swActivatingUpdate:         'Update available. Activating…',
+        swInstalling:               'New service worker installing…',
+        swUpdateStarted:            'Update started',
+        swRefreshToFinish:          'The page will refresh to finish the update',
+        swCheckingUpdates:          'Checking for updates…',
+        swCheckDone:                'Update check done',
+        swNewVersionInstalled:      'New version found and installed',
+        swActivatesOnRefresh:       'It activates on the next refresh',
+        swUpToDate:                 'No updates. You\'re on the latest version.',
+        swCheckFailed:              'Update check failed: {error}',
+        swAccessError:              'Could not reach the service worker: {error}',
+
+        // Captured console logs (consoleCapture)
+        noLogsCaptured:             'No console messages captured yet.',
+        allLogsHeading:             'All captured console messages',
+        capturePeriod:              'Capture period: {start} - {end}',
+        totalMessages:              'Total messages: {count}',
+        breakdownHeading:           'Message breakdown',
+        typeCount:                  { one: '{type}: {count} message', other: '{type}: {count} messages' },
+        captureComplete:            { one: 'Console capture complete. {count} message shown.', other: 'Console capture complete. {count} messages shown.' },
+        logsCleared:                'All console logs cleared, including the stored buffer',
+        readyToCapture:             'Ready to capture new migration activity',
+
+        // Migration messages (consoleCapture)
+        noMigrationMessages:        'No migration-related messages found.',
+        thisCouldMean:              'This could mean:',
+        reasonNoMigration:          'No migration has run yet',
+        reasonNoLogging:            'The migration finished without logging',
+        reasonCaptureInactive:      'Console capture was off during the migration',
+        migrationHeading:           'Migration-related messages',
+        timeRange:                  'Time range: {start} - {end}',
+        categoryHeading:            '{category} ({count})',
+        categoryCriticalErrors:     'Critical errors',
+        categoryWarnings:           'Warnings',
+        categoryMigrationProgress:  'Migration progress',
+        categoryBackupOperations:   'Backup operations',
+        categorySuccessMessages:    'Success messages',
+        analysisComplete:           { one: 'Analysis complete: found {count} migration-related message', other: 'Analysis complete: found {count} migration-related messages' },
+        criticalErrorsDetected:     'Critical errors found. Review the errors above.',
+        warningsOnly:               'Warnings found, but no critical errors.',
+        noCriticalErrors:           'No critical errors in the migration messages.'
+    },
+
+    diagBackup: {
+        // List Available Backups
+        listHeader:          'Available Backups:',
+        groupTest:           'Test Backups (Pre-Test - last 5):',
+        groupSession:        'Session Backups (App Opens - last 5):',
+        groupAuto:           'Auto-Backups (IndexedDB):',
+        groupManual:         'Manual Backups (IndexedDB - max 50):',
+        groupLegacy:         'Legacy Backups (localStorage):',
+        entryRoutines:       { one: '{date} - {size} KB (1 routine)', other: '{date} - {size} KB ({count} routines)' },
+        entryVersion:        '{date} - {size} KB [v{version}]',
+        entryNamed:          '{name} ({date}) - {size} KB',
+        entryLegacy:         '{date} - {size} KB [{badge}]',
+        totalStats:          { one: 'Total: 1 backup ({sizeMb} MB)', other: 'Total: {count} backups ({sizeMb} MB)' },
+        idbUnavailable:      'IndexedDB backups unavailable',
+        noneFound:           'No backups found',
+
+        // Restore from Backup — selection dialog
+        preparing:           'Preparing backup selection...',
+        nameTest:            'Test Backup {date}',
+        nameSession:         'Session Backup {date}',
+        nameAuto:            'Auto-Backup {date}',
+        nameLegacy:          'Legacy Manual Backup',
+        noneToRestore:       'No backups available to restore',
+        badgeAuto:           'AUTO',
+        badgeManual:         'MANUAL',
+        badgeTest:           'TEST',
+        badgeSession:        'SESSION',
+        badgeLegacyManual:   'LEGACY MANUAL',
+        latest:              'Latest',
+        sizeKb:              '{size} KB',
+        restoreCancelled:    'Backup restore cancelled',
+        foundSummary:        { one: 'Found 1 available backup ({auto} auto, {manual} manual)', other: 'Found {count} available backups ({auto} auto, {manual} manual)' },
+        selectPrompt:        'Select a backup above to restore',
+
+        // Restore from Backup — confirmation and restore
+        confirmReplace:      'WARNING: This will completely replace all your current miniCycle data!',
+        confirmSelected:     'Selected backup: {name}',
+        confirmDate:         'Date: {date}',
+        confirmType:         'Type: {type} ({storage})',
+        confirmProceed:      'Are you absolutely sure you want to proceed?',
+        confirmIrreversible: 'This action cannot be undone!',
+        confirmDeclined:     'User cancelled restore confirmation',
+        restoring:           'Restoring backup: {name}',
+        safetyCreating:      'Creating safety backup before restore...',
+        nameSafety:          'Pre-Restore Safety Backup {date}',
+        safetyCreated:       'Safety backup created',
+        safetyFailed:        'Could not create safety backup: {error}',
+        undoCleared:         'Cleared undo history',
+        undoClearFailed:     'Could not clear undo history: {error}',
+        saveTimeoutCleared:  'Cleared pending AppState save timeout',
+        stateNullified:      'Nullified AppState.data',
+        errorLoadFailed:     'Failed to load backup from IndexedDB',
+        errorPayloadInvalid: 'Backup payload failed structural validation — not restored',
+        errorPre25:          'Pre-2.5 backup format is no longer supported — nothing restored',
+        errorParseFailed:    'Failed to parse backup data',
+        restoredToStorage:   'Restored data to localStorage',
+        restoredFromLegacy:  'Restored data from localStorage backup',
+        liteKeysRestored:    { one: 'Restored 1 lite storage key', other: 'Restored {count} lite storage keys' },
+        restoreSuccess:      'Backup restored successfully!',
+        reloading:           'Reloading application...',
+        restoreFailed:       'Restore failed: {error}',
+
+        // Create Manual Backup
+        createStart:         'Creating Manual Backup...',
+        managerUnavailable:  'BackupManager not available',
+        nameManual:          'Manual Backup {date}',
+        namePrompt:          'Enter a name for this backup:',
+        createCancelled:     'Backup cancelled - no name provided',
+        createSuccess:       'Manual backup created successfully!',
+        createName:          'Name: {name}',
+        createTotal:         'Total backups: {count}',
+        errorCreateFalse:    'Backup creation returned false',
+        createFailed:        'Backup failed: {error}',
+
+        // Clean Old Backups
+        cleanStart:          'Cleaning Old Backups...',
+        cleaned:             { one: 'Cleaned 1 old backup', other: 'Cleaned {count} old backups' },
+        remaining:           'Remaining backups: {count}',
+    },
+
     // ========================================================================
     // 37. TESTING PANEL UI
     // ========================================================================
