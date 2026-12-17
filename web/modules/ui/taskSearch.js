@@ -68,6 +68,12 @@ let _innerOverlay = null;         // mobile-only: inner overlay inside task list
 let _searchOverlayDismissTimer = null; // debounce overlay removal on blur → refocus
 let lastShownCount = 0;            // tasks the last filter pass kept on screen (its own decisions)
 let _titleReachObserver = null;    // keeps the title clear of the search button as it changes width
+let _refilterQueued = false;       // one re-filter per burst of state changes (see onTaskStateChange)
+let _subscribed = false;           // the AppState subscription is live
+let _listeners = [];               // [element, event, handler] for every listener initTaskSearch added
+
+/** AppState subscription key: a task change re-runs an active search, filter or sort. */
+const SUBSCRIBER_KEY = 'taskSearch';
 
 // ============================================================================
 // MODULE IMPLEMENTATION
@@ -78,7 +84,7 @@ let _titleReachObserver = null;    // keeps the title clear of the search button
  * Sets up event listeners for search button, input, clear, filter chips, sort chips
  */
 export function initTaskSearch() {
-    if (isInitialized) return;
+    if (isInitialized) return { destroy: destroyTaskSearch };
 
     const deps = di.resolve();
 
@@ -94,13 +100,27 @@ export function initTaskSearch() {
         return;
     }
 
-    const safeAdd = deps.safeAddEventListener || ((el, evt, fn) => el.addEventListener(evt, fn));
+    const addListener = deps.safeAddEventListener || ((el, evt, fn) => el.addEventListener(evt, fn));
+    // Every listener is recorded so destroyTaskSearch can take it off again.
+    const safeAdd = (el, evt, fn) => {
+        if (!el) return;
+        addListener(el, evt, fn);
+        _listeners.push([el, evt, fn]);
+    };
 
     // The button changes width with the count and the font: the title's clear
     // space follows it (syncTitleReach). Disconnected by destroyTaskSearch().
     if (typeof ResizeObserver === 'function' && !_titleReachObserver) {
         _titleReachObserver = new ResizeObserver(() => syncTitleReach());
         _titleReachObserver.observe(container);
+    }
+
+    // A task change must re-judge the list: checking a task under Incomplete
+    // left it on screen (Dec 2026 report), because only a full render or an
+    // added task re-ran the filter. Unsubscribed by destroyTaskSearch().
+    if (!_subscribed) {
+        deps.AppState.subscribe(SUBSCRIBER_KEY, onTaskStateChange);
+        _subscribed = true;
     }
 
     // Toggle search input on button click
@@ -216,6 +236,10 @@ export function initTaskSearch() {
     // Check initial task count - tasks are already rendered by coreBoot before this runs
     const initialCount = getTaskCount();
     updateSearchVisibility(initialCount);
+
+    // The loader keeps what init returns and calls its destroy() on a boot
+    // retry (destroyAllModules); returning nothing left this module out.
+    return { destroy: destroyTaskSearch };
 }
 
 /**
@@ -384,25 +408,23 @@ function clearSearch() {
 }
 
 /**
- * Check whether a task matches the current category filter
- * @param {HTMLElement} task - Task list item element
+ * Check whether a task matches the current category filter.
+ * Decided from the task's record in state, never from its row: a row can be
+ * mid-patch (the box already ticked, or not yet) and the DOM holds only what
+ * is rendered (CLAUDE.md, "Deriving state from the DOM").
  * @param {Object|undefined} taskData - The task's state record (undefined when the
  *   element has no counterpart in state, e.g. a placeholder)
  * @param {Object} themes - vocabThemeManager
  * @returns {boolean}
  */
-function matchesFilter(task, taskData, themes) {
+function matchesFilter(taskData, themes) {
     if (currentFilter === 'all') return true;
 
-    const checkbox = task.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
-
-    if (currentFilter === 'incomplete') return !checkbox?.checked;
-    if (currentFilter === 'completed')  return !!checkbox?.checked;
+    if (currentFilter === 'incomplete') return taskData?.completed !== true;
+    if (currentFilter === 'completed')  return taskData?.completed === true;
     if (currentFilter === 'priority')   return themes.getTaskPriorityLevel(taskData) !== null;
-    if (currentFilter === 'due-date')   return !!(task.querySelector(DOM_SELECTORS.DUE_DATE)?.value);
-    if (currentFilter === 'recurring')  {
-        return task.querySelector(DOM_SELECTORS.RECURRING_BTN)?.classList.contains(DOM_CLASSES.ACTIVE) ?? false;
-    }
+    if (currentFilter === 'due-date')   return !!taskData?.dueDate;
+    if (currentFilter === 'recurring')  return taskData?.recurring === true;
 
     return true;
 }
@@ -414,7 +436,6 @@ function matchesFilter(task, taskData, themes) {
  * @param {HTMLElement[]} tasks - Current task elements (in current DOM order)
  * @param {HTMLElement} taskList - The <ul> task list element
  * @param {(el: HTMLElement) => Object|undefined} dataFor - The element's state record
- * @param {Object} themes - vocabThemeManager
  */
 /**
  * Publish the active sort for other views: body.dataset.taskSort carries the
@@ -462,7 +483,7 @@ function syncSortChipUi(filterRow) {
     });
 }
 
-function applySortToDOM(tasks, taskList, dataFor, themes) {
+function applySortToDOM(tasks, taskList, dataFor) {
     if (currentSort === 'default') {
         // Restore original DOM order if we have a saved order, THEN drop it so
         // the next non-default sort captures the order as it stands now (a task
@@ -586,15 +607,14 @@ function applyFiltersAndSort(query) {
     const tasks = [...taskList.querySelectorAll(DOM_SELECTORS.TASK)];
     const lowerQuery = query.toLowerCase().trim();
 
-    // State records by id, for the priority chip and sort. The other chips still
-    // read the DOM (completed, due date, recurring) — STATE_TRUTH_MIGRATION.md.
+    // State records by id: the text match, every chip and the sort read these.
     const routine = getActiveRoutine(deps.AppState.get());
     const taskById = new Map((routine?.tasks ?? []).map(task => [task.id, task]));
     const dataFor = (el) => taskById.get(el.dataset.taskId);
     const themes = deps.vocabThemeManager;
 
     // 1. Apply sort (reorders DOM nodes in the active list)
-    applySortToDOM(tasks, taskList, dataFor, themes);
+    applySortToDOM(tasks, taskList, dataFor);
     // Flag the sorted view so reordering (drag + move arrows) pauses — see
     // DOM_CLASSES.TASKS_SORTED. Cleared again by Default / resetSearch().
     deps.getBody?.()?.classList.toggle(DOM_CLASSES.TASKS_SORTED, currentSort !== 'default');
@@ -608,9 +628,10 @@ function applyFiltersAndSort(query) {
     // decisions, not a later read of which rows are visible.
     lastShownCount = 0;
     const applyTo = (task) => {
-        const taskText = task.querySelector(DOM_SELECTORS.TASK_TEXT)?.textContent?.toLowerCase() || '';
+        const taskData = dataFor(task);
+        const taskText = String(taskData?.text ?? '').toLowerCase();
         const textMatch = lowerQuery === '' || taskText.includes(lowerQuery);
-        const categoryMatch = matchesFilter(task, dataFor(task), themes);
+        const categoryMatch = matchesFilter(taskData, themes);
         const shown = textMatch && categoryMatch;
         if (shown) lastShownCount++;
         task.style.display = shown ? '' : 'none';
@@ -671,9 +692,9 @@ export function getTaskCount() {
  * while the input still shows the query. Adding a task under an active filter
  * likewise renders it visible regardless of the query.
  *
- * Called from uiOrchestrator._executeTaskUpdates, which is the single point all
- * update types pass through (full / patch / remove / reorder) — hooking the
- * renderer alone would miss the append path.
+ * Called by taskRenderer after a full render and by taskCRUD after an append,
+ * and by onTaskStateChange after any other change to the routine — a ticked
+ * box, a priority, a due date, a rename — which re-renders nothing.
  */
 export function reapplyActiveFilter() {
     const deps = di.resolve();
@@ -696,14 +717,42 @@ export function reapplyActiveFilter() {
 }
 
 /**
- * Let go of what initTaskSearch set up that outlives a render: the observer
- * keeping the title clear of the search button. For boot retry and tests.
+ * AppState subscriber: re-run an active search, filter or sort after the
+ * routine changes. Nothing narrows the list → nothing to do (no DOM pass, no
+ * layout read on every save). A burst of updates in one task (a completion
+ * writes several) is judged once, after the last, in a microtask — before
+ * the browser paints, so a task never flashes in a list it no longer belongs to.
+ * @returns {void}
+ */
+function onTaskStateChange() {
+    if (_refilterQueued || !isListNarrowed()) return;
+    _refilterQueued = true;
+    queueMicrotask(() => {
+        _refilterQueued = false;
+        reapplyActiveFilter();
+    });
+}
+
+/**
+ * Undo initTaskSearch: its listeners, the observer keeping the title clear of
+ * the search button, the state subscription and the mobile overlays.
+ * Afterwards initTaskSearch can run again. Called by destroyAllModules on a
+ * boot retry (through the handle init returns), and by tests.
  */
 export function destroyTaskSearch() {
+    _listeners.forEach(([el, evt, fn]) => el.removeEventListener(evt, fn));
+    _listeners = [];
     if (_titleReachObserver) {
         _titleReachObserver.disconnect();
         _titleReachObserver = null;
     }
+    if (_subscribed) {
+        di.resolve().AppState.unsubscribe(SUBSCRIBER_KEY, onTaskStateChange);
+        _subscribed = false;
+    }
+    _hideSearchOverlay();   // also cancels its pending dismiss timer
+    _refilterQueued = false;
+    isInitialized = false;
 }
 
 /**

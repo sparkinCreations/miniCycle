@@ -110,13 +110,22 @@ export async function runTaskSearchTests(resultsDiv) {
     // Priority chip + sort read the task's level from state through a real
     // VocabThemeManager (classic routine).
     const themesMod = await import(`../modules/labels/themes.js?v=${cacheBuster}`);
+    // The AppState surface taskSearch uses: get, plus subscribe/unsubscribe for
+    // the re-filter on a task change. emit() stands in for notifyListeners.
     const stateWith = (tasks) => {
         const state = {
             settings: { defaultTheme: 'classic' },
             data: { routine: { r1: { tasks, theme: 'classic' } } },
             appState: { activeRoutineId: 'r1' }
         };
-        return { get: () => state };
+        const listeners = new Map();
+        return {
+            get: () => state,
+            subscribe: (key, fn) => { listeners.set(key, fn); },
+            unsubscribe: (key) => listeners.delete(key),
+            listenerCount: () => listeners.size,
+            emit: () => listeners.forEach(fn => fn(state, state))
+        };
     };
     const themes = (() => {
         themesMod.setVocabThemeManagerDependencies({ AppState: stateWith([]) });
@@ -137,7 +146,7 @@ export async function runTaskSearchTests(resultsDiv) {
             </ul>`;
         document.body.appendChild(root);
         mod.setTaskSearchDependencies({
-            AppState: stateWith([{ id: 'a', text: 'zebra' }, { id: 'b', text: 'apple' }, { id: 'c', text: 'mango' }]),
+            AppState: stateWith([{ id: 'a', text: 'reset the kitchen' }, { id: 'b', text: 'walk dog' }, { id: 'c', text: 'call mum' }]),
             vocabThemeManager: themes,
             getElementById: (id) => document.getElementById(id),
             querySelectorAll: (s) => document.querySelectorAll(s),
@@ -300,20 +309,22 @@ export async function runTaskSearchTests(resultsDiv) {
             safeAddEventListener: (el, e, fn) => el?.addEventListener(e, fn)
         });
         mod.resetSearch();          // clears any state a previous test left
+        mod.destroyTaskSearch();    // and its listeners, so init wires THIS root
         mod.initTaskSearch();
         return {
             order: () => [...document.querySelectorAll('#taskList .task')].map(el => el.dataset.taskId).join(','),
             click: (sort) => document.querySelector(`.sort-chip[data-sort="${sort}"]`)?.click(),
             setQuery: (v) => { document.getElementById('task-search-input').value = v; },
-            cleanup: () => { mod.resetSearch(); root.remove(); }
+            cleanup: () => { mod.resetSearch(); mod.destroyTaskSearch(); root.remove(); }
         };
     }
 
     await test('Default restores the manual order after a sort, with and without a query', () => {
-        // ONE test, two phases, on ONE built list: initTaskSearch() guards on a
-        // module-level isInitialized, so a second buildSortable() would leave the
-        // chip handlers bound to the first test's removed nodes and every click
-        // would silently do nothing — a green test asserting on a dead DOM.
+        // ONE test, two phases, on ONE built list. initTaskSearch() guards on a
+        // module-level isInitialized; buildSortable() calls destroyTaskSearch()
+        // first so the chips it builds are the ones wired (until Dec 2026 there
+        // was no full teardown and a second build bound nothing — a green test
+        // asserting on a dead DOM).
         const list = buildSortable();
         try {
             const before = list.order();
@@ -397,8 +408,8 @@ export async function runTaskSearchTests(resultsDiv) {
     // Medium and Low tied with High, and sort kept manual order among them.
     // ============================================
     await test('Priority First orders High, Medium, Low, then none; the Priority chip hides only unflagged tasks', async () => {
-        // A separate module instance: initTaskSearch() guards on a module-level
-        // isInitialized, so chips bound by an earlier test are dead to this DOM.
+        // A separate module instance, so this test's chips and deps cannot
+        // meet another test's (written before destroyTaskSearch tore down fully).
         const fresh = await import(`../modules/ui/taskSearch.js?v=${cacheBuster}-priority`);
         document.getElementById('priority-probe-root')?.remove();
         const root = document.createElement('div');
@@ -462,6 +473,148 @@ export async function runTaskSearchTests(resultsDiv) {
             fresh.resetSearch();
             root.remove();
         }
+    });
+
+    // ============================================
+    // ✅ A task change re-judges the list
+    //
+    // Dec 2026 report: under Incomplete, a task the user checked stayed on
+    // screen. Only a full render or an added task re-ran the filter; a ticked
+    // box re-renders nothing. And the chips read the row (checkbox, due-date
+    // input, recurring button) instead of the task in state.
+    // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">✅ A task change re-judges the list</h4>';
+
+    /** Search chrome with the Incomplete and Completed chips, initialised. */
+    function buildFilterable(tasks) {
+        document.getElementById('filter-probe-root')?.remove();
+        const root = document.createElement('div');
+        root.id = 'filter-probe-root';
+        root.innerHTML = `
+            <div id="task-search-container">
+              <button id="task-search-btn"></button>
+              <div id="task-search-input-row">
+                <input id="task-search-input" type="text" />
+                <button id="task-search-clear"></button>
+              </div>
+              <div id="task-filter-sort-row">
+                <div class="filter-chip-group collapsed">
+                  <button class="filter-chip active" data-filter="all" aria-pressed="true">All</button>
+                  <button class="filter-chip" data-filter="incomplete" aria-pressed="false">Incomplete</button>
+                  <button class="filter-chip" data-filter="completed" aria-pressed="false">Completed</button>
+                </div>
+                <div class="sort-chip-group">
+                  <button class="sort-chip active" data-sort="default" aria-pressed="true">Default</button>
+                </div>
+              </div>
+            </div>
+            <ul id="taskList">${tasks.map(t =>
+                `<li class="task" data-task-id="${t.id}"><input type="checkbox" class="task-checkbox"${t.completed ? ' checked' : ''}><span class="task-text">${t.text}</span></li>`).join('')}</ul>`;
+        document.body.appendChild(root);
+        const AppState = stateWith(tasks);
+        mod.setTaskSearchDependencies({
+            AppState,
+            vocabThemeManager: themes,
+            getElementById: (id) => document.getElementById(id),
+            querySelectorAll: (sel) => document.querySelectorAll(sel),
+            getBody: () => document.body,
+            safeAddEventListener: (el, e, fn) => el?.addEventListener(e, fn)
+        });
+        mod.resetSearch();
+        mod.destroyTaskSearch();
+        mod.initTaskSearch();
+        return {
+            AppState,
+            task: (id) => AppState.get().data.routine.r1.tasks.find(t => t.id === id),
+            shown: () => [...root.querySelectorAll('#taskList .task')].filter(el => el.style.display !== 'none').map(el => el.dataset.taskId).join(','),
+            choose: (filter) => {
+                document.querySelector('.filter-chip.active').click();   // the first tap opens the group
+                document.querySelector(`.filter-chip[data-filter="${filter}"]`).click();
+            },
+            cleanup: () => { mod.resetSearch(); mod.destroyTaskSearch(); root.remove(); }
+        };
+    }
+    const microtask = () => new Promise(resolve => queueMicrotask(resolve));
+
+    await test('REGRESSION: a task checked under Incomplete leaves the list; unchecked, it comes back', async () => {
+        const f = buildFilterable([{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }, { id: 'c', text: 'three' }]);
+        try {
+            f.choose('incomplete');
+            if (f.shown() !== 'a,b,c') throw new Error(`precondition: ${f.shown()}`);
+            f.task('b').completed = true;
+            document.querySelector('.task[data-task-id="b"] input').checked = true;
+            f.AppState.emit();
+            await microtask();
+            if (f.shown() !== 'a,c') throw new Error(`a checked task stayed under Incomplete: shown ${f.shown()}`);
+            f.task('b').completed = false;
+            f.AppState.emit();
+            await microtask();
+            if (f.shown() !== 'a,b,c') throw new Error(`an unchecked task did not come back: shown ${f.shown()}`);
+        } finally {
+            f.cleanup();
+        }
+    });
+
+    await test('a task checked under Completed joins the list', async () => {
+        const f = buildFilterable([{ id: 'a', text: 'one', completed: true }, { id: 'b', text: 'two' }]);
+        try {
+            f.choose('completed');
+            if (f.shown() !== 'a') throw new Error(`precondition: ${f.shown()}`);
+            f.task('b').completed = true;
+            f.AppState.emit();
+            await microtask();
+            if (f.shown() !== 'a,b') throw new Error(`a checked task did not join Completed: shown ${f.shown()}`);
+        } finally {
+            f.cleanup();
+        }
+    });
+
+    await test('the chips decide from the task in state, not from its row', async () => {
+        // The row's box disagrees with state (mid-patch): state wins.
+        const f = buildFilterable([{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }]);
+        try {
+            document.querySelector('.task[data-task-id="b"] input').checked = true;
+            f.choose('incomplete');
+            if (f.shown() !== 'a,b') throw new Error(`a ticked row whose task is not done was hidden: shown ${f.shown()}`);
+        } finally {
+            f.cleanup();
+        }
+    });
+
+    await test('the text search matches the task\'s name in state', async () => {
+        const f = buildFilterable([{ id: 'a', text: 'water plants' }, { id: 'b', text: 'feed cat' }]);
+        try {
+            document.getElementById('task-search-input').value = 'cat';
+            mod.reapplyActiveFilter();
+            if (f.shown() !== 'b') throw new Error(`shown ${f.shown()}`);
+            f.task('a').text = 'pet the cat';     // a rename re-renders nothing
+            f.AppState.emit();
+            await microtask();
+            if (f.shown() !== 'a,b') throw new Error(`a renamed task was not re-judged: shown ${f.shown()}`);
+        } finally {
+            document.getElementById('task-search-input').value = '';
+            f.cleanup();
+        }
+    });
+
+    await test('with nothing narrowing the list, a task change does no filter pass', async () => {
+        const f = buildFilterable([{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }]);
+        try {
+            const row = document.querySelector('.task[data-task-id="a"]');
+            row.style.display = 'none';       // a pass would put it back
+            f.AppState.emit();
+            await microtask();
+            if (row.style.display !== 'none') throw new Error('a state change ran a pass with no search, filter or sort');
+        } finally {
+            f.cleanup();
+        }
+    });
+
+    await test('destroyTaskSearch lets go of the state subscription', async () => {
+        const f = buildFilterable([{ id: 'a', text: 'one' }]);
+        if (f.AppState.listenerCount() !== 1) throw new Error(`expected one subscription after init, got ${f.AppState.listenerCount()}`);
+        f.cleanup();
+        if (f.AppState.listenerCount() !== 0) throw new Error('the subscription outlived destroyTaskSearch');
     });
 
     await test('an empty query still re-filters while a category filter is active', () => {

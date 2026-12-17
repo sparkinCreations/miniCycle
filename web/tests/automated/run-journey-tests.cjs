@@ -965,6 +965,65 @@ async function journeyUndoRedoDuringReset(browser, baseURL) {
     return { name: 'Undo while a routine resets, then Redo, resets it', failures };
 }
 
+// Dec 2026 report: with the Incomplete filter on, a task the user checked off
+// stayed in the list. Only a full render or an added task re-ran the filter.
+async function journeyFilterFollowsCompletion(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            const routine = d.data.routine[d.appState.activeRoutineId];
+            routine.autoReset = false;
+            routine.deleteCheckedTasks = false;
+            routine.tasks = ['One', 'Two', 'Three', 'Four'].map((text, i) => ({ id: `fl-${i}`, text, completed: i === 3, recurring: false,
+                autoClear: { cycle: false, todo: false }, schemaVersion: 2 }));
+            routine.recurringTemplates = {};
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.evaluate(normalizeLayoutInPage);
+        await page.waitForTimeout(600);
+
+        const shown = () => page.evaluate(() => [...document.querySelectorAll('#taskList .task, #completedTaskList .task')]
+            .filter(el => el.style.display !== 'none').map(el => el.dataset.taskId.replace('fl-', '')).join(','));
+        const box = (id) => page.evaluate((taskId) => document.querySelector(`.task[data-task-id="${taskId}"] input[type="checkbox"]`)?.click(), id);
+
+        await page.evaluate(() => document.getElementById('task-search-btn')?.click());
+        await page.waitForTimeout(400);
+        // The first tap on a chip opens the group; the second chooses.
+        await page.evaluate(() => document.querySelector('.filter-chip.active')?.click());
+        await page.evaluate(() => document.querySelector('.filter-chip[data-filter="incomplete"]')?.click());
+        await page.waitForTimeout(400);
+        record('Incomplete shows only the unchecked tasks', (await shown()) === '0,1,2', `shown ${await shown()}`);
+
+        await box('fl-1');
+        await page.waitForTimeout(600);
+        record('a task checked under Incomplete leaves the list', (await shown()) === '0,2', `shown ${await shown()}`);
+
+        await box('fl-3');
+        await page.waitForTimeout(600);
+        record('a task unchecked under Incomplete comes back', (await shown()) === '0,2,3', `shown ${await shown()}`);
+
+        // Collapsed, the filter still applies and the button counts what it shows.
+        await page.evaluate(() => document.getElementById('task-search-btn')?.click());
+        await page.waitForTimeout(400);
+        await box('fl-0');
+        await page.waitForTimeout(600);
+        const count = await page.evaluate(() => document.querySelector('#task-search-btn .task-search-count')?.textContent.trim() || '');
+        record('with search collapsed, checking a task updates the count on the button', (await shown()) === '2,3' && /2\D+4/.test(count),
+            `shown ${await shown()}, button "${count}"`);
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'a task checked under the Incomplete filter leaves the list', failures };
+}
+
 async function journeyRecurring(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
@@ -9004,6 +9063,7 @@ const JOURNEYS = [
     { name: 'routine switching', fn: journeyRoutineSwitch },
     { name: 'undo / redo', fn: journeyUndoRedo },
     { name: 'Undo while a routine resets, then Redo, resets it', fn: journeyUndoRedoDuringReset },
+    { name: 'a task checked under the Incomplete filter leaves the list', fn: journeyFilterFollowsCompletion },
     { name: 'theme & settings persistence', fn: journeyTheme },
     { name: "device dark mode with the app in light mode keeps the app's colours", fn: journeyDeviceDarkAppLight },
     { name: 'recurring tasks', fn: journeyRecurring },
