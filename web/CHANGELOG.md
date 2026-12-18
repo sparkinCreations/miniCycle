@@ -1,3 +1,7 @@
+## [2.722] - 2026-12-18
+- Search filter follows a checked task, and decides from state
+
+
 ## [2.721] - 2026-12-16
 - Auto Cycle reset delay is a named constant
 - Undo while a routine resets, then Redo, resets it
