@@ -19,6 +19,14 @@
  *   nameKey        defaultLabels.js key for its name
  *   descriptionKey defaultLabels.js key for the one-line description
  *   devOnly        listed only on the local dev server (see isDevHost)
+ *   announce       optional `{ since }` (a time in ms). Offer the plugin once,
+ *                  in its introduction a moment after launch, to people whose
+ *                  document was created before `since` and who have never
+ *                  added it (ui/pluginAnnouncement.js). `since` is the day the
+ *                  announcement ships: anyone who starts later had the plugin
+ *                  from their first day and is not told it is new. Never a
+ *                  date still to come: until it passed, everyone would count
+ *                  as returning, a brand-new user included.
  *   settings       optional on/off settings the user can change, once the
  *                  plugin is added: [{ id, labelKey, descriptionKey, default,
  *                  place }]. `place` is one of PLUGIN_SETTING_PLACES: where in
@@ -57,6 +65,8 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
         icon: 'clock',
         nameKey: 'plugin.taskTimerName',
         descriptionKey: 'plugin.taskTimerDescription',
+        // Announced to people who were using miniCycle before 20 Dec 2026.
+        announce: Object.freeze({ since: Date.UTC(2026, 11, 20) }),
         settings: Object.freeze([
             // Off: the cycle time shows in the Help window (when that is on).
             // On: in a strip under the task list, and the Help window is left alone.

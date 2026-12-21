@@ -243,7 +243,13 @@ export const DEFAULT_LABELS = deepFreeze({
         pluginHowItWorks:         'How it works',
         pluginSettings:           'Settings',
         pluginSettingsAria:       'Open {name} settings in Personalization',
-        pluginIntroPosition:      '{current} of {total}'
+        pluginIntroPosition:      '{current} of {total}',
+        // The introduction as an offer, shown once to a returning user who has
+        // not added the plugin (ui/pluginAnnouncement.js): the line under the
+        // title, the primary button, and the Close bar.
+        pluginAnnounceKicker:     'New in miniCycle',
+        pluginAnnounceAdd:        'Add {name}',
+        pluginAnnounceDismiss:    'Not now'
     },
 
     // ========================================================================
@@ -369,6 +375,9 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerTaskDone:        'That {taskOne} is already checked off.',
         taskTimerStoppedOnSwitch: 'Timer stopped. Press Play on a {taskOne} to continue when you come back.',
         taskTimerPausedOnModeChange: 'Switching modes paused the timer. Start it again when you are ready.',
+        // Shown once, on the first switch between To-Do mode and a cycle mode of a routine that has times.
+        taskTimerModeNoteToTodo:  'To-Do mode keeps its own times. Your {cycleOne} time is paused and comes back when you switch to a cycle mode.',
+        taskTimerModeNoteToCycle: 'Cycle modes keep their own times. Your To-Do times are saved and come back when you switch to To-Do mode.',
         taskTimerNotSaved:        'The timer could not save. Its history may be full: open History, then Times, and delete timer history.',
         taskTimerHistoryDeleted:  'Timer history deleted.'
     },
@@ -858,6 +867,8 @@ export const DEFAULT_LABELS = deepFreeze({
         // plugin's catalog name, never user text.
         pluginAdded:             '{name} added. Its button now shows on tasks in this routine.',
         pluginRemoved:           '{name} removed. Its data was kept.',
+        // After "Not now" on the announcement (ui/pluginAnnouncement.js): where it can be added later.
+        pluginAnnounceLater:     'You can add {name} later from the main menu: Rewards & Extras, then Plugins.',
         pluginStartFailed:       '{name} could not be started. Nothing was changed.',
         pluginNotSaved:          'That change could not be saved.',
         pluginNewerData:         '{name} has data saved by a newer version of miniCycle. Update the app to use it. The data is kept.',

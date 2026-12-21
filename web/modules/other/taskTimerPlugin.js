@@ -15,7 +15,9 @@
  * TO-DO MODE has no cycle clock: each task keeps its own time, the line and
  * the strip show the Total of the tasks still in the list, and a cleared
  * task's time moves to the Times tab's To-Do section. Nothing done in To-Do
- * mode changes a cycle's time (taskTimerModel.js).
+ * mode changes a cycle's time (taskTimerModel.js). The first time a routine
+ * that has times is switched between To-Do mode and a cycle mode, a
+ * notification says the two keep separate times (modeNoteFor); once ever.
  *
  * WHERE THE CYCLE TIME SHOWS (cycleTimePlace):
  *
@@ -53,15 +55,16 @@
  * @module other/taskTimerPlugin
  */
 
-import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS, MEDIA_QUERIES } from '../core/constants.js';
+import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS, MEDIA_QUERIES, UI_TIMEOUTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine, getCycleMode } from '../utils/cycleMode.js';
+import { PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 import {
     TIMER_DATA_VERSION, END_REASON, TODO_MODE, RUN_MODE,
     ensureTimerData, migrateTimerData,
     startTask, pauseTask, stopRoutine, startClock, closeInterrupted, checkpoint, deleteHistory,
-    clearOpenCycle, clearAllTimes, applyEvents,
+    clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
     isCycleClockRunning, hasOpenTiming, hasTodoTiming,
     listCycles, listTodoDone, summarizeTasks, formatDuration
@@ -119,6 +122,128 @@ function formatWhen(timestamp) {
 
 function formatClock(timestamp) {
     return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(timestamp));
+}
+
+// ----------------------------------------------------------------------
+// The introduction (ui/pluginIntroRegistry.js): three slides, each a small
+// mock-up of the real part it explains, in the theme's colours. Decorative
+// (the dialog hides diagrams from screen readers); the sample tasks are
+// labels, so the pictures read in the user's language.
+//
+// Outside createTaskTimer on purpose: the slides need only the app's state,
+// so they can be shown BEFORE the timer is added (the announcement to
+// returning users, ui/pluginAnnouncement.js, through describeIntro below).
+// ----------------------------------------------------------------------
+
+/**
+ * Task Timer's introduction slides.
+ * @param {Function} getState - Returns the app state now: host.getState once the timer is added, AppState.get before
+ * @returns {Array<{titleKey: string|Function, bodyKey: string|Function, render: Function}>}
+ */
+export function taskTimerIntroSlides(getState) {
+    function introIcon(name) {
+        const icon = el('span', DOM_CLASSES.ICON);
+        icon.appendChild(createIconElement(name));
+        return icon;
+    }
+
+    /**
+     * A task being timed, as it looks with its buttons open: the bar of task
+     * buttons above the row (where the play / pause button really is — it is
+     * one of the task's buttons, not on the row itself), the pause button
+     * marked, and the time under the name.
+     */
+    function introRowDiagram() {
+        const task = el('div', DOM_CLASSES.TASK_TIMER_INTRO_TASK);
+        const bar = el('div', DOM_CLASSES.TASK_TIMER_INTRO_BAR);
+        for (const icon of ['edit', 'repeat', 'trash']) {
+            const button = el('span', DOM_CLASSES.TASK_TIMER_INTRO_BUTTON);
+            button.appendChild(createIconElement(icon));
+            bar.appendChild(button);
+        }
+        const pause = el('span', `${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON} ${DOM_CLASSES.ACTIVE}`);
+        pause.appendChild(createIconElement('pause'));
+        bar.appendChild(pause);
+        const row = el('div', DOM_CLASSES.TASK_TIMER_INTRO_ROW);
+        const name = el('div', DOM_CLASSES.TASK_TIMER_INTRO_NAME);
+        name.appendChild(el('span', '', getLabel('plugin.taskTimerIntroSampleTask')));
+        const note = el('span', `${DOM_CLASSES.TASK_TIMER_NOTE} ${DOM_CLASSES.TASK_TIMER_NOTE_RUNNING}`);
+        note.append(introIcon('clock'), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(42 * 1000)));
+        name.appendChild(note);
+        row.append(el('span', DOM_CLASSES.TASK_TIMER_INTRO_CHECK), name);
+        task.append(bar, row);
+        return task;
+    }
+
+    /** True when the open routine is in To-Do mode: the slides then explain task times instead of the cycle clock. */
+    const introTodo = () => {
+        const state = getState();
+        return getCycleMode(getRoutine(state, getActiveRoutineId(state))) === TODO_MODE;
+    };
+
+    /** The Help window resting on the cycle time (To-Do mode: the Total), with Stop. */
+    function introLineDiagram() {
+        const line = el('div', DOM_CLASSES.TASK_TIMER_INTRO_LINE);
+        line.append(
+            introIcon('clock'),
+            el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel(introTodo() ? 'plugin.taskTimerTotal' : 'plugin.taskTimerCycleTime')),
+            el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((12 * 60 + 34) * 1000)),
+            el('span', DOM_CLASSES.TASK_TIMER_INTRO_STOP, getLabel('plugin.taskTimerStop'))
+        );
+        return line;
+    }
+
+    /** A finished cycle in the Times tab (To-Do mode: the To-Do tasks): its total, then each task's time. */
+    function introTimesDiagram() {
+        const card = el('div', DOM_CLASSES.TASK_TIMER_INTRO_TIMES);
+        const heading = el('div', DOM_CLASSES.TASK_TIMER_CYCLE_SUMMARY);
+        if (introTodo()) {
+            heading.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, getLabel('plugin.taskTimerTodoSection')));
+        } else {
+            heading.append(
+                el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, getLabel('plugin.taskTimerIntroSampleCycle')),
+                el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((18 * 60 + 20) * 1000))
+            );
+        }
+        card.appendChild(heading);
+        for (const [key, seconds] of [['plugin.taskTimerIntroSampleTask', 4 * 60 + 10], ['plugin.taskTimerIntroSampleTask2', 2 * 60 + 5]]) {
+            const row = el('div', DOM_CLASSES.TASK_TIMER_TASK_ROW);
+            row.append(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, getLabel(key)), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(seconds * 1000)));
+            card.appendChild(row);
+        }
+        return card;
+    }
+
+    /**
+     * How this user opens a task's buttons, for the first slide: the three
+     * dots when they are on (Settings), else hover with a mouse or trackpad
+     * (task-options.css shows them on hover only then), else a long press,
+     * which works everywhere. Read when the slide is drawn.
+     * @returns {string} Label key
+     */
+    function introOpenButtonsKey() {
+        if (getState()?.settings?.showThreeDots === true) return 'plugin.taskTimerIntroTimeBodyThreeDots';
+        const hover = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(MEDIA_QUERIES.HOVER_POINTER).matches;
+        return hover ? 'plugin.taskTimerIntroTimeBodyHover' : 'plugin.taskTimerIntroTimeBodyLongPress';
+    }
+
+    function introSlides() {
+        return [
+            { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: introOpenButtonsKey, render: introRowDiagram },
+            {
+                titleKey: () => (introTodo() ? 'plugin.taskTimerIntroTodoTitle' : 'plugin.taskTimerIntroCycleTitle'),
+                bodyKey: () => (introTodo() ? 'plugin.taskTimerIntroTodoBody' : 'plugin.taskTimerIntroCycleBody'),
+                render: introLineDiagram
+            },
+            {
+                titleKey: 'plugin.taskTimerIntroTimesTitle',
+                bodyKey: () => (introTodo() ? 'plugin.taskTimerIntroTimesBodyTodo' : 'plugin.taskTimerIntroTimesBody'),
+                render: introTimesDiagram
+            }
+        ];
+    }
+
+    return introSlides();
 }
 
 /**
@@ -491,15 +616,50 @@ export function createTaskTimer(host, env = {}) {
         if (pendingEvents.length === 1) enqueue(drainEvents);
     }
 
+    /**
+     * The one-time note for a mode switch: the label key to show, or null.
+     * To-Do mode and the cycle modes keep separate times, so on a switch the
+     * times on the rows go (and the other mode's come back). The first time
+     * that happens to a routine that has times, the user is told why; once
+     * ever, remembered in the timer's data (markModeNoteSeen). Auto and
+     * Manual Cycle share their times, so a switch between them says nothing.
+     * @param {Array<Object>} batch - The events about to be applied
+     * @param {Object|null} data - The timer's data before they are
+     * @returns {string|null}
+     */
+    function modeNoteFor(batch, data) {
+        if (hasSeenModeNote(data)) return null;
+        const state = host.getState();
+        const event = batch.find(e => e.type === PLUGIN_EVENT.ROUTINE_MODE_CHANGED && e.source === PLUGIN_EVENT_SOURCE.USER
+            && (e.fromMode === TODO_MODE) !== (e.mode === TODO_MODE)
+            && e.routineId === getActiveRoutineId(state) && host.isShownInRoutine(e.routineId)
+            && (hasOpenTiming(data, e.routineId) || hasTodoTiming(data, e.routineId)));
+        if (!event) return null;
+        return event.mode === TODO_MODE ? 'plugin.taskTimerModeNoteToTodo' : 'plugin.taskTimerModeNoteToCycle';
+    }
+
     async function drainEvents() {
         const batch = pendingEvents.splice(0);
         if (unloaded || batch.length === 0) return;
         const wasRunning = !!currentRun() && !awaitingResume;
         const follows = clockFollowsTask();
-        const changed = await mutate(data => applyEvents(data, batch, now(), { clockFollowsTask: follows }));
-        const stoppedBy = (type) => changed && wasRunning && !currentRun() && batch.some(e => e.type === type && e.source !== 'external');
-        if (stoppedBy('routineSwitched')) host.notify(getLabel('plugin.taskTimerStoppedOnSwitch'), 'info');
-        else if (stoppedBy('routineModeChanged')) host.notify(getLabel('plugin.taskTimerPausedOnModeChange'), 'info');
+        const modeNote = modeNoteFor(batch, read());
+        const changed = await mutate(data => {
+            const applied = applyEvents(data, batch, now(), { clockFollowsTask: follows });
+            const noted = !!modeNote && markModeNoteSeen(data);
+            return applied || noted;
+        });
+        const stoppedBy = (type) => changed && wasRunning && !currentRun() && batch.some(e => e.type === type && e.source !== PLUGIN_EVENT_SOURCE.EXTERNAL);
+        if (changed && modeNote) {
+            // The To-Do note says the cycle is paused; the other way round a
+            // To-Do task that was being timed has stopped, and the usual line says so.
+            const parts = [getLabel(modeNote)];
+            if (modeNote === 'plugin.taskTimerModeNoteToCycle' && stoppedBy(PLUGIN_EVENT.ROUTINE_MODE_CHANGED)) {
+                parts.push(getLabel('plugin.taskTimerPausedOnModeChange'));
+            }
+            host.notify(parts.join('\n\n'), 'info', UI_TIMEOUTS.TASK_TIMER_MODE_NOTE);
+        } else if (stoppedBy(PLUGIN_EVENT.ROUTINE_SWITCHED)) host.notify(getLabel('plugin.taskTimerStoppedOnSwitch'), 'info');
+        else if (stoppedBy(PLUGIN_EVENT.ROUTINE_MODE_CHANGED)) host.notify(getLabel('plugin.taskTimerPausedOnModeChange'), 'info');
         // A routine switch redraws the task list before this ran; draw the
         // strip for the routine now open even when nothing was written.
         if (!changed) refreshUI();
@@ -901,112 +1061,6 @@ export function createTaskTimer(host, env = {}) {
     }
 
     // ------------------------------------------------------------------
-    // The introduction (ui/pluginIntroRegistry.js): three slides, each a
-    // small mock-up of the real part it explains, in the theme's colours.
-    // Decorative (the dialog hides diagrams from screen readers); the sample
-    // tasks are labels, so the pictures read in the user's language.
-    // ------------------------------------------------------------------
-
-    function introIcon(name) {
-        const icon = el('span', DOM_CLASSES.ICON);
-        icon.appendChild(createIconElement(name));
-        return icon;
-    }
-
-    /**
-     * A task being timed, as it looks with its buttons open: the bar of task
-     * buttons above the row (where the play / pause button really is — it is
-     * one of the task's buttons, not on the row itself), the pause button
-     * marked, and the time under the name.
-     */
-    function introRowDiagram() {
-        const task = el('div', DOM_CLASSES.TASK_TIMER_INTRO_TASK);
-        const bar = el('div', DOM_CLASSES.TASK_TIMER_INTRO_BAR);
-        for (const icon of ['edit', 'repeat', 'trash']) {
-            const button = el('span', DOM_CLASSES.TASK_TIMER_INTRO_BUTTON);
-            button.appendChild(createIconElement(icon));
-            bar.appendChild(button);
-        }
-        const pause = el('span', `${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON} ${DOM_CLASSES.ACTIVE}`);
-        pause.appendChild(createIconElement('pause'));
-        bar.appendChild(pause);
-        const row = el('div', DOM_CLASSES.TASK_TIMER_INTRO_ROW);
-        const name = el('div', DOM_CLASSES.TASK_TIMER_INTRO_NAME);
-        name.appendChild(el('span', '', getLabel('plugin.taskTimerIntroSampleTask')));
-        const note = el('span', `${DOM_CLASSES.TASK_TIMER_NOTE} ${DOM_CLASSES.TASK_TIMER_NOTE_RUNNING}`);
-        note.append(introIcon('clock'), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(42 * 1000)));
-        name.appendChild(note);
-        row.append(el('span', DOM_CLASSES.TASK_TIMER_INTRO_CHECK), name);
-        task.append(bar, row);
-        return task;
-    }
-
-    /** True when the open routine is in To-Do mode: the slides then explain task times instead of the cycle clock. */
-    const introTodo = () => inTodoMode(getActiveRoutineId(host.getState()));
-
-    /** The Help window resting on the cycle time (To-Do mode: the Total), with Stop. */
-    function introLineDiagram() {
-        const line = el('div', DOM_CLASSES.TASK_TIMER_INTRO_LINE);
-        line.append(
-            introIcon('clock'),
-            el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel(introTodo() ? 'plugin.taskTimerTotal' : 'plugin.taskTimerCycleTime')),
-            el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((12 * 60 + 34) * 1000)),
-            el('span', DOM_CLASSES.TASK_TIMER_INTRO_STOP, getLabel('plugin.taskTimerStop'))
-        );
-        return line;
-    }
-
-    /** A finished cycle in the Times tab (To-Do mode: the To-Do tasks): its total, then each task's time. */
-    function introTimesDiagram() {
-        const card = el('div', DOM_CLASSES.TASK_TIMER_INTRO_TIMES);
-        const heading = el('div', DOM_CLASSES.TASK_TIMER_CYCLE_SUMMARY);
-        if (introTodo()) {
-            heading.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, getLabel('plugin.taskTimerTodoSection')));
-        } else {
-            heading.append(
-                el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, getLabel('plugin.taskTimerIntroSampleCycle')),
-                el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((18 * 60 + 20) * 1000))
-            );
-        }
-        card.appendChild(heading);
-        for (const [key, seconds] of [['plugin.taskTimerIntroSampleTask', 4 * 60 + 10], ['plugin.taskTimerIntroSampleTask2', 2 * 60 + 5]]) {
-            const row = el('div', DOM_CLASSES.TASK_TIMER_TASK_ROW);
-            row.append(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, getLabel(key)), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(seconds * 1000)));
-            card.appendChild(row);
-        }
-        return card;
-    }
-
-    /**
-     * How this user opens a task's buttons, for the first slide: the three
-     * dots when they are on (Settings), else hover with a mouse or trackpad
-     * (task-options.css shows them on hover only then), else a long press,
-     * which works everywhere. Read when the slide is drawn.
-     * @returns {string} Label key
-     */
-    function introOpenButtonsKey() {
-        if (host.getState()?.settings?.showThreeDots === true) return 'plugin.taskTimerIntroTimeBodyThreeDots';
-        const hover = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(MEDIA_QUERIES.HOVER_POINTER).matches;
-        return hover ? 'plugin.taskTimerIntroTimeBodyHover' : 'plugin.taskTimerIntroTimeBodyLongPress';
-    }
-
-    function introSlides() {
-        return [
-            { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: introOpenButtonsKey, render: introRowDiagram },
-            {
-                titleKey: () => (introTodo() ? 'plugin.taskTimerIntroTodoTitle' : 'plugin.taskTimerIntroCycleTitle'),
-                bodyKey: () => (introTodo() ? 'plugin.taskTimerIntroTodoBody' : 'plugin.taskTimerIntroCycleBody'),
-                render: introLineDiagram
-            },
-            {
-                titleKey: 'plugin.taskTimerIntroTimesTitle',
-                bodyKey: () => (introTodo() ? 'plugin.taskTimerIntroTimesBodyTodo' : 'plugin.taskTimerIntroTimesBody'),
-                render: introTimesDiagram
-            }
-        ];
-    }
-
-    // ------------------------------------------------------------------
     // The Times tab in the History modal
     // ------------------------------------------------------------------
 
@@ -1264,7 +1318,7 @@ export function createTaskTimer(host, env = {}) {
             onTap: onLineTap,
             tapLabelKey: () => (awaitingResume ? 'plugin.taskTimerInterruptedAction' : null)
         });
-        host.registerIntro({ slides: introSlides() });
+        host.registerIntro({ slides: taskTimerIntroSlides(() => host.getState()) });
         host.registerResetOption({
             id: TASK_TIMER_RESET_ID,
             icon: 'clock',
@@ -1354,6 +1408,16 @@ const timers = new WeakMap();
 
 export const taskTimerPlugin = Object.freeze({
     id: TASK_TIMER_ID,
+
+    /**
+     * The introduction, for showing before the timer is added: nothing is
+     * registered or started (pluginController.previewIntro).
+     * @param {Function} getState - Returns the app state now
+     * @returns {{slides: Array<Object>}}
+     */
+    describeIntro(getState) {
+        return { slides: taskTimerIntroSlides(getState) };
+    },
 
     async onLoad(host) {
         const timer = createTaskTimer(host);

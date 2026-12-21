@@ -107,6 +107,29 @@ export class PluginController {
     }
 
     /**
+     * A plugin's introduction before it is added, for the announcement to
+     * returning users (ui/pluginAnnouncement.js). Loads the plugin's module
+     * (a file of this build, like any other) and asks its definition for the
+     * slides; nothing is registered, enabled or stored. A plugin without a
+     * `describeIntro` has none to show here.
+     * @param {string} pluginId
+     * @returns {Promise<{pluginId: string, slides: Array<Object>}|null>}
+     */
+    async previewIntro(pluginId) {
+        const entry = getCatalogEntry(pluginId, this._catalogOptions);
+        if (!entry) return null;
+        try {
+            const definition = await this.deps.ensureModuleLoaded(entry.moduleName);
+            if (!definition || definition.id !== entry.id || typeof definition.describeIntro !== 'function') return null;
+            const intro = definition.describeIntro(() => this.deps.AppState.get());
+            return intro && Array.isArray(intro.slides) ? { pluginId: entry.id, slides: intro.slides } : null;
+        } catch (error) {
+            console.error(`Plugin ${pluginId}: its introduction could not be loaded`, error);
+            return null;
+        }
+    }
+
+    /**
      * Add a plugin to this device and show it in one routine. Adding it again
      * keeps the routines it was shown in before.
      * @param {string} pluginId

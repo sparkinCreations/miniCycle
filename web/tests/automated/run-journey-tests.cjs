@@ -5291,6 +5291,112 @@ async function journeyNewerDataNeverOverwritten(browser, baseURL) {
     return { name: 'data written by a newer build is never overwritten', failures };
 }
 
+// A plugin that arrived after someone started using miniCycle is offered to
+// them once, a moment after launch (ui/pluginAnnouncement.js, Dec 2026): the
+// plugin's own introduction with Add and Not now. Every platform updates
+// quietly, so without it a returning user never learns the Task Timer exists.
+// Someone who starts after it shipped had the timer from their first day and
+// is not told it is new.
+async function journeyReturningUserIsOfferedTaskTimer(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const task = (id, text) => ({ id, text, completed: false, priority: null, autoClear: { cycle: false, todo: true }, schemaVersion: 2 });
+    const documentCreated = (createdAt) => JSON.stringify({
+        schemaVersion: '2.6',
+        metadata: { createdAt, lastModified: createdAt, schemaVersion: '2.6', totalRoutinesCreated: 1 },
+        settings: { theme: 'default', darkMode: false, onboardingCompleted: true, defaultPriority: 'medium' },
+        data: { routine: {
+            'routine-1-a': { id: 'routine-1-a', title: 'Morning', cycleCount: 4, autoReset: true, deleteCheckedTasks: false,
+                recurringTemplates: {}, tasks: [task('m1', 'Stretch'), task('m2', 'Coffee')] }
+        } },
+        appState: { activeRoutineId: 'routine-1-a' },
+        userProgress: { cyclesCompleted: 4 }
+    });
+    const boot = async (raw) => {
+        const opened = await openFresh(browser, baseURL, {
+            noNavigate: true,
+            initScript: (d) => { if (!localStorage.getItem('__seeded')) { localStorage.setItem('miniCycleData', d); localStorage.setItem('__seeded', '1'); } },
+            initArg: raw
+        });
+        await opened.page.goto(`${baseURL}/miniCycle.html`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await bootApp(opened.page);
+        return opened;
+    };
+    const look = (page) => page.evaluate(() => {
+        const dialog = document.getElementById('plugin-intro-modal');
+        const d = JSON.parse(localStorage.getItem('miniCycleData'));
+        const ns = d.plugins && d.plugins.taskTimer;
+        return {
+            open: !!(dialog && dialog.open),
+            buttons: dialog ? [...dialog.querySelectorAll('button')].filter(b => !b.classList.contains('hidden')).map(b => b.textContent.trim()) : [],
+            seen: !!(d.settings.pluginAnnouncementsSeen && d.settings.pluginAnnouncementsSeen.taskTimer),
+            added: !!ns && ns.requestedEnabled === true,
+            shownIn: ns ? ns.enabledRoutineIds : [],
+            timerButtons: document.querySelectorAll('#taskList .task .plugin-task-btn').length,
+            notices: [...document.querySelectorAll('.notification')].map(n => n.textContent.trim())
+        };
+    });
+    const offered = (page) => page.waitForFunction(() => {
+        const dialog = document.getElementById('plugin-intro-modal');
+        return !!dialog && dialog.open;
+    }, null, { timeout: 10000 }).then(() => true, () => false);
+    // Longer than the wait before the offer (UI_TIMEOUTS.PLUGIN_ANNOUNCEMENT_DELAY, 1.5 s), with room for a slow engine.
+    const PAST_THE_OFFER = 4000;
+    const beforeItShipped = Date.UTC(2026, 5, 1);
+
+    // Part 1: a returning user adds it from the offer.
+    const first = await boot(documentCreated(beforeItShipped));
+    try {
+        const page = first.page;
+        const shown = await offered(page);
+        const at = await look(page);
+        record('a returning user is offered Task Timer after launch', shown && at.buttons.includes('Add Task Timer') && at.buttons.includes('Not now'), JSON.stringify(at));
+        record('the offer is remembered as soon as it shows', at.seen && !at.added, JSON.stringify(at));
+        await page.click('#plugin-intro-modal .plugin-intro-offer');
+        await page.waitForFunction(() => !document.getElementById('plugin-intro-modal')
+            && document.querySelectorAll('#taskList .task .plugin-task-btn').length > 0, null, { timeout: 10000 }).catch(() => {});
+        const after = await look(page);
+        record('Add turns the timer on in the open routine', !after.open && after.added && after.shownIn.includes('routine-1-a') && after.timerButtons === 2, JSON.stringify(after));
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
+        await bootApp(page);
+        await page.waitForTimeout(PAST_THE_OFFER);
+        const again = await look(page);
+        record('it is not offered again on the next launch', !again.open && again.added && again.timerButtons === 2, JSON.stringify(again));
+        record('no starved dependencies', page.__diWarnings.length === 0, `DI warnings: ${page.__diWarnings.join(' | ')}`);
+    } finally {
+        await first.context.close();
+    }
+
+    // Part 2: Not now adds nothing, says where to find it, and is final.
+    const second = await boot(documentCreated(beforeItShipped));
+    try {
+        const page = second.page;
+        const shown = await offered(page);
+        await page.click('#plugin-intro-modal .close-bar').catch(() => {});
+        await page.waitForFunction(() => !document.getElementById('plugin-intro-modal'), null, { timeout: 5000 }).catch(() => {});
+        const after = await look(page);
+        record('Not now closes the offer and adds nothing', shown && !after.open && !after.added && after.timerButtons === 0, JSON.stringify(after));
+        record('it says where the timer can be added later', after.notices.some(text => text.includes('Plugins')), `notifications: ${JSON.stringify(after.notices)}`);
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
+        await bootApp(page);
+        await page.waitForTimeout(PAST_THE_OFFER);
+        const again = await look(page);
+        record('Not now is final: nothing is offered on the next launch', !again.open && !again.added && again.seen, JSON.stringify(again));
+    } finally {
+        await second.context.close();
+    }
+
+    // Part 3: someone who starts today is not told the timer is new.
+    const third = await boot(documentCreated(Date.now()));
+    try {
+        await third.page.waitForTimeout(PAST_THE_OFFER);
+        const at = await look(third.page);
+        record('a new user is not offered it', !at.open && !at.seen && !at.added, JSON.stringify(at));
+    } finally {
+        await third.context.close();
+    }
+    return { name: 'a returning user is offered the Task Timer once', failures };
+}
+
 // Undo everything, then look at what the app still offers (measured Sep 2026): the Undo
 // button stayed shown and enabled, because the stack still held one entry identical to
 // the screen, and the next press silently discarded it. The button must only offer an
@@ -9109,6 +9215,7 @@ const JOURNEYS = [
     { name: 'a task added right after a mode switch stays on screen', fn: journeyModeSwitchThenAdd },
     { name: 'the recurring panel still opens after an in-place factory reset', fn: journeyRecurringPanelAfterInPlaceReset },
     { name: 'renaming the routine can be undone', fn: journeyRoutineRenameUndo },
+    { name: 'a returning user is offered the Task Timer once', fn: journeyReturningUserIsOfferedTaskTimer },
 ];
 
 async function run() {

@@ -681,10 +681,16 @@ class PluginManager {
                 show({ ...options, callback: (value) => resolve(typeof value === 'string' ? value : null) });
             }),
 
-            /** Show a notification. `message` must already be through getLabel(). */
-            notify: (message, type = 'info') => {
+            /**
+             * Show a notification. `message` must already be through getLabel().
+             * `duration` (a UI_TIMEOUTS value) is for a message that takes longer
+             * to read; without it the notification keeps the app's usual time.
+             */
+            notify: (message, type = 'info', duration) => {
                 const show = di.resolve().showNotification;
-                if (typeof show === 'function') show(message, type);
+                if (typeof show !== 'function') return;
+                if (typeof duration === 'number') show(message, type, duration);
+                else show(message, type);
             }
         });
     }

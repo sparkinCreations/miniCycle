@@ -21,6 +21,7 @@ import {
     TIMER_DATA_VERSION, END_REASON, RUN_MODE,
     elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle, forgetRoutine,
     closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
+    restoreTodoTask, markModeNoteSeen, hasSeenModeNote,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
     getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
     summarizeTasks, formatDuration
@@ -51,7 +52,7 @@ import { THEME_DEFINITIONS } from '../modules/labels/themes.js';
 import { getPluginIntro } from '../modules/ui/pluginIntroRegistry.js';
 import { HistoryManager, setHistoryManagerDependencies } from '../modules/features/historyManager.js';
 import { clearHistoryTabs, getHistoryTab, getHistoryTabsForRoutine } from '../modules/features/historyTabRegistry.js';
-import { DOM_IDS, DOM_CLASSES, LIMITS, PLUGIN_STORAGE } from '../modules/core/constants.js';
+import { DOM_IDS, DOM_CLASSES, LIMITS, PLUGIN_STORAGE, UI_TIMEOUTS } from '../modules/core/constants.js';
 
 const R = 'routine-a';
 const T0 = 1_800_000_000_000;
@@ -252,7 +253,7 @@ export async function runTaskTimerTests(resultsDiv) {
 
         setBasicPluginSystemDependencies({
             AppState: appState, AppGlobalState: globalState, appInit: null,
-            showNotification: (message, type) => notices.push({ message, type }),
+            showNotification: (message, type, duration) => notices.push({ message, type, duration }),
             showConfirmationModal: (options) => { confirms.push(options); options.callback(answers.confirm); },
             showChoiceModal: (options) => { chooses.push(options); options.callback(answers.choose); },
             openHistoryModal: (tabId) => history.openModal(tabId)
@@ -1273,6 +1274,25 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(hasTodoTiming(data, R), false, 'nothing left in the list');
     });
 
+    await test('a To-Do task that stays in the list keeps adding to its time across list completions', () => {
+        const data = ensureTimerData({});
+        // The owner's decision (Dec 2026): a task not marked for clearing is one task with one running total.
+        for (let pass = 0; pass < 3; pass++) {
+            const start = T0 + pass * 60 * MINUTE;
+            startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: start, mode: 'todo' });
+            applyEvents(data, events(start + 10 * MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1', mode: 'todo' }), T0);
+            equal(data.running, null, `pass ${pass + 1}: checking it off stops the clock`);
+            // The list completes: the task is unchecked and stays, and the count goes up.
+            applyEvents(data, events(start + 11 * MINUTE, 'reset',
+                { type: 'taskUncompleted', taskId: 'task-1', mode: 'todo' },
+                { type: 'cycleCompleted', cycleCount: pass + 1, mode: 'todo' }), T0);
+            equal(getTodoTaskElapsed(data, R, 'task-1', start + 30 * MINUTE), (pass + 1) * 10 * MINUTE, `pass ${pass + 1}: its time carries on`);
+        }
+        equal(listTodoDone(data, R).length, 0, 'nothing is filed while the task stays');
+        equal(listCycles(data, R).length, 0, 'and no cycle is filed');
+        equal(getTodoTotal(data, R, T0 + 300 * MINUTE), 30 * MINUTE, 'Total');
+    });
+
     await test('starting a task in the other kind of mode closes the run of the first', () => {
         const data = ensureTimerData({});
         startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
@@ -1348,9 +1368,59 @@ export async function runTaskTimerTests(resultsDiv) {
         applyEvents(data, events(T0 + 2 * MINUTE, 'undo', { type: 'cycleUncompleted', cycleCount: 4, fromCount: 5, mode: 'auto' }), T0);
         equal(hasOpenTiming(data, R), true, 'Undo reopened it');
         equal(listCycles(data, R).length, 0, 'and took it off the finished list');
-        // Redo completes it again.
-        applyEvents(data, events(T0 + 3 * MINUTE, 'undo', { type: 'cycleCompleted', cycleCount: 5, mode: 'auto' }), T0);
+        // Redo completes it again: the snapshot unchecks the tasks and raises the count in one update.
+        applyEvents(data, events(T0 + 3 * MINUTE, 'undo',
+            { type: 'taskUncompleted', taskId: 'task-1', mode: 'auto' },
+            { type: 'cycleCompleted', cycleCount: 5, mode: 'auto' }), T0);
         equal(listCycles(data, R)[0].cycleNumber, 5, 'Redo files it again');
+    });
+
+    await test('REGRESSION: a cycle count put back by Undo, with no task changed, files nothing', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', now: T0 });
+        // History's Reset Routine Progress, then Undo: the count goes down and comes back, the tasks stay.
+        applyEvents(data, events(T0 + MINUTE, 'user', { type: 'cycleUncompleted', cycleCount: 0, fromCount: 5, mode: 'auto' }), T0);
+        equal(applyEvents(data, events(T0 + 2 * MINUTE, 'undo', { type: 'cycleCompleted', cycleCount: 5, mode: 'auto' }), T0), false, 'nothing changed');
+        equal(listCycles(data, R).length, 0, 'the cycle in progress is not filed as finished');
+        equal(isCycleClockRunning(data, R), true, 'and its clock is still running');
+        equal(getCycleElapsed(data, R, T0 + 10 * MINUTE), 10 * MINUTE, 'with its time');
+    });
+
+    await test('REGRESSION: a To-Do task that Undo brings back takes its time off the history; Redo files it again', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0, mode: 'todo' });
+        applyEvents(data, events(T0 + 5 * MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1', mode: 'todo' }), T0);
+        applyEvents(data, events(T0 + 6 * MINUTE, 'reset', { type: 'taskRemoved', taskId: 'task-1', wasCompleted: true, mode: 'todo' }), T0);
+        equal(listTodoDone(data, R).length, 1, 'fixture: filed as cleared');
+        equal(hasTodoTiming(data, R), false, 'fixture: no time left in the list');
+
+        // A task added by hand, or one Undo brings back that was never timed, restores nothing.
+        equal(applyEvents(data, events(T0 + 7 * MINUTE, 'user', { type: 'taskAdded', taskId: 'task-1', mode: 'todo' }), T0), false, 'not on an ordinary add');
+        equal(applyEvents(data, events(T0 + 7 * MINUTE, 'undo', { type: 'taskAdded', taskId: 'task-2', mode: 'todo' }), T0), false, 'not for a task with no time');
+
+        applyEvents(data, events(T0 + 8 * MINUTE, 'undo', { type: 'taskAdded', taskId: 'task-1', mode: 'todo' }), T0);
+        equal(getTodoTaskElapsed(data, R, 'task-1', T0 + 9 * MINUTE), 5 * MINUTE, 'the task has its time again');
+        equal(getTodoTotal(data, R, T0 + 9 * MINUTE), 5 * MINUTE, 'and the Total counts it');
+        equal(listTodoDone(data, R).length, 0, 'the history row is gone');
+        equal(data.todo[R].tasks['task-1'], 'Stretch', 'with its name');
+
+        // Timed some more, then cleared again (the Redo, or a new clear): one row, the whole time.
+        startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 + 10 * MINUTE, mode: 'todo' });
+        pauseTask(data, { now: T0 + 12 * MINUTE });
+        applyEvents(data, events(T0 + 13 * MINUTE, 'undo', { type: 'taskRemoved', taskId: 'task-1', wasCompleted: true, mode: 'todo' }), T0);
+        equal(listTodoDone(data, R).length, 1, 'one row');
+        equal(listTodoDone(data, R)[0].elapsedMs, 7 * MINUTE, 'all of its time');
+        equal(restoreTodoTask(data, { routineId: R, taskId: 'task-9' }), false, 'nothing to restore for another task');
+    });
+
+    await test('the mode note is remembered once, and Clear Timer History does not forget it', () => {
+        const data = ensureTimerData({});
+        equal(hasSeenModeNote(data), false, 'not seen yet');
+        equal(hasSeenModeNote(null), false, 'no data: not seen');
+        equal(markModeNoteSeen(data), true, 'marked');
+        equal(markModeNoteSeen(data), false, 'once');
+        clearAllTimes(data);
+        equal(hasSeenModeNote(ensureTimerData(data)), true, 'kept');
     });
 
     await test('a routine replaced by an import: one routineReplaced event, and the timer forgets the old routine', () => {
@@ -1422,6 +1492,106 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.line().dataset.kind, TIMER_LINE_KIND.RUNNING, 'Stop is back');
         world.advance(MINUTE);
         equal(getCycleElapsed(world.data(), R, world.clock.now), 3 * MINUTE, 'the same cycle');
+    });
+
+    await test('the first switch between To-Do and a cycle mode of a routine with times explains the separate times, once', async () => {
+        const noteToTodo = getLabel('plugin.taskTimerModeNoteToTodo');
+        const noteToCycle = getLabel('plugin.taskTimerModeNoteToCycle');
+        const paused = getLabel('plugin.taskTimerPausedOnModeChange');
+        const said = (world, message) => world.notices.filter(n => n.message === message);
+
+        // No times yet: nothing to explain, and it is not used up.
+        const world = await createWorld();
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = true; });
+        equal(world.notices.length, 0, 'a routine with no times says nothing');
+        equal(hasSeenModeNote(world.data()), false, 'and the note is still to come');
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = false; });
+
+        // Auto <-> Manual share their times: the short line only.
+        await world.play('task-1');
+        world.advance(2 * MINUTE);
+        await world.change(state => { state.data.routine[R].autoReset = true; });
+        equal(said(world, paused).length, 1, 'Manual to Auto: the usual line');
+        equal(hasSeenModeNote(world.data()), false, 'not the note');
+
+        // Paused cycle, then To-Do: the note, without the timer running.
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = true; });
+        equal(said(world, noteToTodo).length, 1, 'the note, with the timer paused');
+        equal(said(world, noteToTodo)[0].duration, UI_TIMEOUTS.TASK_TIMER_MODE_NOTE, 'shown for longer');
+        equal(said(world, noteToTodo)[0].type, 'info', 'as information');
+        equal(hasSeenModeNote(world.data()), true, 'remembered in the timer\'s data');
+        equal(world.appState.writes.filter(w => w.touchedPlugins).pop().options.system, true, 'written outside Undo');
+
+        // Later switches: the usual line when the timer was running, nothing otherwise.
+        await world.play('task-2');
+        world.advance(MINUTE);
+        const before = world.notices.length;
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = false; });
+        equal(said(world, noteToCycle).length, 0, 'the note is not repeated the other way');
+        equal(world.notices.length, before + 1, 'one notification');
+        equal(world.notices[before].message, paused, 'the usual line');
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = true; });
+        equal(world.notices.length, before + 1, 'and nothing when nothing was running');
+    });
+
+    await test('the mode note from To-Do to a cycle mode also says a To-Do task that was being timed has stopped', async () => {
+        const noteToCycle = getLabel('plugin.taskTimerModeNoteToCycle');
+        const paused = getLabel('plugin.taskTimerPausedOnModeChange');
+        const said = (world, message) => world.notices.filter(n => n.message === message);
+        const world = await createWorld();
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = true; });
+        await world.play('task-1');
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = false; });
+        equal(said(world, `${noteToCycle}\n\n${paused}`).length, 1, 'To-Do to a cycle mode, timer running');
+        equal(said(world, paused).length, 0, 'not as a second notification');
+        equal(world.data().running, null, 'fixture: the To-Do task stopped');
+    });
+
+    await test('a mode switch made by Undo does not use up the mode note', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        world.globalState.isPerformingUndoRedo = true;
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = true; });
+        world.globalState.isPerformingUndoRedo = false;
+        equal(hasSeenModeNote(world.data()), false, 'not on an Undo');
+    });
+
+    await test('REGRESSION: Undo of a To-Do clear shows the task\'s time on its row again', async () => {
+        const world = await createWorld({ strip: true });
+        await world.change(state => { state.data.routine[R].deleteCheckedTasks = true; });
+        await world.play('task-1');
+        world.advance(3 * MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        const cleared = structuredClone(world.appState.get().data.routine[R].tasks[0]);
+        world.globalState.isResetting = true;
+        await world.change(state => { state.data.routine[R].tasks.splice(0, 1); });
+        world.globalState.isResetting = false;
+        equal(listTodoDone(world.data(), R).length, 1, 'fixture: filed as cleared');
+        equal(world.strip(), null, 'fixture: no strip, no task in the list has a time');
+
+        world.globalState.isPerformingUndoRedo = true;
+        await world.change(state => { state.data.routine[R].tasks.unshift(cleared); });
+        world.globalState.isPerformingUndoRedo = false;
+        equal(listTodoDone(world.data(), R).length, 0, 'off the history');
+        equal(getTodoTaskElapsed(world.data(), R, 'task-1', world.clock.now), 3 * MINUTE, 'the time is the task\'s again');
+        equal(world.strip().querySelector('[role="timer"]').textContent, '3:00', 'and the Total shows it');
+    });
+
+    await test('REGRESSION: Undo of Reset Routine Progress leaves the cycle being timed alone', async () => {
+        const world = await createWorld({ strip: true });
+        await world.change(state => { state.data.routine[R].cycleCount = 5; });
+        await world.play('task-1');
+        world.advance(2 * MINUTE);
+        const filed = listCycles(world.data(), R).length;
+        await world.change(state => { state.data.routine[R].cycleCount = 0; });
+        equal(world.data().running !== null, true, 'fixture: the reset itself leaves the timer running');
+        world.globalState.isPerformingUndoRedo = true;
+        await world.change(state => { state.data.routine[R].cycleCount = 5; });
+        world.globalState.isPerformingUndoRedo = false;
+        equal(listCycles(world.data(), R).length, filed, 'no cycle is filed');
+        equal(world.data().running !== null, true, 'the timer is still running');
+        equal(getTaskElapsed(world.data(), R, 'task-1', world.clock.now), 2 * MINUTE, 'and the task keeps its time');
     });
 
     await test('in To-Do mode the strip shows the Total and a cleared task\'s time moves to the Times tab', async () => {

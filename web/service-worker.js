@@ -292,6 +292,7 @@ var BOOT_CRITICAL = [
   './modules/ui/pluginActions.js',         // static import of taskOptionsCustomizer and pluginsWindow (Add / Remove / Show / Hide)
   './modules/ui/pluginResetRegistry.js',   // static import of settingsUIManager (plugins' entries in Reset Options)
   './modules/ui/pluginsWindow.js',         // main menu → Rewards & Extras → Plugins (manifest module, loaded at boot)
+  './modules/ui/pluginAnnouncement.js',    // offers a new plugin once to a returning user (manifest module, loaded at boot)
   './modules/ui/taskSearch.js',
   './modules/ui/uiOrchestrator.js',
   './modules/ui/undoRedoManager.js',

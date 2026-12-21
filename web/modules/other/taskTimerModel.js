@@ -27,12 +27,14 @@
  *     },
  *     todoDone: {                // To-Do times of tasks that left the list, oldest first
  *       [routineId]: [{ taskId, text, startedAt, endedAt, closedAt, elapsedMs, endReason }]
- *     }
+ *     },
+ *     modeNoteSeen: true         // optional: the user has been told that To-Do mode and the
+ *                                // cycle modes keep separate times (see markModeNoteSeen)
  *   }
  *
  *   running.mode is 'todo' for a task timed in To-Do mode, absent (or
- *   'cycle') otherwise. `todo` and `todoDone` arrived in Dec 2026 without a
- *   version bump: a document without them reads as having none.
+ *   'cycle') otherwise. `todo`, `todoDone` and `modeNoteSeen` arrived in Dec 2026
+ *   without a version bump: a document without them reads as having none.
  *
  *   segment = { taskId: string|null, startedAt, elapsedMs, endReason }
  *             taskId null = a run of the routine clock itself
@@ -61,6 +63,7 @@
  */
 
 import { LIMITS } from '../core/constants.js';
+import { PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 
 /** Version of the shape above. Independent of SCHEMA.CURRENT and of a task's schemaVersion. */
 export const TIMER_DATA_VERSION = 1;
@@ -438,7 +441,6 @@ export function reopenCycle(data, { routineId, cycleNumber, now }) {
     const record = list && list.length > 0 ? list[list.length - 1] : null;
     if (!isPlainObject(record) || record.endReason !== END_REASON.CYCLE_COMPLETED) return false;
     if (Number.isInteger(record.cycleNumber) && record.cycleNumber !== cycleNumber) return false;
-
     if (cycleRunOf(data, routineId)) stopRoutine(data, { now, reason: END_REASON.CYCLE_UNDONE });
     const later = own(data.open, routineId) && isPlainObject(data.open[routineId]) ? openFor(data, routineId, now) : null;
     list.pop();
@@ -570,6 +572,63 @@ export function fileTodoTask(data, { routineId, taskId, now, reason }) {
 }
 
 /**
+ * Undo brought back a task that had left the list: its To-Do time comes back
+ * with it, off the To-Do history. Undo snapshots hold the routine, not plugin
+ * data, so without this the task returned showing no time while the history
+ * kept a "Cleared" row for it, and clearing it again added a second row
+ * (Dec 2026). A Redo of the clear files the time again (fileTodoTask).
+ *
+ * The history keeps one total per task, so the time returns as one segment.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {string} args.routineId
+ * @param {string} args.taskId
+ * @returns {boolean} True when a time was brought back
+ */
+export function restoreTodoTask(data, { routineId, taskId }) {
+    ensureTimerData(data);
+    const list = own(data.todoDone, routineId) && Array.isArray(data.todoDone[routineId]) ? data.todoDone[routineId] : null;
+    if (!list) return false;
+    let index = -1;
+    for (let i = list.length - 1; i >= 0 && index < 0; i--) {
+        if (isPlainObject(list[i]) && list[i].taskId === taskId) index = i;
+    }
+    if (index < 0) return false;
+
+    const [record] = list.splice(index, 1);
+    if (list.length === 0) delete data.todoDone[routineId];
+    const todo = todoFor(data, routineId);
+    addSegment(todo, {
+        taskId,
+        startedAt: isTime(record.startedAt) ? record.startedAt : 0,
+        elapsedMs: isTime(record.elapsedMs) ? record.elapsedMs : 0,
+        endReason: typeof record.endReason === 'string' ? record.endReason : ''
+    });
+    if (typeof record.text === 'string' && record.text) todo.tasks[taskId] = record.text.slice(0, LIMITS.TASK_TIMER_TASK_NAME_MAX);
+    return true;
+}
+
+/**
+ * The user has been told, once, that To-Do mode and the cycle modes keep
+ * separate times (taskTimerPlugin.js shows it on the first mode switch of a
+ * routine that has times). Kept through Clear Timer History: it is about
+ * what the user knows, not about a time.
+ * @param {Object} data
+ * @returns {boolean} True when it was not marked before
+ */
+export function markModeNoteSeen(data) {
+    ensureTimerData(data);
+    if (data.modeNoteSeen === true) return false;
+    data.modeNoteSeen = true;
+    return true;
+}
+
+/** @param {Object|null} data @returns {boolean} True when the mode note has been shown */
+export function hasSeenModeNote(data) {
+    return isPlainObject(data) && data.modeNoteSeen === true;
+}
+
+/**
  * Apply the plugin events of ONE AppState update (pluginEvents.js) to the
  * timer. They are taken together because the reason a cycle's timing ends
  * depends on the whole update: tasks unchecked by a reset with the cycle count
@@ -592,6 +651,14 @@ export function fileTodoTask(data, { routineId, taskId, now, reason }) {
  * waiting for the routine to go back to a cycle mode. A task that leaves the
  * list takes its To-Do time to the To-Do history (fileTodoTask).
  *
+ * UNDO (`source: 'undo'`, which is also what a Redo carries). Undo snapshots
+ * hold the routine, not plugin data, so the timer follows the routine back:
+ * an undone completion reopens its cycle (reopenCycle), and a task that
+ * comes back takes its To-Do time off the history (restoreTodoTask). A cycle
+ * count that goes UP under Undo files a cycle only when the same update
+ * changed the tasks, as a Redo of a completion does: an Undo of History's
+ * Reset Routine Progress puts the count back and completes nothing.
+ *
  * @param {Object} data
  * @param {Array<Object>} events - In the order the host delivered them
  * @param {number} now - Used only for an event that carries no `occurredAt`
@@ -601,7 +668,7 @@ export function fileTodoTask(data, { routineId, taskId, now, reason }) {
  */
 export function applyEvents(data, events, now, { clockFollowsTask = false } = {}) {
     ensureTimerData(data);
-    const list = (Array.isArray(events) ? events : []).filter(e => e && e.source !== 'external');
+    const list = (Array.isArray(events) ? events : []).filter(e => e && e.source !== PLUGIN_EVENT_SOURCE.EXTERNAL);
     if (list.length === 0) return false;
 
     // Events of one update share one `occurredAt`; that is what "the same
@@ -613,6 +680,8 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
         clockFollowsTask,
         updateKey,
         completedCycles: new Set(list.filter(e => e.type === 'cycleCompleted').map(updateKey)),
+        // Updates that unchecked or removed a task: what a completion does to its routine.
+        taskChanges: new Set(list.filter(e => e.type === 'taskUncompleted' || e.type === 'taskRemoved').map(updateKey)),
         resetHandled: new Set(),
         timeOf: (event) => (isTime(event.occurredAt) ? event.occurredAt : now)
     };
@@ -654,6 +723,10 @@ const inTodoMode = (event) => event.mode === TODO_MODE;
 const EVENT_HANDLERS = Object.freeze({
     taskCompleted: (ctx, event) => runningTaskIs(ctx.data, event) && endRunningTask(ctx, event, END_REASON.TASK_COMPLETED),
 
+    // A task that Undo brings back takes its To-Do time off the history.
+    taskAdded: (ctx, event) => event.source === PLUGIN_EVENT_SOURCE.UNDO
+        && restoreTodoTask(ctx.data, { routineId: event.routineId, taskId: event.taskId }),
+
     taskRemoved: (ctx, event) => {
         const ended = runningTaskIs(ctx.data, event) && endRunningTask(ctx, event, END_REASON.TASK_DELETED);
         // A checked-off task that goes was cleared; one still open was deleted.
@@ -667,7 +740,7 @@ const EVENT_HANDLERS = Object.freeze({
     // Unchecking by hand or by Undo leaves recorded time alone.
     taskUncompleted: (ctx, event) => {
         const key = ctx.updateKey(event);
-        if (event.source !== 'reset' || inTodoMode(event) || ctx.completedCycles.has(key) || ctx.resetHandled.has(key)) return false;
+        if (event.source !== PLUGIN_EVENT_SOURCE.RESET || inTodoMode(event) || ctx.completedCycles.has(key) || ctx.resetHandled.has(key)) return false;
         ctx.resetHandled.add(key);
         return finishCycle(ctx.data, { routineId: event.routineId, now: ctx.timeOf(event), reason: END_REASON.ROUTINE_RESET });
     },
@@ -678,11 +751,14 @@ const EVENT_HANDLERS = Object.freeze({
     routineModeChanged: (ctx, event) => stopRunIn(ctx, event, END_REASON.MODE_CHANGED),
 
     // Only Undo reopens: History's Reset Routine Progress also lowers the count.
-    cycleUncompleted: (ctx, event) => event.source === 'undo' && !inTodoMode(event)
+    cycleUncompleted: (ctx, event) => event.source === PLUGIN_EVENT_SOURCE.UNDO && !inTodoMode(event)
         && reopenCycle(ctx.data, { routineId: event.routineId, cycleNumber: event.fromCount, now: ctx.timeOf(event) }),
 
     cycleCompleted: (ctx, event) => {
         if (inTodoMode(event)) return false;
+        // A count put back by Undo (of Reset Routine Progress) completes nothing;
+        // a Redo of a completion unchecks or removes tasks in the same update.
+        if (event.source === PLUGIN_EVENT_SOURCE.UNDO && !ctx.taskChanges.has(ctx.updateKey(event))) return false;
         const completion = { routineId: event.routineId, now: ctx.timeOf(event), cycleNumber: event.cycleCount };
         return finishCycle(ctx.data, { ...completion, reason: END_REASON.CYCLE_COMPLETED })
             || completeJustResetCycle(ctx.data, completion);

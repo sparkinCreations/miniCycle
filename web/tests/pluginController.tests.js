@@ -10,6 +10,7 @@
  * - plugin buttons in the task row (modules/task/taskButtons.js)
  * - the Plugins section (modules/ui/taskOptionsCustomizer.js)
  * - the Plugins window (modules/ui/pluginsWindow.js), from the main menu
+ * - the announcement to returning users (modules/ui/pluginAnnouncement.js)
  *
  * The plugin under test is the real dev-only sample (sampleButtonPlugin.js).
  *
@@ -38,6 +39,8 @@ import { pluginIntroDialog } from '../modules/ui/pluginIntroDialog.js';
 import { getIcon } from '../modules/utils/icons.js';
 import { UI_TIMEOUTS, DOM_IDS, PREFERENCES_SECTIONS } from '../modules/core/constants.js';
 import { PluginsWindow, setPluginsWindowDependencies } from '../modules/ui/pluginsWindow.js';
+import { PluginAnnouncement, setPluginAnnouncementDependencies, findPluginToAnnounce } from '../modules/ui/pluginAnnouncement.js';
+import { taskTimerPlugin } from '../modules/other/taskTimerPlugin.js';
 
 const SAMPLE = 'sampleButton';
 const SAMPLE_OPTION = 'sampleButton.star';
@@ -127,7 +130,9 @@ export async function runPluginControllerTests(resultsDiv) {
             setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null, showChoiceModal: null });
             setTaskOptionsCustomizerDependencies({ pluginController: null });
             setPluginsWindowDependencies({ pluginController: null, preferencesManager: null });
-            document.querySelectorAll('#task-options-customizer-modal, #plugins-modal, .plugins-window-test-menu').forEach(el => el.remove());
+            setPluginAnnouncementDependencies({ pluginController: null, appInit: null, isModalOpen: null });
+            pluginIntroDialog.close();
+            document.querySelectorAll('#task-options-customizer-modal, #plugins-modal, .plugins-window-test-menu, .plugin-announcement-test-dialog').forEach(el => el.remove());
         }
     }
 
@@ -1023,6 +1028,249 @@ export async function runPluginControllerTests(resultsDiv) {
             if (opened.length !== 1 || opened[0].section !== PREFERENCES_SECTIONS.LAYOUT) throw new Error(`opened: ${JSON.stringify(opened)}`);
             ui.win.destroy();
         } finally { pluginIntroDialog.close(); unregister(); }
+    });
+
+    // === ANNOUNCEMENT TO RETURNING USERS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">📣 Announcement</h4>';
+
+    const DAY = 24 * 60 * 60 * 1000;
+    /** A time the sample plugin is announced from; documents older than it are "returning". */
+    const SINCE = Date.UTC(2026, 0, 1);
+    const sampleEntry = FIRST_PARTY_PLUGINS.find(entry => entry.id === SAMPLE);
+    const announcedCatalog = Object.freeze([Object.freeze({ ...sampleEntry, announce: Object.freeze({ since: SINCE }) })]);
+
+    /** A returning user's document: created before SINCE, past onboarding, the sample plugin never added. */
+    function returningDocument(change = () => {}) {
+        const doc = createDocument();
+        doc.metadata = { createdAt: SINCE - 30 * DAY, lastModified: SINCE, schemaVersion: '2.6' };
+        doc.settings.onboardingCompleted = true;
+        change(doc);
+        return doc;
+    }
+
+    /**
+     * The announcement wired to a real controller and plugin manager. The
+     * sample plugin's module is given a describeIntro, as Task Timer has.
+     */
+    function createAnnounceWorld({ document: doc = returningDocument(), describes = true } = {}) {
+        const appState = createFakeAppState(doc);
+        const manager = new PluginManager();
+        const notices = [];
+        const slides = [
+            { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: 'plugin.taskTimerIntroTimeBodyHover', render: () => document.createElement('div') },
+            { titleKey: 'plugin.taskTimerIntroCycleTitle', bodyKey: 'plugin.taskTimerIntroCycleBody' }
+        ];
+        const loaded = [];
+        const ensureModuleLoaded = async (name) => {
+            loaded.push(name);
+            if (name === 'basicPluginSystem') return manager;
+            if (name !== 'sampleButtonPlugin') return null;
+            return describes ? { ...initSampleButtonPlugin(), describeIntro: () => ({ slides }) } : initSampleButtonPlugin();
+        };
+        setBasicPluginSystemDependencies({ AppState: appState, AppGlobalState: {}, showNotification: () => {}, appInit: null });
+        setPluginControllerDependencies({ AppState: appState, ensureModuleLoaded, appInit: null, renderTaskList: async () => {} });
+        const controller = new PluginController({ catalog: announcedCatalog });
+        setPluginAnnouncementDependencies({
+            AppState: appState,
+            showNotification: (message, type) => notices.push({ message, type }),
+            appInit: null,
+            pluginController: () => controller,
+            isModalOpen: null
+        });
+        const announcement = new PluginAnnouncement({ catalog: announcedCatalog });
+        const dialog = () => document.getElementById('plugin-intro-modal');
+        const button = (label) => [...dialog().querySelectorAll('button')].find(b => b.textContent === label);
+        return {
+            appState, manager, controller, announcement, notices, loaded, dialog, button,
+            seen: () => appState.get().settings.pluginAnnouncementsSeen,
+            ns: () => getPluginNamespace(appState.get(), SAMPLE)
+        };
+    }
+
+    const addLabel = () => getLabel('taskOptions.pluginAnnounceAdd', { vars: { name: getLabel('plugin.sampleButtonName') } });
+    const notNowLabel = () => getLabel('taskOptions.pluginAnnounceDismiss');
+
+    await test('catalog: Task Timer is announced from a day that has already come', () => {
+        const timer = FIRST_PARTY_PLUGINS.find(entry => entry.id === 'taskTimer');
+        const since = timer.announce && timer.announce.since;
+        if (typeof since !== 'number' || !Number.isFinite(since)) throw new Error(`announce.since: ${since}`);
+        // A day still to come would make every document "older": a brand-new user would be told the timer is new.
+        if (since > Date.now()) throw new Error('announce.since is in the future');
+    });
+
+    await test('announcement rule: a returning user who never added the plugin, once', () => {
+        const due = (doc) => findPluginToAnnounce(doc, announcedCatalog);
+        if (due(returningDocument())?.id !== SAMPLE) throw new Error('a returning user was not offered it');
+        if (due(null) !== null) throw new Error('first run: there is no document yet');
+        if (due(returningDocument(doc => { doc.metadata.createdAt = SINCE + DAY; })) !== null) throw new Error('someone who started after it shipped was told it is new');
+        if (due(returningDocument(doc => { doc.metadata.createdAt = SINCE; })) !== null) throw new Error('someone who started the day it shipped was told it is new');
+        if (due(returningDocument(doc => { delete doc.metadata.createdAt; }))?.id !== SAMPLE) throw new Error('a document too old to carry a creation time is a returning one');
+        if (due(returningDocument(doc => { doc.settings.onboardingCompleted = false; })) !== null) throw new Error('shown during the first run');
+        if (due(returningDocument(doc => { doc.settings.onboardingCompleted = false; doc.settings.firstRunWelcomeDismissed = true; }))?.id !== SAMPLE) throw new Error('the welcome being dismissed also ends the first run');
+        if (due(returningDocument(doc => { doc.appState.activeRoutineId = null; })) !== null) throw new Error('offered with no routine to add it to');
+        if (due(returningDocument(doc => { doc.settings.pluginAnnouncementsSeen = { [SAMPLE]: true }; })) !== null) throw new Error('offered twice');
+        if (due(returningDocument(doc => { doc.settings.pluginAnnouncementsSeen = { constructor: true }; }))?.id !== SAMPLE) throw new Error('another key in the seen map hid it');
+        // Added once and removed: the namespace is kept, and they know the plugin.
+        const removed = returningDocument(doc => { doc.plugins = { [SAMPLE]: { requestedEnabled: false, enabledRoutineIds: [], dataVersion: 1, lastUsedPluginVersion: '1.0.0', data: null } }; });
+        if (due(removed) !== null) throw new Error('offered to someone who added it before');
+        if (findPluginToAnnounce(returningDocument(), [sampleEntry]) !== null) throw new Error('a plugin without `announce` was offered');
+        // Several due: the newest one.
+        const older = { ...sampleEntry, id: 'olderOne', announce: { since: SINCE - DAY } };
+        const many = findPluginToAnnounce(returningDocument(doc => { doc.metadata.createdAt = SINCE - 60 * DAY; }), [older, announcedCatalog[0]]);
+        if (many?.id !== SAMPLE) throw new Error(`newest first, got ${many?.id}`);
+    });
+
+    await test('controller.previewIntro: the slides of a plugin that is not added, with nothing started or stored', async () => {
+        const world = createAnnounceWorld();
+        const intro = await world.controller.previewIntro(SAMPLE);
+        if (!intro || intro.pluginId !== SAMPLE || intro.slides.length !== 2) throw new Error(`got ${JSON.stringify(intro)}`);
+        if (world.loaded.includes('basicPluginSystem')) throw new Error('the plugin system was loaded for a preview');
+        if (world.controller.isActive(SAMPLE) || world.ns() || getPluginIntro(SAMPLE)) throw new Error('a preview started, stored or registered something');
+        if (await world.controller.previewIntro('notInTheCatalog') !== null) throw new Error('an unknown plugin has no preview');
+        const plain = createAnnounceWorld({ describes: false });
+        if (await plain.controller.previewIntro(SAMPLE) !== null) throw new Error('a plugin without describeIntro has no preview');
+    });
+
+    await test('Task Timer describes its introduction before it is added, in the open routine\'s mode', () => {
+        const doc = createDocument();
+        const intro = taskTimerPlugin.describeIntro(() => doc);
+        if (!intro || intro.slides.length !== 3) throw new Error('three slides expected');
+        for (const slide of intro.slides) {
+            if (!(slide.render() instanceof HTMLElement)) throw new Error('a slide did not draw');
+        }
+        const title = () => intro.slides[1].titleKey();
+        if (title() !== 'plugin.taskTimerIntroCycleTitle') throw new Error(`cycle mode: ${title()}`);
+        doc.data.routine['routine-a'].deleteCheckedTasks = true;
+        if (title() !== 'plugin.taskTimerIntroTodoTitle') throw new Error(`To-Do mode: ${title()}`);
+    });
+
+    await test('intro dialog as an offer: Add on every slide, Not now, no Got it, and a click outside does not answer', async () => {
+        const world = createAnnounceWorld();
+        const intro = await world.controller.previewIntro(SAMPLE);
+        const offer = { kickerKey: 'taskOptions.pluginAnnounceKicker', acceptKey: 'taskOptions.pluginAnnounceAdd', dismissKey: 'taskOptions.pluginAnnounceDismiss' };
+        const open = () => pluginIntroDialog.open(intro, { nameKey: 'plugin.sampleButtonName', icon: 'star' }, { offer });
+
+        let closed = open();
+        const dialog = world.dialog();
+        if (dialog.querySelector('.plugin-intro-kicker').textContent !== getLabel('taskOptions.pluginAnnounceKicker')) throw new Error('kicker');
+        const [back, next] = dialog.querySelectorAll('.plugin-intro-actions .btn');
+        const add = world.button(addLabel());
+        if (!add || !add.classList.contains('btn-primary')) throw new Error('Add should be the primary button');
+        if (next.classList.contains('btn-primary')) throw new Error('two primary buttons');
+        if (!world.button(notNowLabel())?.classList.contains('close-bar')) throw new Error('the Close bar should read Not now');
+        if (document.activeElement !== next) throw new Error('focus should start on Next, so Enter does not add');
+        dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        if (!world.dialog()) throw new Error('a click outside closed an offer');
+        next.focus();
+        next.click();
+        if (!next.classList.contains('hidden') || back.classList.contains('hidden')) throw new Error('last slide: Back, and no Got it');
+        if (document.activeElement !== add) throw new Error('focus left the dialog when Next went away');
+        add.click();
+        if (await closed !== true) throw new Error('Add should resolve true');
+        if (pluginIntroDialog._handlers.length !== 0) throw new Error('listeners left behind');
+
+        closed = open();
+        world.button(notNowLabel()).click();
+        if (await closed !== false) throw new Error('Not now should resolve false');
+        closed = open();
+        world.dialog().dispatchEvent(new Event('cancel', { cancelable: true }));
+        if (await closed !== false) throw new Error('Escape should resolve false');
+
+        // Without an offer it is the introduction it always was.
+        closed = pluginIntroDialog.open(intro, { nameKey: 'plugin.sampleButtonName', icon: 'star' });
+        if (world.button(addLabel()) || !world.button(getLabel('button.close'))) throw new Error('offer parts leaked into the plain introduction');
+        world.dialog().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        if (await closed !== false || world.dialog()) throw new Error('a click outside should still close the plain introduction');
+    });
+
+    await test('announcement: Add turns the plugin on in the open routine and is never offered again', async () => {
+        const world = createAnnounceWorld();
+        const shown = world.announcement.announce();
+        await waitFor(() => world.dialog(), 'the announcement');
+        if (world.seen()?.[SAMPLE] !== true) throw new Error('not remembered before it opened');
+        world.button(addLabel()).click();
+        if (await shown !== true) throw new Error('announce() should report it showed');
+        const ns = world.ns();
+        if (!ns || ns.requestedEnabled !== true || !ns.enabledRoutineIds.includes('routine-a')) throw new Error(`not added: ${JSON.stringify(ns)}`);
+        if (!world.controller.isActive(SAMPLE)) throw new Error('not running');
+        if (world.appState.get().settings.pluginIntrosSeen?.[SAMPLE] !== true) throw new Error('the introduction they just read would show again');
+        if (!world.notices.some(n => n.message === getLabel('notify.pluginAdded', { vars: { name: getLabel('plugin.sampleButtonName') } }))) throw new Error('no "added" notification');
+        if (await world.announcement.announce() !== false || world.dialog()) throw new Error('offered a second time');
+    });
+
+    await test('announcement: Not now adds nothing, says where to find it, and is never offered again', async () => {
+        const world = createAnnounceWorld();
+        const shown = world.announcement.announce();
+        await waitFor(() => world.dialog(), 'the announcement');
+        world.button(notNowLabel()).click();
+        await shown;
+        if (world.ns()) throw new Error('Not now added the plugin');
+        const later = getLabel('notify.pluginAnnounceLater', { vars: { name: getLabel('plugin.sampleButtonName') } });
+        if (world.notices.length !== 1 || world.notices[0].message !== later) throw new Error(`notices: ${JSON.stringify(world.notices)}`);
+        if (world.appState.get().settings.pluginIntrosSeen) throw new Error('the introduction should still show if they add it later');
+        if (await world.announcement.announce() !== false || world.dialog()) throw new Error('offered a second time');
+    });
+
+    await test('announcement: waits for another launch when something else is open, or nothing can be shown', async () => {
+        const world = createAnnounceWorld();
+        const other = document.createElement('dialog');
+        other.className = 'plugin-announcement-test-dialog';
+        document.body.appendChild(other);
+        other.showModal();
+        if (await world.announcement.announce() !== false || world.dialog()) throw new Error('opened on top of another dialog');
+        if (world.seen()) throw new Error('used up without being shown');
+        other.close();
+        other.remove();
+
+        // One of the app's own modals (modalManager.isModalOpen), not a <dialog>.
+        setPluginAnnouncementDependencies({ isModalOpen: () => true });
+        if (await world.announcement.announce() !== false || world.seen()) throw new Error('opened over one of the app\'s modals');
+        setPluginAnnouncementDependencies({ isModalOpen: null });
+
+        // Nothing was used up: with the way clear it is shown.
+        const shown = world.announcement.announce();
+        await waitFor(() => world.dialog(), 'the announcement once the way is clear');
+        world.button(notNowLabel()).click();
+        if (await shown !== true) throw new Error('not shown once nothing was in the way');
+
+        // A plugin that cannot describe itself: nothing to show, nothing used up.
+        const plain = createAnnounceWorld({ describes: false });
+        if (await plain.announcement.announce() !== false || plain.dialog() || plain.seen()) throw new Error('a plugin with no introduction was announced');
+
+        // A new user: nothing is even loaded.
+        const fresh = createAnnounceWorld({ document: returningDocument(doc => { doc.metadata.createdAt = SINCE + DAY; }) });
+        if (await fresh.announcement.announce() !== false || fresh.loaded.length !== 0) throw new Error('a new user was offered it');
+    });
+
+    await test('announcement: looks a moment after the app is ready, and destroy() cancels the wait and closes it', async () => {
+        const world = createAnnounceWorld();
+        const hooks = [];
+        setPluginAnnouncementDependencies({ appInit: { addHook: (name, fn) => hooks.push({ name, fn }), isAppReady: () => false } });
+        world.announcement.init();
+        if (hooks.length !== 1 || hooks[0].name !== 'afterApp') throw new Error(`hooks: ${JSON.stringify(hooks.map(h => h.name))}`);
+        if (world.announcement._timer !== null) throw new Error('scheduled before the app was ready');
+        hooks[0].fn();
+        if (world.announcement._timer === null) throw new Error('afterApp did not schedule the look');
+        world.announcement.destroy();
+        if (world.announcement._timer !== null) throw new Error('destroy() left the wait running');
+        await new Promise(resolve => setTimeout(resolve, 30));
+        if (world.dialog() || world.seen()) throw new Error('it was shown after destroy()');
+
+        const shown = world.announcement.announce();
+        await waitFor(() => world.dialog(), 'the announcement');
+        world.announcement.destroy();
+        await shown;
+        if (world.dialog()) throw new Error('destroy() left the announcement open');
+    });
+
+    await test('manifest: the announcement is loaded with the app and declares what it reads', () => {
+        const manifest = MODULE_MANIFESTS.pluginAnnouncement;
+        if (!manifest || manifest.deferred === true) throw new Error('it has to be loaded at boot to look at launch');
+        if (manifest.optional !== true) throw new Error('a failure here must not cost the boot');
+        if (!manifest.after.includes('pluginController')) throw new Error('needs the controller first');
+        for (const dep of ['appInit', 'pluginController', 'isModalOpen']) {
+            if (!manifest.optionalDeps.includes(dep)) throw new Error(`undeclared: ${dep}`);
+        }
     });
 
     // === SUMMARY ===

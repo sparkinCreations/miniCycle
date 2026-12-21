@@ -95,11 +95,24 @@ export async function openPluginIntro({ controller, AppState, routineId, pluginI
     if (!intro || !entry) return;
     const seen = AppState.get()?.settings?.pluginIntrosSeen;
     if (firstTimeOnly && seen && Object.prototype.hasOwnProperty.call(seen, pluginId)) return;
+    await markPluginIntroSeen(AppState, pluginId);
+    await pluginIntroDialog.open(intro, { nameKey: entry.nameKey, icon: entry.icon });
+}
+
+/**
+ * Remember that a plugin's introduction was shown on this device
+ * (settings.pluginIntrosSeen). Also called by the announcement to returning
+ * users (pluginAnnouncement.js) when they add the plugin from it: they have
+ * just read the same slides.
+ * @param {Object} AppState
+ * @param {string} pluginId
+ * @returns {Promise<void>}
+ */
+export async function markPluginIntroSeen(AppState, pluginId) {
     await AppState.update(state => {
         if (!state.settings) state.settings = {};
         state.settings.pluginIntrosSeen = { ...(state.settings.pluginIntrosSeen || {}), [pluginId]: true };
     }, true, INTRO_SEEN_WRITE);
-    await pluginIntroDialog.open(intro, { nameKey: entry.nameKey, icon: entry.icon });
 }
 
 /** Close an introduction left open (the window that opened it is closing). */

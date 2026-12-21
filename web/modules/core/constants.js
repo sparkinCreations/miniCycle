@@ -209,6 +209,8 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTIFICATION_SLOW: 5000,       // 5000ms - Slow notification (critical errors, init failures)
     NOTIFICATION_EXTRA_LONG: 6000, // 6000ms - Extra-long notification (migration, milestones)
     NOTIFICATION_PERSISTENT: 8000, // 8000ms - Near-persistent notification (data loss warnings)
+    TASK_TIMER_MODE_NOTE: 8000,    // 8000ms - Task Timer plugin: the one-time notification saying To-Do mode and the cycle modes keep separate times. Two sentences (three when a To-Do task was stopped by the switch), read once, so it stays longer than an ordinary notification
+    PLUGIN_ANNOUNCEMENT_DELAY: 1500, // 1500ms - After the app is on screen, how long ui/pluginAnnouncement.js waits before offering a new plugin to a returning user: launch notifications and dialogs (an update, a restore) get there first, and the routine is drawn before anything covers it
     NOTIFICATION_OVERLAY: 10000,   // 10000ms - Overlay/celebration auto-dismiss
     ROUTINE_BROWSER_WHEEL_QUIET: 250, // 250ms - Browse Routines: a wheel/trackpad gesture moves ONE routine; further wheel events are ignored until they pause this long (a trackpad flick fires dozens)
     ROUTINE_STEP_WALK_IDLE: 10000, // ms - Alt+Shift+[ / ]: presses this close together keep walking the recent order as it was at the first press; after a pause the walk starts again from the order as it is then
@@ -1191,6 +1193,7 @@ export const DOM_CLASSES = Object.freeze({
     PLUGIN_INTRO_DOT: 'plugin-intro-dot',
     PLUGIN_INTRO_POSITION: 'plugin-intro-position',
     PLUGIN_INTRO_ACTIONS: 'plugin-intro-actions',
+    PLUGIN_INTRO_OFFER: 'plugin-intro-offer',       // the Add button when the introduction is an offer (ui/pluginAnnouncement.js)
     // The Plugins window (ui/pluginsWindow.js; styles in task-options.css)
     PLUGINS_WINDOW_CONTENT: 'plugins-window-content',
     PLUGINS_WINDOW_INTRO: 'plugins-window-intro',

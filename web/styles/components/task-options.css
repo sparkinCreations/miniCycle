@@ -1008,6 +1008,14 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     margin-bottom: var(--space-4);
 }
 
+/* As an offer to a returning user (ui/pluginAnnouncement.js): the Add button,
+   full width on every slide, above the "Not now" bar. Placement only; the
+   button system gives it its look. */
+.plugin-intro-offer {
+    width: 100%;
+    margin-bottom: var(--space-4);
+}
+
 /* Customize button */
 .task-btn.customize-btn {
     font-weight: bold;

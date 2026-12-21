@@ -36,10 +36,12 @@ import { isValidPluginId } from '../utils/pluginData.js';
 const intros = new Map();
 
 /**
+ * Check an introduction's shape. Also used for one that is shown without
+ * being registered (a plugin announced before it is added, ui/pluginAnnouncement.js).
  * @param {*} def
  * @returns {string|null} Why the definition is unusable, or null when it is fine
  */
-function describeProblem(def) {
+export function describePluginIntroProblem(def) {
     if (!def || typeof def !== 'object') return 'not an object';
     if (!isValidPluginId(def.pluginId)) return 'invalid pluginId';
     if (!Array.isArray(def.slides) || def.slides.length === 0) return 'slides must be a non-empty array';
@@ -60,7 +62,7 @@ function describeProblem(def) {
  * @throws {Error} On an unusable definition, or a plugin that already has one
  */
 export function registerPluginIntro(def) {
-    const problem = describeProblem(def);
+    const problem = describePluginIntroProblem(def);
     if (problem) throw new Error(`Plugin intro rejected: ${problem}`);
     if (intros.has(def.pluginId)) throw new Error(`Plugin '${def.pluginId}' already has an intro`);
     const stored = Object.freeze({ pluginId: def.pluginId, slides: Object.freeze(def.slides.map(slide => Object.freeze({ ...slide }))) });

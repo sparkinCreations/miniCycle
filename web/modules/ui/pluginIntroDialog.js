@@ -9,6 +9,13 @@
  * does the rest: this one takes focus, Escape closes only it, and focus goes
  * back to the control that opened it.
  *
+ * AS AN OFFER (open()'s `offer` option): the same slides for a plugin that is
+ * NOT added yet, shown once to a returning user (ui/pluginAnnouncement.js).
+ * The dialog then asks a question, so it follows the question-dialog rules:
+ * one primary button on every slide (Add), the Close bar reads "Not now",
+ * Next is a plain button and the last slide has none, and a click outside
+ * does not close it (it is shown once; a stray click must not use it up).
+ *
  * Static sub-module of taskOptionsCustomizer (imported, never through the
  * loader): it needs only the DOM and the label system. The customizer's
  * destroy() closes it.
@@ -42,12 +49,17 @@ class PluginIntroDialog {
      * Escape or a click outside). An open one is closed first.
      * @param {Object} intro - From pluginIntroRegistry.getPluginIntro()
      * @param {{nameKey: string, icon: string}} plugin - Its catalog name and icon, for the title
-     * @returns {Promise<void>}
+     * @param {Object} [options]
+     * @param {{kickerKey: string, acceptKey: string, dismissKey: string}} [options.offer] -
+     *   Show it as an offer (see the module header): the line under the title,
+     *   the primary button (its label gets `{name}`) and the Close bar's wording
+     * @returns {Promise<boolean>} True when the offer's button was pressed; false for every other way out
      */
-    open(intro, plugin) {
+    open(intro, plugin, options = {}) {
         this.close();
         this._intro = intro;
         this._index = 0;
+        const offer = options.offer || null;
 
         const dialog = document.createElement('dialog');
         dialog.id = DOM_IDS.PLUGIN_INTRO_MODAL;
@@ -62,7 +74,7 @@ class PluginIntroDialog {
         setIconText(title, plugin.icon, getLabel(plugin.nameKey));
         const kicker = document.createElement('p');
         kicker.className = DOM_CLASSES.PLUGIN_INTRO_KICKER;
-        kicker.textContent = getLabel('taskOptions.pluginIntroKicker');
+        kicker.textContent = getLabel(offer ? offer.kickerKey : 'taskOptions.pluginIntroKicker');
 
         // One slide at a time; aria-live reads each as it changes, its title and
         // text together (aria-atomic). The diagram is an illustration of what
@@ -100,27 +112,39 @@ class PluginIntroDialog {
         backBtn.textContent = getLabel('button.back');
         const nextBtn = document.createElement('button');
         nextBtn.type = 'button';
-        nextBtn.className = `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_PRIMARY}`;
+        // An offer's primary button is the offer itself; Next only moves on.
+        nextBtn.className = `${DOM_CLASSES.BTN} ${offer ? DOM_CLASSES.BTN_SECONDARY : DOM_CLASSES.BTN_PRIMARY}`;
         actions.append(backBtn, nextBtn);
 
+        // The offer: on every slide, so nobody has to page through to accept.
+        let offerBtn = null;
+        if (offer) {
+            offerBtn = document.createElement('button');
+            offerBtn.type = 'button';
+            offerBtn.className = `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_PRIMARY} ${DOM_CLASSES.PLUGIN_INTRO_OFFER}`;
+            offerBtn.textContent = getLabel(offer.acceptKey, { vars: { name: getLabel(plugin.nameKey) } });
+        }
+
         // The frame's Close bar, as every information modal ends: a way out on
-        // any slide, without Escape (phones have none).
+        // any slide, without Escape (phones have none). For an offer it is the
+        // other answer.
         const closeBtn = document.createElement('button');
         closeBtn.type = 'button';
         closeBtn.className = `${DOM_CLASSES.CLOSE_BAR} ${DOM_CLASSES.MODAL_CLOSE_BAR}`;
-        closeBtn.textContent = getLabel('button.close');
+        closeBtn.textContent = getLabel(offer ? offer.dismissKey : 'button.close');
 
-        content.append(title, kicker, stage, dots, actions, closeBtn);
+        content.append(title, kicker, stage, dots, actions, ...(offerBtn ? [offerBtn] : []), closeBtn);
         dialog.appendChild(content);
         document.body.appendChild(dialog);
         this.dialog = dialog;
-        this._els = { diagram, slideTitle, slideBody, position, dots, backBtn, nextBtn };
+        this._els = { diagram, slideTitle, slideBody, position, dots, backBtn, nextBtn, offerBtn };
 
         const on = (el, type, fn) => {
             el.addEventListener(type, fn);
             this._handlers.push([el, type, fn]);
         };
         on(closeBtn, 'click', () => this.close());
+        if (offerBtn) on(offerBtn, 'click', () => this.close(true));
         on(backBtn, 'click', () => this._step(-1));
         on(nextBtn, 'click', () => {
             if (this._index >= this._intro.slides.length - 1) this.close();
@@ -128,8 +152,9 @@ class PluginIntroDialog {
         });
         // Escape fires 'cancel': route it through close() so every listener goes.
         on(dialog, 'cancel', (event) => { event.preventDefault(); this.close(); });
-        // A click on the dialog element itself is the backdrop.
-        on(dialog, 'click', (event) => { if (event.target === dialog) this.close(); });
+        // A click on the dialog element itself is the backdrop. An offer stays:
+        // it is shown once, and a stray click must not answer it.
+        if (!offer) on(dialog, 'click', (event) => { if (event.target === dialog) this.close(); });
         // Arrow keys move between slides, as in the other carousels.
         on(dialog, 'keydown', (event) => {
             if (event.key === 'ArrowLeft') this._step(-1);
@@ -139,7 +164,9 @@ class PluginIntroDialog {
         dialog._previousFocus = document.activeElement;
         dialog.showModal();
         this._render();
-        nextBtn.focus({ focusVisible: false });
+        // Next, so Enter pages on and never answers an offer by accident; a
+        // one-slide offer has no Next.
+        (nextBtn.classList.contains(DOM_CLASSES.HIDDEN) ? offerBtn : nextBtn).focus({ focusVisible: false });
 
         return new Promise(resolve => { this._resolveClosed = resolve; });
     }
@@ -155,7 +182,7 @@ class PluginIntroDialog {
 
     /** Draw the current slide, the dots, and the buttons for where we are. */
     _render() {
-        const { diagram, slideTitle, slideBody, position, dots, backBtn, nextBtn } = this._els;
+        const { diagram, slideTitle, slideBody, position, dots, backBtn, nextBtn, offerBtn } = this._els;
         const slides = this._intro.slides;
         const slide = slides[this._index];
         let picture = null;
@@ -176,10 +203,15 @@ class PluginIntroDialog {
 
         const last = this._index === slides.length - 1;
         const focusWasOnBack = document.activeElement === backBtn;
+        const focusWasOnNext = document.activeElement === nextBtn;
         backBtn.classList.toggle(DOM_CLASSES.HIDDEN, this._index === 0);
         nextBtn.textContent = getLabel(last ? 'button.gotIt' : 'button.next');
-        // Back disappears on the first slide; keep the keyboard on the dialog.
-        if (focusWasOnBack && this._index === 0) nextBtn.focus({ focusVisible: false });
+        // An offer has no "Got it": its last slide ends in the two answers.
+        const nextHidden = !!offerBtn && last;
+        nextBtn.classList.toggle(DOM_CLASSES.HIDDEN, nextHidden);
+        // A button that disappears must not take the keyboard with it.
+        if (focusWasOnNext && nextHidden) offerBtn.focus({ focusVisible: false });
+        else if (focusWasOnBack && this._index === 0) (nextHidden ? offerBtn : nextBtn).focus({ focusVisible: false });
     }
 
     /**
@@ -201,8 +233,11 @@ class PluginIntroDialog {
         }
     }
 
-    /** Close the introduction and remove every listener it added. */
-    close() {
+    /**
+     * Close the introduction and remove every listener it added.
+     * @param {boolean} [accepted=false] - True when the offer's button closed it
+     */
+    close(accepted = false) {
         const dialog = this.dialog;
         if (!dialog) return;
         this._handlers.forEach(([el, type, fn]) => el.removeEventListener(type, fn));
@@ -215,7 +250,7 @@ class PluginIntroDialog {
         this._els = null;
         const resolve = this._resolveClosed;
         this._resolveClosed = null;
-        resolve?.();
+        resolve?.(accepted === true);
     }
 
     /** Boot retry / teardown. */

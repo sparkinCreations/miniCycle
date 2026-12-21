@@ -528,6 +528,7 @@
                 <li><strong>Remove:</strong> turns the plugin off on this device. Its data is kept, so adding it again brings it back as it was.</li>
             </ul>
             <p>The same choices are in Customize Task Buttons, in its Plugins section (see <a href="#task-option-buttons">Task Option Buttons</a>). Both show the same thing: a plugin added in one is added in the other.</p>
+            <p><strong>When a plugin is new:</strong> if you were already using miniCycle when a plugin arrived, miniCycle shows you its introduction once, shortly after you open the app. Press <strong>Add</strong> to turn it on in the routine you have open, or <strong>Not now</strong> to close it. It is not shown again either way, and the plugin stays in the Plugins window.</p>
 
             <h3 id="task-timer">Task Timer</h3>
             <p>Task Timer adds a play button to each task in the routines it is shown in, and keeps how long each task and each cycle took.</p>
@@ -550,10 +551,12 @@
             <p><strong>To-Do Mode</strong> has no cycle time:</p>
             <ul>
                 <li>Each task keeps its own time. The Help window (or the Timer Strip) shows the <strong>Total</strong> of the tasks still in your list.</li>
-                <li>When you clear a timed task, its time moves to the To-Do section of History → Times.</li>
+                <li>When you clear a timed task, its time moves to the To-Do section of History → Times. If you undo the clear (or undo deleting a task), its time comes back with it.</li>
+                <li>A task you keep in your list (Marked for Clearing switched off) keeps its time when the list completes. Time it again and it adds to the same total.</li>
                 <li>Time in To-Do Mode never changes your cycle time. A cycle you were timing waits, paused, and continues when you switch back to a cycle mode.</li>
             </ul>
             <p>Switching modes while the timer runs pauses it and says so. Start it again when you are ready.</p>
+            <p>To-Do Mode and the cycle modes keep separate times, so a task's time is not on its row after a switch; it is back when you return to the mode you timed it in. The first time you switch a routine that has times, miniCycle tells you so.</p>
 
             <h3 id="timer-history">Your Times</h3>
             <p>Open History and choose the <strong>Times</strong> tab, or press <strong>History</strong> on the Timer Strip. Tap or click a cycle to see each task's time:</p>
@@ -564,6 +567,7 @@
                 <li><strong>Delete timer history:</strong> deletes this routine's finished cycles and cleared To-Do times.</li>
             </ul>
             <p>To clear the times of every routine at once, use Settings → Reset Options → <strong>Clear Timer History</strong>. None of these can be undone.</p>
+            <p>miniCycle keeps your times until you delete them; nothing is removed for you. If the timer's history ever fills its storage, the timer tells you it could not save. Delete timer history to make room.</p>
         </div>
 
         <div class="section" id="keyboard-shortcuts">

@@ -943,6 +943,22 @@ export const MODULE_MANIFESTS = {
         optional: true
     },
 
+    // Offers a plugin once, a moment after launch, to a returning user who
+    // has not added it (ui/pluginAnnouncement.js): the plugin's introduction
+    // with Add and Not now. Which plugins: catalog entries with `announce`.
+    pluginAnnouncement: {
+        path: '../ui/pluginAnnouncement.js',
+        phase: PHASES.FEATURES,
+        requires: ['AppState', 'showNotification'],
+        optionalDeps: ['appInit', 'pluginController', 'isModalOpen'],
+        provides: [],
+        provideInstance: 'pluginAnnouncement',
+        api: 'ui',
+        after: ['pluginController'],
+        // optional: a failure here must cost the announcement, not the boot.
+        optional: true
+    },
+
     taskTimerPlugin: {
         path: '../other/taskTimerPlugin.js',
         phase: PHASES.TESTING,
