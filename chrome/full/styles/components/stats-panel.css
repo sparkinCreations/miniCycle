@@ -514,6 +514,12 @@ body.focus-mode #stats-panel {
     font-weight: bold;
 }
 
+/* The unlocked themes, a line each (statsPanelRewards). An upright phone puts
+   them in one wrapping row (below). */
+.theme-unlock-item {
+    display: block;
+}
+
 .toggle-icon {
     margin-left: var(--space-2);
     font-size: 0.9em;
@@ -1153,11 +1159,59 @@ body.stats-text-light:not(.dark-mode) .stats-panel .progress-container {
     }
 }
 
-/* A small phone upright has no room for two equal cards: each takes only the
-   height it needs, so there is as little scrolling as possible. */
-@media (max-height: 700px) and (min-height: 481px) and (max-width: 1023px) {
+/* A phone upright, or a small window, has no room for two equal cards: each
+   takes only the height it needs, so there is as little scrolling as
+   possible. Every upright phone since Dec 2026: on an iPhone 16 Pro in the
+   app (402x778) the equal rows stretched the routine card by 98px of empty
+   space and pushed "Next badge" and its bar out of view. */
+@media (max-height: 700px) and (min-height: 481px) and (max-width: 1023px), (min-height: 481px) and (max-width: 480px) {
     .stats-cards {
         grid-auto-rows: auto;
+    }
+
+    /* The badge card's lines at a tight line height: the figures (All
+       Routines, Next badge) and the Milestones list. At the relaxed one the
+       two-line All Routines figure alone took 52px, and with a History button
+       and both counts in the routine card the progress bar was 17px out of
+       view on the 16 Pro; the two tabs keep one height, so a full Milestones
+       list (every theme unlocked) pushed it 63px out. */
+    #stats-panel .global-stats-container p,
+    #stats-panel .theme-unlock-status p {
+        line-height: var(--line-height-tight);
+    }
+
+    /* One step closer, so the wordiest themes fit too ("9 study sessions
+       completed" wraps beside the ring): Scholar and Cleaning, with History
+       and both counts showing, were 19px over on the 16 Pro. */
+    .stats-routine-body {
+        padding-top: var(--space-1-5);
+        padding-bottom: var(--space-1-5);
+    }
+
+    .stats-routine-numbers {
+        gap: var(--space-1);
+    }
+
+    .stats-tabpanel {
+        padding-top: var(--space-1-5);
+        padding-bottom: var(--space-1-5);
+    }
+
+    .global-stats-container {
+        margin-top: var(--space-1);
+        padding-top: var(--space-1);
+    }
+
+    /* The unlocked themes in one wrapping row, each name kept whole: four on
+       their own lines set the height of both tabs. */
+    #stats-panel #theme-unlock-message {
+        white-space: normal;
+    }
+
+    #stats-panel .theme-unlock-item {
+        display: inline-block;
+        margin: 0 var(--space-1-5);
+        white-space: nowrap;
     }
 
     .stats-routine-body {
@@ -1165,8 +1219,9 @@ body.stats-text-light:not(.dark-mode) .stats-panel .progress-container {
     }
 }
 
-/* View All beside the badges wherever height is short, not just sideways. */
-@media (max-height: 700px) and (min-height: 481px) and (max-width: 480px) {
+/* View All beside the badges on a phone upright (short ones until Dec 2026;
+   the 16 Pro needed the row too), not just sideways. */
+@media (min-height: 481px) and (max-width: 480px) {
     .stats-panel .badge-container {
         display: flex;
         flex-wrap: wrap;

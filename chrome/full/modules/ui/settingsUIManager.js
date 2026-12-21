@@ -28,6 +28,9 @@ import { handleVerticalArrowNav } from '../utils/keyboardNav.js';
 import { toggleSectionExpanded, setSectionExpanded, isSectionExpanded, collapseAllSections, usesExclusiveSections, isCollapseAllClick } from '../utils/collapsibleSections.js';
 import { isClickOnNotification, restoreFocusAfterClose, installDialogTabWrap } from './modalUtils.js';
 import { getRoutine, getActiveRoutineId, getActiveRoutine, getRoutineOpenView } from '../utils/cycleMode.js';
+import { getIcon } from '../utils/icons.js';
+// The resets plugins offer in Reset Options (Task Timer's Clear Timer History).
+import { getPluginResets, getPluginReset } from './pluginResetRegistry.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -93,6 +96,72 @@ export function setSettingsUIManagerDependencies(dependencies) {
 function currentSettings() {
     const AppState = _deps.AppState();
     return AppState.isReady() ? (AppState.get()?.settings || {}) : null;
+}
+
+/**
+ * Draw the resets plugins registered (ui/pluginResetRegistry.js) into Reset
+ * Options: a button and its description each, styled like the app's own
+ * resets. The section is hidden while no plugin offers one.
+ */
+function renderPluginResets() {
+    const container = document.getElementById(DOM_IDS.PLUGIN_RESET_OPTIONS);
+    if (!container) return;
+    const resets = getPluginResets();
+    const parts = [];
+    for (const reset of resets) {
+        const descId = `plugin-reset-${reset.id.replace(/[^A-Za-z0-9_-]/g, '-')}-desc`;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_DANGER} ${DOM_CLASSES.SETTINGS_BTN}`;
+        button.dataset.pluginReset = reset.id;
+        button.setAttribute('aria-describedby', descId);
+        const icon = document.createElement('span');
+        icon.className = DOM_CLASSES.ICON;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = getIcon(reset.icon);
+        button.append(icon, ` ${getLabel(reset.labelKey)}`);
+        const desc = document.createElement('p');
+        desc.className = `${DOM_CLASSES.SETTINGS_DESC} ${DOM_CLASSES.SETTINGS_BTN_DESC}`;
+        desc.id = descId;
+        desc.textContent = getLabel(reset.descriptionKey);
+        parts.push(button, desc);
+    }
+    container.replaceChildren(...parts);
+    container.hidden = parts.length === 0;
+}
+
+/** A plugin's reset: ask with its wording, then let the plugin do it. */
+function onPluginResetClick(event) {
+    const button = event.target instanceof Element ? event.target.closest(DOM_SELECTORS.PLUGIN_RESET_BUTTON) : null;
+    if (!button) return;
+    const reset = getPluginReset(button.dataset.pluginReset);
+    if (!reset) {
+        // The plugin was removed while Settings was open.
+        renderPluginResets();
+        return;
+    }
+    const run = async () => {
+        let ok = false;
+        try {
+            ok = (await reset.run()) !== false;
+        } catch (error) {
+            console.error(`Plugin reset '${reset.id}' failed:`, error);
+        }
+        _deps.showNotification(getLabel(ok ? reset.doneKey : 'notify.pluginResetFailed'), ok ? 'success' : 'error', UI_TIMEOUTS.NOTIFICATION_SHORT);
+    };
+    const confirm = _deps.showConfirmationModal;
+    if (typeof confirm !== 'function') return;
+    confirm({
+        title: getLabel(reset.confirmTitleKey),
+        icon: reset.icon,
+        message: getLabel(reset.confirmMessageKey),
+        confirmText: getLabel(reset.confirmTextKey),
+        cancelText: getLabel('button.cancel'),
+        destructive: true,
+        callback: (confirmed) => {
+            if (confirmed) run();
+        }
+    });
 }
 
 /**
@@ -221,6 +290,8 @@ export function setupSettingsMenu() {
         // Re-entrant via setupSettingsMenu(), which is already latched by the time
         // this handler can run, so that call returns immediately.
         initAllToggles();
+        // Plugins come and go while the app runs: draw their resets afresh.
+        renderPluginResets();
         // Re-apply section state on every open, not just at setup. In accordion
         // mode the modal must open fully collapsed each time; setting it up once
         // meant the second open still showed whatever was left expanded.
@@ -255,6 +326,9 @@ export function setupSettingsMenu() {
     if (openSettingsBtn) {
         replaceStoredEventListener(openSettingsBtn, "click", "__miniCycleSettingsOpenClickHandler", openSettings);
     }
+
+    const pluginResets = document.getElementById(DOM_IDS.PLUGIN_RESET_OPTIONS);
+    if (pluginResets) safeAddEventListener(pluginResets, 'click', onPluginResetClick);
 
     if (closeSettingsBtn) {
         replaceStoredEventListener(closeSettingsBtn, "click", "__miniCycleSettingsCloseClickHandler", closeSettings);
@@ -931,7 +1005,7 @@ export function setupScrollOnLoadToggle() {
 }
 
 /**
- * Settings → Behavior → "Single-key shortcuts" (`settings.singleKeyShortcuts`,
+ * Settings → Behavior → "Single-Key Shortcuts" (`settings.singleKeyShortcuts`,
  * off unless turned on). uiBoot.handleAppShortcut reads the stored value on
  * every key, so nothing else needs telling. The value is re-synced on EVERY
  * call (initAllToggles runs on each Settings open); the handler is wired once
@@ -1196,6 +1270,7 @@ export function setupResetAchievementProgressButton() {
         if (showConfirmationModal) {
             showConfirmationModal({
                 title: getLabel('modal.resetAchievementsTitle'),
+                icon: 'trophy',
                 message: getLabel('modal.resetAchievementsMessage'),
                 confirmText: getLabel('modal.resetAchievementsConfirm'),
                 cancelText: getLabel('button.cancel'),
@@ -1261,6 +1336,7 @@ export function setupClearUndoHistoryButton() {
         if (showConfirmationModal) {
             showConfirmationModal({
                 title: getLabel('modal.clearUndoHistoryTitle'),
+                icon: 'history',
                 message: getLabel('modal.clearUndoHistoryMessage'),
                 confirmText: getLabel('modal.clearUndoHistoryConfirm'),
                 cancelText: getLabel('button.cancel'),

@@ -111,7 +111,7 @@
 }
 
 .test-results-close-btn {
-    background: var(--color-error);
+    background: var(--theme-danger-fill);
     color: var(--color-white);
     border: none;
     border-radius: var(--radius-md);
@@ -494,7 +494,7 @@
 
 .backup-restore-confirm {
     padding: var(--space-3) var(--space-5);
-    background: var(--color-error);
+    background: var(--theme-danger-fill);
     color: var(--color-white);
     border: none;
     border-radius: var(--radius-md);
@@ -560,7 +560,7 @@
 }
 
 .storage-key-toggle.open {
-    background: var(--color-error);
+    background: var(--theme-danger-fill);
 }
 
 .storage-key-title {
@@ -977,7 +977,7 @@
 }
 
 .test-btn.test-danger {
-    background: var(--color-error);
+    background: var(--theme-danger-fill);
 }
 
 .test-btn.test-danger:hover {

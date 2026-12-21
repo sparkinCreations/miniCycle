@@ -96,7 +96,7 @@
 
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="status-bar-style-meta">
 
-<meta name="app-version" content="2.702">
+<meta name="app-version" content="2.723">
 
 <!-- CSP is served via HTTP header in netlify.toml (production) -->
 <!-- No <meta> CSP tag needed — Netlify headers handle it, and omitting it here allows local HTTP dev servers -->
@@ -149,17 +149,17 @@
          light mode / full motion / default background on every load.
      ═══════════════════════════════════════════════════════════════════════════ -->
 
-<link rel="preload" href="styles/main.css?v=2.702" as="style">
-<link rel="preload" href="styles/base/variables.css?v=2.702" as="style">
-<link rel="preload" href="styles/base/reset.css?v=2.702" as="style">
-<link rel="preload" href="styles/layout/app-container.css?v=2.702" as="style">
-<link rel="preload" href="styles/layout/header.css?v=2.702" as="style">
-<link rel="preload" href="styles/components/task-list.css?v=2.702" as="style">
+<link rel="preload" href="styles/main.css?v=2.723" as="style">
+<link rel="preload" href="styles/base/variables.css?v=2.723" as="style">
+<link rel="preload" href="styles/base/reset.css?v=2.723" as="style">
+<link rel="preload" href="styles/layout/app-container.css?v=2.723" as="style">
+<link rel="preload" href="styles/layout/header.css?v=2.723" as="style">
+<link rel="preload" href="styles/components/task-list.css?v=2.723" as="style">
 
 <!-- Async CSS loading - doesn't block render, app starts with inline critical CSS -->
-<link rel="stylesheet" href="styles/main.css?v=2.702" media="print" id="async-main-css">
+<link rel="stylesheet" href="styles/main.css?v=2.723" media="print" id="async-main-css">
 <script src="ext-boot/02.js"></script>
-<noscript><link rel="stylesheet" href="styles/main.css?v=2.702"></noscript>
+<noscript><link rel="stylesheet" href="styles/main.css?v=2.723"></noscript>
 <!-- [chrome-ext build] removed PWA manifest link -->
 
 <!-- ═══════════════════════════════════════════════════════════════════════════
@@ -170,7 +170,7 @@
      ═══════════════════════════════════════════════════════════════════════════ -->
 
 <!-- version.js MUST load synchronously BEFORE modulepreloads to set globalThis.APP_VERSION -->
-<script src="./version.js?v=2.702"></script>
+<script src="./version.js?v=2.723"></script>
 
 <!-- Build version = the version baked into THIS HTML document (the meta tag
      above). It is the honest "what am I actually running" signal. By contrast,
@@ -278,7 +278,7 @@
      'feature-gate'. Keep the gate in its own block. (Fixed Jul 2026.)
      ═══════════════════════════════════════════════════════════════════════════ -->
 <script src="ext-boot/10.js"></script>
-    <script src="boot-sw.js?v=2.702" defer></script>
+    <script src="boot-sw.js?v=2.723" defer></script>
 
 
 
@@ -345,7 +345,7 @@
                blank routine is the weakest second impression.
                Handlers key off data-choice, never position. -->
           <button type="button" class="first-run-btn first-run-btn-primary" data-choice="learn" data-busy="Starting the tour…" data-label="Show How Cycles Work">Show How Cycles Work</button>
-          <button type="button" class="first-run-btn first-run-btn-secondary" data-choice="sample" data-busy="Loading samples…" data-label="Load a Sample">Load a Sample</button>
+          <button type="button" class="first-run-btn first-run-btn-secondary" data-choice="sample" data-busy="Loading samples…" data-label="Load a Sample Routine">Load a Sample Routine</button>
           <button type="button" class="first-run-btn first-run-btn-secondary" data-choice="create" data-busy="Setting up your routine…" data-label="Create My First Routine">Create My First Routine</button>
         </div>
         <!-- Wait-gated escape hatch: revealed only if boot exceeds ~10s and isn't done
@@ -368,6 +368,17 @@
              boot error screen's "Back Up My Data" button — INCIDENT doc §6a). -->
         <button type="button" id="first-run-restore" class="first-run-restore">Restore from a backup file</button>
         <input type="file" id="first-run-restore-file" accept=".json,application/json" hidden>
+        <!-- Why a picked file was refused. The app's notifications are not loaded
+             yet on this screen, so it carries its own, drawn like the red toast
+             (critical.css) — until Dec 2026 this was the browser's alert(),
+             "minicycle.app says…" on an iPhone. The text goes in the role=alert
+             line just after the box is shown, so it is announced; the close
+             button sits outside that line so it is not read as part of it. -->
+        <div id="first-run-restore-error" class="first-run-restore-error" hidden>
+          <span class="first-run-restore-error-icon" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 512 512" fill="currentColor"><path d="M256 32c14.2 0 27.3 7.5 34.5 19.8l216 368c7.3 12.4 7.3 27.7 .2 40.1S480.9 480 466.7 480H45.3c-14.2 0-27.3-7.5-34.5-19.8s-7.3-27.7-.2-40.1l216-368C233.9 39.5 241.8 32 256 32zm0 128c-13.3 0-24 10.7-24 24V296c0 13.3 10.7 24 24 24s24-10.7 24-24V184c0-13.3-10.7-24-24-24zm32 224a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z"/></svg></span>
+          <p id="first-run-restore-error-text" class="first-run-restore-error-text" role="alert"></p>
+          <button type="button" id="first-run-restore-error-close" class="first-run-restore-error-close" aria-label="Close notification" title="Close"><svg aria-hidden="true" viewBox="0 0 384 512" width="12" height="12" fill="currentColor"><path d="M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z"/></svg></button>
+        </div>
         <!-- Who makes it and where to read more — reference links, the tier of
              the title screen's credit line, so they sit quietly under the
              choices. The sites open in a new tab (this screen stays put); the
@@ -503,28 +514,35 @@
                 <div class="modal-content about-modal-content has-corner-logo">
 
                     <div class="about-header">
-                        <img src="assets/images/logo/minicycle_logo_icon.png" alt="miniCycle Logo" class="about-logo">
-                        <h2 id="about-modal-title">miniCycle<sup class="about-trademark">&trade;</sup></h2>
-                        <p class="about-tagline">Routine Manager</p>
+                        <!-- alt="": the heading beside it already says miniCycle; a screen reader read the name twice. -->
+                        <img src="assets/images/logo/minicycle_logo_icon.png" alt="" class="about-logo">
+                        <h2 id="about-modal-title"><span data-label-key="about.title">miniCycle</span><sup class="about-trademark">&trade;</sup></h2>
+                        <p class="about-tagline" data-label-key="about.tagline">Routine Manager</p>
                     </div>
 
+                    <!-- The badge's text is about.version ("v{version}"), stamped by
+                         modalManager when About opens; the dash is the pre-boot fallback. -->
                     <div class="about-version-badge">
-                        v<span id="about-version">—</span>
+                        <span id="about-version">—</span>
                     </div>
 
-                    <p class="about-description">Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum.</p>
+                    <p class="about-description" data-label-key="about.description">Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum.</p>
 
                     <div class="about-links">
-                        <a href="https://minicycle.app/pages/product.html#changelog" target="_blank" rel="noopener noreferrer">Changelog</a>
-                        <span class="about-link-divider">•</span>
-                        <a href="https://minicycle.app/pages/product.html" target="_blank" rel="noopener noreferrer">About miniCycle</a>
+                        <a href="https://minicycle.app/pages/product.html#changelog" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note" data-label-key="about.changelogLink">Changelog</a>
+                        <span class="about-link-divider" aria-hidden="true">•</span>
+                        <a href="https://minicycle.app/pages/product.html" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note" data-label-key="about.productPageLink">About miniCycle</a>
                     </div>
 
                     <div class="about-footer">
-                        <p>Developed by <a href="https://sparkincreations.com" target="_blank" rel="noopener noreferrer">sparkinCreations</a></p>
-                        <p class="about-copyright">&copy; <span data-copyright-year>2026</span> miniCycle&trade;</p>
-                        <p class="about-cache">Cache: <span id="about-sw-version">—</span></p>
+                        <p><span data-label-key="about.developedBy">Developed by</span> <a href="https://sparkincreations.com" target="_blank" rel="noopener noreferrer" aria-describedby="about-new-tab-note" data-label-key="titleScreen.company">sparkinCreations</a></p>
+                        <p class="about-copyright">&copy; <span data-copyright-year>2026</span> <span data-label-key="about.title">miniCycle</span>&trade;</p>
+                        <p class="about-cache"><span data-label-key="about.cacheLabel">Cache:</span> <span id="about-sw-version">—</span></p>
                     </div>
+                    <!-- Read as the three links' description (aria-describedby): each one
+                         opens a new tab, and nothing said so. hidden still serves as a
+                         description; it is never shown. -->
+                    <span id="about-new-tab-note" hidden data-label-key="about.opensInNewTab">Opens in a new tab</span>
                     <button id="close-about-btn" class="close-bar modal-close-bar" data-label-key="button.close">Close</button>
                 </div>
             </dialog>
@@ -533,11 +551,13 @@
         <div class="menu-sections">
             <div class="menu-section quick-actions-menu-row" data-section="quick-actions">
                 <div class="quick-actions-header">
-                    <button class="quick-actions-nav quick-actions-prev" aria-label="Previous view" data-label-aria-key="nav.previousView">&#x25C0;</button>
-                    <span class="quick-actions-title">Quick Actions</span>
-                    <button class="quick-actions-nav quick-actions-next" aria-label="Next view" data-label-aria-key="nav.nextView">&#x25B6;</button>
+                    <div class="quick-actions-tabs" role="tablist" aria-label="Quick Actions" data-label-aria-key="nav.quickActions">
+                        <button type="button" class="quick-actions-tab" role="tab" data-qa-view="pinned" aria-selected="true" tabindex="0" aria-controls="quick-actions-menu-slots" data-label-key="quickAction.tabPinned">Pinned</button>
+                        <button type="button" class="quick-actions-tab" role="tab" data-qa-view="recent" aria-selected="false" tabindex="-1" aria-controls="quick-actions-menu-slots" data-label-key="quickAction.tabRecent">Recent</button>
+                        <button type="button" class="quick-actions-tab" role="tab" data-qa-view="frequent" aria-selected="false" tabindex="-1" aria-controls="quick-actions-menu-slots" data-label-key="quickAction.tabFrequent">Frequent</button>
+                    </div>
                 </div>
-                <div class="quick-actions-slots" id="quick-actions-menu-slots"></div>
+                <div class="quick-actions-slots" id="quick-actions-menu-slots" role="tabpanel" aria-label="Quick Actions" data-label-aria-key="nav.quickActions"></div>
             </div>
             <div class="menu-section collapsed" data-section="routines">
                 <div class="menu-section-header collapsible" role="button" tabindex="0" data-toggle="routines" aria-expanded="false" aria-label="Toggle Routine Actions section" aria-controls="menu-section-routines" title="Create, open, import, export, and share routines" data-label-aria-key="menu.routineActionsAria" data-label-title-key="menu.routineActionsTitle">
@@ -599,6 +619,7 @@
                     <div id="themes-menu-option" class="themes-menu-option">
                         <button id="open-themes-panel" class="open-themes-panel" title="Open Themes Panel" data-label-title-key="menu.themesTitle"><i class="fas fa-palette"></i><span data-label-key="menu.themes">Themes</span></button>
                     </div>
+                    <button id="open-plugins-window" class="open-plugins-window" title="Add plugins and choose where they show" data-label-title-key="menu.pluginsTitle" hidden><i class="fas fa-puzzle-piece"></i><span data-label-key="menu.plugins">Plugins</span></button>
                     <div id="games-menu-option" style="display: none;">
                         <button id="open-games-panel"><i class="fas fa-gamepad"></i><span data-label-key="menu.games">Games</span></button>
                     </div>
@@ -1179,7 +1200,7 @@
     <div class="focus-task-card">
         <div id="focus-task-position" class="focus-task-position" aria-live="polite"></div>
         <div id="focus-task-text" class="focus-task-text"></div>
-        <div class="focus-task-indicators">
+        <div class="focus-task-indicators" data-task-note-slot>
             <span id="focus-task-recurring-indicator" class="focus-task-indicator hidden" aria-hidden="true">🔁</span>
             <span id="focus-task-due-indicator" class="focus-task-indicator hidden"></span>
             <span id="focus-task-reset-indicator" class="focus-task-indicator hidden" role="img"></span>
@@ -1189,6 +1210,7 @@
             <button type="button" id="focus-task-prev-btn" class="focus-task-nav-btn"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg></button>
             <button type="button" id="focus-task-next-btn" class="focus-task-nav-btn"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></svg></button>
         </div>
+        <div id="focus-task-plugin-actions" class="focus-task-plugin-actions"></div>
         <div id="focus-task-alldone" class="focus-task-alldone hidden">
             <div id="focus-task-alldone-text" class="focus-task-alldone-text"></div>
             <div id="focus-task-alldone-hint" class="focus-task-alldone-hint"></div>
@@ -1204,8 +1226,8 @@
          independently dragged with #task-view as its positioned ancestor.
          Default flex order keeps it visually above the routine card. -->
     <div id="task-input-row" class="task-input hidden">
-        <label for="taskInput" class="visually-hidden">Add a new task</label>
-        <input type="text" id="taskInput" name="taskInput" class="taskInput" placeholder="Enter a task..." title="Type a task and press Add or Enter" tabindex="-1">
+        <label for="taskInput" class="visually-hidden" data-label-key="action.addTaskInputLabel">Add a new task</label>
+        <input type="text" id="taskInput" name="taskInput" class="taskInput" placeholder="Enter a task..." title="Type a task and press Add or Enter" data-label-title-key="action.addTaskTitle" tabindex="-1">
         <button id="addTaskBtn" title="Add task" tabindex="-1" data-label-key="action.addTaskButton" data-label-title-key="action.addTask">Add</button>
     </div>
     <div id="task-card-group" class="task-card-group">
@@ -1218,13 +1240,13 @@
                     <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="11" cy="11" r="8"></circle>
                         <path d="m21 21-4.35-4.35"></path>
-                    </svg>
+                    </svg><span class="task-search-count" aria-hidden="true"></span>
                 </button>
             </div>
         </div>
         <div class="task-list-container">
         <div id="task-filter-sort-row" class="task-filter-sort-row hidden">
-            <div class="filter-chip-group collapsed" role="group" aria-label="Filter tasks" aria-expanded="false">
+            <div class="filter-chip-group collapsed" role="group" aria-label="Filter tasks" data-label-aria-key="action.filterGroupAria" aria-expanded="false">
                 <span class="chip-group-icon" aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                 </span>
@@ -1236,7 +1258,7 @@
                 <button class="filter-chip" data-filter="recurring" aria-pressed="false" title="Only recurring tasks" data-label-key="action.filterRecurring" data-label-title-key="action.filterRecurringTitle">Recurring</button>
             </div>
             <div class="filter-sort-divider" aria-hidden="true"></div>
-            <div class="sort-chip-group" role="group" aria-label="Sort tasks">
+            <div class="sort-chip-group" role="group" aria-label="Sort tasks" data-label-aria-key="action.sortGroupAria">
                 <span class="chip-group-icon" aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/><line x1="6" y1="5" x2="18" y2="5"/></svg>
                 </span>
@@ -1247,7 +1269,7 @@
             </div>
         </div>
         <div id="task-search-input-row" class="task-search-input-row hidden">
-            <input type="text" id="task-search-input" class="task-search-input" placeholder="Search tasks..." aria-label="Search tasks">
+            <input type="text" id="task-search-input" class="task-search-input" placeholder="Search tasks..." aria-label="Search tasks" data-label-placeholder-key="action.searchTasksPlaceholder" data-label-aria-key="action.searchTasks">
             <button id="task-search-clear" class="task-search-clear" aria-label="Clear search" title="Clear search" data-label-aria-key="action.clearSearch" data-label-title-key="action.clearSearch">×</button>
         </div>
         <!-- Auto-uncheck status banner (per-routine; populated by dailyResetManager) -->
@@ -1259,7 +1281,7 @@
              replaceChildren(), which handed a screen reader the WHOLE list as
              removals and additions. Changes are announced by name through
              utils/announce.js instead. -->
-        <ul id="taskList" class="task-list" aria-label="Task list"></ul>
+        <ul id="taskList" class="task-list" aria-label="Task list" data-label-aria-key="action.taskListAria"></ul>
 
         <div id="empty-state" class="empty-state">
             <div class="empty-state-icon" aria-hidden="true">📋</div>
@@ -1308,15 +1330,17 @@
     </div>
     </div>
     <div id="complete-all-and-help-window-container" class="complete-all-and-help-window-container">
-  <button id="completeAll" class="complete-all-btn" title="Complete all checked tasks" data-label-title-key="action.completeAllTitle">Complete</button>
+  <button id="completeAll" class="complete-all-btn" title="Finish this cycle: count it and reset the tasks">Complete</button>
     </div>
     <div id="quick-actions-window" class="quick-actions-window">
         <div class="quick-actions-header">
-            <button class="quick-actions-nav quick-actions-prev" title="Previous view" aria-label="Previous view" data-label-aria-key="nav.previousView" data-label-title-key="nav.previousView">&#x25C0;</button>
-            <span class="quick-actions-title">Quick Actions</span>
-            <button class="quick-actions-nav quick-actions-next" title="Next view" aria-label="Next view" data-label-aria-key="nav.nextView" data-label-title-key="nav.nextView">&#x25B6;</button>
+            <div class="quick-actions-tabs" role="tablist" aria-label="Quick Actions" data-label-aria-key="nav.quickActions">
+                <button type="button" class="quick-actions-tab" role="tab" data-qa-view="pinned" aria-selected="true" tabindex="0" aria-controls="quick-actions-slots" data-label-key="quickAction.tabPinned">Pinned</button>
+                <button type="button" class="quick-actions-tab" role="tab" data-qa-view="recent" aria-selected="false" tabindex="-1" aria-controls="quick-actions-slots" data-label-key="quickAction.tabRecent">Recent</button>
+                <button type="button" class="quick-actions-tab" role="tab" data-qa-view="frequent" aria-selected="false" tabindex="-1" aria-controls="quick-actions-slots" data-label-key="quickAction.tabFrequent">Frequent</button>
+            </div>
         </div>
-        <div class="quick-actions-slots" id="quick-actions-slots"></div>
+        <div class="quick-actions-slots" id="quick-actions-slots" role="tabpanel" aria-label="Quick Actions" data-label-aria-key="nav.quickActions"></div>
     </div>
     <!-- role="note", not "status" (Nov 2026): as a live region its status line
          ("13 tasks remaining • ~11 KB") was re-spoken after nearly every action.
@@ -1357,7 +1381,7 @@
             <div class="stats-routine-numbers">
             <p id="current-cycle-progress-text">0 of 0 Tasks Completed</p>
             <p id="current-routine-cycle-count"><span id="per-cycle-count">0 Cycles Completed</span></p>
-            <p id="current-routine-cleared-count"><span id="per-routine-cleared">0 Cleared Tasks</span></p>
+            <p id="current-routine-cleared-count"><span id="per-routine-cleared">0 tasks cleared</span></p>
             </div>
             </div>
         </div>
@@ -1460,7 +1484,7 @@
      ═══════════════════════════════════════════════════════════════════════════ -->
 
 <!-- Boot File Split (Dec 2025): Load via entrypoint which orchestrates all boot files -->
- <script type="module" src="miniCycle-main.js?v=2.702"></script>
+ <script type="module" src="miniCycle-main.js?v=2.723"></script>
 
 <script src="ext-boot/13.js"></script>
    <!-- [chrome-ext build] removed inline script: late lite-version fallback redirect -->

@@ -33,12 +33,8 @@ import { recordActionUsage, setupActionUsageTracking, createQuickActionsDefaults
 const SLOT_COUNT = 5;
 const MAX_RECENT = 10;
 const FREQUENT_MIN_USES = 3;
+// The panel's views, in tab order (miniCycle.html: .quick-actions-tab[data-qa-view]).
 const VIEWS = ['pinned', 'recent', 'frequent'];
-const VIEW_TITLE_KEYS = {
-    pinned: 'nav.quickActions',
-    recent: 'quickAction.recentlyUsed',
-    frequent: 'quickAction.frequentlyUsed'
-};
 
 // ============================================================================
 // ACTION REGISTRY (Phase 1: 5 actions)
@@ -165,7 +161,7 @@ const ACTION_REGISTRY = Object.assign(Object.create(null), {
     },
     'task-options': {
         labelKey: 'quickAction.taskOptions',
-        icon: 'minus-plus',
+        icon: 'plus-minus',
         section: 'Task Actions & Features',
         handler: 'openTaskOptions'
     },
@@ -237,7 +233,9 @@ const ACTION_ICONS = {
     'paintbrush': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M20.599 1.5c-.376 0-.743.111-1.055.32l-5.08 3.385a18.747 18.747 0 00-3.471 2.987 10.04 10.04 0 014.815 4.815 18.748 18.748 0 002.987-3.472l3.386-5.079A1.902 1.902 0 0020.599 1.5zm-8.3 14.025a18.76 18.76 0 001.896-1.207 8.026 8.026 0 00-4.513-4.513A18.75 18.75 0 008.475 11.7l-.278.5a5.26 5.26 0 013.601 3.602l.502-.278zM6.75 13.5A3.75 3.75 0 003 17.25a1.5 1.5 0 01-1.601 1.497.75.75 0 00-.7 1.143 5.25 5.25 0 009.8-2.62 3.75 3.75 0 00-3.75-3.75z" clip-rule="evenodd"/></svg>',
     'volume': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
     'volume-off': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z" fill="currentColor"/><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>',
-    'minus-plus': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="1" y1="9" x2="7" y2="9"/><line x1="9" y1="18" x2="15" y2="6"/><line x1="17" y1="15" x2="23" y2="15"/><line x1="20" y1="12" x2="20" y2="18"/></svg>'
+    // Add or Remove Task Buttons' +/−, from the shared registry: Settings → Display
+    // and the Task Options window's title draw the same one (Dec 2026).
+    'plus-minus': getIcon('plus-minus')
 };
 
 // ============================================================================
@@ -309,6 +307,14 @@ export class QuickActionsManager {
         this._longPressTimer = null;
         this._tooltip = null;
         this._swipeStartX = null;
+        /** @type {Array<[EventTarget, string, Function, Object|undefined]>} Panel listeners, removed by destroy() */
+        this._panelListeners = [];
+    }
+
+    /** addEventListener, remembered so destroy() can take it off again. */
+    _listen(target, type, handler, options) {
+        target.addEventListener(type, handler, options);
+        this._panelListeners.push([target, type, handler, options]);
     }
 
     async init() {
@@ -355,7 +361,7 @@ export class QuickActionsManager {
         this._renderPanel(DOM_IDS.QUICK_ACTIONS_MENU_SLOTS);
 
         // Update titles to match active view
-        this._updateTitles();
+        this._updateTabs();
 
         // Bind events for desktop panel
         this._bindPanelEvents(DOM_IDS.QUICK_ACTIONS_WINDOW);
@@ -427,25 +433,26 @@ export class QuickActionsManager {
     // VIEW CYCLING
     // ========================================================================
 
+    /** The view beside the active one (the header swipe). */
     cycleView(direction) {
-        const data = this._getData();
-        const currentIndex = VIEWS.indexOf(data.activeView || 'pinned');
-        let nextIndex;
+        const currentIndex = VIEWS.indexOf(this._getActiveView());
+        const nextIndex = direction === 'next'
+            ? (currentIndex + 1) % VIEWS.length
+            : (currentIndex - 1 + VIEWS.length) % VIEWS.length;
+        this.setView(VIEWS[nextIndex]);
+    }
 
-        if (direction === 'next') {
-            nextIndex = (currentIndex + 1) % VIEWS.length;
-        } else {
-            nextIndex = (currentIndex - 1 + VIEWS.length) % VIEWS.length;
-        }
-
-        const nextView = VIEWS[nextIndex];
-
+    /**
+     * Show one view (a tab, the swipe, the keyboard).
+     * @param {string} view - one of VIEWS
+     */
+    setView(view) {
+        if (!VIEWS.includes(view) || view === this._getActiveView()) return;
         this.deps.AppState.update(s => {
-            ensureQuickActions(s).activeView = nextView;
+            ensureQuickActions(s).activeView = view;
         });
-
         this._renderAllPanels();
-        this._showViewTip(nextView);
+        this._showViewTip(view);
     }
 
     /**
@@ -484,7 +491,7 @@ export class QuickActionsManager {
     _renderAllPanels() {
         this._renderPanel(DOM_IDS.QUICK_ACTIONS_SLOTS);
         this._renderPanel(DOM_IDS.QUICK_ACTIONS_MENU_SLOTS);
-        this._updateTitles();
+        this._updateTabs();
     }
 
     _renderPanel(containerId) {
@@ -586,12 +593,16 @@ export class QuickActionsManager {
         container.appendChild(fragment);
     }
 
-    _updateTitles() {
+    /**
+     * Mark the active view's tab in every panel (the menu row and the window):
+     * aria-selected, and the roving tabindex so Tab lands on the selected tab.
+     */
+    _updateTabs() {
         const view = this._getActiveView();
-        const titleKey = VIEW_TITLE_KEYS[view] || 'nav.quickActions';
-        const title = getLabel(titleKey);
-        document.querySelectorAll(DOM_SELECTORS.QUICK_ACTIONS_TITLE).forEach(el => {
-            el.textContent = title;
+        document.querySelectorAll(DOM_SELECTORS.QUICK_ACTIONS_TAB).forEach(tab => {
+            const on = tab.dataset.qaView === view;
+            tab.setAttribute('aria-selected', String(on));
+            tab.tabIndex = on ? 0 : -1;
         });
     }
 
@@ -1306,30 +1317,34 @@ export class QuickActionsManager {
             : this.deps.querySelector(panelSelector);
         if (!panel) return;
 
-        // Arrow buttons
-        const prevBtn = panel.querySelector(DOM_SELECTORS.QUICK_ACTIONS_PREV);
-        const nextBtn = panel.querySelector(DOM_SELECTORS.QUICK_ACTIONS_NEXT);
-
-        if (prevBtn) {
-            prevBtn.addEventListener('click', () => this._animatedCycleView('prev', panel));
-        }
-        if (nextBtn) {
-            nextBtn.addEventListener('click', () => this._animatedCycleView('next', panel));
-        }
-        // Icon-only arrows: `title` covers hover; on touch a long press shows the
-        // same label (the slots already do this via _addLongPressHandler). Text
-        // is read from the button at press time so a relabel is picked up.
-        for (const arrow of [prevBtn, nextBtn]) {
-            if (!arrow) continue;
-            attachLongPressHint(arrow, {
-                getText: () => arrow.getAttribute('aria-label') || arrow.title
+        // The views' tabs: a tap shows that view; the arrow keys, Home and End
+        // move along the tabs and show each (a tablist with automatic
+        // activation: the slots are cheap to draw).
+        const tablist = panel.querySelector(DOM_SELECTORS.QUICK_ACTIONS_TABS);
+        if (tablist) {
+            this._listen(tablist, 'click', (e) => {
+                const tab = e.target.closest(DOM_SELECTORS.QUICK_ACTIONS_TAB);
+                if (tab && tablist.contains(tab)) this._animatedSetView(tab.dataset.qaView, panel);
+            });
+            this._listen(tablist, 'keydown', (e) => {
+                const index = VIEWS.indexOf(this._getActiveView());
+                const target = {
+                    ArrowRight: VIEWS[(index + 1) % VIEWS.length],
+                    ArrowLeft: VIEWS[(index - 1 + VIEWS.length) % VIEWS.length],
+                    Home: VIEWS[0],
+                    End: VIEWS[VIEWS.length - 1]
+                }[e.key];
+                if (!target) return;
+                e.preventDefault();
+                this.setView(target);
+                tablist.querySelector(`${DOM_SELECTORS.QUICK_ACTIONS_TAB}[data-qa-view="${target}"]`)?.focus();
             });
         }
 
         // Keyboard arrow navigation between slots
         const slotsContainer = panel.querySelector(DOM_SELECTORS.QUICK_ACTIONS_SLOTS);
         if (slotsContainer) {
-            slotsContainer.addEventListener('keydown', (e) => {
+            this._listen(slotsContainer, 'keydown', (e) => {
                 const slot = e.target.closest(DOM_SELECTORS.QUICK_ACTIONS_SLOT);
                 if (!slot) return;
                 handleHorizontalArrowNav(e, slotsContainer, DOM_SELECTORS.QUICK_ACTIONS_SLOT, {
@@ -1345,23 +1360,32 @@ export class QuickActionsManager {
         }
     }
 
-    _animatedCycleView(direction, panel) {
+    /**
+     * Show a view with the slots sliding the way the tabs run: out toward the
+     * view left behind, in from the new one's side.
+     * @param {string} view
+     * @param {HTMLElement} panel
+     */
+    _animatedSetView(view, panel) {
+        const from = VIEWS.indexOf(this._getActiveView());
+        const to = VIEWS.indexOf(view);
+        if (to < 0 || to === from) return;
         const isReducedMotion =
             document.body.classList.contains(DOM_CLASSES.REDUCED_MOTION) ||
             document.documentElement.classList.contains(DOM_CLASSES.REDUCED_MOTION);
 
         if (isReducedMotion) {
-            this.cycleView(direction);
+            this.setView(view);
             return;
         }
 
         const slots = panel?.querySelector(DOM_SELECTORS.QUICK_ACTIONS_SLOTS);
         if (!slots) {
-            this.cycleView(direction);
+            this.setView(view);
             return;
         }
 
-        const offset = direction === 'next' ? -80 : 80;
+        const offset = to > from ? -80 : 80;
 
         // Slide out
         slots.style.transition = 'transform var(--transition-fast) ease-in, opacity var(--transition-fast) ease-in';
@@ -1373,7 +1397,7 @@ export class QuickActionsManager {
             if (fired) return;
             fired = true;
             slots.removeEventListener('transitionend', onEnd);
-            this.cycleView(direction);
+            this.setView(view);
             // Slide in from opposite side
             requestAnimationFrame(() => {
                 slots.style.transition = 'none';
@@ -1473,13 +1497,13 @@ export class QuickActionsManager {
         // started on the header and drifted sideways used to cycle the view.
         let startY = 0;
         let touchIsScroll = false;
-        element.addEventListener('touchstart', (e) => {
+        this._listen(element, 'touchstart', (e) => {
             startX = e.touches[0].clientX;
             startY = e.touches[0].clientY;
             touchIsScroll = false;
         }, { passive: true });
 
-        element.addEventListener('touchmove', (e) => {
+        this._listen(element, 'touchmove', (e) => {
             if (touchIsScroll) return;
             const diff = e.touches[0].clientX - startX;
             const dy = Math.abs(e.touches[0].clientY - startY);
@@ -1491,7 +1515,7 @@ export class QuickActionsManager {
             applyDragOffset(diff);
         }, { passive: true });
 
-        element.addEventListener('touchend', (e) => {
+        this._listen(element, 'touchend', (e) => {
             if (touchIsScroll) return;
             const diff = e.changedTouches[0].clientX - startX;
             releaseDrag(diff);
@@ -1499,7 +1523,7 @@ export class QuickActionsManager {
 
         // A cancelled touch (system gesture, incoming call) never gets a
         // touchend; the slots stayed translated and faded until the next touch.
-        element.addEventListener('touchcancel', () => {
+        this._listen(element, 'touchcancel', () => {
             touchIsScroll = false;
             releaseDrag(0);
         }, { passive: true });
@@ -1522,7 +1546,7 @@ export class QuickActionsManager {
             document.removeEventListener('mousemove', onDocMouseMove);
             document.removeEventListener('mouseup', onDocMouseUp);
         };
-        element.addEventListener('mousedown', (e) => {
+        this._listen(element, 'mousedown', (e) => {
             if (e.button !== 0) return;
             this._swipeStartX = e.clientX;
             document.addEventListener('mousemove', onDocMouseMove);
@@ -1568,8 +1592,10 @@ export class QuickActionsManager {
         this._tooltip = tooltip;
     }
 
-    /** Boot-retry teardown: the document-level listeners this module owns. */
+    /** Boot-retry teardown: the document-level listeners this module owns, and the panels' own (tabs, slots keyboard, header swipe). */
     destroy() {
+        this._panelListeners.forEach(([target, type, handler, options]) => target.removeEventListener(type, handler, options));
+        this._panelListeners = [];
         if (this._escapeResetHandler) {
             document.removeEventListener(EVENTS.UI_ESCAPE_RESET, this._escapeResetHandler);
             this._escapeResetHandler = null;

@@ -24,7 +24,9 @@
     /* --pref-chrome-ink / --pref-chrome-glass: white on a dark frost over a
        dark preset or theme background (utils/readableText.js); the header's
        other glass buttons read them too. */
-    color: var(--pref-chrome-ink, var(--color-navy));
+    /* navy-deep, not navy: "Actions" under the first-run shimmer measured
+       4.3:1 in --color-navy on the default gradient (Dec 2026). */
+    color: var(--pref-chrome-ink, var(--color-navy-deep));
     border-radius: 0;   /* the middle of the header's button group (QUICK ACTIONS below) */
     padding: 3px var(--space-5) 4px var(--space-2);
     font-size: var(--chrome-font-size);
@@ -286,7 +288,7 @@
     border: 1px solid var(--chrome-border-color);
     border-right-width: 0;   /* the picker's border is the divider */
     border-top-width: 0;     /* hangs from the hairline */
-    color: var(--pref-chrome-ink, var(--color-navy));   /* see the mode picker above */
+    color: var(--pref-chrome-ink, var(--color-navy-deep));   /* see the mode picker above */
     border-radius: 0 0 0 var(--chrome-radius);
     min-height: var(--chrome-group-height);
     padding: 0 var(--space-3);

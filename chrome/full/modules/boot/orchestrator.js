@@ -29,6 +29,8 @@ import { getLabel } from '../labels/labelResolver.js';
 import { isNativeApp } from '../platform/capacitorBridge.js';
 import { isDesktopApp } from '../platform/desktopBridge.js';
 import { goToLiteVersion } from '../utils/liteVersion.js';
+// Pure, DI-free (already boot-critical): the emergency backup's file date.
+import { formatLocalDate } from '../recurring/recurringDateUtils.js';
 
 // ✅ Single source of truth: Read version from globalThis (set by version.js)
 // Falls back to 'dev-local' for local development without version.js
@@ -745,7 +747,8 @@ function downloadDataBackup() {
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `minicycle-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  // The user's calendar day: toISOString() is UTC, tomorrow on any evening west of it.
+  a.download = `minicycle-backup-${formatLocalDate(new Date())}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -923,7 +926,12 @@ async function runBootSequence() {
   if (!deps) {
     deps = {
       utils: {}, features: {}, ui: {}, core: {}, task: {},
-      cycle: {}, recurring: {}, progress: {}, storage: {}, testing: {}
+      cycle: {}, recurring: {}, progress: {}, storage: {}, testing: {},
+      // Modules with `api: 'plugins'` register here. The loader only writes
+      // into a bucket that exists, so without this one pluginController and
+      // pluginManager were initialised but never reachable through DI — no
+      // error, the accessor just returned undefined (found Dec 2026).
+      plugins: {}
     };
   } else {
     // ✅ Destroy all module instances before clearing cache (listeners, timers, etc.)

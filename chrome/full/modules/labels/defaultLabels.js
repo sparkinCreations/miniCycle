@@ -54,6 +54,9 @@ export const DEFAULT_LABELS = deepFreeze({
         desktopDownloadSite: 'minicycleapp.com',
         backupFileType:  'miniCycle backup',   // file-type description in the native Save dialog
         task:      { one: 'task',    other: 'tasks' },
+        // "a task" with its article, for sentences: a theme's noun can need
+        // "an" ("an exercise"), which no rule picks safely. Read as {aTask}.
+        aTask:     'a task',
         cycle:     { one: 'cycle',   other: 'cycles' },
         routine:   { one: 'routine', other: 'routines' },
         miniCycle: 'miniCycle',
@@ -90,17 +93,19 @@ export const DEFAULT_LABELS = deepFreeze({
 
     action: {
         // Static buttons in miniCycle.html (data-label-*-key; themeManager's label sweep)
-        filterAllTitle: 'Show every task',
-        filterIncompleteTitle: 'Only tasks not yet checked',
-        filterCompletedTitle: 'Only checked tasks',
-        filterPriorityTitle: 'Only tasks with a priority',
-        filterDueDateTitle: 'Only tasks with a due date',
-        filterRecurringTitle: 'Only recurring tasks',
-        toggleCompletedAria: 'Toggle completed tasks',
+        filterAllTitle: 'Show every {taskOne}',
+        filterIncompleteTitle: 'Only {taskWord} not yet checked',
+        filterCompletedTitle: 'Only checked {taskWord}',
+        filterPriorityTitle: 'Only {taskWord} with a priority',
+        filterDueDateTitle: 'Only {taskWord} with a due date',
+        filterRecurringTitle: 'Only recurring {taskWord}',
+        toggleCompletedAria: 'Toggle completed {taskWord}',
         addTask:              'Add task',
         addTaskButton:        'Add',
-        addTaskPlaceholder:   'Enter a task...',
-        addTaskTitle:         'Type a task and press Add or Enter',
+        addTaskPlaceholder:   'Enter {aTask}...',
+        addTaskTitle:         'Type {aTask} and press Add or Enter',
+        // The add box's accessible name (its visually hidden <label>).
+        addTaskInputLabel:    'Add a new {taskOne}',
         addTaskMenu:          'Add Task',
         editTaskTitle:        'Rename Task',
         editTaskMessage:      'Rename this task:',
@@ -108,8 +113,10 @@ export const DEFAULT_LABELS = deepFreeze({
         deleteTaskTitle:      'Delete Task',
         deleteTaskMessage:    'Are you sure you want to delete "{name}"?',
         completeAll:          'Complete',
-        completeAllTitle:     'Complete all checked tasks',
         completeCycle:        'Complete Cycle',
+        // #completeAll's tooltip, by mode (ui/completeAllButton.js)
+        completeCycleTitle:   'Finish this {cycleOne}: count it and reset the {taskWord}',
+        clearCompletedTitle:  'Clear completed {taskWord} from the list',
         clearAllMenu:         'Uncheck All',
         clearAllTitle:        'Uncheck all tasks in this routine',
         deleteAllMenu:        'Delete All',
@@ -118,8 +125,16 @@ export const DEFAULT_LABELS = deepFreeze({
         markTaskComplete:     'Mark task "{name}" as complete',
         taskItemLabel:        '{name}, {status}',
         taskItemRecurring:    '{name}, {status}, recurring',
-        searchTasks:          'Search tasks',
-        searchTasksPlaceholder: 'Search tasks...',
+        searchTasks:          'Search {taskWord}',
+        // The search button while a collapsed search hides tasks (ui/taskSearch.js):
+        // its pill shows searchShowingCount and it is named searchTasksFiltering.
+        searchTasksFiltering: 'Search {taskWord}, showing {shown} of {total}',
+        searchShowingCount:   '{shown} of {total}',
+        searchTasksPlaceholder: 'Search {taskWord}...',
+        // The task list and its filter / sort chip groups, for screen readers.
+        taskListAria:         '{taskTitle} list',
+        filterGroupAria:      'Filter {taskWord}',
+        sortGroupAria:        'Sort {taskWord}',
         clearSearch:          'Clear search',
         filterAll:            'All',
         filterIncomplete:     'Incomplete',
@@ -133,8 +148,8 @@ export const DEFAULT_LABELS = deepFreeze({
         sortDueDate:          'Due Date',
         // Sort chip tooltips; the active chip's tip names the direction another tap gives.
         sortTipDefault:       'Routine order, as you arranged it',
-        sortTipAZ:            'A to Z by task name \u2014 tap again for Z to A',
-        sortTipZA:            'Z to A by task name \u2014 tap again for A to Z',
+        sortTipAZ:            'A to Z by {taskOne} name \u2014 tap again for Z to A',
+        sortTipZA:            'Z to A by {taskOne} name \u2014 tap again for A to Z',
         sortTipPriorityHigh:  'High priority first \u2014 tap again for low first',
         sortTipPriorityLow:   'Low priority first \u2014 tap again for high first',
         sortTipDueSoonest:    'Soonest due date first \u2014 tap again for latest first',
@@ -189,9 +204,9 @@ export const DEFAULT_LABELS = deepFreeze({
         customizeLabel:           'Add/Remove Buttons',
         customizeDescription:     'Always visible — opens this panel',
         moveArrowsLabel:          'Move Task Arrows',
-        moveArrowsDescription:    'Reorder tasks using arrow buttons',
+        moveArrowsDescription:    'Arrow buttons on each task move it up or down.',
         threeDotsLabel:           'Three Dots Menu',
-        threeDotsDescription:     'Show ⋮ button to reveal task options. When disabled, long press a task for options on mobile.',
+        threeDotsDescription:     'A ⋮ button on each task opens its options. Without it, long-press a task on mobile.',
         highPriorityDescription:  'Flag task as priority',
         renameDescription:        'Rename task text',
         deleteDescription:        'Remove task from list',
@@ -207,7 +222,164 @@ export const DEFAULT_LABELS = deepFreeze({
         previewHover:             'Hover or select',
         previewTap:               'Tap',
         previewInstruction:       'an option to see details',
-        alwaysBadge:              'Always'
+        alwaysBadge:              'Always',
+        // Plugins section (first-party plugins from other/pluginCatalog.js). A
+        // plugin is ADDED to the device once, then shown per routine; "Add",
+        // never "Install" — the code already shipped with the app (plan §11 #8).
+        plugins:                  'Plugins',
+        pluginAdd:                'Add',
+        pluginRemove:             'Remove',
+        pluginAddAria:            'Add {name}',
+        pluginRemoveAria:         'Remove {name}',
+        // A plugin's introduction (ui/pluginIntroDialog.js) and the row button that opens it again.
+        pluginIntroKicker:        'How it works',
+        pluginIntroAria:          'How {name} works',
+        // The Plugins window (main menu → Rewards & Extras; ui/pluginsWindow.js).
+        pluginsWindowTitle:       'Plugins',
+        pluginsWindowIntro:       'Plugins add features to miniCycle. Adding one turns it on for this device, and you choose which routines show it.',
+        pluginAdded:              'Added',
+        pluginNotAdded:           'Not added',
+        pluginShowInRoutine:      'Show in this routine',
+        pluginHowItWorks:         'How it works',
+        pluginSettings:           'Settings',
+        pluginSettingsAria:       'Open {name} settings in Personalization',
+        pluginIntroPosition:      '{current} of {total}',
+        // The introduction as an offer, shown once to a returning user who has
+        // not added the plugin (ui/pluginAnnouncement.js): the line under the
+        // title, the primary button, and the Close bar.
+        pluginAnnounceKicker:     'New in miniCycle',
+        pluginAnnounceAdd:        'Add {name}',
+        pluginAnnounceDismiss:    'Not now'
+    },
+
+    // ========================================================================
+    // 5b. PLUGINS — names and button labels of catalog plugins
+    // ========================================================================
+    plugin: {
+        // Dev-only sample (other/sampleButtonPlugin.js); never listed in a release.
+        sampleButtonName:         'Sample Button',
+        sampleButtonDescription:  'A test plugin, shown on the dev server only. Adds a star button to each task.',
+        sampleButtonStar:         'Star task',
+        sampleButtonUnstar:       'Remove star',
+
+        // Task Timer (other/taskTimerPlugin.js).
+        taskTimerName:            'Task Timer',
+        // Labels about the open routine name its words through the theme tokens
+        // ({cycleTitle}, {cycleOne}, {taskWord}, …; labelResolver themeNounVars), so
+        // Fitness reads "Workout time". Labels for every routine (Clear Timer
+        // History, the Timer Strip setting) keep the plain words (Dec 2026).
+        taskTimerDescription:     'Track elapsed time for your routine and individual {taskWord}.',
+        // The task button.
+        taskTimerStart:           'Start timer',
+        taskTimerPause:           'Pause timer',
+        // The strip at the bottom of the routine card.
+        taskTimerStripAria:       'Task Timer',
+        taskTimerCycleTime:       '{cycleTitle} time',
+        // The strip between cycles: how long the last TIMED one took. "timed" because a
+        // cycle finished without the timer leaves the strip on the one before; "Last
+        // cycle took" read as the one just finished (review, Dec 2026).
+        taskTimerLastCycleTook:   'Last timed {cycleOne} took {time}',
+        taskTimerPaused:          'Paused',
+        taskTimerStop:            'Stop',
+        taskTimerStopAria:        'Stop the routine timer',
+        taskTimerStopTaskAria:    'Stop timing this {taskOne}',
+        taskTimerResume:          'Resume',
+        taskTimerResumeAria:      'Resume the {cycleOne} time',
+        // To-Do mode has no cycle clock: the time on the tasks still in the list.
+        taskTimerTotal:           'Total',
+        taskTimerHistory:         'History',
+        taskTimerHistoryAria:     'Open timer history',
+        taskTimerInterrupted:     'The timer was still running when miniCycle closed.',
+        taskTimerKeepRunning:     'Keep running',
+        taskTimerStopAt:          'Stop at {time}',
+        // The Help window line while it asks (a tap opens the two answers), and the dialog.
+        taskTimerInterruptedLine:   { touch: 'The timer was interrupted. Tap to choose what to keep.', pointer: 'The timer was interrupted. Click to choose what to keep.' },
+        taskTimerInterruptedAction: 'Choose what to do with the interrupted timer',
+        taskTimerInterruptedTitle:  'Keep the timer running?',
+        taskTimerKeepRunningDetail: 'Count the time since miniCycle closed.',
+        taskTimerStopAtDetail:      'Leave out the time since miniCycle closed.',
+        taskTimerDecideLater:       'Not now',
+        // A task's time on its row (screen readers: "Time on this task, 2:05").
+        taskTimerTaskTime:        'Time on this {taskOne}',
+        // The timer's on/off setting, in Personalization → Layout (catalog place),
+        // named for the thing like its neighbours there (Help Window, Quick Actions).
+        taskTimerShowStrip:            'Timer Strip',
+        taskTimerShowStripDescription: 'Show the cycle time in a strip under your tasks instead of in the Help window.',
+        // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
+        // from its How it works button. The diagrams' sample tasks are illustrations.
+        taskTimerIntroTimeTitle:  'Time a step',
+        // The first slide says how THIS user opens a task's buttons (taskTimerPlugin
+        // introOpenButtonsKey): the three dots when they are on, else hover with a
+        // mouse, else a long press. A tap on a task completes it, so never "tap the task".
+        taskTimerIntroTimeBodyThreeDots: { touch: 'Tap ⋮ on a {taskOne} to open its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.', pointer: 'Click ⋮ on a {taskOne} to open its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.' },
+        taskTimerIntroTimeBodyHover:     'Hover over a {taskOne} to show its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.',
+        taskTimerIntroTimeBodyLongPress: 'Long-press a {taskOne} to open its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.',
+        // The second slide follows the open routine's mode (taskTimerPlugin introCycleKeys).
+        taskTimerIntroCycleTitle: 'The {cycleOne} clock',
+        taskTimerIntroCycleBody:  'Your first Start also starts the {cycleOne} clock. It keeps counting between {taskWord}, and pauses when you press Stop, check off the last {taskOne}, or switch modes. Resume continues it. It shows in the Help window; to see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
+        taskTimerIntroTodoTitle:  '{taskTitle} times in To-Do',
+        taskTimerIntroTodoBody:   'To-Do mode has no {cycleOne} clock. Each {taskOne} keeps its own time, and the Help window shows the Total for the {taskWord} in your list. Clearing a {taskOne} moves its time to History. Your {cycleOne} time waits, paused, until you switch back to a cycle mode.',
+        taskTimerIntroTimesTitle: 'Your times',
+        taskTimerIntroTimesBody:  'Each finished {cycleOne} is saved with its total and every {taskOne}\'s time. Open History and choose the Times tab.',
+        taskTimerIntroTimesBodyTodo: 'Your To-Do {taskOne} times are kept in History, in the Times tab: the {taskWord} still in your list, then the ones you cleared.',
+        taskTimerIntroSampleTask:  'Morning stretch',
+        taskTimerIntroSampleTask2: 'Make coffee',
+        taskTimerIntroSampleCycle: '{cycleTitle} 3',
+        // The Times tab in the History modal.
+        taskTimerTab:             'Times',
+        // Over the list, while it has a cycle to open (each is a <details>).
+        taskTimerHistoryHint:     { touch: 'Tap a {cycleOne} to see each {taskOne}\'s time.', pointer: 'Click a {cycleOne} to see each {taskOne}\'s time.' },
+        taskTimerHistoryEmpty:    'No finished {cycleWord} have been timed yet.',
+        taskTimerThisCycle:       'This {cycleOne}',
+        taskTimerInProgress:      'In progress',
+        taskTimerCycleNumber:     '{cycleTitle} {number}',
+        taskTimerUntitledCycle:   '{cycleTitle}',
+        taskTimerUnnamedTask:     '{taskTitle}',
+        taskTimerNoTaskTimes:     'No {taskOne} was timed.',
+        taskTimerShowOlder:       'Show older',
+        taskTimerDeleteHistory:   'Delete timer history',
+        taskTimerDeleteTitle:     'Delete timer history?',
+        taskTimerDeleteMessage:   'This deletes the saved {cycleOne} times, and the times of To-Do {taskWord} that were cleared, for this routine. It cannot be undone.',
+        taskTimerCyclesSection:   '{cycles}',
+        taskTimerTodoSection:     'To-Do {taskWord}',
+        taskTimerClearCycle:      'Clear this {cycleOne}\'s time',
+        taskTimerClearCycleTitle: 'Clear this {cycleOne}\'s time?',
+        taskTimerClearCycleMessage: 'This sets this {cycleOne}\'s time and its {taskOne} times back to zero. Finished {cycleWord} and To-Do times are kept. It cannot be undone.',
+        taskTimerCycleCleared:    'This {cycleOne}\'s time was cleared.',
+        taskTimerClearConfirm:    'Clear',
+        taskTimerInList:          'In your list',
+        // Settings → Reset Options (registered by the plugin: ui/pluginResetRegistry.js).
+        taskTimerClearAll:        'Clear Timer History',
+        taskTimerClearAllDesc:    'Deletes the Task Timer\'s saved times for every routine, including the times in progress. This cannot be undone.',
+        taskTimerClearAllTitle:   'Clear all timer history?',
+        taskTimerClearAllMessage: 'Every routine\'s cycle times and task times are deleted, and a running timer stops. This cannot be undone.',
+        taskTimerClearedAll:      'Timer history cleared.',
+        // Why a timing ended (taskTimerModel.js END_REASON).
+        taskTimerReasonManualPause:     'Paused',
+        taskTimerReasonTaskCompleted:   'Completed',
+        taskTimerReasonSwitchedTask:    'Switched {taskOne}',
+        taskTimerReasonTaskDeleted:     '{taskTitle} deleted',
+        taskTimerReasonRoutineStopped:  'Stopped',
+        taskTimerReasonRoutineSwitched: 'Switched routine',
+        taskTimerReasonRoutineReset:    'Reset',
+        taskTimerReasonRoutineDeleted:  'Routine deleted',
+        taskTimerReasonCycleCompleted:  '{cycleTitle} completed',
+        taskTimerReasonPluginDisabled:  'Timer turned off',
+        taskTimerReasonInterrupted:     'App closed',
+        taskTimerReasonAllTasksCompleted: 'All {taskWord} done',
+        taskTimerReasonModeChanged:     'Mode changed',
+        taskTimerReasonCycleUndone:     '{cycleTitle} undone',
+        taskTimerReasonRoutineReplaced: 'Routine replaced',
+        taskTimerReasonTaskCleared:     'Cleared',
+        // Notifications.
+        taskTimerTaskDone:        'That {taskOne} is already checked off.',
+        taskTimerStoppedOnSwitch: 'Timer stopped. Press Play on a {taskOne} to continue when you come back.',
+        taskTimerPausedOnModeChange: 'Switching modes paused the timer. Start it again when you are ready.',
+        // Shown once, on the first switch between To-Do mode and a cycle mode of a routine that has times.
+        taskTimerModeNoteToTodo:  'To-Do mode keeps its own times. Your {cycleOne} time is paused and comes back when you switch to a cycle mode.',
+        taskTimerModeNoteToCycle: 'Cycle modes keep their own times. Your To-Do times are saved and come back when you switch to To-Do mode.',
+        taskTimerNotSaved:        'The timer could not save. Its history may be full: open History, then Times, and delete timer history.',
+        taskTimerHistoryDeleted:  'Timer history deleted.'
     },
 
     // ========================================================================
@@ -333,8 +505,12 @@ export const DEFAULT_LABELS = deepFreeze({
         currentRoutine:     'Current Routine',
         completion:         '{completed} of {total} {taskWord}',
         completionRound:    'this {cycleWord}',   // follows stats.completion: on its own line on narrow cards
+        // To-Do mode has no cycles: finished tasks are cleared, not reset, so
+        // the count says what was done, and the routine line under it counts
+        // the clears (statsPanel.updateStatsPanel).
+        completionTodo:     '{completed} of {total} {taskWord} completed',
         cyclesCompleted:    '{count} {cycleWord} completed',
-        clearedTasks:       '{count} Cleared {taskWord}',
+        clearedTasks:       '{count} {taskWord} cleared',   // worded like cyclesCompleted (was "{count} Cleared {taskWord}" until Dec 2026)
         // ── REWARD VOCABULARY — keep these three distinct ──────────────────
         // Measured Aug 2026, because the words had drifted into each other and
         // the panel read like two competing answers to "what unlocks next?":
@@ -411,6 +587,8 @@ export const DEFAULT_LABELS = deepFreeze({
     // ========================================================================
 
     notify: {
+        // A plugin's reset in Settings → Reset Options did not work (settingsUIManager).
+        pluginResetFailed:      'That could not be reset. Please try again.',
         // Task notifications
         taskRenamed:            'Task renamed to "{name}"',
         taskDeleteCancelled:    '"{name}" has not been deleted.',
@@ -442,7 +620,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskInputShownFocus:    'Add tasks using the input bar. Press the ⋯ menu above to hide it when you\'re done.',
         taskInputHiddenFocus:   'Task input hidden. Press the ⋯ menu above to show it again.',
         // Shown once when a first-run user lands in Focus View after choosing
-        // "Create My First Routine" / "Load a Sample". Says what the screen is
+        // "Create My First Routine" / "Load a Sample Routine". Says what the screen is
         // and why they are on it; until Nov 2026 it was a bare "You're in Focus
         // View" that read as abrupt. The ⋯ button is in view beside it.
         focusViewFirstRun:      'We\'ve started you in Focus View, a simpler screen with fewer distractions.',
@@ -478,7 +656,8 @@ export const DEFAULT_LABELS = deepFreeze({
         deletionCancelled:      'Deletion cancelled.',
         saveCancelled:          'Save cancelled.',
         noRoutineToSave:        'No routine found to save.',
-        recurringKeptOnReset:   'This recurring task is pinned to your list in every mode, and paused until you unpin it.',
+        // {clearOption}: the option that unpins it in this mode (themeWords.clearOptionName).
+        recurringKeptOnReset:   'This recurring task is pinned to your list in every mode, and paused. Turn {clearOption} back on to resume.',
         taskRemovedOnReset:     'Task will be removed on reset',
         taskKeptOnComplete:     'Task will be kept on complete (pinned)',
         taskRemainOnReset:      'Task will remain in list on reset',
@@ -510,7 +689,7 @@ export const DEFAULT_LABELS = deepFreeze({
         recurringTurnedOff:     'Recurring turned off for this task.',
         recurringPaused:        'Recurring paused for this task.',
         recurringResumed:       'Recurring resumed — the next occurrence is scheduled from now.',
-        recurringUnpinToResume: 'Pinned to your list, so it will not recur. Unpin it to resume.',
+        recurringUnpinToResume: 'Pinned to your list, so it will not recur. Turn {clearOption} back on to resume.',
         recurringRemoveFailed:  'Failed to remove task',
         recurringNoTasksSelected: 'No tasks selected',
         recurringNoActiveCycle: 'No active routine',
@@ -540,6 +719,13 @@ export const DEFAULT_LABELS = deepFreeze({
         colorReset:             'Color reset to default',
         allColorsReset:         'All colors reset to defaults',
         themeApplied:           'Applied "{name}" theme',
+        // Dark mode paints its own colours, so a theme or colours of the user's
+        // own are hidden while it is on (utils/darkModeLook.js). Said when dark
+        // mode is switched on over them, and when one is picked in dark mode.
+        darkModeHidesTheme:     'Dark mode is on, so the {name} theme\'s colors are hidden. They come back in light mode.',
+        darkModeHidesColors:    'Dark mode is on, so your custom colors are hidden. They come back in light mode.',
+        themeAppliedInDark:     'Applied "{name}" theme. Dark mode is on, so you\'ll see it in light mode.',
+        vocabThemeAppliedInDark: '{name} applied. Dark mode is on, so its colors show in light mode.',
         undone:                 'Undone',
         presetSaved:            'Preset "{name}" saved',
         presetNotFound:         'Preset not found',
@@ -677,6 +863,15 @@ export const DEFAULT_LABELS = deepFreeze({
         taskOptionEnabled:       '{option} enabled',
         taskOptionDisabled:      '{option} disabled',
         taskOptionsReset:        'Task options reset to defaults',
+        // Plugins (Customize Task Buttons → Plugins). {name} is the
+        // plugin's catalog name, never user text.
+        pluginAdded:             '{name} added. Its button now shows on tasks in this routine.',
+        pluginRemoved:           '{name} removed. Its data was kept.',
+        // After "Not now" on the announcement (ui/pluginAnnouncement.js): where it can be added later.
+        pluginAnnounceLater:     'You can add {name} later from the main menu: Rewards & Extras, then Plugins.',
+        pluginStartFailed:       '{name} could not be started. Nothing was changed.',
+        pluginNotSaved:          'That change could not be saved.',
+        pluginNewerData:         '{name} has data saved by a newer version of miniCycle. Update the app to use it. The data is kept.',
         threeDotsDisabledTip:    'Long press a task to access options',
         menuSectionsTip:         { touch: 'Tap any section header to expand it', pointer: 'Click any section header to expand it' },
         routinePreviewTip:       { touch: 'Double-tap to expand', pointer: 'Double-click to expand' },
@@ -747,6 +942,7 @@ export const DEFAULT_LABELS = deepFreeze({
         backupCorruptData:       'Backup data is corrupt.',
         restoreStorageFailed:    'The restore could not be saved — storage is full. Nothing was changed. Export a backup, free some space, then try again.',
         restorePartialSettings:  'Your routines were restored, but some display settings could not be saved — storage is nearly full. Free some space and restore the file again to bring them back.',
+        restorePluginDataSkipped: 'Your routines were restored. Some plugin data in this backup could not be read, so it was left out — plugin data already on this device was kept.',
         factoryResetComplete:    'Factory Reset Complete. Reloading...',
         factoryResetFinishing:   'Finishing the reset...',
         factoryResetCancelled:   'Factory reset cancelled.',
@@ -756,6 +952,14 @@ export const DEFAULT_LABELS = deepFreeze({
         factoryResetBackupFailed: 'Could not save a backup, so nothing was deleted. Check that downloads are allowed and try again, or tick "Skip the backup" when you confirm.',
         factoryResetBackupCancelled: 'The save window was closed before the backup was saved, so nothing was deleted. Try again and save the file, or tick "Skip the backup" when you confirm.',
         restoreCancelled:        'Restore cancelled.',
+        // Restore All Routines (Settings, the Welcome screen) refusing a file.
+        // One plain message for every unusable file; "not valid JSON" was
+        // developer language. The startup screen bakes the same two strings
+        // into its inline script (miniCycle.html) — keep them in sync.
+        restoreNotABackup:       'That file isn\'t a miniCycle backup.',
+        // A .mcyc routine export picked by mistake — the likeliest mix-up, so
+        // it names the feature that does take it: Import, in the main menu.
+        restoreRoutineFile:      'That\'s a single routine file, not a backup. Use Import in the menu to add it.',
         preMigrationRestored:    'Restored the copy from before the update.',
         preMigrationRestoreFailed: 'The copy could not be written back. Nothing was changed.',
         preMigrationDeleted:     'The copy from before the update was deleted.',
@@ -768,8 +972,12 @@ export const DEFAULT_LABELS = deepFreeze({
 
         // Import/export notifications
         fileTooLarge:            'File too large. Maximum size is 10MB.',
-        invalidJson:             'Invalid file — not valid JSON.',
-        invalidFormat:           'Invalid file format',
+        // Import (one routine) refusing a file — the counterpart of
+        // restoreNotABackup / restoreRoutineFile above. Replaced "Invalid file —
+        // not valid JSON." and "Invalid file format" (Dec 2026).
+        importNotARoutine:       'That file isn\'t a miniCycle routine file.',
+        // A whole backup picked for Import: name the control that takes it.
+        importBackupFile:        'That\'s a full backup, not a single routine. To restore it, use Restore All Routines in Settings.',
         tcycNotSupported:        'miniCycle does not support .tcyc files.\nPlease save your Task Cycle as .MCYC to import.',
         importOneFileOnly:       'Only one file can be imported at a time.',
         importDropMcyc:          'Please drop a .mcyc or .json file to import.',
@@ -785,6 +993,8 @@ export const DEFAULT_LABELS = deepFreeze({
         importSuccess:           '"{name}" imported successfully!',
         importTruncated:         '"{name}" imported but exceeded {limit} task limit. {count} task(s) not imported.',
         importNameCollision:     'Name "{original}" already exists. Imported as "{name}".',
+        importReplaced:          '"{name}" was replaced by the imported routine. The one before is in Settings → Automatic Backups.',
+        importReplaceBackupFailed: 'A backup could not be saved first, so "{name}" was not replaced.',
         importWithRecurring:     '"{name}" imported with {count} recurring task(s)!',
         importOfflineReopen:     'Close and reopen the app to see your changes',
         importLoading:           'Loading routines...',
@@ -962,7 +1172,7 @@ export const DEFAULT_LABELS = deepFreeze({
 
         // Testing analysis notifications
         analysisRunning:          'Running full data analysis...',
-        analysisComplete:         'Analysis complete: {routineCount} routines, {taskCount} tasks, {issueCount} issues',
+        analysisComplete:         'Summary ready: {routineCount} routines, {taskCount} tasks',
         analysisRepairing:        'Attempting to repair data issues...',
         analysisNoRepairs:        'No repairs needed',
         analysisRepairCancelled:  'Repair cancelled — nothing was changed',
@@ -1125,6 +1335,14 @@ export const DEFAULT_LABELS = deepFreeze({
         deleteAllMessage:         'Are you sure you want to delete all tasks in "{name}"?',
         restoreBackupTitle:       'Restore Backup',
         restoreBackupMessage:     'This will replace all your current routines, settings, and progress with the backup data. A safety backup will be saved first.',
+        // Added to a restore question when the backup holds plugin data: one
+        // {list} entry per plugin, each built from a restorePlugin* label below.
+        restorePluginsFound:      'Plugins in this backup: {list}.',
+        restorePluginRestores:    '{name} (will be restored)',
+        restorePluginNotAdded:    '{name} (data kept; add the plugin to use it)',
+        restorePluginNewer:       '{name} (data kept, but it needs a newer miniCycle)',
+        restorePluginUnknown:     '{name} (data kept; not available in this version)',
+        restorePluginUnreadable:  '{name} (cannot be read and will be left out)',
         restoreBackupConfirm:     'Restore',
         preMigrationRestoreTitle:   'Restore the copy from before the update',
         preMigrationRestoreMessage: 'Your current routines, settings and progress will be replaced by the copy saved on {date}. Anything changed since then will be lost. A safety backup is saved first.',
@@ -1141,6 +1359,8 @@ export const DEFAULT_LABELS = deepFreeze({
         restoreNoSafetyBackupConfirm: 'Restore Anyway',
         factoryResetTitle:        'Factory Reset',
         factoryResetMessage:      'This will DELETE ALL data, settings, and progress. A backup file will be saved first. Are you sure?',
+        // Shown instead when a plugin has saved data on this device (backupRestoreManager.buildFactoryResetMessage).
+        factoryResetMessageWithPlugins: 'This will DELETE ALL data, settings, and progress, including everything your plugins have saved. A backup file will be saved first. Are you sure?',
         factoryResetConfirm:      'Delete Everything',
         factoryResetSkipBackup:   'Skip the backup. I understand my data cannot be recovered.',
         resetProgressMessage:     'This will reset this routine\'s cycle count and cleared tasks count to 0. History and cleared task entries will NOT be deleted. Global achievement progress will NOT be affected.',
@@ -1171,6 +1391,19 @@ export const DEFAULT_LABELS = deepFreeze({
         importAsTemplateDesc:     'Start fresh — all progress reset',
         importWithProgress:       'Import with Progress',
         importWithProgressDesc:   'Keep cycle count, completed tasks, and due dates',
+        // An import named like a routine the user has (cycleImportManager): keep
+        // both, as before (the import gets a numbered name), or replace that one.
+        importSameNameTitle:      'Routine already exists',
+        importSameNameMessage:    'You already have a routine named "{name}".',
+        importKeepBoth:           'Keep both',
+        importKeepBothDesc:       'Import it as "{name}"',
+        importReplace:            'Replace "{name}"',
+        importReplaceDesc:        'Its tasks, progress and history are replaced by the file\'s',
+        importReplaceConfirmTitle: 'Replace "{name}"?',
+        importReplaceConfirmMessage: 'Its tasks, cycle count and history are replaced by the file\'s. Your routines as they are now are saved first, in Settings → Data Management → Automatic Backups.',
+        importReplaceConfirm:     'Replace',
+        // The name of the backup taken just before (Settings → Automatic Backups).
+        importReplaceBackupName:  'Before replacing "{name}"',
         // Share-side mirror of the import pair (C-06 follow-up): the SENDER
         // chooses what leaves the device.
         shareModeTitle:           'Share Routine',
@@ -1226,7 +1459,7 @@ export const DEFAULT_LABELS = deepFreeze({
         firstStepHintVisible: 'Add the first step of your routine — type it in the bar above to begin',
         createFirst:          'Create your first routine',
         orTrySample:          'or try a sample',
-        noRecurringTasks:     'Add a task from this routine to make it recurring',
+        noRecurringTasks:     'Add {aTask} from this routine to make it recurring',
         noRecurringSettings:  'No recurring settings configured',
         noTasksPreview:       'No tasks found.',
         noRoutineTasks:       'No tasks in this routine. Add tasks first!',
@@ -1234,8 +1467,8 @@ export const DEFAULT_LABELS = deepFreeze({
         loadingTasks:         'Loading tasks...',
         noRecentActions:      'No recent actions',
         noFrequentActions:    'No frequent actions yet',
-        recurringScheduled:   '{count} tasks set to recurring',
-        recurringScheduledOne: '1 task set to recurring',
+        recurringScheduled:   '{count} {taskWord} set to recurring',
+        recurringScheduledOne: '1 {taskOne} set to recurring',
         viewRecurring:        'View recurring settings'
     },
 
@@ -1244,10 +1477,10 @@ export const DEFAULT_LABELS = deepFreeze({
     // ========================================================================
 
     recurring: {
-        title:                'Recurring Tasks',
+        title:                'Recurring {tasks}',
         checkAll:             'Check All',
         uncheckAll:           'Uncheck All',
-        addToRecurring:       'Add Task to Recurring',
+        addToRecurring:       'Add {taskTitle} to Recurring',
         addToRecurringShort:  'Add to Recurring',
         changeSettings:       'Change Recurring Settings',
         showAdvanced:         'Show Advanced Options',
@@ -1270,17 +1503,20 @@ export const DEFAULT_LABELS = deepFreeze({
         // without a pause of the user's own: the pin holds it, so the panel says
         // so and the resume control is inactive (getRecurringPauseState).
         pausedPinnedBadge:    'Paused · pinned',
-        pausedPinnedSummary:  'Paused while pinned to your list — unpin it to resume',
-        unpinToResume:        'Pinned to your list — unpin it to resume',
+        // {clearOption}: the control that unpins it, named as the task's buttons
+        // name it in this mode (themeWords.clearOptionName). "Unpin it" until Dec
+        // 2026: a reviewer had to work out that unpinning meant Clear on Reset.
+        pausedPinnedSummary:  'Paused while pinned to your list — turn {clearOption} back on to resume',
+        unpinToResume:        'Pinned to your list — turn {clearOption} back on to resume',
         selectTask:           'Select {name} to make recurring',
-        markTaskTemporarily:  'Mark this task temporarily',
+        markTaskTemporarily:  'Mark this {taskOne} temporarily',
         firstSpecificDate:    'First specific date',
         specificDate:         'Specific date {index}',
         removeDate:           'Remove this date',
-        addTasksToRecurring:  'Add {count} Tasks to Recurring',
+        addTasksToRecurring:  'Add {count} {tasks} to Recurring',
         selectAll:            'Select All',
         deselectAll:          'Deselect All',
-        panelHint:            { touch: 'Tap a recurring task to see its schedule or change settings', pointer: 'Click a recurring task to see its schedule or change settings' },
+        panelHint:            { touch: 'Tap a recurring {taskOne} to see its schedule or change settings', pointer: 'Click a recurring {taskOne} to see its schedule or change settings' },
         settingsTitle:        'Recurring Settings',
         specificTimeOfDay:    'Choose specific time of day',
         specificMinute:       'Choose specific minute of each hour',
@@ -1291,8 +1527,8 @@ export const DEFAULT_LABELS = deepFreeze({
         ariaHour:             'Hour',
         ariaMinute:           'Minute',
         ariaAmPm:             'AM or PM',
-        ariaTaskList:         'List of recurring tasks',
-        ariaAvailableTasks:   'Available tasks to make recurring',
+        ariaTaskList:         'List of recurring {taskWord}',
+        ariaAvailableTasks:   'Available {taskWord} to make recurring',
         ariaDurationType:     'Duration type',
         ariaSelectDays:       'Select days',
         ariaWeek1Days:        'Week 1 days',
@@ -1304,17 +1540,17 @@ export const DEFAULT_LABELS = deepFreeze({
         ariaMonthForDays:     'Month to assign specific days to',
         ariaTimeOfDay:        'Time of day',
         ariaUse24HourFormat:  'Use 24-hour time format',
-        emptyState:           'No recurring tasks yet.',
-        searchPlaceholder:    'Search recurring tasks',
-        searchAriaLabel:      'Search recurring tasks',
-        noMatches:            'No recurring tasks match \u201C{query}\u201D',
-        searchResults:        '{count} of {total} recurring tasks match',
-        searchResultsOne:     '1 of {total} recurring tasks matches',
-        searchCleared:        'Showing all {total} recurring tasks',
-        addTaskTitle:         'Add a task from this routine to make it recurring',
-        selectTasksHeader:    'Select tasks to make recurring:',
-        noAvailableTasks:     'All tasks are already recurring, or no tasks exist in this routine.',
-        specificDatesDesc:    'Allows you to pick specific calendar dates for the task to recur.',
+        emptyState:           'No recurring {taskWord} yet.',
+        searchPlaceholder:    'Search recurring {taskWord}',
+        searchAriaLabel:      'Search recurring {taskWord}',
+        noMatches:            'No recurring {taskWord} match \u201C{query}\u201D',
+        searchResults:        '{count} of {total} recurring {taskWord} match',
+        searchResultsOne:     '1 of {total} recurring {taskWord} matches',
+        searchCleared:        'Showing all {total} recurring {taskWord}',
+        addTaskTitle:         'Add {aTask} from this routine to make it recurring',
+        selectTasksHeader:    'Select {taskWord} to make recurring:',
+        noAvailableTasks:     'All {taskWord} are already recurring, or no {taskWord} exist in this routine.',
+        specificDatesDesc:    'Allows you to pick specific calendar dates for the {taskOne} to recur.',
         addAnotherDate:       'Add Another Date',
         am:                   'AM',
         pm:                   'PM',
@@ -1536,6 +1772,8 @@ export const DEFAULT_LABELS = deepFreeze({
         modeRadioGroupAria:      'Switch routine mode',
         themes:                  'Themes',
         games:                   'Games',
+        plugins:                 'Plugins',
+        pluginsTitle:            'Add plugins and choose where they show',
         userManual:              'User Manual',
         feedback:                'Feedback',
         personalization:         'Personalization',
@@ -1555,8 +1793,6 @@ export const DEFAULT_LABELS = deepFreeze({
     settings: {
         title:                'Settings',
         display:              'Display',
-        showMoveArrows:       'Show Move Arrows',
-        showThreeDots:        'Show Three Dots Menu',
         showCompleted:        'Show Completed in Dropdown',
         darkMode:             'Dark Mode',
         behavior:             'Behavior',
@@ -1569,14 +1805,14 @@ export const DEFAULT_LABELS = deepFreeze({
         preMigrationCopyDesc: 'A copy of your data from before the update on {date} is kept on this device.',
         // Automatic backups: the IndexedDB snapshots BackupManager keeps on this
         // device. Every string says they are automatic, not files the user saved.
-        autoBackupsShow:        'Show automatic backups',
-        autoBackupsHide:        'Hide automatic backups',
+        autoBackupsShow:        'Show Automatic Backups',
+        autoBackupsHide:        'Hide Automatic Backups',
         autoBackupsNote:        'miniCycle saves a snapshot of your data on this device each time you open or leave the app, plus one copy a day, and keeps the newest few here. They are automatic backups, not files you saved, and they go with the app if its storage is cleared. Restoring one replaces your current data; a safety copy is saved first.',
         autoBackupsEmpty:       'No automatic backups yet. One is saved the next time you open the app.',
         autoBackupsListLabel:   'Automatic backups',
         autoBackupKindSession:  'Automatic backup, saved when the app opened',
         autoBackupKindSessionHide: 'Automatic backup, saved when you left the app',
-        autoBackupKindManual:   'Safety copy, saved before a restore or reset',
+        autoBackupKindManual:   'Safety copy, saved before a restore, reset or replace',
         autoBackupKindAuto:     'Automatic backup, daily',
         autoBackupKindFile:     'Backup file in {folder}',
         autoBackupFileMeta:     '{date} · {size} KB',
@@ -1596,16 +1832,16 @@ export const DEFAULT_LABELS = deepFreeze({
         autoBackupMeta:         '{date} · {count} {routines} · {size} KB',
         autoBackupRestore:      'Restore',
         autoBackupRestoreAria:  'Restore the automatic backup from {date}',
-        preMigrationDownload: 'Download the copy',
-        preMigrationRestore:  'Restore the copy',
-        preMigrationDelete:   'Delete the copy',
+        preMigrationDownload: 'Download the Copy',
+        preMigrationRestore:  'Restore the Copy',
+        preMigrationDelete:   'Delete the Copy',
         resetOptions:         'Reset Options',
         resetOnboarding:      'Reset Onboarding',
         resetNotifPosition:   'Reset Notification Position',
         resetRecurringDefault: 'Reset Recurring Default',
         resetAchievements:    'Reset Achievements',
         resetTaskViewLayout:  'Reset Home View Layout',
-        resetTaskViewLayoutDesc: 'Move all customized elements back to their default positions on the home view.',
+        resetTaskViewLayoutDesc: 'Moves everything you rearranged back to its default place on the home view.',
         advanced:             'Advanced',
         debugMode:            'Debug Mode',
         diagnostics:          'App Diagnostics',
@@ -1627,14 +1863,16 @@ export const DEFAULT_LABELS = deepFreeze({
         routineOpenViewDesc:  'The list for searching and managing routines, or Browse to flip through them one at a time. The other is always one tap away.',
         routineOpenViewList:  'List',
         routineOpenViewBrowse: 'Browse',
-        showHelpWindow:       'Show Help Window',
-        showQuickActions:     'Show Quick Actions',
-        oneSectionAtATime:    'Open one menu section at a time',
+        // One name per switch: Personalization → Layout shows these same two
+        // switches and reads these keys (Dec 2026; it had its own shorter pair).
+        showHelpWindow:       'Help Window',
+        showQuickActions:     'Quick Actions',
+        oneSectionAtATime:    'Open One Menu Section at a Time',
         addRemoveTaskButtons: 'Add or Remove Task Buttons',
         enableNotifications:  'Enable Notifications',
-        singleKeyShortcuts:   'Single-key shortcuts',
-        confirmUncheckedCycle: 'Ask before completing with unchecked tasks',
-        soundEffects:         'Sound effects',
+        singleKeyShortcuts:   'Single-Key Shortcuts',
+        confirmUncheckedCycle: 'Ask Before Completing with Unchecked Tasks',
+        soundEffects:         'Sound Effects',
         clearUndoHistory:     'Clear Undo History',
         // One line under each control in Settings, saying what it does (and, for
         // the resets, whether it can be undone). Oct 2026: there were none.
@@ -1877,7 +2115,9 @@ export const DEFAULT_LABELS = deepFreeze({
         saveCopy:   'Save a copy',
         enable:     'Enable',
         loadSample: 'Load Sample',
-        back:       'Back'
+        back:       'Back',
+        next:       'Next',
+        gotIt:      'Got it'
     },
 
     // ========================================================================
@@ -2005,7 +2245,6 @@ export const DEFAULT_LABELS = deepFreeze({
         modeManualName: 'Manual Cycle',
         modeTodoName:   'To-Do',
         modeModalTitle: 'Switch Mode',
-        modeModalDone:  'Done',
         // Bottom-right action button (repurposed from exit-focus when focus
         // mode is active — manual cycle triggers Cycle, to-do mode triggers
         // Clear, auto-cycle hides the button entirely). The visible labels
@@ -2021,11 +2260,14 @@ export const DEFAULT_LABELS = deepFreeze({
         // verb prefix when the noun ("Cycle"/"Clear") already reads as
         // an action.
         cycleActionLabel: 'Cycle',
-        cycleActionTitle: 'Complete cycle',
-        cycleActionAria:  'Complete cycle and reset tasks',
+        // Tooltip and screen-reader name in the theme's words too ("Complete
+        // this workout"); they said "cycle" and "tasks" in every theme until
+        // Dec 2026 while the visible label above followed it.
+        cycleActionTitle: 'Complete this {cycleOne}',
+        cycleActionAria:  'Complete this {cycleOne} and reset the {taskWord}',
         clearActionLabel: 'Clear\nTasks',
-        clearActionTitle: 'Clear completed tasks',
-        clearActionAria:  'Clear all completed tasks',
+        clearActionTitle: 'Clear completed {taskWord}',
+        clearActionAria:  'Clear all completed {taskWord}',
         // The Switch Mode dialog's descriptions, Focus View's own: there is no
         // "Complete Cycle" / "Clear Completed" button in Focus View, so these
         // name the round action button by its live label ({button} — the
@@ -2242,6 +2484,10 @@ export const DEFAULT_LABELS = deepFreeze({
         settings:       'Settings',
         recentlyUsed:   'Recently Used',
         frequentlyUsed: 'Frequently Used',
+        // The panel's three views as tabs (miniCycle.html; quickActionsManager._updateTabs)
+        tabPinned:      'Pinned',
+        tabRecent:      'Recent',
+        tabFrequent:    'Frequent',
         addAction:      'Add action',
         pickerTitle:    'Add Quick Action',
         unpinAria:      'Unpin {name}',
@@ -2268,7 +2514,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskOptions:    'Task Options',
         // One tip, on the first switch between the three views (it was one per
         // view, so the first three switches each raised a notification).
-        tipViews:       'Use the arrows or swipe to switch between Pinned (your favorites), Recent and Frequent actions.'
+        tipViews:       'Tap Pinned (your favorites), Recent or Frequent, or swipe, to switch between them.'
     },
 
     // ========================================================================
@@ -2299,10 +2545,26 @@ export const DEFAULT_LABELS = deepFreeze({
 
     about: {
         title:       'miniCycle',
-        tagline:     'Turn Your Routine Into Progress',
+        // The line under the name; until Dec 2026 the dialog hardcoded
+        // "Routine Manager" and this key (then "Turn Your Routine Into
+        // Progress") was read by nothing.
+        tagline:     'Routine Manager',
+        // The version badge, stamped when About opens (modalManager).
+        version:     'v{version}',
+        // Shown for the build or cache version when it cannot be read.
+        versionUnknown: 'Unknown',
+        // The cache line before the service worker answers, or with none.
+        noValue:     '\u2014',
+        changelogLink:   'Changelog',
+        productPageLink: 'About miniCycle',
+        // Followed by the developer's name as a link (titleScreen.company).
+        developedBy: 'Developed by',
+        cacheLabel:  'Cache:',
         description: 'Your routine workflow companion — turn repeatable tasks into effortless cycles, stay focused, and build momentum.',
         aria:        'About miniCycle',
-        closeAria:   'Close about modal'
+        closeAria:   'Close about modal',
+        // The About links' shared description (aria-describedby): they open a new tab.
+        opensInNewTab: 'Opens in a new tab'
     },
 
     // ========================================================================
@@ -2313,6 +2575,7 @@ export const DEFAULT_LABELS = deepFreeze({
         title:              'Personalization',
         themeNotice:        'Custom colors only apply in the Default theme.',
         vocabThemeNotice:   '{name} theme colors are active. Switch to Classic to customize.',
+        darkModeNotice:     'Dark mode is on, so these colors are hidden. They show in light mode.',
         openThemes:         'Open Themes',
         livePreview:        'Live Preview',
         quickThemes:        'Quick Colors',
@@ -2349,7 +2612,7 @@ export const DEFAULT_LABELS = deepFreeze({
         buttonsProgress:    'Buttons & Progress',
         completeCycle:      'Complete Cycle',
         clearCompleted:     'Clear Completed',
-        solidButtons:       'Solid buttons',   // Buttons & Progress: filled Complete Cycle / Clear instead of glass
+        solidButtons:       'Solid Buttons',   // Buttons & Progress: filled Complete Cycle / Clear instead of glass
         // Buttons & Progress: the paintbrush + dark-mode buttons in the bottom corners
         cornerBtnColor:     'Corner Button Color',
         cornerBtnStyle:     'Corner Button Style',
@@ -2363,27 +2626,28 @@ export const DEFAULT_LABELS = deepFreeze({
         statsPanel:         'Stats Panel',
         cycleAnimation:     'Cycle Completion',
         ariaToggleCycleAnimation: 'Toggle cycle completion settings',
-        resetFlashColor:    'Task Animation',
-        animationColor:     'Completion Toast Modal',
-        toastMessage:       'Completion Message',
+        // Cycle Completion. Each switch reads on = shown, like every other switch in
+        // Personalization; the stored settings stay disableCompletion* and the
+        // switch shows their opposite (preferencesManager._wireCompletionFeedback).
+        resetFlashColor:    'Task Animation Color',
+        celebrationColor:   'Celebration Color',   // the cycle-complete pop-up
+        toastMessage:       'Celebration Message',
         toastDefault:       'Cycle complete!',
         toastGreatJob:      'Great job! Keep going!',
         toastNailed:        'Nailed it!',
         toastFinished:      'All done! Ready for the next round.',
-        disableAnimation:   'Disable task animation',
-        disableToast:       'Disable completion toast modal',
-        background:         'Background',
-        textColor:          'Text Color',
-        statsProgress:      'Progress Bar',
+        taskAnimation:      'Task Animation',
+        celebration:        'Celebration',
+        statsBackground:    'Stats Background',
+        statsText:          'Stats Text',
+        statsProgress:      'Stats Progress Bar',   // not plain 'Progress Bar': Buttons & Progress has one too, and both Resets are named by their row
         statsDoughnut:      'Doughnut Chart',
-        solidColor:         'Solid Color',
+        solidBackground:    'Solid Background',   // Routine List and Stats Panel: solid colour instead of glass
         undoButton:         'Undo',
         undoTitle:          'Undo last color change',
         resetAll:           'Reset All',
         resetDefault:       'Reset to default',
         layout:             'Layout',
-        showHelpWindow:     'Help Window',
-        showQuickActions:   'Quick Actions',
         panelText:          'Panel Text',
         patternOpacity:     'Pattern Opacity',
         noSavedPresets:     'No saved presets yet',
@@ -2765,7 +3029,7 @@ export const DEFAULT_LABELS = deepFreeze({
         tagline:     'Reusable checklists that reset on completion.',
         tipHeader:   'Tip',
         createBtn:   'Create My First Routine',
-        sampleBtn:   'Load a Sample',
+        sampleBtn:   'Load a Sample Routine',
         learnBtn:    'Show How Cycles Work',
         busyCreate:  'Setting up your routine…',
         busySample:  'Loading samples…',
@@ -2880,10 +3144,13 @@ export const DEFAULT_LABELS = deepFreeze({
         dayNumber: 'Day {day}',
         dragHandleTaskCard:      'Drag handle, task card group',
         dragHandleCompleteCycle: 'Drag handle, complete cycle button',
-        dragHandleAddTask:       'Drag handle, add task input',
+        dragHandleAddTask:       'Drag handle, add {taskOne} input',
         dragHandleQuickActions:  'Drag handle, quick actions panel',
         dragHandleStatusBubble:  'Drag handle, status bubble',
         dragHandleKeys:          'Arrow keys move it, Shift for fine steps, Enter puts it back, Escape leaves.',
+        dragHandleMouse:         'Double-click puts it back.',
+        // Its hover tooltip: the handle's name, then the keys (both resolved labels).
+        dragHandleTitle:         '{name}. {mouse} {keys}',
         dropToDock:              'Drop to dock'
     },
 
@@ -2911,6 +3178,17 @@ export const DEFAULT_LABELS = deepFreeze({
         modeTodoShort:     { touch: 'Completed {taskWord} are removed when you tap {clearButton}.', pointer: 'Completed {taskWord} are removed when you click {clearButton}.' },
         cycleComplete:     'Cycle Complete! Tasks reset.',
         tasksCleared:      '{count} {taskWord} cleared!',
+        // A To-Do Clear that took recurring tasks too (helpWindowManager
+        // showTasksClearedMessage): one line, its parts joined by
+        // clearedPartSeparator — "1 task cleared · 1 recurring task will return
+        // on schedule". The cleared count leaves the recurring ones out, as
+        // Stats does; until Dec 2026 the window said "2 tasks cleared!" while
+        // Stats said 1, and the reason came in a second message (a review).
+        tasksClearedPart:  { one: '{count} {taskOne} cleared', other: '{count} {taskWord} cleared' },
+        recurringReturnPart: { one: '{count} recurring {taskOne} will return on schedule', other: '{count} recurring {taskWord} will return on schedule' },
+        // Paused in the Recurring panel: it will NOT come back on its own.
+        recurringPausedPart: { one: '{count} recurring {taskOne} is paused', other: '{count} recurring {taskWord} are paused' },
+        clearedPartSeparator: '·',   // set between spaces by the renderer
         addFirstTask:      'Add your first task to get started!',
         allComplete:       'All {taskWord} complete!',
         tasksRemaining:    '{remaining} {taskWord} remaining',
@@ -2932,6 +3210,10 @@ export const DEFAULT_LABELS = deepFreeze({
         windowLabel:       'Help information',
         recallAction:      'Show the last message again',
         dismissAction:     'Dismiss this message',
+        // While a plugin offers a line to rest on (Task Timer's cycle time), a
+        // tap steps on: that line, the task count and size, the last message.
+        showStatusAction:      'Show the task count and size',
+        showPluginLineAction:  'Go back to the timer',
         // Rotating tips (helpWindowManager): shown now and then while the user is
         // idle. The rest of the pool is the "helpWindow" list in loading-tips.json.
         tipRecall:         { touch: 'Missed a message? Tap here to see the last one again.', pointer: 'Missed a message? Click here to see the last one again.' },
@@ -2970,6 +3252,435 @@ export const DEFAULT_LABELS = deepFreeze({
         // ICONS registry (utils/icons.js), not these emoji.
         // Vocabulary themes override cycleComplete / celebrate / badge in
         // their own `icons` block (labels/themes.js); nothing for them here.
+    },
+
+    // ========================================================================
+    // 36b. DIAGNOSTIC FINDINGS (testing/diagnosticChecks.js; drawn by
+    // testing-modal-diagnostics.js). Each finding says what was found; its
+    // fix* says what to do. Plain words, not theme words: this is the report a
+    // user reads, or sends, when something is wrong.
+    // ========================================================================
+
+    diagnostic: {
+        heading:             'Full diagnostic',
+        watching:            'Checking for other tabs ({seconds} seconds)…',
+        verdictHealthy:      'Healthy: every check passed',
+        verdictProblems:     { one: '{count} problem found', other: '{count} problems found' },
+        verdictWarnings:     { one: '{count} thing to look at', other: '{count} things to look at' },
+        levelProblem:        'Problem',
+        levelWarning:        'Look at',
+        levelOk:             'OK',
+        fixPrefix:           'What to do: {fix}',
+        // This tab and other tabs
+        tabConnected:        'This tab is connected to your saved data',
+        tabNotConnected:     'This tab is not connected to your saved data: it was cleared or replaced in another tab, so nothing you do here is saved',
+        tabNoData:           'Nothing is saved yet (a first launch)',
+        tabClearedElsewhere: 'Your data was cleared in another tab after this tab opened: what this tab shows is out of date',
+        otherTabsQuiet:      'No other tab saved during the {seconds}-second check',
+        otherTabsSome:       { one: 'Another tab saved once during the check: normal if you are using it there', other: 'Another tab saved {count} times during the check: normal if you are using it there' },
+        otherTabsLoop:       'Your saved data was rewritten {count} times in {seconds} seconds by other tabs: they are overwriting each other',
+        // Saved data
+        noRoutines:          'No routines yet',
+        dataSound:           { one: 'Your routine is sound', other: 'All {count} routines are sound' },
+        noOpenRoutine:       'No routine is open, so tasks cannot be added',
+        openRoutineMissing:  'The routine marked as open is not in your data, so tasks cannot be added',
+        routineKeyMismatch:  { one: '1 routine is filed under a key that is not its id', other: '{count} routines are filed under a key that is not their id' },
+        routineNoTitle:      'A routine has no name ({routine})',
+        routineTasksBroken:  '"{routine}" has a broken task list',
+        taskNoId:            { one: '"{routine}": 1 task has no id', other: '"{routine}": {count} tasks have no id' },
+        taskDuplicateIds:    { one: '"{routine}": 1 task shares its id with another', other: '"{routine}": {count} tasks share an id with another' },
+        taskNoText:          { one: '"{routine}": 1 task has no name', other: '"{routine}": {count} tasks have no name' },
+        templateNoName:      { one: '"{routine}": 1 recurring task has no name (it returns as "Untitled Task")', other: '"{routine}": {count} recurring tasks have no name (they return as "Untitled Task")' },
+        taskBadPriority:     { one: '"{routine}": 1 task has an unknown priority', other: '"{routine}": {count} tasks have an unknown priority' },
+        taskBadClearing:     { one: '"{routine}": 1 task has broken clearing settings', other: '"{routine}": {count} tasks have broken clearing settings' },
+        // Format and storage
+        schemaCurrent:       'Data format {version}, the current one',
+        schemaOld:           'Data format {version}; this version of the app uses {current}',
+        tasksOldFormat:      { one: '1 task is in an older format', other: '{count} tasks are in an older format' },
+        storageOk:           'Storage {percent}% used',
+        storageTight:        'Storage {percent}% used: nearly full',
+        // What to do
+        fixRefreshTab:       'Refresh this tab.',
+        fixCloseOtherTabs:   'Close the other miniCycle tabs, then refresh this one.',
+        fixOpenRoutine:      'Run Repair Corrupted Data, or open a routine from Routines.',
+        fixNextLaunch:       'Nothing: the app fixes this the next time it starts.',
+        fixOpenToRepair:     'Nothing: the app fixes this when the routine is next opened.',
+        fixRepair:           'Run Repair Corrupted Data.',
+        fixRename:           'Rename the routine from Routines.',
+        fixRecurringPanel:   'Open Recurring Tasks for that routine and remove or rename the "Untitled Task".',
+        fixStorage:          'Export routines you no longer use, then delete them.',
+        // Repair and analysis
+        repairNotConnected:  'This tab is not connected to your saved data, so nothing could be checked or repaired. Refresh this tab, then run the repair again.',
+        repairNotSaved:      'The repair could not be saved: this tab is not ready. Refresh it, then run the repair again.',
+        repairDuplicateId:   'Gave "{task}" in "{routine}" its own id (it shared one with another task)',
+        repairOpenedRoutine: 'Opened "{routine}" (no routine was open)',
+        repairDone:          { one: 'Made 1 repair', other: 'Made {count} repairs' },
+        repairDoneWithTestData: 'Removed {removed} test routine(s), made {count} repairs in all',
+        analysisSeeDiagnostic: 'For problems in your data, run Full Diagnostic.',
+        analysisHeading:     'What is in your routines',
+        analysisRoutines:    { one: '1 routine (Auto Cycle {auto}, Manual Cycle {manual}, To-Do {todo})', other: '{count} routines (Auto Cycle {auto}, Manual Cycle {manual}, To-Do {todo})' },
+        analysisTasks:       { one: '1 task, {completed} completed ({percent}%)', other: '{count} tasks, {completed} completed ({percent}%)' },
+        analysisRecurring:   { one: '1 recurring task', other: '{count} recurring tasks' },
+        analysisPriority:    { one: '1 task with a priority', other: '{count} tasks with a priority' },
+        analysisDue:         { one: '1 task with a due date ({overdue} overdue)', other: '{count} tasks with a due date ({overdue} overdue)' },
+        analysisReminders:   { one: '1 task with reminders', other: '{count} tasks with reminders' },
+        analysisClearing:    { one: '1 task set to clear (Clear on Reset / Marked for Clearing)', other: '{count} tasks set to clear (Clear on Reset / Marked for Clearing)' },
+    },
+
+    // Diagnostics window result lines (testing/*.js, utils/consoleCapture.js),
+    // one category per tool group. Formatting (bullets, rules, emoji) stays in
+    // the code around getLabel().
+    diagDebug: {
+        // Shared values
+        yes:                        'Yes',
+        no:                         'No',
+        unknown:                    'Unknown',
+        notAvailable:               'N/A',
+
+        // Console capture buttons (testing-modal-debug)
+        autoCaptureEnabled:         'Auto console capture on. It starts by itself on the next refresh.',
+        autoCaptureDisabled:        'Auto console capture off',
+        captureUnavailable:         'Console capture is not available',
+        migrationErrorsUnavailable: 'Migration error view is not available',
+        clearUnavailable:           'Console clear is not available',
+
+        // Debug report
+        generatingReport:           'Generating debug report…',
+        noStateData:                'No state data available',
+        reportHeading:              'Debug report',
+
+        // Browser info
+        browserInfoHeading:         {
+            browser: 'Browser information:',
+            app:     'Device information:'
+        },
+        userAgent:                  'User agent: {value}',
+        platform:                   'Platform: {value}',
+        language:                   'Language: {value}',
+        cookiesEnabled:             'Cookies enabled: {value}',
+        online:                     'Online: {value}',
+        viewport:                   'Viewport: {width}x{height}',
+        screen:                     'Screen: {width}x{height}',
+
+        // Service worker info
+        swInfoHeading:              'Service worker information:',
+        swSupported:                'Supported: {value}',
+        swRegistered:               'Registered: {value}',
+        swScope:                    'Scope: {scope}',
+        swState:                    'State: {state}',
+        swVersion:                  'Version: {version}',
+        swUpdateAvailable:          'Update available: {value}',
+        swScriptUrl:                'Script URL: {url}',
+        swError:                    'Error: {error}',
+
+        // Service worker update test
+        swTestingUpdate:            'Testing service worker update…',
+        swNotSupported:             {
+            browser: 'Service workers are not supported in this browser',
+            app:     'Service workers are not supported here'
+        },
+        swNotRegistered:            'No service worker registered',
+        swRefreshToRegister:        'Refresh the page to register the service worker',
+        swFound:                    'Service worker found: {scope}',
+        swActivatingUpdate:         'Update available. Activating…',
+        swInstalling:               'New service worker installing…',
+        swUpdateStarted:            'Update started',
+        swRefreshToFinish:          'The page will refresh to finish the update',
+        swCheckingUpdates:          'Checking for updates…',
+        swCheckDone:                'Update check done',
+        swNewVersionInstalled:      'New version found and installed',
+        swActivatesOnRefresh:       'It activates on the next refresh',
+        swUpToDate:                 'No updates. You\'re on the latest version.',
+        swCheckFailed:              'Update check failed: {error}',
+        swAccessError:              'Could not reach the service worker: {error}',
+
+        // Captured console logs (consoleCapture)
+        noLogsCaptured:             'No console messages captured yet.',
+        allLogsHeading:             'All captured console messages',
+        capturePeriod:              'Capture period: {start} - {end}',
+        totalMessages:              'Total messages: {count}',
+        breakdownHeading:           'Message breakdown',
+        typeCount:                  { one: '{type}: {count} message', other: '{type}: {count} messages' },
+        captureComplete:            { one: 'Console capture complete. {count} message shown.', other: 'Console capture complete. {count} messages shown.' },
+        logsCleared:                'All console logs cleared, including the stored buffer',
+        readyToCapture:             'Ready to capture new migration activity',
+
+        // Migration messages (consoleCapture)
+        noMigrationMessages:        'No migration-related messages found.',
+        thisCouldMean:              'This could mean:',
+        reasonNoMigration:          'No migration has run yet',
+        reasonNoLogging:            'The migration finished without logging',
+        reasonCaptureInactive:      'Console capture was off during the migration',
+        migrationHeading:           'Migration-related messages',
+        timeRange:                  'Time range: {start} - {end}',
+        categoryHeading:            '{category} ({count})',
+        categoryCriticalErrors:     'Critical errors',
+        categoryWarnings:           'Warnings',
+        categoryMigrationProgress:  'Migration progress',
+        categoryBackupOperations:   'Backup operations',
+        categorySuccessMessages:    'Success messages',
+        analysisComplete:           { one: 'Analysis complete: found {count} migration-related message', other: 'Analysis complete: found {count} migration-related messages' },
+        criticalErrorsDetected:     'Critical errors found. Review the errors above.',
+        warningsOnly:               'Warnings found, but no critical errors.',
+        noCriticalErrors:           'No critical errors in the migration messages.'
+    },
+
+    diagBackup: {
+        // List Available Backups
+        listHeader:          'Available Backups:',
+        groupTest:           'Test Backups (Pre-Test - last 5):',
+        groupSession:        'Session Backups (App Opens - last 5):',
+        groupAuto:           'Auto-Backups (IndexedDB):',
+        groupManual:         'Manual Backups (IndexedDB - max 50):',
+        groupLegacy:         'Legacy Backups (localStorage):',
+        entryRoutines:       { one: '{date} - {size} KB (1 routine)', other: '{date} - {size} KB ({count} routines)' },
+        entryVersion:        '{date} - {size} KB [v{version}]',
+        entryNamed:          '{name} ({date}) - {size} KB',
+        entryLegacy:         '{date} - {size} KB [{badge}]',
+        totalStats:          { one: 'Total: 1 backup ({sizeMb} MB)', other: 'Total: {count} backups ({sizeMb} MB)' },
+        idbUnavailable:      'IndexedDB backups unavailable',
+        noneFound:           'No backups found',
+
+        // Restore from Backup — selection dialog
+        preparing:           'Preparing backup selection...',
+        nameTest:            'Test Backup {date}',
+        nameSession:         'Session Backup {date}',
+        nameAuto:            'Auto-Backup {date}',
+        nameLegacy:          'Legacy Manual Backup',
+        noneToRestore:       'No backups available to restore',
+        badgeAuto:           'AUTO',
+        badgeManual:         'MANUAL',
+        badgeTest:           'TEST',
+        badgeSession:        'SESSION',
+        badgeLegacyManual:   'LEGACY MANUAL',
+        latest:              'Latest',
+        sizeKb:              '{size} KB',
+        restoreCancelled:    'Backup restore cancelled',
+        foundSummary:        { one: 'Found 1 available backup ({auto} auto, {manual} manual)', other: 'Found {count} available backups ({auto} auto, {manual} manual)' },
+        selectPrompt:        'Select a backup above to restore',
+
+        // Restore from Backup — confirmation and restore
+        confirmReplace:      'WARNING: This will completely replace all your current miniCycle data!',
+        confirmSelected:     'Selected backup: {name}',
+        confirmDate:         'Date: {date}',
+        confirmType:         'Type: {type} ({storage})',
+        confirmProceed:      'Are you absolutely sure you want to proceed?',
+        confirmIrreversible: 'This action cannot be undone!',
+        confirmDeclined:     'User cancelled restore confirmation',
+        restoring:           'Restoring backup: {name}',
+        safetyCreating:      'Creating safety backup before restore...',
+        nameSafety:          'Pre-Restore Safety Backup {date}',
+        safetyCreated:       'Safety backup created',
+        safetyFailed:        'Could not create safety backup: {error}',
+        undoCleared:         'Cleared undo history',
+        undoClearFailed:     'Could not clear undo history: {error}',
+        saveTimeoutCleared:  'Cleared pending AppState save timeout',
+        stateNullified:      'Nullified AppState.data',
+        errorLoadFailed:     'Failed to load backup from IndexedDB',
+        errorPayloadInvalid: 'Backup payload failed structural validation — not restored',
+        errorPre25:          'Pre-2.5 backup format is no longer supported — nothing restored',
+        errorParseFailed:    'Failed to parse backup data',
+        restoredToStorage:   'Restored data to localStorage',
+        restoredFromLegacy:  'Restored data from localStorage backup',
+        liteKeysRestored:    { one: 'Restored 1 lite storage key', other: 'Restored {count} lite storage keys' },
+        restoreSuccess:      'Backup restored successfully!',
+        reloading:           'Reloading application...',
+        restoreFailed:       'Restore failed: {error}',
+
+        // Create Manual Backup
+        createStart:         'Creating Manual Backup...',
+        managerUnavailable:  'BackupManager not available',
+        nameManual:          'Manual Backup {date}',
+        namePrompt:          'Enter a name for this backup:',
+        createCancelled:     'Backup cancelled - no name provided',
+        createSuccess:       'Manual backup created successfully!',
+        createName:          'Name: {name}',
+        createTotal:         'Total backups: {count}',
+        errorCreateFalse:    'Backup creation returned false',
+        createFailed:        'Backup failed: {error}',
+
+        // Clean Old Backups
+        cleanStart:          'Cleaning Old Backups...',
+        cleaned:             { one: 'Cleaned 1 old backup', other: 'Cleaned {count} old backups' },
+        remaining:           'Remaining backups: {count}',
+    },
+
+    diagTools: {
+        // Shared
+        appStateNotReady:           'AppState not ready',
+        noStateData:                'No state data available',
+        unknown:                    'unknown',
+        notAvailable:               'N/A',
+        moreItems:                  '{count} more',
+
+        // 2.5 -> 2.6 migration dry run
+        dryRunHeading:              'Schema 2.5 -> {version} migration dry run (nothing is written):',
+        nothingToMigrate:           'Stored schema is {stored} ({kind} for {target}) - nothing to migrate',
+        routineKeysNothingToRepair: 'Routine keys: every routine is keyed by its id - nothing to repair',
+        routineKeysToRepair:        { one: 'Routine keys: {count} title-keyed routine would be re-keyed at next launch:', other: 'Routine keys: {count} title-keyed routines would be re-keyed at next launch:' },
+        dryRunFailed:               'FAILED: {error}',
+        routinesRekeyed:            'Routines: {count} re-keyed, active -> {active}',
+        activeMapped:               'mapped',
+        activeNone:                 'NONE',
+        migratedCounts:             'Tasks: {tasks}, recurring templates: {templates}, cleared entries: {entries}',
+        priorityLevels:             'Priority levels: {levels}, none {none}',
+        defaultPriority:            'Default priority: {priority}',
+        priorityNone:               'none',
+        checksPass:                 'Checks: live state untouched, no 2.5 keys survive, nothing lost, idempotent - PASS',
+        problemLine:                'PROBLEM: {problem}',
+        problemLiveModified:        'the LIVE state was modified',
+        problemStaleKeys:           { one: '{count} stale 2.5 key survives: {keys}', other: '{count} stale 2.5 keys survive: {keys}' },
+        problemTaskCount:           'task count changed: {before} -> {after}',
+        problemTaskTexts:           'task texts or order changed',
+        problemAutoClear:           { one: '{count} task without a complete autoClear map', other: '{count} tasks without a complete autoClear map' },
+        problemInvalidPriority:     { one: '{count} record with an invalid priority', other: '{count} records with an invalid priority' },
+        problemActiveRoutine:       'activeRoutineId does not name a routine',
+        problemVersionStamp:        'version not stamped on both document and metadata',
+        problemNotIdempotent:       'running the migration twice changes the result',
+        problemSecondRun:           'second run threw: {error}',
+
+        // Legacy colour theme retirement (dry run)
+        themeNothingToRetire:       'Colour theme: no legacy theme - nothing to retire',
+        themeRetire:                'Colour theme: legacy "{from}" would be retired at next launch ({outcome})',
+        themeOutcomeNothing:        'nothing else changes',
+        themeOutcomePreset:         'the {preset} preset is applied',
+        themeOutcomeOwnColours:     'the user\'s own colours are kept',
+        themeOutcomeDarkMode:       'dark mode is turned on',
+
+        // Routine keys
+        routineKeysHeading:         'Routine keys (key -> title, task count; * = active):',
+        noTitle:                    'no title',
+        taskCount:                  { one: '{count} task', other: '{count} tasks' },
+        keyNotId:                   'key is not its id',
+        routineKeysSummary:         { one: '{count} routine, {mismatched} not keyed by id', other: '{count} routines, {mismatched} not keyed by id' },
+
+        // App info
+        appInfoHeading:             'Application Information:',
+        appVersion:                 'App Version: {version}',
+        cacheVersion:               'Cache Version: {version}',
+        schemaVersion:              'Schema Version: {version}',
+        appName:                    'Name: miniCycle',
+        developer:                  'Developer: Sparkin Creations',
+        dataLastModified:           'Data Last Modified: {date}',
+        userAgent:                  'User Agent: {agent}',
+
+        // Storage
+        storageHeading:             'Storage Analysis:',
+        storageUsed:                'Storage Used: {size}',
+        estimatedLimit:             'Estimated Limit: {size}',
+        storageUsage:               'Usage: {percent}%',
+        keysStored:                 'Keys Stored: {count}',
+
+        // Performance
+        perfHeading:                'Performance Information:',
+        pageLoadTime:               'Page Load Time: {time}',
+        domContentLoaded:           'DOM Content Loaded: {time}',
+        dnsLookup:                  'DNS Lookup: {time}',
+        serverResponse:             'Server Response: {time}',
+        perfUnavailable:            'Performance data not available',
+        memoryUsed:                 'Memory Used: {size}',
+        memoryLimit:                'Memory Limit: {size}',
+        viewport:                   'Viewport: {width}x{height}',
+
+        // Boot timing
+        bootTimingHeading:          'BOOT TIMING',
+        bootTimingUnavailable:      'Not available (page may have booted before instrumentation, or perf API blocked)',
+        bootTimingVersion:          'BOOT TIMING (v{version} · cache {cache})',
+        sincePageOpen:              'since page open',
+        bootInteractive:            'Interactive',
+        bootStarted:                'Boot started',
+        bootSequence:               'Boot sequence',
+        phaseImports:               'Imports',
+        phaseCore:                  'Core',
+        phaseFeatures:              'Features',
+        phaseUiFinalize:            'UI finalize',
+        firstRunHeading:            'FIRST-RUN PERCEPTION',
+        choiceShown:                'Choice shown',
+        userDecidedIn:              'User decided in',
+        perceivedWait:              'Perceived wait',
+        afterTapping:               'after tapping',
+        realBoot:                   'Real boot',
+        bootDoneBeforeTap:          'boot finished before the user picked',
+        featuresByPhaseHeading:     'FEATURES BY PHASE',
+        topModulesHeading:          'TOP MODULES ({shown} of {count}, ms)',
+        colModule:                  'module',
+        colTotal:                   'total',
+        colImport:                  'imp',
+        colInit:                    'init',
+        postBootLegend:             'post-boot (loaded after interactive)',
+        importTimingNote:           'init exact · imp overlaps — rank, don\'t sum',
+        networkHeading:             'NETWORK (this load, JS)',
+        colServed:                  'served',
+        networkCounts:              'cached {cached} · networked {networked} ({kb}KB)',
+        cacheEntries:               { one: '{name}: {count} entry', other: '{name}: {count} entries' },
+        swControlling:              'SW controlling',
+        swNotControlling:           'SW NOT controlling',
+        noCaches:                   'no caches',
+        cacheUnavailable:           'cache enumeration unavailable',
+    },
+
+    diagMisc: {
+        // testing-modal-analysis.js — Export Debug Package
+        debugExporting:             'Exporting the debug package…',
+        debugExported:              'Debug package exported',
+        debugFile:                  'File: {filename}',
+        // testing-modal-analysis.js — Repair Corrupted Data
+        repairStarting:             'Repairing data issues…',
+        repairNoState:              'No data to repair: nothing is loaded in this tab and nothing is saved.',
+        testDataEntry:              '"{routine}" (id: {id})',
+        repairRemovedTestRoutine:   'Removed the test routine "{routine}"',
+        repairCreatedRoutineList:   'Created the missing routine list',
+        repairRemovedBrokenRoutine: 'Removed a broken routine ({id})',
+        repairFixedTasksArray:      'Fixed the missing task list in "{routine}"',
+        repairFixedTitle:           'Gave routine {id} its missing title',
+        repairRemovedBrokenTask:    'Removed a broken task at position {index} in "{routine}"',
+        repairGeneratedTaskId:      'Gave a task in "{routine}" its missing id',
+        repairPlaceholderTaskText:  'Task {id}',
+        repairFixedTaskText:        'Fixed the text of task {id}',
+        repairFixedCompleted:       'Fixed the missing done state of "{task}"',
+        repairFixedActiveRoutine:   'Opened "{routine}" (the open routine no longer existed)',
+        repairClearedActiveRoutine: 'Closed the open routine (no routines exist)',
+        repairCompleteHeading:      'Data repair complete:',
+        repairTotal:                'Total repairs: {count}',
+        repairTestDataRemoved:      { one: 'Test data removed: 1 routine', other: 'Test data removed: {count} routines' },
+        repairDetailsHeading:       'Repair details:',
+        repairBackupName:           'Before data repair',
+        repairBackupSaved:          'Backup saved: "{name}"',
+        repairAbortedNoBackup:      'Stopped: backups are not available, so nothing was changed.',
+        repairAbortedBackupFailed:  'Stopped: the backup failed ({error}), so nothing was changed.',
+        repairCancelled:            'Repair cancelled. Nothing was changed.',
+        // testing-modal-storage-viewer.js — View Local Storage
+        storageEmpty:               'No data found in localStorage',
+        storageMaxDepth:            'Maximum depth exceeded',
+        storageArrayItems:          { one: 'Array (1 item)', other: 'Array ({count} items)' },
+        storageRenderError:         'Could not show this value: {error}',
+        // testing-modal-integration.js — Run All Tests
+        quickTestHint:              'Runs the full suite and shows a pass/fail summary. Last run: {total} tests in {seconds}s.',
+        testsAllPassedHeading:      'ALL TESTS PASSED',
+        testsPassedAll:             '{passed}/{total} tests passed (100%)',
+        testsBackgroundedHeading:   'THIS RUN WAS BACKGROUNDED — results below may be FALSE.',
+        testsBackgroundedBody:      'Hidden tabs pause animation frames and throttle timers, so timing-sensitive tests stall. Run again with this tab kept in front (don\'t switch tabs or apps) before treating anything below as a real bug.',
+        testsSomeFailedHeading:     'SOME TESTS FAILED',
+        testsIncompleteHeading:     'TESTS INCOMPLETE (timeouts, no real failures)',
+        testsPassed:                '{passed}/{total} tests passed',
+        testsFailedModules:         'Failed modules:',
+        testsTimedOutHeading:       'Timed out, may be incomplete (the count is what rendered; later tests may not have run):',
+        testsModuleRendered:        '{name}: {passed}/{total} rendered',
+        testsWhileBackgrounded:     'while the tab was in the background',
+        testsRerunToConfirm:        'Run again with the tab in front to confirm these.',
+        testsSeeSuiteBrowser:       {
+            browser: 'See the Test Suite Browser for details.',
+            app:     'See the full test suite for details.'
+        },
+        testsOpeningRunner:         'Opening the test runner (separate origin)…',
+        testsRunning:               'Tests running…',
+        testsRunnerClosesItself:    'The runner closes by itself when the tests finish.',
+        testsTimeout:               'The tests timed out. Closing the runner.',
+        durationMinSec:             '{minutes}m {seconds}s',
+        durationSec:                '{seconds}s',
+        // testing-modal-core.js — browser confirm()/prompt() fallbacks
+        confirmFallback:            'Confirm this action?',
+        promptFallback:             'Enter a value:'
     },
 
     // ========================================================================
@@ -3058,6 +3769,7 @@ export const DEFAULT_LABELS = deepFreeze({
 export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     // Core nouns
     'noun.task',
+    'noun.aTask',
     'noun.cycle',
     'noun.routine',
     'noun.miniCycle',
@@ -3090,7 +3802,8 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'action.deleteTaskTitle',
     'action.deleteTaskMessage',
     'action.completeAll',
-    'action.completeAllTitle',
+    'action.completeCycleTitle',
+    'action.clearCompletedTitle',
     'action.completeCycle',
     'action.clearAllTitle',
     'action.deleteAllTitle',
@@ -3099,6 +3812,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'action.taskItemLabel',
     'action.taskItemRecurring',
     'action.searchTasks',
+    'action.searchTasksFiltering',
     'action.searchTasksPlaceholder',
 
     // Task option buttons
@@ -3175,6 +3889,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'stats.currentRoutine',
     'stats.completion',
     'stats.completionRound',
+    'stats.completionTodo',
     'stats.cyclesCompleted',
     'stats.clearedTasks',
     'stats.history',
@@ -3294,6 +4009,8 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'notify.backupCreated',
     'notify.backupSavedToDocuments',
     'notify.backupRestoreError',
+    'notify.restoreNotABackup',
+    'notify.restoreRoutineFile',
     'notify.backupRestored',
     'notify.backupReloading',
     'notify.backupCorruptData',
@@ -3302,8 +4019,8 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'notify.factoryResetPartial',
     'notify.factoryResetBackupFailed',
     'notify.fileTooLarge',
-    'notify.invalidJson',
-    'notify.invalidFormat',
+    'notify.importNotARoutine',
+    'notify.importBackupFile',
     'notify.tcycNotSupported',
     'notify.importOneFileOnly',
     'notify.importDropMcyc',
@@ -3355,6 +4072,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'modal.deleteAllMessage',
     'modal.factoryResetTitle',
     'modal.factoryResetMessage',
+    'modal.factoryResetMessageWithPlugins',
     'modal.factoryResetConfirm',
     'modal.createRoutineTitle',
     'modal.createRoutineMessage',
@@ -3664,7 +4382,34 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'icons.themeDefault',
     'icons.unlocked',
     'icons.locked',
-    'icons.game'
+    'icons.game',
+
+    // Dec 2026: these name the theme's noun ({taskWord}, {aTask}, …), which
+    // getLabel() fills itself, so they change with the theme like an override.
+    'action.filterAllTitle',
+    'action.filterIncompleteTitle',
+    'action.filterCompletedTitle',
+    'action.filterPriorityTitle',
+    'action.filterDueDateTitle',
+    'action.filterRecurringTitle',
+    'action.toggleCompletedAria',
+    'action.addTaskInputLabel',
+    'action.taskListAria',
+    'action.filterGroupAria',
+    'action.sortGroupAria',
+    'action.sortTipAZ',
+    'action.sortTipZA',
+    'empty.recurringScheduled',
+    'empty.recurringScheduledOne',
+    'recurring.panelHint',
+    'recurring.ariaTaskList',
+    'recurring.ariaAvailableTasks',
+    'recurring.emptyState',
+    'recurring.addTaskTitle',
+    'recurring.selectTasksHeader',
+    'recurring.noAvailableTasks',
+    'recurring.specificDatesDesc',
+    'accessibility.dragHandleAddTask'
 ]));
 
 // ============================================================================

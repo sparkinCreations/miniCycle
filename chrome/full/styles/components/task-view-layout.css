@@ -315,6 +315,12 @@
    Visible (with subtle background tint) while drag is in progress;
    brightens fully when the dragged element is currently inside the zone.
    `pointer-events: none` ensures it never intercepts the drag pointer.
+   It stacks ABOVE the element being dragged (--z-task-view-dock-marker, one
+   over --z-task-view-dragging): at --z-content the dragged card covered its
+   own marker during a mouse drag, so the zone was invisible exactly when it
+   was needed. Arrow-key moves clear the inline z-index, which is why the
+   marker only ever showed there (found Dec 2026). The marker is translucent
+   and ignores the pointer, so drawing it on top hides nothing and blocks nothing.
    ----------------------------------------------------------------------------- */
 .tvl-snap-target {
     position: absolute;
@@ -324,7 +330,7 @@
     border-radius: var(--radius-md);
     background: var(--tvl-snap-hover-glow);
     opacity: 0.55;
-    z-index: var(--z-content);
+    z-index: var(--z-task-view-dock-marker);
     /* Center the label inside the rectangle. */
     align-items: center;
     justify-content: center;

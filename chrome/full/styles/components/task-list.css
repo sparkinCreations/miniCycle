@@ -271,13 +271,40 @@ body.dark-mode .empty-state-alldone-hint {
     padding: var(--space-3) var(--space-4);
     text-align: center;
     font-size: var(--font-size-sm);
-    color: var(--color-white-a70);
+    /* Sits on the list frost, under the tasks: the same surface as the empty
+       state, so it takes the same measured ink (utils/readableText.js
+       applyEmptyStateInk). White at 70% read 2.0-2.2:1 on the default
+       gradient (Dec 2026). */
+    color: var(--empty-state-ink, var(--color-navy-deep));
     cursor: pointer;
-    transition: color var(--transition-normal);
+    text-underline-offset: 3px;
 }
 
-.recurring-info-link:hover {
-    color: var(--color-white-a95);
+/* An underline, not a brighter colour: the ink is already the readable one.
+   Pointer devices only, so a tap on a phone does not leave it underlined. */
+@media (hover: hover) {
+    .recurring-info-link:hover {
+        text-decoration: underline;
+    }
+}
+
+body.focus-mode .recurring-info-link {
+    color: var(--empty-state-ink-focus, var(--color-white));
+}
+
+body.has-bg-image:not(.dark-mode) .recurring-info-link {
+    color: var(--color-white);
+    text-shadow: var(--text-shadow-photo);
+}
+
+body.dark-mode .recurring-info-link {
+    color: var(--color-white-a70);
+}
+
+@media (hover: hover) {
+    body.dark-mode .recurring-info-link:hover {
+        color: var(--color-white-a95);
+    }
 }
 
 .recurring-info-link.show {
@@ -438,8 +465,27 @@ body.onboarding-active .complete-all-and-help-window-container {
 .task-content {
     display: flex;
     align-items: center;
-    gap: var(--space-2-5);
+    gap: var(--task-content-gap);
     width: 100%;
+}
+
+/* =============================================================================
+   PLUGIN NOTES
+   The line under a task's name that holds plugins' short notes (the Task
+   Timer's time), made by task/taskNoteRegistry.js only while there is one.
+   Lined up under the task text like the due-date line below. It is not beside
+   the name: on phones the name keeps its right edge free for the three-dots
+   button, and a note there sat under that button (Dec 2026).
+   ============================================================================= */
+
+.task .task-notes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    /* Its left edge meets the task text's (variables.css) */
+    margin-left: var(--task-text-indent);
+    max-width: calc(100% - var(--task-text-indent));
 }
 
 /* =============================================================================
@@ -452,9 +498,9 @@ body.onboarding-active .complete-all-and-help-window-container {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1-5);
-    /* Line up under the task text: checkbox width + the .task-content gap */
-    margin-left: calc(22px + var(--space-2-5));
-    max-width: calc(100% - 22px - var(--space-2-5));
+    /* Its left edge meets the task text's (variables.css) */
+    margin-left: var(--task-text-indent);
+    max-width: calc(100% - var(--task-text-indent));
     padding: var(--space-1) var(--space-2-5);
     border: 1px solid var(--theme-input-border, var(--color-black-a12));
     border-radius: var(--radius-full);
@@ -676,7 +722,14 @@ dialog.due-date-picker-overlay[open] {
         );
     backdrop-filter: blur(12px) saturate(1.3);
     -webkit-backdrop-filter: blur(12px) saturate(1.3);
-    padding: 5px var(--space-8) 5px var(--space-8); /* Symmetric L/R padding to clear search icon and keep text centered */
+    /* The right side clears the search button: its measured reach
+       (ui/taskSearch.js syncTitleReach) plus a gap, so the "6 of 12" pill
+       never sits over the title and a long title wraps first (the icon's own
+       room until it is measured). The left keeps the row's own 32px and does
+       not mirror the reach: nothing sits there (the card's drag handle is
+       outside the row), and a long title gets that width back. A short title
+       sits a little left of centre while the pill shows. */
+    padding: 5px calc(var(--title-search-reach, var(--space-7)) + var(--space-1)) 5px var(--space-8);
     border: 1px solid var(--color-white-a35);
     border-bottom: 1px solid var(--color-blue-96c8ff-a20);
     outline: none;
@@ -796,6 +849,33 @@ dialog.due-date-picker-overlay[open] {
 
 .task-search-btn.active svg {
     stroke-width: 2.75;
+}
+
+/* A collapsed search that hides tasks (ui/taskSearch.js): the button becomes
+   a pill with the count, "6 of 12", in the icon's own colour, so it reads on
+   the light title bar, the dark one and a photo alike. The title keeps clear
+   of it (.mini-cycle-title, --title-search-reach). A red dot until Dec 2026. */
+.task-search-count {
+    display: none;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.task-search-btn--filtering {
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+    border-radius: var(--radius-full);
+}
+
+.task-search-btn--filtering::before {
+    opacity: 0.16;
+}
+
+.task-search-btn--filtering .task-search-count {
+    display: inline;
 }
 
 .task-search-input-row {
@@ -1028,7 +1108,7 @@ body > .edit-focus-overlay.search-page-overlay.active {
 }
 
 .task input {
-    margin-right: var(--space-2-5);
+    margin-right: var(--task-checkbox-margin-right);
     cursor: pointer;
 }
 
@@ -1049,8 +1129,9 @@ body > .edit-focus-overlay.search-page-overlay.active {
 .task input[type="checkbox"] {
     appearance: none;
     -webkit-appearance: none;
-    width: 22px;
-    height: 22px;
+    width: var(--task-checkbox-size);
+    height: var(--task-checkbox-size);
+    margin-left: var(--task-checkbox-margin-left);   /* was the browser's default; set so --task-text-indent can count it */
     aspect-ratio: 1/1;
     border-radius: 50%;
     border: 2px solid var(--color-neutral-b4b4b4-a60);

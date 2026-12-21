@@ -55,6 +55,16 @@
   --theme-notify-info:    var(--color-notify-info);
   --theme-notify-recurring: var(--color-notify-recurring);
 
+  /* Danger fill — the background of every button that destroys or resets
+     (.btn-danger, the Testing modal's red buttons). --color-error #dc3545 gave
+     WHITE text 4.53:1: a pass by 0.03. This darker red gives 6.50:1, and the
+     .btn hover (brightness 0.9) 7.6:1. --theme-error stays bright: it is also
+     error text, borders and icon fills, where this would read too dark on a
+     dark surface. A theme that overrides --theme-danger-fill owns its own
+     contrast. */
+  --color-danger-fill: #b02a37;       /* 6.50:1 */
+  --theme-danger-fill: var(--color-danger-fill);
+
   /* App-specific action colors */
   --color-complete-btn: #08c352;
   --color-complete-btn-hover: #0ad65a;
@@ -414,7 +424,7 @@
   --menu-bg:              linear-gradient(180deg, #e3f2fd 0%, #4a90c2 100%);
   --menu-shadow:          0 4px 6px rgba(0, 0, 0, 0.1);
   --menu-header-text:     rgba(8, 29, 58, 0.81);
-  --menu-date-text:       rgba(0, 0, 0, 0.5);
+  --menu-date-text:       rgba(0, 0, 0, 0.7);   /* 0.5 read 3.7:1 on the menu glass (Dec 2026) */
   --menu-section-bg:      rgba(255, 255, 255, 0.5);
   --menu-section-border:  rgba(255, 255, 255, 0.3);
   /* #555555 until Sep 2026, which measured 2.15:1 against the bottom of the
@@ -522,6 +532,30 @@
   --space-12-5: 50px;   /* 12.5 units */
   --space-20: 80px;     /* 20 units */
   --space-30: 120px;    /* 30 units */
+
+  /* Button heights (buttons.css). Every .btn is at least --btn-touch-target
+     tall: the size a finger can hit. .btn-compact draws at --btn-compact-height
+     and keeps the touch target with an invisible margin, for a button in a list
+     row beside other controls, where a full-height one made the row taller
+     than its neighbours (Plugins rows in Customize Task Buttons, Dec 2026). */
+  --btn-touch-target: 44px;
+  --btn-compact-height: 32px;
+  /* A round icon-only button drawn smaller than the touch target (.btn-icon
+     sized with --btn-icon-size); the tap area stays --btn-touch-target. The
+     Task panel's play / pause beside the time (Dec 2026). */
+  --btn-icon-size-small: 36px;
+
+  /* A task row's checkbox (task-list.css) and where the task's text starts
+     after it: the lines under the text (the due date, plugin notes) are set in
+     by --task-text-indent so their left edge meets the text's. Until Dec 2026
+     they used 22px + one gap and sat 14px short: the checkbox's own left
+     margin (the browser's default 4px, now set here) and its right margin were
+     left out of the sum. */
+  --task-checkbox-size: 22px;
+  --task-checkbox-margin-left: var(--space-1);
+  --task-checkbox-margin-right: var(--space-2-5);
+  --task-content-gap: var(--space-2-5);
+  --task-text-indent: calc(var(--task-checkbox-margin-left) + var(--task-checkbox-size) + var(--task-checkbox-margin-right) + var(--task-content-gap));
 
   /* ═══════════════════════════════════════════════════════════════════════════
      TYPOGRAPHY
@@ -728,6 +762,7 @@
   --z-elevated: 5;                   /* Progress bars, internal stacking */
   --z-task-view-handle: 10;          /* Task View Layout: drag handle (above task content) */
   --z-task-view-dragging: 20;        /* Task View Layout: element being dragged (above handles) */
+  --z-task-view-dock-marker: 21;     /* Task View Layout: "Drop to dock" marker — above the element being dragged, which would otherwise hide the place it docks to */
   --z-edit-focus: 50;                /* Edit focus overlay (below header) */
   --z-onboarding-scrim: 50;          /* Fade strip under welcome banner during onboarding scroll */
   --z-header: 100;                   /* Fixed header */
@@ -1081,9 +1116,6 @@
   --color-red-dc3545-a10: rgba(220, 53, 69, 0.1);
   --color-red-dc3545-a20: rgba(220, 53, 69, 0.2);
   --color-red-dc3545-a30: rgba(220, 53, 69, 0.3);
-  --color-red-dc3545-a80: rgba(220, 53, 69, 0.8);
-  --color-red-dc3545-a90: rgba(220, 53, 69, 0.9);
-  --color-red-e55353: #e55353;
   --color-red-e74c3c: #e74c3c;
   --color-red-f44336-a15: rgba(244, 67, 54, 0.15);
   --color-red-f44336-a18: rgba(244, 67, 54, 0.18);
@@ -1095,6 +1127,7 @@
   --color-red-ffb8c8: #ffb8c8;
   /* Orange */
   --color-orange-c87132: #c87132;
+  --color-orange-8c4f23: #8c4f23;   /* Habit Tracker badge detail: white 6.4:1 */
   --color-orange-e8924a: #e8924a;
   --color-orange-fdba74: #fdba74;
   --color-orange-ffe0b8: #ffe0b8;
@@ -1107,6 +1140,7 @@
   --color-green-008000: #008000;
   --color-green-124609: #124609;
   --color-green-22a05e: #22a05e;
+  --color-green-187042: #187042;    /* Fitness badge detail: white 6.1:1 */
   --color-green-28a745-a60: rgba(40, 167, 69, 0.6);
   --color-green-28a745-a80: rgba(40, 167, 69, 0.8);
   --color-green-2e7d32: #2e7d32;
@@ -1128,6 +1162,7 @@
   /* Cyan */
   --color-cyan-00a093-a40: rgba(0, 160, 147, 0.4);
   --color-cyan-0a8db5: #0a8db5;
+  --color-cyan-07637f: #07637f;     /* Cleaning badge detail: white 6.8:1 */
   --color-cyan-117a8b: #117a8b;   /* App Diagnostics' info buttons: white on it 5.0:1 */
   --color-cyan-17a2b8-a10: rgba(23, 162, 184, 0.1);
   --color-cyan-20a8d8: #20a8d8;

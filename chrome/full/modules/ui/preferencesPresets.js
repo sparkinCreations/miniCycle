@@ -163,7 +163,7 @@ const quickPresets = () => ({
 /**
  * Apply a quick preset theme
  * @param {string} presetKey - The preset key
- * @param {Object} callbacks - { saveColor, resetAllColors, loadSavedColors, updatePreview, applyCustomColors, pushToUndoStack, updateUndoButton, isDefaultTheme, showNotification }
+ * @param {Object} callbacks - { saveColor, resetAllColors, loadSavedColors, updatePreview, applyCustomColors, pushToUndoStack, updateUndoButton, isDefaultTheme, showNotification, isDarkMode, lightModeAction }
  */
 export function applyQuickPreset(presetKey, callbacks) {
     const preset = quickPresets()[presetKey];
@@ -194,7 +194,24 @@ export function applyQuickPreset(presetKey, callbacks) {
     }
 
     callbacks.updateUndoButton();
-    callbacks.showNotification?.(getLabel('notify.themeApplied', { vars: { name: preset.name } }), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
+    notifyColorsApplied(preset.name, callbacks);
+}
+
+/**
+ * "Applied" — or, in dark mode, which keeps its own colours, that they were
+ * saved and show in light mode, with a button there. A plain "Applied" over an
+ * unchanged dark screen read as if the preset had failed (Dec 2026).
+ * @param {string} name
+ * @param {{ showNotification?: Function, isDarkMode?: Function, lightModeAction?: Function }} deps
+ * @param {string} [lightKey] - the label said in light mode
+ */
+function notifyColorsApplied(name, deps, lightKey = 'notify.themeApplied') {
+    if (deps.isDarkMode?.() && deps.lightModeAction) {
+        deps.showNotification?.(getLabel('notify.themeAppliedInDark', { vars: { name } }), 'info',
+            UI_TIMEOUTS.NOTIFICATION_PERSISTENT, { actionButton: deps.lightModeAction() });
+        return;
+    }
+    deps.showNotification?.(getLabel(lightKey, { vars: { name } }), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
 }
 
 // ============================================================================
@@ -210,6 +227,7 @@ export function promptSavePreset(deps, renderPresetsList) {
     if (deps.showPromptModal) {
         deps.showPromptModal({
             title: getLabel('modal.savePresetTitle'),
+            icon: 'save',
             message: getLabel('modal.savePresetMessage'),
             placeholder: getLabel('modal.savePresetPlaceholder'),
             confirmText: getLabel('button.save'),
@@ -269,7 +287,7 @@ export function savePreset(name, deps, renderPresetsList) {
 /**
  * Load a preset's colors
  * @param {string} presetId - ID of the preset to load
- * @param {Object} deps - Dependencies { AppState, showNotification }
+ * @param {Object} deps - Dependencies { AppState, showNotification, isDarkMode, lightModeAction }
  * @param {Object} callbacks - { pushToUndoStack, loadSavedColors, updatePreview, applyCustomColors, updateUndoButton }
  */
 export function loadPreset(presetId, deps, callbacks) {
@@ -299,7 +317,7 @@ export function loadPreset(presetId, deps, callbacks) {
     callbacks.applyCustomColors();
     callbacks.updateUndoButton();
 
-    deps.showNotification?.(getLabel('notify.presetLoaded', { vars: { name: preset.name } }), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
+    notifyColorsApplied(preset.name, deps, 'notify.presetLoaded');
 }
 
 /**
@@ -352,6 +370,7 @@ export function deletePreset(presetId, deps, renderPresetsList) {
     if (deps.showConfirmationModal) {
         deps.showConfirmationModal({
             title: getLabel('modal.deletePresetTitle'),
+            icon: 'trash',
             message: getLabel('modal.confirmDeletePreset', { vars: { name: preset.name } }),
             confirmText: getLabel('button.delete'),
             cancelText: getLabel('button.cancel'),
@@ -400,6 +419,7 @@ export function exportPreset(presetId, deps) {
         if (deps.showPromptModal) {
             deps.showPromptModal({
                 title: getLabel('modal.exportPresetTitle'),
+                icon: 'file-download',
                 message: getLabel('modal.exportPresetMessage'),
                 defaultValue: code,
                 confirmText: getLabel('button.done'),
@@ -421,6 +441,7 @@ export function promptImportPreset(deps, renderPresetsList) {
     if (deps.showPromptModal) {
         deps.showPromptModal({
             title: getLabel('modal.importPresetTitle'),
+            icon: 'file-upload',
             message: getLabel('modal.importPresetMessage'),
             placeholder: getLabel('modal.importPresetPlaceholder'),
             confirmText: getLabel('button.import'),
@@ -534,9 +555,9 @@ export function renderPresetsList(deps, callbacks) {
             ${swatchHtml}
             <span class="preferences-preset-name" title="${getLabel('preset.renameHint')}">${escapeHtml(preset.name)}</span>
             <div class="preferences-preset-actions">
-                <button class="preferences-preset-btn load-btn" title="${getLabel('preset.loadTitle')}">${getLabel('preset.loadAction')}</button>
-                <button class="preferences-preset-btn export-btn" title="${getLabel('preset.exportTitle')}">${getLabel('preset.exportAction')}</button>
-                <button class="preferences-preset-btn delete-btn" title="${getLabel('preset.deleteTitle')}">${getLabel('preset.deleteAction')}</button>
+                <button class="btn btn-primary btn-sm preferences-preset-btn load-btn" title="${getLabel('preset.loadTitle')}">${getLabel('preset.loadAction')}</button>
+                <button class="btn btn-secondary btn-sm preferences-preset-btn export-btn" title="${getLabel('preset.exportTitle')}">${getLabel('preset.exportAction')}</button>
+                <button class="btn btn-danger btn-sm preferences-preset-btn delete-btn" title="${getLabel('preset.deleteTitle')}">${getLabel('preset.deleteAction')}</button>
             </div>
         `;
 

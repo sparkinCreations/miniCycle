@@ -63,7 +63,7 @@ export function setupConsoleCaptureButtons() {
         if (cc && typeof cc.startAutoConsoleCapture === 'function') {
             cc.startAutoConsoleCapture();
         }
-        appendToTestResults("Auto console capture enabled - will start automatically on next refresh\n\n");
+        appendToTestResults(`${getLabel('diagDebug.autoCaptureEnabled')}\n\n`);
         showNotification(getLabel('notify.debugAutoCaptureEnabled'), "success", UI_TIMEOUTS.NOTIFICATION_LONG);
     });
 
@@ -72,7 +72,7 @@ export function setupConsoleCaptureButtons() {
         if (cc && typeof cc.showAllCapturedLogs === 'function') {
             cc.showAllCapturedLogs();
         } else {
-            appendToTestResults("Console capture function not available\n\n");
+            appendToTestResults(`${getLabel('diagDebug.captureUnavailable')}\n\n`);
         }
     });
 
@@ -81,7 +81,7 @@ export function setupConsoleCaptureButtons() {
         if (cc && typeof cc.showMigrationErrorsOnly === 'function') {
             cc.showMigrationErrorsOnly();
         } else {
-            appendToTestResults("Migration error function not available\n\n");
+            appendToTestResults(`${getLabel('diagDebug.migrationErrorsUnavailable')}\n\n`);
         }
     });
 
@@ -90,7 +90,7 @@ export function setupConsoleCaptureButtons() {
         if (cc && typeof cc.clearAllConsoleLogs === 'function') {
             cc.clearAllConsoleLogs();
         } else {
-            appendToTestResults("Console clear function not available\n\n");
+            appendToTestResults(`${getLabel('diagDebug.clearUnavailable')}\n\n`);
         }
     });
 
@@ -100,7 +100,7 @@ export function setupConsoleCaptureButtons() {
         if (cc && typeof cc.stopConsoleCapture === 'function') {
             cc.stopConsoleCapture();
         }
-        appendToTestResults("Auto console capture disabled\n\n");
+        appendToTestResults(`${getLabel('diagDebug.autoCaptureDisabled')}\n\n`);
         showNotification(getLabel('notify.debugAutoCaptureDisabled'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
     });
 }
@@ -114,14 +114,14 @@ export function setupConsoleCaptureButtons() {
  */
 export function generateDebugReport() {
     const deps = getDeps();
-    appendToTestResults("Generating Debug Report...\n");
+    appendToTestResults(`${getLabel('diagDebug.generatingReport')}\n`);
 
     // Built at once. It used to sit behind a 2-second timer that waited on
     // nothing — every value below is read synchronously.
     {
-        const state = deps.AppState?.get();
+        const state = deps.AppState.get();
         if (!state) {
-            appendToTestResults("No state data available\n\n");
+            appendToTestResults(`${getLabel('diagDebug.noStateData')}\n\n`);
             return;
         }
 
@@ -160,7 +160,8 @@ export function generateDebugReport() {
             }
         };
 
-        appendToTestResults("\n=== DEBUG REPORT ===\n");
+        // Uppercase is the heading's formatting; the test reader finds "=== DEBUG REPORT ===".
+        appendToTestResults(`\n=== ${getLabel('diagDebug.reportHeading').toUpperCase()} ===\n`);
         appendToTestResults(JSON.stringify(report, null, 2));
         appendToTestResults("\n====================\n\n");
 
@@ -172,14 +173,14 @@ export function generateDebugReport() {
  * Display browser information
  */
 export function showBrowserInfo() {
-    appendToTestResults("Browser Information:\n");
-    appendToTestResults(`- User Agent: ${navigator.userAgent}\n`);
-    appendToTestResults(`- Platform: ${navigator.platform}\n`);
-    appendToTestResults(`- Language: ${navigator.language}\n`);
-    appendToTestResults(`- Cookies Enabled: ${navigator.cookieEnabled}\n`);
-    appendToTestResults(`- Online: ${navigator.onLine}\n`);
-    appendToTestResults(`- Viewport: ${window.innerWidth}x${window.innerHeight}\n`);
-    appendToTestResults(`- Screen: ${screen.width}x${screen.height}\n\n`);
+    appendToTestResults(`${getLabel('diagDebug.browserInfoHeading')}\n`);
+    appendToTestResults(`- ${getLabel('diagDebug.userAgent', { vars: { value: navigator.userAgent } })}\n`);
+    appendToTestResults(`- ${getLabel('diagDebug.platform', { vars: { value: navigator.platform } })}\n`);
+    appendToTestResults(`- ${getLabel('diagDebug.language', { vars: { value: navigator.language } })}\n`);
+    appendToTestResults(`- ${getLabel('diagDebug.cookiesEnabled', { vars: { value: navigator.cookieEnabled } })}\n`);
+    appendToTestResults(`- ${getLabel('diagDebug.online', { vars: { value: navigator.onLine } })}\n`);
+    appendToTestResults(`- ${getLabel('diagDebug.viewport', { vars: { width: window.innerWidth, height: window.innerHeight } })}\n`);
+    appendToTestResults(`- ${getLabel('diagDebug.screen', { vars: { width: screen.width, height: screen.height } })}\n\n`);
 
     showNotification(getLabel('notify.debugBrowserInfo'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
 }
@@ -192,22 +193,23 @@ export function showBrowserInfo() {
  * Display service worker information
  */
 export function showServiceWorkerInfo() {
-    appendToTestResults("Service Worker Information:\n");
+    appendToTestResults(`${getLabel('diagDebug.swInfoHeading')}\n`);
+    const yesNo = (flag) => getLabel(flag ? 'diagDebug.yes' : 'diagDebug.no');
 
     getServiceWorkerInfo().then(info => {
-        appendToTestResults(`- Supported: ${info.supported ? 'Yes' : 'No'}\n`);
-        appendToTestResults(`- Registered: ${info.registered ? 'Yes' : 'No'}\n`);
+        appendToTestResults(`- ${getLabel('diagDebug.swSupported', { vars: { value: yesNo(info.supported) } })}\n`);
+        appendToTestResults(`- ${getLabel('diagDebug.swRegistered', { vars: { value: yesNo(info.registered) } })}\n`);
 
         if (info.registered) {
-            appendToTestResults(`- Scope: ${info.scope}\n`);
-            appendToTestResults(`- State: ${info.state}\n`);
-            appendToTestResults(`- Version: ${info.version}\n`);
-            appendToTestResults(`- Update Available: ${info.updateAvailable ? 'YES' : 'NO'}\n`);
-            appendToTestResults(`- Script URL: ${info.scriptURL}\n`);
+            appendToTestResults(`- ${getLabel('diagDebug.swScope', { vars: { scope: info.scope } })}\n`);
+            appendToTestResults(`- ${getLabel('diagDebug.swState', { vars: { state: info.state } })}\n`);
+            appendToTestResults(`- ${getLabel('diagDebug.swVersion', { vars: { version: info.version } })}\n`);
+            appendToTestResults(`- ${getLabel('diagDebug.swUpdateAvailable', { vars: { value: yesNo(info.updateAvailable) } })}\n`);
+            appendToTestResults(`- ${getLabel('diagDebug.swScriptUrl', { vars: { url: info.scriptURL } })}\n`);
         }
 
         if (info.error) {
-            appendToTestResults(`- Error: ${info.error}\n`);
+            appendToTestResults(`- ${getLabel('diagDebug.swError', { vars: { error: info.error } })}\n`);
         }
 
         appendToTestResults("\n");
@@ -219,55 +221,55 @@ export function showServiceWorkerInfo() {
  * Test service worker update functionality
  */
 export function testServiceWorkerUpdate() {
-    appendToTestResults("Testing Service Worker Update...\n");
+    appendToTestResults(`${getLabel('diagDebug.swTestingUpdate')}\n`);
     showNotification(getLabel('notify.debugSwTesting'), "info", UI_TIMEOUTS.NOTIFICATION_LONG);
 
     if (!('serviceWorker' in navigator)) {
-        appendToTestResults("Service Workers not supported in this browser\n\n");
+        appendToTestResults(`${getLabel('diagDebug.swNotSupported')}\n\n`);
         showNotification(getLabel('notify.debugSwNotSupported'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
         return;
     }
 
     navigator.serviceWorker.getRegistration().then(registration => {
         if (!registration) {
-            appendToTestResults("No Service Worker registered\n");
-            appendToTestResults("Try refreshing the page to register the Service Worker\n\n");
+            appendToTestResults(`${getLabel('diagDebug.swNotRegistered')}\n`);
+            appendToTestResults(`${getLabel('diagDebug.swRefreshToRegister')}\n\n`);
             showNotification(getLabel('notify.debugSwNotFound'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
             return;
         }
 
-        appendToTestResults(`Service Worker found: ${registration.scope}\n`);
-        appendToTestResults(`- State: ${registration.active?.state || 'unknown'}\n`);
+        appendToTestResults(`${getLabel('diagDebug.swFound', { vars: { scope: registration.scope } })}\n`);
+        appendToTestResults(`- ${getLabel('diagDebug.swState', { vars: { state: registration.active?.state || getLabel('diagDebug.unknown') } })}\n`);
 
         if (registration.waiting) {
-            appendToTestResults("Update available - activating...\n");
+            appendToTestResults(`${getLabel('diagDebug.swActivatingUpdate')}\n`);
 
             registration.waiting.postMessage({ type: 'SKIP_WAITING' });
 
             registration.addEventListener('updatefound', () => {
-                appendToTestResults("New Service Worker installing...\n");
+                appendToTestResults(`${getLabel('diagDebug.swInstalling')}\n`);
             });
 
             setTimeout(() => {
-                appendToTestResults("Update process initiated\n");
-                appendToTestResults("Page will refresh to complete update\n\n");
+                appendToTestResults(`${getLabel('diagDebug.swUpdateStarted')}\n`);
+                appendToTestResults(`${getLabel('diagDebug.swRefreshToFinish')}\n\n`);
                 showNotification(getLabel('notify.debugSwTestComplete'), "success", UI_TIMEOUTS.NOTIFICATION_SHORT);
             }, 1000);
 
         } else {
-            appendToTestResults("Checking for updates...\n");
+            appendToTestResults(`${getLabel('diagDebug.swCheckingUpdates')}\n`);
 
             registration.update().then(() => {
-                appendToTestResults("Update check completed\n");
+                appendToTestResults(`${getLabel('diagDebug.swCheckDone')}\n`);
 
                 setTimeout(() => {
                     navigator.serviceWorker.getRegistration().then(updatedReg => {
                         if (updatedReg && updatedReg.waiting) {
-                            appendToTestResults("New version found and installed!\n");
-                            appendToTestResults("Ready to activate on next refresh\n");
+                            appendToTestResults(`${getLabel('diagDebug.swNewVersionInstalled')}\n`);
+                            appendToTestResults(`${getLabel('diagDebug.swActivatesOnRefresh')}\n`);
                             showNotification(getLabel('notify.debugSwUpdateAvailable'), "success", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
                         } else {
-                            appendToTestResults("No updates available - you're on the latest version\n");
+                            appendToTestResults(`${getLabel('diagDebug.swUpToDate')}\n`);
                             showNotification(getLabel('notify.debugSwUpToDate'), "info", UI_TIMEOUTS.NOTIFICATION_LONG);
                         }
                         appendToTestResults("\n");
@@ -275,13 +277,13 @@ export function testServiceWorkerUpdate() {
                 }, 2000);
 
             }).catch(error => {
-                appendToTestResults(`Update check failed: ${error.message}\n\n`);
+                appendToTestResults(`${getLabel('diagDebug.swCheckFailed', { vars: { error: error.message } })}\n\n`);
                 showNotification(getLabel('notify.debugSwCheckFailed'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
             });
         }
 
     }).catch(error => {
-        appendToTestResults(`Error accessing Service Worker: ${error.message}\n\n`);
+        appendToTestResults(`${getLabel('diagDebug.swAccessError', { vars: { error: error.message } })}\n\n`);
         showNotification(getLabel('notify.debugSwAccessError'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
     });
 }

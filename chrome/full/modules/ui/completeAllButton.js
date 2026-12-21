@@ -7,10 +7,11 @@
  * changed: a rebuild mid-press would restart the press animation
  * (uiBoot / focusMode play it via replayAnimationClass).
  *
- * Pure leaf module (DOM + icons + constants) so it can be imported statically.
+ * Pure leaf module (DOM + icons + constants + labels) so it can be imported statically.
  */
 import { createIconElement } from '../utils/icons.js';
 import { DOM_CLASSES } from '../core/constants.js';
+import { getLabel } from '../labels/labelResolver.js';
 
 /**
  * @param {HTMLElement|null} btn - #completeAll
@@ -19,6 +20,10 @@ import { DOM_CLASSES } from '../core/constants.js';
  */
 export function renderCompleteAllButton(btn, isToDoMode, label) {
     if (!btn) return;
+    // The tooltip says what THIS mode's press does. It was one fixed label,
+    // "Complete all checked tasks", in every mode — wrong for To-Do's Clear,
+    // and not what Complete Cycle does either (Dec 2026). Theme words fill in.
+    btn.title = getLabel(isToDoMode ? 'action.clearCompletedTitle' : 'action.completeCycleTitle');
     const kind = isToDoMode ? 'clear' : 'cycle';
     const text = ` ${label}`;
     if (btn.dataset.glyph === kind && btn.lastChild?.nodeType === Node.TEXT_NODE && btn.lastChild.nodeValue === text) return;

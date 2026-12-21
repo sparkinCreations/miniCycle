@@ -27,6 +27,7 @@ import { DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, DEFAU
 import { priorityFields } from '../utils/priorityLevel.js';
 import { ICONS } from '../utils/icons.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { clearOptionName } from '../labels/themeWords.js';
 
 // Add-recurring-task flow (splits-plan Priority 4). Static import, matching the
 // other five sub-modules in this family; they are plain functions with no DI, so
@@ -40,7 +41,7 @@ import {
 } from './recurringPanelAddTask.js';
 import { animateDialogClose } from '../utils/dialogClose.js';
 import { restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.js';
-import { autoClearFields, getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
+import { autoClearFields, getActiveRoutineId, getAutoClearMode, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { getRecurringPauseState } from './recurringTemplate.js';
 import { setTaskRecurringState } from '../task/taskUtils.js';
 // Boot-time helpers — single source of truth for button-visibility + info-link so
@@ -790,8 +791,9 @@ export class RecurringPanelManager {
         const paused = pauseState !== null;
         const heldByPin = pauseState === 'pinned';
         const pauseBtn = document.createElement("button");
-        const pauseLabel = getLabel(heldByPin ? 'recurring.unpinToResume'
-            : (paused ? 'recurring.resumeRecurring' : 'recurring.pauseRecurring'));
+        const pauseLabel = heldByPin
+            ? getLabel('recurring.unpinToResume', { vars: { clearOption: clearOptionName(getAutoClearMode(cycleData)) } })
+            : getLabel(paused ? 'recurring.resumeRecurring' : 'recurring.pauseRecurring');
         pauseBtn.title = pauseLabel;
         pauseBtn.setAttribute("aria-label", pauseLabel);
         pauseBtn.setAttribute("aria-pressed", paused ? "true" : "false");
@@ -802,14 +804,21 @@ export class RecurringPanelManager {
 
         item.appendChild(checkbox);
         item.appendChild(textSpan);
+        // The badge and the buttons as one group: when a long name leaves no
+        // room beside it, the group moves under the name together, and the name
+        // keeps the row's width (recurring.css). Until Dec 2026 they shared the
+        // line and squeezed a long name until it split mid-word.
+        const actions = document.createElement("span");
+        actions.className = DOM_CLASSES.RECURRING_ITEM_ACTIONS;
         if (paused) {
             const badge = document.createElement("span");
             badge.className = "recurring-paused-badge";
             badge.textContent = getLabel(heldByPin ? 'recurring.pausedPinnedBadge' : 'recurring.pausedBadge');
-            item.appendChild(badge);
+            actions.appendChild(badge);
         }
-        item.appendChild(pauseBtn);
-        item.appendChild(removeBtn);
+        actions.appendChild(pauseBtn);
+        actions.appendChild(removeBtn);
+        item.appendChild(actions);
 
         // ✅ MEMORY LEAK FIX: No listeners added - handled by recurringPanelEvents.js delegation
 
@@ -846,7 +855,8 @@ export class RecurringPanelManager {
             // pausing it on top would turn an automatic hold into a manual one
             // that outlives the pin. Say how to resume instead.
             if (pausing && getRecurringPauseState(getRoutine(state, activeCycleId), template) === 'pinned') {
-                this.deps.showNotification(getLabel('notify.recurringUnpinToResume'), 'info', UI_TIMEOUTS.NOTIFICATION_MEDIUM, { icon: 'lock' });
+                const clearOption = clearOptionName(getAutoClearMode(getRoutine(state, activeCycleId)));
+                this.deps.showNotification(getLabel('notify.recurringUnpinToResume', { vars: { clearOption } }), 'info', UI_TIMEOUTS.NOTIFICATION_MEDIUM, { icon: 'lock' });
                 return;
             }
             await this.deps.updateAppState(draft => {
@@ -920,6 +930,7 @@ export class RecurringPanelManager {
         })();
         this.deps.showConfirmationModal({
             title: getLabel('modal.removeRecurringTitle'),
+            icon: 'repeat',
             message: getLabel('modal.removeRecurringMessage', { vars: { name: task.text } }),
             confirmText: getLabel('modal.removeRecurringConfirm'),
             cancelText: getLabel('button.cancel'),
@@ -1229,7 +1240,7 @@ export class RecurringPanelManager {
             const nextOccurrenceText = pauseState === 'manual'
                 ? getLabel('recurring.pausedSummary')
                 : pauseState === 'pinned'
-                    ? getLabel('recurring.pausedPinnedSummary')
+                    ? getLabel('recurring.pausedPinnedSummary', { vars: { clearOption: clearOptionName(getAutoClearMode(currentCycle)) } })
                     : (template?.nextScheduledOccurrence
                         ? this.deps.formatNextOccurrence(template.nextScheduledOccurrence)
                         : null);

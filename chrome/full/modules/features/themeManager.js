@@ -34,6 +34,7 @@ import { isClickOnNotification } from '../ui/modalUtils.js';
 import { announce } from '../utils/announce.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { applyReadableTextColors, applyEmptyStateInk } from '../utils/readableText.js';
+import { lookHiddenByDarkMode, isDarkModeOn, lightModeAction } from '../utils/darkModeLook.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -132,6 +133,10 @@ const VOCAB_THEME_CSS_VARS = {
 // below are set as INLINE styles on <body> and outrank any stylesheet rule.
 // Only the direct `background` property on body.style needs manual management.
 let _darkModeObserver = null;
+
+// Said once per visit: someone who keeps a theme for the day and dark mode for
+// the night switches every evening, and needs telling once, not nightly.
+let _hiddenLookNoticeShown = false;
 
 function _setupDarkModeObserver() {
     if (_darkModeObserver) return;
@@ -306,6 +311,17 @@ function _refreshLiveLensLabels() {
     _setMenuButtonLabel(DOM_IDS.MENU_TASK_OPTIONS, 'menu.taskOptions', 'menu.taskOptionsTitle');
     _setMenuButtonLabel(DOM_IDS.OPEN_RECURRING_PANEL, 'menu.recurring', 'menu.recurringTitle');
 
+    // Drag handles' hover tooltip: the handle's name (which may name the theme's
+    // noun, "add habit input") joined with the double-click and keys hints. The generic sweep below
+    // re-resolves the name (data-label-aria-key) but cannot join two labels.
+    const dragKeys = getLabel('accessibility.dragHandleKeys');
+    const dragMouse = getLabel('accessibility.dragHandleMouse');
+    _deps.querySelectorAll(DOM_SELECTORS.TVL_HANDLE).forEach(handle => {
+        const nameKey = handle.dataset.labelAriaKey;
+        if (!nameKey) return;
+        handle.title = getLabel('accessibility.dragHandleTitle', { vars: { name: getLabel(nameKey), mouse: dragMouse, keys: dragKeys } });
+    });
+
     // Auto-uncheck daily row label and its parent label's title attribute.
     const autoUncheckText = _deps.querySelector(DOM_SELECTORS.AUTO_UNCHECK_ROW_TEXT);
     if (autoUncheckText) {
@@ -347,15 +363,18 @@ function _refreshLiveLensLabels() {
     // here, on every routine/theme change AND on the boot-time refreshThemeLabels()
     // call in finalizeUI(). Keep the tag off interpolated/dynamic text.
     // miniCycle.html's static buttons use it too (Nov 2026), with two more
-    // attributes for the strings that are not text: data-label-aria-key and
-    // data-label-title-key. data-label-count passes a fixed number as {count}
-    // (the milestone badges); it is markup, never state.
-    _deps.querySelectorAll('[data-label-key], [data-label-aria-key], [data-label-title-key]').forEach(el => {
-        const { labelKey, labelAriaKey, labelTitleKey, labelCount } = el.dataset;
+    // attributes for the strings that are not text: data-label-aria-key,
+    // data-label-title-key and (Dec 2026, the search boxes) data-label-placeholder-key.
+    // data-label-count passes a fixed number as {count}
+    // (the milestone badges); it is markup, never state. A label may name the
+    // theme's nouns ({taskWord}, {aTask}, …): getLabel fills those itself.
+    _deps.querySelectorAll('[data-label-key], [data-label-aria-key], [data-label-title-key], [data-label-placeholder-key]').forEach(el => {
+        const { labelKey, labelAriaKey, labelTitleKey, labelPlaceholderKey, labelCount } = el.dataset;
         const opts = labelCount ? { vars: { count: labelCount } } : undefined;
         if (labelKey) el.textContent = getLabel(labelKey, opts);
         if (labelAriaKey) el.setAttribute('aria-label', getLabel(labelAriaKey, opts));
         if (labelTitleKey) el.title = getLabel(labelTitleKey, opts);
+        if (labelPlaceholderKey) el.setAttribute('placeholder', getLabel(labelPlaceholderKey, opts));
     });
 
     // Focus-view pill tabs — the visible text is CSS `content: attr(data-tab-label)`
@@ -632,9 +651,32 @@ export class ThemeManager {
 
             // Update theme color after dark mode change
             this.updateThemeColor();
+
+            if (enabled) this.noticeHiddenLook();
         } catch (error) {
             console.warn('⚠️ Dark mode toggle failed:', error.message);
         }
+    }
+
+    /**
+     * Dark mode was just switched on: if it is hiding a theme or colours of the
+     * user's own, say so, with a button back to light mode. Dark mode paints its
+     * own colours, and nothing told the user theirs were kept, not lost.
+     * @returns {boolean} whether the notice was shown
+     */
+    noticeHiddenLook() {
+        if (_hiddenLookNoticeShown) return false;
+        // Both from state: the settings, and the active routine's theme (the same
+        // source applyTheme() reads; the <html> data-vocab-theme is a copy of it).
+        const look = lookHiddenByDarkMode(_deps.AppState?.get?.()?.settings, _deps.vocabThemeManager?.getActiveTheme?.());
+        if (!look || !_deps.showNotification) return false;
+        _hiddenLookNoticeShown = true;
+        const message = look.kind === 'theme'
+            ? getLabel('notify.darkModeHidesTheme', { vars: { name: look.name } })
+            : getLabel('notify.darkModeHidesColors');
+        _deps.showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
+            { actionButton: lightModeAction(_deps.getElementById) });
+        return true;
     }
     
     /**
@@ -747,10 +789,21 @@ export class ThemeManager {
                     const currentCycleId = getActiveRoutineId(_deps.AppState?.get?.());
                     if (radio.checked && currentCycleId) {
                         vtm.setRoutineTheme(currentCycleId, id);
-                        _deps.showNotification?.(
-                            getLabel('unlock.vocabThemeApplied', { vars: { name: def.name } }),
-                            'success', UI_TIMEOUTS.NOTIFICATION_SHORT
-                        );
+                        // In dark mode the theme's colours wait for light mode;
+                        // a plain "applied" read as if nothing had happened.
+                        // Classic has no colours of its own to hide.
+                        if (isDarkModeOn(_deps.getBody()) && id !== 'classic') {
+                            _deps.showNotification?.(
+                                getLabel('notify.vocabThemeAppliedInDark', { vars: { name: def.name } }),
+                                'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
+                                { actionButton: lightModeAction(_deps.getElementById) }
+                            );
+                        } else {
+                            _deps.showNotification?.(
+                                getLabel('unlock.vocabThemeApplied', { vars: { name: def.name } }),
+                                'success', UI_TIMEOUTS.NOTIFICATION_SHORT
+                            );
+                        }
                         _deps.logHistoryEvent?.('theme_changed', { themeName: def.name, themeId: id });
                         _refreshLiveLensLabels();
                     }

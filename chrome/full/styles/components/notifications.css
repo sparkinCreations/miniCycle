@@ -92,13 +92,15 @@
    ============================================================================= */
 
 .notification.error {
-    background: var(--theme-error, var(--color-error-light));
+    background: var(--theme-notify-error);
     color: var(--color-white);
 }
 
 /* --theme-notify-* rather than --theme-success/--theme-info: those resolve to
    the accent-tuned status colors, which fail AA behind white text
-   (info #17a2b8 = 3.05:1, success #28a745 = 2.9:1). Note the old
+   (info #17a2b8 = 3.05:1, success #28a745 = 2.9:1, error #dc3545 = 4.53:1 —
+   error read --theme-error until Dec 2026, overriding critical.css's own
+   #c0392b with the red it had been darkened away from). Note the old
    `var(--theme-info, fallback)` form could never reach its fallback —
    --theme-info is always defined in variables.css. */
 .notification.success {
@@ -232,6 +234,26 @@
 .notification .notification-close {
     color: inherit;
     opacity: 1;
+}
+
+/* The × itself: the app's SVG in currentColor (notifications.js CLOSE_GLYPH),
+   not the character "✖", which iOS draws as a dark emoji whatever the colour
+   (Dec 2026). Sized to the button's font like the character it replaces. */
+.close-glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 0.8em;
+    height: 0.8em;
+    vertical-align: middle;
+    pointer-events: none;
+}
+
+.close-glyph svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
 }
 .notification .close-btn:hover,
 .notification .notification-close:hover {
@@ -461,6 +483,17 @@ dialog .notification .notification-action-btn {
     flex-shrink: 0;
 }
 
+/* A floating notification that NotificationDialogHost carried into the dialog
+   with #notification-container keeps its own stacked layout (message, then the
+   button). The row above is for notices placed in the dialog's content: on a
+   floating one the button took the width and the message wrapped a word or two
+   per line (seen Dec 2026 with "Switch to light mode" over Personalization). */
+dialog #notification-container .notification:not(.notification-titled) .notification-content.notification-has-action {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
 /* =============================================================================
    RECURRING NOTIFICATION CONTENT LAYOUT
    ============================================================================= */
@@ -479,7 +512,6 @@ dialog .notification .notification-action-btn {
     margin: var(--space-1) 0 var(--space-2);
     font-size: var(--font-size-xs);
     line-height: 1.4;
-    opacity: 0.92;
 }
 
 .notification.recurring .recurring-info-note[hidden] {
@@ -489,15 +521,17 @@ dialog .notification .notification-action-btn {
 .notification.recurring .recurring-task-name {
     margin-bottom: var(--space-2);
     font-size: var(--font-size-sm);
-    opacity: 0.9;
 }
 
-/* "Change Settings" expand button */
+/* "Change Settings" expand button. A DARK tint: the white one lifted the teal
+   under the button's white text to 3.9:1 (Dec 2026); darkening it raises it.
+   (The task name and the info note above lost their 0.9 fades for the same
+   reason: 4.4 and 4.5:1 on the teal, now 5.0.) */
 .notification.recurring .show-quick-actions {
     display: inline-block;
     margin-top: var(--space-2);
     padding: var(--space-1-5) var(--space-3);
-    background: var(--color-white-a15);
+    background: var(--color-black-a20);
     border: 1px solid var(--color-white-a30);
     border-radius: var(--radius-xs);
     color: var(--color-white);
@@ -507,7 +541,7 @@ dialog .notification .notification-action-btn {
 }
 
 .notification.recurring .show-quick-actions:hover {
-    background: var(--color-white-a25);
+    background: var(--color-black-a34);
 }
 
 .notification.recurring .show-quick-actions.hidden {

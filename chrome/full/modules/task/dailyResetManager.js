@@ -31,6 +31,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { formatLocalDate } from '../recurring/recurringDateUtils.js';
 import { applyTaskStatusLabel } from './taskUtils.js';
 import { getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
+import { getIcon } from '../utils/icons.js';
 
 
 const APPSTATE_SUBSCRIBER_KEY = 'dailyResetManager';
@@ -382,7 +383,7 @@ export class DailyResetManager {
         overlay.setAttribute('aria-labelledby', DOM_IDS.AUTO_UNCHECK_TIME_TITLE);
         overlay.innerHTML = `
             <div class="miniCycle-prompt-box has-corner-logo">
-                <h2 id="${DOM_IDS.AUTO_UNCHECK_TIME_TITLE}" class="miniCycle-prompt-title">${title}</h2>
+                <h2 id="${DOM_IDS.AUTO_UNCHECK_TIME_TITLE}" class="miniCycle-prompt-title"><span class="icon" aria-hidden="true">${getIcon('clock')}</span> ${title}</h2>
                 <p class="miniCycle-prompt-message">${message}</p>
                 <input type="time" class="miniCycle-prompt-input auto-uncheck-time-input"
                        value="${formatTimeInput(s.hour, s.minute)}"

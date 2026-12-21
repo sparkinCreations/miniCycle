@@ -58,7 +58,7 @@ body.dark-mode:not([data-theme]) {
     --dark-surface-secondary: #333333;
     --dark-surface-deep: #222222;
     --dark-surface-muted: #5a5a5a;
-    --dark-surface-recurrence: #656565;
+    --dark-surface-recurrence: #4a4a4a;   /* #656565 held its #eaeaea text at 4.9:1, "Appears in…" green at 2.5:1 (Dec 2026) */
     --dark-button-bg: #444444;
     --dark-button-hover-bg: #555555;
     --dark-button-border: rgba(255, 255, 255, 0.15);
@@ -119,7 +119,7 @@ body.dark-mode:not([data-theme]) {
     --dark-mini-modal-bg: #23272e;
     --dark-mini-modal-text: #e2e8f0;
     --dark-next-occurrence-bg: rgba(76, 175, 80, 0.2);
-    --dark-next-occurrence-text: #81c784;
+    --dark-next-occurrence-text: #c8e6c9;   /* #81c784 read 2.5-3.5:1 on its own green tint (Dec 2026) */
     --dark-onboarding-heading: #cecece;
     --dark-cycle-edit-border: #5a9fd4;
     --dark-title-focus: #f8f8f8;
@@ -281,6 +281,7 @@ body.dark-mode .modal-panel {
 
 body.dark-mode .reminders-modal-content,
 body.dark-mode .settings-modal-content,
+body.dark-mode .focus-mode-mode-modal-content,
 body.dark-mode .themes-modal-content,
 body.dark-mode .feedback-modal-content,
 body.dark-mode .mini-cycle-switch-modal-content {
@@ -629,36 +630,14 @@ body.dark-mode .menu-container .menu-grid button:hover {
     border-color: var(--dark-border-hover);
 }
 
-/* Quick Actions title in menu */
-body.dark-mode .quick-actions-menu-row .quick-actions-title {
-    color: var(--dark-text-dim);
-}
 
 /* Menu section headers (ROUTINE ACTIONS, TASK ACTIONS & FEATURES) */
 body.dark-mode .menu-section-header {
     color: var(--dark-text-dim);
 }
 
-/* =============================================================================
-   DARK MODE ABOUT MODAL
-   (background/color/border handled by --theme-stats-* variables)
-   ============================================================================= */
-
-body.dark-mode #about-modal .about-links {
-    background: var(--color-white-a8);
-}
-
-body.dark-mode #about-modal .about-version-badge {
-    background: var(--color-white-a10);
-}
-
-body.dark-mode #about-modal a {
-    color: var(--dark-link-color);
-}
-
-body.dark-mode #about-modal a:hover {
-    color: var(--dark-link-hover);
-}
+/* About modal: no dark-mode overrides. Its colours come from the modal tokens
+   (--modal-*-effective), which are dark-aware (modals.css, colour contract). */
 
 
 
@@ -875,6 +854,13 @@ body.dark-mode .recurring-remove-btn {
 
 body.dark-mode .recurring-task-item.selected .recurring-task-text {
     color: var(--color-white);
+}
+
+/* Not the generic dark .selected: its light green under this row's white
+   text read 2.1:1 (Dec 2026). A green tint, as the Add Task list uses. */
+body.dark-mode .recurring-task-item.selected {
+    background-color: var(--color-green-4caf50-a15);
+    border-color: var(--color-success);
 }
 
 body.dark-mode .toggle-check-btn {
@@ -1185,6 +1171,12 @@ body.dark-mode #quick-dark-toggle {
     border-color: var(--dark-overlay-strong);
 }
 
+/* Home View's Focus View (eye) button keeps its own round glass; only its ink
+   follows the header buttons above (focus-mode.css). */
+body.dark-mode .focus-mode-btn {
+    color: var(--theme-text-primary);
+}
+
 body.dark-mode .quick-actions-btn svg,
 body.dark-mode .routine-switcher-btn svg {
     fill: var(--color-white);
@@ -1314,12 +1306,16 @@ body.dark-mode .preferences-section:not(.collapsed) .preferences-section-header.
     background: var(--dark-border-subtle);
 }
 
-body.dark-mode .preferences-section.collapsed .preferences-section-header.collapsible:hover {
-    background: var(--overlay-light);
+@media (hover: hover) and (pointer: fine) {
+    body.dark-mode .preferences-section.collapsed .preferences-section-header.collapsible:hover {
+        background: var(--overlay-light);
+    }
 }
 
-body.dark-mode .preferences-section-header.collapsible:hover {
-    background: var(--dark-surface-muted);
+@media (hover: hover) and (pointer: fine) {
+    body.dark-mode .preferences-section-header.collapsible:hover {
+        background: var(--dark-surface-muted);
+    }
 }
 
 /* Preview label — transparent on the gradient, not overridden */
@@ -1357,8 +1353,10 @@ body.dark-mode .quick-preset-btn {
     color: var(--dark-text-light);
 }
 
-body.dark-mode .quick-preset-btn:hover {
-    border-color: var(--color-primary);
+@media (hover: hover) and (pointer: fine) {
+    body.dark-mode .quick-preset-btn:hover {
+        border-color: var(--color-primary);
+    }
 }
 
 body.dark-mode .preferences-preset-item {
@@ -1392,47 +1390,16 @@ body.dark-mode .achievements-header {
     border-bottom-color: var(--dark-overlay-light);
 }
 
-body.dark-mode .achievements-title {
-    color: var(--dark-text-light);
-}
-
 body.dark-mode .achievements-summary {
     background: var(--dark-surface-secondary);
-}
-
-body.dark-mode .achievements-stat-value--count,
-body.dark-mode .achievements-stat-label {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .achievements-section-heading {
-    color: var(--dark-text-dim);
 }
 
 body.dark-mode .achievement-card {
     background: var(--dark-surface-secondary);
 }
 
-body.dark-mode .achievement-card-name {
-    color: var(--dark-text-light);
-}
-
-body.dark-mode .achievement-card-description,
-body.dark-mode .achievement-card-date {
-    color: var(--dark-text-dim);
-}
-
 body.dark-mode .achievement-progress-bar {
     background: var(--dark-overlay-light);
-}
-
-body.dark-mode .achievement-legend-reward {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .achievements-empty-state,
-body.dark-mode .achievements-progress-note {
-    color: var(--dark-text-dim);
 }
 
 /* =============================================================================
@@ -1448,30 +1415,8 @@ body.dark-mode .history-header {
     border-bottom-color: var(--dark-overlay-light);
 }
 
-body.dark-mode .history-title {
-    color: var(--dark-text-light);
-}
-
 body.dark-mode .history-tabs {
     border-bottom-color: var(--dark-overlay-light);
-}
-
-body.dark-mode .history-tab {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .history-tab.active {
-    color: var(--color-primary);
-}
-
-body.dark-mode .history-event,
-body.dark-mode .cleared-entry {
-    background: var(--dark-surface-secondary);
-}
-
-body.dark-mode .cleared-entry.selected {
-    background: var(--dark-overlay-medium);
-    border-color: var(--color-primary);
 }
 
 body.dark-mode .cleared-entry-checkbox {
@@ -1484,38 +1429,8 @@ body.dark-mode .cleared-entry.selected .cleared-entry-checkbox {
     border-color: var(--color-primary);
 }
 
-body.dark-mode .history-event-title,
-body.dark-mode .cleared-entry-text {
-    color: var(--dark-text-light);
-}
-
-body.dark-mode .history-event-details,
-body.dark-mode .history-event-timestamp,
-body.dark-mode .cleared-entry-metadata,
-body.dark-mode .history-group-heading {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .history-empty-state {
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .history-recurring-note {
-    background: var(--dark-surface-secondary);
-    color: var(--dark-text-dim);
-}
-
-body.dark-mode .history-achievement-note,
-body.dark-mode .history-recurring-disclaimer {
-    color: var(--dark-text-dim);
-}
-
 body.dark-mode .history-reset-section {
     border-top-color: var(--dark-overlay-light);
-}
-
-body.dark-mode .history-reset-progress-btn {
-    color: var(--dark-text-dim);
 }
 
 body.dark-mode .history-footer {
@@ -1546,8 +1461,10 @@ body.dark-mode .theme-radio-option {
     background: var(--dark-overlay-subtle);
 }
 
-body.dark-mode .theme-radio-option:hover {
-    background: var(--dark-overlay-light);
+@media (hover: hover) and (pointer: fine) {
+    body.dark-mode .theme-radio-option:hover {
+        background: var(--dark-overlay-light);
+    }
 }
 
 body.dark-mode .theme-radio-option:has(input:checked) {

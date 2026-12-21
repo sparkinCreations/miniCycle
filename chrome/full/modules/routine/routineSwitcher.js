@@ -1665,8 +1665,11 @@ export class RoutineSwitcher {
         const clearBtn = this.deps.getElementById(DOM_IDS.ROUTINE_SEARCH_CLEAR);
         const syncClear = () => { if (clearBtn) clearBtn.hidden = !searchInput.value; };
 
-        // Clear search input when modal opens
+        // Clear search input when modal opens — through the filter, which owns
+        // the "No routines match" line. Setting only the value left that line
+        // from the last visit showing beside the full list (Dec 2026 review).
         searchInput.value = '';
+        this.filterRoutineList('');
         syncClear();
 
         // Setup input handler (only once)

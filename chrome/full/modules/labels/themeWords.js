@@ -11,32 +11,41 @@
  *
  * Pure leaf (labels only) so it can be imported statically.
  */
-import { getLabel } from './labelResolver.js';
+import { getLabel, themeNounVars } from './labelResolver.js';
 import { DOM_CLASSES } from '../core/constants.js';
 
 /**
  * @param {Object} [overrides] - e.g. { button } for Focus View's own action label
- * @returns {{tasks: string, taskWord: string, taskOne: string, cycleWord: string, cycleOne: string, completeButton: string, clearButton: string}}
+ * @returns {{tasks: string, taskWord: string, taskOne: string, taskTitle: string, aTask: string, cycles: string, cycleWord: string, cycleOne: string, cycleTitle: string, completeButton: string, clearButton: string}}
  *   tasks — the plural task noun capitalised to open a sentence ("Habits");
  *   taskWord / cycleWord — the plural nouns mid-sentence ("habits", "check-ins");
  *   taskOne / cycleOne — the singular nouns ("habit", "check-in");
+ *   cycles / cycleTitle — the cycle nouns capitalised ("Check-ins", "Check-in");
  *   taskTitle — the singular task noun capitalised for a menu item ("Habit");
+ *   aTask — the singular with its article ("a habit", "an exercise");
  *   completeButton / clearButton — Home View's button names.
  */
 export function themeWordVars(overrides = {}) {
-    const taskWord = getLabel('noun.task', { count: 2 });
-    const taskOne = getLabel('noun.task', { count: 1 });
+    // The nouns come from the resolver, which also supplies them to any label
+    // on its own (Dec 2026); the button names stay here.
     return {
-        tasks: taskWord.charAt(0).toUpperCase() + taskWord.slice(1),
-        taskWord,
-        taskOne,
-        taskTitle: taskOne.charAt(0).toUpperCase() + taskOne.slice(1),
-        cycleWord: getLabel('noun.cycle', { count: 2 }),
-        cycleOne: getLabel('noun.cycle', { count: 1 }),
+        ...themeNounVars(),
         completeButton: getLabel('action.completeCycle'),
         clearButton: getLabel('action.clearCompletedTasks'),
         ...overrides
     };
+}
+
+/**
+ * The per-task clearing option's name in a routine's mode, for wording that
+ * points at it ("Turn Clear on Reset back on to resume"): Clear on Reset in
+ * Auto and Manual Cycle, Marked for Clearing in To-Do. One name everywhere —
+ * the undo summary and the recurring pin messages read it from here.
+ * @param {string} mode - getCycleMode() or getAutoClearMode(); 'todo' is To-Do
+ * @returns {string}
+ */
+export function clearOptionName(mode) {
+    return getLabel(mode === 'todo' ? 'taskOptions.markedForClearing' : 'taskOptions.clearOnReset');
 }
 
 /**

@@ -628,6 +628,10 @@ export class GuidedTourManager {
                 for (const [, tour] of TOUR_DEFINITIONS) {
                     if (tour.stateKey) state.settings[tour.stateKey] = null;
                 }
+                // Plugin introductions are shown once each (taskOptionsCustomizer);
+                // switching prompts on means the next Add of a plugin shows its
+                // introduction again.
+                delete state.settings.pluginIntrosSeen;
             }
             // The Quick Actions view tip is a prompt of the same family, surfaced
             // by quickActionsManager rather than by a tour definition: enabling

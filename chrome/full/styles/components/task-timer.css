@@ -1,0 +1,436 @@
+/* =============================================================================
+   TASK TIMER PLUGIN (modules/other/taskTimerPlugin.js)
+
+   Four surfaces:
+   - its line in the Help window, the running cycle time and Stop
+     (modules/ui/helpLineRegistry.js) — where the cycle time shows by default;
+   - a task's own time on its row, on the notes line under the name
+     (modules/task/taskNoteRegistry.js);
+   - the strip at the bottom of the routine card, drawn into the routine
+     footer slot (modules/ui/routineFooterRegistry.js) — only with the timer's
+     "Show timer strip" setting on;
+   - the Times tab in the History modal (modules/features/historyTabRegistry.js).
+   The Play/Pause task button is styled with the other plugin task buttons in
+   task-options.css.
+
+   Placement and type only. Buttons take their look from the button system
+   (buttons.css); the Help window and the History modal keep their own frames.
+   ============================================================================= */
+
+/* The slot exists only while a plugin has something to show. It never grows
+   or shrinks with the card: the task list above it is what scrolls. */
+.routine-footer-slot {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+}
+
+.task-timer-strip {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--space-10);
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+    border-radius: var(--radius-md);
+    /* The same glass as the help window beside the card, so it follows the
+       theme, dark mode and the Personalization panel settings with it. */
+    background: var(--pref-panel-bg);
+    border: 1px solid var(--pref-panel-border);
+    color: var(--pref-panel-text, var(--help-window-text));
+    -webkit-backdrop-filter: blur(var(--pref-panel-blur));
+    backdrop-filter: blur(var(--pref-panel-blur));
+    font-size: var(--font-size-sm);
+}
+
+body.dark-mode .task-timer-strip {
+    color: var(--pref-panel-text, var(--panel-text-default));
+}
+
+/* Focus View darkens the panel glass and writes on it in white, as it does
+   for the help window (focus-mode.css). */
+body.focus-mode .task-timer-strip {
+    color: var(--color-white);
+}
+
+.task-timer-icon {
+    flex: 0 0 auto;
+    display: inline-flex;
+}
+
+.task-timer-readout {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    row-gap: 0;
+}
+
+/* -----------------------------------------------------------------------------
+   The Help window line. A <p> like every other line in the window, so it takes
+   the window's type and colour; this only lays its parts out in a row. The
+   icon carries .help-window-icon, which Focus View hides (focus-mode.css).
+   ----------------------------------------------------------------------------- */
+.task-timer-line {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+}
+
+/* The question is a sentence, not a row of parts: let it wrap as text. */
+.task-timer-line--asking {
+    display: block;
+}
+
+.task-timer-line .btn {
+    flex: 0 0 auto;
+}
+
+/* -----------------------------------------------------------------------------
+   A task's time on its row: on the notes line under the name (task-list.css
+   places the line), never wrapping, in the row's own text colour. Inherited, not named: the row's colour comes from a different
+   token in dark mode, under a colour preset (--pref-task-text) and on an overdue
+   task, and --theme-task-text alone read 1.21:1 on the Ocean preset's dark rows
+   (measured by test:contrast, Dec 2026).
+   ----------------------------------------------------------------------------- */
+.task-timer-note {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+    color: inherit;
+}
+
+.task-timer-note .task-timer-time {
+    font-weight: var(--font-weight-normal);
+}
+
+/* The task being timed right now. */
+.task-timer-note--running .task-timer-time {
+    font-weight: var(--font-weight-bold);
+}
+
+/* Digits that do not shift as they change. */
+.task-timer-time {
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-semibold);
+}
+
+.task-timer-task {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.task-timer-task-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.task-timer-message {
+    white-space: normal;
+    text-align: left;
+}
+
+.task-timer-actions {
+    flex: 0 0 auto;
+    display: flex;
+    gap: var(--space-1);
+}
+
+/* The question after an interrupted run is a sentence and two buttons: the
+   sentence keeps a readable width beside the icon and the buttons drop under
+   it when the card is too narrow for both. */
+.task-timer-strip--asking {
+    flex-wrap: wrap;
+    padding-block: var(--space-2);
+}
+
+.task-timer-strip--asking .task-timer-readout {
+    flex: 1 1 0;
+    min-width: 12rem;
+}
+
+.task-timer-strip--asking .task-timer-actions {
+    margin-left: auto;
+}
+
+/* -----------------------------------------------------------------------------
+   The Times tab in the History modal
+   ----------------------------------------------------------------------------- */
+
+/* Drawn inside the History modal's tab panel (.history-modal-content, which
+   pads and scrolls it). Colour contract, the same as the History modal's own
+   tabs and the About and Achievements dialogs (modals.css): every line reads
+   the modal's own text colours (--modal-text-effective / -muted-effective,
+   dark-aware and following Personalization) and the dividers are a tint of
+   that text, so they sit on any theme's glass. Until Dec 2026 the secondary
+   lines were the app-wide --theme-text-muted (#717171): on the modal glass
+   over the dimmed page the date and "In progress" measured 2.7-3.2:1 in every
+   light theme. */
+
+.task-timer-history {
+    color: var(--modal-text-effective);
+}
+
+.task-timer-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.task-timer-cycle {
+    border: 1px solid color-mix(in srgb, var(--modal-text-effective) 20%, transparent);
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-3);
+}
+
+.task-timer-cycle-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    cursor: pointer;
+}
+
+.task-timer-cycle-heading,
+.task-timer-cycle-total {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.task-timer-cycle-total {
+    align-items: flex-end;
+    flex: 0 0 auto;
+}
+
+.task-timer-cycle-title {
+    font-weight: var(--font-weight-semibold);
+}
+
+.task-timer-cycle-when,
+.task-timer-cycle-note,
+.task-timer-task-reason,
+.task-timer-cycle-empty,
+.task-timer-history-empty {
+    font-size: var(--font-size-sm);
+    color: var(--modal-text-muted-effective);
+}
+
+.task-timer-task-list {
+    list-style: none;
+    margin: var(--space-2) 0 0;
+    padding: var(--space-2) 0 0;
+    border-top: 1px solid color-mix(in srgb, var(--modal-text-effective) 20%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.task-timer-task-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+}
+
+.task-timer-task-row .task-timer-task-name {
+    flex: 1 1 auto;
+}
+
+.task-timer-task-row .task-timer-task-reason {
+    flex: 0 0 auto;
+}
+
+.task-timer-cycle-empty {
+    margin: var(--space-2) 0 0;
+}
+
+.task-timer-history-empty {
+    margin: var(--space-4) 0;
+    text-align: center;
+}
+
+/* Show older (left, when there is more) and Delete history (right). */
+.task-timer-history-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+.task-timer-history-tools .btn[hidden] {
+    display: none;
+}
+
+.task-timer-history-tools .btn-danger {
+    margin-left: auto;
+}
+
+/* -----------------------------------------------------------------------------
+   The introduction's diagrams (taskTimerPlugin introSlides; the dialog is
+   ui/pluginIntroDialog.js). Small mock-ups of the real parts, in the theme's
+   colours so they look like the user's app; decorative (hidden from screen
+   readers, the slide text says it).
+   ----------------------------------------------------------------------------- */
+.task-timer-intro-task {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 280px;
+}
+
+/* The task's button bar sits on the row's top edge, as .task-options does. */
+.task-timer-intro-bar {
+    display: flex;
+    gap: var(--space-1);
+    margin-bottom: calc(-1 * var(--space-1));
+    position: relative;
+    z-index: 1;
+}
+
+.task-timer-intro-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    width: 100%;
+    max-width: 280px;
+    padding: var(--space-2) var(--space-2-5);
+    box-sizing: border-box;
+    border-radius: var(--radius-md);
+    background: var(--theme-task-bg, var(--color-white));
+    color: var(--theme-task-text, var(--theme-text-on-surface));
+    box-shadow: var(--shadow-card);
+    text-align: left;
+}
+
+.task-timer-intro-check {
+    flex: 0 0 auto;
+    width: var(--task-checkbox-size);
+    height: var(--task-checkbox-size);
+    border-radius: var(--radius-full);
+    border: 2px solid var(--color-neutral-b4b4b4-a60);
+    box-sizing: border-box;
+}
+
+.task-timer-intro-name {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.task-timer-intro-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 26px;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    background: var(--theme-task-bg, var(--color-white));
+    color: var(--theme-task-text, var(--theme-text-on-surface));
+    box-shadow: var(--shadow-card);
+    font-size: var(--font-size-sm);
+}
+
+/* The button the slide is about: the play / pause button, as it looks while timing. */
+.task-timer-intro-button.active {
+    background: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
+}
+
+.task-timer-intro-line {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3-75);
+    border-radius: var(--radius-2xl);
+    border: 1px solid var(--pref-panel-border);
+    background: var(--pref-panel-bg);
+    color: var(--pref-panel-text, var(--help-window-text));
+    font-size: var(--font-size-sm);
+}
+
+.task-timer-intro-stop {
+    padding: var(--space-1) var(--space-2-5);
+    border-radius: var(--radius-md);
+    border: 1px solid currentColor;
+    font-weight: var(--font-weight-semibold);
+}
+
+.task-timer-intro-times {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1-5);
+    width: 100%;
+    max-width: 280px;
+    padding: var(--space-2-5) var(--space-3);
+    box-sizing: border-box;
+    border-radius: var(--radius-md);
+    background: var(--theme-task-bg, var(--color-white));
+    color: var(--theme-task-text, var(--theme-text-on-surface));
+    box-shadow: var(--shadow-card);
+    font-size: var(--font-size-sm);
+    text-align: left;
+}
+
+.task-timer-intro-times .task-timer-cycle-summary,
+.task-timer-intro-times .task-timer-task-row {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.task-timer-intro-times .task-timer-cycle-summary {
+    font-weight: var(--font-weight-semibold);
+}
+
+/* "Cycles" / "To-Do tasks": once the tab has both kinds of time (Dec 2026). */
+.task-timer-history-section {
+    margin: var(--space-2) 0 0;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+}
+
+.task-timer-history-section:first-child {
+    margin-top: 0;
+}
+
+/* A To-Do task's day sits under its name. */
+.task-timer-todo-list .task-timer-cycle-when {
+    display: block;
+}
+
+/* Clear this cycle's time, at the end of the cycle in progress, on the
+   right like Delete timer history below it. */
+.task-timer-cycle .task-timer-clear-cycle {
+    display: flex;
+    width: fit-content;
+    margin: var(--space-2) 0 0 auto;
+}
+
+/* "Tap a cycle to see each task's time", over the list (Dec 2026). */
+.task-timer-history-hint {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-sm);
+    color: var(--modal-text-muted-effective);
+}
+
+.task-timer-history-hint[hidden] {
+    display: none;
+}

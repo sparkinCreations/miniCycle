@@ -137,6 +137,7 @@ export async function shareCurrentRoutine() {
         const choice = await new Promise((resolve) => {
             _deps.showChoiceModal({
                 title: getLabel('modal.shareModeTitle'),
+                icon: 'share-nodes',
                 message: getLabel('modal.shareModeMessage', { vars: { name: cycle.title || activeCycle } }),
                 choices: [
                     { text: getLabel('modal.shareRoutineOnly'), value: 'routine', description: getLabel('modal.shareRoutineOnlyDesc') },
@@ -211,6 +212,7 @@ export async function shareCurrentRoutine() {
     if (showConfirmationModal) {
         showConfirmationModal({
             title: getLabel('notify.shareRoutineUnsupportedTitle'),
+            icon: 'share-nodes',
             message: getLabel('notify.shareRoutineUnsupportedMessage'),
             confirmText: getLabel('routine.download'),
             cancelText: getLabel('button.cancel'),

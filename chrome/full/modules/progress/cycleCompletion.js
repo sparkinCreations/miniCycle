@@ -48,10 +48,11 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, APP_VERSION, SOUNDS } from '../core/constants.js';
+import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLabel, getIcon } from '../labels/labelResolver.js';
 import { announce } from '../utils/announce.js';
+import { applyTaskStatusLabel } from '../task/taskUtils.js';
 import { areAllTasksComplete, getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 
 // ============================================================================
@@ -131,29 +132,40 @@ export function showCompletionAnimation() {
     animation.innerHTML = `<span aria-hidden="true">${getIcon('cycleComplete')}</span>`;
 
     document.body.appendChild(animation);
-
-    // While the first-run welcome banner is showing, the task list is shifted
-    // down (or sits at a focus-mode-offset position) — viewport center may
-    // sit above the task list, making the centered checkmark land on the
-    // banner / input bar instead. Translate it to the task list's actual
-    // rendered center so it visually celebrates *that*.
-    if (document.body.classList.contains(DOM_CLASSES.FIRST_RUN_WELCOME_ACTIVE)) {
-        const taskView = document.getElementById(DOM_IDS.TASK_VIEW);
-        if (taskView) {
-            const rect = taskView.getBoundingClientRect();
-            const taskCenterY = rect.top + rect.height / 2;
-            const offset = taskCenterY - window.innerHeight / 2;
-            animation.style.setProperty('--cycle-complete-y-offset', `${offset}px`);
-        }
-    }
+    centerOnRoutineCard(animation);
 
     // Announce to screen readers (theme-sensitive: adapts to active vocabulary theme)
     announce(getLabel('notify.cycleComplete'));
 
-    // Remove the animation after 1.5 seconds
     setTimeout(() => {
         animation.remove();
-    }, 1500);
+    }, UI_TIMEOUTS.CYCLE_CELEBRATION_BADGE);
+}
+
+/**
+ * Put a celebration badge (the checkmark, the To-Do clear) over the middle of
+ * the routine card it celebrates, not the middle of the screen. The card is
+ * usually centred, but the Add-task bar, the Help window or the first-run
+ * banner push it down, and on desktop the user can drag it aside in Home
+ * View; the badge sat above it or beside it (Dec 2026). The middle of the
+ * card's VISIBLE part, so a card scrolled half out of view (the first-run
+ * tour) still gets it on screen. Off screen (Focus View on its Task or Stats
+ * panel) the badge stays in the middle of the screen.
+ * Sets --celebration-x / --celebration-y, which the badge's CSS reads for its
+ * top and left (buttons.css); unset means the middle of the screen.
+ * @param {HTMLElement} badge
+ */
+export function centerOnRoutineCard(badge) {
+    const card = document.querySelector(`#${DOM_IDS.TASK_VIEW} ${DOM_SELECTORS.TASK_CARD}`);
+    if (!card) return;
+    const r = card.getBoundingClientRect();
+    const left = Math.max(r.left, 0);
+    const right = Math.min(r.right, window.innerWidth);
+    const top = Math.max(r.top, 0);
+    const bottom = Math.min(r.bottom, window.innerHeight);
+    if (right - left <= 0 || bottom - top <= 0) return;
+    badge.style.setProperty('--celebration-x', `${Math.round((left + right) / 2)}px`);
+    badge.style.setProperty('--celebration-y', `${Math.round((top + bottom) / 2)}px`);
 }
 
 /**
@@ -170,14 +182,14 @@ export function showClearAnimation() {
     animation.innerHTML = `<span aria-hidden="true">${getIcon('clearComplete')}</span>`;
 
     document.body.appendChild(animation);
+    centerOnRoutineCard(animation);
 
     // Announce to screen readers
     announce(getLabel('accessibility.tasksCleared'));
 
-    // Remove the animation after 1.5 seconds
     setTimeout(() => {
         animation.remove();
-    }, 1500);
+    }, UI_TIMEOUTS.CYCLE_CELEBRATION_BADGE);
 }
 
 /**
@@ -647,6 +659,7 @@ export function checkMiniCycle(options = {}) {
                 _showingDueDateModal = true;
                 deps.showConfirmationModal({
                     title: getLabel('modal.resetTasksTitle'),
+                    icon: 'check-circle',
                     message: getLabel('modal.resetTasksMessage'),
                     confirmText: getLabel('modal.resetTasksConfirm'),
                     cancelText: getLabel('button.cancel'),
@@ -663,9 +676,12 @@ export function checkMiniCycle(options = {}) {
                             deps.resetTasks?.();
                         } else if (lastToggledElement) {
                             // Revert the last checked task so cycle doesn't complete
-                            const checkbox = lastToggledElement.querySelector('input[type="checkbox"]');
+                            const checkbox = lastToggledElement.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
                             if (checkbox) {
                                 checkbox.checked = false;
+                                // The row's accessible name is written, not read from the
+                                // box: without this it kept saying "Completed".
+                                applyTaskStatusLabel(lastToggledElement, false);
                                 // Update AppState to mark task uncompleted
                                 const taskId = lastToggledElement.dataset?.taskId;
                                 if (taskId) {
@@ -684,7 +700,7 @@ export function checkMiniCycle(options = {}) {
                 return;
             }
 
-            // No due dates — auto-reset after 1 second (existing behavior)
+            // No due dates — auto-reset after TASK_TIMEOUTS.AUTO_RESET_DELAY
             // Store expected cycle to verify it hasn't changed during delay
             const expectedCycleId = activeCycleId;
             setTimeout(() => {
@@ -717,7 +733,7 @@ export function checkMiniCycle(options = {}) {
                 }
 
                 deps.resetTasks?.();
-            }, 1000);
+            }, TASK_TIMEOUTS.AUTO_RESET_DELAY);
             return;
         }
     }

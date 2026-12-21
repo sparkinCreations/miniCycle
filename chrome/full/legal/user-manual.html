@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>User Manual - miniCycle</title>
     <link rel="icon" type="image/png" href="../assets/images/logo/pwa-icons/icon-192.png">
+    <link rel="canonical" href="https://minicycle.app/legal/user-manual.html" />
     <link rel="stylesheet" href="static-page-styles.css">
 </head>
 <body>
@@ -24,6 +25,7 @@
                 <li><a href="#customization">Customization</a></li>
                 <li><a href="#data-management">Data Management</a></li>
                 <li><a href="#advanced-features">Advanced Features</a></li>
+                <li><a href="#plugins">Plugins & Task Timer</a></li>
                 <li><a href="#keyboard-shortcuts">Keyboard Shortcuts</a></li>
                 <li><a href="#faq">FAQ</a></li>
                 <li><a href="#support">Support</a></li>
@@ -32,7 +34,7 @@
 
         <div class="section" id="getting-started">
             <h2>Getting Started</h2>
-            <img src="../assets/images/screenshots/Example/user-manual/v4/onboarding.jpg" alt="The miniCycle first-run screen with the logo, tagline, and three choices: Show How Cycles Work, Load a Sample, and Create My First Routine. A Restore from a backup file link sits below them." width="280" style="display: block; margin: 1rem auto;">
+            <img src="../assets/images/screenshots/Example/user-manual/v4/onboarding.jpg" alt="The miniCycle first-run screen with the logo, tagline, and three choices: Show How Cycles Work, Load a Sample Routine, and Create My First Routine. A Restore from a backup file link sits below them." width="280" style="display: block; margin: 1rem auto;">
             <p>Welcome to miniCycle! This user manual will guide you through the features and functionalities of the app.</p>
             <p>miniCycle is a routine manager that handles your repeatable tasks differently than traditional to-do apps.
                 Most task managers treat each task as a one-off item and collect your personal data.
@@ -40,7 +42,7 @@
                 When you complete all your tasks, the cycle is completed and they automatically reset so you can tackle them again.
                 It's perfect for any multi-step process you run more than once — daily routines, shift checklists, and procedures that have to come out the same way every time.</p>
             <img src="../assets/images/screenshots/Example/user-manual/v4/main-view.jpg" alt="Home View showing a Morning Routine with tasks like Make the bed, Drink a glass of water, and Stretch for 10 minutes. Three tasks are checked. The toolbar, task input bar, progress bar, and status bar are visible." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
-            <p>The first time you open miniCycle you choose how to start: <strong>Show How Cycles Work</strong> (a short tour that ends in a working routine), <strong>Load a Sample</strong>, or <strong>Create My First Routine</strong>. Under the choices, <strong>Restore from a backup file</strong> brings back your data from another device or a reinstall, and a line of links goes to <a href="https://sparkincreations.com" target="_blank" rel="noopener noreferrer">sparkinCreations</a> (who make miniCycle), the <a href="https://minicycle.app/pages/product.html" target="_blank" rel="noopener noreferrer">miniCycle</a> product site, and this manual.</p>
+            <p>The first time you open miniCycle you choose how to start: <strong>Show How Cycles Work</strong> (a short tour that ends in a working routine), <strong>Load a Sample Routine</strong>, or <strong>Create My First Routine</strong>. Under the choices, <strong>Restore from a backup file</strong> brings back your data from another device or a reinstall, and a line of links goes to <a href="https://sparkincreations.com" target="_blank" rel="noopener noreferrer">sparkinCreations</a> (who make miniCycle), the <a href="https://minicycle.app/pages/product.html" target="_blank" rel="noopener noreferrer">miniCycle</a> product site, and this manual.</p>
             <ul>
                 <li>Type in the <strong>task input bar</strong> and press <strong>Add</strong> to add a task. The <strong>+ Actions</strong> button in Home View creates a new routine</li>
                 <li>Check off tasks as you complete them</li>
@@ -61,7 +63,7 @@
             <p>Each view contains swipeable panels:</p>
             <ul>
                 <li><strong>Task View:</strong> Your main task list and controls</li>
-                <li><strong>Stats Panel:</strong> Analytics, milestones, and performance tracking (shown above)</li>
+                <li><strong>Stats Panel:</strong> Analytics, milestones, and performance tracking (shown above). In To-Do Mode there are no cycles, so it reads, for example, <strong>6 of 10 tasks completed</strong> and <strong>4 tasks cleared</strong></li>
                 <li><strong>Task card (Focus View only):</strong> One task at a time — the pill switcher in Focus View reads <strong>Task | Routine | Stats</strong></li>
             </ul>
 
@@ -81,6 +83,7 @@
                 <li><strong>Click and drag:</strong> Drag horizontally to switch between Task View and Stats Panel</li>
                 <li><strong>Mouse wheel:</strong> Scroll horizontally to switch views</li>
                 <li><strong>Shift+Arrow keys:</strong> Use Shift+Left/Right arrow keys to switch views (see <a href="#keyboard-shortcuts">Keyboard Shortcuts</a>)</li>
+                <li><strong>Rearrange Home View:</strong> Drag a part of the page by its handle to move it (see <a href="#home-view-layout">Rearranging Home View</a>)</li>
             </ul>
 
             <h3>+ Button</h3>
@@ -88,11 +91,11 @@
             <p>The <strong>+ Actions</strong> button in Home View's toolbar has two options: <strong>Create New Routine</strong>, and a switch for the task input bar. The switch reads <strong>Hide Add Task Bar</strong> while the bar is showing and <strong>Add Tasks</strong> when it is hidden.</p>
 
             <h3>Quick Actions</h3>
-            <p>The hamburger menu (☰) includes a Quick Actions row at the top with shortcut buttons for frequently used features like stats, recently used actions, and more. You can toggle Quick Actions visibility in Settings → Display.</p>
+            <p>The hamburger menu (☰) includes a Quick Actions row at the top with shortcut buttons for features like stats. Its three tabs switch what the row shows: <strong>Pinned</strong> (the actions you chose), <strong>Recent</strong> (the ones you used last) and <strong>Frequent</strong> (the ones you use most). You can also swipe across the tabs. You can toggle Quick Actions visibility in Settings → Display.</p>
 
             <h3>Hamburger Menu</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/hamburger-menu.jpg" alt="The hamburger menu for Morning Routine with a Recently Used strip, collapsible sections for Routine Actions, Task Actions and Features, Rewards and Extras, Help and Support, Legal and Info, and Settings and Personalization, plus Mode Info, Welcome Screen, and Focus View." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
-            <p>The hamburger menu (☰) in the top right corner provides access to all app features organized into collapsible sections: Routine Actions, Task Actions, Rewards, Help, and Settings.</p>
+            <p>The hamburger menu (☰) in the top right corner provides access to all app features organized into collapsible sections: Routine Actions, Task Actions, Rewards, Help, and Settings. Rewards & Extras also holds <strong>Plugins</strong> (see <a href="#plugins-window">The Plugins Window</a>).</p>
         </div>
 
         <div class="section" id="managing-tasks">
@@ -185,6 +188,7 @@
             <h3>To-Do Mode</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/todo-mode.jpg" alt="To-Do Mode on the Weekly Cleaning routine with 2 chores checked and a Clear Chores button below the list." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
             <p>Completed tasks are removed instead of reset. Works like a traditional to-do list — perfect for one-time tasks, shopping lists, or projects.</p>
+            <p>A recurring task you clear is not gone: it comes back when it is next due. So when a Clear includes one, the Help window says both, for example <strong>1 task cleared · 1 recurring task will return on schedule</strong>. The cleared count is the one Statistics shows. A recurring task paused in the Recurring panel is listed as paused, because it will not come back until you resume it.</p>
 
             <h3>Cleared Tasks</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/tasks-cleared.jpg" alt="To-Do Mode showing the broom animation after clearing, with a 2 chores cleared message in the status bar and two chores remaining." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
@@ -263,6 +267,7 @@
 
             <h3>Importing Routines</h3>
             <p>Import .mcyc files from other devices or users using the hamburger menu (☰) → Routine Actions → "Import", the "Import Routine" button in the routine switcher, or the import button at the top of <a href="#browse-routines">Browse Routines</a>. You can also drag and drop .mcyc files directly into the app window.</p>
+            <p>If you already have a routine with the same name, miniCycle asks what to do. <strong>Keep both</strong> imports it beside yours with a number added, for example "Morning (2)". <strong>Replace "Morning"</strong> puts the file's tasks, progress and history in place of yours: the routine keeps its place in your list, and before anything changes a safety copy of all your routines is saved in Settings → Data Management → Automatic Backups, where <strong>Restore</strong> brings the old one back. Replace asks you to confirm first.</p>
             <p>If miniCycle is installed as a PWA (see below), you can open .mcyc files directly from your device's file manager and they will be imported automatically.</p>
 
             <h3>Installing as a PWA</h3>
@@ -312,7 +317,7 @@
             <h2>Customization</h2>
             <h3>Dark Mode</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/dark-mode.jpg" alt="Morning Routine in dark mode with dark gray task cards and white text. Three tasks are checked and the progress bar is partly filled." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
-            <p>Toggle dark mode using the moon/sun icon in the lower right corner, or through Settings. Each theme has its own dark mode variant.</p>
+            <p>Toggle dark mode using the moon/sun icon in the lower right corner, or through Settings. Dark mode uses its own colors, so a color preset, colors you picked, and a theme's colors are hidden while it is on. They are kept, not lost: switch back to light mode to see them. miniCycle tells you when dark mode is hiding them, with a button back to light mode.</p>
 
             <h3>Themes</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/themes.jpg" alt="The Theme Settings dialog showing 5 vocabulary theme options: Classic selected, Habit Tracker, Fitness, Scholar, and Cleaning. A Dark Mode checkbox is at the bottom." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
@@ -329,6 +334,16 @@
                 <li>Undo color changes or reset to defaults</li>
             </ul>
             <p>Custom colors only apply when using the Classic theme. Vocabulary themes override custom colors with their own color palette.</p>
+
+            <h3 id="home-view-layout">Rearranging Home View</h3>
+            <p>On a computer with a mouse or trackpad, in a window at least 1024 pixels wide, you can move parts of Home View to where you want them. Five parts can move: the routine card (your task list), the Add task bar, the Help window, the Quick Actions panel, and the Complete Cycle button (Clear in To-Do Mode). Focus View, phones and tablets always use the standard layout.</p>
+            <ul>
+                <li><strong>Move a part:</strong> hover over it to show its drag handle: beside the routine title, the Add task bar or the Complete Cycle button, or above the Help window and the Quick Actions panel. Drag the handle to move the part. Moving the routine card takes the parts attached to it along.</li>
+                <li><strong>Put it back:</strong> drag it toward its usual place until <strong>Drop to dock</strong> appears, then let go. Or double-click its handle to send it straight back.</li>
+                <li><strong>With the keyboard:</strong> press Tab until a handle is selected, then use the arrow keys to move the part (hold Shift for smaller steps). Enter puts it back, and Escape leaves the handle.</li>
+                <li><strong>Undo:</strong> a move can be undone like any other change.</li>
+            </ul>
+            <p>Your layout is saved and comes back the next time you open miniCycle. To put everything back at once, use Settings → Reset Options → <strong>Reset Home View Layout</strong>.</p>
 
             <h3 id="task-option-buttons">Task Option Buttons</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/customize-options.jpg" alt="The Add or Remove Task Buttons dialog for Morning Routine, with a Core Actions section listing Priority Toggle, Rename Task, and Delete Task, a Scheduling section listing Recurring Task and Set Due Date, and a Reset to Default button." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
@@ -348,6 +363,7 @@
                 <li><strong>Move Arrows:</strong> Up/down buttons for reordering tasks</li>
                 <li><strong>Three-Dots Menu:</strong> Alternative to long-press for accessing options</li>
             </ul>
+            <p>The <strong>Plugins</strong> section at the bottom adds plugins and chooses which routines show them, the same as the Plugins window (see <a href="#plugins">Plugins & Task Timer</a>).</p>
 
             <h3>Settings</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/settings.jpg" alt="The Settings dialog showing collapsible sections: Display, Accessibility, Behavior, Data Management, Reset Options, and Advanced. Version v2.672 is shown at the bottom." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
@@ -371,7 +387,8 @@
             </ul>
             <p><strong>Reset Options:</strong></p>
             <ul>
-                <li>Reset Onboarding, Reset Notification Position, Reset Recurring Default, Reset Achievements, Enable Tour Prompts</li>
+                <li>Reset Onboarding, Reset Notification Position, Reset Home View Layout (see <a href="#home-view-layout">Rearranging Home View</a>), Reset Recurring Default, Reset Achievements, Enable Tour Prompts</li>
+                <li><strong>Clear Timer History:</strong> shown once you have added Task Timer. Deletes the saved times of every routine, including the times in progress (see <a href="#task-timer">Task Timer</a>). It cannot be undone.</li>
             </ul>
             <img src="../assets/images/screenshots/Example/user-manual/v4/accessibility-settings.jpg" alt="The Settings Accessibility section expanded, showing toggles for Show Move Arrows, Show Three Dots Menu, Reduced Motion, and High Contrast, and a Font Size dropdown set to Default." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
             <p><strong>Accessibility:</strong></p>
@@ -474,7 +491,7 @@
 
             <h3>Search & Filter</h3>
             <img src="../assets/images/screenshots/Example/user-manual/v4/search-tasks.jpg" alt="The search bar open on Morning Routine with a filter chip and sort options for Default, A-Z, Priority, and Due Date." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
-            <p>Use the search icon to filter tasks by name. A red indicator shows when a filter is active. The search bar appears automatically when you have 3 or more tasks.</p>
+            <p>Use the search icon to filter tasks by name. The search bar appears automatically when you have 3 or more tasks. Opening search brings the search bar into view if the list is scrolled down. Closing the search bar keeps your search, filter and sort in place: while they still hide tasks, the search icon shows how many are on screen, for example "6 of 12" (screen readers hear "showing 6 of 12"). Open search and clear it to see every task again.</p>
             <p>On mobile, tapping the search bar activates a focused overlay that dims the rest of the screen, keeping your attention on the search. Filter chips (All, Incomplete, Completed, Priority, Due Date, Recurring) and sort options (Default, A-Z, Priority First, Due Date) let you narrow results quickly.</p>
             <p>Tap a sort chip that is already selected to reverse it: A–Z becomes Z–A, High first becomes Low first, and soonest due becomes latest due. Hover over a sort chip to see a tip saying the order it gives and what another tap does; screen readers read the same tip. Tasks with no priority or no due date stay at the end either way.</p>
 
@@ -485,6 +502,7 @@
                 <li><strong>Events:</strong> Cycle completions, achievements unlocked, and tasks cleared — with timestamps</li>
                 <li><strong>Cleared Tasks:</strong> Non-recurring tasks removed in To-Do Mode. Select tasks with checkboxes and tap "Recreate Selected" to restore them to your routine. Recurring tasks are not added here — they continue on their own schedule, so there is nothing to restore.</li>
             </ul>
+            <p>With the Task Timer plugin, a third tab, <strong>Times</strong>, lists your timed cycles and tasks (see <a href="#task-timer">Task Timer</a>).</p>
             <img src="../assets/images/screenshots/Example/user-manual/v4/cleared-tasks-history.jpg" alt="The History panel Cleared Chores tab with 2 of 3 chores selected and a Recreate Selected button that restores them to the routine." width="280" loading="lazy" style="display: block; margin: 1rem auto;">
             <p>You can also reset your routine progress (cycle count and history) from the bottom of the History panel.</p>
 
@@ -493,7 +511,63 @@
             <p>View app version and information through the hamburger menu (☰) → "About miniCycle".</p>
 
             <h3>App Diagnostics</h3>
-            <p>Run app health checks, verify data integrity, and view debug information through Settings → Open App Diagnostics & Testing. This includes tools for backup management, data repair, and generating debug reports if you need to troubleshoot an issue.</p>
+            <p>Run app health checks, verify data integrity, and view debug information through Settings → Open App Diagnostics & Testing. <strong>Run Full Diagnostic</strong> checks everything at once and says either that all is healthy or what is wrong and what to do, including when this tab is out of date because your data was changed in another tab, or when other tabs are overwriting each other. The same window has tools for backup management, data repair, and a debug package to send if you need help with an issue.</p>
+        </div>
+
+        <div class="section" id="plugins">
+            <h2>Plugins & Task Timer</h2>
+            <p>Plugins add features to miniCycle. They are off until you add them, and adding one turns it on for this device. You then choose which routines show it.</p>
+
+            <h3 id="plugins-window">The Plugins Window</h3>
+            <p>Open it from the hamburger menu (☰) → Rewards & Extras → <strong>Plugins</strong>. Each plugin has a card that says whether it is added:</p>
+            <ul>
+                <li><strong>Add:</strong> turns the plugin on and shows it in the routine you have open. The first time, a short <strong>How it works</strong> introduction explains it.</li>
+                <li><strong>Show in this routine:</strong> switch the plugin on or off for the routine you have open. Other routines keep their own choice.</li>
+                <li><strong>How it works:</strong> shows the introduction again, any time.</li>
+                <li><strong>Settings:</strong> opens Personalization at the section that holds the plugin's settings.</li>
+                <li><strong>Remove:</strong> turns the plugin off on this device. Its data is kept, so adding it again brings it back as it was.</li>
+            </ul>
+            <p>The same choices are in Customize Task Buttons, in its Plugins section (see <a href="#task-option-buttons">Task Option Buttons</a>). Both show the same thing: a plugin added in one is added in the other.</p>
+            <p><strong>When a plugin is new:</strong> if you were already using miniCycle when a plugin arrived, miniCycle shows you its introduction once, shortly after you open the app. Press <strong>Add</strong> to turn it on in the routine you have open, or <strong>Not now</strong> to close it. It is not shown again either way, and the plugin stays in the Plugins window.</p>
+
+            <h3 id="task-timer">Task Timer</h3>
+            <p>Task Timer adds a play button to each task in the routines it is shown in, and keeps how long each task and each cycle took.</p>
+            <ul>
+                <li><strong>Time a task:</strong> open a task's buttons (the three dots, hovering with a mouse, or a long press) and press play. In Focus View's Task panel, press <strong>Start timer</strong> below the arrows; once a task has time, the button becomes a small play / pause icon beside its time there. On the list, the task's time shows under its name. Pause stops it, and starting another task switches to that one.</li>
+                <li><strong>Where the cycle time shows:</strong> in the Help window, with a Stop button. To see it in a strip under your routine instead, turn on <strong>Timer Strip</strong> in Personalization → Layout; between cycles the strip says how long the last cycle you timed took ("Last timed cycle took 12:34"); a cycle you finish without the timer is not counted there. With the Help window and the Timer Strip both off, the cycle time only counts while a task is being timed.</li>
+                <li><strong>Themes:</strong> the timer uses your routine's theme words, so a Fitness routine shows "Workout time" and "This workout".</li>
+                <li><strong>If miniCycle closes while timing:</strong> the next time you open that routine, the Help window (or the Timer Strip) asks whether to count the time since it closed or stop at the moment it was last open; pressing a task's play or pause button asks the same, then does what you pressed. Nothing is counted until you choose. With the cycle time shown nowhere, it stops at the moment miniCycle was last open.</li>
+            </ul>
+
+            <h3 id="timer-modes">How Timing Works in Each Mode</h3>
+            <p><strong>Auto Cycle and Manual Cycle</strong> share one cycle time:</p>
+            <ul>
+                <li>Your first Start also starts the cycle time. It keeps counting between tasks, so it shows how long the routine took from start to finish.</li>
+                <li>It pauses when you press <strong>Stop</strong>, when you check off the <strong>last task</strong>, when you <strong>switch modes</strong>, and when you switch to another routine. Checking off any other task does not pause it.</li>
+                <li>While it is paused, the Help window shows the cycle time with <strong>Resume</strong>. Resume, or Play on a task, continues the same cycle.</li>
+                <li>Switching between Auto Cycle and Manual Cycle keeps the same cycle: it continues when you start it again.</li>
+                <li>If you undo a cycle's completion, its times come back with it, paused. Press Resume, or Play on a task, to go on.</li>
+            </ul>
+            <p><strong>To-Do Mode</strong> has no cycle time:</p>
+            <ul>
+                <li>Each task keeps its own time. The Help window (or the Timer Strip) shows the <strong>Total</strong> of the tasks still in your list.</li>
+                <li>When you clear a timed task, its time moves to the To-Do section of History → Times. If you undo the clear (or undo deleting a task), its time comes back with it.</li>
+                <li>A task you keep in your list (Marked for Clearing switched off) keeps its time when the list completes. Time it again and it adds to the same total.</li>
+                <li>Time in To-Do Mode never changes your cycle time. A cycle you were timing waits, paused, and continues when you switch back to a cycle mode.</li>
+            </ul>
+            <p>Switching modes while the timer runs pauses it and says so. Start it again when you are ready.</p>
+            <p>To-Do Mode and the cycle modes keep separate times, so a task's time is not on its row after a switch; it is back when you return to the mode you timed it in. The first time you switch a routine that has times, miniCycle tells you so.</p>
+
+            <h3 id="timer-history">Your Times</h3>
+            <p>Open History and choose the <strong>Times</strong> tab, or press <strong>History</strong> on the Timer Strip. Tap or click a cycle to see each task's time:</p>
+            <ul>
+                <li><strong>This cycle:</strong> the cycle in progress, with each task's time. <strong>Clear this cycle's time</strong> sets it back to zero and keeps your finished cycles.</li>
+                <li><strong>Finished cycles:</strong> each with its total and every task's time.</li>
+                <li><strong>To-Do tasks:</strong> appears once a task has To-Do time: the tasks still in your list, then the ones you cleared.</li>
+                <li><strong>Delete timer history:</strong> deletes this routine's finished cycles and cleared To-Do times.</li>
+            </ul>
+            <p>To clear the times of every routine at once, use Settings → Reset Options → <strong>Clear Timer History</strong>. None of these can be undone.</p>
+            <p>miniCycle keeps your times until you delete them; nothing is removed for you. If the timer's history ever fills its storage, the timer tells you it could not save. Delete timer history to make room.</p>
         </div>
 
         <div class="section" id="keyboard-shortcuts">
@@ -634,7 +708,7 @@
             <h3>More Information</h3>
             <p>Visit <a href="https://minicycle.app/pages/product.html">minicycle.app</a>, miniCycle's official site, for the latest updates. The app itself is at <a href="https://minicycle.app">minicycle.app</a>, and this manual is the complete user guide.</p>
 
-            <p class="last-updated">Last updated: October 2026 (v2.655)</p>
+            <p class="last-updated">Last updated: December 2026 (v2.716)</p>
         </footer>
     </main>
     <script src="legal-footer.js"></script>

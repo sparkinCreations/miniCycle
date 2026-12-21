@@ -1,12 +1,14 @@
 /**
  * Quick preset data — the built-in colour presets, without their labels.
  *
- * Pure data, no imports. Two readers:
+ * Pure data and one predicate over it (hasCustomColors), no imports. Readers:
  *   - ui/preferencesPresets.js adds each preset's labels (getLabel, resolved per
  *     call) and renders and applies them in Personalization.
  *   - routine/schemaMigration26.js (retireLegacyColorTheme) applies the Golden or
  *     Ocean preset at boot to a user whose stored colour theme was golden-glow or
  *     dark-ocean, the themes these two presets were made from.
+ *   - utils/darkModeLook.js asks hasCustomColors whether dark mode is hiding
+ *     colours of the user's own.
  *
  * It is its own file so the boot repair can read the colours without importing
  * preferencesPresets, a sub-module preferencesManager loads dynamically with
@@ -28,6 +30,18 @@ export const PRESET_COLOR_KEYS = Object.freeze([
     'clearBtn', 'progressBar', 'cornerBtn', 'statsBg', 'statsText', 'statsProgress',
     'statsDoughnut', 'panelText', 'patternColor'
 ]);
+
+/**
+ * Whether settings hold any colour of the user's own (a hand-picked colour or an
+ * applied preset). Toggles such as `showBgPattern` do not count.
+ * @param {Object} settings
+ * @returns {boolean}
+ */
+export function hasCustomColors(settings) {
+    const colors = settings?.customColors;
+    if (colors === null || typeof colors !== 'object' || Array.isArray(colors)) return false;
+    return PRESET_COLOR_KEYS.some(key => typeof colors[key] === 'string' && colors[key] !== '');
+}
 
 /**
  * preset key -> { swatch: [appBg, listBg], colors: { colorKey: hex } }.

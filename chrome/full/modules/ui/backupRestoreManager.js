@@ -13,6 +13,8 @@ import { isSupportedStoredVersion } from '../utils/schemaVersion.js';
 import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, STORAGE_KEYS, SCHEMA, PRE_MIGRATION_BACKUP_PREFIX, EVENTS, APP_VERSION, LIMITS, BACKUP_TRIGGERS } from '../core/constants.js';
 import { getRoutines } from '../utils/cycleMode.js';
 import { getLabel } from '../labels/labelResolver.js';
+// Pure, DI-free: names backups by the user's calendar day, not UTC's.
+import { formatLocalDate } from '../recurring/recurringDateUtils.js';
 // The iOS / Android app runs in a WebView that does not handle downloads: an
 // <a download> click there goes nowhere. The share sheet (with "Save to Files")
 // is the destination picker on those platforms — same path the routine export
@@ -26,6 +28,10 @@ import { cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../p
 // appState's static import of it) — shared payload validation with the
 // testing modal's IndexedDB restore.
 import { validateStatePayloadString } from '../utils/dataRecovery.js';
+// The `plugins` section of the document: a restore keeps this device's plugin
+// data unless the backup carries its own (pure module, no DI).
+import { describePluginsInBackup, listPluginIdsWithData, preparePluginsForRestore } from '../utils/pluginData.js';
+import { listAvailablePlugins } from '../other/pluginCatalog.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -452,6 +458,49 @@ function getAppStateInstance() {
     return typeof _deps.AppState === 'function' ? _deps.AppState() : _deps.AppState;
 }
 
+/**
+ * The factory reset question. When a plugin has saved something on this device
+ * the question says so: a full wipe deletes that too, which is not what
+ * removing a plugin does (removing keeps its data).
+ * @param {Object|null|undefined} state - The current document
+ * @returns {string}
+ */
+export function buildFactoryResetMessage(state) {
+    return listPluginIdsWithData(state).length > 0
+        ? getLabel('modal.factoryResetMessageWithPlugins')
+        : getLabel('modal.factoryResetMessage');
+}
+
+/** describePluginsInBackup() status → the label that words it. */
+const RESTORE_PLUGIN_LABELS = Object.freeze({
+    restores: 'modal.restorePluginRestores',
+    notAdded: 'modal.restorePluginNotAdded',
+    newer: 'modal.restorePluginNewer',
+    unknown: 'modal.restorePluginUnknown',
+    unreadable: 'modal.restorePluginUnreadable'
+});
+
+/**
+ * The restore question, with the plugins found in the backup and what will
+ * happen to each one's data. Worked out from the file alone, before anything
+ * is changed and without running plugin code. A plugin this version offers is
+ * named by its label; any other by the id in the file (the confirmation modal
+ * escapes its message, so the id is shown as text).
+ * @param {string} message - The question for this kind of restore
+ * @param {string} payload - The document being restored, as a JSON string
+ * @param {ReadonlyArray<Object>} [offered] - Override the catalog (tests)
+ * @returns {string} `message`, unchanged when the backup holds no plugin data
+ */
+export function buildRestoreMessage(message, payload, offered = listAvailablePlugins()) {
+    const found = describePluginsInBackup(payload, offered);
+    if (found.length === 0) return message;
+    const list = found.map(({ id, status }) => {
+        const entry = offered.find(item => item.id === id);
+        return getLabel(RESTORE_PLUGIN_LABELS[status], { vars: { name: entry ? getLabel(entry.nameKey) : id } });
+    }).join(', ');
+    return `${message} ${getLabel('modal.restorePluginsFound', { vars: { list } })}`;
+}
+
 function collectLiteStorageSnapshot() {
     const liteStorage = {};
     let hasLiteData = false;
@@ -744,6 +793,20 @@ function markBackupSaved(AppState) {
 }
 
 /**
+ * The suggested backup file name, dated by the user's own calendar day.
+ *
+ * Until Dec 2026 this was `toISOString().slice(0, 10)`, the UTC date: in any
+ * negative offset an evening backup was named for tomorrow (found in a review;
+ * formatLocalDate's header records the same bug in recurring dates).
+ *
+ * @param {Date} [date] - When the backup is made (defaults to now)
+ * @returns {string} e.g. "mini-cycle-backup-2026-12-10" (no extension)
+ */
+export function defaultBackupName(date = new Date()) {
+    return `mini-cycle-backup-${formatLocalDate(date)}`;
+}
+
+/**
  * Save a backup where the USER chooses. Uses the File System Access API's native
  * "Save As" dialog when the browser has it (Chromium, Electron); otherwise, or if
  * the dialog fails for any reason other than the user closing it, falls back to
@@ -771,7 +834,7 @@ export async function saveBackupFileAs(options = {}) {
         _deps.showNotification(getLabel('notify.backupNoData'), 'error');
         return false;
     }
-    const defaultName = `mini-cycle-backup-${new Date().toISOString().slice(0, 10)}`;
+    const defaultName = defaultBackupName();
     const wanted = options.suggestedName || defaultName;
 
     // Native app: the share sheet IS the "where" — no Save dialog, no name prompt.
@@ -835,7 +898,7 @@ export function downloadBackupFile(options = {}) {
     // storage-full warning that sends the user here in the first place.
     AppState.forceSave?.();
 
-    const defaultName = `mini-cycle-backup-${new Date().toISOString().slice(0, 10)}`;
+    const defaultName = defaultBackupName();
 
     // Returns true only when a file was actually handed to the browser. The
     // factory reset's pre-wipe safety net depends on this: it must not wipe
@@ -870,6 +933,7 @@ export function downloadBackupFile(options = {}) {
     if (!options.skipNamePrompt && _deps.showPromptModal && !isNativeApp()) {
         _deps.showPromptModal({
             title: getLabel('notify.backupNamePrompt'),
+            icon: 'download',
             placeholder: getLabel('notify.backupNamePlaceholder'),
             defaultValue: defaultName,
             confirmText: getLabel('settings.backupAll'),
@@ -1023,6 +1087,37 @@ export function setupRestoreButton() {
 }
 
 /**
+ * True for a single-routine export (.mcyc) rather than a whole backup: a name and
+ * a task list, and none of a backup's document fields. Mirrored, ES5, in the
+ * startup screen's inline restore (miniCycle.html).
+ * @param {object} data - Parsed file
+ * @returns {boolean}
+ */
+export function isRoutineFile(data) {
+    return !!data && typeof data === 'object'
+        && typeof data.name === 'string' && Array.isArray(data.tasks)
+        && data.miniCycleData === undefined && data.type !== 'miniCycle-backup';
+}
+
+/**
+ * The notice a restore ends with. It names what did not land rather than
+ * claiming a full restore: plugin data first (it can hold history the user
+ * cannot rebuild), then the display settings.
+ * @param {boolean} settingsOk - Lite snapshot and extra keys all written
+ * @param {string} pluginStatus - preparePluginsForRestore() status
+ * @returns {{message: string, type: string, duration: number}}
+ */
+function restoreNotice(settingsOk, pluginStatus) {
+    if (pluginStatus === 'partial') {
+        return { message: getLabel('notify.restorePluginDataSkipped'), type: 'warning', duration: UI_TIMEOUTS.NOTIFICATION_PERSISTENT };
+    }
+    if (!settingsOk) {
+        return { message: getLabel('notify.restorePartialSettings'), type: 'warning', duration: UI_TIMEOUTS.NOTIFICATION_PERSISTENT };
+    }
+    return { message: getLabel('notify.backupRestored'), type: 'success', duration: UI_TIMEOUTS.NOTIFICATION_EXTENDED };
+}
+
+/**
  * Process restore data from file
  * @param {string} fileContent - Raw file content
  * @returns {Promise<void>}
@@ -1042,14 +1137,24 @@ async function processRestoreData(fileContent, options = {}) {
         backupData = JSON.parse(fileContent);
     } catch (parseErr) {
         console.error('JSON parse failed:', parseErr.message);
-        _deps.showNotification?.(getLabel('notify.invalidJson'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+        _deps.showNotification(getLabel('notify.restoreNotABackup'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 
     // Validate backup data is an object
     if (typeof backupData !== 'object' || backupData === null) {
         console.error('Invalid backup data type:', typeof backupData);
-        _deps.showNotification(getLabel('notify.invalidFormat'), "error");
+        _deps.showNotification(getLabel('notify.restoreNotABackup'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+        return;
+    }
+
+    // A single routine (.mcyc, from Share / Download) is the likeliest wrong
+    // pick here, so it gets told where it does go. Same test the importer uses
+    // to accept one (cycleImportManager.processImportedData), and checked
+    // before sanitizing, which could reject it with the generic message.
+    if (isRoutineFile(backupData)) {
+        console.error('Restore was given a routine file, not a backup');
+        _deps.showNotification(getLabel('notify.restoreRoutineFile'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 
@@ -1067,7 +1172,7 @@ async function processRestoreData(fileContent, options = {}) {
         sanitizeImportedData(backupData);
     } catch (err) {
         console.error('Sanitization failed:', err);
-        _deps.showNotification?.(getLabel('notify.invalidFormat'), 'error');
+        _deps.showNotification(getLabel('notify.restoreNotABackup'), 'error', UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 
@@ -1080,7 +1185,7 @@ async function processRestoreData(fileContent, options = {}) {
     // migrated at the next boot.
     if (!isSupportedStoredVersion(backupData) || !backupData.miniCycleData) {
         console.error('Unrecognized backup format');
-        _deps.showNotification(getLabel('notify.invalidFormat'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
+        _deps.showNotification(getLabel('notify.restoreNotABackup'), "error", UI_TIMEOUTS.NOTIFICATION_EXTENDED);
         return;
     }
 
@@ -1101,7 +1206,8 @@ async function processRestoreData(fileContent, options = {}) {
     return new Promise((resolve) => {
         showConfirmationModal({
             title: options.title || getLabel('modal.restoreBackupTitle'),
-            message: options.message || getLabel('modal.restoreBackupMessage'),
+            icon: 'upload',
+            message: buildRestoreMessage(options.message || getLabel('modal.restoreBackupMessage'), backupData.miniCycleData),
             confirmText: getLabel('modal.restoreBackupConfirm'),
             cancelText: getLabel('button.cancel'),
             destructive: true,
@@ -1136,6 +1242,7 @@ async function processRestoreData(fileContent, options = {}) {
                     const proceedAnyway = await new Promise((confirmResolve) => {
                         showConfirmationModal({
                             title: getLabel('modal.restoreNoSafetyBackupTitle'),
+                            icon: 'exclamation-triangle',
                             message: getLabel('modal.restoreNoSafetyBackupMessage'),
                             confirmText: getLabel('modal.restoreNoSafetyBackupConfirm'),
                             cancelText: getLabel('button.cancel'),
@@ -1161,6 +1268,18 @@ async function processRestoreData(fileContent, options = {}) {
                 } catch (e) {
                     console.warn('Could not clear undo history before the restore:', e);
                 }
+
+                // Plugin data (the document's `plugins` section): a backup
+                // made before a plugin existed must not wipe what this device
+                // has, and a backup's own section is checked before it lands.
+                // Read the device's state NOW — after the confirmation, before
+                // AppState is neutralised below.
+                const preparedPlugins = preparePluginsForRestore(
+                    backupData.miniCycleData,
+                    getAppStateInstance()?.get?.() ?? null
+                );
+                backupData.miniCycleData = preparedPlugins.payload;
+                const pluginStatus = preparedPlugins.status;
 
                 // Stop AppState from auto-saving
                 neutralizeAppState();
@@ -1190,11 +1309,7 @@ async function processRestoreData(fileContent, options = {}) {
                 // what landed instead of claiming a full restore.
                 const liteOk = restoreLiteStorageSnapshot(backupData.liteStorage);
                 const extrasOk = restoreExtraStorageKeys(backupData.extraStorageKeys);
-                const notice = (liteOk && extrasOk)
-                    ? { message: getLabel('notify.backupRestored'), type: 'success', duration: UI_TIMEOUTS.NOTIFICATION_EXTENDED }
-                    : { message: getLabel('notify.restorePartialSettings'), type: 'warning', duration: UI_TIMEOUTS.NOTIFICATION_PERSISTENT };
-
-                finishRestore('Restore', notice);
+                finishRestore('Restore', restoreNotice(liteOk && extrasOk, pluginStatus));
                 resolve();
             }
         });
@@ -1265,7 +1380,11 @@ export async function listRecentAutoBackups(limit = LIMITS.AUTO_BACKUPS_SHOWN) {
         size: b.metadata?.size || 0
     }));
     const seenStamps = new Set();
-    return [...describe(session, 'session'), ...describe(manual, 'manual'), ...describe(auto, 'auto')]
+    // Of copies with the same contents, the safety copy is kept: it was taken
+    // on purpose, before a restore, a reset or an import's Replace, and is the
+    // one to look for. Until Dec 2026 the session copy from the app's open won,
+    // and the copy taken just before a Replace was hidden behind it.
+    return [...describe(manual, 'manual'), ...describe(session, 'session'), ...describe(auto, 'auto')]
         .filter((b) => Number.isFinite(b.timestamp))
         .filter((b) => {
             if (!b.stamp) return true;
@@ -1322,7 +1441,7 @@ function renderAutoBackupsList(items, { folder = null } = {}) {
 
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.SETTINGS_BTN} ${DOM_CLASSES.SETTINGS_BTN_GHOST} ${DOM_CLASSES.AUTO_BACKUP_RESTORE}`;
+        btn.className = `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM} ${DOM_CLASSES.SETTINGS_BTN} ${DOM_CLASSES.SETTINGS_BTN_GHOST} ${DOM_CLASSES.AUTO_BACKUP_RESTORE}`;
         btn.textContent = getLabel('settings.autoBackupRestore');
         btn.setAttribute('aria-label', getLabel('settings.autoBackupRestoreAria', { vars: { date } }));
         btn.dataset.type = item.type;
@@ -1665,7 +1784,8 @@ export function downloadPreMigrationCopy() {
         refreshPreMigrationCopyControls();
         return false;
     }
-    const stamp = new Date(copy.timestamp).toISOString().slice(0, 10);
+    // The user's calendar day, like every backup name (toISOString() is UTC).
+    const stamp = formatLocalDate(new Date(copy.timestamp));
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1696,6 +1816,7 @@ export async function restorePreMigrationCopy() {
     const date = formatCopyDate(copy.timestamp);
     const confirmed = await new Promise((resolve) => showConfirmationModal({
         title: getLabel('modal.preMigrationRestoreTitle'),
+        icon: 'upload',
         message: getLabel('modal.preMigrationRestoreMessage', { vars: { date } }),
         confirmText: getLabel('modal.preMigrationRestoreConfirm'),
         cancelText: getLabel('button.cancel'),
@@ -1722,6 +1843,7 @@ export async function restorePreMigrationCopy() {
     if (!safetyBackupOk) {
         const proceedAnyway = await new Promise((resolve) => showConfirmationModal({
             title: getLabel('modal.restoreNoSafetyBackupTitle'),
+            icon: 'exclamation-triangle',
             message: getLabel('modal.restoreNoSafetyBackupMessage'),
             confirmText: getLabel('modal.restoreNoSafetyBackupConfirm'),
             cancelText: getLabel('button.cancel'),
@@ -1742,10 +1864,15 @@ export async function restorePreMigrationCopy() {
         console.warn('Could not clear undo history before the restore:', e);
     }
 
+    // The copy predates plugins: keep this device's `plugins` section rather
+    // than wiping it. Only that section changes; the rest stays the copy's
+    // bytes, and the 2.5 → 2.6 migration carries the section through.
+    const restoredRaw = preparePluginsForRestore(copy.raw, getAppStateInstance()?.get?.() ?? null).payload;
+
     // Stop the debounced save from writing the outgoing state over the copy.
     neutralizeAppState();
     try {
-        localStorage.setItem(STORAGE_KEYS.DATA, copy.raw);
+        localStorage.setItem(STORAGE_KEYS.DATA, restoredRaw);
         localStorage.removeItem(copy.key);
     } catch (e) {
         console.error('Could not write the pre-migration copy back:', e);
@@ -1773,6 +1900,7 @@ export async function deletePreMigrationCopy() {
 
     const confirmed = await new Promise((resolve) => _deps.showConfirmationModal({
         title: getLabel('modal.preMigrationDeleteTitle'),
+        icon: 'trash',
         message: getLabel('modal.preMigrationDeleteMessage', { vars: { date: formatCopyDate(copy.timestamp) } }),
         confirmText: getLabel('modal.preMigrationDeleteConfirm'),
         cancelText: getLabel('button.cancel'),
@@ -1890,8 +2018,10 @@ export function setupFactoryResetButton() {
                 "__t",
                 // Plugin storage. The dynamic rule below matches on the app's own
                 // name, so any key that does not carry it survives a "factory"
-                // reset — and pluginIntegrationGuide.js tells plugin authors to
-                // name keys exactly like this one. Add new plugin keys HERE.
+                // reset — and the example tracker plugin (removed Dec 2026)
+                // named its key exactly like this one. Add any such key HERE.
+                // (Plugin data proper lives in the document's `plugins`
+                // section and goes with the document.)
                 // `npm run validate:reset` now gates this: every STORAGE_KEYS
                 // entry must be swept, listed here, or explicitly preserved, so
                 // key #26 fails CI instead of silently outliving the reset.
@@ -2105,7 +2235,8 @@ export function setupFactoryResetButton() {
     resetBtn._clickHandler = () => {
         showConfirmationModal({
             title: getLabel('modal.factoryResetTitle'),
-            message: getLabel('modal.factoryResetMessage'),
+            icon: 'exclamation-triangle',
+            message: buildFactoryResetMessage(getAppStateInstance()?.get?.()),
             confirmText: getLabel('modal.factoryResetConfirm'),
             cancelText: getLabel('button.cancel'),
             destructive: true,

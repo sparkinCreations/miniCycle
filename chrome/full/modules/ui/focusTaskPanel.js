@@ -19,6 +19,17 @@
  *    reacts: on a cycle reset (cycleCount bump) while visible it plays a
  *    short card celebration (UI_TIMEOUTS.FOCUS_TASK_CELEBRATION) and then
  *    renders task 1.
+ *  - Plugins (Dec 2026) reach the card through the same registries as the
+ *    task rows, never with code of their own here: their task buttons are
+ *    drawn LABELLED below the arrows (taskOptionRegistry; Task Timer's
+ *    Start timer), their notes join the indicators row under the name
+ *    (taskNoteRegistry: the card carries the shown task's id) — except a
+ *    note a button names as its own (def.noteId), which sits beside that
+ *    button, the button then an icon (Task Timer: "0:07" ⏸) — and
+ *    while this panel is the one showing, their routine footer (the Timer
+ *    Strip, when the user turned it on) sits at the bottom of this card
+ *    (routineFooterRegistry), so the panel redraws footers on panel and
+ *    view changes.
  *
  * @module ui/focusTaskPanel
  */
@@ -31,6 +42,10 @@ import { getTaskText } from '../task/taskUtils.js';
 import { formatDueLabel } from '../utils/dueDateUtils.js';
 import { sortTasksBySort, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
 import { getActiveRoutine, getActiveRoutineId, getAllDoneHintKey, getCycleMode, getAutoClearMode, getRoutine, getTaskResetIndicator, getAutoClearForMode } from '../utils/cycleMode.js';
+// Plugin extension points: static-only modules, shared with the task list (never through `?v=`).
+import { getTaskOption, getTaskOptionsForRoutine, applyTaskOptionState } from '../task/taskOptionRegistry.js';
+import { renderTaskNotes, clearTaskNotesOn } from '../task/taskNoteRegistry.js';
+import { renderRoutineFooters } from './routineFooterRegistry.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION
@@ -73,6 +88,11 @@ export class FocusTaskPanel {
         this._boundTouchStart = (e) => this._onPanelTouchStart(e);
         this._boundTouchMove = (e) => this._onPanelTouchMove(e);
         this._boundTouchEnd = () => { this._touch.tracking = false; };
+        this._boundPluginClick = (e) => this._onPluginActionClick(e);
+        /** @type {Map<HTMLElement, MutationObserver>} A plugin item -> the watch on its note slot */
+        this._noteSlotObservers = new Map();
+        // The Timer Strip follows the panel the user is on (routineFooterRegistry).
+        this._boundFootersFollow = () => renderRoutineFooters(this.deps.AppState.get());
         this.initialized = false;
     }
 
@@ -111,14 +131,22 @@ export class FocusTaskPanel {
             this._celebrationTimer = null;
         }
         if (this._subscribed) {
-            this.deps.AppState.unsubscribe?.(SUBSCRIBER_KEY, this._onStateChange);
+            this.deps.AppState.unsubscribe(SUBSCRIBER_KEY, this._onStateChange);
             this._subscribed = false;
         }
         if (this._boundSortChanged) {
             this.deps.getBody?.()?.removeEventListener(EVENTS.TASK_SORT_CHANGED, this._boundSortChanged);
             this._boundSortChanged = null;
         }
-        const { completeBtn, prevBtn, nextBtn, panel } = this.elements;
+        const { completeBtn, prevBtn, nextBtn, panel, pluginActions } = this.elements;
+        pluginActions?.removeEventListener('click', this._boundPluginClick);
+        this._noteSlotObservers.forEach(observer => observer.disconnect());
+        this._noteSlotObservers.clear();
+        if (typeof document !== 'undefined') {
+            for (const name of [EVENTS.PANEL_CAROUSEL_CHANGED, EVENTS.FOCUS_MODE_ACTIVATED, EVENTS.FOCUS_MODE_DEACTIVATED]) {
+                document.removeEventListener(name, this._boundFootersFollow);
+            }
+        }
         completeBtn?.removeEventListener('click', this._boundComplete);
         prevBtn?.removeEventListener('click', this._boundPrev);
         nextBtn?.removeEventListener('click', this._boundNext);
@@ -130,10 +158,18 @@ export class FocusTaskPanel {
 
     /**
      * Clear the ‹ › browse override (D2). Called on routine switch, cycle
-     * reset, and — in Phase 2 — when the carousel leaves this panel.
+     * reset, and when the carousel leaves this panel.
+     *
+     * Redraws when it changed anything. The card and the arrows must agree on
+     * which task is shown: _step() works from _currentTask(), so a card left
+     * on the browsed task after the override went made ‹ do nothing (the place
+     * had moved back to the first incomplete task, with nothing before it)
+     * until some later state change redrew it. Dec 2026, reported by the user.
      */
     clearOverride() {
+        if (this._overrideTaskId === null) return;
         this._overrideTaskId = null;
+        this.render();
     }
 
     // ------------------------------------------------------------------
@@ -141,7 +177,7 @@ export class FocusTaskPanel {
     // ------------------------------------------------------------------
 
     _getActiveCycle(state = null) {
-        const s = state || this.deps.AppState.get?.();
+        const s = state || this.deps.AppState.get();
         const cycleId = getActiveRoutineId(s);
         const cycle = cycleId ? getRoutine(s, cycleId) : null;
         return { cycleId: cycleId ?? null, cycle: cycle ?? null };
@@ -198,7 +234,7 @@ export class FocusTaskPanel {
         const tasks = this._getTasks();
         const task = this._currentTask();
 
-        const taskFacing = [position, text, completeBtn, prevBtn?.parentElement].filter(Boolean);
+        const taskFacing = [position, text, completeBtn, this.elements.pluginActions, prevBtn?.parentElement].filter(Boolean);
 
         if (!task) {
             // All complete (or no tasks): all-done state (D5) — the floating
@@ -230,6 +266,11 @@ export class FocusTaskPanel {
             // there, it is just finished.
             card.classList.toggle(DOM_CLASSES.FOCUS_TASK_EMPTY, tasks.length === 0);
             card.style.removeProperty('--focus-task-priority');
+            // No task on the card: no plugin buttons, no task note.
+            delete card.dataset.taskId;
+            [...(this.elements.pluginActions?.children || [])].forEach(item => this._unwatchNoteSlot(item));
+            this.elements.pluginActions?.replaceChildren();
+            clearTaskNotesOn(card);
             return;
         }
 
@@ -273,6 +314,109 @@ export class FocusTaskPanel {
         // ‹ › clamp at the list ends
         prevBtn.disabled = index <= 0;
         nextBtn.disabled = index >= tasks.length - 1;
+
+        // Plugins: the card is this task's note host, and its buttons follow it.
+        card.dataset.taskId = task.id;
+        this._renderPluginActions(task);
+        renderTaskNotes(this.deps.AppState.get());
+    }
+
+    /**
+     * Plugins' task buttons for the shown task, below the arrows, so Complete
+     * task and the arrows keep their place with or without plugins. The same
+     * definitions as the task rows' buttons, drawn labelled ("Start timer").
+     * A button with a note (def.noteId, Task Timer's time) has a slot beside
+     * it that the note registry draws that note into instead of under the
+     * task's name; while the note shows, the button is an icon ("0:07" ⏸,
+     * _watchNoteSlot). An item already there for the same option is kept and
+     * updated, so pressing it (the plugin then writes state, and the state
+     * change redraws the card) does not drop keyboard focus.
+     * @param {Object} task
+     */
+    _renderPluginActions(task) {
+        const host = this.elements.pluginActions;
+        if (!host) return;
+        const state = this.deps.AppState.get();
+        const routineId = getActiveRoutineId(state);
+        const ctx = { taskId: task.id, routineId };
+        const kept = new Map([...host.children].map(item => [item.dataset.pluginItem, item]));
+        const items = getTaskOptionsForRoutine(state, routineId).map(def => {
+            let item = kept.get(def.id);
+            if (!item) item = this._createPluginItem(def);
+            const button = item.querySelector(DATA_SELECTORS.pluginTaskOptionById(def.id));
+            // Which task it acts on, for its click and for refreshTaskOption().
+            button._pluginOptionContext = ctx;
+            applyTaskOptionState(button, def, ctx);
+            return item;
+        });
+        const same = items.length === host.children.length && items.every((item, i) => host.children[i] === item);
+        if (!same) {
+            [...host.children].forEach(item => { if (!items.includes(item)) this._unwatchNoteSlot(item); });
+            host.replaceChildren(...items);
+        }
+    }
+
+    /**
+     * One plugin button on the card, in its item: the button, and before it
+     * the slot for its note when it has one.
+     * @param {Object} def - The task option definition
+     * @returns {HTMLElement}
+     */
+    _createPluginItem(def) {
+        const item = document.createElement('div');
+        item.className = DOM_CLASSES.FOCUS_TASK_PLUGIN_ITEM;
+        item.dataset.pluginItem = def.id;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.classList.add(DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.FOCUS_TASK_PLUGIN_BTN);
+        button.dataset.pluginOption = def.id;
+        button.dataset.pluginOptionLabelled = 'true';
+        if (def.noteId) {
+            const slot = document.createElement('span');
+            slot.className = DOM_CLASSES.FOCUS_TASK_PLUGIN_NOTE;
+            slot.dataset.taskNoteSlotFor = def.noteId;
+            item.appendChild(slot);
+            this._watchNoteSlot(item, slot, button);
+        }
+        item.appendChild(button);
+        return item;
+    }
+
+    /**
+     * The button beside a note is an icon while the note shows and labelled
+     * while it does not. The note comes and goes through the note registry —
+     * after a list render, or a plugin's own refreshTaskNote() — not through
+     * this panel, so the slot is watched rather than read after a render.
+     * childList only: the note's ticking time does not wake it.
+     */
+    _watchNoteSlot(item, slot, button) {
+        const sync = () => button.classList.toggle(DOM_CLASSES.BTN_ICON, slot.childElementCount > 0);
+        sync();
+        if (typeof MutationObserver === 'undefined') return;
+        const observer = new MutationObserver(sync);
+        observer.observe(slot, { childList: true });
+        this._noteSlotObservers.set(item, observer);
+    }
+
+    _unwatchNoteSlot(item) {
+        this._noteSlotObservers.get(item)?.disconnect();
+        this._noteSlotObservers.delete(item);
+    }
+
+    /** A plugin button on the card was pressed: run its definition for the shown task. */
+    async _onPluginActionClick(event) {
+        const button = event.target.closest?.(`[data-plugin-option]`);
+        if (!button || !this.elements.pluginActions.contains(button)) return;
+        const def = getTaskOption(button.dataset.pluginOption);
+        const ctx = button._pluginOptionContext;
+        if (!def || !ctx) return;
+        try {
+            await def.onClick(ctx);
+        } catch (error) {
+            // A failing plugin must not break the card (as on the task rows).
+            console.error(`Task option '${def.id}' failed`, error);
+        }
+        if (button.isConnected) applyTaskOptionState(button, def, ctx);
     }
 
     // ------------------------------------------------------------------
@@ -298,6 +442,12 @@ export class FocusTaskPanel {
 
         const wasCompleted = checkbox.checked;
         this.deps.enableUndoSystemOnFirstInteraction?.();
+        // Auto-advance (D2): drop any browse override BEFORE the change, so the
+        // render its state update triggers shows the first incomplete task.
+        // AppState.update runs its producer and notifies synchronously, so
+        // clearing afterwards (as this did until Dec 2026) left the card on the
+        // task just completed while _currentTask() had already moved on.
+        this._overrideTaskId = null;
         checkbox.checked = !checkbox.checked;
         checkbox.dispatchEvent(new Event('change'));
         this.deps.checkMiniCycle?.({ lastToggledElement: taskEl });
@@ -307,15 +457,11 @@ export class FocusTaskPanel {
         // userProgress (stats home), NOT quickActions counts — those drive
         // the quick-actions MRU UI and must only contain action-button ids.
         if (!wasCompleted) {
-            this.deps.AppState.update?.(s => {
+            this.deps.AppState.update(s => {
                 if (!s.userProgress) s.userProgress = {};
                 s.userProgress.focusTaskCompletions = (s.userProgress.focusTaskCompletions || 0) + 1;
             });
         }
-
-        // Auto-advance (D2): drop any browse override so the next render
-        // shows the first incomplete task.
-        this._overrideTaskId = null;
     }
 
     /** ‹ › browse (D3/D4): step through the FULL task list, clamped. */
@@ -345,8 +491,9 @@ export class FocusTaskPanel {
         const oldActive = getActiveRoutineId(oldState);
 
         if (newActive !== oldActive) {
-            // Routine switch: override + celebration are meaningless now
-            this.clearOverride();
+            // Routine switch: override + celebration are meaningless now.
+            // The field, not clearOverride(): the render below draws it once.
+            this._overrideTaskId = null;
             this._cancelCelebration();
             this.render();
             return;
@@ -358,7 +505,7 @@ export class FocusTaskPanel {
         const newCount = getRoutine(newState, newActive)?.cycleCount ?? 0;
         const oldCount = getRoutine(oldState, oldActive)?.cycleCount ?? 0;
         if (newCount > oldCount) {
-            this.clearOverride();
+            this._overrideTaskId = null; // drawn by the render or the celebration's end below
             if (this._isPanelVisible()) {
                 this._celebrate();
                 return; // render happens when the celebration ends
@@ -457,6 +604,7 @@ export class FocusTaskPanel {
             dueIndicator: byId(DOM_IDS.FOCUS_TASK_DUE_INDICATOR),
             resetIndicator: byId(DOM_IDS.FOCUS_TASK_RESET_INDICATOR),
             completeBtn: byId(DOM_IDS.FOCUS_TASK_COMPLETE_BTN),
+            pluginActions: byId(DOM_IDS.FOCUS_TASK_PLUGIN_ACTIONS),
             prevBtn: byId(DOM_IDS.FOCUS_TASK_PREV_BTN),
             nextBtn: byId(DOM_IDS.FOCUS_TASK_NEXT_BTN),
             alldone: byId(DOM_IDS.FOCUS_TASK_ALLDONE),
@@ -496,6 +644,12 @@ export class FocusTaskPanel {
         add(this.elements.panel, 'touchstart', this._boundTouchStart, { passive: true });
         add(this.elements.panel, 'touchmove', this._boundTouchMove, { passive: true });
         add(this.elements.panel, 'touchend', this._boundTouchEnd, { passive: true });
+        if (this.elements.pluginActions) add(this.elements.pluginActions, 'click', this._boundPluginClick);
+        // Panel or view changes move the plugin footer between this card and
+        // the routine card (destroy() removes these).
+        for (const name of [EVENTS.PANEL_CAROUSEL_CHANGED, EVENTS.FOCUS_MODE_ACTIVATED, EVENTS.FOCUS_MODE_DEACTIVATED]) {
+            document.addEventListener(name, this._boundFootersFollow);
+        }
     }
 
     /** Track a vertical swipe unless it starts on an interactive control. */

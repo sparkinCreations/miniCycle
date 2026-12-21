@@ -159,7 +159,7 @@
     background: var(--pref-chrome-glass, var(--overlay-white-light));
     border: 1px solid var(--chrome-border-color);
     border-radius: var(--chrome-radius);
-    color: var(--pref-chrome-ink, var(--color-navy));   /* white on a dark preset (mode-selector.css) */
+    color: var(--pref-chrome-ink, var(--color-navy-deep));   /* white on a dark preset (mode-selector.css) */
     padding: 5px var(--space-2);
     font-size: var(--font-size-sm);
     cursor: pointer;

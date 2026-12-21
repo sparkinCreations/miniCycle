@@ -484,22 +484,25 @@ export class ModalManager {
             const aboutSpan = document.getElementById(DOM_IDS.ABOUT_VERSION);
             if (aboutSpan) {
                 const metaEl = document.querySelector('meta[name="app-version"]');
-                const buildVersion = (typeof window.getBuildVersion === 'function')
-                    ? window.getBuildVersion()
-                    : ((metaEl && metaEl.getAttribute('content')) || globalThis.APP_VERSION || 'unknown');
-                aboutSpan.textContent = buildVersion;
+                const buildVersion = (typeof globalThis.getBuildVersion === 'function')
+                    ? globalThis.getBuildVersion()
+                    : ((metaEl && metaEl.getAttribute('content')) || globalThis.APP_VERSION);
+                aboutSpan.textContent = buildVersion
+                    ? getLabel('about.version', { vars: { version: buildVersion } })
+                    : getLabel('about.versionUnknown');
             }
 
-            // Re-query SW for latest cache version
-            if ('serviceWorker' in navigator) {
+            // Re-query SW for latest cache version. With no worker to answer,
+            // the line shows the label's placeholder.
+            const swSpan = document.getElementById(DOM_IDS.ABOUT_SW_VERSION);
+            const showCache = (text) => { if (swSpan) swSpan.textContent = text; };
+            if (!('serviceWorker' in navigator)) showCache(getLabel('about.noValue'));
+            else {
                 navigator.serviceWorker.getRegistration().then(reg => {
-                    if (!reg?.active) return;
+                    if (!reg?.active) { showCache(getLabel('about.noValue')); return; }
                     const ch = new globalThis.MessageChannel();
                     ch.port1.onmessage = (evt) => {
-                        const swSpan = document.getElementById(DOM_IDS.ABOUT_SW_VERSION);
-                        if (swSpan && evt.data) {
-                            swSpan.textContent = evt.data.version || 'Unknown';
-                        }
+                        if (evt.data) showCache(evt.data.version || getLabel('about.versionUnknown'));
                     };
                     try { reg.active.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch (_e) { /* SW comm error */ }
                 }).catch(() => {});

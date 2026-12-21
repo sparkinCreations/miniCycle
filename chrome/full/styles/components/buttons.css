@@ -84,7 +84,7 @@ button:disabled {
 body {
     --btn-primary-bg: var(--close-btn-effective);
     --btn-primary-text: var(--menu-close-text, var(--color-white));
-    --btn-danger-bg: var(--theme-error, var(--color-error));
+    --btn-danger-bg: var(--theme-danger-fill);
     --btn-danger-text: var(--color-white);
     /* Secondary is a tint of whatever surface it sits on, so it works on every
        modal colour a theme can set; its text is that surface's own text. */
@@ -104,7 +104,7 @@ body.dark-mode {
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    min-height: 44px;
+    min-height: var(--btn-touch-target);
     padding: var(--space-2-5) var(--space-5);
     border: 1px solid transparent;
     border-radius: var(--radius-md);
@@ -190,12 +190,14 @@ button.secondary:hover {
 }
 
 button.danger {
-    background: var(--theme-error, var(--color-error));
+    background: var(--theme-danger-fill);
     color: var(--color-white);
 }
 
+/* Darker on hover, like .btn — the old lighter red (#e55353) gave white
+   text 3.69:1. */
 button.danger:hover {
-    background: var(--theme-error-light, var(--color-red-e55353));
+    filter: brightness(0.9);
 }
 
 button.success {
@@ -994,6 +996,61 @@ body.hide-help-window .help-window {
     font-size: var(--font-size-xs);
 }
 
+/* Compact: drawn --btn-compact-height tall, for a button in a list row beside
+   other controls, where a full-height one stretched the row past its
+   neighbours. The tap area stays --btn-touch-target: the ::before reaches
+   above and below the drawn button (and to the sides when it is narrower than
+   that), invisibly. Pair with .btn-sm for its padding and type. */
+.btn.btn-compact {
+    position: relative;
+    min-height: var(--btn-compact-height);
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+}
+
+.btn.btn-compact::before {
+    content: '';
+    position: absolute;
+    top: min(0px, calc((100% - var(--btn-touch-target)) / 2));
+    bottom: min(0px, calc((100% - var(--btn-touch-target)) / 2));
+    left: min(0px, calc((100% - var(--btn-touch-target)) / 2));
+    right: min(0px, calc((100% - var(--btn-touch-target)) / 2));
+}
+
+/* Icon only: round, the size of the touch target, with the icon centred and
+   any .btn-label hidden. Give it an aria-label (its visible text is gone).
+   The Focus View Task panel draws a plugin's button this way beside its note
+   (Task Timer: "0:07" and pause), and labelled when there is no note yet
+   ("Start timer"). Keeps its role's colours. A feature may draw it smaller
+   by setting --btn-icon-size (--btn-icon-size-small): the ::before keeps the
+   tap area at --btn-touch-target, as .btn-compact does. */
+.btn.btn-icon {
+    position: relative;
+    width: var(--btn-icon-size, var(--btn-touch-target));
+    height: var(--btn-icon-size, var(--btn-touch-target));
+    min-height: 0;
+    padding: 0;
+    border-radius: var(--radius-full);
+}
+
+.btn.btn-icon::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - var(--btn-touch-target)) / 2));
+}
+
+.btn.btn-icon .btn-label {
+    display: none;
+}
+
+/* The icon alone, centred and a size up. icons.css gives a button's icon
+   0.4em on its right as the gap before its label; with the label hidden that
+   margin pushed the icon 3px left of centre (measured Dec 2026). */
+.btn.btn-icon .icon {
+    margin: 0;
+    font-size: var(--font-size-xl);
+}
+
 .btn-lg {
     padding: var(--space-3-5) var(--space-7);
     font-size: var(--font-size-lg);
@@ -1057,14 +1114,11 @@ body.hide-help-window .help-window {
 
 .mini-cycle-complete-animation {
     position: fixed;
-    top: 50%;
-    left: 50%;
-    /* --cycle-complete-y-offset is set by JS in cycleCompletion.js when the
-       first-run welcome banner is showing, so the green checkmark lands on
-       the task list's actual rendered center instead of viewport center
-       (which can sit above the task list while the banner is active).
-       Defaults to 0px → unchanged viewport-centered behavior. */
-    transform: translate(-50%, calc(-50% + var(--cycle-complete-y-offset, 0px)));
+    /* The middle of the routine card on screen, set by cycleCompletion.js
+       (centerOnRoutineCard); the middle of the screen when it is not shown. */
+    top: var(--celebration-y, 50%);
+    left: var(--celebration-x, 50%);
+    transform: translate(-50%, -50%);
     background: var(--pref-celebration-bg, var(--color-green-4caf4f-a97));
     color: var(--color-black);
     width: 120px;
@@ -1099,8 +1153,9 @@ body.hide-help-window .help-window {
 
 .mini-cycle-clear-animation {
     position: fixed;
-    top: 50%;
-    left: 50%;
+    /* Over the routine card, like the checkmark above (centerOnRoutineCard) */
+    top: var(--celebration-y, 50%);
+    left: var(--celebration-x, 50%);
     transform: translate(-50%, -50%);
     background: var(--color-blue-3b82f6-a90p9);
     color: var(--color-white);

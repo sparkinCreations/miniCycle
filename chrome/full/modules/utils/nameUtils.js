@@ -88,6 +88,20 @@ function routineName(key, routine) {
 }
 
 /**
+ * The key of the routine named exactly `name`, or null: the one an import of
+ * that name can replace (cycleImportManager). Names are compared as
+ * isNameTaken compares them. The first in the map's order when several share it.
+ * @param {Object} existingCycles - The routines map
+ * @param {string} name
+ * @returns {string|null}
+ */
+export function findRoutineKeyByName(existingCycles, name) {
+    if (!existingCycles || typeof existingCycles !== 'object' || typeof name !== 'string' || !name) return null;
+    const found = Object.entries(existingCycles).find(([key, routine]) => !!routine && routineName(key, routine) === name);
+    return found ? found[0] : null;
+}
+
+/**
  * Generate a unique cycle name by appending (2), (3), etc. if needed
  * @param {string} baseName - The desired name
  * @param {Object} existingCycles - The routines map (names are compared by title; see isNameTaken)

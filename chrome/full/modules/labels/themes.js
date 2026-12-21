@@ -72,6 +72,7 @@ export const THEME_DEFINITIONS = {
         unlockAt:    { cycles: 5 },
         labels: {
             'noun.task':                   { one: 'habit',  other: 'habits'  },
+            'noun.aTask':                  'a habit',
             // NOT 'streak'. Every other theme names the cycle after ONE completed
             // session of its activity (workout, study session, clean sweep), and a
             // cycle really is that: one run of the whole routine. A streak is a run
@@ -187,6 +188,7 @@ export const THEME_DEFINITIONS = {
         unlockAt:    { cycles: 25 },
         labels: {
             'noun.task':            { one: 'exercise', other: 'exercises' },
+            'noun.aTask':           'an exercise',
             'noun.cycle':           { one: 'workout',  other: 'workouts'  },
             'action.addTask':              'Add exercise',
             'action.completeCycle':        'Complete Workout',
@@ -295,6 +297,7 @@ export const THEME_DEFINITIONS = {
         unlockAt:    { cycles: 50 },
         labels: {
             'noun.task':            { one: 'topic',         other: 'topics'         },
+            'noun.aTask':           'a topic',
             'noun.cycle':           { one: 'study session', other: 'study sessions' },
             'action.addTask':              'Add topic',
             'action.completeCycle':        'Complete Session',
@@ -403,6 +406,7 @@ export const THEME_DEFINITIONS = {
         unlockAt:    { cycles: 75 },
         labels: {
             'noun.task':            { one: 'chore',       other: 'chores'       },
+            'noun.aTask':           'a chore',
             'noun.cycle':           { one: 'clean sweep', other: 'clean sweeps' },
             'action.addTask':              'Add chore',
             'action.completeCycle':        'Complete Chores',

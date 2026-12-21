@@ -349,8 +349,9 @@ export const MODULE_MANIFESTS = {
         path: '../ui/taskOptionsCustomizer.js',
         phase: PHASES.TASK_MANAGEMENT,
         requires: ['appInit', 'AppState', 'showNotification', 'renderTaskList', 'updateMoveArrowsVisibility', 'startReminders', 'stopReminders', 'DEFAULT_TASK_OPTION_BUTTONS', 'safeAddEventListener', 'getModal'],
-        // modeManager is Phase 5 (CYCLE) but taskOptionsCustomizer is Phase 3 - must be lazy
-        lazyRequires: ['modeManager'],
+        // modeManager is Phase 5 (CYCLE) but taskOptionsCustomizer is Phase 3 - must be lazy.
+        // pluginController is Phase 7 and only read when the modal opens.
+        lazyRequires: ['modeManager', 'pluginController'],
         optionalDeps: ['showTaskOptionsTourNotification', 'hideMainMenu'],
         provides: [],
         provideInstance: 'taskOptionsCustomizer',
@@ -460,7 +461,7 @@ export const MODULE_MANIFESTS = {
         path: '../ui/undoRedoManager.js',
         phase: PHASES.UI_MANAGERS,
         requires: ['appInit', 'AppState', 'showNotification', 'safeAddEventListener', 'refreshUIFromState', 'UIOrchestrator', 'requestUIUpdate'],
-        optionalDeps: ['logHistoryEvent', 'organizeCompletedTasks', 'refreshHistoryIfOpen', 'updateRecurringInfoLink', 'updateHelpWindow', 'syncModeFromToggles', 'refreshThemeLabels', 'updateRecurringPanel', 'refreshTaskViewLayout', 'AppGlobalState'],
+        optionalDeps: ['logHistoryEvent', 'organizeCompletedTasks', 'refreshHistoryIfOpen', 'updateRecurringInfoLink', 'updateHelpWindow', 'syncModeFromToggles', 'refreshThemeLabels', 'updateRecurringPanel', 'refreshTaskViewLayout', 'AppGlobalState', 'checkMiniCycle'],
         provides: ['performStateBasedUndo', 'performStateBasedRedo', 'captureStateSnapshot', 'updateUndoRedoButtons', 'enableUndoSystemOnFirstInteraction', 'wrapAppStateForUndo', 'setupStateBasedUndoRedo', 'initUndoSystemForApp', 'onCycleCreated', 'onCycleRenamed', 'onCycleDeleted', 'onCycleSwitched', 'clearAllUndoHistory', 'closeUndoIndexedDB', 'initUndoIndexedDB'],
         api: 'undo',
         after: ['taskDOM', 'uiOrchestrator']
@@ -523,6 +524,9 @@ export const MODULE_MANIFESTS = {
         phase: PHASES.UI_MANAGERS,
         requires: ['appInit', 'AppState', 'showNotification', 'showPromptModal', 'showConfirmationModal', 'safeAddEventListener', 'hideMainMenu', 'getModal'],
         optionalDeps: ['renderVocabThemes', 'showPersonalizationTourNotification', 'hasActiveNotifications'],
+        // pluginController is Phase 7 and only read when the modal opens
+        // (added plugins' switches in Layout).
+        lazyRequires: ['pluginController'],
         provides: ['applyCustomColors', 'removeCustomColors'],
         provideInstance: 'preferencesManager',
         api: 'ui',
@@ -701,12 +705,17 @@ export const MODULE_MANIFESTS = {
         // could not see this gap: its facade detection knows `this.deps` / `_deps` /
         // `this.m.dependencies` / `this._rawDeps`, but taskCore reads a local
         // `resolvedDeps` alias 41 times.
-        optionalDeps: ['AppGlobalState', 'showCompletionAnimation', 'showClearAnimation', 'handleTaskListMovement', 'logHistoryEvent', 'showMilestoneCelebrationOverlay', 'recordMultipleClearedTasks', 'triggerLogoScan', 'checkAchievements', 'startReminders', 'checkBackupReminderOnTaskClear', 'DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS', 'DEFAULT_TASK_OPTION_BUTTONS', 'animateProgressBarEmpty', 'animateProgressBarFill', 'checkCompleteAllButton', 'checkMiniCycle', 'checkOverdueTasks', 'enableDragAndDropOnTask', 'incrementCycleCount', 'isPerformingUndoRedo', 'isTouchDevice', 'pluginManager', 'recurringPanel', 'updateArrowsInDOM', 'updateMainMenuHeader', 'updateMoveArrowsVisibility', 'updateProgressBar', 'updateRecurringPanelButtonVisibility', 'updateStatsPanel', 'updateCompletedTasksCount', 'requestUIUpdate',
+        optionalDeps: ['AppGlobalState', 'showCompletionAnimation', 'showClearAnimation', 'handleTaskListMovement', 'logHistoryEvent', 'showMilestoneCelebrationOverlay', 'recordMultipleClearedTasks', 'triggerLogoScan', 'checkAchievements', 'startReminders', 'checkBackupReminderOnTaskClear', 'DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS', 'DEFAULT_TASK_OPTION_BUTTONS', 'animateProgressBarEmpty', 'animateProgressBarFill', 'checkCompleteAllButton', 'checkMiniCycle', 'checkOverdueTasks', 'enableDragAndDropOnTask', 'incrementCycleCount', 'isPerformingUndoRedo', 'isTouchDevice', 'recurringPanel', 'updateArrowsInDOM', 'updateMainMenuHeader', 'updateMoveArrowsVisibility', 'updateProgressBar', 'updateRecurringPanelButtonVisibility', 'updateStatsPanel', 'updateCompletedTasksCount', 'requestUIUpdate',
             'validateAndSanitizeTaskInput', 'loadTaskContext', 'createOrUpdateTaskData',
             'createTaskDOMElements', 'setupTaskInteractions', 'finalizeTaskCreation',
             'captureStateSnapshot', 'enableUndoSystemOnFirstInteraction', 'updateUndoRedoButtons',
             'refreshUIFromState', 'helpWindowManager', 'recurringCore',
-            'showConfirmationModal', 'showPromptModal'],
+            'showConfirmationModal', 'showPromptModal', 'updateRecurringInfoLink',
+            // FORWARD-THROUGH → taskCompletion: the immediate respawn check after a
+            // recurring task is completed. Undeclared until Dec 2026, so it was null
+            // and the respawn waited for the watcher's next interval (a journey's
+            // DI-access warning found it).
+            'watchRecurringTasks'],
         provides: ['addTask', 'editTask', 'deleteTask', 'toggleTaskPriority', 'handleTaskCompletionChange', 'resetTasks', 'saveRoutineToState', 'handleCompleteAllTasks'],
         provideInstance: 'taskCore',
         api: 'task',
@@ -903,16 +912,93 @@ export const MODULE_MANIFESTS = {
         deferred: true
     },
 
+    pluginController: {
+        path: '../other/pluginController.js',
+        phase: PHASES.FEATURES,
+        requires: ['appInit', 'AppState', 'ensureModuleLoaded', 'renderTaskList'],
+        provides: [],
+        provideInstance: 'pluginController',
+        api: 'plugins',
+        // The always-loaded half of the plugin feature: reads the catalog
+        // (other/pluginCatalog.js) and the stored choices, and loads the two
+        // deferred modules below only when a plugin is turned on. With no
+        // plugin requested its whole boot cost is one read of state.plugins.
+        // optional: a failure here must cost the plugins section, not the boot.
+        optional: true
+    },
+
+    // Main menu → Rewards & Extras → Plugins: the same plugin choices as
+    // Customize Task Buttons' Plugins section, as a window of its own
+    // (ui/pluginsWindow.js; shared logic in ui/pluginActions.js).
+    pluginsWindow: {
+        path: '../ui/pluginsWindow.js',
+        phase: PHASES.FEATURES,
+        requires: ['AppState', 'showNotification', 'safeAddEventListener'],
+        optionalDeps: ['pluginController', 'preferencesManager', 'hideMainMenu'],
+        provides: [],
+        provideInstance: 'pluginsWindow',
+        api: 'ui',
+        after: ['pluginController', 'preferencesManager', 'menuManager'],
+        // optional: a failure here must cost the menu item, not the boot.
+        optional: true
+    },
+
+    // Offers a plugin once, a moment after launch, to a returning user who
+    // has not added it (ui/pluginAnnouncement.js): the plugin's introduction
+    // with Add and Not now. Which plugins: catalog entries with `announce`.
+    pluginAnnouncement: {
+        path: '../ui/pluginAnnouncement.js',
+        phase: PHASES.FEATURES,
+        requires: ['AppState', 'showNotification'],
+        optionalDeps: ['appInit', 'pluginController', 'isModalOpen'],
+        provides: [],
+        provideInstance: 'pluginAnnouncement',
+        api: 'ui',
+        after: ['pluginController'],
+        // optional: a failure here must cost the announcement, not the boot.
+        optional: true
+    },
+
+    taskTimerPlugin: {
+        path: '../other/taskTimerPlugin.js',
+        phase: PHASES.TESTING,
+        provides: [],
+        api: 'plugins',
+        optional: true,
+        // Deferred: the Task Timer catalog plugin (pluginCatalog.js). Loaded by
+        // pluginController when the user adds it, or at boot when they already
+        // have; never for anyone else. No deps on purpose: a plugin reaches the
+        // app only through the host PluginManager hands it. Its rules live in
+        // other/taskTimerModel.js, a static import of this module only.
+        deferred: true
+    },
+
+    sampleButtonPlugin: {
+        path: '../other/sampleButtonPlugin.js',
+        phase: PHASES.TESTING,
+        provides: [],
+        api: 'plugins',
+        optional: true,
+        // Deferred: a catalog plugin (dev-only — pluginCatalog.js). Loaded by
+        // pluginController when the user adds it; never at boot. It declares
+        // no deps on purpose: a plugin reaches the app only through the host
+        // object the plugin system hands it.
+        deferred: true
+    },
+
     basicPluginSystem: {
         path: '../other/basicPluginSystem.js',
         phase: PHASES.TESTING,
         requires: ['appInit', 'AppState', 'showNotification'],
+        optionalDeps: ['AppGlobalState', 'showConfirmationModal', 'showChoiceModal', 'openHistoryModal'],
         provides: ['pluginManager'],
         api: 'plugins',
         optional: true,
-        // Deferred: inert plugin substrate — no plugins are registered at boot and
-        // every pluginManager consumer guards with ?. (taskCycleReset triggerHook).
-        // No UI entry point, so it simply stays unloaded (zero behavior change today).
+        // Deferred: nothing loads it at boot, so an install with no plugin
+        // enabled never parses it (zero behavior change). Enabling a plugin
+        // loads it via ensureModuleLoaded('basicPluginSystem'). No core module
+        // calls into it: the plugin host derives lifecycle events from
+        // AppState changes (pluginEvents.js) while a plugin is enabled.
         deferred: true
     }
 };

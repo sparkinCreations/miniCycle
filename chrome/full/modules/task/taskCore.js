@@ -84,7 +84,6 @@ const di = createDIModule('TaskCore', {
     animateProgressBarEmpty: optional(null),
     showCompletionAnimation: optional(null),
     showClearAnimation: optional(null),
-    pluginManager: optional(null),
     AppMeta: optional(null),
     DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS: optional(null),
     DEFAULT_TASK_OPTION_BUTTONS: optional(null),
@@ -95,7 +94,7 @@ const di = createDIModule('TaskCore', {
 });
 
 // Late-binding deps via Proxy
-/** @type {{appInit: Object|null, AppState: Object|null, autoSave: Function|null, sanitizeInput: Function|null, isPerformingUndoRedo: Function|null, showNotification: Function|null, updateStatsPanel: Function|null, updateProgressBar: Function|null, checkCompleteAllButton: Function|null, updateMainMenuHeader: Function|null, checkOverdueTasks: Function|null, updateArrowsInDOM: Function|null, updateMoveArrowsVisibility: Function|null, syncTaskDeleteWhenCompleteDOM: Function|null, recurringPanel: Object|null, updateRecurringPanelButtonVisibility: Function|null, enableDragAndDropOnTask: Function|null, checkMiniCycle: Function|null, incrementCycleCount: Function|null, animateProgressBarFill: Function|null, animateProgressBarEmpty: Function|null, pluginManager: Object|null, AppMeta: Object|null, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS: Object|null, DEFAULT_TASK_OPTION_BUTTONS: Object|null}} */
+/** @type {{appInit: Object|null, AppState: Object|null, autoSave: Function|null, sanitizeInput: Function|null, isPerformingUndoRedo: Function|null, showNotification: Function|null, updateStatsPanel: Function|null, updateProgressBar: Function|null, checkCompleteAllButton: Function|null, updateMainMenuHeader: Function|null, checkOverdueTasks: Function|null, updateArrowsInDOM: Function|null, updateMoveArrowsVisibility: Function|null, syncTaskDeleteWhenCompleteDOM: Function|null, recurringPanel: Object|null, updateRecurringPanelButtonVisibility: Function|null, enableDragAndDropOnTask: Function|null, checkMiniCycle: Function|null, incrementCycleCount: Function|null, animateProgressBarFill: Function|null, animateProgressBarEmpty: Function|null, AppMeta: Object|null, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS: Object|null, DEFAULT_TASK_OPTION_BUTTONS: Object|null}} */
 const _deps = new Proxy({}, {
     get(_, prop) {
         return di.resolve()[prop];
@@ -280,7 +279,6 @@ export class TaskCore {
             updateUndoRedoButtons: resolvedDeps.updateUndoRedoButtons || null,
             animateProgressBarFill: resolvedDeps.animateProgressBarFill || null,
             animateProgressBarEmpty: resolvedDeps.animateProgressBarEmpty || null,
-            pluginManager: resolvedDeps.pluginManager || null,
 
             // Task operations
             checkOverdueTasks: resolvedDeps.checkOverdueTasks || null,

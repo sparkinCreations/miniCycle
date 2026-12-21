@@ -23,6 +23,52 @@
     // ES5 only — this is a pre-gate inline script (see the head banner).
     var restoreBtn = document.getElementById('first-run-restore');
     var restoreFile = document.getElementById('first-run-restore-file');
+    var errorBox = document.getElementById('first-run-restore-error');
+    var errorText = document.getElementById('first-run-restore-error-text');
+    var errorClose = document.getElementById('first-run-restore-error-close');
+    var errorTimer = null;
+    var announceTimer = null;
+
+    // Baked copies of notify.restoreNotABackup / notify.restoreRoutineFile
+    // (getLabel isn't loaded on this screen) — keep the three in sync.
+    var MSG_NOT_A_BACKUP = 'That file isn\'t a miniCycle backup.';
+    var MSG_ROUTINE_FILE = 'That\'s a single routine file, not a backup. Use Import in the menu to add it.';
+    var MSG_RESTORE_FAILED = 'The backup could not be restored on this device. Nothing was changed.';
+    // How long the message stays up: the app's error toasts use
+    // UI_TIMEOUTS.NOTIFICATION_EXTENDED (constants.js isn't loaded here).
+    var ERROR_SHOW_MS = 8000;
+
+    function hideRestoreError() {
+      if (errorTimer) { clearTimeout(errorTimer); errorTimer = null; }
+      if (announceTimer) { clearTimeout(announceTimer); announceTimer = null; }
+      if (!errorBox) return;
+      errorBox.hidden = true;
+      errorText.textContent = '';
+    }
+
+    function showRestoreError(message) {
+      // No box (markup changed): the browser's own pop-up still says why.
+      if (!errorBox || !errorText) { alert(message); return; }
+      hideRestoreError();
+      errorBox.hidden = false;
+      // Set the text a tick after the box is shown: a live region that was
+      // hidden when its text changed is not reliably announced.
+      announceTimer = setTimeout(function () {
+        announceTimer = null;
+        errorText.textContent = message;
+      }, 50);
+      errorTimer = setTimeout(hideRestoreError, ERROR_SHOW_MS);
+    }
+
+    // A single routine export (.mcyc) — the likeliest wrong pick. Same test as
+    // isRoutineFile() in backupRestoreManager.js.
+    function isRoutineFile(parsed) {
+      return !!parsed && typeof parsed === 'object'
+          && typeof parsed.name === 'string' && Object.prototype.toString.call(parsed.tasks) === '[object Array]'
+          && parsed.miniCycleData === undefined && parsed.type !== 'miniCycle-backup';
+    }
+
+    if (errorClose) errorClose.addEventListener('click', hideRestoreError);
 
     // Only keys the exporters themselves collect are restorable, so a hand-edited
     // file cannot use this path to write arbitrary localStorage entries.
@@ -67,7 +113,7 @@
     }
 
     if (restoreBtn && restoreFile) {
-      restoreBtn.addEventListener('click', function () { restoreFile.click(); });
+      restoreBtn.addEventListener('click', function () { hideRestoreError(); restoreFile.click(); });
       restoreFile.addEventListener('change', function () {
         var file = restoreFile.files && restoreFile.files[0];
         if (!file) return;
@@ -77,7 +123,7 @@
           try { parsed = JSON.parse(reader.result); } catch (err) { /* invalid JSON — the null check below shows the error */ }
           var keys = normalizeBackupKeys(parsed);
           if (!keys) {
-            alert('That file is not a valid miniCycle backup.');
+            showRestoreError(isRoutineFile(parsed) ? MSG_ROUTINE_FILE : MSG_NOT_A_BACKUP);
             restoreFile.value = '';
             return;
           }
@@ -90,7 +136,10 @@
               keys: keys
             }));
           } catch (err) {
-            alert('Restore failed: ' + err.message);
+            // sessionStorage refused the hand-off (full, or blocked in a
+            // private window). The raw error name means nothing to a user.
+            showRestoreError(MSG_RESTORE_FAILED);
+            restoreFile.value = '';
             return;
           }
           location.reload();
@@ -284,6 +333,18 @@
       for (var i = 0; i < btns.length; i++) { btns[i].disabled = true; }
       btn.classList.add('is-chosen');
       btn.textContent = btn.getAttribute('data-busy') || 'Setting up…';
+      // The version being loaded rides along on the progress text, so a
+      // screenshot of a slow or stuck first boot says which build it was.
+      // version.js ran synchronously in <head>, so it is set by now; a
+      // missing one just leaves the text as it was.
+      var bootVersion = (typeof globalThis !== 'undefined' && globalThis.APP_VERSION) || '';
+      if (bootVersion) {
+        var versionTag = document.createElement('span');
+        versionTag.className = 'first-run-btn-version';
+        versionTag.textContent = 'v' + bootVersion;
+        btn.appendChild(document.createTextNode(' '));
+        btn.appendChild(versionTag);
+      }
 
       loader.setAttribute('data-awaiting-choice', 'false');
       try {

@@ -177,6 +177,7 @@ export class DeviceDetectionManager {
     const seconds = Math.max(1, Math.round(bootMs / 1000));
     this.deps.showConfirmationModal({
       title: getLabel('modal.liteOfferTitle'),
+      icon: 'bolt',
       message: getLabel('modal.liteOfferMessage', { vars: { seconds } }),
       confirmText: getLabel('modal.liteVersionConfirm'),
       cancelText: getLabel('modal.liteOfferKeepFull'),

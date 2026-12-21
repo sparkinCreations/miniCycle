@@ -131,8 +131,10 @@ body.dark-mode {
     cursor: pointer;
 }
 
-.theme-radio-option:hover {
-    background: var(--theme-hover-bg, var(--overlay-light));
+@media (hover: hover) and (pointer: fine) {
+    .theme-radio-option:hover {
+        background: var(--theme-hover-bg, var(--overlay-light));
+    }
 }
 
 .theme-radio-option:has(input:checked) {
@@ -187,8 +189,10 @@ body.dark-mode {
     border: 2px solid transparent;
 }
 
-#theme-options-section .custom-checkbox:hover {
-    background: var(--theme-hover-bg, var(--overlay-light));
+@media (hover: hover) and (pointer: fine) {
+    #theme-options-section .custom-checkbox:hover {
+        background: var(--theme-hover-bg, var(--overlay-light));
+    }
 }
 
 #theme-options-section .custom-checkbox:has(input:checked) {
@@ -217,8 +221,10 @@ body.dark-mode {
     transition: all var(--transition-fast) ease;
 }
 
-#dark-mode-section .custom-checkbox:hover {
-    background: var(--overlay-faint);
+@media (hover: hover) and (pointer: fine) {
+    #dark-mode-section .custom-checkbox:hover {
+        background: var(--overlay-faint);
+    }
 }
 
 /* Dark mode checkbox - visible empty state */
@@ -382,21 +388,15 @@ body.dark-mode {
     flex-shrink: 0;
 }
 
+/* The notice's button (Open Themes, or Switch to light mode in dark mode) is a
+   .btn.btn-primary.btn-sm from the button system; this only places it. */
 .preferences-theme-btn {
     flex-shrink: 0;
-    padding: var(--space-1-25) var(--space-2-5);
-    background: var(--theme-button-bg, var(--color-primary));
-    color: var(--color-white);
-    border: none;
-    border-radius: var(--radius-6);
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    cursor: pointer;
-    transition: background var(--transition-fast) ease;
 }
-
-.preferences-theme-btn:hover {
-    background: var(--theme-button-hover, var(--color-primary-dark));
+/* .btn's display:inline-flex would otherwise beat the hidden attribute, and
+   only one of the two is shown at a time (preferencesManager.updateThemeNotice). */
+.preferences-theme-btn[hidden] {
+    display: none;
 }
 
 /* Scrollable content area */
@@ -733,10 +733,12 @@ body.dark-mode {
     transition: all var(--transition-fast) ease;
 }
 
-.quick-preset-btn:hover {
-    border-color: var(--theme-accent, var(--color-primary));
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-md);
+@media (hover: hover) and (pointer: fine) {
+    .quick-preset-btn:hover {
+        border-color: var(--theme-accent, var(--color-primary));
+        transform: translateY(-1px);
+        box-shadow: var(--shadow-md);
+    }
 }
 
 .quick-preset-btn:active {
@@ -771,38 +773,9 @@ body.dark-mode {
     margin-bottom: var(--space-2);
 }
 
-.preferences-import-btn {
-    padding: var(--space-1-25) var(--space-2-5);
-    background: transparent;
-    color: var(--modal-text-muted-effective);
-    border: 1px solid var(--theme-border, var(--color-gray-300));
-    border-radius: var(--radius-6);
-    font-size: var(--font-size-xs);
-    font-weight: 500;
-    cursor: pointer;
-    transition: all var(--transition-fast) ease;
-}
-
-.preferences-import-btn:hover {
-    background: var(--theme-hover-bg, var(--overlay-faint));
-    border-color: var(--theme-accent, var(--color-primary));
-}
-
-.preferences-save-btn {
-    padding: var(--space-1-25) var(--space-2-5);
-    background: var(--theme-success, var(--color-success));
-    color: var(--color-white);
-    border: none;
-    border-radius: var(--radius-6);
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-    cursor: pointer;
-    transition: background var(--transition-fast) ease;
-}
-
-.preferences-save-btn:hover {
-    background: var(--theme-success-hover, var(--color-success));
-}
+/* Import is .btn.btn-secondary.btn-sm and Save Current .btn.btn-primary.btn-sm
+   (buttons.css). Until Dec 2026 each had its own look here, Save Current in
+   the success green the button system retired in Nov 2026. */
 
 .preferences-presets-list {
     max-height: 100px;
@@ -832,8 +805,10 @@ body.dark-mode {
     margin-bottom: 0;
 }
 
-.preferences-preset-item:hover {
-    border-color: var(--theme-accent, var(--color-primary));
+@media (hover: hover) and (pointer: fine) {
+    .preferences-preset-item:hover {
+        border-color: var(--theme-accent, var(--color-primary));
+    }
 }
 
 /* Color swatch thumbnails for presets */
@@ -880,8 +855,10 @@ body.dark-mode {
     }
 }
 
-.preferences-preset-name:hover {
-    background: var(--theme-hover-bg, var(--overlay-faint));
+@media (hover: hover) and (pointer: fine) {
+    .preferences-preset-name:hover {
+        background: var(--theme-hover-bg, var(--overlay-faint));
+    }
 }
 
 .preferences-preset-actions {
@@ -890,41 +867,10 @@ body.dark-mode {
     flex-shrink: 0;
 }
 
-.preferences-preset-btn {
-    padding: var(--space-0-75) var(--space-1-5);
-    background: transparent;
-    border: 1px solid var(--theme-border, var(--color-gray-300));
-    border-radius: var(--radius-sm);
-    font-size: var(--font-size-xs);
-    cursor: pointer;
-    transition: all var(--transition-fast) ease;
-    color: var(--modal-text-muted-effective);
-}
-
-.preferences-preset-btn:hover {
-    background: var(--theme-hover-bg, var(--overlay-faint));
-}
-
-.preferences-preset-btn.load-btn {
-    background: var(--theme-button-bg, var(--color-primary));
-    color: var(--color-white);
-    border-color: var(--theme-button-bg, var(--color-primary));
-}
-
-.preferences-preset-btn.load-btn:hover {
-    background: var(--theme-button-hover, var(--color-primary-dark));
-}
-
-.preferences-preset-btn.export-btn:hover {
-    background: var(--theme-info, var(--color-primary));
-    color: var(--color-white);
-    border-color: var(--theme-info, var(--color-primary));
-}
-
-.preferences-preset-btn.delete-btn:hover {
-    background: var(--theme-error, var(--color-error));
-    color: var(--color-white);
-    border-color: var(--theme-error, var(--color-error));
+/* Load, Export and Delete are .btn.btn-primary / -secondary / -danger .btn-sm
+   (buttons.css; preferencesPresets.renderPresetsList). This only places them. */
+.preferences-preset-actions .btn {
+    flex-shrink: 0;
 }
 
 /* Preset name editing */
@@ -989,12 +935,16 @@ body.dark-mode {
     background: var(--border-blue-subtle-hover);
 }
 
-.preferences-section-header.collapsible:hover {
-    background: var(--border-blue-subtle-hover);
+@media (hover: hover) and (pointer: fine) {
+    .preferences-section-header.collapsible:hover {
+        background: var(--border-blue-subtle-hover);
+    }
 }
 
-.preferences-section.collapsed .preferences-section-header.collapsible:hover {
-    background: var(--overlay-light);
+@media (hover: hover) and (pointer: fine) {
+    .preferences-section.collapsed .preferences-section-header.collapsible:hover {
+        background: var(--overlay-light);
+    }
 }
 
 .preferences-section-header.collapsible:focus-visible {
@@ -1071,8 +1021,19 @@ body.dark-mode {
     margin-bottom: 0;
 }
 
-.preferences-color-row:hover {
-    border-color: var(--theme-border, var(--color-gray-300));
+/* Added plugins' switches in Layout (preferencesManager.renderPluginSettings):
+   a wrapper among the section's rows, so its last row keeps the gap to the
+   row after it, and the wrapper takes no room while it is empty. */
+.pref-plugin-settings > .preferences-color-row:last-child {
+    margin-bottom: var(--space-1-5);
+}
+
+/* Mouse and trackpad only: on a touch screen :hover sticks to the last row
+   tapped, which then wore an outline as if it were selected (iOS, Dec 2026). */
+@media (hover: hover) and (pointer: fine) {
+    .preferences-color-row:hover {
+        border-color: var(--theme-border, var(--color-gray-300));
+    }
 }
 
 .pref-color-icon {
@@ -1103,9 +1064,11 @@ body.dark-mode {
     transition: all var(--transition-fast) ease;
 }
 
-.preferences-color-row input[type="color"]:hover {
-    border-color: var(--theme-accent, var(--color-primary));
-    transform: scale(1.05);
+@media (hover: hover) and (pointer: fine) {
+    .preferences-color-row input[type="color"]:hover {
+        border-color: var(--theme-accent, var(--color-primary));
+        transform: scale(1.05);
+    }
 }
 
 .preferences-color-row input[type="color"]::-webkit-color-swatch-wrapper {
@@ -1123,20 +1086,10 @@ body.dark-mode {
     margin: 0 -4px;
 }
 
+/* Each row's Reset is a .btn.btn-secondary.btn-sm (buttons.css); this only
+   places it. Named by its row through aria-labelledby (modalTemplates.js). */
 .preferences-reset-btn {
-    padding: var(--space-1) var(--space-2);
-    background: transparent;
-    color: var(--theme-text-muted, var(--color-gray-400));
-    border: 1px solid var(--theme-border, var(--color-gray-300));
-    border-radius: var(--radius-sm);
-    font-size: var(--font-size-xs);
-    cursor: pointer;
-    transition: all var(--transition-fast) ease;
-}
-
-.preferences-reset-btn:hover {
-    background: var(--theme-hover-bg, var(--overlay-faint));
-    color: var(--modal-text-effective);
+    flex-shrink: 0;
 }
 
 /* Range slider in preferences */
@@ -1199,38 +1152,15 @@ body.dark-mode {
     border-bottom: 1px solid var(--modal-border-effective);
 }
 
+/* Upload is a .btn.btn-primary.btn-sm and Remove a .btn.btn-danger.btn-sm
+   (buttons.css); this only places them. */
 .preferences-upload-btn,
 .preferences-remove-btn {
-    padding: 6px var(--space-3);
-    border-radius: var(--radius-6);
-    font-size: var(--font-size-xs);
-    font-weight: 500;
-    cursor: pointer;
-    transition: all var(--transition-fast) ease;
-}
-
-.preferences-upload-btn {
-    background: var(--theme-accent, var(--color-primary));
-    color: var(--color-white);
-    border: none;
-}
-
-.preferences-upload-btn:hover {
-    background: var(--theme-accent-hover, var(--color-primary-dark));
-    transform: scale(1.02);
+    flex-shrink: 0;
 }
 
 .preferences-remove-btn {
-    background: transparent;
-    color: var(--theme-text-muted, var(--color-gray-400));
-    border: 1px solid var(--theme-border, var(--color-gray-300));
     margin-left: var(--space-1-5);
-}
-
-.preferences-remove-btn:hover {
-    background: color-mix(in srgb, var(--color-error) 10%, transparent);
-    color: var(--theme-error, var(--color-error));
-    border-color: var(--color-error-light);
 }
 
 .preferences-select {
@@ -1244,8 +1174,10 @@ body.dark-mode {
     min-width: 120px;
 }
 
-.preferences-select:hover {
-    border-color: var(--theme-accent, var(--color-primary));
+@media (hover: hover) and (pointer: fine) {
+    .preferences-select:hover {
+        border-color: var(--theme-accent, var(--color-primary));
+    }
 }
 
 .preferences-bg-image-options {

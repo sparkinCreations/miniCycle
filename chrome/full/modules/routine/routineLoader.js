@@ -117,6 +117,8 @@ async function loadMiniCycle() {
 
   if (!state) {
     console.error('❌ No state data found');
+    // Writes only into empty storage: a document there is another tab's
+    // (migrationManager.createInitialSchemaData refuses to overwrite it).
     _deps.createInitialSchemaData?.();
     return;
   }
@@ -205,7 +207,8 @@ let _otherTabReloadQueued = false;
  * until a refresh. Measured with two tabs: a task added in one never appeared in
  * the other, even after the other was used. This runs the same full load that
  * pull-to-refresh runs. It saves only when a repair is needed, which the first
- * tab to repair settles, so two tabs cannot keep waking each other.
+ * tab to repair settles, so two tabs cannot keep waking each other. A tab that
+ * is not ready does not redraw at all (see the subscriber).
  *
  * @param {Object} appState
  * @returns {void}
@@ -214,7 +217,13 @@ function subscribeToOtherTabSaves(appState) {
   if (typeof appState?.subscribe !== 'function' || _otherTabSubscriptions.has(appState)) return;
   _otherTabSubscriptions.add(appState);
   appState.subscribe(OTHER_TAB_REDRAW_SUBSCRIBER, (_newState, _oldState, meta) => {
-    if (meta?.external) scheduleOtherTabReload();
+    // Not ready (this tab dropped its data when another tab factory-reset, or
+    // it is still on the first-run screen): nothing here to redraw, and the
+    // load's no-state branch is a WRITE. Dec 2026, four tabs, reset in one:
+    // each tab answered the others' saves with a fresh empty document, which
+    // woke the others, without end, and erased the routine the user then
+    // created in the reset tab ("No active cycle found" on every Add).
+    if (meta?.external && appState.isReady?.()) scheduleOtherTabReload();
   });
 }
 
@@ -233,6 +242,10 @@ function scheduleOtherTabReload() {
   _otherTabReloadRunning = true;
   requestAnimationFrame(async () => {
     try {
+      // Asked again on the frame: a redraw scheduled just before another tab's
+      // factory reset runs after this tab dropped its state, and a load with
+      // no state writes (the subscriber's note).
+      if (!getAppState()?.isReady?.()) return;
       await loadMiniCycle();
     } catch (error) {
       console.warn('⚠️ Redraw after another tab\'s save failed:', error);

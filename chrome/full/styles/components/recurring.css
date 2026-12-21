@@ -77,11 +77,33 @@
     filter: brightness(1.2);
 }
 
+/* No gap between lines when the group moves under the name: the buttons'
+   own touch height already spaces it (the 8px gap stays between items on a
+   line). */
+.recurring-task-item {
+    flex-wrap: wrap;
+    row-gap: 0;
+}
+
+/* The name asks for its whole width on one line (basis auto). When it and
+   the badge and buttons fit, they share the line; when they do not, the
+   group moves under it together and the name has the row's full width. It
+   breaks between words; only a word longer than the whole row splits. Until
+   Dec 2026 the badge and buttons kept their place beside it and a long name
+   split mid-word ("ingredient / s"); then, briefly, a 12em floor kept a
+   long name in a narrow column beside them and dropped a short paused one. */
 .recurring-task-item .recurring-task-text {
-    flex-grow: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: 1 1 auto;
+    min-width: 0;
     overflow-wrap: break-word;
+}
+
+.recurring-item-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 0 0 auto;
+    margin-left: auto;
 }
 
 /* =============================================================================
@@ -353,9 +375,14 @@
     margin: 0 0 var(--space-2);
     padding: 0;
     font-size: var(--font-size-xs);
-    color: var(--color-gray-500);
+    /* gray-500 read 3.0-3.2:1 on the panel's light glass (Dec 2026). */
+    color: var(--color-gray-700);
     text-align: center;
     font-style: italic;
+}
+
+body.dark-mode .recurring-panel-hint {
+    color: var(--color-white-a70);
 }
 
 /* Close is a .close-bar (buttons.css); this only places it. */
@@ -1211,9 +1238,14 @@ dialog.reminders-modal[open] {
 }
 
 @media (min-width: 768px) {
+    /* Two columns need the frame's large width. This raised max-width to
+       780px, but since the modal frame (Nov 2026) .modal-panel sets width to
+       --modal-width-md, so the panel stayed 420px: the list column shrank to
+       ~170px and a 33-character name broke mid-word down the row, with Apply
+       hanging past the settings box (Dec 2026 review). */
     #recurring-panel.two-col-active {
-        max-width: 780px;
-        transition: max-width var(--transition-normal) ease;
+        width: var(--modal-width-lg);
+        transition: width var(--transition-normal) ease;
     }
 
     #recurring-panel.two-col-active .recurring-panel-body {

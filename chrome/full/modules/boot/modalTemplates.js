@@ -21,22 +21,24 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
       <button id="toggle-check-all" class="toggle-check-btn">${getLabel('recurring.checkAll')}</button>
     </div>
     <div class="recurring-scroll-area">
-      <p class="recurring-panel-hint">${getLabel('recurring.panelHint')}</p>
+      <p class="recurring-panel-hint" data-label-key="recurring.panelHint">${getLabel('recurring.panelHint')}</p>
       <div id="recurring-search-row" class="recurring-search-row hidden">
         <input type="search" id="recurring-search-input" class="recurring-search-input"
                name="recurring-search-input" autocomplete="off"
                placeholder="${getLabel('recurring.searchPlaceholder')}"
                aria-label="${getLabel('recurring.searchAriaLabel')}"
+               data-label-placeholder-key="recurring.searchPlaceholder"
+               data-label-aria-key="recurring.searchAriaLabel"
                aria-controls="recurring-task-list">
       </div>
-      <ul id="recurring-task-list" role="listbox" aria-label="${getLabel('recurring.ariaTaskList')}"></ul>
+      <ul id="recurring-task-list" role="listbox" aria-label="${getLabel('recurring.ariaTaskList')}" data-label-aria-key="recurring.ariaTaskList"></ul>
       <div id="recurring-no-matches" class="recurring-no-matches hidden" role="status"></div>
       <!-- Result count for screen readers. Lives INSIDE the dialog on purpose:
            showModal() marks everything outside inert, so the body-level
            #live-region cannot be read while this panel is open (see announce.js). -->
       <div id="recurring-search-status" class="visually-hidden" role="status" aria-live="polite"></div>
       <div id="recurring-empty-state" class="recurring-empty-state hidden">
-        <p>${getLabel('recurring.emptyState')}</p>
+        <p data-label-key="recurring.emptyState">${getLabel('recurring.emptyState')}</p>
       </div>
     </div>
     <div id="recurring-summary-preview" class="hidden">
@@ -53,7 +55,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
         <input type="checkbox" id="recur-specific-dates" name="recur-specific-dates" aria-describedby="specific-dates-desc">
         ${getLabel('recurring.specificDates')}
       </label>
-      <div id="specific-dates-desc" class="visually-hidden">
+      <div id="specific-dates-desc" class="visually-hidden" data-label-key="recurring.specificDatesDesc">
         ${getLabel('recurring.specificDatesDesc')}
       </div>
       
@@ -364,13 +366,13 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
       </div>
       <!-- Add Task Section -->
       <div id="add-recurring-task-section">
-        <button id="add-recurring-task-btn" class="add-recurring-task-btn" title="${getLabel('recurring.addTaskTitle')}" data-label-key="recurring.addToRecurring">
+        <button id="add-recurring-task-btn" class="add-recurring-task-btn" title="${getLabel('recurring.addTaskTitle')}" data-label-key="recurring.addToRecurring" data-label-title-key="recurring.addTaskTitle">
           ${getLabel('recurring.addToRecurring')}
         </button>
         <div id="available-tasks-list" class="available-tasks-list hidden">
-          <p class="available-tasks-header">${getLabel('recurring.selectTasksHeader')} <button id="select-all-add-recurring" class="select-all-add-recurring-btn">${getLabel('recurring.selectAll')}</button></p>
-          <ul id="non-recurring-tasks" aria-label="${getLabel('recurring.ariaAvailableTasks')}"></ul>
-          <p id="no-available-tasks" class="no-available-tasks hidden">${getLabel('recurring.noAvailableTasks')}</p>
+          <p class="available-tasks-header"><span data-label-key="recurring.selectTasksHeader">${getLabel('recurring.selectTasksHeader')}</span> <button id="select-all-add-recurring" class="select-all-add-recurring-btn">${getLabel('recurring.selectAll')}</button></p>
+          <ul id="non-recurring-tasks" aria-label="${getLabel('recurring.ariaAvailableTasks')}" data-label-aria-key="recurring.ariaAvailableTasks"></ul>
+          <p id="no-available-tasks" class="no-available-tasks hidden" data-label-key="recurring.noAvailableTasks">${getLabel('recurring.noAvailableTasks')}</p>
           <button id="confirm-add-recurring" class="btn btn-primary confirm-add-recurring-btn hidden">${getLabel('recurring.addToRecurringShort')}</button>
         </div>
       </div>
@@ -389,7 +391,8 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
         <!-- Theme Notice -->
         <div class="preferences-theme-notice" id="preferences-theme-notice">
             ${getLabel('prefs.themeNotice')}
-            <button id="preferences-open-themes" class="preferences-theme-btn">${getLabel('prefs.openThemes')}</button>
+            <button type="button" id="preferences-open-themes" class="btn btn-primary btn-sm preferences-theme-btn">${getLabel('prefs.openThemes')}</button>
+            <button type="button" id="preferences-light-mode-btn" class="btn btn-primary btn-sm preferences-theme-btn" hidden>${getLabel('nav.darkModeHintOff')}</button>
         </div>
 
         <!-- Scrollable Content Area -->
@@ -437,8 +440,8 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                             </div>
                         </div>
                         <div class="preview-panels-row">
-                            <div class="preview-panel preview-quick-actions" title="${getLabel('prefs.showQuickActions')}"><span class="preview-panel-icon" aria-hidden="true">${getIcon('bolt')}</span> ${getLabel('prefs.previewQuick')}</div>
-                            <div class="preview-panel preview-help-window" title="${getLabel('prefs.showHelpWindow')}"><span class="preview-panel-icon" aria-hidden="true">${getIcon('question-circle')}</span> ${getLabel('prefs.previewHelp')}</div>
+                            <div class="preview-panel preview-quick-actions" title="${getLabel('settings.showQuickActions')}"><span class="preview-panel-icon" aria-hidden="true">${getIcon('bolt')}</span> ${getLabel('prefs.previewQuick')}</div>
+                            <div class="preview-panel preview-help-window" title="${getLabel('settings.showHelpWindow')}"><span class="preview-panel-icon" aria-hidden="true">${getIcon('question-circle')}</span> ${getLabel('prefs.previewHelp')}</div>
                         </div>
                     </div>
                 </div>
@@ -467,8 +470,8 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                 </div>
                 <div class="preferences-section-content" id="pref-section-saved-presets">
                     <div class="preferences-presets-actions">
-                        <button id="pref-import-preset" class="preferences-import-btn" title="${getLabel('prefs.importPresetTitle')}">${getLabel('prefs.import')}</button>
-                        <button id="pref-save-preset" class="preferences-save-btn" title="${getLabel('prefs.saveCurrentTitle')}">${getLabel('prefs.saveCurrent')}</button>
+                        <button id="pref-import-preset" class="btn btn-secondary btn-sm preferences-import-btn" title="${getLabel('prefs.importPresetTitle')}">${getLabel('prefs.import')}</button>
+                        <button id="pref-save-preset" class="btn btn-primary btn-sm preferences-save-btn" title="${getLabel('prefs.saveCurrentTitle')}">${getLabel('prefs.saveCurrent')}</button>
                     </div>
                     <div class="preferences-presets-list" id="preferences-presets-list">
                         <div class="preferences-no-presets" id="preferences-no-presets">${getLabel('prefs.noSavedPresets')}</div>
@@ -486,15 +489,18 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                 <div class="preferences-section-content" id="pref-section-desktop-layout">
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('question-circle')}</span>
-                        <label for="toggle-help-window">${getLabel('prefs.showHelpWindow')}</label>
+                        <label for="toggle-help-window">${getLabel('settings.showHelpWindow')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-help-window" name="toggle-help-window" checked>
                             <span class="toggle-slider"></span>
                         </span>
                     </div>
+                    <!-- Added plugins' switches that belong here (Task Timer's "Timer Strip"):
+                         drawn on open by preferencesManager.renderPluginSettings(); empty otherwise -->
+                    <div id="pref-plugin-settings-layout" class="pref-plugin-settings"></div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('bolt')}</span>
-                        <label for="toggle-quick-actions">${getLabel('prefs.showQuickActions')}</label>
+                        <label for="toggle-quick-actions">${getLabel('settings.showQuickActions')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-quick-actions" name="toggle-quick-actions" checked>
                             <span class="toggle-slider"></span>
@@ -502,9 +508,9 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('font')}</span>
-                        <label for="pref-panel-text">${getLabel('prefs.panelText')}</label>
+                        <label for="pref-panel-text" id="pref-panel-text-label">${getLabel('prefs.panelText')}</label>
                         <input type="color" id="pref-panel-text" value="#2c3270" />
-                        <button class="preferences-reset-btn" data-target="pref-panel-text" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-panel-text-reset" aria-labelledby="pref-panel-text-reset pref-panel-text-label" data-target="pref-panel-text" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                 </div>
             </div>
@@ -520,10 +526,10 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                 </div>
                 <div class="preferences-section-content" id="pref-section-app-bg">
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('palette')}</span>
-                        <label for="pref-app-bg">${getLabel('prefs.appBackground')}</label>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('fill')}</span>
+                        <label for="pref-app-bg" id="pref-app-bg-label">${getLabel('prefs.appBackground')}</label>
                         <input type="color" id="pref-app-bg" value="#4c79ff" />
-                        <button class="preferences-reset-btn" data-target="pref-app-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-app-bg-reset" aria-labelledby="pref-app-bg-reset pref-app-bg-label" data-target="pref-app-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('grid')}</span>
@@ -534,17 +540,17 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                         </span>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('palette')}</span>
-                        <label for="pref-pattern-color">${getLabel('prefs.patternColor')}</label>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('grid')}</span>
+                        <label for="pref-pattern-color" id="pref-pattern-color-label">${getLabel('prefs.patternColor')}</label>
                         <input type="color" id="pref-pattern-color" value="#ffffff" />
-                        <button class="preferences-reset-btn" data-target="pref-pattern-color" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-pattern-color-reset" aria-labelledby="pref-pattern-color-reset pref-pattern-color-label" data-target="pref-pattern-color" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('droplet')}</span>
-                        <label for="pref-pattern-opacity">${getLabel('prefs.patternOpacity')}</label>
+                        <label for="pref-pattern-opacity" id="pref-pattern-opacity-label">${getLabel('prefs.patternOpacity')}</label>
                         <input type="range" id="pref-pattern-opacity" min="1" max="25" value="4" step="1" aria-valuetext="Opacity: 4%" />
                         <span class="pref-range-value" id="pref-pattern-opacity-value">4%</span>
-                        <button class="preferences-reset-btn" data-target="pref-pattern-opacity" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-pattern-opacity-reset" aria-labelledby="pref-pattern-opacity-reset pref-pattern-opacity-label" data-target="pref-pattern-opacity" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <!-- Background Image Upload -->
                     <div class="preferences-bg-image-section">
@@ -552,8 +558,8 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                             <span class="pref-color-icon" aria-hidden="true">${getIcon('image')}</span>
                             <label for="bg-image-upload">${getLabel('prefs.backgroundImage')}</label>
                             <input type="file" id="bg-image-upload" accept="image/*" style="display: none;" aria-label="${getLabel('prefs.backgroundImage')}">
-                            <button class="preferences-upload-btn" id="bg-image-upload-btn">${getLabel('prefs.upload')}</button>
-                            <button class="preferences-remove-btn" id="bg-image-remove-btn" style="display: none;">${getLabel('prefs.removeImage')}</button>
+                            <button class="btn btn-primary btn-sm preferences-upload-btn" id="bg-image-upload-btn">${getLabel('prefs.upload')}</button>
+                            <button class="btn btn-danger btn-sm preferences-remove-btn" id="bg-image-remove-btn" style="display: none;">${getLabel('prefs.removeImage')}</button>
                         </div>
                         <div class="preferences-bg-image-options" id="bg-image-options" style="display: none;">
                             <div class="preferences-color-row">
@@ -592,13 +598,13 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                 <div class="preferences-section-content" id="pref-section-routine-list">
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('list')}</span>
-                        <label for="pref-task-list-bg">${getLabel('prefs.listBackground')}</label>
+                        <label for="pref-task-list-bg" id="pref-task-list-bg-label">${getLabel('prefs.listBackground')}</label>
                         <input type="color" id="pref-task-list-bg" value="#ffffff" />
-                        <button class="preferences-reset-btn" data-target="pref-task-list-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-task-list-bg-reset" aria-labelledby="pref-task-list-bg-reset pref-task-list-bg-label" data-target="pref-task-list-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('square')}</span>
-                        <label for="toggle-solid-list-bg">${getLabel('prefs.solidColor')}</label>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('circle-half-stroke')}</span>
+                        <label for="toggle-solid-list-bg">${getLabel('prefs.solidBackground')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-solid-list-bg" name="toggle-solid-list-bg">
                             <span class="toggle-slider"></span>
@@ -606,15 +612,15 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('bookmark')}</span>
-                        <label for="pref-title-bg">${getLabel('prefs.titleBackground')}</label>
+                        <label for="pref-title-bg" id="pref-title-bg-label">${getLabel('prefs.titleBackground')}</label>
                         <input type="color" id="pref-title-bg" value="#ffffff" />
-                        <button class="preferences-reset-btn" data-target="pref-title-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-title-bg-reset" aria-labelledby="pref-title-bg-reset pref-title-bg-label" data-target="pref-title-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('font')}</span>
-                        <label for="pref-title-text">${getLabel('prefs.titleText')}</label>
+                        <label for="pref-title-text" id="pref-title-text-label">${getLabel('prefs.titleText')}</label>
                         <input type="color" id="pref-title-text" value="#2b2b2b" />
-                        <button class="preferences-reset-btn" data-target="pref-title-text" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-title-text-reset" aria-labelledby="pref-title-text-reset pref-title-text-label" data-target="pref-title-text" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                 </div>
             </div>
@@ -629,44 +635,44 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                 <div class="preferences-section-content" id="pref-section-tasks">
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('file-alt')}</span>
-                        <label for="pref-task-bg" data-label-key="prefs.taskBackground">${getLabel('prefs.taskBackground')}</label>
+                        <label for="pref-task-bg" id="pref-task-bg-label" data-label-key="prefs.taskBackground">${getLabel('prefs.taskBackground')}</label>
                         <input type="color" id="pref-task-bg" value="#ffffff" />
-                        <button class="preferences-reset-btn" data-target="pref-task-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-task-bg-reset" aria-labelledby="pref-task-bg-reset pref-task-bg-label" data-target="pref-task-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('font')}</span>
-                        <label for="pref-task-text" data-label-key="prefs.taskText">${getLabel('prefs.taskText')}</label>
+                        <label for="pref-task-text" id="pref-task-text-label" data-label-key="prefs.taskText">${getLabel('prefs.taskText')}</label>
                         <input type="color" id="pref-task-text" value="#333333" />
-                        <button class="preferences-reset-btn" data-target="pref-task-text" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-task-text-reset" aria-labelledby="pref-task-text-reset pref-task-text-label" data-target="pref-task-text" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('check-circle')}</span>
-                        <label for="pref-checkbox-bg">${getLabel('prefs.checkboxFill')}</label>
+                        <label for="pref-checkbox-bg" id="pref-checkbox-bg-label">${getLabel('prefs.checkboxFill')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-checkbox-fill" name="toggle-checkbox-fill" aria-label="${getLabel('accessibility.toggleCheckboxFill')}" checked>
                             <span class="toggle-slider"></span>
                         </span>
                         <input type="color" id="pref-checkbox-bg" value="#5db567" />
-                        <button class="preferences-reset-btn" data-target="pref-checkbox-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-checkbox-bg-reset" aria-labelledby="pref-checkbox-bg-reset pref-checkbox-bg-label" data-target="pref-checkbox-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('square')}</span>
-                        <label for="pref-checkbox-incomplete-bg">${getLabel('prefs.checkboxEmpty')}</label>
+                        <label for="pref-checkbox-incomplete-bg" id="pref-checkbox-incomplete-bg-label">${getLabel('prefs.checkboxEmpty')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-checkbox-incomplete" name="toggle-checkbox-incomplete" aria-label="${getLabel('accessibility.toggleCheckboxEmpty')}" checked>
                             <span class="toggle-slider"></span>
                         </span>
                         <input type="color" id="pref-checkbox-incomplete-bg" value="#c8c8c8" />
-                        <button class="preferences-reset-btn" data-target="pref-checkbox-incomplete-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-checkbox-incomplete-bg-reset" aria-labelledby="pref-checkbox-incomplete-bg-reset pref-checkbox-incomplete-bg-label" data-target="pref-checkbox-incomplete-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('check')}</span>
-                        <label for="pref-checkmark">${getLabel('prefs.checkmark')}</label>
+                        <label for="pref-checkmark" id="pref-checkmark-label">${getLabel('prefs.checkmark')}</label>
                         <input type="color" id="pref-checkmark" value="#124609" />
-                        <button class="preferences-reset-btn" data-target="pref-checkmark" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-checkmark-reset" aria-labelledby="pref-checkmark-reset pref-checkmark-label" data-target="pref-checkmark" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('check')}</span>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('shapes')}</span>
                         <label for="checkmark-style-options">${getLabel('prefs.checkmarkStyleTitle')}</label>
                         <select id="checkmark-style-options" class="preferences-select">
                             <option value="fitted">${getLabel('prefs.checkmarkFitted')}</option>
@@ -681,25 +687,25 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
             <!-- Buttons & Progress Section -->
             <div class="preferences-section collapsed" data-section="buttons">
                 <div class="preferences-section-header collapsible" role="button" tabindex="0" data-toggle="buttons" aria-expanded="false" aria-label="${getLabel('prefs.ariaToggleButtons')}" aria-controls="pref-section-buttons">
-                    <span class="preferences-section-icon" aria-hidden="true">${getIcon('sliders-h')}</span>
+                    <span class="preferences-section-icon" aria-hidden="true">${getIcon('eye-dropper')}</span>
                     <span>${getLabel('prefs.buttonsProgress')}</span>
                     <span class="preferences-section-toggle" aria-hidden="true">&#x25BC;</span>
                 </div>
                 <div class="preferences-section-content" id="pref-section-buttons">
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('sync')}</span>
-                        <label for="pref-complete-btn" data-label-key="prefs.completeCycle">${getLabel('prefs.completeCycle')}</label>
+                        <label for="pref-complete-btn" id="pref-complete-btn-label" data-label-key="prefs.completeCycle">${getLabel('prefs.completeCycle')}</label>
                         <input type="color" id="pref-complete-btn" value="#08c352" />
-                        <button class="preferences-reset-btn" data-target="pref-complete-btn" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-complete-btn-reset" aria-labelledby="pref-complete-btn-reset pref-complete-btn-label" data-target="pref-complete-btn" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('eraser')}</span>
-                        <label for="pref-clear-btn">${getLabel('prefs.clearCompleted')}</label>
+                        <label for="pref-clear-btn" id="pref-clear-btn-label">${getLabel('prefs.clearCompleted')}</label>
                         <input type="color" id="pref-clear-btn" value="#3b82f6" />
-                        <button class="preferences-reset-btn" data-target="pref-clear-btn" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-clear-btn-reset" aria-labelledby="pref-clear-btn-reset pref-clear-btn-label" data-target="pref-clear-btn" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('square')}</span>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('circle-half-stroke')}</span>
                         <label for="toggle-solid-action-buttons">${getLabel('prefs.solidButtons')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-solid-action-buttons" name="toggle-solid-action-buttons">
@@ -707,20 +713,20 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                         </span>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('chart-bar')}</span>
-                        <label for="pref-progress-bar">${getLabel('prefs.progressBar')}</label>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('bars-progress')}</span>
+                        <label for="pref-progress-bar" id="pref-progress-bar-label">${getLabel('prefs.progressBar')}</label>
                         <input type="color" id="pref-progress-bar" value="#82db8c" />
-                        <button class="preferences-reset-btn" data-target="pref-progress-bar" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-progress-bar-reset" aria-labelledby="pref-progress-bar-reset pref-progress-bar-label" data-target="pref-progress-bar" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <!-- Corner buttons: the paintbrush + dark-mode buttons in the bottom corners -->
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('palette')}</span>
-                        <label for="pref-corner-btn">${getLabel('prefs.cornerBtnColor')}</label>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('circle-dot')}</span>
+                        <label for="pref-corner-btn" id="pref-corner-btn-label">${getLabel('prefs.cornerBtnColor')}</label>
                         <input type="color" id="pref-corner-btn" value="#2c3270" />
-                        <button class="preferences-reset-btn" data-target="pref-corner-btn" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-corner-btn-reset" aria-labelledby="pref-corner-btn-reset pref-corner-btn-label" data-target="pref-corner-btn" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('square')}</span>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('circle-dot')}</span>
                         <label for="pref-corner-btn-style">${getLabel('prefs.cornerBtnStyle')}</label>
                         <select id="pref-corner-btn-style" class="preferences-select">
                             <option value="frosted">${getLabel('prefs.cornerStyleFrosted')}</option>
@@ -729,7 +735,7 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                         </select>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('font')}</span>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('tag')}</span>
                         <label for="toggle-corner-btn-labels">${getLabel('prefs.cornerBtnLabels')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-corner-btn-labels" name="toggle-corner-btn-labels" checked>
@@ -757,15 +763,31 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                 <div class="preferences-section-content" id="pref-section-cycle-animation">
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('star')}</span>
-                        <label for="pref-reset-flash-color">${getLabel('prefs.resetFlashColor')}</label>
-                        <input type="color" id="pref-reset-flash-color" value="#4caf50" />
-                        <button class="preferences-reset-btn" data-target="pref-reset-flash-color" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <label for="toggle-completion-animation">${getLabel('prefs.taskAnimation')}</label>
+                        <span class="toggle-switch pref-toggle">
+                            <input type="checkbox" id="toggle-completion-animation" checked>
+                            <span class="toggle-slider"></span>
+                        </span>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('palette')}</span>
-                        <label for="pref-celebration-color">${getLabel('prefs.animationColor')}</label>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('star')}</span>
+                        <label for="pref-reset-flash-color" id="pref-reset-flash-color-label">${getLabel('prefs.resetFlashColor')}</label>
+                        <input type="color" id="pref-reset-flash-color" value="#4caf50" />
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-reset-flash-color-reset" aria-labelledby="pref-reset-flash-color-reset pref-reset-flash-color-label" data-target="pref-reset-flash-color" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                    </div>
+                    <div class="preferences-color-row">
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('award')}</span>
+                        <label for="toggle-completion-toast">${getLabel('prefs.celebration')}</label>
+                        <span class="toggle-switch pref-toggle">
+                            <input type="checkbox" id="toggle-completion-toast" checked>
+                            <span class="toggle-slider"></span>
+                        </span>
+                    </div>
+                    <div class="preferences-color-row">
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('award')}</span>
+                        <label for="pref-celebration-color" id="pref-celebration-color-label">${getLabel('prefs.celebrationColor')}</label>
                         <input type="color" id="pref-celebration-color" value="#4caf4f" />
-                        <button class="preferences-reset-btn" data-target="pref-celebration-color" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-celebration-color-reset" aria-labelledby="pref-celebration-color-reset pref-celebration-color-label" data-target="pref-celebration-color" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('comment')}</span>
@@ -776,22 +798,6 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                             <option value="nailed">${getLabel('prefs.toastNailed')}</option>
                             <option value="finished">${getLabel('prefs.toastFinished')}</option>
                         </select>
-                    </div>
-                    <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('ban')}</span>
-                        <label for="toggle-completion-animation">${getLabel('prefs.disableAnimation')}</label>
-                        <span class="toggle-switch pref-toggle">
-                            <input type="checkbox" id="toggle-completion-animation">
-                            <span class="toggle-slider"></span>
-                        </span>
-                    </div>
-                    <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('ban')}</span>
-                        <label for="toggle-completion-toast">${getLabel('prefs.disableToast')}</label>
-                        <span class="toggle-switch pref-toggle">
-                            <input type="checkbox" id="toggle-completion-toast">
-                            <span class="toggle-slider"></span>
-                        </span>
                     </div>
                 </div>
             </div>
@@ -805,14 +811,14 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                 </div>
                 <div class="preferences-section-content" id="pref-section-stats">
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('image')}</span>
-                        <label for="pref-stats-bg">${getLabel('prefs.background')}</label>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('square-poll-vertical')}</span>
+                        <label for="pref-stats-bg" id="pref-stats-bg-label">${getLabel('prefs.statsBackground')}</label>
                         <input type="color" id="pref-stats-bg" value="#ffffff" />
-                        <button class="preferences-reset-btn" data-target="pref-stats-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-stats-bg-reset" aria-labelledby="pref-stats-bg-reset pref-stats-bg-label" data-target="pref-stats-bg" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('square')}</span>
-                        <label for="toggle-solid-stats-bg">${getLabel('prefs.solidColor')}</label>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('circle-half-stroke')}</span>
+                        <label for="toggle-solid-stats-bg">${getLabel('prefs.solidBackground')}</label>
                         <span class="toggle-switch pref-toggle">
                             <input type="checkbox" id="toggle-solid-stats-bg" name="toggle-solid-stats-bg">
                             <span class="toggle-slider"></span>
@@ -820,21 +826,21 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('font')}</span>
-                        <label for="pref-stats-text">${getLabel('prefs.textColor')}</label>
+                        <label for="pref-stats-text" id="pref-stats-text-label">${getLabel('prefs.statsText')}</label>
                         <input type="color" id="pref-stats-text" value="#333333" />
-                        <button class="preferences-reset-btn" data-target="pref-stats-text" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-stats-text-reset" aria-labelledby="pref-stats-text-reset pref-stats-text-label" data-target="pref-stats-text" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
-                        <span class="pref-color-icon" aria-hidden="true">${getIcon('chart-bar')}</span>
-                        <label for="pref-stats-progress">${getLabel('prefs.statsProgress')}</label>
+                        <span class="pref-color-icon" aria-hidden="true">${getIcon('bars-progress')}</span>
+                        <label for="pref-stats-progress" id="pref-stats-progress-label">${getLabel('prefs.statsProgress')}</label>
                         <input type="color" id="pref-stats-progress" value="#4c79ff" />
-                        <button class="preferences-reset-btn" data-target="pref-stats-progress" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-stats-progress-reset" aria-labelledby="pref-stats-progress-reset pref-stats-progress-label" data-target="pref-stats-progress" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                     <div class="preferences-color-row">
                         <span class="pref-color-icon" aria-hidden="true">${getIcon('chart-donut')}</span>
-                        <label for="pref-stats-doughnut">${getLabel('prefs.statsDoughnut')}</label>
+                        <label for="pref-stats-doughnut" id="pref-stats-doughnut-label">${getLabel('prefs.statsDoughnut')}</label>
                         <input type="color" id="pref-stats-doughnut" value="#4caf50" />
-                        <button class="preferences-reset-btn" data-target="pref-stats-doughnut" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
+                        <button class="btn btn-secondary btn-sm preferences-reset-btn" id="pref-stats-doughnut-reset" aria-labelledby="pref-stats-doughnut-reset pref-stats-doughnut-label" data-target="pref-stats-doughnut" title="${getLabel('prefs.resetDefault')}">${getLabel('button.reset')}</button>
                     </div>
                 </div>
             </div>
@@ -846,7 +852,7 @@ export const PREFERENCES_MODAL_HTML = `<!-- Preferences Modal -->
         <!-- Footer Actions -->
         <div class="preferences-footer">
             <button id="preferences-undo" class="btn btn-secondary preferences-undo-btn" title="${getLabel('prefs.undoTitle')}" disabled>
-                <span aria-hidden="true">&#x21A9;</span> ${getLabel('prefs.undoButton')}
+                <span class="icon" aria-hidden="true">${getIcon('rotate-left')}</span> ${getLabel('prefs.undoButton')}
             </button>
             <button id="preferences-reset-all" class="btn btn-danger preferences-reset-all-btn">${getLabel('prefs.resetAll')}</button>
         </div>
@@ -906,7 +912,7 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.oneSectionAtATime')}</span><span class="settings-desc" id="settings-toggle-one-section-desc">${getLabel('settings.oneSectionAtATimeDesc')}</span></span>
                         </label>
-                        <button id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon-text">+/-</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
+                        <button id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('plus-minus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
                     </div>
                 </div>
 
@@ -923,14 +929,14 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                                 <input type="checkbox" id="toggle-move-arrows" name="toggle-move-arrows" aria-describedby="toggle-move-arrows-desc">
                                 <span class="toggle-slider"></span>
                             </span>
-                            <span class="settings-option-text"><span>${getLabel('settings.showMoveArrows')}</span><span class="settings-desc" id="toggle-move-arrows-desc">${getLabel('taskOptions.moveArrowsDescription')}</span></span>
+                            <span class="settings-option-text"><span>${getLabel('taskOptions.moveArrowsLabel')}</span><span class="settings-desc" id="toggle-move-arrows-desc">${getLabel('taskOptions.moveArrowsDescription')}</span></span>
                         </label>
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-three-dots" name="toggle-three-dots" aria-describedby="toggle-three-dots-desc">
                                 <span class="toggle-slider"></span>
                             </span>
-                            <span class="settings-option-text"><span>${getLabel('settings.showThreeDots')}</span><span class="settings-desc" id="toggle-three-dots-desc">${getLabel('taskOptions.threeDotsDescription')}</span></span>
+                            <span class="settings-option-text"><span>${getLabel('taskOptions.threeDotsLabel')}</span><span class="settings-desc" id="toggle-three-dots-desc">${getLabel('taskOptions.threeDotsDescription')}</span></span>
                         </label>
                         <label class="settings-option">
                             <span class="toggle-switch">
@@ -961,7 +967,7 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 <!-- Behavior Section -->
                 <div class="settings-section collapsible collapsed" data-section="behavior">
                     <div class="settings-section-header" role="button" tabindex="0" data-toggle="behavior" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleBehavior')}" aria-controls="settings-section-behavior">
-                        <span class="settings-section-icon" aria-hidden="true">${getIcon('sliders-h')}</span>
+                        <span class="settings-section-icon" aria-hidden="true">${getIcon('toggle-on')}</span>
                         <span>${getLabel('settings.behavior')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
@@ -1028,9 +1034,9 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                     </div>
                     <div class="settings-section-content" id="settings-section-data">
                         <p id="${DOM_IDS.STORAGE_STATUS}" class="settings-note" hidden></p>
-                        <button id="backup-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><i class="fas fa-download"></i> <span data-label-key="settings.backupAll">${getLabel('settings.backupAll')}</span></button>
-                        <button id="restore-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><i class="fas fa-upload"></i> <span data-label-key="settings.restoreAll">${getLabel('settings.restoreAll')}</span></button>
-                        <button id="${DOM_IDS.AUTO_BACKUPS_TOGGLE}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-expanded="false" aria-controls="${DOM_IDS.AUTO_BACKUPS}"><i class="fas fa-history"></i> <span class="${DOM_CLASSES.AUTO_BACKUPS_TOGGLE_LABEL}">${getLabel('settings.autoBackupsShow')}</span></button>
+                        <button id="backup-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('download')}</span> <span data-label-key="settings.backupAll">${getLabel('settings.backupAll')}</span></button>
+                        <button id="restore-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('upload')}</span> <span data-label-key="settings.restoreAll">${getLabel('settings.restoreAll')}</span></button>
+                        <button id="${DOM_IDS.AUTO_BACKUPS_TOGGLE}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-expanded="false" aria-controls="${DOM_IDS.AUTO_BACKUPS}"><span class="icon" aria-hidden="true">${getIcon('clock')}</span> <span class="${DOM_CLASSES.AUTO_BACKUPS_TOGGLE_LABEL}">${getLabel('settings.autoBackupsShow')}</span></button>
                         <div id="${DOM_IDS.AUTO_BACKUPS}" class="settings-subsection" hidden>
                             <p class="settings-note">${getLabel('settings.autoBackupsNote')}</p>
                             <p id="${DOM_IDS.AUTO_BACKUPS_FOLDER_NOTE}" class="settings-note" hidden></p>
@@ -1039,9 +1045,9 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                         </div>
                         <div id="${DOM_IDS.PRE_MIGRATION_COPY}" class="settings-subsection" hidden>
                             <p id="${DOM_IDS.PRE_MIGRATION_COPY_DESC}" class="settings-note"></p>
-                            <button id="${DOM_IDS.PRE_MIGRATION_DOWNLOAD}" class="btn btn-secondary settings-btn settings-btn-ghost"><i class="fas fa-file-download"></i> ${getLabel('settings.preMigrationDownload')}</button>
-                            <button id="${DOM_IDS.PRE_MIGRATION_RESTORE}" class="btn btn-secondary settings-btn settings-btn-ghost"><i class="fas fa-history"></i> ${getLabel('settings.preMigrationRestore')}</button>
-                            <button id="${DOM_IDS.PRE_MIGRATION_DELETE}" class="btn btn-secondary settings-btn settings-btn-ghost"><i class="fas fa-trash-alt"></i> ${getLabel('settings.preMigrationDelete')}</button>
+                            <button id="${DOM_IDS.PRE_MIGRATION_DOWNLOAD}" class="btn btn-secondary settings-btn settings-btn-ghost"><span class="icon" aria-hidden="true">${getIcon('file-download')}</span> ${getLabel('settings.preMigrationDownload')}</button>
+                            <button id="${DOM_IDS.PRE_MIGRATION_RESTORE}" class="btn btn-secondary settings-btn settings-btn-ghost"><span class="icon" aria-hidden="true">${getIcon('upload')}</span> ${getLabel('settings.preMigrationRestore')}</button>
+                            <button id="${DOM_IDS.PRE_MIGRATION_DELETE}" class="btn btn-danger settings-btn"><span class="icon" aria-hidden="true">${getIcon('trash')}</span> ${getLabel('settings.preMigrationDelete')}</button>
                         </div>
                     </div>
                 </div>
@@ -1054,19 +1060,20 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
                     <div class="settings-section-content" id="settings-section-reset">
-                        <button id="${DOM_IDS.RESET_ONBOARDING}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-onboarding-desc"><i class="fas fa-redo"></i> ${getLabel('settings.resetOnboarding')}</button>
+                        <button id="${DOM_IDS.RESET_ONBOARDING}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-onboarding-desc"><span class="icon" aria-hidden="true">${getIcon('door-ajar')}</span> ${getLabel('settings.resetOnboarding')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-onboarding-desc">${getLabel('settings.resetOnboardingDesc')}</p>
-                        <button id="retake-guided-tour" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="retake-guided-tour-desc"><i class="fas fa-route"></i> <span class="${DOM_CLASSES.TOUR_PROMPTS_BTN_LABEL}">${getLabel('tour.retakeTour')}</span></button>
+                        <button id="retake-guided-tour" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="retake-guided-tour-desc"><span class="icon" aria-hidden="true">${getIcon('route')}</span> <span class="${DOM_CLASSES.TOUR_PROMPTS_BTN_LABEL}">${getLabel('tour.retakeTour')}</span></button>
                         <p class="settings-desc settings-btn-desc" id="retake-guided-tour-desc">${getLabel('settings.tourPromptsDesc')}</p>
-                        <button id="reset-notification-position" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-notification-position-desc"><i class="fas fa-bell"></i> ${getLabel('settings.resetNotifPosition')}</button>
+                        <button id="reset-notification-position" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-notification-position-desc"><span class="icon" aria-hidden="true">${getIcon('bell')}</span> ${getLabel('settings.resetNotifPosition')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-notification-position-desc">${getLabel('settings.resetNotifPositionDesc')}</p>
-                        <button id="reset-task-view-layout" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-task-view-layout-desc"><i class="fas fa-arrows-alt"></i> ${getLabel('settings.resetTaskViewLayout')}</button>
+                        <button id="reset-task-view-layout" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-task-view-layout-desc"><span class="icon" aria-hidden="true">${getIcon('arrows-alt')}</span> ${getLabel('settings.resetTaskViewLayout')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-task-view-layout-desc">${getLabel('settings.resetTaskViewLayoutDesc')}</p>
-                        <button id="reset-recurring-default" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-recurring-default-desc"><i class="fas fa-sync"></i> ${getLabel('settings.resetRecurringDefault')}</button>
+                        <button id="reset-recurring-default" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-recurring-default-desc"><span class="icon" aria-hidden="true">${getIcon('repeat')}</span> ${getLabel('settings.resetRecurringDefault')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-recurring-default-desc">${getLabel('settings.resetRecurringDefaultDesc')}</p>
-                        <button id="reset-achievement-progress" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-achievement-progress-desc"><i class="fas fa-trophy"></i> ${getLabel('settings.resetAchievements')}</button>
+                        <div id="${DOM_IDS.PLUGIN_RESET_OPTIONS}" class="${DOM_CLASSES.PLUGIN_RESET_OPTIONS}" hidden></div>
+                        <button id="reset-achievement-progress" class="btn btn-danger settings-btn" aria-describedby="reset-achievement-progress-desc"><span class="icon" aria-hidden="true">${getIcon('trophy')}</span> ${getLabel('settings.resetAchievements')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-achievement-progress-desc">${getLabel('settings.resetAchievementsDesc')}</p>
-                        <button id="clear-undo-history" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="clear-undo-history-desc"><i class="fas fa-history"></i> ${getLabel('settings.clearUndoHistory')}</button>
+                        <button id="clear-undo-history" class="btn btn-danger settings-btn" aria-describedby="clear-undo-history-desc"><span class="icon" aria-hidden="true">${getIcon('history')}</span> ${getLabel('settings.clearUndoHistory')}</button>
                         <p class="settings-desc settings-btn-desc" id="clear-undo-history-desc">${getLabel('settings.clearUndoHistoryDesc')}</p>
                     </div>
                 </div>
@@ -1086,10 +1093,10 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.debugMode')}</span><span class="settings-desc" id="toggle-debug-mode-desc">${getLabel('settings.debugModeDesc')}</span></span>
                         </label>
-                        <button id="open-testing-modal" class="btn btn-secondary settings-btn"><i class="fas fa-flask"></i> ${getLabel('settings.diagnostics')}</button>
-                        <button id="${DOM_IDS.CHECK_FOR_UPDATES}" class="btn btn-secondary settings-btn"><i class="fas fa-sync-alt"></i> ${getLabel('settings.checkUpdates')}</button>
-                        <button id="try-lite-version" class="btn btn-secondary settings-btn"><i class="fas fa-mobile-alt"></i> ${getLabel('settings.tryLite')}</button>
-                        <button id="factory-reset" class="btn btn-danger settings-btn factory-reset-btn"><i class="fas fa-exclamation-triangle"></i> ${getLabel('settings.factoryReset')}</button>
+                        <button id="open-testing-modal" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('bug')}</span> ${getLabel('settings.diagnostics')}</button>
+                        <button id="${DOM_IDS.CHECK_FOR_UPDATES}" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('sync-alt')}</span> ${getLabel('settings.checkUpdates')}</button>
+                        <button id="try-lite-version" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('mobile-alt')}</span> ${getLabel('settings.tryLite')}</button>
+                        <button id="factory-reset" class="btn btn-danger settings-btn factory-reset-btn"><span class="icon" aria-hidden="true">${getIcon('exclamation-triangle')}</span> ${getLabel('settings.factoryReset')}</button>
                     </div>
                 </div>
 

@@ -87,7 +87,7 @@ export function setupBackupButtons() {
  */
 export async function listAvailableBackups() {
     const deps = getDeps();
-    appendToTestResults("Available Backups:\n\n");
+    appendToTestResults(`${getLabel('diagBackup.listHeader')}\n\n`);
 
     let totalBackups = 0;
 
@@ -97,46 +97,46 @@ export async function listAvailableBackups() {
             const { auto, manual, session, test } = await deps.backupManager.listAllBackups();
 
             if (test && test.length > 0) {
-                appendToTestResults("Test Backups (Pre-Test - last 5):\n");
+                appendToTestResults(`${getLabel('diagBackup.groupTest')}\n`);
                 test.forEach(backup => {
                     const date = new Date(backup.timestamp).toLocaleString();
                     const size = (backup.metadata.size / 1024).toFixed(2);
-                    const cycles = backup.metadata.cycleCount || '?';
-                    appendToTestResults(`  - ${date} - ${size} KB (${cycles} cycles)\n`);
+                    const routines = backup.metadata.cycleCount || '?';
+                    appendToTestResults(`  - ${getLabel('diagBackup.entryRoutines', { count: routines, vars: { date, size, count: routines } })}\n`);
                     totalBackups++;
                 });
                 appendToTestResults("\n");
             }
 
             if (session && session.length > 0) {
-                appendToTestResults("Session Backups (App Opens - last 5):\n");
+                appendToTestResults(`${getLabel('diagBackup.groupSession')}\n`);
                 session.forEach(backup => {
                     const date = new Date(backup.timestamp).toLocaleString();
                     const size = (backup.metadata.size / 1024).toFixed(2);
-                    const cycles = backup.metadata.cycleCount || '?';
-                    appendToTestResults(`  - ${date} - ${size} KB (${cycles} cycles)\n`);
+                    const routines = backup.metadata.cycleCount || '?';
+                    appendToTestResults(`  - ${getLabel('diagBackup.entryRoutines', { count: routines, vars: { date, size, count: routines } })}\n`);
                     totalBackups++;
                 });
                 appendToTestResults("\n");
             }
 
             if (auto.length > 0) {
-                appendToTestResults("Auto-Backups (IndexedDB):\n");
+                appendToTestResults(`${getLabel('diagBackup.groupAuto')}\n`);
                 auto.forEach(backup => {
                     const date = new Date(backup.timestamp).toLocaleString();
                     const size = (backup.metadata.size / 1024).toFixed(2);
-                    appendToTestResults(`  - ${date} - ${size} KB [v${backup.metadata.schemaVersion}]\n`);
+                    appendToTestResults(`  - ${getLabel('diagBackup.entryVersion', { vars: { date, size, version: backup.metadata.schemaVersion } })}\n`);
                     totalBackups++;
                 });
                 appendToTestResults("\n");
             }
 
             if (manual.length > 0) {
-                appendToTestResults("Manual Backups (IndexedDB - max 50):\n");
+                appendToTestResults(`${getLabel('diagBackup.groupManual')}\n`);
                 manual.forEach(backup => {
                     const date = new Date(backup.timestamp).toLocaleString();
                     const size = (backup.metadata.size / 1024).toFixed(2);
-                    appendToTestResults(`  - ${backup.name} (${date}) - ${size} KB\n`);
+                    appendToTestResults(`  - ${getLabel('diagBackup.entryNamed', { vars: { name: backup.name, date, size } })}\n`);
                     totalBackups++;
                 });
                 appendToTestResults("\n");
@@ -144,11 +144,11 @@ export async function listAvailableBackups() {
 
             const stats = await deps.backupManager.getStats();
             if (stats) {
-                appendToTestResults(`Total: ${stats.totalBackups} backups (${stats.totalSizeMB} MB)\n\n`);
+                appendToTestResults(`${getLabel('diagBackup.totalStats', { count: stats.totalBackups, vars: { count: stats.totalBackups, sizeMb: stats.totalSizeMB } })}\n\n`);
             }
 
         } catch (error) {
-            appendToTestResults("IndexedDB backups unavailable\n\n");
+            appendToTestResults(`${getLabel('diagBackup.idbUnavailable')}\n\n`);
             console.error('Error loading IndexedDB backups:', error);
         }
     }
@@ -159,7 +159,7 @@ export async function listAvailableBackups() {
     const legacyBackups = Object.keys(localStorage).filter(key => key.startsWith('miniCycle_backup_'));
 
     if (legacyBackups.length > 0) {
-        appendToTestResults("Legacy Backups (localStorage):\n");
+        appendToTestResults(`${getLabel('diagBackup.groupLegacy')}\n`);
         legacyBackups.sort((a, b) => {
             const timestampA = parseInt(a.replace(/^miniCycle_backup_/, ''));
             const timestampB = parseInt(b.replace(/^miniCycle_backup_/, ''));
@@ -171,14 +171,14 @@ export async function listAvailableBackups() {
             const date = new Date(parseInt(timestamp)).toLocaleString();
             const backupValue = deps.safeLocalStorageGet(key, "");
             const size = (backupValue.length / 1024).toFixed(2);
-            appendToTestResults(`  - ${date} - ${size} KB [MANUAL]\n`);
+            appendToTestResults(`  - ${getLabel('diagBackup.entryLegacy', { vars: { date, size, badge: getLabel('diagBackup.badgeManual') } })}\n`);
             totalBackups++;
         });
         appendToTestResults("\n");
     }
 
     if (totalBackups === 0) {
-        appendToTestResults("No backups found\n\n");
+        appendToTestResults(`${getLabel('diagBackup.noneFound')}\n\n`);
         showNotification(getLabel('notify.noBackupsAvailable'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
     } else {
         showNotification(getLabel('notify.backupsFoundCount', { vars: { count: totalBackups } }), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
@@ -190,7 +190,7 @@ export async function listAvailableBackups() {
  */
 export async function restoreFromBackup() {
     const deps = getDeps();
-    appendToTestResults("Preparing backup selection...\n");
+    appendToTestResults(`${getLabel('diagBackup.preparing')}\n`);
 
     let allBackups = [];
 
@@ -205,7 +205,7 @@ export async function restoreFromBackup() {
                         type: 'indexeddb-test',
                         timestamp: backup.timestamp,
                         id: backup.timestamp,
-                        name: `Test Backup ${new Date(backup.timestamp).toLocaleString()}`,
+                        name: getLabel('diagBackup.nameTest', { vars: { date: new Date(backup.timestamp).toLocaleString() } }),
                         size: backup.metadata.size,
                         data: null,
                         metadata: backup.metadata
@@ -219,7 +219,7 @@ export async function restoreFromBackup() {
                         type: 'indexeddb-session',
                         timestamp: backup.timestamp,
                         id: backup.timestamp,
-                        name: `Session Backup ${new Date(backup.timestamp).toLocaleString()}`,
+                        name: getLabel('diagBackup.nameSession', { vars: { date: new Date(backup.timestamp).toLocaleString() } }),
                         size: backup.metadata.size,
                         data: null,
                         metadata: backup.metadata
@@ -232,7 +232,7 @@ export async function restoreFromBackup() {
                     type: 'indexeddb-auto',
                     timestamp: backup.timestamp,
                     id: backup.timestamp,
-                    name: `Auto-Backup ${new Date(backup.timestamp).toLocaleString()}`,
+                    name: getLabel('diagBackup.nameAuto', { vars: { date: new Date(backup.timestamp).toLocaleString() } }),
                     size: backup.metadata.size,
                     data: null,
                     metadata: backup.metadata
@@ -266,7 +266,7 @@ export async function restoreFromBackup() {
             type: 'localstorage-manual',
             timestamp,
             id: key,
-            name: 'Legacy Manual Backup',
+            name: getLabel('diagBackup.nameLegacy'),
             size: backupData ? backupData.length : 0,
             data: backupData,
             metadata: null
@@ -274,7 +274,7 @@ export async function restoreFromBackup() {
     });
 
     if (allBackups.length === 0) {
-        appendToTestResults("No backups available to restore\n\n");
+        appendToTestResults(`${getLabel('diagBackup.noneToRestore')}\n\n`);
         showNotification(getLabel('notify.noBackupsRestore'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
         return;
     }
@@ -314,23 +314,23 @@ export async function restoreFromBackup() {
         let typeLabel = '';
         let storageLabel = '';
         if (backup.type === 'indexeddb-auto') {
-            typeLabel = '<span class="backup-type-badge auto">[AUTO]</span>';
+            typeLabel = `<span class="backup-type-badge auto">[${getLabel('diagBackup.badgeAuto')}]</span>`;
             storageLabel = '<span class="backup-storage-label indexeddb">IndexedDB</span>';
         } else if (backup.type === 'indexeddb-manual') {
-            typeLabel = '<span class="backup-type-badge manual">[MANUAL]</span>';
+            typeLabel = `<span class="backup-type-badge manual">[${getLabel('diagBackup.badgeManual')}]</span>`;
             storageLabel = '<span class="backup-storage-label indexeddb">IndexedDB</span>';
         } else if (backup.type === 'indexeddb-test') {
-            typeLabel = '<span class="backup-type-badge test">[TEST]</span>';
+            typeLabel = `<span class="backup-type-badge test">[${getLabel('diagBackup.badgeTest')}]</span>`;
             storageLabel = '<span class="backup-storage-label indexeddb">IndexedDB</span>';
         } else if (backup.type === 'indexeddb-session') {
-            typeLabel = '<span class="backup-type-badge session">[SESSION]</span>';
+            typeLabel = `<span class="backup-type-badge session">[${getLabel('diagBackup.badgeSession')}]</span>`;
             storageLabel = '<span class="backup-storage-label indexeddb">IndexedDB</span>';
         } else {
-            typeLabel = '<span class="backup-type-badge legacy-manual">[LEGACY MANUAL]</span>';
+            typeLabel = `<span class="backup-type-badge legacy-manual">[${getLabel('diagBackup.badgeLegacyManual')}]</span>`;
             storageLabel = '<span class="backup-storage-label localstorage">localStorage</span>';
         }
 
-        const latestLabel = index === 0 ? '<span class="backup-latest-label"> (Latest)</span>' : '';
+        const latestLabel = index === 0 ? `<span class="backup-latest-label"> (${getLabel('diagBackup.latest')})</span>` : '';
 
         const backupItem = document.createElement("div");
         backupItem.className = "backup-item";
@@ -340,7 +340,7 @@ export async function restoreFromBackup() {
                 ${date.toLocaleString()} ${typeLabel}${latestLabel}
             </div>
             <div class="backup-item-details">
-                ${size} KB - ${storageLabel}
+                ${getLabel('diagBackup.sizeKb', { vars: { size } })} - ${storageLabel}
                 ${backup.metadata ? ` - v${escapeHtml(String(backup.metadata.schemaVersion))}` : ''}
             </div>
             <div class="backup-item-name">
@@ -377,46 +377,46 @@ export async function restoreFromBackup() {
     cancelBtn.addEventListener("click", () => {
         if (modal.open) modal.close();
         modal.remove();
-        appendToTestResults("Backup restore cancelled\n\n");
+        appendToTestResults(`${getLabel('diagBackup.restoreCancelled')}\n\n`);
     });
 
     restoreBtn.addEventListener("click", async () => {
         if (!selectedBackup) return;
 
         const backupDate = new Date(selectedBackup.timestamp).toLocaleString();
-        const backupType = selectedBackup.type.includes('test') ? 'TEST' :
-                           selectedBackup.type.includes('session') ? 'SESSION' :
-                           selectedBackup.type.includes('auto') ? 'AUTO' : 'MANUAL';
+        const backupType = selectedBackup.type.includes('test') ? getLabel('diagBackup.badgeTest') :
+                           selectedBackup.type.includes('session') ? getLabel('diagBackup.badgeSession') :
+                           selectedBackup.type.includes('auto') ? getLabel('diagBackup.badgeAuto') : getLabel('diagBackup.badgeManual');
         const storage = selectedBackup.type.includes('indexeddb') ? 'IndexedDB' : 'localStorage';
 
         safeShowConfirmationModal({
             title: getLabel('test.confirmRestoreTitle'),
-            message: `WARNING: This will completely replace all your current miniCycle data!\n\n` +
-                     `Selected backup: ${selectedBackup.name}\n` +
-                     `Date: ${backupDate}\n` +
-                     `Type: ${backupType} (${storage})\n\n` +
-                     `Are you absolutely sure you want to proceed?\n\n` +
-                     `This action cannot be undone!`,
+            message: `${getLabel('diagBackup.confirmReplace')}\n\n` +
+                     `${getLabel('diagBackup.confirmSelected', { vars: { name: selectedBackup.name } })}\n` +
+                     `${getLabel('diagBackup.confirmDate', { vars: { date: backupDate } })}\n` +
+                     `${getLabel('diagBackup.confirmType', { vars: { type: backupType, storage } })}\n\n` +
+                     `${getLabel('diagBackup.confirmProceed')}\n\n` +
+                     getLabel('diagBackup.confirmIrreversible'),
             confirmText: getLabel('test.restore'),
             cancelText: getLabel('test.cancel'),
             callback: async (confirmed) => {
                 if (!confirmed) {
-                    appendToTestResults("User cancelled restore confirmation\n\n");
+                    appendToTestResults(`${getLabel('diagBackup.confirmDeclined')}\n\n`);
                     return;
                 }
 
                 try {
-                    appendToTestResults(`Restoring backup: ${selectedBackup.name}\n`);
+                    appendToTestResults(`${getLabel('diagBackup.restoring', { vars: { name: selectedBackup.name } })}\n`);
 
                     // Create safety backup
-                    appendToTestResults(`Creating safety backup before restore...\n`);
+                    appendToTestResults(`${getLabel('diagBackup.safetyCreating')}\n`);
                     try {
                         if (deps.backupManager) {
-                            await deps.backupManager.createManualBackup(`Pre-Restore Safety Backup ${new Date().toLocaleString()}`);
-                            appendToTestResults(`Safety backup created\n`);
+                            await deps.backupManager.createManualBackup(getLabel('diagBackup.nameSafety', { vars: { date: new Date().toLocaleString() } }));
+                            appendToTestResults(`${getLabel('diagBackup.safetyCreated')}\n`);
                         }
                     } catch (backupErr) {
-                        appendToTestResults(`Could not create safety backup: ${backupErr.message}\n`);
+                        appendToTestResults(`${getLabel('diagBackup.safetyFailed', { vars: { error: backupErr.message } })}\n`);
                     }
 
                     // Undo snapshots are per routine; a whole-document restore cannot
@@ -425,9 +425,9 @@ export async function restoreFromBackup() {
                     // the way back, so the stack goes — as in the Settings restore.
                     try {
                         await deps.clearAllUndoHistory?.();
-                        appendToTestResults(`Cleared undo history\n`);
+                        appendToTestResults(`${getLabel('diagBackup.undoCleared')}\n`);
                     } catch (undoErr) {
-                        appendToTestResults(`Could not clear undo history: ${undoErr.message}\n`);
+                        appendToTestResults(`${getLabel('diagBackup.undoClearFailed', { vars: { error: undoErr.message } })}\n`);
                     }
 
                     // Neutralize AppState to prevent auto-save
@@ -435,10 +435,10 @@ export async function restoreFromBackup() {
                         if (deps.AppState.saveTimeout) {
                             clearTimeout(deps.AppState.saveTimeout);
                             deps.AppState.saveTimeout = null;
-                            appendToTestResults(`Cleared pending AppState save timeout\n`);
+                            appendToTestResults(`${getLabel('diagBackup.saveTimeoutCleared')}\n`);
                         }
                         deps.AppState.data = null;
-                        appendToTestResults(`Nullified AppState.data\n`);
+                        appendToTestResults(`${getLabel('diagBackup.stateNullified')}\n`);
                     }
 
                     let restoredData = null;
@@ -451,7 +451,7 @@ export async function restoreFromBackup() {
                         restoredData = await deps.backupManager.restoreBackup(selectedBackup.id, backupType, { format: 'portable' });
 
                         if (!restoredData) {
-                            throw new Error('Failed to load backup from IndexedDB');
+                            throw new Error(getLabel('diagBackup.errorLoadFailed'));
                         }
 
                         const isPortableSchema = isSupportedStoredVersion(restoredData) &&
@@ -463,21 +463,21 @@ export async function restoreFromBackup() {
                             // path — a version-string match alone let ANY payload
                             // reach localStorage.
                             if (!validateStatePayloadString(restoredData.miniCycleData)) {
-                                throw new Error('Backup payload failed structural validation — not restored');
+                                throw new Error(getLabel('diagBackup.errorPayloadInvalid'));
                             }
                             localStorage.setItem(STORAGE_KEYS.DATA, restoredData.miniCycleData);
-                            appendToTestResults(`Restored data to localStorage\n`);
+                            appendToTestResults(`${getLabel('diagBackup.restoredToStorage')}\n`);
                             const liteKeysRestored = restoreLiteStorageSnapshot(deps, restoredData.liteStorage);
                             if (liteKeysRestored > 0) {
-                                appendToTestResults(`Restored ${liteKeysRestored} lite storage key(s)\n`);
+                                appendToTestResults(`${getLabel('diagBackup.liteKeysRestored', { count: liteKeysRestored, vars: { count: liteKeysRestored } })}\n`);
                             }
                         } else if (isSupportedSchema) {
                             localStorage.setItem(STORAGE_KEYS.DATA, JSON.stringify(restoredData));
-                            appendToTestResults(`Restored data to localStorage\n`);
+                            appendToTestResults(`${getLabel('diagBackup.restoredToStorage')}\n`);
                         } else {
                             // Pre-2.5 backup: the migration that converted it was retired
                             // Sep 2026. Refuse BEFORE touching current data.
-                            throw new Error('Pre-2.5 backup format is no longer supported — nothing restored');
+                            throw new Error(getLabel('diagBackup.errorPre25'));
                         }
 
                     } else {
@@ -485,23 +485,23 @@ export async function restoreFromBackup() {
                         const backupData = deps.safeLocalStorageGet(selectedBackup.id, null);
                         const parsed = deps.safeJSONParse(backupData, null);
                         if (!parsed) {
-                            throw new Error('Failed to parse backup data');
+                            throw new Error(getLabel('diagBackup.errorParseFailed'));
                         }
 
                         const isSupportedSchema = isSupportedStoredVersion(parsed);
 
                         if (isSupportedSchema) {
                             localStorage.setItem(STORAGE_KEYS.DATA, JSON.stringify(parsed));
-                            appendToTestResults(`Restored data from localStorage backup\n`);
+                            appendToTestResults(`${getLabel('diagBackup.restoredFromLegacy')}\n`);
                         } else {
                             // Pre-2.5 content (see the IndexedDB branch above) — refuse
                             // before touching current data.
-                            throw new Error('Pre-2.5 backup format is no longer supported — nothing restored');
+                            throw new Error(getLabel('diagBackup.errorPre25'));
                         }
                     }
 
-                    appendToTestResults(`Backup restored successfully!\n`);
-                    appendToTestResults(`Reloading application...\n\n`);
+                    appendToTestResults(`${getLabel('diagBackup.restoreSuccess')}\n`);
+                    appendToTestResults(`${getLabel('diagBackup.reloading')}\n\n`);
 
                     if (modal.open) modal.close();
                     modal.remove();
@@ -510,7 +510,7 @@ export async function restoreFromBackup() {
                     setTimeout(() => location.reload(), 1500);
 
                 } catch (error) {
-                    appendToTestResults(`Restore failed: ${error.message}\n\n`);
+                    appendToTestResults(`${getLabel('diagBackup.restoreFailed', { vars: { error: error.message } })}\n\n`);
                     showNotification(getLabel('notify.testRestoreFailed'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
                     console.error("Backup restore error:", error);
                 }
@@ -530,7 +530,7 @@ export async function restoreFromBackup() {
         if (e.target === modal) {
             if (modal.open) modal.close();
             modal.remove();
-            appendToTestResults("Backup restore cancelled\n\n");
+            appendToTestResults(`${getLabel('diagBackup.restoreCancelled')}\n\n`);
         }
     });
 
@@ -539,7 +539,7 @@ export async function restoreFromBackup() {
         e.preventDefault();
         if (modal.open) modal.close();
         modal.remove();
-        appendToTestResults("Backup restore cancelled\n\n");
+        appendToTestResults(`${getLabel('diagBackup.restoreCancelled')}\n\n`);
     });
 
     document.body.appendChild(modal);
@@ -548,8 +548,8 @@ export async function restoreFromBackup() {
     const autoCount = allBackups.filter(b => b.type.includes('auto')).length;
     const manualCount = allBackups.filter(b => b.type.includes('manual')).length;
 
-    appendToTestResults(`Found ${allBackups.length} available backups (${autoCount} auto, ${manualCount} manual)\n`);
-    appendToTestResults("Select a backup above to restore\n\n");
+    appendToTestResults(`${getLabel('diagBackup.foundSummary', { count: allBackups.length, vars: { count: allBackups.length, auto: autoCount, manual: manualCount } })}\n`);
+    appendToTestResults(`${getLabel('diagBackup.selectPrompt')}\n\n`);
 
     showNotification(getLabel('notify.selectBackupRestore', { vars: { count: allBackups.length } }), "info", UI_TIMEOUTS.NOTIFICATION_LONG);
 }
@@ -559,19 +559,19 @@ export async function restoreFromBackup() {
  */
 export async function createManualBackup() {
     const deps = getDeps();
-    appendToTestResults("Creating Manual Backup...\n");
+    appendToTestResults(`${getLabel('diagBackup.createStart')}\n`);
 
     if (!deps.backupManager) {
-        appendToTestResults("BackupManager not available\n\n");
+        appendToTestResults(`${getLabel('diagBackup.managerUnavailable')}\n\n`);
         showNotification(getLabel('notify.backupSystemNotLoaded'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
         return;
     }
 
-    const defaultName = `Manual Backup ${new Date().toLocaleString()}`;
-    const backupName = prompt("Enter a name for this backup:", defaultName);
+    const defaultName = getLabel('diagBackup.nameManual', { vars: { date: new Date().toLocaleString() } });
+    const backupName = prompt(getLabel('diagBackup.namePrompt'), defaultName);
 
     if (!backupName) {
-        appendToTestResults("Backup cancelled - no name provided\n\n");
+        appendToTestResults(`${getLabel('diagBackup.createCancelled')}\n\n`);
         showNotification(getLabel('notify.backupCancelled'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
         return;
     }
@@ -583,17 +583,17 @@ export async function createManualBackup() {
             const stats = await deps.backupManager.getStats();
             const totalBackups = stats ? stats.totalBackups : '?';
 
-            appendToTestResults(`Manual backup created successfully!\n`);
-            appendToTestResults(`Name: ${backupName}\n`);
-            appendToTestResults(`Total backups: ${totalBackups}\n\n`);
+            appendToTestResults(`${getLabel('diagBackup.createSuccess')}\n`);
+            appendToTestResults(`${getLabel('diagBackup.createName', { vars: { name: backupName } })}\n`);
+            appendToTestResults(`${getLabel('diagBackup.createTotal', { vars: { count: totalBackups } })}\n\n`);
 
             showNotification(getLabel('notify.testBackupCreated', { vars: { name: backupName } }), "success", UI_TIMEOUTS.NOTIFICATION_LONG);
         } else {
-            throw new Error('Backup creation returned false');
+            throw new Error(getLabel('diagBackup.errorCreateFalse'));
         }
 
     } catch (error) {
-        appendToTestResults(`Backup failed: ${error.message}\n\n`);
+        appendToTestResults(`${getLabel('diagBackup.createFailed', { vars: { error: error.message } })}\n\n`);
         showNotification(getLabel('notify.testBackupFailed'), "error", UI_TIMEOUTS.NOTIFICATION_LONG);
         console.error('Manual backup error:', error);
     }
@@ -603,7 +603,7 @@ export async function createManualBackup() {
  * Clean old localStorage backups (older than 7 days)
  */
 export function cleanOldBackups() {
-    appendToTestResults("Cleaning Old Backups...\n");
+    appendToTestResults(`${getLabel('diagBackup.cleanStart')}\n`);
 
     const backupKeys = Object.keys(localStorage).filter(key => key.startsWith('miniCycle_backup_'));
     const oneWeekAgo = Date.now() - (7 * 24 * 60 * 60 * 1000);
@@ -617,7 +617,7 @@ export function cleanOldBackups() {
         }
     });
 
-    appendToTestResults(`Cleaned ${cleaned} old backups\n`);
-    appendToTestResults(`Remaining backups: ${backupKeys.length - cleaned}\n\n`);
+    appendToTestResults(`${getLabel('diagBackup.cleaned', { count: cleaned, vars: { count: cleaned } })}\n`);
+    appendToTestResults(`${getLabel('diagBackup.remaining', { vars: { count: backupKeys.length - cleaned } })}\n\n`);
     showNotification(getLabel('notify.backupsCleaned', { vars: { count: cleaned } }), "success", UI_TIMEOUTS.NOTIFICATION_SHORT);
 }

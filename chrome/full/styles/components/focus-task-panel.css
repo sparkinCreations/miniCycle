@@ -147,6 +147,65 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     display: none;
 }
 
+/* A plugin's note in the indicators row (the Task Timer's time,
+   task/taskNoteRegistry.js): the row is already a centred flex line that
+   keeps its height, so the note just joins it. */
+.focus-task-indicators .task-notes {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+}
+
+/* Plugins' task buttons for the shown task, labelled, below the arrows, so
+   Complete task and the arrows stay where they are with or without plugins
+   (focusTaskPanel._renderPluginActions; under Complete task until Dec 2026).
+   The buttons are .btn.btn-secondary; this only places them. */
+.focus-task-plugin-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+}
+
+.focus-task-plugin-actions:empty,
+.focus-task-plugin-actions.hidden {
+    display: none;
+}
+
+/* One button with, before it, the slot for its note (def.noteId): Task
+   Timer's "0:07" beside its play / pause icon (.btn-icon while the note
+   shows). The time is the group's reading here, so larger than a row's, and
+   the circle is drawn a little smaller than the tap area (the icon keeps its
+   size), so the time leads. */
+.focus-task-plugin-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.focus-task-plugin-note {
+    display: inline-flex;
+    align-items: center;
+}
+
+.focus-task-plugin-note:empty {
+    display: none;
+}
+
+.focus-task-plugin-note .task-note {
+    font-size: var(--font-size-2xl);
+}
+
+.focus-task-plugin-item .btn-icon {
+    --btn-icon-size: var(--btn-icon-size-small);
+}
+
+/* A plugin's routine footer (the Timer Strip) at the bottom of this card while
+   the Task panel is the one showing (ui/routineFooterRegistry.js). */
+.focus-task-card > .routine-footer-slot {
+    align-self: stretch;
+}
+
 /* ─── Actions ─── */
 
 .focus-task-complete-btn {

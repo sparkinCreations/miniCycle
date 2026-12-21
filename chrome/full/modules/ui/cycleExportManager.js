@@ -183,6 +183,7 @@ export function setupExportButton() {
 
         _deps.showConfirmationModal({
             title: getLabel('switcher.downloadConfirmTitle'),
+            icon: 'file-download',
             message: getLabel('switcher.downloadConfirmMessage', { vars: { name: cycleName } }),
             confirmText: getLabel('routine.download'),
             cancelText: getLabel('button.cancel'),

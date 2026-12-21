@@ -119,10 +119,10 @@ export function safeShowConfirmationModal(options) {
             return deps.notifications.showConfirmationModal(options);
         }
         // Fallback to basic confirm
-        return Promise.resolve(confirm(options.message || 'Confirm action?'));
+        return Promise.resolve(confirm(options.message || getLabel('diagMisc.confirmFallback')));
     } catch (error) {
         console.warn('Confirmation modal error:', error);
-        return Promise.resolve(confirm(options.message || 'Confirm action?'));
+        return Promise.resolve(confirm(options.message || getLabel('diagMisc.confirmFallback')));
     }
 }
 
@@ -137,10 +137,10 @@ export function safeShowPromptModal(options) {
             return deps.notifications.showPromptModal(options);
         }
         // Fallback to basic prompt
-        return Promise.resolve(prompt(options.message || 'Enter value:', options.defaultValue || ''));
+        return Promise.resolve(prompt(options.message || getLabel('diagMisc.promptFallback'), options.defaultValue || ''));
     } catch (error) {
         console.warn('Prompt modal error:', error);
-        return Promise.resolve(prompt(options.message || 'Enter value:', options.defaultValue || ''));
+        return Promise.resolve(prompt(options.message || getLabel('diagMisc.promptFallback'), options.defaultValue || ''));
     }
 }
 

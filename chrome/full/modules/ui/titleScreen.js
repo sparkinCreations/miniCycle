@@ -190,11 +190,19 @@ class TitleScreen {
      * teardown settles, then click. A missing target warns rather than failing
      * mute — the button is only ever absent if the menu markup changed.
      *
+     * keepOpen leaves this screen up underneath: the restore uses it, because a
+     * rejected file used to drop the user into the app with the error instead of
+     * back where they were. A restore that goes through reloads the app, which
+     * takes this screen with it; the file picker, the confirmation and the
+     * error toast all sit above it (NotificationDialogHost moves the toast into
+     * the top dialog, which is this one).
+     *
      * @param {string} targetId - DOM_IDS entry of the control to activate
+     * @param {boolean} [keepOpen=false] - Leave this screen open
      * @returns {void}
      */
-    _delegate(targetId) {
-        this.close();
+    _delegate(targetId, keepOpen = false) {
+        if (!keepOpen) this.close();
         setTimeout(() => {
             try {
                 const btn = document.getElementById(targetId);
@@ -221,15 +229,16 @@ class TitleScreen {
      * @param {string} labelKey - getLabel key for its text
      * @param {string} targetId - DOM_IDS entry of the control it delegates to
      * @param {string} [className='first-run-btn'] - Visual tier for this action
+     * @param {boolean} [keepOpen=false] - Leave this screen open (see _delegate)
      * @returns {HTMLButtonElement}
      */
-    _buildAction(id, labelKey, targetId, className = 'first-run-btn') {
+    _buildAction(id, labelKey, targetId, className = 'first-run-btn', keepOpen = false) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.id = id;
         btn.className = className;
         btn.textContent = getLabel(labelKey);
-        this._bind(btn, 'click', () => this._delegate(targetId));
+        this._bind(btn, 'click', () => this._delegate(targetId, keepOpen));
         return btn;
     }
 
@@ -545,7 +554,8 @@ class TitleScreen {
             DOM_IDS.TITLE_SCREEN_RESTORE_BACKUP,
             'titleScreen.restoreBackup',
             DOM_IDS.RESTORE_MINI_CYCLES,
-            'first-run-restore'
+            'first-run-restore',
+            true
         ));
         side.appendChild(links);
 

@@ -45,6 +45,13 @@ import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { prefersReducedMotion } from './motionPreference.js';
 import { createIconElement, getIcon } from './icons.js';
 
+// The close (×) on every toast, as the app's own SVG drawn in currentColor.
+// It was the character "✖" (U+2716) until Dec 2026: iOS draws that as an
+// EMOJI in its own dark grey whatever the CSS colour, so on an iPhone the ×
+// sat dark on the dark teal and blue toasts even though every measurement in
+// Chromium, which honours the colour, read it white at 7:1.
+const CLOSE_GLYPH = `<span class="close-glyph" aria-hidden="true">${getIcon('times')}</span>`;
+
 // The SVG drawn in front of a notification of each type. Messages carry no
 // emoji prefix of their own: the type says success / warning / error, and a
 // feature notice names its own icon instead ({ icon: 'bell' }). Info and
@@ -175,6 +182,19 @@ function nameMiniModal(overlay, modal) {
   const body = modal.querySelector(DOM_SELECTORS.MINI_MODAL_BODY);
   if (header) { header.id = id; overlay.setAttribute('aria-labelledby', id); }
   if (body && body.textContent.trim()) { body.id = `${id}-body`; overlay.setAttribute('aria-describedby', body.id); }
+}
+
+/**
+ * The icon in front of a question dialog's title ({ icon: 'trash' }), as the
+ * big windows' titles carry one (Settings, Themes, History...). The name is
+ * looked up in ICONS: an app constant, never user text; an unknown name or
+ * none gives no icon. Since Dec 2026 every question dialog names one.
+ * @param {string|null|undefined} name
+ * @returns {string} markup, or ''
+ */
+function dialogTitleIcon(name) {
+  const svg = typeof name === 'string' ? getIcon(name) : '';
+  return svg ? `<span class="icon" aria-hidden="true">${svg}</span> ` : '';
 }
 
 /**
@@ -454,9 +474,9 @@ export class MiniCycleNotifications {
         ? `<div class="${contentClass}">
              <span class="notification-message">${iconMarkup}${bodyMarkup}</span>${hintMarkup}
            </div>
-           <button class="close-btn" title="${getLabel('button.close')}" aria-label="${getLabel('notify.closeNotification')}">✖</button>`
+           <button class="close-btn" title="${getLabel('button.close')}" aria-label="${getLabel('notify.closeNotification')}">${CLOSE_GLYPH}</button>`
         : `<div class="notification-content">${plainBody}</div>
-           <button class="close-btn" title="${getLabel('button.close')}" aria-label="${getLabel('notify.closeNotification')}">✖</button>`;
+           <button class="close-btn" title="${getLabel('button.close')}" aria-label="${getLabel('notify.closeNotification')}">${CLOSE_GLYPH}</button>`;
 
       // Track cleanup function for timeouts
       let cleanupTimeouts = null;
@@ -672,7 +692,7 @@ export class MiniCycleNotifications {
       } else {
         notification.innerHTML = `
           <div class="notification-content">${safeContent}</div>
-          <button class="notification-close" aria-label="${getLabel('notify.closeNotification')}">✖</button>
+          <button class="notification-close" aria-label="${getLabel('notify.closeNotification')}">${CLOSE_GLYPH}</button>
         `;
       }
 
@@ -1475,7 +1495,7 @@ async setDefaultPosition(notificationContainer) {
         <button class="close-btn"
                 data-task-id="${safeTaskId}"
                 title="${getLabel('button.close')}"
-                aria-label="${getLabel('notify.closeNotification')}">✖</button>
+                aria-label="${getLabel('notify.closeNotification')}">${CLOSE_GLYPH}</button>
       </div>
     `;
   }
@@ -1757,7 +1777,7 @@ async setDefaultPosition(notificationContainer) {
         </div>
         <button class="notification-close"
                 style="position:absolute;top:6px;right:6px;background:transparent;border:none;font-size:16px;cursor:pointer;color:#fff;line-height:1;padding:0;"
-                aria-label="${getLabel('notify.closeNotification')}">✖</button>
+                aria-label="${getLabel('notify.closeNotification')}">${CLOSE_GLYPH}</button>
       </div>
     `;
 
@@ -1922,6 +1942,8 @@ async setDefaultPosition(notificationContainer) {
    * between the message and the buttons (an opt-in such as "skip the backup").
    * The callback then receives `{ checked }` as its second argument; callbacks
    * that take one argument are unaffected.
+   *
+   * `icon` names an ICONS entry shown before the title (see dialogTitleIcon).
    */
   showConfirmationModal({
     title = getLabel('notify.confirmAction'),
@@ -1931,7 +1953,8 @@ async setDefaultPosition(notificationContainer) {
     callback = () => {},
     trustedHTML = false,  // Set to true to skip escaping (DANGEROUS - only for pre-escaped content)
     destructive = false,  // Set to true for delete/remove actions (red confirm button)
-    checkbox = null       // { label: string, checked?: boolean } — optional opt-in row
+    checkbox = null,      // { label: string, checked?: boolean } — optional opt-in row
+    icon = null           // ICONS name shown before the title
   }) {
     // ✅ XSS PROTECTION: Escape all user-facing strings by default
     const escape = getEscapeHtml(this.deps);
@@ -1953,7 +1976,7 @@ async setDefaultPosition(notificationContainer) {
     modal.setAttribute("tabindex", "-1");
 
     modal.innerHTML = `
-      <div class="mini-modal-header">${safeTitle}</div>
+      <div class="mini-modal-header">${dialogTitleIcon(icon)}${safeTitle}</div>
       <div class="mini-modal-body">${safeMessage}</div>
       ${checkboxHTML}
       <div class="mini-modal-buttons">
@@ -2019,6 +2042,7 @@ async setDefaultPosition(notificationContainer) {
    * @param {string} [options.cancelText] - Cancel button text
    * @param {Function} options.callback - Called with choice value string, or null if cancelled
    * @param {boolean} [options.trustedHTML=false] - Skip HTML escaping (DANGEROUS)
+   * @param {string} [options.icon] - ICONS name shown before the title
    */
   showChoiceModal({
     title = '',
@@ -2026,7 +2050,8 @@ async setDefaultPosition(notificationContainer) {
     choices = [],
     cancelText = getLabel('button.cancel'),
     callback = () => {},
-    trustedHTML = false
+    trustedHTML = false,
+    icon = null
   }) {
     const escape = getEscapeHtml(this.deps);
     const safeTitle = trustedHTML ? title : escape(title);
@@ -2051,7 +2076,7 @@ async setDefaultPosition(notificationContainer) {
     }).join('');
 
     modal.innerHTML = `
-      <div class="mini-modal-header">${safeTitle}</div>
+      <div class="mini-modal-header">${dialogTitleIcon(icon)}${safeTitle}</div>
       <div class="mini-modal-body">${safeMessage}</div>
       <div class="mini-modal-choices">${choicesHTML}</div>
       <div class="mini-modal-buttons">
@@ -2111,7 +2136,8 @@ async setDefaultPosition(notificationContainer) {
     cancelText = getLabel('button.cancel'),
     required = false,
     callback = () => {},
-    trustedHTML = false  // Set to true to skip escaping (DANGEROUS - only for pre-escaped content)
+    trustedHTML = false,  // Set to true to skip escaping (DANGEROUS - only for pre-escaped content)
+    icon = null           // ICONS name shown before the title
   }) {
     // ✅ XSS PROTECTION: Escape all user-facing strings by default
     const escape = getEscapeHtml(this.deps);
@@ -2128,7 +2154,7 @@ async setDefaultPosition(notificationContainer) {
 
     overlay.innerHTML = `
       <div class="miniCycle-prompt-box has-corner-logo">
-        <h2 id="${DOM_IDS.PROMPT_TITLE}" class="miniCycle-prompt-title">${safeTitle}</h2>
+        <h2 id="${DOM_IDS.PROMPT_TITLE}" class="miniCycle-prompt-title">${dialogTitleIcon(icon)}${safeTitle}</h2>
         <p class="miniCycle-prompt-message">${safeMessage}</p>
         <input type="text" id="miniCycle-prompt-input" name="miniCycle-prompt-input" class="miniCycle-prompt-input" aria-labelledby="${DOM_IDS.PROMPT_TITLE}" placeholder="${safePlaceholder}" value="${safeDefaultValue}" />
         <div class="miniCycle-prompt-buttons">

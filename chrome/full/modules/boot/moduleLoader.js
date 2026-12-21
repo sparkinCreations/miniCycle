@@ -1548,6 +1548,9 @@ function buildModuleDependencies(manifest, deps, coreResult) {
         reapplyActiveFilter: (...args) => deps.ui?.reapplyActiveFilter?.(...args),
         // Provided by basicPluginSystem module — instance accessor
         pluginManager: () => deps.plugins?.pluginManager,
+        // Provided by pluginController module — instance accessor (call it to get
+        // the controller; undefined until Phase 7 has run)
+        pluginController: () => deps.plugins?.pluginController,
         // Provided by dataValidator module — utils API category
         DataValidator: () => deps.utils?.DataValidator,
         // Registered by coreBoot at deps.core (migration module export) — utils/cycle kept as legacy fallbacks
@@ -1762,6 +1765,9 @@ function buildModuleDependencies(manifest, deps, coreResult) {
 
         // Help window manager (from deps.ui) - returns instance when called as function
         helpWindowManager: () => deps.ui?.helpWindowManager,
+        // Personalization (from deps.ui) - instance accessor; the Plugins window
+        // opens it on the section that holds a plugin's switches
+        preferencesManager: () => deps.ui?.preferencesManager,
         updateHelpWindow: (...args) => deps.ui?.helpWindowManager?.refreshLabels?.(...args),
         showCustomizerTip: (...args) => deps.ui?.helpWindowManager?.showCustomizerTip?.(...args),
         showFocusExitTip: (...args) => deps.ui?.helpWindowManager?.showFocusExitTip?.(...args),

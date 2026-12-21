@@ -24,8 +24,25 @@
     pointer-events: none;
     opacity: 0;
     transition: opacity var(--transition-fast) ease;
-    white-space: nowrap;
+    /* Wraps since every titled control got a hint (Dec 2026): the main menu's
+       descriptions and the badges' unlock rules run to a sentence. Short
+       labels still sit on one line. */
+    white-space: normal;
+    max-width: min(280px, calc(100vw - 16px));
+    text-align: center;
+    line-height: 1.35;
     box-shadow: 0 2px 8px var(--overlay-backdrop);
+}
+
+/* Holding a titled control asks what it is (longPressHint's title hints).
+   Without this, iOS starts a text selection or its callout menu under the
+   same finger. Links keep theirs: the hint stands aside for them. */
+@media (hover: none) {
+    [title]:not(a):not(input):not(textarea) {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
 }
 
 .long-press-hint.visible {

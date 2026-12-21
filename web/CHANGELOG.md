@@ -1,3 +1,7 @@
+## [2.723] - 2026-12-20
+- Task Timer: announce it once to returning users; Undo and mode-switch fixes
+
+
 ## [2.722] - 2026-12-18
 - Search filter follows a checked task, and decides from state
 

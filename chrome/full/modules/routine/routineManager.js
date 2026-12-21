@@ -214,7 +214,7 @@ export class RoutineManager {
                 // First-run "Create My First Routine": a name is already there,
                 // so the first step can be just pressing Enter.
                 defaultName: options.firstRoutine === true ? getLabel('modal.firstRoutineName') : '',
-                // First-run "Load a Sample" choice opens straight to the picker.
+                // First-run "Load a Sample Routine" choice opens straight to the picker.
                 startInSampleView: options.startInSampleView === true,
                 onCreateBlank: async (inputValue) => {
                     const newCycleName = this.deps.sanitizeInput(inputValue);
@@ -234,6 +234,16 @@ export class RoutineManager {
                         this.deps.showNotification(getLabel('notify.nameExists', { vars: { name: finalTitle } }), "warning", UI_TIMEOUTS.NOTIFICATION_LONG);
                     }
 
+                    // Same rule as the menu's Create New Routine (createNewMiniCycle):
+                    // created in Focus View, the empty routine opens its input bar.
+                    // This path is reached from Focus View too — the tour's "All Set!"
+                    // banner ("Create your own routine") and the Home View help
+                    // window — and until Dec 2026 it never set it, so a routine
+                    // created there landed on "Open the ⋯ menu… to show the task bar".
+                    // Set inside the update, before completeInitialSetup renders:
+                    // modeManager reads showTaskInput once during that render.
+                    const inFocusView = appState.get()?.settings?.focusModeActive === true;
+
                     await appState.update(state => {
                         getRoutines(state)[cycleId] = {
                             id: cycleId,
@@ -252,7 +262,8 @@ export class RoutineManager {
                                 repeatCount: 0,
                                 frequencyValue: 30,
                                 frequencyUnit: "minutes"
-                            }
+                            },
+                            ...(inFocusView ? { showTaskInput: true } : {})
                         };
 
                         setActiveRoutineId(state, cycleId);
@@ -1035,7 +1046,7 @@ export class RoutineManager {
         };
 
         // Show dialog. Open straight to the sample picker when requested (the
-        // first-run "Load a Sample" choice) and samples exist; else the name view.
+        // first-run "Load a Sample Routine" choice) and samples exist; else the name view.
         installDialogTabWrap(dialog);
         dialog.showModal();
         if (startInSampleView && samples.length > 0) {
