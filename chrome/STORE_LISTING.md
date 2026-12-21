@@ -28,7 +28,13 @@ when it was written: if a later build went live, cut what that build's block
 already announced). Its first bullet says notices "should" arrive with the side
 panel closed, and FEATURES does not claim it at all: MJ had not been able to
 confirm that by hand when the block was written. Firm both up once it is
-confirmed on a real install. Record each
+confirmed on a real install.
+On 2026-12-21 MJ pasted the listing as it stood in the dashboard: the 2.700
+block, with both reminders lines already in their firm form ("arrive even while
+the side panel is closed", "Reminders reach you with the side panel closed").
+The body below takes that text as what is live. The WHAT'S NEW block was
+rewritten the same day for the 2.723 upload and covers 2.701 - 2.723 (Task Timer
+and the Plugins window are the lead; FEATURES gained the Task Timer line). Record each
 build here as it goes live — the block's boundary is the last PUBLISHED build, not
 the last release, and that is the one fact this file cannot derive on its own.
 
@@ -67,11 +73,12 @@ FEATURES
 • Multiple routines — create and switch between different checklists.
 • Browse Routines — open your routines one at a time, as cards or a grid, with search and sorting built in.
 • Recurring tasks — schedule tasks daily, weekly, monthly, or with a custom pattern.
-• Reminders and due dates — optional nudges when you need them.
+• Reminders and due dates — optional notifications that arrive even while the side panel is closed.
 • Priorities and customizable task controls.
 • Three modes — Auto Cycle, Manual Cycle, and To-Do Mode.
 • Focus View — a distraction-reduced workspace for running your routine.
 • Stats, history, and achievements that show your progress over time.
+• Task Timer — an optional plugin that times each task and each cycle, and keeps your times in History.
 • Vocabulary themes that adapt the app for habits, fitness, studying, cleaning, and more.
 • Dark mode, high contrast, reduced motion, and adjustable font sizes.
 • Keyboard shortcuts — move between routines, open the menu or Settings, and reorder tasks from the keyboard.
@@ -95,12 +102,12 @@ Privacy focused so your information remains under your control.
 
 WHAT'S NEW (December 2026)
 
-• Reminders with the side panel closed — reminders and due-date notices should now arrive while miniCycle's panel is shut, and every reminder alerts, not only the first. Turn on Browser Notifications under Reminders in Settings and Chrome asks for its permission once.
-• A more helpful help window — its messages take turns instead of replacing each other, the task count stays current while you work, and a tap on it brings the last message back. Now and then it shows a one-line tip about the app.
-• Browse Routines does more — create a new routine or delete one without leaving Browse, and the routine list has a New button.
-• Sound effects — a short sound when a cycle resets and when To-Do Mode clears its completed tasks. Switch them in Settings, under Behavior.
-• Easier to read and to reach — every dialog and button shares one design, text stays readable on every Personalization color preset and vocabulary theme, tooltips show each control's keyboard shortcut, and screen readers hear what changed by name.
-• More dependable — a change made in another tab or window shows up in this one, importing keeps tasks that have due times and brings in every file you select, a task turns overdue while the app sits open, and To-Do Mode's milestones count cleared tasks.
+• Task Timer, a new optional plugin — press play among a task's buttons to time it. See how long each task and each cycle took, with every finished cycle kept in History under Times. Add it from the main menu: Rewards & Extras, then Plugins.
+• Plugins — optional features that stay off until you add them. Choose which routines show each one, and remove it any time: its data is kept if you add it again.
+• Clearer importing — when a routine with the same name already exists, choose Keep both or Replace, and Import and Restore say what went wrong in plain words.
+• Clearer numbers and controls — Stats in To-Do Mode reads "6 of 10 tasks completed" and "4 tasks cleared", Quick Actions has named tabs (Pinned · Recent · Frequent), and the Complete / Clear button's tooltip follows the mode.
+• Easier to read — History, badges, Focus View and the main menu stay readable in every theme and in High Contrast, and miniCycle says when dark mode is hiding a theme or custom colors.
+• More dependable — undoing a cycle brings its times back, the search filter keeps up as you check tasks off, and a factory reset finishes cleanly with the app open in other tabs.
 
 Full changelog: https://minicycle.app/#changelog
 
