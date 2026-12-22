@@ -1713,6 +1713,30 @@ export async function runTaskTimerTests(resultsDiv) {
         }
     });
 
+    await test('REGRESSION: switching the routine\'s theme redraws the strip in the new theme\'s words', async () => {
+        // Dec 2026 review: after a theme switch the strip kept the old theme's
+        // word ("cycle" or "check-in") until something else redrew it — a theme
+        // change produced no plugin event. The lens follows the routine's
+        // stored theme, as the app's does, and nothing here redraws by hand.
+        const world = await createWorld({ strip: true });
+        setLabelResolverDependencies({
+            getActiveLens: () => THEME_DEFINITIONS[world.appState.get()?.data?.routine?.[R]?.theme] || null,
+            getRoutineLens: null
+        }, { replace: true });
+        try {
+            await world.play('task-1');
+            world.advance(MINUTE);
+            await world.change(state => { state.data.routine[R].tasks[1].completed = true; });
+            renderRoutineFooters(world.appState.get());
+            const label = () => world.strip().querySelector(`.${DOM_CLASSES.TASK_TIMER_LABEL}`).textContent;
+            const classicWords = label();
+            await world.change(state => { state.data.routine[R].theme = 'fitness'; });
+            equal(label(), 'Workout time', `the strip after the switch (it read "${classicWords}" before)`);
+        } finally {
+            setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true });
+        }
+    });
+
     await test('between cycles the strip says how long the last one took, in one sentence', async () => {
         const world = await createWorld({ strip: true });
         await world.play('task-1');

@@ -745,6 +745,22 @@ export async function runBasicPluginSystemTests(resultsDiv, isPartOfSuite = fals
         if (events.length !== 0) throw new Error(`got ${types(events)}`);
     });
 
+    await test('derive: a routine\'s theme change gives routineThemeChanged, after its other events', () => {
+        // Dec 2026 review: with no event for it, the timer strip kept the old
+        // theme's word until something else redrew it.
+        const events = derive(createRoutineState(), s => {
+            s.data.routine['routine-a'].tasks[0].completed = true;
+            s.data.routine['routine-a'].theme = 'habit-tracker';
+        });
+        if (types(events) !== `${PLUGIN_EVENT.TASK_COMPLETED},${PLUGIN_EVENT.ROUTINE_THEME_CHANGED}`) throw new Error(`got ${types(events)}`);
+        const e = events[1];
+        if (e.routineId !== 'routine-a' || e.fromTheme !== null) throw new Error(`wrong fields ${JSON.stringify(e)}`);
+        const back = derive(structuredClone(createRoutineState()), s => { s.data.routine['routine-a'].theme = 'classic'; });
+        if (types(back) !== PLUGIN_EVENT.ROUTINE_THEME_CHANGED) throw new Error(`setting a theme where none was stored: ${types(back)}`);
+        const same = derive((() => { const st = createRoutineState(); st.data.routine['routine-a'].theme = 'fitness'; return st; })(), s => { s.data.routine['routine-a'].title = 'x'; });
+        if (same.length !== 0) throw new Error(`an unchanged theme gave ${types(same)}`);
+    });
+
     await test('derive: missing or odd state never throws and yields nothing', () => {
         const odd = [
             [null, createRoutineState()],

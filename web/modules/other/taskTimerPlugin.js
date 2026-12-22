@@ -661,7 +661,9 @@ export function createTaskTimer(host, env = {}) {
         } else if (stoppedBy(PLUGIN_EVENT.ROUTINE_SWITCHED)) host.notify(getLabel('plugin.taskTimerStoppedOnSwitch'), 'info');
         else if (stoppedBy(PLUGIN_EVENT.ROUTINE_MODE_CHANGED)) host.notify(getLabel('plugin.taskTimerPausedOnModeChange'), 'info');
         // A routine switch redraws the task list before this ran; draw the
-        // strip for the routine now open even when nothing was written.
+        // strip for the routine now open even when nothing was written. A
+        // theme change (routineThemeChanged) writes nothing either, and is
+        // why the strip's words ("cycle", "check-in") follow the new theme.
         if (!changed) refreshUI();
     }
 
