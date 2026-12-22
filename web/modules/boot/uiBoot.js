@@ -56,7 +56,7 @@
 // NOTE: No appContext fallback - all dependencies come through initUIBoot
 // This avoids versioned/unversioned module instance mismatch issues
 
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, BOOT_TIMEOUTS, EVENTS, BACKUP_TRIGGERS, GESTURE, KEYBOARD_SHORTCUTS, SINGLE_KEY_SHORTCUTS, shortcutKeyName, STORAGE_KEYS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, BOOT_TIMEOUTS, EVENTS, BACKUP_TRIGGERS, GESTURE, KEYBOARD_SHORTCUTS, SINGLE_KEY_SHORTCUTS, shortcutKeyName, STORAGE_KEYS, LIMITS } from '../core/constants.js';
 import { hideLongPressHint, installTitleLongPressHints } from '../utils/longPressHint.js';
 import { replayAnimationClass } from '../utils/motionPreference.js';
 import { getLabel } from '../labels/labelResolver.js';
@@ -67,6 +67,7 @@ import { featureAvailability } from '../utils/featureAvailability.js';
 import { initHeaderLayout } from '../ui/headerLayoutManager.js';
 import { isTextEntryTarget, undoRedoShortcut, appShortcutText, undoShortcutText, setShortcutHint } from '../utils/keyboardNav.js';
 import { USER_MANUAL_PATH, runsAsInstalledApp } from '../utils/userManualLink.js';
+import { createTextLimitCheck } from '../utils/textLimit.js';
 
 let _appContextMod = null;
 
@@ -320,7 +321,7 @@ export function attachTaskInputListeners(_GlobalUtils, taskInput, addTaskButton,
         dismissFirstTimeShimmer();
       } catch (e) {
         console.error('❌ Failed to add task:', e);
-        getShowNotification()?.('❌ ' + getLabel('notify.taskAddFailed'), 'error', 3000);
+        getShowNotification()?.('❌ ' + getLabel('notify.taskAddFailed'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
       }
       // No unconditional clear here. taskDOM.finalizeTaskCreation empties the
       // input once the task actually exists; clearing regardless wiped the text
@@ -329,6 +330,15 @@ export function attachTaskInputListeners(_GlobalUtils, taskInput, addTaskButton,
     });
   } else {
     console.warn('⚠️ addTaskButton element not found!');
+  }
+
+  // Task Input (typing): over the character limit, say so now, not only when
+  // the add is rejected (Dec 2026 review). utils/textLimit.js.
+  if (taskInput) {
+    replaceStoredEventListener(taskInput, 'input', '__miniCycleUiBootTaskInputLimitHandler', createTextLimitCheck(taskInput, {
+      limit: LIMITS.TASK_CHARACTER_INPUT,
+      onOver: () => getShowNotification()?.(getLabel('notify.taskCharLimit', { vars: { limit: LIMITS.TASK_CHARACTER_INPUT } }), 'warning', UI_TIMEOUTS.NOTIFICATION_SHORT)
+    }));
   }
 
   // Task Input (Enter Key)
@@ -355,7 +365,7 @@ export function attachTaskInputListeners(_GlobalUtils, taskInput, addTaskButton,
           dismissFirstTimeShimmer();
         } catch (e) {
           console.error('❌ Failed to add task:', e);
-          getShowNotification()?.('❌ ' + getLabel('notify.taskAddFailed'), 'error', 3000);
+          getShowNotification()?.('❌ ' + getLabel('notify.taskAddFailed'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
         }
         // See the button handler above: the success path clears the input in
         // finalizeTaskCreation; a rejected add must leave the text to edit.

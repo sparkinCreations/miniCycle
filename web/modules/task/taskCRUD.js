@@ -50,6 +50,7 @@ import { hasPriority, isPriorityLevel } from '../utils/priorityLevel.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
 import { setTaskName } from './taskUtils.js';
 import { setIconText } from '../utils/icons.js';
+import { createTextLimitCheck } from '../utils/textLimit.js';
 
 // ============================================================================
 // DYNAMIC IMPORTS (loaded at init time with version cache-busting)
@@ -567,6 +568,9 @@ export async function editTaskImpl(taskItem, deps = {}) {
         };
 
         input.addEventListener('blur', () => finishEdit(false), { once: true });
+        // Over the limit: say so while typing (utils/textLimit.js). Goes with the
+        // input, which commitEdit removes.
+        input.addEventListener('input', createTextLimitCheck(input, { limit: LIMITS.TASK_CHARACTER_INPUT, onOver: sayTaskCharLimit }));
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
             if (e.key === 'Escape') { e.preventDefault(); finishEdit(true); }
@@ -576,6 +580,16 @@ export async function editTaskImpl(taskItem, deps = {}) {
         console.warn('Task edit failed:', error);
         _deps.showNotification?.(getLabel('notify.taskEditFailed'), 'warning');
     }
+}
+
+/**
+ * Tell the user a task name is over the limit, while they type (utils/textLimit.js).
+ * The same words the add box's check and the validator use.
+ * @returns {void}
+ * @private
+ */
+function sayTaskCharLimit() {
+    _deps.showNotification?.(getLabel('notify.taskCharLimit', { vars: { limit: LIMITS.TASK_CHARACTER_INPUT } }), 'warning', UI_TIMEOUTS.NOTIFICATION_SHORT);
 }
 
 /**
@@ -709,11 +723,13 @@ function _editTaskModal(taskItem, taskLabel, oldText, ctx) {
         if (e.key === 'Enter') { e.preventDefault(); handleSave(); }
     };
 
-    // Typing again clears the empty-text error state.
+    // Typing again clears the empty-text error state. Registered before the
+    // limit check, which then puts the marking back while the text is too long.
     const handleInput = () => {
         input.classList.remove(DOM_CLASSES.MINICYCLE_INPUT_ERROR);
         input.removeAttribute('aria-invalid');
     };
+    const handleLimit = createTextLimitCheck(input, { limit: LIMITS.TASK_CHARACTER_INPUT, onOver: sayTaskCharLimit });
 
     const handleDialogCancel = (e) => {
         e.preventDefault();
@@ -729,6 +745,7 @@ function _editTaskModal(taskItem, taskLabel, oldText, ctx) {
     cancelBtn.addEventListener('click', handleCancel);
     input.addEventListener('keydown', handleKeydown);
     input.addEventListener('input', handleInput);
+    input.addEventListener('input', handleLimit);
     dialog.addEventListener('cancel', handleDialogCancel);
     dialog.addEventListener('click', handleBackdropClick);
 
@@ -737,6 +754,7 @@ function _editTaskModal(taskItem, taskLabel, oldText, ctx) {
         cancelBtn.removeEventListener('click', handleCancel);
         input.removeEventListener('keydown', handleKeydown);
         input.removeEventListener('input', handleInput);
+        input.removeEventListener('input', handleLimit);
         dialog.removeEventListener('cancel', handleDialogCancel);
         dialog.removeEventListener('click', handleBackdropClick);
     };

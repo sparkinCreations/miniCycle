@@ -164,6 +164,7 @@ var BOOT_CRITICAL = [
   './modules/utils/globalUtils.js',
   './modules/utils/motionPreference.js',
   './modules/utils/userManualLink.js',
+  './modules/utils/textLimit.js',               // static import of uiBoot (task name limit while typing)
   './modules/utils/announce.js',
   './modules/utils/landOnTasks.js',
   './modules/utils/mcycPayload.js',

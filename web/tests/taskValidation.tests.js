@@ -485,6 +485,69 @@ export async function runTaskValidationTests(resultsDiv) {
     });
 
     // ============================================
+    // ⌨️ THE LIMIT WHILE TYPING (utils/textLimit.js)
+    // Dec 2026 review: "A task name can be 100 characters, and nothing says so
+    // while you type." The add box, inline rename and edit dialog share this.
+    // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">⌨️ The limit while typing</h4>';
+
+    const { createTextLimitCheck } = await import(`../modules/utils/textLimit.js?v=${window.testCacheBuster || Date.now()}`);
+    const { DOM_CLASSES: TL_CLASSES } = await import(`../modules/core/constants.js?v=${window.testCacheBuster || Date.now()}`);
+    const typed = (limit) => {
+        const input = document.createElement('input');
+        let said = 0;
+        const check = createTextLimitCheck(input, { limit, onOver: () => { said++; } });
+        return {
+            input,
+            said: () => said,
+            type: (value) => { input.value = value; check(); },
+            marked: () => input.classList.contains(TL_CLASSES.MINICYCLE_INPUT_ERROR) && input.getAttribute('aria-invalid') === 'true'
+        };
+    };
+
+    await test('REGRESSION: going over the limit marks the field and says so once', () => {
+        const f = typed(5);
+        f.type('12345');
+        if (f.marked() || f.said() !== 0) throw new Error('at the limit is not over it');
+        f.type('123456');
+        if (!f.marked()) throw new Error('over the limit, the field is not marked');
+        if (f.said() !== 1) throw new Error(`expected one warning, got ${f.said()}`);
+        f.type('1234567');
+        if (f.said() !== 1) throw new Error('every keystroke past the limit repeated the warning');
+    });
+
+    await test('back under the limit unmarks it, and going over again says it again', () => {
+        const f = typed(5);
+        f.type('123456');
+        f.type('1234');
+        if (f.marked()) throw new Error('still marked under the limit');
+        f.type('123456');
+        if (f.said() !== 2) throw new Error(`expected a second warning, got ${f.said()}`);
+    });
+
+    await test('the trimmed length counts, as the validators measure it', () => {
+        const f = typed(5);
+        f.type('  12345   ');
+        if (f.marked()) throw new Error('surrounding spaces counted toward the limit');
+    });
+
+    await test('an error state the check did not set is left alone under the limit', () => {
+        const f = typed(5);
+        f.input.setAttribute('aria-invalid', 'true');   // e.g. a rejected add
+        f.type('123');
+        if (f.input.getAttribute('aria-invalid') !== 'true') throw new Error('the check took away an error it did not put on');
+    });
+
+    await test('another listener clearing the error each keystroke cannot unmark an over-long name', () => {
+        const f = typed(5);
+        f.type('123456');
+        f.input.classList.remove(TL_CLASSES.MINICYCLE_INPUT_ERROR);   // the edit dialog's empty-text reset
+        f.input.removeAttribute('aria-invalid');
+        f.type('1234567');
+        if (!f.marked()) throw new Error('the over-long name lost its marking');
+    });
+
+    // ============================================
     // 📊 RESULTS
     // ============================================
     const percentage = Math.round((passed.count / total.count) * 100);
