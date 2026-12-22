@@ -1,3 +1,10 @@
+## [2.724] - 2026-12-22
+- Journey: the factory-reset fixture seeds a Manual Cycle routine
+- tests: update the recorded test count
+- A cycle left complete finishes on the next launch; Escape that closes a notice still counts
+- docs(chrome): store listing for the 2.723 upload - Task Timer and Plugins; manual footer says v2.723
+
+
 ## [2.723] - 2026-12-20
 - Task Timer: announce it once to returning users; Undo and mode-switch fixes
 
