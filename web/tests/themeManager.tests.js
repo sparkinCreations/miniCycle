@@ -209,6 +209,41 @@ export async function runThemeManagerTests(resultsDiv) {
         }
     });
 
+    await test('REGRESSION: switching dark mode off takes down the "Dark mode is on" notice', async () => {
+        // Dec 2026 review: the notice stayed up after dark mode went off, still
+        // offering "Switch to light mode", until it timed out. A fresh module
+        // instance: the notice shows once per visit (module state).
+        const fresh = await import(`../modules/features/themeManager.js?v=${cacheBuster}-darknotice`);
+        const shown = [];
+        fresh.setThemeManagerDependencies({
+            AppState: env.AppState,
+            vocabThemeManager: { getActiveTheme: () => ({ id: 'habit-tracker', name: 'Habit Tracker', colorPreset: {} }) },
+            getElementById: (id) => document.getElementById(id),
+            showNotification: (message) => {
+                const toast = document.createElement('div');
+                toast.className = 'notification';
+                const close = document.createElement('button');
+                close.className = 'close-btn';
+                close.addEventListener('click', () => toast.remove());
+                toast.append(message, close);
+                document.body.appendChild(toast);
+                shown.push(toast);
+                return toast;
+            }
+        });
+        const tm = new fresh.ThemeManager();
+        try {
+            tm.toggleDarkMode(true);
+            if (shown.length !== 1 || !shown[0].isConnected) throw new Error('precondition: the notice did not show');
+            tm.toggleDarkMode(false);
+            if (shown[0].isConnected) throw new Error('the "Dark mode is on" notice stayed up after dark mode went off');
+        } finally {
+            shown.forEach(t => t.remove());
+            document.body.classList.remove('dark-mode');
+            document.documentElement.classList.remove('dark-mode');
+        }
+    });
+
     // ===== THEME COLOR TESTS =====
 
     resultsDiv.innerHTML += '<h4 class="test-section">🎨 Theme Colors</h4>';

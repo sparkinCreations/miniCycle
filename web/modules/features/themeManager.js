@@ -137,6 +137,9 @@ let _darkModeObserver = null;
 // Said once per visit: someone who keeps a theme for the day and dark mode for
 // the night switches every evening, and needs telling once, not nightly.
 let _hiddenLookNoticeShown = false;
+// The notice itself, while it may still be up: it says "Dark mode is on", so
+// switching dark mode off takes it down (see dismissHiddenLookNotice).
+let _hiddenLookNotice = null;
 
 function _setupDarkModeObserver() {
     if (_darkModeObserver) return;
@@ -653,6 +656,7 @@ export class ThemeManager {
             this.updateThemeColor();
 
             if (enabled) this.noticeHiddenLook();
+            else this.dismissHiddenLookNotice();
         } catch (error) {
             console.warn('⚠️ Dark mode toggle failed:', error.message);
         }
@@ -674,9 +678,23 @@ export class ThemeManager {
         const message = look.kind === 'theme'
             ? getLabel('notify.darkModeHidesTheme', { vars: { name: look.name } })
             : getLabel('notify.darkModeHidesColors');
-        _deps.showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
-            { actionButton: lightModeAction(_deps.getElementById) });
+        _hiddenLookNotice = _deps.showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
+            { actionButton: lightModeAction(_deps.getElementById) }) || null;
         return true;
+    }
+
+    /**
+     * Dark mode was just switched off: take down the notice that says it is on.
+     * It stayed up, still offering "Switch to light mode", until it timed out
+     * (Dec 2026 review). Closed through its own close button, so the
+     * notification system tidies up as it does for a user's close.
+     * @returns {void}
+     */
+    dismissHiddenLookNotice() {
+        const notice = _hiddenLookNotice;
+        _hiddenLookNotice = null;
+        if (!notice?.isConnected) return;
+        notice.querySelector(DOM_SELECTORS.CLOSE_BTN)?.click();
     }
     
     /**
