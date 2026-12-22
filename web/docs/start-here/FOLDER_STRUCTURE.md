@@ -191,6 +191,7 @@ web/
 │   ├── accessibility.html
 │   ├── user-manual.html                 # End-user manual (not a legal doc — see note)
 │   ├── legal-footer.js                  # Shared footer injected into each page
+│   ├── manual-search.js                 # The user manual's search box
 │   └── static-page-styles.css           # Shared stylesheet for ALL pages above
 │
 ├── 📁 lite/                             # ⚠️ STATIC fallback (NOT maintained)

@@ -181,7 +181,7 @@ Inline scripts need a SHA-256 hash in `.htaccess` to work. Inline event handlers
 | `legal/accessibility.html` | `legal/legal-footer.js` | Shared year footer |
 | `legal/security.html` | `legal/legal-footer.js` | Shared year footer |
 | `legal/terms.html` | `legal/legal-footer.js` | Shared year footer |
-| `legal/user-manual.html` | None needed | Pure HTML + CSS, no JavaScript |
+| `legal/user-manual.html` | `legal/legal-footer.js` + `legal/manual-search.js` | Shared back button; the manual's search box (hidden without JavaScript) |
 | `games/miniCycle-taskOrder.html` | `games/miniCycle-taskOrder-init.js` + `games/miniCycle-taskOrder.js` | Init script in head (dark mode detection), game logic at end of body |
 | `docs/index.html` | `docs/docsify-config.js` | Docsify configuration |
 

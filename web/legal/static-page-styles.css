@@ -23,6 +23,9 @@
   /* Stacking on these pages only (they do not load the app's --z-* scale). */
   --z-page-bar: 1;
   --color-black-a15: rgba(0, 0, 0, 0.15);
+  /* The user manual's search: the matched words, and a result's second line. */
+  --color-search-mark: #fff0a0;
+  --color-search-mark-text: #111111;
 }
 
 /* ── The top bar: a way back from anywhere, clear of the iPhone's clock ─────
@@ -133,6 +136,102 @@ h1 {
 
 .table-of-contents li {
     margin-bottom: 0;
+}
+
+/* The user manual's search (manual-search.js). Hidden until that script runs;
+   while a search is typed the results take the Contents list's place. */
+.table-of-contents [hidden] {
+    display: none;
+}
+
+.manual-search {
+    margin-bottom: 0.75rem;
+}
+
+.manual-search label {
+    display: block;
+    font-weight: 600;
+    color: var(--color-neutral-222222);
+    margin-bottom: 0.25rem;
+}
+
+.manual-search input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 16px;   /* 16px or more: iOS zooms into a smaller field */
+    color: var(--color-neutral-222222);
+    background: var(--color-white);
+    border: 1px solid var(--color-black-a41p8);
+    border-radius: 6px;
+}
+
+.manual-search input:focus-visible {
+    outline: 3px solid var(--color-primary-dark);
+    outline-offset: 1px;
+}
+
+.manual-search-status {
+    margin: 0.4rem 0 0;
+    font-size: 14px;
+    color: var(--color-neutral-222222);
+}
+
+.manual-search-status:empty {
+    display: none;
+}
+
+.table-of-contents .manual-search-results {
+    display: block;
+    margin-top: 0.5rem;
+}
+
+.manual-search-results li + li {
+    margin-top: 0.25rem;
+}
+
+.manual-search-results a {
+    display: block;
+    padding: 8px 10px;
+    border-radius: 6px;
+    color: var(--color-neutral-111111);
+    text-decoration: none;
+}
+
+.manual-search-results a:hover,
+.manual-search-results a:focus-visible {
+    background: var(--color-blue-0088ff-a12);
+}
+
+.manual-search-results a:focus-visible {
+    outline: 3px solid var(--color-primary-dark);
+    outline-offset: 0;
+}
+
+.manual-search-title {
+    display: block;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.manual-search-where,
+.manual-search-snippet {
+    display: block;
+    font-size: 14px;
+    color: var(--color-neutral-333333);
+}
+
+.manual-search-results mark {
+    background: var(--color-search-mark);
+    color: var(--color-search-mark-text);
+    border-radius: 2px;
+}
+
+/* A jump from a result (or any in-page link) lands below the pinned top bar. */
+.section,
+.section h3 {
+    scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 80px);
 }
 
 ul {

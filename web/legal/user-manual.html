@@ -15,7 +15,13 @@
 
         <nav class="table-of-contents" aria-label="Table of Contents">
             <h2>Contents</h2>
-            <ul>
+            <div class="manual-search" id="manual-search" role="search" hidden>
+                <label for="manual-search-input">Search the manual</label>
+                <input type="search" id="manual-search-input" autocomplete="off" spellcheck="false" aria-describedby="manual-search-status" placeholder="For example: recurring, backup, Focus View">
+                <p class="manual-search-status" id="manual-search-status" role="status"></p>
+                <ul class="manual-search-results" id="manual-search-results" aria-label="Search results" hidden></ul>
+            </div>
+            <ul id="manual-contents">
                 <li><a href="#getting-started">Getting Started</a></li>
                 <li><a href="#navigation">Navigation & Interface</a></li>
                 <li><a href="#managing-tasks">Managing Tasks</a></li>
@@ -712,5 +718,6 @@
         </footer>
     </main>
     <script src="legal-footer.js"></script>
+    <script src="manual-search.js"></script>
 </body>
 </html>
