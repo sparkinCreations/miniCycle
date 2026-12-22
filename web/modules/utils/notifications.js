@@ -569,16 +569,25 @@ export class MiniCycleNotifications {
         }
       }
 
-      // In-dialog: insert after title element if present, else prepend; global: append at bottom
+      // In-dialog: insert after `options.after`, else after the title, else
+      // prepend; global: append at bottom.
       if (options?.container) {
-        // Find the modal's title — h2 for most modals, div title for routine switcher.
-        // Must be a direct child of notificationContainer for insertBefore to work.
+        // The modal's title: h2 for most modals, a div for the routine switcher.
+        // It is often inside a header row, not a direct child — History's sits
+        // beside Clear All — so the notification goes after the container's
+        // child that HOLDS the title. Until Dec 2026 only a direct-child title
+        // counted, and the rest prepended the prompt into the corner logo's
+        // spot, which covered its first letters (editorial review).
         const title = notificationContainer.querySelector('h2')
           || notificationContainer.querySelector(DOM_SELECTORS.MINI_CYCLE_SWITCH_TITLE);
-        if (title && title.parentNode === notificationContainer && title.nextSibling) {
-          notificationContainer.insertBefore(notification, title.nextSibling);
-        } else if (title && title.parentNode === notificationContainer) {
-          notificationContainer.appendChild(notification);
+        const childHolding = (el) => {
+          let node = el;
+          while (node && node.parentNode !== notificationContainer) node = node.parentNode;
+          return node;
+        };
+        const anchor = (options.after && childHolding(options.after)) || (title && childHolding(title));
+        if (anchor) {
+          notificationContainer.insertBefore(notification, anchor.nextSibling);
         } else {
           notificationContainer.insertBefore(notification, notificationContainer.firstChild);
         }

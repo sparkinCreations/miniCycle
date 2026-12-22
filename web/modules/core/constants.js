@@ -1714,6 +1714,8 @@ export const DOM_IDS = Object.freeze({
     APP_CONTAINER: 'app-container',       // <main tabindex=-1>: the last-resort focus target after a dialog closes
     CLOSE_MAIN_MENU: 'close-main-menu',
     MAIN_MENU_TITLE: 'main-menu-mini-cycle-title',
+    MAIN_MENU: 'main-menu',                       // <nav> the main menu (.menu-container)
+    MAIN_MENU_HEADER_ROW: 'main-menu-header-row', // its first row: routine title, date, About — a tour prompt goes below it
     CURRENT_DATE: 'current-date',
     MENU_TASK_OPTIONS: 'menu-task-options',
     MENU_ENTER_FOCUS_VIEW: 'menu-enter-focus-view',

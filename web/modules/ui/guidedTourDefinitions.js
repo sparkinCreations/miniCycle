@@ -240,6 +240,11 @@ export const TOUR_DEFINITIONS = Object.freeze([
     ['menu', {
         stateKey: 'menuTourStep',
         completeKey: 'menuTour.complete',
+        // The menu is not a dialog, so its tour runs on the page (no
+        // containerSelector). Its PROMPT goes inside the menu, under the header
+        // row: in the page's notification spot it sat over the menu's title and
+        // first row, and stayed on screen after the menu closed (Dec 2026 review).
+        promptContainer: { selector: '#' + DOM_IDS.MAIN_MENU, afterSelector: '#' + DOM_IDS.MAIN_MENU_HEADER_ROW },
         steps: [
             {
                 targetType: 'selector',

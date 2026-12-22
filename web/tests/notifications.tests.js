@@ -243,6 +243,40 @@ export async function runNotificationsTests(resultsDiv) {
 
     resultsDiv.innerHTML += '<h4 class="test-section">🔔 Basic Notifications</h4>';
 
+    await test('REGRESSION: a prompt in a dialog goes below a title that sits in a header row, not over the corner logo', () => {
+        // Dec 2026 review: History's and Achievements' tour prompts were put
+        // first in the dialog — only a direct-child title counted — so the
+        // corner logo covered their first letters.
+        setupMockGlobals();
+        const box = document.createElement('div');
+        box.innerHTML = '<div class="hdr"><h2>History</h2><button>Clear All</button></div><div class="body">events</div>';
+        document.body.appendChild(box);
+        try {
+            const el = new window.MiniCycleNotifications().show('Take a tour', 'info', 0, { container: box });
+            if (el.previousElementSibling !== box.querySelector('.hdr')) {
+                throw new Error(`the prompt is not right after the header row: ${[...box.children].map(c => c.className || c.tagName).join(',')}`);
+            }
+        } finally {
+            box.remove();
+        }
+    });
+
+    await test('options.after puts an in-container notification right after that element', () => {
+        setupMockGlobals();
+        const box = document.createElement('nav');
+        box.innerHTML = '<div class="row"><span>Title</span></div><div class="s1"></div><div class="s2"></div>';
+        document.body.appendChild(box);
+        try {
+            const after = box.querySelector('.row span');   // inside the row: placed after the row itself
+            const el = new window.MiniCycleNotifications().show('Take a tour', 'info', 0, { container: box, after });
+            if (el.previousElementSibling !== box.querySelector('.row') || el.nextElementSibling !== box.querySelector('.s1')) {
+                throw new Error(`placed at ${[...box.children].indexOf(el)} of ${box.children.length}`);
+            }
+        } finally {
+            box.remove();
+        }
+    });
+
     await test('show() creates notification element', () => {
         setupMockGlobals();
         const container = createNotificationContainer();

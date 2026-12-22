@@ -1385,6 +1385,30 @@ export async function runGuidedTourManagerTests(resultsDiv) {
         elements.forEach(el => el.remove());
     });
 
+    await test('REGRESSION: the menu tour prompt goes inside the menu, under its header row', async () => {
+        // Dec 2026 review: in the page's notification spot the prompt covered the
+        // menu's title and first row, and stayed up after the menu closed.
+        const elements = setupMenuTargets();
+        const nav = document.createElement('nav');
+        nav.id = 'main-menu';
+        nav.innerHTML = '<div id="main-menu-header-row"></div><div class="menu-section"></div>';
+        document.body.appendChild(nav);
+        try {
+            const manager = await createManager({
+                appReady: false,
+                settings: { onboardingCompleted: true, guidedTourStep: 'done', menuTourStep: null }
+            });
+            notifications.length = 0;
+            manager.showMenuTourNotification();
+            const options = notifications[0]?.options;
+            if (options?.container !== nav) throw new Error('the prompt was not placed in the menu');
+            if (options?.after !== nav.querySelector('#main-menu-header-row')) throw new Error('the prompt was not placed under the header row');
+        } finally {
+            nav.remove();
+            elements.forEach(el => el.remove());
+        }
+    });
+
     await test('showMenuTourNotification is a no-op when menuTourStep is done', async () => {
         const manager = await createManager({
             appReady: false,
