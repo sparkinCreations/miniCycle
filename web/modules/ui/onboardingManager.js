@@ -842,7 +842,7 @@ export class OnboardingManager {
         } else if (appState?.isReady?.()) {
             appState.update(state => {
                 state.settings.onboardingCompleted = true;
-            }, true);
+            }, true, { system: true });
         } else {
             console.warn('⚠️ AppState not ready - onboarding flag not persisted');
         }

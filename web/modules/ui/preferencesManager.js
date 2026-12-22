@@ -2387,7 +2387,7 @@ export class PreferencesManager {
         _deps.AppState.update(state => {
             if (!state.settings) state.settings = {};
             state.settings.preferencesCollapsedSections = collapsedSections;
-        });
+        }, false, { system: true });
     }
 
     // =========================================================================

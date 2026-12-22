@@ -90,7 +90,7 @@ function saveResultsAreaHeight(height) {
         deps.AppState.update(state => {
             state.settings = state.settings || {};
             state.settings.testingModalResultsHeight = height;
-        });
+        }, false, { system: true });
     } catch (e) {
         console.warn('Could not save results height:', e);
     }

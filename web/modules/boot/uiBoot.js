@@ -817,7 +817,7 @@ async function handleResetNotificationPosition() {
       }
       state.settings.notificationPosition = { x: 0, y: 0 };
       state.settings.notificationPositionModified = false;
-    }, true);
+    }, true, { system: true });
 
     // Use grouped API
     try {

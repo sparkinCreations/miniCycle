@@ -1356,7 +1356,7 @@ export class FocusMode {
             AppState.update(s => {
                 if (!s.settings) s.settings = {};
                 s.settings.focusExitMovedNoticeSeen = true;
-            }, true);
+            }, true, { system: true });
         }
         if (!knewTheOldSpot) return false;
         this.deps.showNotification?.(getLabel('focusMode.exitMovedNotice'), 'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT);
@@ -1469,7 +1469,7 @@ export class FocusMode {
 
         this.deps.AppState?.update?.(state => {
             state.settings.focusModeActive = true;
-        });
+        }, false, { system: true });
 
         if (!silent) {
             this.deps.showNotification?.(getLabel('focusMode.activated'), 'info', UI_TIMEOUTS.NOTIFICATION_BRIEF);
@@ -1568,7 +1568,7 @@ export class FocusMode {
             if (state.settings.firstRunFocusExitPending) {
                 state.settings.firstRunFocusExitPending = false;
             }
-        });
+        }, false, { system: true });
 
         if (!firstRunFocusExit) {
             this.deps.showNotification?.(getLabel('focusMode.deactivated'), 'info', UI_TIMEOUTS.NOTIFICATION_BRIEF);

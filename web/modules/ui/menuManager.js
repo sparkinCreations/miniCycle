@@ -542,7 +542,7 @@ export class MenuManager {
         this.deps.AppState.update(state => {
             if (!state.settings) state.settings = {};
             state.settings.menuCollapsedSections = collapsedSections;
-        });
+        }, false, { system: true });
     }
 
     /**

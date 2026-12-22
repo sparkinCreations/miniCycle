@@ -605,7 +605,7 @@ export class AchievementsManager {
                 badgesEl.parentElement.insertBefore(hint, badgesEl.nextSibling);
                 this.deps.AppState.update(s => {
                     s.settings.badgeHintShown = true;
-                });
+                }, false, { system: true });
             }
         }
 

@@ -1475,6 +1475,21 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         });
     });
 
+    await test('REGRESSION: saving the tip count is not an undo step (system write)', async () => {
+        // Dec 2026 review: the count is saved on the next key press or tap, and
+        // after a reload that save became an undo step and cleared Redo —
+        // Alt+Shift+F, or any tap, right after an Undo lost the Redo.
+        const { manager, appState } = await makeManagerWithTips();
+        const calls = [];
+        const realUpdate = appState.update;
+        appState.update = (producer, immediate, options) => { calls.push(options); realUpdate(producer); };
+        idleLongEnough(manager);
+        assert(manager._maybeShowRotatingTip() === true, 'no rotating tip showed');
+        document.body.dispatchEvent(new Event('keydown', { bubbles: true }));
+        assert(calls.length === 1, `expected one save, got ${calls.length}`);
+        assert(calls[0]?.system === true, `the save is a user step: options ${JSON.stringify(calls[0])}`);
+    });
+
     // A tip shows while the app sits idle, and an idle app must not save: a
     // save moves lastModified and wakes every other open tab. The count is
     // written the next time the user does something.

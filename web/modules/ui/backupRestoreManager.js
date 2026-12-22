@@ -767,7 +767,7 @@ async function shareBackupNative(AppState, fileName, defaultName) {
             AppState.update(state => {
                 if (!state.settings) state.settings = {};
                 state.settings.lastFileBackupTimestamp = Date.now();
-            });
+            }, false, { system: true });
             return 'saved';
         }
     }
@@ -789,7 +789,7 @@ function markBackupSaved(AppState) {
     AppState.update(state => {
         if (!state.settings) state.settings = {};
         state.settings.lastFileBackupTimestamp = Date.now();
-    });
+    }, false, { system: true });
 }
 
 /**

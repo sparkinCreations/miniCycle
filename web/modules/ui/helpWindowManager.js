@@ -1273,7 +1273,7 @@ export class HelpWindowManager {
         appState.update((state) => {
             if (!state.settings) return;
             state.settings.customizerOpenCount = (state.settings.customizerOpenCount || 0) + 1;
-        });
+        }, false, { system: true });
     }
 
     /**
@@ -1569,7 +1569,7 @@ export class HelpWindowManager {
                 shows[id] = before + unsaved[id];
             });
             state.settings.helpTipShows = shows;
-        });
+        }, false, { system: true });
     }
 
     // ── teardown ─────────────────────────────────────────────────────────────

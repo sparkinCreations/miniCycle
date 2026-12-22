@@ -91,7 +91,7 @@ export class DeviceDetectionManager {
       await this.deps.AppState.update(state => {
         if (!state.settings) state.settings = {};
         state.settings.deviceCompatibility = record;
-      }, true);
+      }, true, { system: true });
     } catch (error) {
       console.error('❌ Error saving device record:', error);
     }
@@ -282,7 +282,7 @@ export class DeviceDetectionManager {
           if (state?.settings?.deviceCompatibility) {
             delete state.settings.deviceCompatibility;
           }
-        }, true);
+        }, true, { system: true });
       } catch (error) {
         console.error('❌ Error clearing stored compatibility:', error);
       }

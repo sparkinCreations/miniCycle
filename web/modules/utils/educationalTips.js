@@ -164,7 +164,7 @@ export class EducationalTipManager {
           }
         }
         state.settings.dismissedEducationalTips = merged;
-      }, true);
+      }, true, { system: true });
 
     } catch (e) {
       console.error('❌ Error saving dismissed tips to state:', e);

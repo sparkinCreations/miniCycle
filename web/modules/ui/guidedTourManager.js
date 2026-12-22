@@ -644,7 +644,7 @@ export class GuidedTourManager {
             // presses (modeManager); switching prompts on brings it back for
             // another few. Switching them off leaves the count alone.
             if (enabled) state.settings.taskInputNoticeCount = 0;
-        }, true);
+        }, true, { system: true });
 
         this._syncTourPromptButtons();
     }
@@ -868,7 +868,7 @@ export class GuidedTourManager {
         appState.update((state) => {
             if (!state.settings) state.settings = {};
             state.settings[key] = stepIndex;
-        }, true);
+        }, true, { system: true });
     }
 
     _markDone() {
@@ -881,7 +881,7 @@ export class GuidedTourManager {
         appState.update((state) => {
             if (!state.settings) state.settings = {};
             state.settings[key] = 'done';
-        }, true);
+        }, true, { system: true });
     }
 
     _prefersReducedMotion() {

@@ -162,6 +162,34 @@ export async function runSettingsUIManagerTests(resultsDiv) {
         }
     });
 
+    await test('REGRESSION: the menu-open resync writes nothing when the toggles agree, and is never an undo step', async () => {
+        // Dec 2026 review: it runs on every menu open, and after a reload its
+        // write became an undo step that cleared Redo.
+        const autoReset = document.createElement('input');
+        autoReset.type = 'checkbox'; autoReset.id = 'toggleAutoReset'; autoReset.checked = true;
+        const delChecked = document.createElement('input');
+        delChecked.type = 'checkbox'; delChecked.id = 'deleteCheckedTasks'; delChecked.checked = false;
+        document.body.appendChild(autoReset);
+        document.body.appendChild(delChecked);
+        const captured = { data: { routine: { c1: { autoReset: true, deleteCheckedTasks: false } } }, appState: { activeRoutineId: 'c1' } };
+        const calls = [];
+        mod.setSettingsUIManagerDependencies({
+            AppState: () => ({ isReady: () => true, get: () => captured, update: async (fn, immediate, options) => { calls.push(options); fn(captured); } })
+        });
+        try {
+            await mod.syncCurrentSettingsToStorage();
+            if (calls.length !== 0) throw new Error(`nothing differed, yet it wrote ${calls.length} time(s)`);
+            delChecked.checked = true;
+            await mod.syncCurrentSettingsToStorage();
+            if (calls.length !== 1) throw new Error(`a real difference should write once, wrote ${calls.length}`);
+            if (calls[0]?.system !== true) throw new Error(`the resync is a user step: options ${JSON.stringify(calls[0])}`);
+            if (captured.data.routine.c1.deleteCheckedTasks !== true) throw new Error('the difference was not written');
+        } finally {
+            autoReset.remove();
+            delChecked.remove();
+        }
+    });
+
     // ============================================
     resultsDiv.innerHTML += '<h4 class="test-section">⚙️ DI Setup</h4>';
 

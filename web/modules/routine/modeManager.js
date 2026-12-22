@@ -901,7 +901,7 @@ export class ModeManager {
             if (AppState?.isReady?.()) {
                 await AppState.update(state => {
                     state.settings.modeDescriptionCollapsed = newCollapsed;
-                });
+                }, false, { system: true });
             }
         });
 
@@ -1019,7 +1019,7 @@ export class ModeManager {
         AppState.update(state => {
             if (!state.settings) state.settings = {};
             state.settings.addTaskDiscovered = true;
-        }, true);
+        }, true, { system: true });
         return true;
     }
 

@@ -168,7 +168,7 @@ class TitleScreen {
         if (!AppState.isReady()) return;
         AppState.update((state) => {
             state.settings.lastSurface = surface;
-        }, true);
+        }, true, { system: true });
     }
 
     /**

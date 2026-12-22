@@ -515,7 +515,7 @@ function saveSettingsCollapsedStates(sections) {
     _deps.AppState.update(state => {
         if (!state.settings) state.settings = {};
         state.settings.settingsCollapsedSections = collapsedStates;
-    });
+    }, false, { system: true });
 }
 
 /**
@@ -1440,13 +1440,19 @@ export async function syncCurrentSettingsToStorage() {
         return;
     }
 
+    // A resync run on every menu open, not a user action: the toggles' own
+    // change handlers save the user's choices. Nothing to write when they
+    // already agree, and never an undo step — after a reload that step cleared
+    // Redo every time the menu opened (Dec 2026 review).
+    const routine = getActiveRoutine(AppState.get());
+    if (routine.autoReset === toggleAutoReset.checked && routine.deleteCheckedTasks === deleteCheckedTasks.checked) return;
     await AppState.update(state => {
         const cycle = getRoutine(state, activeCycle);
         if (cycle) {
             cycle.autoReset = toggleAutoReset.checked;
             cycle.deleteCheckedTasks = deleteCheckedTasks.checked;
         }
-    }, true);
+    }, true, { system: true });
 }
 
 /**
