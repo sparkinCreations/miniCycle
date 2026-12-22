@@ -1737,6 +1737,36 @@ export async function runTaskTimerTests(resultsDiv) {
         }
     });
 
+    await test('REGRESSION: switching the routine\'s theme renames the Help window clock and the task time', async () => {
+        // Dec 2026 review, after v2.725: the strip followed a theme switch,
+        // but the Help window line kept "Check-in time" (it redraws only when
+        // its kind or routine changes) and the task's time kept its old name.
+        const world = await createWorld();
+        setLabelResolverDependencies({
+            getActiveLens: () => THEME_DEFINITIONS[world.appState.get()?.data?.routine?.[R]?.theme] || null,
+            getRoutineLens: null
+        }, { replace: true });
+        try {
+            await world.play('task-1');
+            const line = world.line();
+            if (!line) throw new Error('no Help window line');
+            const label = () => world.line().querySelector(`.${DOM_CLASSES.TASK_TIMER_LABEL}`).textContent;
+            const classicWords = label();
+            const note = () => world.note('task-1').querySelector('[role="timer"]');
+            const classicName = note().getAttribute('aria-label');
+            await world.change(state => { state.data.routine[R].theme = 'fitness'; });
+            equal(label(), 'Workout time', `the Help window clock after the switch (it read "${classicWords}" before)`);
+            equal(world.line().querySelector('[data-timer-action="stop"]').getAttribute('aria-label'), getLabel('plugin.taskTimerStopAria'), 'Stop renamed too');
+            equal(note().getAttribute('aria-label'), getLabel('plugin.taskTimerTaskTime'), 'the task time renamed');
+            equal(note().getAttribute('aria-label') !== classicName, true, `in the Fitness words (it was "${classicName}")`);
+            world.advance(MINUTE);
+            const kept = world.line();
+            equal(world.line(), kept, 'a tick still keeps the same line');
+        } finally {
+            setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true });
+        }
+    });
+
     await test('between cycles the strip says how long the last one took, in one sentence', async () => {
         const world = await createWorld({ strip: true });
         await world.play('task-1');

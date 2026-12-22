@@ -953,14 +953,24 @@ export function createTaskTimer(host, env = {}) {
             line = el('p', DOM_CLASSES.TASK_TIMER_LINE);
             line.addEventListener('click', onLineClick);
         }
+        const paused = kind === TIMER_LINE_KIND.PAUSED;
+        const labelKey = todoMode ? 'plugin.taskTimerTotal' : 'plugin.taskTimerCycleTime';
+        const ariaKey = paused ? 'plugin.taskTimerResumeAria' : (todoMode ? 'plugin.taskTimerStopTaskAria' : 'plugin.taskTimerStopAria');
+        // The words follow the routine's theme ("Cycle time", "Check-in
+        // time"), so they are part of what the line shows: a theme switch
+        // leaves kind and routine alone and must still redraw it (Dec 2026
+        // review — the clock kept the old theme's word until a routine switch).
+        const words = asking ? getLabel('plugin.taskTimerInterruptedLine') : `${getLabel(labelKey)}\n${getLabel(ariaKey)}`;
         // Redrawn only when what it shows changes: the tick rewrites the time,
         // and a button rebuilt under the user's finger would miss the tap.
-        if (line.dataset.kind === kind && line.dataset.routineId === routineId && (asking || lineDisplay)) {
+        if (line.dataset.kind === kind && line.dataset.routineId === routineId && line.dataset.words === words
+            && (asking || lineDisplay)) {
             if (lineDisplay) lineDisplay.cycle.textContent = formatDuration(lineDisplay.elapsed(data, routineId, now()));
             return line;
         }
         line.dataset.kind = kind;
         line.dataset.routineId = routineId;
+        line.dataset.words = words;
         line.classList.toggle(DOM_CLASSES.TASK_TIMER_LINE_ASKING, asking);
 
         const icon = el('span', `${DOM_CLASSES.ICON} ${DOM_CLASSES.HELP_WINDOW_ICON}`);
@@ -970,21 +980,18 @@ export function createTaskTimer(host, env = {}) {
         if (asking) {
             lineDisplay = null;
             // A sentence, laid out as text: the space after the icon is the gap (as in the status line).
-            line.replaceChildren(icon, ' ', el('span', DOM_CLASSES.TASK_TIMER_MESSAGE, getLabel('plugin.taskTimerInterruptedLine')));
+            line.replaceChildren(icon, ' ', el('span', DOM_CLASSES.TASK_TIMER_MESSAGE, words));
             return line;
         }
 
-        const labelKey = todoMode ? 'plugin.taskTimerTotal' : 'plugin.taskTimerCycleTime';
         const elapsed = totalReader(routineId);
         const cycle = timeElement(getLabel(labelKey), formatDuration(elapsed(data, routineId, now())));
         lineDisplay = { routineId, cycle, elapsed };
-        const paused = kind === TIMER_LINE_KIND.PAUSED;
         const button = el('button', `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`,
             getLabel(paused ? 'plugin.taskTimerResume' : 'plugin.taskTimerStop'));
         button.type = 'button';
         button.dataset.timerAction = paused ? 'resume' : 'stop';
-        button.setAttribute('aria-label', getLabel(
-            paused ? 'plugin.taskTimerResumeAria' : (todoMode ? 'plugin.taskTimerStopTaskAria' : 'plugin.taskTimerStopAria')));
+        button.setAttribute('aria-label', getLabel(ariaKey));
         const parts = [icon, el('span', DOM_CLASSES.TASK_TIMER_LABEL, getLabel(labelKey)), cycle];
         if (paused) parts.push(el('span', DOM_CLASSES.TASK_TIMER_STATUS, getLabel('plugin.taskTimerPaused')));
         parts.push(button);
@@ -1056,6 +1063,10 @@ export function createTaskTimer(host, env = {}) {
             time = timeElement(getLabel('plugin.taskTimerTaskTime'), '');
             note.append(icon, time);
         }
+        // Its name follows the theme ("Time on this habit"), and the note is
+        // kept across draws, so a theme switch renames it here.
+        const name = getLabel('plugin.taskTimerTaskTime');
+        if (time.getAttribute('aria-label') !== name) time.setAttribute('aria-label', name);
         const text = formatDuration(elapsed);
         if (time.textContent !== text) time.textContent = text;
         note.classList.toggle(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING, running && !awaitingResume);
