@@ -4178,10 +4178,13 @@ async function journeyResetClearsRenderedState(browser, baseURL) {
     const { context, page } = await openFresh(browser, baseURL, { saveDialog: 'save' });
     try {
         // A routine with values worth going stale: a completed task and 42 cycles.
+        // Manual Cycle: a fully checked list is its resting state. In Auto Cycle
+        // the load finishes a cycle left complete (Dec 2026), so the checked task
+        // and the full progress bar this journey needs would not survive the boot.
         await page.evaluate(() => {
             const d = JSON.parse(localStorage.getItem('miniCycleData'));
             d.data.routine.rich = {
-                id: 'rich', title: 'RICH ROUTINE', autoReset: true, deleteCheckedTasks: false,
+                id: 'rich', title: 'RICH ROUTINE', autoReset: false, deleteCheckedTasks: false,
                 cycleCount: 42, recurringTemplates: {},
                 history: { events: [], maxEvents: 100 },
                 clearedTasks: { entries: [], totalCleared: 7, autoPruneEnabled: false },
