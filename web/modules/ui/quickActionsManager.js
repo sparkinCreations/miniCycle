@@ -417,7 +417,10 @@ export class QuickActionsManager {
 
     _ensureData() {
         if (this.deps.AppState.get()?.settings?.quickActions) return;
-        this.deps.AppState.update(s => { ensureQuickActions(s); });
+        // system (and every Quick Actions write below): undo snapshots do not
+        // hold settings.quickActions, so a write here is never an undo step —
+        // as one it reverted nothing and, after a reload, wiped Redo.
+        this.deps.AppState.update(s => { ensureQuickActions(s); }, false, { system: true });
     }
 
     _getData() {
@@ -450,7 +453,7 @@ export class QuickActionsManager {
         if (!VIEWS.includes(view) || view === this._getActiveView()) return;
         this.deps.AppState.update(s => {
             ensureQuickActions(s).activeView = view;
-        });
+        }, false, { system: true });
         this._renderAllPanels();
         this._showViewTip(view);
     }
@@ -475,7 +478,7 @@ export class QuickActionsManager {
         this.deps.AppState.update(s => {
             if (!s.settings) s.settings = {};
             for (const key of tipKeys) s.settings[key] = true;
-        });
+        }, false, { system: true });
 
         this.deps.showNotification(
             getLabel('quickAction.tipViews'),
@@ -1147,7 +1150,7 @@ export class QuickActionsManager {
     pinAction(slotIndex, actionId) {
         this.deps.AppState.update(s => {
             ensureQuickActions(s).pinned[slotIndex] = actionId;
-        });
+        }, false, { system: true });
 
         this._renderAllPanels();
         this._hidePickerOverlay();
@@ -1156,7 +1159,7 @@ export class QuickActionsManager {
     unpinAction(slotIndex) {
         this.deps.AppState.update(s => {
             ensureQuickActions(s).pinned[slotIndex] = null;
-        });
+        }, false, { system: true });
 
         this._renderAllPanels();
     }

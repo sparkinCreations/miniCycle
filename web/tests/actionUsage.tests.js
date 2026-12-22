@@ -71,6 +71,17 @@ export async function runActionUsageTests(resultsDiv) {
         if (!qa || !qa.counts || !qa.recent) throw new Error('did not bootstrap state');
     });
 
+    await test('REGRESSION: recording a use is not an undo step (system write)', () => {
+        // Dec 2026 review: after a reload, opening Stats recorded a use, the undo
+        // wrapper pushed it as a step (Undo snapshots do not hold quickActions,
+        // so it reverted nothing) and that cleared Redo.
+        const calls = [];
+        const state = { settings: {} };
+        recordActionUsage({ get: () => state, update: (fn, immediate, options) => { calls.push(options); fn(state); } }, 'stats');
+        if (calls.length !== 1) throw new Error(`expected one write, got ${calls.length}`);
+        if (calls[0]?.system !== true) throw new Error(`the write was not marked system: ${JSON.stringify(calls[0])}`);
+    });
+
     await test('null/undefined AppState is a no-op (no throw)', () => {
         recordActionUsage(null, 'stats');
         recordActionUsage(undefined, 'stats');
