@@ -1,3 +1,12 @@
+## [2.725] - 2026-12-22
+- Windows follow the theme inside, not just their frame
+- Tour prompts clear the corner logo and the menu's first row
+- The task name limit is said while you type
+- Timer Strip follows a theme switch at once
+- Switching dark mode off takes down the "Dark mode is on" notice
+- Redo survives opening Stats after a reload
+
+
 ## [2.724] - 2026-12-22
 - Journey: the factory-reset fixture seeds a Manual Cycle routine
 - tests: update the recorded test count

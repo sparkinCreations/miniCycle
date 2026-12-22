@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.724 |
+| **App Version** | 2.725 |
 | **Lite Version** | 2.098 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 197 |
-| **Total Tests** | 4680 |
+| **Total Modules** | 198 |
+| **Total Tests** | 4692 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 2051 |
+| **JSDoc Blocks** | 2054 |
 | **Documentation Files** | 263 |
 
 ---
@@ -42,14 +42,14 @@
 | `recurring/` | 18 | Recurring task scheduling, panel, activation |
 | `ui/` | 55 | Modals, menus, settings, onboarding, gestures |
 | `features/` | 14 | Themes, stats, achievements, history, reminders |
-| `utils/` | 37 | Notifications, device detection, utilities |
+| `utils/` | 38 | Notifications, device detection, utilities |
 | `labels/` | 4 | Default labels + label resolver |
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
 | `progress/` | 1 | Cycle completion tracking |
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 10 | Test infrastructure |
 | `other/` | 7 | Plugins, experimental |
-| **Total** | **197** | |
+| **Total** | **198** | |
 
 ---
 
@@ -61,8 +61,8 @@
 | `modules/boot/orchestrator.js` | ~1339 | Sequence control + boot UI + early coordination |
 | `modules/boot/coreBoot.js` | ~770 | Core state & init |
 | `modules/boot/featureBoot.js` | ~631 | DI wiring hub |
-| `modules/boot/uiBoot.js` | ~1568 | UI handlers |
-| **Total** | **~4358** | |
+| `modules/boot/uiBoot.js` | ~1578 | UI handlers |
+| **Total** | **~4368** | |
 
 ---
 
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4680 |
+| Total Tests | 4692 |
 | Test Files | 158 |
 | Platforms Tested | Mac, iPad, iPhone |
 
