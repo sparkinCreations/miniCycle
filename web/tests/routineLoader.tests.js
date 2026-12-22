@@ -537,6 +537,48 @@ export async function runRoutineLoaderTests(resultsDiv, isPartOfSuite = false) {
         if (calls.length !== 0) throw new Error(`a valid routine caused ${calls.length} update() call(s)`);
     });
 
+    // === LEFT-OVER CYCLE ===
+    // Dec 2026 test report: reload (or close) the app within the reset's pause
+    // after checking the last task, and an Auto Cycle routine stayed fully
+    // checked on every later launch. Loading it now runs the checkbox's check.
+    resultsDiv.innerHTML += '<h4 class="test-section">♻️ Left-over cycle</h4>';
+
+    const loadCounting = async ({ autoReset, done }) => {
+        const task = (id, completed) => ({ id, text: id, completed, priority: null, remindersEnabled: false,
+            recurring: false, dueDate: null, schemaVersion: 2, autoClear: { cycle: false, todo: true } });
+        const data = {
+            data: { routine: { r1: { id: 'r1', title: 'Routine', cycleCount: 2, autoReset, deleteCheckedTasks: false,
+                recurringTemplates: {}, tasks: done.map((d, i) => task(`t${i}`, d)) } } },
+            appState: { activeRoutineId: 'r1' },
+            settings: {}
+        };
+        let checks = 0;
+        setRoutineLoaderDependencies({
+            AppState: { isReady: () => true, get: () => data, update: (fn) => { fn(data); return Promise.resolve(); } },
+            addTask: () => {},
+            taskToAddTaskOptions: () => ({}),
+            TaskRenderer: { renderTasks: async () => {} },
+            checkMiniCycle: () => { checks++; }
+        });
+        await loadMiniCycle();
+        return checks;
+    };
+
+    await test('REGRESSION: an Auto Cycle routine that loads with every task done is finished', async () => {
+        const checks = await loadCounting({ autoReset: true, done: [true, true, true] });
+        if (checks !== 1) throw new Error(`expected the completion check once, ran ${checks} times`);
+    });
+
+    await test('an Auto Cycle routine with a task left to do loads as it is', async () => {
+        const checks = await loadCounting({ autoReset: true, done: [true, false, true] });
+        if (checks !== 0) throw new Error(`an unfinished routine was handed to the completion check (${checks})`);
+    });
+
+    await test('a Manual Cycle routine with every task done keeps them checked', async () => {
+        const checks = await loadCounting({ autoReset: false, done: [true, true] });
+        if (checks !== 0) throw new Error(`Manual Cycle waits for Complete, but the check ran ${checks} times`);
+    });
+
     // === RESULTS SUMMARY ===
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed</h3>`;
 

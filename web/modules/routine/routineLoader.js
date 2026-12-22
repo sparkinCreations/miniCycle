@@ -22,7 +22,7 @@ import { isPriorityLevel } from '../utils/priorityLevel.js';
 import { DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS, DOM_IDS, DOM_CLASSES, FONT_SIZE } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { normalizeFontSize } from '../utils/styleValidators.js';
-import { getActiveRoutineId, getRoutine, getRoutines, syncTaskAutoClear } from '../utils/cycleMode.js';
+import { areAllTasksComplete, getActiveRoutine, getActiveRoutineId, getRoutine, getRoutines, syncTaskAutoClear } from '../utils/cycleMode.js';
 import { announce } from '../utils/announce.js';
 // NOTE: taskToAddTaskOptions injected via DI to avoid duplicate module loading
 
@@ -50,6 +50,7 @@ const di = createDIModule('RoutineLoader', {
   completedTasksManager: optional(null),  // For organizing completed tasks into dropdown
   refreshThemeLabels: optional(null),  // Re-apply vocab theme colors and labels on routine switch
   updateRecurringInfoLink: optional(null),  // Refresh recurring count below task list on routine switch
+  checkMiniCycle: optional(null),  // Finishes an Auto Cycle routine that was left with every task done (see finishLeftoverCycle)
   TaskRenderer: optional(null),  // The ONE task projector — boot/switch render through it (see renderTasksToDOM)
 });
 
@@ -617,6 +618,25 @@ function updateDependentComponents() {
     : _deps.helpWindowManager;
   helpMgr?.clearTemporaryMessage?.();
   _deps.updateRecurringInfoLink?.();  // Refresh recurring count for the newly active routine
+  finishLeftoverCycle();
+}
+
+/**
+ * An Auto Cycle routine that loads with every task done never resets by
+ * itself: the reset is started by checking the last box, and waits
+ * TASK_TIMEOUTS.AUTO_RESET_DELAY first. Reloading or closing the app inside
+ * that wait — or the Undo/Redo gap fixed in v2.721, for data stuck before
+ * it — left the routine fully checked on every later launch (Dec 2026 test
+ * report). Loading it hands it to the same check the checkbox runs; Manual
+ * Cycle and To-Do keep a fully checked list as it is.
+ * @returns {void}
+ */
+function finishLeftoverCycle() {
+  const appState = getAppState();
+  if (!appState?.isReady?.()) return;
+  const routine = getActiveRoutine(appState.get());
+  if (!routine?.autoReset || !areAllTasksComplete(routine)) return;
+  _deps.checkMiniCycle?.();
 }
 
 /**

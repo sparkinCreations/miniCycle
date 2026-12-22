@@ -926,6 +926,77 @@ export async function runFocusModeTests(resultsDiv) {
         if (r.moved.length !== 1) throw new Error('silent activation (session restore) must still show it once');
     });
 
+    resultsDiv.innerHTML += '<h4 class="test-section">⎋ Two presses of Escape leave Focus View</h4>';
+
+    // The first Escape arms and says "press again"; the second leaves. A press
+    // that closes a notification can never be the one that leaves, but it arms:
+    // until Dec 2026 it disarmed, so with a notice showing (a new user's "You're
+    // in Focus View" stays until closed) leaving took three presses (test report).
+    function enterFocusForEscape() {
+        setupDOMScaffold();
+        const hints = [];
+        mod.setFocusModeDependencies({
+            AppState: createMockAppState({ settings: { focusModeActive: false, onboardingCompleted: true, focusExitMovedNoticeSeen: true } }),
+            getElementById: (id) => document.getElementById(id),
+            querySelector: (sel) => document.querySelector(sel),
+            getBody: () => document.body,
+            safeAddEventListener: (el, evt, fn) => el.addEventListener(evt, fn),
+            showNotification: (msg) => { if (msg === getLabel('focusMode.escapeAgainToExit')) hints.push(msg); }
+        });
+        const instance = new mod.FocusMode();
+        instance.init();
+        instance.activate(true);
+        const notice = () => {
+            const el = document.createElement('div');
+            el.className = 'notification';
+            document.body.appendChild(el);
+            return el;
+        };
+        // modalManager's Escape closes every notification later in the same dispatch.
+        const escape = async (closing = []) => {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            closing.forEach(el => el.remove());
+            await new Promise(resolve => setTimeout(resolve, 0));
+        };
+        const done = () => { instance.destroy(); teardownDOMScaffold(); };
+        return { instance, hints, notice, escape, done };
+    }
+
+    await test('with nothing else open, the first Escape warns and the second leaves', async () => {
+        const f = enterFocusForEscape();
+        try {
+            await f.escape();
+            if (!f.instance.isActive()) throw new Error('one press left Focus View');
+            if (f.hints.length !== 1) throw new Error('the first press did not say to press again');
+            await f.escape();
+            if (f.instance.isActive()) throw new Error('the second press did not leave');
+        } finally { f.done(); }
+    });
+
+    await test('REGRESSION: with a notice showing, the press that closes it warns, and the next leaves', async () => {
+        const f = enterFocusForEscape();
+        try {
+            const n = f.notice();
+            await f.escape([n]);
+            if (!f.instance.isActive()) throw new Error('the press that closed a notice left Focus View');
+            if (f.hints.length !== 1) throw new Error('closing the notice did not say to press again');
+            await f.escape();
+            if (f.instance.isActive()) throw new Error('two presses did not leave: the app asks for two');
+        } finally { f.done(); }
+    });
+
+    await test('a press that closes a notice never leaves, even when armed', async () => {
+        const f = enterFocusForEscape();
+        try {
+            await f.escape();                 // armed
+            const n = f.notice();             // something else pops up
+            await f.escape([n]);
+            if (!f.instance.isActive()) throw new Error('an Escape that closed a notice left the view unwarned');
+            await f.escape();
+            if (f.instance.isActive()) throw new Error('the press after the warning did not leave');
+        } finally { f.done(); }
+    });
+
     resultsDiv.innerHTML += '<h4 class="test-section">🔕 Deactivate Notification Gating</h4>';
 
     /**

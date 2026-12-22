@@ -1024,6 +1024,104 @@ async function journeyFilterFollowsCompletion(browser, baseURL) {
     return { name: 'a task checked under the Incomplete filter leaves the list', failures };
 }
 
+// Dec 2026 test report: reload (or close) the app within the reset's pause
+// after checking the last task, and the Auto Cycle routine stayed fully
+// checked on every later launch. Loading it now finishes the cycle.
+async function journeyReloadFinishesLeftoverCycle(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            const routine = d.data.routine[d.appState.activeRoutineId];
+            routine.autoReset = true;
+            routine.deleteCheckedTasks = false;
+            routine.cycleCount = 3;
+            routine.tasks = ['One', 'Two', 'Three'].map((text, i) => ({ id: `lo-${i}`, text, completed: false, recurring: false,
+                autoClear: { cycle: false, todo: false }, schemaVersion: 2 }));
+            routine.recurringTemplates = {};
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.evaluate(normalizeLayoutInPage);
+        await page.waitForTimeout(600);
+
+        const stored = () => page.evaluate(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData'));
+            const r = p.data.routine[p.appState.activeRoutineId];
+            return { done: r.tasks.map(t => (t.completed ? 1 : 0)).join(''), cycleCount: r.cycleCount };
+        });
+        for (const id of ['lo-0', 'lo-1', 'lo-2']) {
+            await page.evaluate((taskId) => document.querySelector(`#taskList .task[data-task-id="${taskId}"] input[type="checkbox"]`)?.click(), id);
+            if (id !== 'lo-2') await page.waitForTimeout(400);
+        }
+        // Inside the reset's pause: leave the app.
+        await page.waitForTimeout(150);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await bootApp(page);
+        const finished = await page.waitForFunction(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData'));
+            const r = p.data.routine[p.appState.activeRoutineId];
+            return r.cycleCount === 4 && r.tasks.every(t => t.completed !== true);
+        }, null, { timeout: 10000 }).then(() => true, () => false);
+        record('the next launch finishes the cycle the user completed', finished, JSON.stringify(await stored()));
+
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await bootApp(page);
+        await page.waitForTimeout(2500);
+        const again = await stored();
+        record('and counts it once', again.cycleCount === 4 && again.done === '000', JSON.stringify(again));
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'a cycle completed just before the app closed is finished on the next launch', failures };
+}
+
+// Dec 2026 test report: leaving Focus View took three presses of Escape while
+// the app asked for two. A new user's "You're in Focus View" notice stays up,
+// and the press that closed it used to count for nothing.
+async function journeyEscapeLeavesFocusWithNotice(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL, { noNavigate: true });
+    try {
+        await page.goto(`${baseURL}/miniCycle.html`, { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await page.waitForFunction(() => !!document.querySelector('.first-run-btn[data-choice="learn"]'), null, { timeout: 20000 });
+        await page.evaluate(() => document.querySelector('.first-run-btn[data-choice="learn"]').click());
+        await page.waitForSelector('#first-run-welcome', { timeout: 25000 });
+        await page.waitForTimeout(800);
+        await clickEl(page, '#first-run-welcome-dismiss');   // Skip: the Focus View notice stays up
+        await page.waitForTimeout(1200);
+        const view = () => page.evaluate(() => ({
+            focus: document.body.classList.contains('focus-mode'),
+            notices: [...document.querySelectorAll('.notification')].map(n => n.textContent.replace(/\s+/g, ' ').trim().slice(0, 60))
+        }));
+        const before = await view();
+        record('precondition: in Focus View with a notice showing', before.focus && before.notices.length > 0, JSON.stringify(before));
+
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(400);
+        const first = await view();
+        record('the first Escape closes the notice, stays, and says to press again',
+            first.focus && first.notices.some(t => /Escape again/i.test(t)), JSON.stringify(first));
+
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(600);
+        const second = await view();
+        record('the second Escape leaves Focus View', !second.focus, JSON.stringify(second));
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'two presses of Escape leave Focus View with a notice showing', failures };
+}
+
 async function journeyRecurring(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
@@ -9170,6 +9268,8 @@ const JOURNEYS = [
     { name: 'undo / redo', fn: journeyUndoRedo },
     { name: 'Undo while a routine resets, then Redo, resets it', fn: journeyUndoRedoDuringReset },
     { name: 'a task checked under the Incomplete filter leaves the list', fn: journeyFilterFollowsCompletion },
+    { name: 'a cycle completed just before the app closed is finished on the next launch', fn: journeyReloadFinishesLeftoverCycle },
+    { name: 'two presses of Escape leave Focus View with a notice showing', fn: journeyEscapeLeavesFocusWithNotice },
     { name: 'theme & settings persistence', fn: journeyTheme },
     { name: "device dark mode with the app in light mode keeps the app's colours", fn: journeyDeviceDarkAppLight },
     { name: 'recurring tasks', fn: journeyRecurring },

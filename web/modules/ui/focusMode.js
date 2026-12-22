@@ -704,7 +704,8 @@ export class FocusMode {
         // second press of "close that thing" — changed the view the user would
         // find next time. The first press arms and says how; a second within
         // UI_TIMEOUTS.FOCUS_EXIT_DOUBLE_ESCAPE leaves (VS Code's Zen Mode works
-        // the same way). Any Escape another layer consumes disarms.
+        // the same way). Any Escape another layer consumes disarms — except
+        // one that closes a notification, which arms and warns (see below).
         this._keyHandler = (e) => {
             if (e.key !== 'Escape') return;
             if (this._modeModalOpen) {
@@ -728,14 +729,15 @@ export class FocusMode {
                 return;
             }
             // A visible toast: modalManager's Escape dismisses toasts, so this
-            // press is about them. Counting it would make "Escape to close that
-            // popup" plus one more press leave the view. Our own hint is not a
-            // reason to wait — it is the thing telling the user to press again.
+            // press closes them and can never be the one that leaves — "Escape
+            // to close that popup" plus one unwarned press must not change the
+            // view. It still ARMS, and the hint says to press again: until Dec
+            // 2026 it disarmed instead, so with a notice showing (a new user's
+            // "You're in Focus View" stays until closed) leaving took three
+            // presses while the app asked for two (test report). Our own hint
+            // is not such a toast — it is the thing telling the user to press again.
             const toasts = Array.from(document.querySelectorAll(DOM_SELECTORS.NOTIFICATION));
-            if (toasts.some(toast => toast !== this._escapeHint)) {
-                this._escapeArmedAt = 0;
-                return;
-            }
+            const closesToast = toasts.some(toast => toast !== this._escapeHint);
             // Typing in a field: this Escape is about the field. It used to
             // leave the view mid-edit (add-task bar, routine title, search).
             // The field's own Escape runs first — the title rename cancels,
@@ -750,7 +752,7 @@ export class FocusMode {
                 return;
             }
             const now = Date.now();
-            if (this._escapeArmedAt && now - this._escapeArmedAt <= UI_TIMEOUTS.FOCUS_EXIT_DOUBLE_ESCAPE) {
+            if (!closesToast && this._escapeArmedAt && now - this._escapeArmedAt <= UI_TIMEOUTS.FOCUS_EXIT_DOUBLE_ESCAPE) {
                 this._escapeArmedAt = 0;
                 this.deactivate();
                 return;
