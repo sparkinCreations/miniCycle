@@ -587,6 +587,39 @@ body.dark-mode {
     --close-btn-effective: var(--menu-action-bg);
 }
 
+/* A vocabulary theme's accent inside its windows (Dec 2026 editorial review).
+   A theme recoloured a window's frame and Close bar but not its insides:
+   Switch Routine showed blue lists and buttons in a brown frame, Settings'
+   open section stayed pale blue, Achievements' bars stayed blue. Those parts
+   read the brand-blue tokens below; while a theme's colours show (not dark
+   mode, not High Contrast — same rule as --close-btn-effective) they are
+   re-pointed to the theme's accent, so every window follows at once and no
+   window keeps a list of its own.
+
+   The solid parts take --pref-menu-accent, which every theme authors to carry
+   white text (5.0:1 and up, themes.js). The tints are see-through mixes of it,
+   so they sit on the theme's glass as the blue ones sat on white; a browser
+   without color-mix keeps the blue tints and gets the solid accent. The focus
+   ring is left blue on purpose: it must stand out from the theme. */
+html[data-vocab-theme] body:not(.dark-mode):not(.high-contrast) dialog {
+    --color-primary: var(--pref-menu-accent);
+    --color-primary-dark: var(--pref-menu-accent);
+    --color-blue-medium: var(--pref-menu-accent);
+    /* Declared on :root as var(--color-primary), so it was already resolved to
+       blue there; restated here so its uses inside windows follow too. */
+    --theme-accent: var(--pref-menu-accent);
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+    html[data-vocab-theme] body:not(.dark-mode):not(.high-contrast) dialog {
+        --color-primary-dark: color-mix(in srgb, var(--pref-menu-accent) 82%, var(--color-black));
+        --color-blue-pale: color-mix(in srgb, var(--pref-menu-accent) 14%, transparent);
+        --color-blue-pale-light: color-mix(in srgb, var(--pref-menu-accent) 7%, transparent);
+        --border-blue-subtle: color-mix(in srgb, var(--pref-menu-accent) 22%, transparent);
+        --border-blue-subtle-hover: color-mix(in srgb, var(--pref-menu-accent) 38%, transparent);
+    }
+}
+
 .close-modal {
     position: absolute;
     top: 10px;
