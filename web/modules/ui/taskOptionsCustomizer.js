@@ -1154,16 +1154,29 @@ export class TaskOptionsCustomizer {
      */
     resetToDefaults(checkboxes) {
         const defaultButtons = this.deps.DEFAULT_TASK_OPTION_BUTTONS;
+        const threeDotsDefault = this.threeDotsDefault();
         checkboxes.forEach(cb => {
-            // The three-dots default depends on the device, as it does for a new
-            // user (migrationManager): touch has no hover to reveal the options.
             const defaultValue = cb.dataset.option === 'threeDots'
-                ? isTouchCapable()
+                ? threeDotsDefault
                 : defaultButtons[cb.dataset.option];
             cb.checked = defaultValue ?? false;
         });
 
         this.deps.showNotification?.(getLabel('notify.taskOptionsReset'), 'info', UI_TIMEOUTS.NOTIFICATION_SHORT, { icon: 'sync' });
+    }
+
+    /**
+     * Three dots' default: how they started (settings.threeDotsAtStart, set when
+     * the document was first made, migrationManager), so Default puts back what
+     * the user began with on any device it is restored to (the user's call,
+     * Dec 2026). A document made before that has no record; then the device
+     * decides, by the same rule a new document uses — touch has no hover to
+     * reveal the options.
+     * @returns {boolean}
+     */
+    threeDotsDefault() {
+        const atStart = this.deps.AppState?.get?.()?.settings?.threeDotsAtStart;
+        return typeof atStart === 'boolean' ? atStart : isTouchCapable();
     }
 
     /**

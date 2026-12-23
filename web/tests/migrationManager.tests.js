@@ -150,6 +150,22 @@ export async function runMigrationManagerTests(resultsDiv, isPartOfSuite = false
         }
     });
 
+    await test('a new document records how three dots started, so Default can return to it', () => {
+        MigrationManager.setMigrationManagerDependencies({
+            storage: localStorage,
+            sessionStorage: sessionStorage,
+            showNotification: () => {},
+            initialSetup: () => {},
+            now: () => Date.now(),
+            document: document
+        });
+        localStorage.removeItem('miniCycleData');
+        MigrationManager.createInitialSchemaData();
+        const settings = JSON.parse(localStorage.getItem('miniCycleData')).settings;
+        if (typeof settings.threeDotsAtStart !== 'boolean') throw new Error(`threeDotsAtStart should be recorded, got ${settings.threeDotsAtStart}`);
+        if (settings.threeDotsAtStart !== settings.showThreeDots) throw new Error('it should be the value three dots started with');
+    });
+
     await test('includes all required top-level keys', () => {
         MigrationManager.setMigrationManagerDependencies({
             storage: localStorage,

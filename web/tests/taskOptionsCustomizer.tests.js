@@ -458,7 +458,27 @@ export async function runTaskOptionsCustomizerTests(resultsDiv, isPartOfSuite = 
         }
     });
 
-    await test('Reset to Default sets the three dots by device: on for touch, off for mouse', async () => {
+    await test('Reset to Default puts three dots back to how they started, whatever the device', async () => {
+        // Dec 2026, the user's call: a document restored to another device keeps
+        // the start it had, rather than whatever this device would pick.
+        const { isTouchCapable } = await import(`../modules/utils/deviceDetection.js?v=${window.testCacheBuster || Date.now()}`);
+        const instance = new TaskOptionsCustomizer();
+        const threeDots = document.createElement('input');
+        threeDots.type = 'checkbox';
+        threeDots.dataset.option = 'threeDots';
+        try {
+            for (const atStart of [!isTouchCapable(), isTouchCapable()]) {
+                setTaskOptionsCustomizerDependencies({ AppState: { get: () => ({ settings: { threeDotsAtStart: atStart } }) } });
+                threeDots.checked = !atStart;
+                instance.resetToDefaults([threeDots]);
+                if (threeDots.checked !== atStart) throw new Error(`started ${atStart}, Default gave ${threeDots.checked}`);
+            }
+        } finally {
+            setTaskOptionsCustomizerDependencies({ AppState: null });
+        }
+    });
+
+    await test('Reset to Default sets the three dots by device when the start was never recorded', async () => {
         const { isTouchCapable } = await import(`../modules/utils/deviceDetection.js?v=${window.testCacheBuster || Date.now()}`);
         const instance = new TaskOptionsCustomizer();
         const threeDots = document.createElement('input');
