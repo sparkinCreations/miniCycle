@@ -2000,11 +2000,16 @@ export class PreferencesManager {
         setBodyClass(DOM_CLASSES.TITLE_BG_DARK, this.isDefaultTheme() && isDarkTitleBar(customColors.titleBg));
 
         if (!this.isDefaultTheme()) {
-            // Only clear --pref-* vars for the dark-mode class override.
-            // Vocab themes apply their own --pref-* vars directly — don't clear them.
-            if (body.classList.contains(DOM_CLASSES.DARK_MODE)) {
-                this.removeCustomColors();
-            }
+            // Custom colours paint only in the default look, so take them off
+            // <html> in dark mode AND under a vocab theme. That clears only
+            // <html>: a vocab theme sets its own --pref-* vars on <body>
+            // (themeManager), which this leaves alone. Until Dec 2026 only dark
+            // mode cleared them, so under a theme the derived ones the theme
+            // does not set itself (the header buttons' ink and glass, the
+            // Complete / Clear text) stayed the preset's: a dark preset's white
+            // header text showed on Habit Tracker until dark mode went on and
+            // off, which cleared it for good.
+            this.removeCustomColors();
             return;
         }
 

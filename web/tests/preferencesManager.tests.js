@@ -286,6 +286,36 @@ export async function runPreferencesManagerTests(resultsDiv) {
         }
     });
 
+    await test('REGRESSION: under a vocab theme a dark preset leaves nothing on <html>, in light mode too', () => {
+        // Dec 2026: only dark mode cleared the preset's colours off <html>, so
+        // under Habit Tracker the header buttons kept a dark preset's white ink
+        // until dark mode went on and off, which cleared it for good.
+        const body = document.body;
+        const root = document.documentElement;
+        const hadDark = body.classList.contains('dark-mode');
+        const prevVocab = root.dataset.vocabTheme;
+        body.classList.remove('dark-mode');
+        delete root.dataset.vocabTheme;
+        const vars = ['--pref-app-bg', '--pref-task-text', '--pref-chrome-ink', '--pref-chrome-glass', '--pref-subtitle-color', '--footer-text', '--pref-complete-text', '--pref-clear-text'];
+        const set = () => vars.filter(v => root.style.getPropertyValue(v) !== '');
+        mod.setPreferencesManagerDependencies({ AppState: { get: () => ({ settings: { customColors: { appBg: '#0a2540', taskText: '#e0f0ff', completeBtn: '#06b6d4', clearBtn: '#38bdf8', preset: 'darkOcean' } } }), update: () => {} } });
+        const manager = new mod.PreferencesManager();
+        try {
+            manager.applyCustomColors();
+            if (!set().includes('--pref-chrome-ink')) throw new Error('Classic should paint the preset (white header ink on Dark Ocean)');
+            root.dataset.vocabTheme = 'habit-tracker';
+            manager.applyCustomColors();
+            if (set().length) throw new Error('a vocab theme in light mode left the preset on <html>: ' + set().join(', '));
+            delete root.dataset.vocabTheme;
+            manager.applyCustomColors();
+            if (!set().includes('--pref-chrome-ink')) throw new Error('back in Classic the preset should paint again');
+        } finally {
+            manager.removeCustomColors();
+            if (hadDark) body.classList.add('dark-mode');
+            if (prevVocab !== undefined) root.dataset.vocabTheme = prevVocab;
+        }
+    });
+
     await test('a colour the user picked gets the footer strip class; a quick preset does not; reset clears it', () => {
         const body = document.body;
         const root = document.documentElement;

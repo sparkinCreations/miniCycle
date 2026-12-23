@@ -525,6 +525,38 @@ export async function runThemeManagerTests(resultsDiv) {
         }
     });
 
+    await test('REGRESSION: applying a vocab theme has Personalization take its colours off <html>', async () => {
+        // Dec 2026: a dark preset painted before the theme (at boot, or chosen in
+        // Classic) kept the header buttons' white ink under Habit Tracker until
+        // dark mode went on and off. Applying the theme now re-runs
+        // applyCustomColors, after the theme is marked on <html>, so it clears.
+        const fresh = await import(`../modules/features/themeManager.js?v=${cacheBuster}-presetclear`);
+        const root = document.documentElement;
+        const body = document.body;
+        const prevVocab = root.dataset.vocabTheme;
+        const prevName = root.dataset.vocabThemeName;
+        let theme = { id: 'habit-tracker', name: 'Habit Tracker', colorPreset: { appBg: '#5c3317', taskText: '#3d1a00' } };
+        const seen = [];
+        fresh.setThemeManagerDependencies({
+            AppState: env.AppState,
+            vocabThemeManager: { getActiveTheme: () => theme },
+            getElementById: (id) => document.getElementById(id),
+            applyCustomColors: () => seen.push(root.dataset.vocabTheme || 'classic')
+        });
+        try {
+            new fresh.ThemeManager().refreshThemeLabels();
+            if (!seen.includes('habit-tracker')) throw new Error(`applyCustomColors should run with the theme already marked, saw: ${JSON.stringify(seen)}`);
+            seen.length = 0;
+            theme = { id: 'classic', name: 'Classic' };
+            new fresh.ThemeManager().refreshThemeLabels();
+            if (!seen.includes('classic')) throw new Error(`back in Classic the preset should repaint, saw: ${JSON.stringify(seen)}`);
+        } finally {
+            body.style.removeProperty('background');
+            if (prevVocab !== undefined) root.dataset.vocabTheme = prevVocab; else delete root.dataset.vocabTheme;
+            if (prevName !== undefined) root.dataset.vocabThemeName = prevName; else delete root.dataset.vocabThemeName;
+        }
+    });
+
     // Summary
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;

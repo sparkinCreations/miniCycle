@@ -204,6 +204,11 @@ function _refreshLiveLensLabels() {
         applyEmptyStateInk(body, { page: activeTheme.colorPreset.appBg || null, list: activeTheme.colorPreset.taskListBg || null });
         root.dataset.vocabTheme = themeId;
         root.dataset.vocabThemeName = activeTheme.name;
+        // Now that this is no longer the default look, Personalization takes
+        // its colours off <html> (applyCustomColors): a preset painted before
+        // the theme (at boot, or chosen in Classic) left the vars this theme
+        // does not set — the header buttons' ink among them — in the preset's.
+        _deps.applyCustomColors?.();
     } else {
         // Clear ALL vocab theme CSS vars before restoring Classic personalization.
         // applyCustomColors() only covers COLOR_MAP vars — celebration and priority
