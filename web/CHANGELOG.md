@@ -1,3 +1,9 @@
+## [2.727] - 2026-12-23
+- Default puts three dots back to how they started
+- Task Timer, once added, is one of the default task buttons
+- A dark preset no longer leaks into a theme until dark mode clears it
+
+
 ## [2.726] - 2026-12-23
 - Focus View's menu has Themes once a theme is unlocked
 - The user manual has a search
