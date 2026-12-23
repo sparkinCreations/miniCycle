@@ -2231,6 +2231,7 @@ export const DEFAULT_LABELS = deepFreeze({
         browseRoutines: 'Browse routines',
         createRoutine:  'Create new routine',
         toggleDarkMode: 'Toggle dark mode',
+        themes:         'Themes',
         uncheckAll:     'Uncheck all',
         deleteAll:      'Delete all',
         welcomeScreen:  'Welcome Screen',

@@ -759,6 +759,12 @@ body.focus-mode .focus-mode-menu-item {
     flex-shrink: 0;   /* the menu scrolls; its rows do not squash */
 }
 
+/* An item the menu leaves out for now (Themes, until a theme beyond Classic is
+   unlocked): the display above out-ranks the hidden attribute's own rule. */
+body.focus-mode .focus-mode-menu-item[hidden] {
+    display: none;
+}
+
 body.focus-mode .focus-mode-menu-item:hover,
 body.focus-mode .focus-mode-menu-item:focus-visible {
     background: var(--menu-light-blue-hover);

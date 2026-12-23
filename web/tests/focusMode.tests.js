@@ -410,7 +410,7 @@ export async function runFocusModeTests(resultsDiv) {
             // bulk items, and the lone group is what renders the divider after it.
             'welcome-screen',
             'switch-mode', 'switch-routines', 'create-routine',
-            'toggle-input-bar', 'toggle-dark-mode', 'uncheck-all', 'delete-all',
+            'toggle-input-bar', 'toggle-dark-mode', 'themes', 'uncheck-all', 'delete-all',
             'keyboard-shortcuts', 'settings', 'exit'
         ];
         instance.destroy();
@@ -692,6 +692,75 @@ export async function runFocusModeTests(resultsDiv) {
         teardownDOMScaffold();
 
         if (!clicked) throw new Error('Existing open-settings button should have been clicked');
+    });
+
+    // Dec 2026: Themes joins the menu once a theme beyond Classic is unlocked.
+    const themesWorld = (unlocked) => {
+        setupDOMScaffold();
+        const vtm = { ids: unlocked, getUnlockedThemeIds() { return this.ids; } };
+        mod.setFocusModeDependencies({
+            AppState: createMockAppState(),
+            vocabThemeManager: vtm,
+            getElementById: (id) => document.getElementById(id),
+            querySelector: (sel) => document.querySelector(sel),
+            getBody: () => document.body,
+            safeAddEventListener: (el, evt, fn) => el.addEventListener(evt, fn)
+        });
+        const instance = new mod.FocusMode();
+        instance.init();
+        const item = () => document.querySelector('.focus-mode-menu-item[data-action="themes"]');
+        const done = () => { instance.destroy(); teardownDOMScaffold(); };
+        return { instance, vtm, item, done };
+    };
+
+    await test('Themes is left out of the menu while only Classic is unlocked', () => {
+        const { item, done } = themesWorld(['classic']);
+        try {
+            if (!item()) throw new Error('no Themes item built');
+            if (item().hidden !== true) throw new Error('Themes should be hidden with Classic only');
+            if (item().textContent !== getLabel('focusMode.themes')) throw new Error(`named "${item().textContent}"`);
+        } finally { done(); }
+    });
+
+    await test('Themes shows once a theme is unlocked, checked each time the menu opens', () => {
+        const { instance, vtm, item, done } = themesWorld(['classic']);
+        try {
+            vtm.ids = ['classic', 'habit-tracker'];
+            instance._openMenu();
+            if (item().hidden !== false) throw new Error('an unlocked theme should show the Themes item on the next open');
+            instance._closeMenu();
+        } finally { done(); }
+    });
+
+    await test('Themes is left out when the theme manager is not wired', () => {
+        setupDOMScaffold();
+        mod.setFocusModeDependencies({
+            AppState: createMockAppState(),
+            vocabThemeManager: null,   // the setter merges: clear the one the tests above wired
+            getElementById: (id) => document.getElementById(id),
+            querySelector: (sel) => document.querySelector(sel),
+            getBody: () => document.body,
+            safeAddEventListener: (el, evt, fn) => el.addEventListener(evt, fn)
+        });
+        const instance = new mod.FocusMode();
+        instance.init();
+        const hidden = document.querySelector('.focus-mode-menu-item[data-action="themes"]')?.hidden;
+        instance.destroy();
+        teardownDOMScaffold();
+        if (hidden !== true) throw new Error('without the theme manager there is nothing to show');
+    });
+
+    await test('themes action clicks the existing open-themes-panel button', () => {
+        let clicked = false;
+        const { instance, done } = themesWorld(['classic', 'fitness']);
+        const themesBtn = document.createElement('button');
+        themesBtn.id = 'open-themes-panel';
+        themesBtn.addEventListener('click', () => { clicked = true; });
+        document.body.appendChild(themesBtn);
+        try {
+            instance._handleMenuAction('themes');
+        } finally { themesBtn.remove(); done(); }
+        if (!clicked) throw new Error('Existing open-themes-panel button should have been clicked');
     });
 
     await test('settings sits in its own group (with Keyboard Shortcuts), separated from bulk ops and exit', () => {

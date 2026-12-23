@@ -44,6 +44,8 @@ const di = createDIModule('FocusMode', {
     showTaskView: optional(null),
     // Help window: one-line tip when the pointer rests on the exit button
     showFocusExitTip: optional(null),
+    // The Themes item shows once a theme beyond Classic is unlocked
+    vocabThemeManager: optional(null),
     getElementById: optional((id) => document.getElementById(id)),
     querySelector: optional((sel) => document.querySelector(sel)),
     getBody: optional(() => document.body),
@@ -103,6 +105,8 @@ export class FocusMode {
         this._menuOutsideClickHandler = null;
         this._modeItem = null;
         this._routinesItem = null;
+        this._inputBarItem = null;
+        this._themesItem = null;
         this._modeModal = null;
         this._modeHeading = null;   // its title, re-iconed for the current mode (_setModeModalTitle)
         this._modeModalOpen = false;
@@ -275,6 +279,9 @@ export class FocusMode {
             { action: 'create-routine',  group: 'routine', label: getLabel('focusMode.createRoutine') },
             { action: 'toggle-input-bar', group: 'view',    label: '' /* set in _refreshInputBarItemLabel */ },
             { action: 'toggle-dark-mode', group: 'view',    label: getLabel('focusMode.toggleDarkMode') },
+            // Shown once a theme beyond Classic is unlocked (_refreshThemesItem),
+            // as the routine switcher's own theme button is.
+            { action: 'themes',          group: 'view',    label: getLabel('focusMode.themes') },
             { action: 'uncheck-all',     group: 'bulk',    label: getLabel('focusMode.uncheckAll') },
             { action: 'delete-all',      group: 'bulk',    label: getLabel('focusMode.deleteAll'), destructive: true },
             { action: 'keyboard-shortcuts', group: 'leave', label: getLabel('focusMode.keyboardShortcuts') },
@@ -307,6 +314,7 @@ export class FocusMode {
             }
             if (action === 'switch-routines') this._routinesItem = item;
             if (action === 'toggle-input-bar') this._inputBarItem = item;
+            if (action === 'themes') this._themesItem = item;
             this._menu.appendChild(item);
         }
 
@@ -315,6 +323,7 @@ export class FocusMode {
         // the item was an empty button (accessibility audits flag it).
         this._refreshModeItemLabel();
         this._refreshInputBarItemLabel();
+        this._refreshThemesItem();
 
         // Build the mode-switch modal (hidden until opened)
         this._createModeModal();
@@ -829,6 +838,19 @@ export class FocusMode {
     }
 
     /**
+     * The Themes item only once there is a theme to choose: Classic is always
+     * there, so one more unlocked theme is what makes the window worth opening
+     * (the routine switcher's theme button follows the same rule). Read on
+     * every menu open, so a theme unlocked in Focus View needs no event.
+     */
+    _refreshThemesItem() {
+        if (!this._themesItem) return;
+        const vtm = this.deps.vocabThemeManager;
+        const unlocked = vtm ? vtm.getUnlockedThemeIds() : [];
+        this._themesItem.hidden = !unlocked.some(id => id !== 'classic');
+    }
+
+    /**
      * Toggle the three-dots menu open/closed.
      */
     _toggleMenu() {
@@ -848,6 +870,7 @@ export class FocusMode {
         this._refreshModeItemLabel();
         this._refreshInputBarItemLabel();
         this._refreshRoutinesItemLabel();
+        this._refreshThemesItem();
         this._menu.hidden = false;
         this._menuBtn.setAttribute('aria-expanded', 'true');
         this._menuOpen = true;
@@ -1041,7 +1064,7 @@ export class FocusMode {
 
     /**
      * Run the action associated with a menu item, then close the menu.
-     * @param {'switch-mode'|'switch-routines'|'create-routine'|'toggle-input-bar'|'toggle-dark-mode'|'uncheck-all'|'delete-all'|'keyboard-shortcuts'|'settings'|'exit'} action
+     * @param {'switch-mode'|'switch-routines'|'create-routine'|'toggle-input-bar'|'toggle-dark-mode'|'themes'|'uncheck-all'|'delete-all'|'keyboard-shortcuts'|'settings'|'exit'} action
      */
     _handleMenuAction(action) {
         this._closeMenu();
@@ -1069,6 +1092,15 @@ export class FocusMode {
                 // mode is active (it lives in hidden chrome) but programmatic
                 // .click() bypasses inert so the toggle still fires.
                 const btn = this.deps.getElementById(DOM_IDS.QUICK_DARK_TOGGLE);
+                btn?.click();
+                break;
+            }
+            case 'themes': {
+                // The main menu's Themes button, same pattern as 'settings'
+                // below: a programmatic .click() runs it despite the menu being
+                // inert under Focus View, and the Themes window opens with
+                // showModal(), in the top layer above the focus chrome.
+                const btn = this.deps.getElementById(DOM_IDS.OPEN_THEMES_PANEL);
                 btn?.click();
                 break;
             }
@@ -1713,6 +1745,9 @@ export class FocusMode {
         this._menuClickHandler = null;
         this._menuOutsideClickHandler = null;
         this._modeItem = null;
+        this._routinesItem = null;
+        this._inputBarItem = null;
+        this._themesItem = null;
         this._modeModal = null;
         this._modeHeading = null;
         this._modeModalOpen = false;
