@@ -1,3 +1,10 @@
+## [2.726] - 2026-12-23
+- Focus View's menu has Themes once a theme is unlocked
+- The user manual has a search
+- Redo survives a tap or key press after a reload
+- The Help window clock follows a theme switch too
+
+
 ## [2.725] - 2026-12-22
 - Windows follow the theme inside, not just their frame
 - Tour prompts clear the corner logo and the menu's first row
