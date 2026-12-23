@@ -479,6 +479,7 @@ export const LAYOUT_CHANGES = Object.freeze({
 
 export const LIMITS = Object.freeze({
     PLUGIN_INTRO_MAX_SLIDES: 5,    // A plugin's introduction is short: at most this many slides (ui/pluginIntroRegistry.js)
+    NEW_ROUTINE_MAX_AGE_MS: 60 * 1000, // A routine that first appears in a state change counts as just created (not restored) when its createdAt is this recent — pluginController shows a default-button plugin in it
     FEEDBACK_COOLDOWN_MS: 60 * 1000,               // A second feedback submission within this long of the last is held back ("please wait") — modalManager
     FEEDBACK_DUPLICATE_WINDOW_MS: 24 * 60 * 60 * 1000, // The same message + rating + email again within this long is not re-sent ("already received")
     MAX_TIMEOUT_MS: 2147483647,    // Largest setTimeout delay (~24.8 days). Above this the delay overflows a signed 32-bit int and the timer fires IMMEDIATELY — clamp and re-arm for anything longer (reminders.js scheduleNextReminder)

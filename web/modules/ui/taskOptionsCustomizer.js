@@ -713,6 +713,9 @@ export class TaskOptionsCustomizer {
             this.resetToDefaults(checkboxes);
             // Save after resetting — pass 'reset' flag for specific notification
             this.saveCustomization(cycleId, checkboxes, 'reset');
+            // The plugin rows have their own default: a plugin that is a default
+            // button (Task Timer) comes back on. Saved through the controller.
+            this.resetPluginsToDefaults(modal, cycleId);
         };
         safeAdd(resetBtn, 'click', resetBtn._clickHandler);
 
@@ -1161,6 +1164,33 @@ export class TaskOptionsCustomizer {
         });
 
         this.deps.showNotification?.(getLabel('notify.taskOptionsReset'), 'info', UI_TIMEOUTS.NOTIFICATION_SHORT, { icon: 'sync' });
+    }
+
+    /**
+     * Default for the plugin rows: an added plugin that is one of the default
+     * task buttons (its catalog entry's `defaultButton`, Task Timer) is shown
+     * in this routine again, any other added plugin is hidden. A plugin that
+     * is not added stays out — removing it ends it being a default. The
+     * section is then redrawn from stored state, as changePlugin does.
+     * @param {HTMLElement} modal
+     * @param {string} cycleId
+     * @returns {Promise<void>}
+     */
+    async resetPluginsToDefaults(modal, cycleId) {
+        const controller = this.deps.pluginController?.();
+        if (!controller || modal._pluginChangeInFlight) return;
+        modal._pluginChangeInFlight = true;
+        let changed = false;
+        try {
+            changed = await controller.applyDefaultButtons(cycleId);
+        } catch (error) {
+            console.error('Task options: could not restore the plugin buttons\' defaults', error);
+        } finally {
+            modal._pluginChangeInFlight = false;
+        }
+        if (!changed) return;
+        const host = modal.isConnected ? modal.querySelector(`#${DOM_IDS.TASK_OPTIONS_PLUGINS}`) : null;
+        if (host) host.innerHTML = this.buildPluginsSection(cycleId);
     }
 
     /**

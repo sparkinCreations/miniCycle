@@ -27,6 +27,12 @@
  *                  from their first day and is not told it is new. Never a
  *                  date still to come: until it passed, everyone would count
  *                  as returning, a brand-new user included.
+ *   defaultButton  true: once the plugin is added, its task button is one of a
+ *                  routine's default task buttons — a routine created, imported
+ *                  or duplicated afterwards shows it, and Default in Customize
+ *                  Task Buttons turns it back on. Removing the plugin ends that
+ *                  (pluginController.js). Without it the button shows only
+ *                  where the user turns it on.
  *   settings       optional on/off settings the user can change, once the
  *                  plugin is added: [{ id, labelKey, descriptionKey, default,
  *                  place }]. `place` is one of PLUGIN_SETTING_PLACES: where in
@@ -67,6 +73,8 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
         descriptionKey: 'plugin.taskTimerDescription',
         // Announced to people who were using miniCycle before 20 Dec 2026.
         announce: Object.freeze({ since: Date.UTC(2026, 11, 20) }),
+        // Once added, a default task button (the user's call, Dec 2026).
+        defaultButton: true,
         settings: Object.freeze([
             // Off: the cycle time shows in the Help window (when that is on).
             // On: in a strip under the task list, and the Help window is left alone.

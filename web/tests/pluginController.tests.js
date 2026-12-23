@@ -37,7 +37,7 @@ import { getLabel } from '../modules/labels/labelResolver.js';
 import { registerPluginIntro, getPluginIntro } from '../modules/ui/pluginIntroRegistry.js';
 import { pluginIntroDialog } from '../modules/ui/pluginIntroDialog.js';
 import { getIcon } from '../modules/utils/icons.js';
-import { UI_TIMEOUTS, DOM_IDS, PREFERENCES_SECTIONS } from '../modules/core/constants.js';
+import { UI_TIMEOUTS, DOM_IDS, PREFERENCES_SECTIONS, LIMITS } from '../modules/core/constants.js';
 import { PluginsWindow, setPluginsWindowDependencies } from '../modules/ui/pluginsWindow.js';
 import { PluginAnnouncement, setPluginAnnouncementDependencies, findPluginToAnnounce } from '../modules/ui/pluginAnnouncement.js';
 import { taskTimerPlugin } from '../modules/other/taskTimerPlugin.js';
@@ -1089,6 +1089,93 @@ export async function runPluginControllerTests(resultsDiv) {
 
     const addLabel = () => getLabel('taskOptions.pluginAnnounceAdd', { vars: { name: getLabel('plugin.sampleButtonName') } });
     const notNowLabel = () => getLabel('taskOptions.pluginAnnounceDismiss');
+
+    // === DEFAULT TASK BUTTON (Dec 2026: the timer, once added, is a default) ===
+
+    const defaultCatalog = (defaultButton) => ({ catalog: [{ ...getCatalogEntry(SAMPLE, { devHost: true }), defaultButton }], devHost: true });
+
+    await test('catalog: Task Timer is one of the default task buttons once added', () => {
+        if (getCatalogEntry('taskTimer')?.defaultButton !== true) throw new Error('Task Timer should be a default button');
+        if (getCatalogEntry(SAMPLE, { devHost: true })?.defaultButton === true) throw new Error('the sample plugin should not be one');
+    });
+
+    await test('Default shows an added default-button plugin in the routine again, once', async () => {
+        const world = createWorld();
+        world.controller._catalogOptions = defaultCatalog(true);
+        if (await world.controller.addPlugin(SAMPLE, 'routine-a') !== PLUGIN_RESULT.OK) throw new Error('add failed');
+        await world.controller.setShownInRoutine(SAMPLE, 'routine-a', false);
+        if (world.ns().enabledRoutineIds.includes('routine-a')) throw new Error('precondition: hidden');
+        if (world.controller.listPlugins('routine-a')[0].defaultButton !== true) throw new Error('listPlugins should say it is a default button');
+        if (await world.controller.applyDefaultButtons('routine-a') !== true) throw new Error('Default should report a change');
+        if (!world.ns().enabledRoutineIds.includes('routine-a')) throw new Error('Default should show it in the routine');
+        if (await world.controller.applyDefaultButtons('routine-a') !== false) throw new Error('a second Default changes nothing');
+    });
+
+    await test('Default hides an added plugin that is not a default button', async () => {
+        const world = createWorld();
+        world.controller._catalogOptions = defaultCatalog(false);
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        if (!world.ns().enabledRoutineIds.includes('routine-a')) throw new Error('precondition: shown');
+        await world.controller.applyDefaultButtons('routine-a');
+        if (world.ns().enabledRoutineIds.includes('routine-a')) throw new Error('not a default button: Default hides it');
+    });
+
+    await test('after Remove, a plugin is no longer a default: Default leaves it out', async () => {
+        const world = createWorld();
+        world.controller._catalogOptions = defaultCatalog(true);
+        await world.controller.addPlugin(SAMPLE, 'routine-b');
+        await world.controller.removePlugin(SAMPLE);
+        if (await world.controller.applyDefaultButtons('routine-a') !== false) throw new Error('a removed plugin should not change');
+        const ns = world.ns();
+        if (ns.requestedEnabled !== false || ns.enabledRoutineIds.includes('routine-a')) throw new Error(`a removed plugin came back: ${JSON.stringify(ns)}`);
+    });
+
+    await test('a routine made after the plugin is added shows it; a restored one and another tab\'s do not', async () => {
+        const world = createWorld();
+        world.controller._catalogOptions = defaultCatalog(true);
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        world.controller.watchNewRoutines();
+        const addRoutine = (id, createdAt, meta) => world.appState.update(state => {
+            state.data.routine[id] = { id, title: id, cycleCount: 0, createdAt, tasks: [] };
+        }, true, meta);
+        await addRoutine('routine-new', Date.now());
+        await waitFor(() => world.ns().enabledRoutineIds.includes('routine-new'), 'the new routine to show the plugin');
+        await addRoutine('routine-restored', Date.now() - 10 * LIMITS.NEW_ROUTINE_MAX_AGE_MS);
+        await addRoutine('routine-other-tab', Date.now(), { external: true });
+        await tick(); await tick();
+        const shown = world.ns().enabledRoutineIds;
+        if (shown.includes('routine-restored')) throw new Error('a restored routine (old createdAt) should not change where the plugin shows');
+        if (shown.includes('routine-other-tab')) throw new Error('another tab\'s routine is that tab\'s to decide');
+        world.controller.destroy();
+        if (world.appState.listenerCount('pluginController.newRoutines') !== 0) throw new Error('destroy() should unsubscribe');
+    });
+
+    await test('after Remove, a new routine does not get the plugin', async () => {
+        const world = createWorld();
+        world.controller._catalogOptions = defaultCatalog(true);
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        await world.controller.removePlugin(SAMPLE);
+        world.controller.watchNewRoutines();
+        await world.appState.update(state => {
+            state.data.routine['routine-late'] = { id: 'routine-late', title: 'Late', cycleCount: 0, createdAt: Date.now(), tasks: [] };
+        }, true);
+        await tick(); await tick();
+        if (world.ns().enabledRoutineIds.includes('routine-late')) throw new Error('a removed plugin is no longer a default');
+        world.controller.destroy();
+    });
+
+    await test('Customize Task Buttons: Default turns the default-button plugin back on', async () => {
+        const world = createWorld();
+        world.controller._catalogOptions = defaultCatalog(true);
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        await world.controller.setShownInRoutine(SAMPLE, 'routine-a', false);
+        const { modal } = await openCustomizer(world);
+        const toggle = () => modal.querySelector(`[data-plugin-toggle="${SAMPLE}"]`);
+        if (!toggle() || toggle().checked) throw new Error('precondition: the row shows it hidden');
+        modal.querySelector(`#${DOM_IDS.RESET_TASK_OPTIONS_BTN}`).click();
+        await waitFor(() => toggle()?.checked === true, 'the plugin row to come back on');
+        if (!world.ns().enabledRoutineIds.includes('routine-a')) throw new Error('stored: shown in the routine');
+    });
 
     await test('catalog: Task Timer is announced from a day that has already come', () => {
         const timer = FIRST_PARTY_PLUGINS.find(entry => entry.id === 'taskTimer');

@@ -14,11 +14,17 @@
  * Removing a plugin clears the first and keeps everything else, including its
  * data and the routines it was shown in. Nothing here deletes plugin data.
  *
+ * A plugin whose catalog entry says `defaultButton` is, once added, one of a
+ * routine's default task buttons: a routine created afterwards shows it
+ * (watchNewRoutines) and Default turns it back on (applyDefaultButtons). Both
+ * read `requestedEnabled`, so a removed plugin is no longer a default.
+ *
  * @module other/pluginController
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { getActiveRoutineId } from '../utils/cycleMode.js';
+import { LIMITS } from '../core/constants.js';
+import { getActiveRoutineId, getRoutines } from '../utils/cycleMode.js';
 import { getPluginNamespace, getPluginSetting, setPluginNamespace } from '../utils/pluginData.js';
 import { getCatalogEntry, getPluginSettingDefinitions, listAvailablePlugins, PLUGIN_RESULT } from './pluginCatalog.js';
 
@@ -44,6 +50,28 @@ export const setPluginControllerDependencies = di.setDependencies;
 /** The deferred module that holds the PluginManager. */
 const PLUGIN_SYSTEM_MODULE = 'basicPluginSystem';
 
+/** This controller's AppState subscription (watchNewRoutines). */
+const NEW_ROUTINE_SUBSCRIPTION_KEY = 'pluginController.newRoutines';
+
+/**
+ * Routines that first appear in `newState` and were created just now: made,
+ * imported or duplicated by the user, each of which stamps createdAt. A
+ * routine brought back by a restore keeps its old createdAt and is left out,
+ * so a restore never changes where a plugin shows.
+ * @param {Object|null} oldState
+ * @param {Object|null} newState
+ * @param {number} now
+ * @returns {string[]}
+ */
+function justCreatedRoutineIds(oldState, newState, now) {
+    const before = getRoutines(oldState);
+    const after = getRoutines(newState);
+    if (!before || !after) return [];
+    return Object.keys(after).filter(id => !Object.prototype.hasOwnProperty.call(before, id)
+        && typeof after[id]?.createdAt === 'number'
+        && now - after[id].createdAt <= LIMITS.NEW_ROUTINE_MAX_AGE_MS);
+}
+
 export class PluginController {
     /**
      * @param {Object} [options]
@@ -55,6 +83,8 @@ export class PluginController {
         this._active = new Set();
         /** @type {Map<string, Promise<void>>} Activations in flight, by plugin id */
         this._activating = new Map();
+        /** @type {Function|null} The AppState subscriber, while watching for new routines */
+        this._onStateChange = null;
     }
 
     get deps() {
@@ -66,7 +96,7 @@ export class PluginController {
      * and the settings Personalization offers for the added ones.
      * @param {string} routineId - The routine being customized
      * @returns {Array<{id: string, icon: string, nameKey: string, descriptionKey: string,
-     *   added: boolean, shownInRoutine: boolean, newerData: boolean,
+     *   added: boolean, defaultButton: boolean, shownInRoutine: boolean, newerData: boolean,
      *   settings: Array<{id: string, labelKey: string, descriptionKey: string, place: string,
      *     defaultValue: boolean, value: boolean}>}>}
      *   `settings` holds the plugin's on/off settings with the user's current
@@ -84,6 +114,7 @@ export class PluginController {
                 nameKey: entry.nameKey,
                 descriptionKey: entry.descriptionKey,
                 added,
+                defaultButton: entry.defaultButton === true,
                 shownInRoutine: added && ns.enabledRoutineIds.includes(routineId),
                 newerData: !!ns && ns.dataVersion > entry.dataVersion,
                 settings: getPluginSettingDefinitions(entry).map(setting => ({
@@ -289,10 +320,68 @@ export class PluginController {
     }
 
     /**
+     * Default in Customize Task Buttons, for the plugin rows: each added plugin
+     * is shown in the routine if its catalog entry makes it a default button,
+     * and hidden if not. A plugin that is not added is left alone.
+     * @param {string} routineId
+     * @returns {Promise<boolean>} True when a plugin's place changed
+     */
+    async applyDefaultButtons(routineId) {
+        if (!routineId) return false;
+        let changed = false;
+        await this.deps.AppState.update(state => {
+            for (const entry of listAvailablePlugins(this._catalogOptions)) {
+                const ns = getPluginNamespace(state, entry.id);
+                if (!ns || ns.requestedEnabled !== true) continue;
+                const shownIn = new Set(ns.enabledRoutineIds);
+                const shown = entry.defaultButton === true;
+                if (shownIn.has(routineId) === shown) continue;
+                if (shown) shownIn.add(routineId);
+                else shownIn.delete(routineId);
+                changed = setPluginNamespace(state, entry.id, { ...ns, enabledRoutineIds: [...shownIn] }) || changed;
+            }
+        }, true, PLUGIN_WRITE);
+        if (changed) await this._redraw();
+        return changed;
+    }
+
+    /**
+     * Show each added default-button plugin in the routines the user creates
+     * from now on. The subscriber only notices (it runs inside the update that
+     * made the routine) and writes afterwards, as its own system write.
+     * Another tab's adopted save is left alone: that tab made the routine and
+     * wrote its own choice.
+     * @returns {void}
+     */
+    watchNewRoutines() {
+        if (this._onStateChange) return;
+        this._onStateChange = (newState, oldState, meta) => {
+            if (meta?.external) return;
+            const routineIds = justCreatedRoutineIds(oldState, newState, Date.now());
+            if (routineIds.length === 0) return;
+            const wanted = listAvailablePlugins(this._catalogOptions).filter(entry => {
+                if (entry.defaultButton !== true) return false;
+                const ns = getPluginNamespace(newState, entry.id);
+                return !!ns && ns.requestedEnabled === true;
+            });
+            if (wanted.length === 0) return;
+            queueMicrotask(() => {
+                this._showInNewRoutines(wanted, routineIds)
+                    .catch(error => console.error('Plugin controller: could not show plugins in a new routine', error));
+            });
+        };
+        this.deps.AppState.subscribe(NEW_ROUTINE_SUBSCRIPTION_KEY, this._onStateChange);
+    }
+
+    /**
      * Boot-retry teardown (moduleLoader.destroyAllModules). The retry builds a
      * new plugin system; forget what this one had running so it starts again.
      */
     destroy() {
+        if (this._onStateChange) {
+            this.deps.AppState.unsubscribe(NEW_ROUTINE_SUBSCRIPTION_KEY, this._onStateChange);
+            this._onStateChange = null;
+        }
         this._active.clear();
         this._activating.clear();
     }
@@ -370,6 +459,29 @@ export class PluginController {
         return saved;
     }
 
+    /**
+     * @param {Array<Object>} entries - Catalog entries of added default-button plugins
+     * @param {string[]} routineIds - Routines just created
+     * @returns {Promise<void>}
+     * @private
+     */
+    async _showInNewRoutines(entries, routineIds) {
+        let changed = false;
+        await this.deps.AppState.update(state => {
+            for (const entry of entries) {
+                const ns = getPluginNamespace(state, entry.id);
+                // Removed in the meantime: no longer a default.
+                if (!ns || ns.requestedEnabled !== true) continue;
+                const shownIn = new Set(ns.enabledRoutineIds);
+                const before = shownIn.size;
+                routineIds.forEach(id => { if (getRoutines(state)?.[id]) shownIn.add(id); });
+                if (shownIn.size === before) continue;
+                changed = setPluginNamespace(state, entry.id, { ...ns, enabledRoutineIds: [...shownIn] }) || changed;
+            }
+        }, true, PLUGIN_WRITE);
+        if (changed && routineIds.includes(getActiveRoutineId(this.deps.AppState.get()))) await this._redraw();
+    }
+
     /** @private */
     async _redraw() {
         const render = this.deps.renderTaskList;
@@ -392,6 +504,7 @@ export function initPluginController(dependencies = {}) {
     pluginController = new PluginController();
 
     const controller = pluginController;
+    controller.watchNewRoutines();
     const sync = () => {
         controller.syncWithState().catch(error => console.error('Plugin controller: could not sync plugins', error));
     };

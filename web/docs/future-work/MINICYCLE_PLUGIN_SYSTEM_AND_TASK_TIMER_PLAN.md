@@ -335,6 +335,7 @@ Implement in this order to avoid a partial installation UI that promises backups
 - [x] Plugin-supplied task buttons: `modules/task/taskOptionRegistry.js` holds the definitions; `taskButtons.js` draws them after the built-in buttons with icon, name, `aria-pressed`, the row's keyboard order and the long-press hint.
 - [x] **Task Button Plugins** section in `taskOptionsCustomizer.js`: **Add**, then a per-routine checkbox and **Remove**. The row for Task Timer itself arrives with the plugin in Milestone D.
 - [x] Installation and visibility are stored apart: `requestedEnabled` (added on this device) and `enabledRoutineIds` (shown in which routines), both in the plugin's namespace.
+- [x] A catalog entry with `defaultButton: true` (Task Timer, Dec 2026) is, once added, one of a routine's default task buttons: `pluginController.watchNewRoutines` adds each routine the user creates, imports or duplicates afterwards to `enabledRoutineIds` (one that first appears with a fresh `createdAt`, so a restore changes nothing), and Default in Customize Task Buttons runs `applyDefaultButtons`. Both read `requestedEnabled`, so a removed plugin is no longer a default.
 - [x] Removing a plugin stops it, takes its buttons away and keeps its data and its routines; adding it again brings both back.
 - [x] Factory reset says so when a plugin has saved data (`modal.factoryResetMessageWithPlugins`, chosen by `buildFactoryResetMessage`).
 
