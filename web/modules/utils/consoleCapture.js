@@ -305,7 +305,7 @@ export class MiniCycleConsoleCapture {
     clearAllConsoleLogs() {
         this.consoleLogBuffer = [];
         localStorage.removeItem(STORAGE_KEYS.CONSOLE_CAPTURE_BUFFER);
-        this.appendToTestResults(`🧹 ${getLabel('diagDebug.logsCleared')}\n`);
+        this.appendToTestResults(`✓ ${getLabel('diagDebug.logsCleared')}\n`);
         this.appendToTestResults(`✨ ${getLabel('diagDebug.readyToCapture')}\n\n`);
 
         this.deps.showNotification(getLabel('notify.logsCleared'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT, { icon: 'eraser' });

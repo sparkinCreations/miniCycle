@@ -51,6 +51,30 @@ export async function runIconsTests(resultsDiv) {
     });
 
     // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">🧹 Full-colour broom and soap (Dec 2026)</h4>';
+
+    await test('broom-color and soap-color keep their own colours: data-full-color, flat fills, no ids', () => {
+        for (const name of ['broom-color', 'soap-color']) {
+            const svg = mod.ICONS[name];
+            if (!svg) throw new Error(`${name} missing`);
+            if (!/data-full-color=""/.test(svg)) throw new Error(`${name}: without data-full-color, icons.css paints its paths in currentColor`);
+            if (/\bid=|url\(#|Gradient/.test(svg)) throw new Error(`${name}: an id or gradient breaks when the icon is on the page more than once`);
+            if (!/fill="#[0-9a-f]{3,6}"/i.test(svg)) throw new Error(`${name}: no colours of its own`);
+        }
+    });
+
+    await test('the CSS copies of the broom (task row, Focus View\'s Clear button) are the same drawing as broom-color', async () => {
+        const expected = mod.ICONS['broom-color'].replace(' data-full-color=""', '');
+        for (const file of ['../styles/components/task-list.css', '../styles/components/focus-mode.css']) {
+            const css = await fetch(`${file}?v=${cacheBuster}`).then((r) => r.text());
+            const found = [...css.matchAll(/url\("data:image\/svg\+xml,([^"]+)"\)/g)]
+                .map((m) => decodeURIComponent(m[1]).replace(/'/g, '"'))
+                .filter((svg) => svg.includes('#f4c542'));   // the straw
+            if (found.length !== 1) throw new Error(`${file}: expected one broom data: URI, found ${found.length}`);
+            if (found[0] !== expected) throw new Error(`${file}: its broom has drifted from icons.js 'broom-color'`);
+        }
+    });
+
     resultsDiv.innerHTML += '<h4 class="test-section">📋 Menu Section Icons</h4>';
 
     /**

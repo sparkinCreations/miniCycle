@@ -126,7 +126,7 @@ export class TaskButtons {
             { class: "set-due-date", iconClass: "fas fa-calendar-alt", show: visibleOptions.dueDate ?? false },
             { class: "enable-task-reminders", iconClass: "fas fa-bell", show: visibleOptions.reminders ?? false, toggle: true },
             { class: "delete-btn", iconClass: "fas fa-trash", show: visibleOptions.delete ?? true },
-            { class: "delete-when-complete-btn", icon: "🧹", show: visibleOptions.deleteWhenComplete ?? false, toggle: true }
+            { class: "delete-when-complete-btn", svgIcon: "broom-color", show: visibleOptions.deleteWhenComplete ?? false, toggle: true }
         ];
 
         buttons.forEach(buttonConfig => {
@@ -242,7 +242,7 @@ export class TaskButtons {
      * @returns {HTMLButtonElement} The button element
      */
     createTaskButton(buttonConfig, taskContext, buttonContainer) {
-        const { class: btnClass, icon, iconClass, toggle = false, show } = buttonConfig;
+        const { class: btnClass, icon, iconClass, svgIcon, toggle = false, show } = buttonConfig;
         const { assignedTaskId, currentCycle, settings, remindersEnabled, recurring, hasPriority, deleteWhenComplete } = taskContext;
 
         const button = document.createElement("button");
@@ -269,6 +269,9 @@ export class TaskButtons {
                 };
                 button.textContent = fallbackText[iconName] || '?';
             }
+        } else if (svgIcon) {
+            // An icon by its ICONS name (the full-colour broom for Clear on Reset).
+            button.appendChild(createIconElement(svgIcon));
         } else if (icon) {
             button.textContent = icon;
         }

@@ -175,7 +175,8 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             let { panel } = await makeManager(makeState(
                 [T('a', false, { autoClear: { cycle: true, todo: true } })]));
             if (!shown()) throw new Error('cycle + delete-on-complete should show an indicator');
-            if (el().textContent !== '🧹') throw new Error(`expected broom, got "${el().textContent}"`);
+            // The full-colour broom SVG (the 🧹 emoji is an empty box on older devices).
+            if (!el().querySelector('svg[data-full-color]') || el().textContent !== '') throw new Error(`expected the broom icon, got "${el().innerHTML}"`);
             if (!el().getAttribute('aria-label')) throw new Error('indicator must carry an accessible name');
             panel.destroy();
 

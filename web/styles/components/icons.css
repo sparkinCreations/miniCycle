@@ -22,8 +22,9 @@
     height: 100%;
 }
 
-/* Support both fill-based and stroke-based SVG icons */
-.icon svg path {
+/* Support both fill-based and stroke-based SVG icons. Not the full-colour ones
+   (icons.js 'broom-color', 'soap-color'), which carry their own fills. */
+.icon svg:not([data-full-color]) path {
     fill: currentColor;  /* Default for fill-based icons */
 }
 

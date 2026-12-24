@@ -304,6 +304,17 @@ const ICONS = {
     'sun': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor"><path d="M32 21a11 11 0 1 1 0 22a11 11 0 1 1 0-22z"/><path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" d="M32 6v6M32 52v6M6 32h6M52 32h6M13.6 13.6l4.2 4.2M46.2 46.2l4.2 4.2M13.6 50.4l4.2-4.2M46.2 17.8l4.2-4.2"/></svg>',
     // Clearing (Nov 2026): the help window's cleared count and flash
     'broom': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor"><g transform="rotate(35 32 32)"><path d="M32 4v29" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="23" y="31" width="18" height="7" rx="2"/><path d="M23 40h18l8 19-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3-3-3z"/></g></svg>',
+    // Full-colour broom and soap (Dec 2026), in place of the 🧹 and 🧼 emoji:
+    // those are Emoji 11 (2018), and devices the app runs on that predate it
+    // (Android 8, Windows 10 before its 2018 update) drew an empty box. These
+    // two carry their own colours, unlike the rest of the set, as the emoji
+    // did. Flat fills, no gradients: a gradient is an id, and an id repeated
+    // on one page (every task's button) resolves to the first copy, which may
+    // be hidden. data-full-color keeps icons.css from painting their paths in
+    // currentColor. styles/components/task-list.css and focus-mode.css draw the
+    // same broom as a data: URI; icons.tests.js keeps those copies identical.
+    'broom-color': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-full-color=""><g transform="rotate(38 32 34)"><rect x="29" y="1" width="6" height="32" rx="3" fill="#9a5b2a"/><rect x="29" y="1" width="2.6" height="31" rx="1.3" fill="#c98a4b"/><path d="M22 38h20l7 20.5c-2.4 2.2-5.2 2.3-7.4.4-2.2 2-5.4 2-7.6 0-2.2 2-5.4 2-7.6 0-2.2 1.9-5 1.8-7.4-.4z" fill="#f4c542"/><path d="M27.5 38.5l-6.6 20.2c1 .4 2 .5 3 .3l5.6-20.5zM34.5 38.5l3 21c1 .3 2 .3 3 0l-3-21z" fill="#d9a226"/><path d="M22 38h20l1.6 4.6H20.4z" fill="#e3ad2f"/><rect x="21" y="31" width="22" height="8.5" rx="2.6" fill="#d8443b"/><rect x="21" y="31" width="22" height="3" rx="1.5" fill="#ef6a5f"/><rect x="21" y="36.6" width="22" height="1.6" fill="#a82e27"/></g></svg>',
+    'soap-color': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-full-color=""><circle cx="47" cy="13" r="8" fill="#bfe6ff" stroke="#7cc4f0" stroke-width="2"/><circle cx="44.5" cy="10.5" r="2.2" fill="#ffffff"/><circle cx="56" cy="27" r="4.5" fill="#d6efff" stroke="#7cc4f0" stroke-width="1.6"/><circle cx="34" cy="16" r="3.4" fill="#d6efff" stroke="#7cc4f0" stroke-width="1.4"/><rect x="6" y="28" width="46" height="28" rx="10" fill="#e98ab3"/><rect x="6" y="28" width="46" height="21" rx="10" fill="#f6b3cf"/><rect x="13" y="33" width="20" height="5" rx="2.5" fill="#fde0ec"/><path d="M14 47h30" stroke="#d76d9c" stroke-width="2.4" stroke-linecap="round" opacity=".7"/></svg>',
     // Debugging (Nov 2026): App Diagnostics' Debug tab — head, body, six legs
     'bug': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor"><circle cx="32" cy="16" r="8"/><path d="M21 26h22a5 5 0 0 1 5 5v9a16 16 0 0 1-32 0v-9a5 5 0 0 1 5-5z"/><path d="M7 33h9M48 33h9M9 50l8-5M55 50l-8-5M10 18l8 6M54 18l-8 6" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>'
 };

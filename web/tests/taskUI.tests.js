@@ -712,7 +712,7 @@ export async function runTaskUITests(resultsDiv, isPartOfSuite = false) {
         }
         renderCompleteAllButton(btn, true, 'Clear Completed Tasks');
         const broom = btn.querySelector('.action-glyph-broom');
-        if (!broom || broom.textContent !== '🧹' || broom.getAttribute('aria-hidden') !== 'true') {
+        if (!broom || !broom.querySelector('svg[data-full-color]') || broom.getAttribute('aria-hidden') !== 'true') {
             throw new Error(`clear: ${btn.innerHTML}`);
         }
     });

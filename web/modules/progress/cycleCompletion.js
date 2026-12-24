@@ -51,6 +51,7 @@ import { createDIModule, required, optional } from '../core/diBase.js';
 import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLabel, getIcon } from '../labels/labelResolver.js';
+import { getIcon as getSvgIcon } from '../utils/icons.js';
 import { announce } from '../utils/announce.js';
 import { applyTaskStatusLabel } from '../task/taskUtils.js';
 import { areAllTasksComplete, getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
@@ -196,7 +197,8 @@ export function showClearAnimation() {
     animation.classList.add(DOM_CLASSES.CLEAR_ANIMATION);
     animation.setAttribute('role', 'status');
     animation.setAttribute('aria-live', 'assertive');
-    animation.innerHTML = `<span aria-hidden="true">${getIcon('clearComplete')}</span>`;
+    // The full-colour broom SVG: the 🧹 emoji is an empty box on older devices.
+    animation.innerHTML = `<span aria-hidden="true">${getSvgIcon('broom-color')}</span>`;
 
     document.body.appendChild(animation);
     centerOnRoutineCard(animation);

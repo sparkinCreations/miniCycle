@@ -3258,7 +3258,6 @@ export const DEFAULT_LABELS = deepFreeze({
     icons: {
         // Cycle/task state — lens-overridable
         cycleComplete:  '✔',
-        clearComplete:  '🧹',
         celebrate:      '🎉',
         milestoneTrail: '🚀',
 
@@ -4403,7 +4402,6 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
 
     // Icons
     'icons.cycleComplete',
-    'icons.clearComplete',
     'icons.celebrate',
     'icons.milestoneTrail',
     'icons.themeOcean',

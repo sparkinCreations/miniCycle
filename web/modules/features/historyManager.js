@@ -1055,7 +1055,7 @@ export class HistoryManager {
             'task_deleted': '🗑️',
             'task_edited': '✏️',
             'recurring_tasks_removed': '🔁',
-            'tasks_removed_on_reset': '🧹',
+            'tasks_removed_on_reset': getSvgIcon('broom-color'),   // an SVG: 🧹 is an empty box on older devices
             'task_priority_set': '⚠️',
             'task_priority_removed': '➖',
             'task_priority_color_changed': '🎨',

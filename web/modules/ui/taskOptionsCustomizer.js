@@ -164,7 +164,7 @@ const BUTTON_CONFIG = [
     {
         key: 'deleteWhenComplete',
         labelKey: 'taskOptions.clearOnReset',
-        icon: '🧹',
+        icon: getIcon('broom-color'),
         scope: 'cycle',
         category: 'cleanup',
         descriptionKey: 'taskOptions.clearOnResetDescription'

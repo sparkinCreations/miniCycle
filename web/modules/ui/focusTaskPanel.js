@@ -38,6 +38,7 @@ import { createDIModule, required, optional } from '../core/diBase.js';
 import { DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, GESTURE, EVENTS,
          DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { createIconElement } from '../utils/icons.js';
 import { getTaskText } from '../task/taskUtils.js';
 import { formatDueLabel } from '../utils/dueDateUtils.js';
 import { sortTasksBySort, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
@@ -641,7 +642,7 @@ export class FocusTaskPanel {
     // ------------------------------------------------------------------
 
     /**
-     * 🧹 / 📌 — whether this task survives a reset or clear.
+     * Broom / 📌 — whether this task survives a reset or clear.
      *
      * The rule is NOT "show what deleteWhenComplete says": it differs per mode
      * and special-cases recurring tasks in both directions, so it is derived by
@@ -674,7 +675,9 @@ export class FocusTaskPanel {
 
         const isClear = indicator === 'clear';
         const name = getLabel(isClear ? 'focusTask.indicatorClear' : 'focusTask.indicatorKeep');
-        el.textContent = isClear ? '🧹' : '📌';
+        // The broom is an SVG (🧹 is an emoji older devices cannot draw); 📌 is old enough.
+        if (isClear) el.replaceChildren(createIconElement('broom-color'));
+        else el.textContent = '📌';
         el.setAttribute('aria-label', name);
         el.setAttribute('title', name);
         el.classList.remove(DOM_CLASSES.HIDDEN);

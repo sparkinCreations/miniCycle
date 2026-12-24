@@ -291,7 +291,7 @@ button.icon-only i {
 }
 
 /* The mode glyph (ui/completeAllButton.js) answers a press: the arrows turn
-   once, the 🧹 broom sweeps — .is-acting is put on and taken off by
+   once, the broom sweeps — .is-acting is put on and taken off by
    replayAnimationClass. Both durations are motion tokens, 0 under reduced
    motion. */
 .complete-all-btn .action-glyph {
@@ -299,15 +299,17 @@ button.icon-only i {
     vertical-align: -0.125em;
 }
 
-/* Pivot at the top of the handle (the 🧹 handle runs up to the top right),
+/* Pivot at the top of the handle (the broom's handle runs up to the top right),
    so the bristles at the bottom do the moving. */
 .complete-all-btn .action-glyph-broom {
     transform-origin: 80% 10%;
 }
 
-/* The cycle arrows a size up from the text (Nov 2026: they read small beside
-   the bold label); the 🧹 emoji is already full-size. */
-.complete-all-btn .action-glyph-cycle {
+/* The cycle arrows and the broom a size up from the text (Nov 2026: they read
+   small beside the bold label). The broom was the 🧹 emoji until Dec 2026,
+   now icons.js 'broom-color', which older devices can draw. */
+.complete-all-btn .action-glyph-cycle,
+.complete-all-btn .action-glyph-broom {
     width: 1.3em;
     height: 1.3em;
     vertical-align: -0.28em;
