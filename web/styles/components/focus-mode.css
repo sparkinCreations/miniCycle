@@ -332,8 +332,8 @@ body.focus-mode .app-name-group {
    once it stands alone (25px base -> 36px).
 
    HEIGHT, NOT transform: the logo carries the cycle-reset coin flip
-   (.logo-spin), the green/red flash feedback (.logo-flash-*) and a :hover
-   scale — all of which animate `transform`. Scaling here would be overwritten
+   (.logo-spin) and a :hover scale, both of which animate `transform`
+   (the task-check flash, .logo-flash, only paints behind it). Scaling here would be overwritten
    mid-animation and the mark would snap back to base size on every cycle reset.
 
    `width: auto` is explicit because a narrow-viewport rule in header.css pins

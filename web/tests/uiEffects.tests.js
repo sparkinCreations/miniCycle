@@ -3,7 +3,7 @@
  * Tests for modules/ui/uiEffects.js
  *
  * Tests visual effects and animations:
- * - Logo background color feedback
+ * - The task-check logo flash
  */
 
 let setUIEffectsDependencies = null;
@@ -80,67 +80,73 @@ export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
     // =====================================================
     resultsDiv.innerHTML += '<h3>triggerLogoBackground</h3>';
 
-    await test('triggerLogoBackground applies background color', async () => {
+    await test('triggerLogoBackground shows the flash: the flash class, the fallback colour for the CSS', async () => {
         createTestDOM();
         setUIEffectsDependencies(createMockDeps());
 
         triggerLogoBackground('red', 1000);
 
         const logo = document.querySelector('.header-branding .header-logo');
-        const bgColor = logo.style.backgroundColor;
-
-        if (!bgColor || bgColor === '') {
-            throw new Error('Background color should be applied');
+        if (!logo.classList.contains('logo-flash')) throw new Error('the flash class is not on the logo');
+        if (logo.style.getPropertyValue('--logo-flash-fallback') !== 'red') {
+            throw new Error(`fallback colour: "${logo.style.getPropertyValue('--logo-flash-fallback')}"`);
+        }
+        // Painted behind, never by rounding the image: that crops the logo.
+        if (logo.style.borderRadius !== '' || logo.style.backgroundColor !== '') {
+            throw new Error('the flash must not set the logo\'s own corners or background inline');
         }
     });
 
-    await test('triggerLogoBackground applies border-radius', async () => {
+    await test('triggerLogoBackground defaults its fallback colour to green', async () => {
         createTestDOM();
         setUIEffectsDependencies(createMockDeps());
 
-        triggerLogoBackground('green', 1000);
+        triggerLogoBackground();
 
         const logo = document.querySelector('.header-branding .header-logo');
-        const borderRadius = logo.style.borderRadius;
-
-        if (!borderRadius || borderRadius === '') {
-            throw new Error('Border radius should be applied');
+        if (logo.style.getPropertyValue('--logo-flash-fallback') !== 'green') {
+            throw new Error(`expected green, got "${logo.style.getPropertyValue('--logo-flash-fallback')}"`);
         }
     });
 
-    await test('triggerLogoBackground uses default green color', async () => {
+    await test('the flash is a round disc of the checkbox colour behind the logo, with a glow (header.css)', async () => {
         createTestDOM();
-        document.documentElement.style.removeProperty('--pref-checkbox-bg'); // ensure the default path
-        setUIEffectsDependencies(createMockDeps());
-
-        triggerLogoBackground();  // default color param is 'green'
-
-        const logo = document.querySelector('.header-branding .header-logo');
-        // effectColor = getComputedStyle('--pref-checkbox-bg') || 'green'; with the var unset it
-        // falls back to green. The old test only checked the bg was non-empty, so a WRONG default
-        // color would still pass.
-        if (logo.style.backgroundColor !== 'green') {
-            throw new Error(`expected default green background, got "${logo.style.backgroundColor}"`);
+        const css = await (await fetch(`../styles/layout/header.css?v=${Date.now()}`)).text();
+        const style = document.createElement('style');
+        style.textContent = css;
+        document.head.appendChild(style);
+        const root = document.documentElement;
+        const before = root.style.getPropertyValue('--pref-checkbox-bg');
+        root.style.setProperty('--pref-checkbox-bg', 'rgb(1, 2, 3)');
+        try {
+            setUIEffectsDependencies(createMockDeps());
+            triggerLogoBackground('green', 1000);
+            const logo = document.querySelector('.header-branding .header-logo');
+            const cs = getComputedStyle(logo);
+            if (!/radial-gradient\((ellipse )?closest-side/.test(cs.backgroundImage) || !cs.backgroundImage.includes('rgb(1, 2, 3)')) {
+                throw new Error(`the disc: ${cs.backgroundImage}`);
+            }
+            if (cs.borderRadius === '50%') throw new Error('the image itself was rounded (crops the logo)');
+            const glow = getComputedStyle(logo).getPropertyValue('--logo-flash-color').trim();
+            if (glow !== 'rgb(1, 2, 3)') throw new Error(`the glow colour: "${glow}"`);
+        } finally {
+            if (before) root.style.setProperty('--pref-checkbox-bg', before);
+            else root.style.removeProperty('--pref-checkbox-bg');
+            style.remove();
         }
     });
 
-    await test('triggerLogoBackground clears background after duration', async () => {
+    await test('triggerLogoBackground takes the flash off after the duration', async () => {
         createTestDOM();
         setUIEffectsDependencies(createMockDeps());
 
         triggerLogoBackground('blue', 50); // Short duration for test
 
         const logo = document.querySelector('.header-branding .header-logo');
-
-        // Wait for timeout to clear
         await new Promise(resolve => setTimeout(resolve, 100));
 
-        if (logo.style.backgroundColor !== '') {
-            throw new Error('Background color should be cleared after duration');
-        }
-        if (logo.style.borderRadius !== '') {
-            throw new Error('Border radius should be cleared after duration');
-        }
+        if (logo.classList.contains('logo-flash')) throw new Error('the flash class is still on');
+        if (logo.style.getPropertyValue('--logo-flash-fallback') !== '') throw new Error('the fallback colour is still set');
     });
 
     await test('triggerLogoBackground clears previous timeout', async () => {
@@ -209,10 +215,10 @@ export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
 
         triggerLogoBackground('purple', 100);
 
-        const bgColor = mockLogo.style.backgroundColor;
+        const flashed = mockLogo.classList.contains('logo-flash');
         mockLogo.remove();
 
-        if (!bgColor || bgColor === '') {
+        if (!flashed) {
             throw new Error('Custom querySelector should work');
         }
     });

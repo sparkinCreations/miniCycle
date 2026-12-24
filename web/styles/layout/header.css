@@ -119,17 +119,33 @@
     animation: logo-coin-flip var(--animation-slow) ease-in-out, logo-glow-green var(--animation-slow) ease-in-out;
 }
 
-/* Logo flash effects for feedback */
-.header-logo.logo-flash-green {
-    background-color: var(--color-success);
-    border-radius: var(--radius-6);
-    transition: background-color var(--transition-normal) ease;
+/* The task-check flash (uiEffects.triggerLogoBackground): a disc of the
+   checkbox colour BEHIND the logo, with a soft glow in the same colour.
+   Painted as a background, not with border-radius: rounding an image's
+   corners crops the picture, and the check mark and ring reach into the
+   logo's corners. Round until Sep 2025 (TaskCycle's round logo), a 6px
+   square until Dec 2026. The glow blooms and settles; with Reduce Motion it
+   is simply there. Not while the logo spins: the spin has its own glow. */
+.header-branding .header-logo.logo-flash {
+    --logo-flash-color: var(--pref-checkbox-bg, var(--logo-flash-fallback, var(--color-success)));
+    background: radial-gradient(ellipse closest-side, var(--logo-flash-color) calc(100% - 1px), transparent 100%);
+    filter: drop-shadow(0 0 var(--space-1) var(--logo-flash-color));
 }
 
-.header-logo.logo-flash-red {
-    background-color: var(--color-error);
-    border-radius: var(--radius-6);
-    transition: background-color var(--transition-normal) ease;
+.header-branding .header-logo.logo-flash:not(.logo-spin) {
+    animation: logo-flash-glow var(--transition-normal) ease-out;
+}
+
+@keyframes logo-flash-glow {
+    0% {
+        filter: drop-shadow(0 0 0 transparent);
+    }
+    35% {
+        filter: drop-shadow(0 0 var(--space-3) var(--logo-flash-color));
+    }
+    100% {
+        filter: drop-shadow(0 0 var(--space-1) var(--logo-flash-color));
+    }
 }
 
 /* Logo scan line effect for to-do mode task clearing */

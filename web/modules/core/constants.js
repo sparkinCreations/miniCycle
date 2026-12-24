@@ -1284,6 +1284,7 @@ export const DOM_CLASSES = Object.freeze({
 
     // ---- Animation ----
     LOGO_SPIN: 'logo-spin',
+    LOGO_FLASH: 'logo-flash',                 // the task-check flash: a glowing disc of the checkbox colour behind the logo (uiEffects.triggerLogoBackground, header.css)
     COMPLETE_ANIMATION: 'mini-cycle-complete-animation',
     CLEAR_ANIMATION: 'mini-cycle-clear-animation',
     MILESTONE_ANIMATION: 'mini-cycle-milestone',

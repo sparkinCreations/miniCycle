@@ -2,14 +2,14 @@
  * UI Effects Module (DI-Pure)
  *
  * Handles visual effects and animations including:
- * - Logo background color feedback
+ * - The task-check logo flash (a glowing disc behind the logo)
  * - Visual indicators for user actions
  *
  * @module modules/ui/uiEffects
  */
 
 import { createDIModule, required, optional, createFallback } from '../core/diBase.js';
-import { DOM_SELECTORS, Z_INDEX } from '../core/constants.js';
+import { DOM_SELECTORS, DOM_CLASSES, Z_INDEX } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 
 // ============================================================================
@@ -40,12 +40,22 @@ export const setUIEffectsDependencies = (dependencies) => di.setDependencies(dep
 // MODULE IMPLEMENTATION
 // ============================================================================
 
+/** The flash's colour when no checkbox fill is set (header.css reads it). */
+const LOGO_FLASH_FALLBACK_VAR = '--logo-flash-fallback';
+
 /**
- * Temporarily changes the logo background color to indicate an action, then resets it.
- * Uses the checkbox fill color from personalization settings if available, otherwise falls back to green.
+ * The task-check flash: a disc of the checkbox colour behind the logo, with
+ * a soft glow, for `duration` ms (DOM_CLASSES.LOGO_FLASH; header.css draws
+ * it). The colour is the Personalization checkbox fill (--pref-checkbox-bg,
+ * read by the CSS); `color` is used only when none is set.
  *
- * @param {string} [color='green'] - The temporary background color for the logo (used as fallback).
- * @param {number} [duration=300] - The duration (in milliseconds) before resetting the background.
+ * Round, as it was until Sep 2025 (TaskCycle's round logo), and painted
+ * BEHIND the logo: rounding the image's own corners crops the picture, and
+ * today's check mark and ring reach into its corners. A 6px square from
+ * Sep 2025 to Dec 2026.
+ *
+ * @param {string} [color='green'] - Fallback colour when no checkbox fill is set.
+ * @param {number} [duration=300] - How long the flash shows (ms).
  * @returns {void}
  */
 export function triggerLogoBackground(color = 'green', duration = 300) {
@@ -53,35 +63,27 @@ export function triggerLogoBackground(color = 'green', duration = 300) {
 
     // Target the specific logo image (not the app name)
     const logo = deps.querySelector(DOM_SELECTORS.HEADER_BRANDING_LOGO);
+    if (!logo) return;
 
-    if (logo) {
-        // Clear any existing timeout
-        const currentTimeoutId = deps.getLogoTimeoutId?.();
-
-        if (currentTimeoutId) {
-            clearTimeout(currentTimeoutId);
-            deps.setLogoTimeoutId?.(null);
-        }
-
-        // Get checkbox fill color from personalization settings, fallback to provided color or green
-        const checkboxFillColor = getComputedStyle(document.documentElement)
-            .getPropertyValue('--pref-checkbox-bg')
-            .trim();
-        const effectColor = checkboxFillColor || color;
-
-        // Apply background color
-        logo.style.setProperty('background-color', effectColor, 'important');
-        logo.style.setProperty('border-radius', '6px', 'important');
-
-        // Remove background after duration
-        const newTimeoutId = setTimeout(() => {
-            logo.style.backgroundColor = '';
-            logo.style.borderRadius = '';
-            deps.setLogoTimeoutId?.(null);
-        }, duration);
-
-        deps.setLogoTimeoutId?.(newTimeoutId);
+    // A flash still showing ends now; this one starts over.
+    const currentTimeoutId = deps.getLogoTimeoutId?.();
+    if (currentTimeoutId) {
+        clearTimeout(currentTimeoutId);
+        deps.setLogoTimeoutId?.(null);
     }
+
+    logo.style.setProperty(LOGO_FLASH_FALLBACK_VAR, color);
+    logo.classList.remove(DOM_CLASSES.LOGO_FLASH);
+    void logo.offsetWidth;   // restart the glow when checks come quickly
+    logo.classList.add(DOM_CLASSES.LOGO_FLASH);
+
+    const newTimeoutId = setTimeout(() => {
+        logo.classList.remove(DOM_CLASSES.LOGO_FLASH);
+        logo.style.removeProperty(LOGO_FLASH_FALLBACK_VAR);
+        deps.setLogoTimeoutId?.(null);
+    }, duration);
+
+    deps.setLogoTimeoutId?.(newTimeoutId);
 }
 
 /**
