@@ -87,10 +87,37 @@ export async function runIconsTests(resultsDiv) {
         for (const name of names) {
             const svg = mod.ICONS[name];
             if (!svg) throw new Error(`"${name}" is not in icons.js, so the emoji would show instead`);
-            if (!/data-full-color=""/.test(svg) || /\bid=|url\(#|Gradient/.test(svg)) throw new Error(`${name}: must be data-full-color with no ids or gradients`);
+            if (!/data-full-color=""/.test(svg)) throw new Error(`${name}: must be data-full-color`);
+            // Gradients are allowed here (getIcon gives each drawing its own ids),
+            // but every id carries the badge's own prefix and every reference
+            // points inside the same drawing, so the manual's inline copies never clash.
+            const ids = [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+            const prefixes = new Set(ids.map((id) => id.split('-')[0]));
+            if (prefixes.size > 1) throw new Error(`${name}: ids share no single prefix (${[...prefixes].join(', ')})`);
+            for (const ref of svg.matchAll(/url\(#([^)]+)\)/g)) {
+                if (!ids.includes(ref[1])) throw new Error(`${name}: url(#${ref[1]}) points outside the drawing`);
+            }
         }
         const cleaning = THEME_DEFINITIONS.cleaning;
         if (!mod.ICONS[cleaning.icons.cycleCompleteIconName]) throw new Error('the Cleaning theme\'s cycle-complete mark (🧼) has no drawing');
+    });
+
+    await test('every drawing of a badge gets its own ids, so a hidden first copy cannot blank the others', () => {
+        const a = mod.getIcon('badge-habit');
+        const b = mod.getIcon('badge-habit');
+        const idsOf = (svg) => [...svg.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+        const ia = idsOf(a), ib = idsOf(b);
+        if (!ia.length) throw new Error('badge-habit has no gradients to test with');
+        if (ia.some((id) => ib.includes(id))) throw new Error('two drawings share an id');
+        for (const svg of [a, b]) {
+            const ids = idsOf(svg);
+            for (const ref of svg.matchAll(/url\(#([^)]+)\)/g)) if (!ids.includes(ref[1])) throw new Error(`url(#${ref[1]}) not renamed with its id`);
+        }
+        const el = mod.createIconElement('badge-crowned');
+        const el2 = mod.createIconElement('badge-crowned');
+        const first = el.querySelector('[id]')?.id, second = el2.querySelector('[id]')?.id;
+        if (!first || first === second) throw new Error(`createIconElement reused ids: ${first} / ${second}`);
+        if (mod.getIcon('check-circle') !== mod.ICONS['check-circle']) throw new Error('an icon without ids should come back unchanged');
     });
 
     await test('themeIcon: the drawing when there is one, the emoji when not, and a notice carries no emoji with a drawing', () => {
