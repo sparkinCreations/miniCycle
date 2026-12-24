@@ -357,9 +357,11 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
 
 /* The card glows green while it celebrates, in place of the green check badge.
    The glow ends as a green edge, so under reduced motion (the token is 0) the
-   card shows that edge from the start. The success green, as the badge. */
+   card shows that edge from the start. The celebration colour, as the check
+   above it and the Home View badge: Personalization's Celebration Color or a
+   theme preset's (--pref-celebration-bg), else the success green. */
 .focus-task-card.focus-task-card--celebrating {
-    --focus-card-glow-color: var(--theme-color-success-light, var(--color-success-light));
+    --focus-card-glow-color: var(--pref-celebration-bg, var(--theme-color-success-light, var(--color-success-light)));
     box-shadow: 0 0 0 3px var(--focus-card-glow-color), 0 0 18px 2px var(--focus-card-glow-color);
     animation: focusCardGlow var(--anim-card-glow) ease-out;
     cursor: pointer;
