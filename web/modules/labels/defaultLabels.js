@@ -2194,6 +2194,13 @@ export const DEFAULT_LABELS = deepFreeze({
         // view (taskUI.checkCompleteAllButton) and focus mode (CSS). This hint
         // describes what happens instead of instructing.
         allDoneHintAuto:  'This routine resets automatically',
+        // The finished cycle's summary on the card, in place of the green check
+        // badge while the Task tab is on screen (Dec 2026). {noun} is the
+        // theme's word for task(s), counted. To-Do mode has no cycles to number.
+        summaryCycle:       '{cycleTitle} {count}',
+        summaryDone:        '{count} {noun} done',
+        summaryCleared:     '{count} cleared',
+        summaryClearedTodo: '{count} {noun} cleared',
         dueLabel:         'Due {date}',
         // Reset indicators. Wording is mode-neutral on purpose: 'clear' only
         // ever arises in cycle mode, and 'keep' arises in both, so neither

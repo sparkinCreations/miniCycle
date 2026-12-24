@@ -78,6 +78,11 @@ export class FocusTaskPanel {
         this.elements = {};
         this._overrideTaskId = null;   // ‹ › browse override (D2) — null = auto (first incomplete)
         this._celebrationTimer = null;
+        // The open routine's tasks the last time some were done: the cycle's
+        // summary is drawn from it, because the reset (tasks unchecked or
+        // cleared) is saved BEFORE the cycle count goes up.
+        this._lastDone = null;
+        this._boundEndCelebration = () => this._endCelebration();
         this._subscribed = false;
         this._onStateChange = this._onStateChange.bind(this);
         this._boundComplete = () => this._completeCurrent();
@@ -126,10 +131,7 @@ export class FocusTaskPanel {
 
     /** Tear down listeners/subscription/timers (boot retry via destroyAllModules). */
     destroy() {
-        if (this._celebrationTimer) {
-            clearTimeout(this._celebrationTimer);
-            this._celebrationTimer = null;
-        }
+        this._cancelCelebration();
         if (this._subscribed) {
             this.deps.AppState.unsubscribe(SUBSCRIBER_KEY, this._onStateChange);
             this._subscribed = false;
@@ -502,14 +504,19 @@ export class FocusTaskPanel {
         // Cycle reset detection: cycleCount bump on the active cycle (fires
         // for auto-cycle last-task completion AND the manual Complete Cycle
         // button — both land on task 1, per D5).
-        const newCount = getRoutine(newState, newActive)?.cycleCount ?? 0;
+        const routine = getRoutine(newState, newActive);
+        const newCount = routine?.cycleCount ?? 0;
         const oldCount = getRoutine(oldState, oldActive)?.cycleCount ?? 0;
         if (newCount > oldCount) {
             this._overrideTaskId = null; // drawn by the render or the celebration's end below
+            const summary = this._cycleSummary(routine, newActive, newCount);
+            this._lastDone = null;
             if (this._isPanelVisible()) {
-                this._celebrate();
+                this._celebrate(summary);
                 return; // render happens when the celebration ends
             }
+        } else {
+            this._rememberDone(routine, newActive);
         }
 
         this.render();
@@ -524,25 +531,104 @@ export class FocusTaskPanel {
     // cycle-complete notification flow)
     // ------------------------------------------------------------------
 
-    _celebrate(durationMs = UI_TIMEOUTS.FOCUS_TASK_CELEBRATION) {
+    /**
+     * Keep the open routine's tasks while some are done, for the summary.
+     * Not overwritten by the reset itself (nothing is done then).
+     * @param {Object|null} routine
+     * @param {string|null} routineId
+     * @private
+     */
+    _rememberDone(routine, routineId) {
+        const tasks = Array.isArray(routine?.tasks) ? routine.tasks : [];
+        const done = tasks.filter(task => task?.completed === true).length;
+        if (done === 0) return;
+        this._lastDone = { routineId, done, ids: tasks.map(task => task?.id).filter(Boolean) };
+    }
+
+    /**
+     * What the finished cycle did, from state (never the DOM): its number,
+     * how many tasks were done, and how many the reset took off the list
+     * (Clear on Reset, or every done task in To-Do mode).
+     * @param {Object|null} routine - the routine after the reset
+     * @param {string|null} routineId
+     * @param {number} cycleCount
+     * @returns {{todo: boolean, cycleCount: number, done: number, cleared: number}}
+     * @private
+     */
+    _cycleSummary(routine, routineId, cycleCount) {
+        const before = this._lastDone && this._lastDone.routineId === routineId ? this._lastDone : null;
+        const remaining = new Set((Array.isArray(routine?.tasks) ? routine.tasks : []).map(task => task?.id));
+        return {
+            todo: getCycleMode(routine) === 'todo',
+            cycleCount,
+            done: before ? before.done : 0,
+            cleared: before ? before.ids.filter(id => !remaining.has(id)).length : 0
+        };
+    }
+
+    /**
+     * The finished cycle, on the card: it glows green and says what was done,
+     * then task 1 shows. This stands in for the green check badge while the
+     * Task tab is on screen (cycleCompletion.showCompletionAnimation skips the
+     * badge then). A tap on the card ends it sooner.
+     * @param {{todo: boolean, cycleCount: number, done: number, cleared: number}|null} summary
+     * @param {number} [durationMs]
+     * @private
+     */
+    _celebrate(summary = null, durationMs = UI_TIMEOUTS.FOCUS_TASK_CELEBRATION) {
         this._cancelCelebration();
-        const { celebration, celebrationText, alldone } = this.elements;
+        const { celebration, celebrationText, celebrationSummary, alldone, card } = this.elements;
 
         // Hide task-facing content + all-done; show the celebration card
         [this.elements.position, this.elements.text, this.elements.completeBtn,
          this.elements.prevBtn?.parentElement, alldone].filter(Boolean)
             .forEach(el => el.classList.add(DOM_CLASSES.HIDDEN));
-        celebrationText.textContent = getLabel('notify.cycleComplete');
-        celebration.classList.remove(DOM_CLASSES.HIDDEN);
 
-        this._celebrationTimer = setTimeout(() => {
-            this._celebrationTimer = null;
-            celebration.classList.add(DOM_CLASSES.HIDDEN);
-            this.render(); // fresh cycle → task 1
-        }, durationMs);
+        const lines = [];
+        const noun = (count) => getLabel('noun.task', { count });
+        if (summary?.todo) {
+            // To-Do mode clears; it has no cycles to number.
+            celebrationText.textContent = summary.cleared > 0
+                ? getLabel('focusTask.summaryClearedTodo', { vars: { count: summary.cleared, noun: noun(summary.cleared) } })
+                : getLabel('notify.cycleComplete');
+        } else {
+            celebrationText.textContent = getLabel('notify.cycleComplete');
+            if (summary) {
+                lines.push(getLabel('focusTask.summaryCycle', { vars: { count: summary.cycleCount } }));
+                if (summary.done > 0) lines.push(getLabel('focusTask.summaryDone', { vars: { count: summary.done, noun: noun(summary.done) } }));
+                if (summary.cleared > 0) lines.push(getLabel('focusTask.summaryCleared', { vars: { count: summary.cleared } }));
+            }
+        }
+        if (celebrationSummary) {
+            celebrationSummary.replaceChildren(...lines.map((line) => {
+                const item = document.createElement('span');
+                item.textContent = line;
+                return item;
+            }));
+            celebrationSummary.classList.toggle(DOM_CLASSES.HIDDEN, lines.length === 0);
+        }
+        celebration.classList.remove(DOM_CLASSES.HIDDEN);
+        // A To-Do routine is empty once its tasks are cleared, and an empty
+        // routine has no card (text straight on the page). The summary keeps
+        // the card until the render after it puts the empty state back.
+        card?.classList.remove(DOM_CLASSES.FOCUS_TASK_EMPTY);
+        card?.classList.add(DOM_CLASSES.FOCUS_TASK_CARD_CELEBRATING);
+        card?.addEventListener('click', this._boundEndCelebration);
+
+        this._celebrationTimer = setTimeout(() => this._endCelebration(), durationMs);
+    }
+
+    /** The celebration's end, on its timer or a tap: task 1 of the new cycle. */
+    _endCelebration() {
+        if (!this._celebrationTimer) return;
+        this._cancelCelebration();
+        this.render(); // fresh cycle → task 1
     }
 
     _cancelCelebration() {
+        const { card } = this.elements;
+        card?.removeEventListener('click', this._boundEndCelebration);
+        card?.classList.remove(DOM_CLASSES.FOCUS_TASK_CARD_CELEBRATING);
         if (this._celebrationTimer) {
             clearTimeout(this._celebrationTimer);
             this._celebrationTimer = null;
@@ -611,7 +697,8 @@ export class FocusTaskPanel {
             alldoneText: byId(DOM_IDS.FOCUS_TASK_ALLDONE_TEXT),
             alldoneHint: byId(DOM_IDS.FOCUS_TASK_ALLDONE_HINT),
             celebration: byId(DOM_IDS.FOCUS_TASK_CELEBRATION),
-            celebrationText: byId(DOM_IDS.FOCUS_TASK_CELEBRATION_TEXT)
+            celebrationText: byId(DOM_IDS.FOCUS_TASK_CELEBRATION_TEXT),
+            celebrationSummary: byId(DOM_IDS.FOCUS_TASK_CELEBRATION_SUMMARY)
         };
         this.elements.card = this.elements.panel?.querySelector('.focus-task-card') ?? null;
     }

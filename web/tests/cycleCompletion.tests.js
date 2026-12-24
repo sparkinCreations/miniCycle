@@ -236,6 +236,31 @@ export async function runCycleCompletionTests(resultsDiv, isPartOfSuite = false)
         }
     });
 
+    await test('on Focus View\'s Task tab the card celebrates, so there is no green check badge; elsewhere there is', () => {
+        const panel = document.createElement('section');
+        panel.id = 'focus-task-panel';
+        panel.className = 'show';
+        document.body.appendChild(panel);
+        document.body.classList.add('focus-mode');
+        try {
+            document.querySelectorAll('.mini-cycle-complete-animation').forEach(el => el.remove());
+            showCompletionAnimation();
+            if (document.querySelector('.mini-cycle-complete-animation')) throw new Error('the badge covered the Task card\'s own celebration');
+            panel.classList.remove('show');
+            showCompletionAnimation();
+            if (!document.querySelector('.mini-cycle-complete-animation')) throw new Error('no badge on the Routine tab');
+            document.querySelectorAll('.mini-cycle-complete-animation').forEach(el => el.remove());
+            panel.classList.add('show');
+            document.body.classList.remove('focus-mode');
+            showCompletionAnimation();
+            if (!document.querySelector('.mini-cycle-complete-animation')) throw new Error('no badge in Home View');
+        } finally {
+            panel.remove();
+            document.body.classList.remove('focus-mode');
+            document.querySelectorAll('.mini-cycle-complete-animation').forEach(el => el.remove());
+        }
+    });
+
     // === INCREMENT CYCLE COUNT TESTS ===
     resultsDiv.innerHTML += '<h4 class="test-section">🔢 Increment Cycle Count</h4>';
 

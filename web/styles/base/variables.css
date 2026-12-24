@@ -611,6 +611,13 @@
   --anim-action-spin: 600ms;     /* cycle arrows: one turn */
   --anim-action-sweep: 750ms;    /* 🧹 broom: two strokes, settling */
 
+  /* Cycle complete (Dec 2026): the green check badge's bounce, and Focus View's
+     Task card glowing green while it shows the finished cycle's summary. Both
+     0 under reduced motion: the badge then shows still, the card keeps a still
+     green edge (focus-task-panel.css). */
+  --anim-celebration-bounce: 1.5s;
+  --anim-card-glow: 1400ms;
+
   /* Badge loop-animation durations (slower, used while hovering / tap-holding) */
   --anim-badge-flicker-loop: 1200ms;
   --anim-badge-flex-loop: 1000ms;
@@ -1279,6 +1286,8 @@
     --anim-badge-sweep: 0ms;
     --anim-action-spin: 0ms;
     --anim-action-sweep: 0ms;
+    --anim-celebration-bounce: 0ms;
+    --anim-card-glow: 0ms;
     --anim-badge-shine: 0ms;
     --anim-badge-flicker-loop: 0ms;
     --anim-badge-flex-loop: 0ms;
@@ -1308,6 +1317,8 @@ html.reduced-motion {
     --anim-badge-sweep: 0ms;
     --anim-action-spin: 0ms;
     --anim-action-sweep: 0ms;
+    --anim-celebration-bounce: 0ms;
+    --anim-card-glow: 0ms;
     --anim-badge-shine: 0ms;
     --anim-badge-flicker-loop: 0ms;
     --anim-badge-flex-loop: 0ms;

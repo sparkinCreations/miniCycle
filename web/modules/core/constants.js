@@ -223,7 +223,7 @@ export const UI_TIMEOUTS = Object.freeze({
     FOCUS_EXIT_DOUBLE_ESCAPE: 1500, // 1500ms - In Focus View, a second Escape within this leaves the view; also how long the "press again" hint stays up
     NOTIFICATION_RESUME_MIN: 1000, // 1000ms - Minimum time after hover/interaction before auto-dismiss
     CELEBRATION_DELAY: 1800,       // 1800ms - Delay before showing celebration overlay (lets reset animation play first)
-    FOCUS_TASK_CELEBRATION: 2000,  // 2000ms - Focus task panel cycle-complete card celebration before showing task 1 (FOCUS_TASK_VIEW_PLAN D5)
+    FOCUS_TASK_CELEBRATION: 3000,  // 3000ms - Focus task panel cycle-complete card (title + the cycle's summary: number, tasks done, cleared) before showing task 1; a tap ends it sooner (FOCUS_TASK_VIEW_PLAN D5). Was 2000 for the title alone
     TOOLTIP_HIDE: 3000,            // 3000ms - Tooltip auto-hide delay
     HELP_TIP: 10000,               // 10s - A one-line Help-window tip (customizer, Focus View exit, a rotating tip) replaces the status line this long
     HELP_NOTICE: 6000,             // 6s - A first-use notice in the Help window ("works offline", "install") stays this long before the status line returns
@@ -1449,6 +1449,9 @@ export const DOM_CLASSES = Object.freeze({
     // (plusButtonHintHtml). Hidden whenever the header button shows the + alone,
     // so the hint names the button the user can actually see.
     HINT_ACTIONS_WORD: 'hint-actions-word',
+    // On .focus-task-card while it celebrates a finished cycle: the green glow
+    // (focus-task-panel.css; a still green edge under reduced motion).
+    FOCUS_TASK_CARD_CELEBRATING: 'focus-task-card--celebrating',
     // The "+ Actions" chip in Home View's empty-state hint is a real button: it
     // opens the header's + Actions menu (modeManager.setupQuickActionsButton).
     EMPTY_HINT_PLUS_BTN: 'empty-hint-plus-btn',
@@ -2209,6 +2212,7 @@ export const DOM_IDS = Object.freeze({
     FOCUS_TASK_ALLDONE_HINT: 'focus-task-alldone-hint',
     FOCUS_TASK_CELEBRATION: 'focus-task-celebration',
     FOCUS_TASK_CELEBRATION_TEXT: 'focus-task-celebration-text',
+    FOCUS_TASK_CELEBRATION_SUMMARY: 'focus-task-celebration-summary',   // the cycle's summary under the title (focusTaskPanel._celebrate)
     QUICK_ACTIONS_MENU: 'quick-actions-menu',
     TOGGLE_TASK_INPUT_BTN: 'toggle-task-input-btn',
     CREATE_ROUTINE_BTN: 'create-routine-btn',

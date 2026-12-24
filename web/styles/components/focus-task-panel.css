@@ -308,6 +308,39 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     opacity: 0.7;
 }
 
+/* The finished cycle's summary under "Cycle complete!" (focusTaskPanel): the
+   cycle's number, the tasks done, the tasks cleared. */
+.focus-task-celebration-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+}
+
+.focus-task-celebration-summary.hidden {
+    display: none;
+}
+
+/* A dot between the parts, kept out of what a screen reader says. */
+.focus-task-celebration-summary span + span::before {
+    content: "·";
+    content: "·" / "";
+    margin-inline-end: var(--space-3);
+    opacity: 0.6;
+}
+
+/* The card glows green while it celebrates, in place of the green check badge.
+   The glow ends as a green edge, so under reduced motion (the token is 0) the
+   card shows that edge from the start. The success green, as the badge. */
+.focus-task-card.focus-task-card--celebrating {
+    --focus-card-glow-color: var(--theme-color-success-light, var(--color-success-light));
+    box-shadow: 0 0 0 3px var(--focus-card-glow-color), 0 0 18px 2px var(--focus-card-glow-color);
+    animation: focusCardGlow var(--anim-card-glow) ease-out;
+    cursor: pointer;
+}
+
 /* When the card is in all-done or celebration state, the task-facing controls
    are hidden by JS via .hidden on each — keep layout stable via min height. */
 .focus-task-card {

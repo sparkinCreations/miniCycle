@@ -50,6 +50,7 @@ export async function runFocusTaskPanelTests(resultsDiv) {
                     </div>
                     <div id="focus-task-celebration" class="hidden">
                         <div id="focus-task-celebration-text"></div>
+                        <div id="focus-task-celebration-summary"></div>
                     </div>
                 </div>
             </section>
@@ -372,7 +373,7 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             document.getElementById('focus-task-panel').classList.add('show'); // panel visible
             // Shorten the celebration for the test
             const origCelebrate = panel._celebrate.bind(panel);
-            panel._celebrate = (d) => origCelebrate(30);
+            panel._celebrate = (summary) => origCelebrate(summary, 30);
 
             const oldState = AppState.get();
             const newState = makeState([T('a'), T('b')], { cycleCount: 1 });
@@ -388,6 +389,57 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             if (document.getElementById('focus-task-text').textContent !== 'Task a') {
                 throw new Error('Should render task 1 after celebration');
             }
+            panel.destroy();
+        } finally { host.remove(); }
+    });
+
+    // Dec 2026: the card shows what the finished cycle did, in place of the
+    // green check badge. The reset is saved BEFORE the count goes up, so the
+    // summary comes from the last state in which tasks were done.
+    await test('the celebration says the cycle\'s number, the tasks done and the tasks cleared, and glows', async () => {
+        const host = buildPanelFixture();
+        try {
+            const { panel, AppState } = await makeManager(makeState([T('a'), T('b'), T('c')], { cycleCount: 4 }));
+            document.getElementById('focus-task-panel').classList.add('show');
+            let prev = AppState.get();
+            const step = (next) => { AppState._emit(next, prev); prev = next; };
+            step(makeState([T('a', true), T('b', true), T('c', true)], { cycleCount: 4 }));
+            step(makeState([T('a'), T('b')], { cycleCount: 4 }));            // the reset: c cleared, a + b unchecked
+            step(makeState([T('a'), T('b')], { cycleCount: 5 }));            // the count goes up
+            const lines = [...document.querySelectorAll('#focus-task-celebration-summary span')].map(el => el.textContent);
+            const expected = [
+                getLabel('focusTask.summaryCycle', { vars: { count: 5 } }),
+                getLabel('focusTask.summaryDone', { vars: { count: 3, noun: getLabel('noun.task', { count: 3 }) } }),
+                getLabel('focusTask.summaryCleared', { vars: { count: 1 } })
+            ];
+            if (lines.join('|') !== expected.join('|')) throw new Error(`summary reads ${JSON.stringify(lines)}, expected ${JSON.stringify(expected)}`);
+            const card = document.querySelector('.focus-task-card');
+            if (!card.classList.contains('focus-task-card--celebrating')) throw new Error('the card does not glow');
+            card.click();   // a tap ends it sooner
+            if (card.classList.contains('focus-task-card--celebrating') || !document.getElementById('focus-task-celebration').classList.contains('hidden')) throw new Error('a tap did not end the celebration');
+            if (document.getElementById('focus-task-text').textContent !== 'Task a') throw new Error('task 1 not shown after the tap');
+            panel.destroy();
+        } finally { host.remove(); }
+    });
+
+    await test('in To-Do mode it says how many were cleared, on a card even though the routine is now empty', async () => {
+        const host = buildPanelFixture();
+        try {
+            const todo = { deleteCheckedTasks: true };
+            const { panel, AppState } = await makeManager(makeState([T('a'), T('b')], todo));
+            document.getElementById('focus-task-panel').classList.add('show');
+            let prev = AppState.get();
+            const step = (next) => { AppState._emit(next, prev); prev = next; };
+            step(makeState([T('a', true), T('b', true)], todo));
+            step(makeState([], todo));
+            step(makeState([], { ...todo, cycleCount: 1 }));
+            const title = document.getElementById('focus-task-celebration-text').textContent;
+            const expected = getLabel('focusTask.summaryClearedTodo', { vars: { count: 2, noun: getLabel('noun.task', { count: 2 }) } });
+            if (title !== expected) throw new Error(`reads "${title}", expected "${expected}"`);
+            const card = document.querySelector('.focus-task-card');
+            if (card.classList.contains('focus-task-empty')) throw new Error('the summary has no card under it');
+            card.click();
+            if (!card.classList.contains('focus-task-empty')) throw new Error('the empty state did not come back after the summary');
             panel.destroy();
         } finally { host.remove(); }
     });

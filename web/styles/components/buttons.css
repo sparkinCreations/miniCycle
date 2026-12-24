@@ -1130,7 +1130,9 @@ body.hide-help-window .help-window {
     font-weight: bold;
     border-radius: 50%;
     box-shadow: 0 6px 24px var(--pref-celebration-shadow, var(--shadow-celebration));
-    animation: completionBounce 1.5s ease-out;
+    /* A token, so reduced motion (the OS setting or the app's own) shows the
+       badge still instead of bouncing it (it ignored both until Dec 2026). */
+    animation: completionBounce var(--anim-celebration-bounce) ease-out;
     z-index: var(--z-modal);
 }
 

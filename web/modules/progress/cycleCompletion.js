@@ -124,6 +124,13 @@ export function showCompletionAnimation() {
     // and its tasks go), so it is the clear sound there, as on the Clear button.
     deps.playSound?.(getActiveRoutine(state)?.deleteCheckedTasks === true ? SOUNDS.CLEAR : SOUNDS.RESET);
     if (state?.settings?.disableCompletionToast) return;
+    // On Focus View's Task tab the card itself celebrates: it glows and shows
+    // the cycle's summary (focusTaskPanel._celebrate), so the badge would only
+    // cover it (Dec 2026). The card's text is read out by announce() below.
+    if (isTaskCardOnScreen()) {
+        announce(getLabel('notify.cycleComplete'));
+        return;
+    }
 
     const animation = document.createElement("div");
     animation.classList.add(DOM_CLASSES.COMPLETE_ANIMATION);
@@ -140,6 +147,16 @@ export function showCompletionAnimation() {
     setTimeout(() => {
         animation.remove();
     }, UI_TIMEOUTS.CYCLE_CELEBRATION_BADGE);
+}
+
+/**
+ * Is Focus View's Task tab (the one-task card) what the user is looking at?
+ * Its card celebrates a finished cycle on its own (focusTaskPanel).
+ * @returns {boolean}
+ */
+function isTaskCardOnScreen() {
+    const panel = document.getElementById(DOM_IDS.FOCUS_TASK_PANEL);
+    return document.body.classList.contains(DOM_CLASSES.FOCUS_MODE) && !!panel?.classList.contains(DOM_CLASSES.SHOW);
 }
 
 /**
