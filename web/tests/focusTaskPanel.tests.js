@@ -49,6 +49,7 @@ export async function runFocusTaskPanelTests(resultsDiv) {
                         <div id="focus-task-alldone-hint"></div>
                     </div>
                     <div id="focus-task-celebration" class="hidden">
+                        <div id="focus-task-celebration-mark"></div>
                         <div id="focus-task-celebration-text"></div>
                         <div id="focus-task-celebration-summary"></div>
                     </div>
@@ -416,6 +417,8 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             if (lines.join('|') !== expected.join('|')) throw new Error(`summary reads ${JSON.stringify(lines)}, expected ${JSON.stringify(expected)}`);
             const card = document.querySelector('.focus-task-card');
             if (!card.classList.contains('focus-task-card--celebrating')) throw new Error('the card does not glow');
+            const mark = document.getElementById('focus-task-celebration-mark').textContent;
+            if (!mark.includes('✔')) throw new Error(`no check on the card: "${mark}"`);
             card.click();   // a tap ends it sooner
             if (card.classList.contains('focus-task-card--celebrating') || !document.getElementById('focus-task-celebration').classList.contains('hidden')) throw new Error('a tap did not end the celebration');
             if (document.getElementById('focus-task-text').textContent !== 'Task a') throw new Error('task 1 not shown after the tap');

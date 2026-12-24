@@ -2221,6 +2221,7 @@ export const DOM_IDS = Object.freeze({
     FOCUS_TASK_ALLDONE_HINT: 'focus-task-alldone-hint',
     FOCUS_TASK_CELEBRATION: 'focus-task-celebration',
     FOCUS_TASK_CELEBRATION_TEXT: 'focus-task-celebration-text',
+    FOCUS_TASK_CELEBRATION_MARK: 'focus-task-celebration-mark',         // the green check (or the theme's mark) above it, as the Home View badge draws it
     FOCUS_TASK_CELEBRATION_SUMMARY: 'focus-task-celebration-summary',   // the cycle's summary under the title (focusTaskPanel._celebrate)
     QUICK_ACTIONS_MENU: 'quick-actions-menu',
     TOGGLE_TASK_INPUT_BTN: 'toggle-task-input-btn',

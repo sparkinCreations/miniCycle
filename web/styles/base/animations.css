@@ -43,6 +43,13 @@
 /* Bounce in then fade out (cycle completion checkmark). The badge is placed
    by top/left (over the routine card, buttons.css), so every frame keeps the
    plain -50% / -50% that centres it on that point. */
+/* The check on Focus View's Task card pops in (focus-task-panel.css) */
+@keyframes focusMarkPop {
+    0%   { opacity: 0; transform: scale(0.4); }
+    60%  { opacity: 1; transform: scale(1.12); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
 /* Focus View's Task card while it shows a finished cycle (focus-task-panel.css) */
 @keyframes focusCardGlow {
     0%   { box-shadow: 0 0 0 0 var(--focus-card-glow-color); }

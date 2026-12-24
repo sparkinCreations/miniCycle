@@ -50,9 +50,9 @@
 import { createDIModule, required, optional } from '../core/diBase.js';
 import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
-import { getLabel, getIcon, getIconName } from '../labels/labelResolver.js';
+import { getLabel, getIcon } from '../labels/labelResolver.js';
 import { getIcon as getSvgIcon } from '../utils/icons.js';
-import { themeNotice } from '../utils/themeIcon.js';
+import { themeNotice, cycleCompleteMarkHtml } from '../utils/themeIcon.js';
 import { announce } from '../utils/announce.js';
 import { applyTaskStatusLabel } from '../task/taskUtils.js';
 import { areAllTasksComplete, getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
@@ -140,8 +140,7 @@ export function showCompletionAnimation() {
     animation.setAttribute('aria-live', 'assertive');
     // A theme may draw its cycle-complete mark (Cleaning's soap: 🧼 is an empty
     // box on older devices); otherwise its emoji, or the default ✔.
-    const drawn = getIconName('cycleComplete');
-    animation.innerHTML = `<span aria-hidden="true">${drawn ? getSvgIcon(drawn) : getIcon('cycleComplete')}</span>`;
+    animation.innerHTML = `<span aria-hidden="true">${cycleCompleteMarkHtml()}</span>`;
 
     document.body.appendChild(animation);
     centerOnRoutineCard(animation);

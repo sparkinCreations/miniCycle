@@ -14,6 +14,7 @@
  * @module utils/themeIcon
  */
 import { createIconElement, getIcon } from './icons.js';
+import { getIcon as getLensIcon, getIconName } from '../labels/labelResolver.js';
 
 /**
  * A theme definition's drawn icon, by its icons.js name.
@@ -85,4 +86,16 @@ export function themeNotice(def, text, emoji = '') {
     const name = themeIconName(def);
     if (name) return { message: text, icon: name };
     return { message: emoji ? `${emoji} ${text}` : text, icon: undefined };
+}
+
+/**
+ * The cycle-complete mark, as trusted HTML: the active theme's drawing (the
+ * Cleaning soap), else its emoji, else ✔. The same mark in the green check
+ * badge (cycleCompletion) and on Focus View's Task card (focusTaskPanel), so
+ * the two never disagree.
+ * @returns {string}
+ */
+export function cycleCompleteMarkHtml() {
+    const drawn = getIconName('cycleComplete');
+    return drawn ? getIcon(drawn) : getLensIcon('cycleComplete');
 }

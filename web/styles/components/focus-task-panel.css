@@ -308,6 +308,30 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     opacity: 0.7;
 }
 
+/* The green check over "Cycle complete!": the Home View badge in small, on
+   the same green, with the same mark (themeIcon.cycleCompleteMarkHtml). It
+   pops in once; under reduced motion it is simply there. */
+.focus-task-celebration-mark {
+    align-self: center;
+    width: 64px;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--pref-celebration-bg, var(--color-green-4caf4f-a97));
+    color: var(--color-black);
+    box-shadow: 0 4px 16px var(--pref-celebration-shadow, var(--shadow-celebration));
+    font-size: 34px;
+    line-height: 1;
+    animation: focusMarkPop var(--animation-pop) ease-out;
+}
+
+.focus-task-celebration-mark svg {
+    width: 62%;
+    height: 62%;
+}
+
 /* The finished cycle's summary under "Cycle complete!" (focusTaskPanel): the
    cycle's number, the tasks done, the tasks cleared. */
 .focus-task-celebration-summary {
