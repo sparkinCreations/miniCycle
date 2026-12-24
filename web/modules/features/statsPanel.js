@@ -772,6 +772,39 @@ export class StatsPanelManager {
     // ==========================================
 
     /**
+     * The routine card's progress line, under the doughnut.
+     *
+     * "this cycle" separates this round from the all-time cycle count printed
+     * under it, so it is never dropped in the cycle modes: CSS only moves it to
+     * its own line where the card is narrow. To-Do mode has no cycle: "6 of 10
+     * tasks completed", one line. An empty list says so instead of "0 of 0
+     * tasks", which beside "2 tasks cleared" read as if the clear had lost them
+     * (Dec 2026 review): remaining after a clear, yet before any.
+     * @param {{completedTasks: number, totalTasks: number, isToDoMode: boolean, cleared: number}} args
+     * @private
+     */
+    _renderProgressLine({ completedTasks, totalTasks, isToDoMode, cleared }) {
+        const progressText = this.elements.currentCycleProgressText;
+        if (!progressText) return;
+        if (totalTasks === 0) {
+            progressText.textContent = getLabel(cleared > 0 ? 'stats.noTasksRemaining' : 'stats.noTasksYet', {
+                vars: { taskWord: getLabel('noun.task', { count: 2 }) }
+            });
+            return;
+        }
+        const progressVars = { completed: completedTasks, total: totalTasks, taskWord: getLabel('noun.task', { count: totalTasks }), cycleWord: getLabel('noun.cycle', { count: 1 }) };
+        if (isToDoMode) {
+            progressText.textContent = getLabel('stats.completionTodo', { vars: progressVars });
+            return;
+        }
+        const progressRound = document.createElement('span');
+        progressRound.className = DOM_CLASSES.STATS_PROGRESS_ROUND;
+        progressRound.textContent = getLabel('stats.completionRound', { vars: progressVars });
+        progressText.textContent = `${getLabel('stats.completion', { vars: progressVars })} `;
+        progressText.appendChild(progressRound);
+    }
+
+    /**
      * Update stats panel with current data
      */
     async updateStatsPanel() {
@@ -875,24 +908,8 @@ export class StatsPanelManager {
             this.elements.currentCycleDoughnutText.textContent = `${Math.round(completionPercentage)}%`;
         }
 
-        // ✅ Update current cycle progress text with proper singular/plural
-        if (this.elements.currentCycleProgressText) {
-            // "this cycle" separates this round from the all-time cycle count
-            // printed under it, so it is never dropped in the cycle modes: CSS
-            // only moves it to its own line where the card is narrow. To-Do
-            // mode has no cycle: "6 of 10 tasks completed", one line.
-            const progressVars = { completed: completedTasks, total: totalTasks, taskWord: getLabel('noun.task', { count: totalTasks }), cycleWord: getLabel('noun.cycle', { count: 1 }) };
-            const progressText = this.elements.currentCycleProgressText;
-            if (isToDoMode) {
-                progressText.textContent = getLabel('stats.completionTodo', { vars: progressVars });
-            } else {
-                const progressRound = document.createElement('span');
-                progressRound.className = DOM_CLASSES.STATS_PROGRESS_ROUND;
-                progressRound.textContent = getLabel('stats.completionRound', { vars: progressVars });
-                progressText.textContent = `${getLabel('stats.completion', { vars: progressVars })} `;
-                progressText.appendChild(progressRound);
-            }
-        }
+        // ✅ This routine's progress line ("3 of 10 tasks this cycle")
+        this._renderProgressLine({ completedTasks, totalTasks, isToDoMode, cleared: activeCycleData?.clearedTasks?.totalCleared || 0 });
 
         // ✅ Show global cycles count (primary metric for rewards) with proper singular/plural
         // Also show cleared tasks if user has cleared any in To-Do mode

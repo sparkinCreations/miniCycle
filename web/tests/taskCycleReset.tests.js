@@ -57,6 +57,29 @@ export async function runTaskCycleResetTests(resultsDiv) {
             if (asked.length !== 1) throw new Error(`asked ${asked.length} times`);
             if (!asked[0].message.includes('1 of 2') || !/due dates/i.test(asked[0].message)) throw new Error(`message: ${asked[0].message}`);
         });
+        // Dec 2026 review: the dialog warned that due dates would be cleared
+        // and never that tasks set to Clear on Reset would be removed.
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const { clearOptionName } = await import('../modules/labels/themeWords.js');
+        const removing = (n) => getLabel('modal.cycleRemovesTasks', { count: n, vars: { count: n, clearOption: clearOptionName('cycle') } });
+        const flagged = (extra = {}) => ({ completed: true, autoClear: { cycle: true, todo: true }, ...extra });
+        await test('the due-date dialog says which tasks Clear on Reset will remove, first', async () => {
+            const asked = await run({ tasks: [flagged({ dueDate: '2026-11-20' }), flagged(), { completed: true, autoClear: { cycle: false, todo: true } }], setting: false });
+            if (asked.length !== 1) throw new Error(`asked ${asked.length} times`);
+            const message = asked[0].message;
+            if (!message.startsWith(removing(2))) throw new Error(`message: ${message}`);
+            if (!/due dates/i.test(message)) throw new Error('the due dates are no longer mentioned');
+        });
+        await test('the unchecked dialog says it too, and a recurring task (it returns) is not counted', async () => {
+            const asked = await run({ tasks: [flagged(), flagged({ recurring: true }), { completed: false, autoClear: { cycle: false, todo: true } }], setting: true });
+            if (asked.length !== 1) throw new Error(`asked ${asked.length} times`);
+            if (!asked[0].message.includes(removing(1))) throw new Error(`message: ${asked[0].message}`);
+            if (!asked[0].message.includes('1 of 3')) throw new Error('lost the unchecked count');
+        });
+        await test('nothing set to clear: the dialog is as before', async () => {
+            const asked = await run({ tasks: [{ completed: true, dueDate: '2026-11-20', autoClear: { cycle: false, todo: true } }], setting: false });
+            if (asked[0]?.message !== getLabel('modal.resetTasksMessage')) throw new Error(`message: ${asked[0]?.message}`);
+        });
         await test('with the setting off, due dates still get their own dialog', async () => {
             const asked = await run({ tasks: [{ completed: false, dueDate: '2026-11-20' }], setting: false });
             if (asked.length !== 1 || !/due dates/i.test(asked[0].message)) throw new Error(`asked: ${JSON.stringify(asked.map(a => a.message))}`);

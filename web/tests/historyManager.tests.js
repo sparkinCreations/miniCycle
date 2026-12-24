@@ -345,6 +345,24 @@ export async function runHistoryManagerTests(resultsDiv) {
         if (!html.includes('Water plants')) throw new Error('task name must render');
     });
 
+    await test('tasks_auto_unchecked (the daily auto-uncheck) renders its own title and how many, when', () => {
+        setHistoryManagerDependencies({
+            AppState: createMockAppState(),
+            appInit: createMockAppInit(),
+            showNotification: () => {},
+        });
+        const mgr = new HistoryManager();
+        const html = mgr._renderEvent({
+            type: 'tasks_auto_unchecked',
+            timestamp: 1723000000000,
+            details: { uncheckedCount: 3, time: '12:00 AM', _taskNoun: 'habits', _eventLabel: 'Tasks Auto-Unchecked' }
+        });
+        const expected = getLabel('history.autoUncheckedDetail', { vars: { count: 3, taskWord: 'habits', time: '12:00 AM' } });
+        if (!html.includes(expected)) throw new Error(`detail missing: ${html}`);
+        if (!html.includes('Tasks Auto-Unchecked')) throw new Error('title missing');
+        if (html.includes('tasks_auto_unchecked')) throw new Error('the raw type shows as the title');
+    });
+
     await test('task_priority_removed renders the name without a dot', () => {
         setHistoryManagerDependencies({
             AppState: createMockAppState(),

@@ -190,6 +190,7 @@ var BOOT_CRITICAL = [
   './modules/utils/readableText.js',
   './modules/utils/darkModeLook.js',           // static import of themeManager (dark mode hides a theme)
   './modules/utils/cycleMode.js',
+  './modules/utils/historyEvents.js',         // static import of dailyResetManager + historyManager (one History write)
   './modules/utils/pluginData.js',
   './modules/utils/priorityLevel.js',
   './modules/utils/taskSort.js',

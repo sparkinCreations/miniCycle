@@ -32,6 +32,7 @@ import { formatLocalDate } from '../recurring/recurringDateUtils.js';
 import { applyTaskStatusLabel } from './taskUtils.js';
 import { getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { getIcon } from '../utils/icons.js';
+import { createHistoryEvent, appendHistoryEvent } from '../utils/historyEvents.js';
 
 
 const APPSTATE_SUBSCRIBER_KEY = 'dailyResetManager';
@@ -50,6 +51,14 @@ export const setDailyResetManagerDependencies = di.setDependencies;
 // ============================================================================
 // HELPERS — pure functions (date math + formatting), no deps
 // ============================================================================
+
+/**
+ * A routine's name for a notice. Never its id: an untitled routine showed its
+ * generated key ("routine-17…") in the auto-uncheck notices until Dec 2026.
+ */
+function routineName(routine) {
+    return routine?.title || getLabel('routine.untitled');
+}
 
 /** Local-date YYYY-MM-DD. Avoids UTC timezone bugs around midnight. */
 function todayLocal(now = new Date()) {
@@ -201,7 +210,7 @@ export class DailyResetManager {
             if (now.getTime() < localTimeToday(s.hour, s.minute, now)) continue;
             fired.push({
                 cycleId,
-                name: cycle?.title || cycleId,
+                name: routineName(cycle),
                 hour: s.hour,
                 minute: s.minute,
                 isActive: cycleId === getActiveRoutineId(state)
@@ -216,11 +225,27 @@ export class DailyResetManager {
         // defer the toast to the next view trigger.
         try {
             await this._commitSystemUpdate(s => {
-                for (const { cycleId, isActive } of fired) {
+                for (const { cycleId, isActive, hour, minute } of fired) {
                     const cycle = getRoutine(s, cycleId);
                     if (!cycle) continue;
+                    const checked = Array.isArray(cycle.tasks) ? cycle.tasks.filter(t => t.completed).length : 0;
                     if (Array.isArray(cycle.tasks)) {
                         cycle.tasks.forEach(t => { t.completed = false; });
+                    }
+                    // In this routine's History, in this same write: it may not
+                    // be the open routine, the History module may not have
+                    // loaded yet (a reset due while the app was closed fires
+                    // on open), and a scheduled action is no Undo step. Only
+                    // when something was unchecked, or every day would log an
+                    // entry. Words snapshotted in the routine's theme, as
+                    // historyManager.logEvent does.
+                    if (checked > 0) {
+                        appendHistoryEvent(cycle, createHistoryEvent('tasks_auto_unchecked', {
+                            uncheckedCount: checked,
+                            time: formatTime12(hour, minute),
+                            _taskNoun: getLabel('noun.task', { count: checked, routineId: cycleId }),
+                            _eventLabel: getLabel('history.tasksAutoUnchecked', { routineId: cycleId })
+                        }));
                     }
                     cycle.autoUncheckDaily = cycle.autoUncheckDaily || {};
                     cycle.autoUncheckDaily.lastResetDate = today;
@@ -259,7 +284,7 @@ export class DailyResetManager {
         const s = readSettings(cycle);
         if (!s.pendingNotification) return;
 
-        const name = cycle?.title || cycleId;
+        const name = routineName(cycle);
 
         // Clear the flag atomically with showing the toast
         this._commitSystemUpdate(st => {
@@ -283,7 +308,7 @@ export class DailyResetManager {
     setEnabled(cycleId, enabled) {
         if (!cycleId) return;
         let snapshot = null;
-        let name = cycleId;
+        let name = routineName(null);
         this.deps.AppState.update(s => {
             const c = getRoutine(s, cycleId);
             if (!c) return;
@@ -300,7 +325,7 @@ export class DailyResetManager {
                 }
             }
             snapshot = readSettings(c);
-            name = c.title || cycleId;
+            name = routineName(c);
         }, true);
 
         this._syncForActiveCycle();
@@ -334,7 +359,7 @@ export class DailyResetManager {
         if (!cycleId) return;
         const h = Math.max(0, Math.min(23, parseInt(hour, 10) || 0));
         const m = Math.max(0, Math.min(59, parseInt(minute, 10) || 0));
-        let name = cycleId;
+        let name = routineName(null);
 
         this.deps.AppState.update(s => {
             const c = getRoutine(s, cycleId);
@@ -349,7 +374,7 @@ export class DailyResetManager {
             if (Date.now() < localTimeToday(h, m)) {
                 c.autoUncheckDaily.lastResetDate = null;
             }
-            name = c.title || cycleId;
+            name = routineName(c);
         }, true);
 
         this._syncForActiveCycle();
@@ -370,7 +395,7 @@ export class DailyResetManager {
         const state = this.deps.AppState.get?.();
         const cycle = getRoutine(state, cycleId);
         const s = readSettings(cycle);
-        const name = cycle?.title || cycleId;
+        const name = routineName(cycle);
         // Defensive escape so a routine titled `<script>` can't break out of HTML
         const safeName = String(name).replace(/[&<>"']/g, ch => (
             { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]

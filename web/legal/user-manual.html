@@ -148,7 +148,7 @@
             <h3>Clear on Reset / Marked for Clearing</h3>
             <p>The ❌ button in task options marks a task to be removed automatically. The button is named for what it does in the mode you are using:</p>
             <ul>
-                <li><strong>Clear on Reset</strong> — in Auto Cycle and Manual Cycle mode. The task is removed when the cycle resets.</li>
+                <li><strong>Clear on Reset</strong> — in Auto Cycle and Manual Cycle mode. The task is removed when the cycle resets. If completing the cycle asks you to confirm (when tasks have due dates, or some are still unchecked), the dialog says how many tasks will be removed.</li>
                 <li><strong>Marked for Clearing</strong> — in To-Do Mode. The task is removed when you clear completed tasks.</li>
             </ul>
             <p>Either way it is the same button and the same idea: a task you only need for this round, gone automatically instead of by hand. The button must be enabled in <a href="#task-option-buttons">Customize Task Options</a>.</p>
@@ -269,7 +269,7 @@
             <p>Toggle <strong>Auto-uncheck daily</strong> in the hamburger menu (☰) → Task Actions & Features to make all tasks in the current routine uncheck themselves at a configurable time every day. The default time is 12:00 AM (midnight). Each routine has its own setting — you can enable it on some routines and leave it off on others.</p>
             <p>Once enabled, a small italic indicator appears above the task list showing when the next reset will happen (e.g. <em>"All tasks auto-uncheck daily at 12:00 AM"</em>). Tap the indicator to change the time, or use the time button next to the toggle in the menu.</p>
             <p><strong>This is different from completing a cycle.</strong> The auto-uncheck only resets your tasks for the day — it does <em>not</em> increment your cycle count, unlock badges, or trigger any milestone events. It's designed for routines where you want a fresh slate every morning regardless of whether yesterday's tasks all got done (morning checklists, hygiene routines, end-of-day rituals).</p>
-            <p>If your device is asleep or the app is closed when the time arrives, the reset still happens the next time you open the app — you'll see a brief notification confirming what was reset. The setting also travels with the routine when you export it as a <code>.mcyc</code> file and share it with others.</p>
+            <p>If your device is asleep or the app is closed when the time arrives, the reset still happens the next time you open the app — you'll see a brief notification confirming what was reset. Each reset that unchecks something is also listed in the routine's History (Stats → History → Events) as <em>Tasks Auto-Unchecked</em>, with how many and when, so you can check it later if you missed the notification. The setting also travels with the routine when you export it as a <code>.mcyc</code> file and share it with others.</p>
 
             <h3>Importing Routines</h3>
             <p>Import .mcyc files from other devices or users using the hamburger menu (☰) → Routine Actions → "Import", the "Import Routine" button in the routine switcher, or the import button at the top of <a href="#browse-routines">Browse Routines</a>. You can also drag and drop .mcyc files directly into the app window.</p>

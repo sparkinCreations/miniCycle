@@ -12,7 +12,7 @@ export async function runCycleModeTests(resultsDiv) {
             routineHasTasks, areAllTasksComplete,
             getAutoClearMode, syncTaskAutoClear, resolveAutoClear, getAutoClear, setAutoClear,
             getAutoClearForMode, getAutoClearSettings, isAutoClearSettings, setAutoClearSettings,
-            autoClearFields, clearsCountTowardAchievements } = mod;
+            autoClearFields, clearsCountTowardAchievements, tasksRemovedOnReset } = mod;
     const { DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS: DEFAULTS } =
         await import(`../modules/core/constants.js?v=${cacheBuster}`);
     const { DEFAULT_LABELS } = await import(`../modules/labels/defaultLabels.js?v=${cacheBuster}`);
@@ -508,6 +508,22 @@ export async function runCycleModeTests(resultsDiv) {
         if (clearsCountTowardAchievements({ autoReset: true }) !== false) throw new Error('Auto Cycle must not count');
         if (clearsCountTowardAchievements({ autoReset: false }) !== false) throw new Error('Manual Cycle must not count');
         if (clearsCountTowardAchievements(null) !== false) throw new Error('no routine must not count');
+    });
+
+    await test('tasksRemovedOnReset: the tasks set to clear in the routine\'s mode, never recurring ones', () => {
+        const routine = {
+            autoReset: true, deleteCheckedTasks: false,
+            tasks: [
+                { id: 'a', autoClear: { cycle: true, todo: true } },
+                { id: 'b', autoClear: { cycle: false, todo: true } },
+                { id: 'c', recurring: true, autoClear: { cycle: true, todo: true } },   // comes back on its schedule
+                { id: 'd', autoClear: { cycle: true, todo: false } }
+            ]
+        };
+        const ids = tasksRemovedOnReset(routine, DEFAULTS).map(t => t.id).join(',');
+        if (ids !== 'a,d') throw new Error(`removed: ${ids}`);
+        if (tasksRemovedOnReset(null, DEFAULTS).length !== 0) throw new Error('no routine');
+        if (tasksRemovedOnReset({ tasks: [] }, DEFAULTS).length !== 0) throw new Error('no tasks');
     });
 
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed</h3>`;

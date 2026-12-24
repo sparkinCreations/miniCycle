@@ -516,6 +516,8 @@ export const DEFAULT_LABELS = deepFreeze({
         // the count says what was done, and the routine line under it counts
         // the clears (statsPanel.updateStatsPanel).
         completionTodo:     '{completed} of {total} {taskWord} completed',
+        noTasksRemaining:   'No {taskWord} remaining',   // an empty list after a clear (any mode), in place of "0 of 0"
+        noTasksYet:         'No {taskWord} yet',         // an empty list that never had a clear
         cyclesCompleted:    '{count} {cycleWord} completed',
         clearedTasks:       '{count} {taskWord} cleared',   // worded like cyclesCompleted (was "{count} Cleared {taskWord}" until Dec 2026)
         // ── REWARD VOCABULARY — keep these three distinct ──────────────────
@@ -1317,6 +1319,12 @@ export const DEFAULT_LABELS = deepFreeze({
         uncheckedCycleTitle:      'Not Everything Is Checked',
         uncheckedCycleMessage:    'Still unchecked: {count} of {total}.\n\nComplete this {cycleOne} anyway?',
         uncheckedCycleMessageDue: 'Still unchecked: {count} of {total}.\n\nAll assigned due dates will be cleared.\n\nComplete this {cycleOne} anyway?',
+        // The same messages when the reset will REMOVE tasks set to Clear on
+        // Reset (themeWords.cycleCompletionMessage): that line comes first.
+        cycleRemovesTasks:        { one: '{count} {taskOne} marked {clearOption} will be removed.', other: '{count} {taskWord} marked {clearOption} will be removed.' },
+        resetTasksMessageRemoves: '{removal}\n\nThe rest will reset to incomplete, and all assigned due dates will be cleared.\n\nProceed?',
+        uncheckedCycleMessageRemoves:    'Still unchecked: {count} of {total}.\n\n{removal}\n\nComplete this {cycleOne} anyway?',
+        uncheckedCycleMessageDueRemoves: 'Still unchecked: {count} of {total}.\n\n{removal}\n\nAll assigned due dates will be cleared.\n\nComplete this {cycleOne} anyway?',
         resetProgressTitle: 'Reset Routine Progress',
         resetProgressConfirm: 'Reset',
         clearHistoryTitle:  'Clear History',
@@ -2996,6 +3004,10 @@ export const DEFAULT_LABELS = deepFreeze({
         taskEdited:           'Task Edited',
         recurringTasksRemoved: 'Recurring Tasks Removed',
         tasksRemovedOnReset:  'Tasks Removed on Reset',
+        // The daily auto-uncheck (dailyResetManager): a scheduled action, logged so
+        // it can be found after its notice is gone (Dec 2026).
+        tasksAutoUnchecked:   'Tasks Auto-Unchecked',
+        autoUncheckedDetail:  '{count} {taskWord} unchecked at {time}, as scheduled',
         taskPrioritySet:           'Priority Assigned',
         taskPriorityRemoved:       'Priority Removed',
         taskPriorityColorChanged:  'Priority Color Changed',

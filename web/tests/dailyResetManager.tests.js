@@ -326,6 +326,61 @@ export async function runDailyResetManagerTests(resultsDiv) {
         if (notifications.length !== 1) throw new Error('Should have shown one notification');
     });
 
+    // Dec 2026 review: the scheduled uncheck left no History entry, so a
+    // missed notice left no trace of what happened.
+    await test('a scheduled uncheck is logged in each routine\'s own History, open or not, only when it unchecked something', async () => {
+        const cycles = {
+            a: { title: 'Morning', tasks: [{ completed: true }, { completed: true }, { completed: false }], autoUncheckDaily: { enabled: true, hour: 0, minute: 0 } },
+            b: { title: 'Evening', tasks: [{ completed: true }], autoUncheckDaily: { enabled: true, hour: 0, minute: 0 } },
+            c: { title: 'Empty day', tasks: [{ completed: false }], autoUncheckDaily: { enabled: true, hour: 0, minute: 0 } }
+        };
+        await withFrozenClock(12, 0, async () => {
+            const { manager, getState } = makeManager({ state: makeMockState({ cycles, activeRoutineId: 'a' }) });
+            await manager.checkAllRoutines();
+            const events = (id) => getState().data.routine[id].history?.events || [];
+            const [a] = events('a');
+            if (!a || a.type !== 'tasks_auto_unchecked' || a.details.uncheckedCount !== 2) throw new Error(`open routine: ${JSON.stringify(events('a'))}`);
+            if (a.details.time !== __test__.formatTime12(0, 0)) throw new Error(`time: ${a.details.time}`);
+            if (a.details._eventLabel !== getLabel('history.tasksAutoUnchecked')) throw new Error('no title snapshotted');
+            const [b] = events('b');
+            if (!b || b.details.uncheckedCount !== 1) throw new Error(`a routine that is not open got no entry: ${JSON.stringify(events('b'))}`);
+            if (events('c').length !== 0) throw new Error('logged a day on which nothing was unchecked');
+        });
+    });
+
+    await test('the scheduled uncheck and its History entry are one system write (no Undo step)', async () => {
+        const state = makeMockState({ cycles: { a: { title: 'Morning', tasks: [{ completed: true }], autoUncheckDaily: { enabled: true, hour: 0, minute: 0 } } }, activeRoutineId: 'a' });
+        const writes = [];
+        setDailyResetManagerDependencies({
+            AppState: {
+                get: () => state,
+                update: (fn, immediate, options) => { fn(state); writes.push(options); },
+                subscribe: () => {},
+                unsubscribe: () => {}
+            },
+            showNotification: () => {},
+            getElementById: () => null,
+            getBody: () => document.body
+        });
+        await withFrozenClock(12, 0, async () => {
+            await new DailyResetManager().checkAllRoutines();
+        });
+        if (writes.length !== 1) throw new Error(`${writes.length} writes`);
+        if (writes[0]?.system !== true) throw new Error('not a system write');
+        if ((state.data.routine.a.history?.events || []).length !== 1) throw new Error('no entry in the same write');
+    });
+
+    await test('an untitled routine is named "Untitled Routine" in the notice, never by its id', async () => {
+        const cycles = { 'routine-17abc': { tasks: [{ completed: true }], autoUncheckDaily: { enabled: true, hour: 0, minute: 0 } } };
+        await withFrozenClock(12, 0, async () => {
+            const { manager, notifications } = makeManager({ state: makeMockState({ cycles, activeRoutineId: 'routine-17abc' }) });
+            await manager.checkAllRoutines();
+            const msg = notifications[0]?.msg || '';
+            if (msg.includes('routine-17abc')) throw new Error(`"${msg}"`);
+            if (!msg.includes(getLabel('routine.untitled'))) throw new Error(`"${msg}"`);
+        });
+    });
+
     await test('Inactive cycle fire defers pendingNotification', async () => {
         const cycles = {
             a: { tasks: [{ completed: true }], autoUncheckDaily: { enabled: true, hour: 0, minute: 0 } },

@@ -49,6 +49,34 @@ export function clearOptionName(mode) {
 }
 
 /**
+ * The Complete Cycle confirmation's message (Auto Cycle's due-date check and
+ * Manual Cycle's Complete Cycle alike), so both say the same. When the reset
+ * will remove tasks set to Clear on Reset, the message says so first — the
+ * bigger loss; until Dec 2026 it named only the due dates being cleared.
+ * @param {Object} args
+ * @param {number} args.removed - tasks the reset removes (cycleMode.tasksRemovedOnReset)
+ * @param {number} args.unchecked - unchecked tasks to warn about (0 = no unchecked warning)
+ * @param {number} args.total - the routine's task count
+ * @param {boolean} args.hasDueDates
+ * @returns {string}
+ */
+export function cycleCompletionMessage({ removed = 0, unchecked = 0, total = 0, hasDueDates = false }) {
+    const vars = { ...themeWordVars(), count: unchecked, total };
+    const removal = removed > 0
+        ? getLabel('modal.cycleRemovesTasks', { count: removed, vars: { ...themeWordVars(), count: removed, clearOption: clearOptionName('cycle') } })
+        : null;
+    if (unchecked > 0) {
+        if (removal) {
+            return getLabel(hasDueDates ? 'modal.uncheckedCycleMessageDueRemoves' : 'modal.uncheckedCycleMessageRemoves', { vars: { ...vars, removal } });
+        }
+        return getLabel(hasDueDates ? 'modal.uncheckedCycleMessageDue' : 'modal.uncheckedCycleMessage', { vars });
+    }
+    return removal
+        ? getLabel('modal.resetTasksMessageRemoves', { vars: { ...vars, removal } })
+        : getLabel('modal.resetTasksMessage');
+}
+
+/**
  * What the input bar's toggle does next. The one name for it in all three menus
  * (+ Actions, ☰ and Focus View's ⋯), in the active theme's words.
  * @param {boolean} isVisible - whether the bar is showing now

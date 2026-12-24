@@ -894,6 +894,21 @@ export async function runStatsPanelTests(resultsDiv) {
         if (!cross.text.includes('25') || !cross.text.includes('120')) throw new Error(`"${cross.text}"`);
     });
 
+    // Dec 2026 review: "0 of 0 tasks completed" beside "2 tasks cleared".
+    await test('an empty list reads "No tasks remaining" after a clear and "No tasks yet" before one', () => {
+        const panel = new StatsPanelManager();
+        const line = document.createElement('div');
+        panel.elements = { ...(panel.elements || {}), currentCycleProgressText: line };
+        const taskWord = label('noun.task', { count: 2 });
+        panel._renderProgressLine({ completedTasks: 0, totalTasks: 0, isToDoMode: true, cleared: 2 });
+        if (line.textContent !== label('stats.noTasksRemaining', { vars: { taskWord } })) throw new Error(`after a clear: "${line.textContent}"`);
+        panel._renderProgressLine({ completedTasks: 0, totalTasks: 0, isToDoMode: false, cleared: 0 });
+        if (line.textContent !== label('stats.noTasksYet', { vars: { taskWord } })) throw new Error(`never cleared: "${line.textContent}"`);
+        panel._renderProgressLine({ completedTasks: 3, totalTasks: 5, isToDoMode: true, cleared: 2 });
+        if (!line.textContent.includes('3') || !line.textContent.includes('5')) throw new Error(`a list with tasks: "${line.textContent}"`);
+        if (/\b0 of 0\b/.test(line.textContent)) throw new Error('0 of 0');
+    });
+
     await test('exposes showTaskView and showStatsPanel (panel-switch delegates)', () => {
         const statsPanel = new StatsPanelManager();
         for (const name of ['showTaskView', 'showStatsPanel']) {

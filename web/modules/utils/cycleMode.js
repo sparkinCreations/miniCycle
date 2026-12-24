@@ -352,6 +352,22 @@ export function areAllTasksComplete(routine) {
 }
 
 /**
+ * The tasks a cycle reset will REMOVE from the list: those set to Clear on
+ * Reset in the routine's mode. Recurring tasks are left out — a removed
+ * occurrence comes back on its schedule, so the reset does not lose it (the
+ * reset itself treats them apart, taskCycleReset.resetTasks). For the
+ * Complete Cycle confirmation, which until Dec 2026 warned that due dates
+ * would be cleared and never that tasks would be removed.
+ * @param {Object|null|undefined} routine
+ * @param {Object} defaults - DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS
+ * @returns {Object[]}
+ */
+export function tasksRemovedOnReset(routine, defaults) {
+    const tasks = Array.isArray(routine?.tasks) ? routine.tasks : [];
+    return tasks.filter(task => task && task.recurring !== true && getAutoClear(task, routine, defaults));
+}
+
+/**
  * Does this task clear itself in its routine's current mode? That is "Clear on
  * Reset" in the cycle modes and "Marked for Clearing" in To-Do mode.
  * @param {Object|null|undefined} task

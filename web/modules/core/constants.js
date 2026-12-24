@@ -537,6 +537,7 @@ export const LIMITS = Object.freeze({
     // uncapped, against a ~5MB localStorage quota. Counts are always exact; only
     // the name list is truncated, and the renderer says "+N more".
     HISTORY_EVENT_TASK_NAMES: 12,
+    HISTORY_MAX_EVENTS: 100,              // events kept per routine in History → Events; the oldest go first (utils/historyEvents.js)
     LAYOUT_DRAG_THRESHOLD: 5,             // px - Task View Layout: pointer travel before drag starts (forgive hover jitter)
     LAYOUT_DOCK_GAP: 20,                  // px - Task View Layout: vertical gap between an anchor element and its docked dependent
     LAYOUT_KEY_STEP: 10,                  // px - Task View Layout: how far one arrow key press moves a draggable (Shift = 1px)

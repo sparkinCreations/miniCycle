@@ -48,13 +48,14 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS } from '../core/constants.js';
+import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLabel, getIcon } from '../labels/labelResolver.js';
 import { themeNotice, cycleCompleteMarkHtml, clearMarkHtml } from '../utils/themeIcon.js';
 import { announce } from '../utils/announce.js';
 import { applyTaskStatusLabel } from '../task/taskUtils.js';
-import { areAllTasksComplete, getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { areAllTasksComplete, getActiveRoutine, getActiveRoutineId, getRoutine, tasksRemovedOnReset } from '../utils/cycleMode.js';
+import { cycleCompletionMessage } from '../labels/themeWords.js';
 
 // ============================================================================
 // DYNAMIC IMPORTS (loaded at init time with version cache-busting)
@@ -692,7 +693,12 @@ export function checkMiniCycle(options = {}) {
                 deps.showConfirmationModal({
                     title: getLabel('modal.resetTasksTitle'),
                     icon: 'check-circle',
-                    message: getLabel('modal.resetTasksMessage'),
+                    // Names the tasks the reset removes too, as Manual Cycle's does.
+                    message: cycleCompletionMessage({
+                        removed: tasksRemovedOnReset(freshCycleData, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS).length,
+                        total: tasks.length,
+                        hasDueDates
+                    }),
                     confirmText: getLabel('modal.resetTasksConfirm'),
                     cancelText: getLabel('button.cancel'),
                     callback: (confirmed) => {
