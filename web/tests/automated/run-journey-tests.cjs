@@ -9229,6 +9229,85 @@ async function journeyUndoKeyWhileTyping(browser, baseURL) {
     return { name: 'Ctrl+Z while typing undoes the typing, not the routine', failures };
 }
 
+// Dec 2026 report: a search typed in one routine followed the user into the
+// next (it hid every task of a routine that had none matching), and nothing
+// kept a search across a reload. Each routine now keeps its own search,
+// filter and sort in appState.routineViews.
+async function journeyRoutineKeepsItsSearch(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        await page.waitForTimeout(1500);
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { onboardingCompleted: true, guidedTourStep: 'done', tourPromptsEnabled: false, focusModeActive: false, taskTabIntroduced: true });
+            const a = d.data.routine[d.appState.activeRoutineId];
+            const mk = (text, i) => Object.assign(JSON.parse(JSON.stringify(a.tasks[0])), { id: `task-journey-${i}-${text.length}`, text, completed: false });
+            a.title = 'Routine A';
+            a.tasks = ['Monday run', 'Tuesday stretch', 'Read book', 'Water plants'].map(mk);
+            const b = JSON.parse(JSON.stringify(a));
+            b.id = 'routine-journey-b';
+            b.title = 'Routine B';
+            b.tasks = ['Wash car', 'Daily vitamins', 'Call mom', 'Pay bills'].map((t, i) => mk(t, i + 10));
+            d.data.routine[b.id] = b;
+            return JSON.stringify(d);
+        });
+        const aId = JSON.parse(doc).appState.activeRoutineId;
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        for (let i = 0; i < 3 && await page.evaluate(() => !!document.querySelector('dialog[open]')); i++) {
+            await page.keyboard.press('Escape');
+            await page.waitForTimeout(300);
+        }
+        const look = () => page.evaluate(() => {
+            const input = document.getElementById('task-search-input');
+            return {
+                query: input ? input.value : null,
+                open: !!input && input.offsetParent !== null,
+                shown: [...document.querySelectorAll('#taskList .task')].filter(t => t.offsetParent !== null)
+                    .map(t => t.querySelector('.task-text').textContent.trim()).join('|')
+            };
+        });
+        const switchTo = async (id) => {
+            await clickEl(page, '#routine-switcher-btn');
+            const item = `.mini-cycle-switch-item[data-cycle-key="${id}"]`;
+            await page.waitForSelector(item, { state: 'visible', timeout: 10000 });
+            await clickEl(page, item);
+            await page.waitForFunction((key) => document.querySelector('.mini-cycle-switch-item.selected')?.getAttribute('data-cycle-key') === key, id, { timeout: 8000 });
+            await clickEl(page, '#miniCycleSwitchConfirm');
+            await page.waitForFunction((key) => {
+                try { return JSON.parse(localStorage.getItem('miniCycleData')).appState.activeRoutineId === key; } catch { return false; }
+            }, id, { timeout: 15000 });
+            await page.waitForTimeout(900);
+        };
+
+        await clickEl(page, '#task-search-btn');
+        await page.fill('#task-search-input', 'day');
+        await page.waitForTimeout(800);
+        let v = await look();
+        record('fixture: "day" narrows Routine A to its two matching tasks', v.shown === 'Monday run|Tuesday stretch', `A shows "${v.shown}"`);
+
+        await switchTo('routine-journey-b');
+        v = await look();
+        record('Routine B opens with its own (empty) search, not A\'s', v.query === '' && !v.open,
+            `B's search box reads "${v.query}" (bar ${v.open ? 'open' : 'closed'})`);
+        record('Routine B shows all its tasks', v.shown === 'Wash car|Daily vitamins|Call mom|Pay bills',
+            `B shows "${v.shown}" — A's search is hiding B's tasks`);
+
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
+        await bootApp(page);
+        await page.waitForTimeout(1200);
+        await switchTo(aId);
+        v = await look();
+        record('after a reload Routine A still has its search, bar open as it was left', v.query === 'day' && v.open,
+            `A's search box reads "${v.query}" (bar ${v.open ? 'open' : 'closed'})`);
+        record('after a reload Routine A still shows only its matching tasks', v.shown === 'Monday run|Tuesday stretch', `A shows "${v.shown}"`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'each routine keeps its own search, across switches and a reload', failures };
+}
+
 const JOURNEYS = [
     { name: 'Browse Routines: device default, list hand-over, wheel, keys, swipe, setting', fn: journeyBrowseRoutines },
     { name: 'Open Routine with many routines: fast first open, keyboard, phone layout', fn: journeySwitcherManyRoutines },
@@ -9272,6 +9351,7 @@ const JOURNEYS = [
     { name: 'import keeps recurring templates with no live task', fn: journeyImportKeepsOrphanTemplates },
     { name: 'core (add → persist → cycle → offline)', fn: journeyCore },
     { name: 'routine switching', fn: journeyRoutineSwitch },
+    { name: 'each routine keeps its own search, across switches and a reload', fn: journeyRoutineKeepsItsSearch },
     { name: 'undo / redo', fn: journeyUndoRedo },
     { name: 'Undo while a routine resets, then Redo, resets it', fn: journeyUndoRedoDuringReset },
     { name: 'a task checked under the Incomplete filter leaves the list', fn: journeyFilterFollowsCompletion },

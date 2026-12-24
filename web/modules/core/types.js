@@ -291,6 +291,9 @@
  * @property {string|null} activeRoutineId - Currently active routine id
  * @property {'auto-cycle'|'manual-cycle'|'todo-mode'} [currentMode='auto-cycle'] - Current app mode
  * @property {Object.<string, boolean>} [overdueTaskStates={}] - Overdue task tracking
+ * @property {Object.<string, {query: string, filter: string, sort: string, direction: 'asc'|'desc', open: boolean}>} [routineViews]
+ *   - Each routine's search, filter and sort, keyed by routine id (ui/taskSearch.js). Only
+ *   routines with something on are listed; absent means none. A system write (no Undo step).
  */
 
 /**

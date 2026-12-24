@@ -245,7 +245,10 @@ colours of the user's own, the Golden or Ocean preset is written into `settings.
 
   appState: {
     activeRoutineId: "routine-1789760998636-bqphapbbc", // Currently selected routine
-    overdueTaskStates: {}                  // { [taskId]: boolean }
+    overdueTaskStates: {},                 // { [taskId]: boolean }
+    routineViews: {                        // optional: each routine's search, filter and sort (Dec 2026)
+      "routine-1789760998636-bqphapbbc": { query: "day", filter: "all", sort: "default", direction: "asc", open: true }
+    }
     // NOTE: the current mode is NOT stored here — it's derived from the active
     // cycle's autoReset / deleteCheckedTasks flags (getCycleMode in cycleMode.js).
   },
@@ -599,6 +602,7 @@ Tracks current application state:
 |-------|------|-------------|
 | `activeRoutineId` | string\|null | Key (generated id) of the currently open routine |
 | `overdueTaskStates` | object | Map of task ID to overdue boolean |
+| `routineViews` | object (optional) | Map of routine id to that routine's search view: `query`, `filter`, `sort`, `direction`, `open` (`ui/taskSearch.js`). Only routines with a search, filter or sort on are listed; absent means none. Written with `{ system: true }` (no Undo step); a deleted routine's entry is dropped. Not in `.mcyc` exports — it belongs to this device's view, not to the routine. New in Dec 2026 without a schema bump: older data has none. |
 
 > The current **mode** is not stored in `appState` — it's derived from the active cycle's `autoReset` / `deleteCheckedTasks` flags (`getCycleMode()` in `utils/cycleMode.js`).
 

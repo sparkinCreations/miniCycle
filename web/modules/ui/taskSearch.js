@@ -7,15 +7,19 @@
  * - Filters tasks in real-time as user types
  * - Filter chips: All | Incomplete | Completed | Priority | Due Date | Recurring
  * - Sort chips: Default | A–Z | Priority First | Due Date
+ * - Each routine keeps its own search, filter and sort (its "view"), saved
+ *   with the user's data in state.appState.routineViews, so switching
+ *   routines or reloading brings back what that routine was showing
+ *   (Dec 2026; until then one search followed the user into every routine)
  *
  * @module modules/ui/taskSearch
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS, LIMITS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS, LIMITS, UI_TIMEOUTS } from '../core/constants.js';
 import { compareTasksBySort, SORT_DIRECTION, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
 import { getLabel } from '../labels/labelResolver.js';
-import { getActiveRoutine } from '../utils/cycleMode.js';
+import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 
 // ============================================================================
@@ -61,7 +65,7 @@ let isInitialized = false;
 let currentFilter = 'all';        // persists across open/close
 let currentSort = 'default';      // persists across open/close
 let currentSortDirection = SORT_DIRECTION.ASC;   // tapping the active chip again flips it
-let originalTaskOrder = null;     // array of task IDs captured before first non-default sort
+let domSorted = false;            // the list's rows are in a sort's order, not the routine's own
 let filterGroupCollapsed = true;  // filter chips show only active chip when true
 let _pageOverlay = null;          // mobile-only: full-page edit-focus overlay
 let _innerOverlay = null;         // mobile-only: inner overlay inside task list container
@@ -71,9 +75,15 @@ let _titleReachObserver = null;    // keeps the title clear of the search button
 let _refilterQueued = false;       // one re-filter per burst of state changes (see onTaskStateChange)
 let _subscribed = false;           // the AppState subscription is live
 let _listeners = [];               // [element, event, handler] for every listener initTaskSearch added
+let _viewRoutineId = null;         // the routine whose view the search controls hold (syncRoutineView)
+let _viewSaveTimer = null;         // a change to that view waiting to be saved (scheduleViewSave)
+let _showingView = false;          // the controls are being set from a saved view: not a change to save
 
 /** AppState subscription key: a task change re-runs an active search, filter or sort. */
 const SUBSCRIBER_KEY = 'taskSearch';
+
+/** A routine nobody has searched, filtered or sorted. Not saved: it is what "no saved view" means. */
+const CLEAN_VIEW = Object.freeze({ query: '', filter: 'all', sort: 'default', direction: SORT_DIRECTION.ASC, open: false });
 
 // ============================================================================
 // MODULE IMPLEMENTATION
@@ -131,6 +141,7 @@ export function initTaskSearch() {
     // Filter tasks as user types
     safeAdd(searchInput, 'input', (e) => {
         applyFiltersAndSort(e.target.value);
+        scheduleViewSave();
     });
 
     // Clear search on X button click - collapse if already empty
@@ -200,6 +211,7 @@ export function initTaskSearch() {
                 filterChipGroup?.classList.add(DOM_CLASSES.COLLAPSED);
                 filterChipGroup?.setAttribute('aria-expanded', 'false');
                 applyFiltersAndSort(searchInput.value || '');
+                scheduleViewSave();
             });
         });
 
@@ -218,24 +230,23 @@ export function initTaskSearch() {
                     currentSort = btn.dataset.sort;
                     currentSortDirection = SORT_DIRECTION.ASC;
                 }
-                // Do NOT clear originalTaskOrder here. This used to null it
-                // before applyFiltersAndSort ran, and applySortToDOM's restore
-                // is guarded by `if (originalTaskOrder)` — so pressing Default
-                // destroyed the order it was about to restore and simply left
-                // the last sort's DOM order in place. applySortToDOM clears it
-                // itself, AFTER restoring (resetSearch() has always done it in
-                // that order).
+                // Default puts the rows back in the routine's own order
+                // (applySortToDOM): nothing to clear here.
                 syncSortChipUi(filterRow);
                 applyFiltersAndSort(searchInput.value || '');
+                scheduleViewSave();
             });
         });
     }
 
     isInitialized = true;
 
-    // Check initial task count - tasks are already rendered by coreBoot before this runs
-    const initialCount = getTaskCount();
-    updateSearchVisibility(initialCount);
+    // The open routine's saved view (a returning user's search after a
+    // reload), then the task count; tasks are already rendered by coreBoot
+    // before this runs, so the view is applied to them at once.
+    syncRoutineView();
+    updateSearchVisibility(getTaskCount());
+    reapplyActiveFilter();
 
     // The loader keeps what init returns and calls its destroy() on a boot
     // retry (destroyAllModules); returning nothing left this module out.
@@ -258,17 +269,11 @@ function toggleSearchInput() {
  */
 function expandSearch() {
     const deps = di.resolve();
-    const searchBtn = deps.getElementById(DOM_IDS.TASK_SEARCH_BTN);
     const searchInput = deps.getElementById(DOM_IDS.TASK_SEARCH_INPUT);
     const inputRow = deps.getElementById(DOM_IDS.TASK_SEARCH_INPUT_ROW);
-    const filterRow = deps.getElementById(DOM_IDS.TASK_FILTER_SORT_ROW);
 
-    if (inputRow && searchBtn) {
-        inputRow.classList.remove(DOM_CLASSES.HIDDEN);
-        filterRow?.classList.remove(DOM_CLASSES.HIDDEN);
-        searchBtn.classList.add(DOM_CLASSES.ACTIVE);
-        searchBtn.setAttribute('aria-expanded', 'true');
-        isSearchExpanded = true;
+    if (openSearchBar()) {
+        scheduleViewSave();
 
         // Mobile: don't auto-focus — let user tap the search bar to bring up keyboard.
         // Desktop: focus immediately for keyboard-first workflow.
@@ -284,6 +289,26 @@ function expandSearch() {
         inputRow.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
     syncSearchIndicator();
+}
+
+/**
+ * Open the search bar, and nothing else: no focus, no scroll, no filter
+ * pass. expandSearch adds those for the user's tap; a saved view reopening
+ * the bar (showView) must not take the focus or move the page.
+ * @returns {boolean} True when the bar is there to open
+ */
+function openSearchBar() {
+    const deps = di.resolve();
+    const searchBtn = deps.getElementById(DOM_IDS.TASK_SEARCH_BTN);
+    const inputRow = deps.getElementById(DOM_IDS.TASK_SEARCH_INPUT_ROW);
+    const filterRow = deps.getElementById(DOM_IDS.TASK_FILTER_SORT_ROW);
+    if (!inputRow || !searchBtn) return false;
+    inputRow.classList.remove(DOM_CLASSES.HIDDEN);
+    filterRow?.classList.remove(DOM_CLASSES.HIDDEN);
+    searchBtn.classList.add(DOM_CLASSES.ACTIVE);
+    searchBtn.setAttribute('aria-expanded', 'true');
+    isSearchExpanded = true;
+    return true;
 }
 
 /**
@@ -390,6 +415,7 @@ function collapseSearch() {
             filterChipGroup.classList.add(DOM_CLASSES.COLLAPSED);
             filterChipGroup.setAttribute('aria-expanded', 'false');
         }
+        scheduleViewSave();
     }
     syncSearchIndicator();
 }
@@ -404,7 +430,171 @@ function clearSearch() {
     if (searchInput) {
         searchInput.value = '';
         applyFiltersAndSort('');
+        scheduleViewSave();
     }
+}
+
+// ============================================================================
+// EACH ROUTINE'S VIEW (search text, filter, sort, bar open)
+// ============================================================================
+
+/** @returns {{query: string, filter: string, sort: string, direction: string, open: boolean}} What the controls show now */
+function currentView() {
+    const input = di.resolve().getElementById(DOM_IDS.TASK_SEARCH_INPUT);
+    return {
+        query: String(input?.value || '').slice(0, LIMITS.TASK_SEARCH_QUERY_MAX),
+        filter: currentFilter,
+        sort: currentSort,
+        direction: currentSortDirection,
+        open: isSearchExpanded
+    };
+}
+
+/** @returns {boolean} True when the view narrows and orders nothing: there is nothing to keep */
+function isCleanView(view) {
+    return !view.query.trim() && view.filter === 'all' && view.sort === 'default';
+}
+
+/**
+ * A routine's saved view, checked: a filter or sort this build has no chip
+ * for (an older or newer build saved it) falls back to All / Default, and a
+ * routine with nothing saved gets the clean view.
+ * @param {Object|null} state
+ * @param {string} routineId
+ * @returns {Object}
+ */
+function savedViewFor(state, routineId) {
+    const views = state?.appState?.routineViews;
+    const raw = views && typeof views === 'object' && Object.prototype.hasOwnProperty.call(views, routineId)
+        ? views[routineId] : null;
+    if (!raw || typeof raw !== 'object') return CLEAN_VIEW;
+    const filterRow = di.resolve().getElementById(DOM_IDS.TASK_FILTER_SORT_ROW);
+    const hasChip = (selector, key, value) => typeof value === 'string'
+        && !!filterRow && [...filterRow.querySelectorAll(selector)].some(chip => chip.dataset[key] === value);
+    return {
+        query: typeof raw.query === 'string' ? raw.query.slice(0, LIMITS.TASK_SEARCH_QUERY_MAX) : '',
+        filter: hasChip(DOM_SELECTORS.FILTER_CHIP, 'filter', raw.filter) ? raw.filter : 'all',
+        sort: hasChip(DOM_SELECTORS.SORT_CHIP, 'sort', raw.sort) ? raw.sort : 'default',
+        direction: raw.direction === SORT_DIRECTION.DESC ? SORT_DIRECTION.DESC : SORT_DIRECTION.ASC,
+        open: raw.open === true
+    };
+}
+
+/**
+ * Set the controls to a view: the text, the chips, the bar open or closed,
+ * and what other views read (the sorted flag that pauses reordering, the
+ * published sort the Focus view browses). The rows are filtered by the next
+ * reapplyActiveFilter, which every render ends with: at a routine switch the
+ * rows on screen may still be the routine being left.
+ * @param {Object} view
+ */
+function showView(view) {
+    const deps = di.resolve();
+    _showingView = true;
+    try {
+        const input = deps.getElementById(DOM_IDS.TASK_SEARCH_INPUT);
+        if (input) input.value = view.query;
+        currentFilter = view.filter;
+        currentSort = view.sort;
+        currentSortDirection = view.direction;
+        filterGroupCollapsed = true;
+        const filterRow = deps.getElementById(DOM_IDS.TASK_FILTER_SORT_ROW);
+        if (filterRow) {
+            filterRow.querySelectorAll(DOM_SELECTORS.FILTER_CHIP).forEach(chip => {
+                const selected = chip.dataset.filter === currentFilter;
+                chip.classList.toggle(DOM_CLASSES.ACTIVE, selected);
+                chip.setAttribute('aria-pressed', String(selected));
+            });
+            syncSortChipUi(filterRow);
+            const group = filterRow.querySelector(DOM_SELECTORS.FILTER_CHIP_GROUP);
+            if (group) {
+                group.classList.add(DOM_CLASSES.COLLAPSED);
+                group.setAttribute('aria-expanded', 'false');
+            }
+        }
+        deps.getBody?.()?.classList.toggle(DOM_CLASSES.TASKS_SORTED, currentSort !== 'default');
+        publishSort();
+        if (view.open) openSearchBar(); else collapseSearch();
+    } finally {
+        _showingView = false;
+    }
+}
+
+/**
+ * Keep the controls on the open routine's view. Every way the open routine
+ * changes (the switcher, a new routine, a deleted one, an import, another
+ * tab) ends in a state change and a render, and both come through here
+ * first: the AppState subscription, updateSearchVisibility and
+ * reapplyActiveFilter. So the view on screen is saved for the routine it
+ * belongs to BEFORE anything else touches it; updateSearchVisibility clears
+ * the search of a routine too small for one, and would otherwise have
+ * cleared the routine being left.
+ * @returns {boolean} True when the controls moved to another routine's view
+ */
+function syncRoutineView() {
+    const state = di.resolve().AppState.get();
+    const activeId = state ? getActiveRoutineId(state) : null;
+    if (!activeId || activeId === _viewRoutineId) return false;
+    if (_viewRoutineId !== null) {
+        flushViewSave();
+        // A routine that is gone (deleted, replaced) takes its view with it.
+        if (!getRoutine(state, _viewRoutineId)) saveView(null, CLEAN_VIEW);
+    }
+    _viewRoutineId = activeId;
+    showView(savedViewFor(state, activeId));
+    return true;
+}
+
+/** The user changed the view: save it once they pause (typing saves once, not per letter). */
+function scheduleViewSave() {
+    if (_showingView || _viewRoutineId === null) return;
+    if (_viewSaveTimer) clearTimeout(_viewSaveTimer);
+    _viewSaveTimer = setTimeout(flushViewSave, UI_TIMEOUTS.TASK_SEARCH_VIEW_SAVE);
+}
+
+/** Save a waiting change now, for the routine it was made in. */
+function flushViewSave() {
+    if (!_viewSaveTimer) return;
+    clearTimeout(_viewSaveTimer);
+    _viewSaveTimer = null;
+    saveView(_viewRoutineId, currentView());
+}
+
+/**
+ * Write one routine's view (a clean view removes it) and drop the views of
+ * routines that no longer exist. Bookkeeping, not an edit to the routine:
+ * { system: true }, so it adds no Undo step and leaves Redo alone. Written
+ * only when something differs, so a tab that adopts another tab's save never
+ * writes back (the overdue-state ping-pong, Nov 2026). Deferred to a
+ * microtask: a routine switch reaches here from inside an AppState
+ * notification.
+ * @param {string|null} routineId - null: only drop the views of routines that are gone
+ * @param {Object} view
+ */
+function saveView(routineId, view) {
+    const { AppState } = di.resolve();
+    const state = AppState.get();
+    if (!state) return;
+    const keep = routineId && !isCleanView(view) ? { ...view } : null;
+    const views = state.appState?.routineViews && typeof state.appState.routineViews === 'object'
+        ? state.appState.routineViews : {};
+    const has = routineId && Object.prototype.hasOwnProperty.call(views, routineId) ? views[routineId] : null;
+    const gone = Object.keys(views).some(id => !getRoutine(state, id));
+    if (!gone && (!routineId || JSON.stringify(has) === JSON.stringify(keep))) return;
+    queueMicrotask(() => {
+        Promise.resolve(AppState.update(next => {
+            if (!next.appState) next.appState = {};
+            const current = next.appState.routineViews;
+            const updated = current && typeof current === 'object' ? { ...current } : {};
+            if (routineId) {
+                if (keep) updated[routineId] = keep;
+                else delete updated[routineId];
+            }
+            Object.keys(updated).forEach(id => { if (!getRoutine(next, id)) delete updated[id]; });
+            if (Object.keys(updated).length > 0) next.appState.routineViews = updated;
+            else delete next.appState.routineViews;
+        }, false, { system: true })).catch(error => console.warn('⚠️ TaskSearch: could not save the routine\'s search', error));
+    });
 }
 
 /**
@@ -431,11 +621,11 @@ function matchesFilter(taskData, themes) {
 
 /**
  * Re-order task DOM elements according to current sort.
- * Non-destructive: original order is captured on first non-default sort,
- * and restored when switching back to 'default'.
+ * Non-destructive: Default puts the rows back in the routine's own order.
  * @param {HTMLElement[]} tasks - Current task elements (in current DOM order)
  * @param {HTMLElement} taskList - The <ul> task list element
  * @param {(el: HTMLElement) => Object|undefined} dataFor - The element's state record
+ * @param {Array<Object>} routineTasks - The open routine's tasks (state), in its own order
  */
 /**
  * Publish the active sort for other views: body.dataset.taskSort carries the
@@ -483,25 +673,19 @@ function syncSortChipUi(filterRow) {
     });
 }
 
-function applySortToDOM(tasks, taskList, dataFor) {
+function applySortToDOM(tasks, taskList, dataFor, routineTasks) {
     if (currentSort === 'default') {
-        // Restore original DOM order if we have a saved order, THEN drop it so
-        // the next non-default sort captures the order as it stands now (a task
-        // added or dragged meanwhile belongs in the next baseline).
-        if (originalTaskOrder) {
-            originalTaskOrder.forEach(id => {
-                const el = taskList.querySelector(DATA_SELECTORS.elementByTaskId(id));
-                if (el) taskList.appendChild(el);
-            });
-            originalTaskOrder = null;
+        // Default is the routine's own order, read from state. Until Dec 2026
+        // the order was a list of ids captured before the first sort, shared
+        // by every routine: sorting in one and pressing Default in another
+        // restored the first one's ids, found none, and left the list sorted.
+        if (domSorted) {
+            restoreRoutineOrder(taskList, routineTasks);
+            domSorted = false;
         }
         return;
     }
-
-    // Capture original order the first time we apply a non-default sort
-    if (!originalTaskOrder) {
-        originalTaskOrder = tasks.map(t => t.dataset.taskId).filter(Boolean);
-    }
+    domSorted = true;
 
     // One comparator shared with the Focus view (utils/taskSort.js), on STATE
     // records: the Task tab must browse exactly this order. Rows without a
@@ -513,6 +697,18 @@ function applySortToDOM(tasks, taskList, dataFor) {
     });
 
     sorted.forEach(el => taskList.appendChild(el));
+}
+
+/**
+ * Put the rows back in the routine's order (state), the order Default shows.
+ * @param {Element} taskList
+ * @param {Array<Object>} routineTasks
+ */
+function restoreRoutineOrder(taskList, routineTasks) {
+    for (const task of routineTasks) {
+        const el = taskList.querySelector(DATA_SELECTORS.elementByTaskId(task.id));
+        if (el) taskList.appendChild(el);
+    }
 }
 
 /**
@@ -614,7 +810,7 @@ function applyFiltersAndSort(query) {
     const themes = deps.vocabThemeManager;
 
     // 1. Apply sort (reorders DOM nodes in the active list)
-    applySortToDOM(tasks, taskList, dataFor);
+    applySortToDOM(tasks, taskList, dataFor, routine?.tasks ?? []);
     // Flag the sorted view so reordering (drag + move arrows) pauses — see
     // DOM_CLASSES.TASKS_SORTED. Cleared again by Default / resetSearch().
     deps.getBody?.()?.classList.toggle(DOM_CLASSES.TASKS_SORTED, currentSort !== 'default');
@@ -650,20 +846,26 @@ function applyFiltersAndSort(query) {
  * @param {number} taskCount - Number of tasks in the list
  */
 export function updateSearchVisibility(taskCount) {
+    // First: a render for another routine must not clear the view being left.
+    syncRoutineView();
     const deps = di.resolve();
     const container = deps.getElementById(DOM_IDS.TASK_SEARCH_CONTAINER);
 
     if (!container) return;
 
-    if (taskCount >= TASK_THRESHOLD) {
+    // The routine's own count (state), not the rows on screen: with completed
+    // tasks moved to their own list, #taskList holds fewer rows than the
+    // routine has tasks. The caller's count is the fallback before state.
+    const routine = getActiveRoutine(deps.AppState.get());
+    const count = routine ? (routine.tasks || []).length : taskCount;
+    if (count >= TASK_THRESHOLD) {
         container.style.display = 'flex';
     } else {
         container.style.display = 'none';
-        // Reset search state when hidden
-        if (isSearchExpanded) {
-            clearSearch();
-            collapseSearch();
-        }
+        // No button, no search: a collapsed search, filter or sort left on
+        // would go on hiding or ordering tasks with nothing on screen to turn
+        // it off. Until Dec 2026 only an open search was cleared here.
+        if (isSearchExpanded || isListNarrowed()) resetSearch();
     }
     syncTitleReach();
 }
@@ -697,6 +899,7 @@ export function getTaskCount() {
  * box, a priority, a due date, a rename — which re-renders nothing.
  */
 export function reapplyActiveFilter() {
+    syncRoutineView();
     const deps = di.resolve();
     const input = deps.getElementById(DOM_IDS.TASK_SEARCH_INPUT);
     const query = input?.value || '';
@@ -725,6 +928,9 @@ export function reapplyActiveFilter() {
  * @returns {void}
  */
 function onTaskStateChange() {
+    // A switch can come with no render of its own yet: move the controls to
+    // the routine now open before judging whether its list is narrowed.
+    syncRoutineView();
     if (_refilterQueued || !isListNarrowed()) return;
     _refilterQueued = true;
     queueMicrotask(() => {
@@ -742,6 +948,11 @@ function onTaskStateChange() {
 export function destroyTaskSearch() {
     _listeners.forEach(([el, evt, fn]) => el.removeEventListener(evt, fn));
     _listeners = [];
+    if (_viewSaveTimer) {
+        clearTimeout(_viewSaveTimer);
+        _viewSaveTimer = null;
+    }
+    _viewRoutineId = null;
     if (_titleReachObserver) {
         _titleReachObserver.disconnect();
         _titleReachObserver = null;
@@ -756,25 +967,17 @@ export function destroyTaskSearch() {
 }
 
 /**
- * Reset search state (called when switching routines).
- * Restores original DOM task order and resets all chips to defaults.
+ * Put the open routine's view back to clean: no text, All, Default, bar
+ * closed, rows in the routine's own order. The clean view is saved, which
+ * removes the routine's saved view. Called when the search button hides
+ * (updateSearchVisibility), and by tests. A routine SWITCH does not call it:
+ * each routine keeps its own view (syncRoutineView).
  */
 export function resetSearch() {
     const deps = di.resolve();
 
-    // Restore original DOM order if tasks were sorted
-    if (originalTaskOrder) {
-        const taskList = deps.getElementById(DOM_IDS.TASK_LIST);
-        if (taskList) {
-            originalTaskOrder.forEach(id => {
-                const el = taskList.querySelector(DATA_SELECTORS.elementByTaskId(id));
-                if (el) taskList.appendChild(el);
-            });
-        }
-        originalTaskOrder = null;
-    }
-
-    // Reset filter/sort state
+    // Reset filter/sort state; clearSearch's pass below puts the rows back
+    // in the routine's order (applySortToDOM with Default).
     currentFilter = 'all';
     currentSort = 'default';
     currentSortDirection = SORT_DIRECTION.ASC;

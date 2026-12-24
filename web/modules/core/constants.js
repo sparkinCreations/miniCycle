@@ -324,7 +324,8 @@ export const DEBOUNCE = Object.freeze({
     UNDO_MIN_INTERVAL: 300,        // 300ms - Minimum interval between undo snapshots
     CONCURRENT_MOD_CONFLICT: 1000, // 1s - Threshold for concurrent modification detection
     DUE_DATE_NOTIFY_SYNC: 250,     // 250ms - Coalesce a burst of state writes before re-planning the due-date system notifications
-    SEARCH_RESULT_ANNOUNCE: 500    // 500ms - Wait for typing to settle before announcing a result count. Announcing per keystroke makes a screen reader unusable while typing
+    SEARCH_RESULT_ANNOUNCE: 500,   // 500ms - Wait for typing to settle before announcing a result count. Announcing per keystroke makes a screen reader unusable while typing
+    TASK_SEARCH_VIEW_SAVE: 400     // 400ms - Wait for typing to pause before saving the routine's search (taskSearch): one save per pause, not per letter
 });
 
 /**
@@ -495,6 +496,7 @@ export const LIMITS = Object.freeze({
     ROUTINE_BROWSER_TILE_TASKS: 4, // Browse Routines grid: tasks a tile shows before "+N more"
     ROUTINE_BROWSER_TILE_TASKS_PHONE: 3, // …on a phone (BREAKPOINTS.BROWSE_PHONE_MAX), where the tiles are narrow and a longer list made the grid too long (the user, Oct 2026)
     MAX_SPECIFIC_DATES: 366,       // Max specificDates entries per recurring task (a year of dailies). Shared by BOTH producers — the .mcyc importer (which truncates) and the panel's Add button (which refuses and notifies). Was import-only, so the panel had no cap at all and the two disagreed
+    TASK_SEARCH_QUERY_MAX: 200,     // A routine's saved search text is kept to this many characters (taskSearch, appState.routineViews)
     TASK_SEARCH_MIN_TASKS: 3,       // The task search button shows once the open routine has this many tasks (taskSearch), and the Help window's search tip waits for the same
     RECURRING_SEARCH_THRESHOLD: 5,  // Show the recurring panel's search only once the list is long enough to scroll past. Below this a search box is chrome, not help — the whole list is already on screen
     DYNAMIC_CACHE_ENTRIES: 100,    // Max entries in service worker dynamic cache

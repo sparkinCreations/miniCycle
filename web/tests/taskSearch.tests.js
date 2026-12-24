@@ -119,8 +119,19 @@ export async function runTaskSearchTests(resultsDiv) {
             appState: { activeRoutineId: 'r1' }
         };
         const listeners = new Map();
+        const writes = [];
         return {
             get: () => state,
+            // Runs the producer on the live state, like AppState.update, and
+            // records each write's options (the saved view must be a system write).
+            update: (producer, immediate, options) => {
+                const before = structuredClone(state);
+                producer(state);
+                writes.push({ immediate, options });
+                listeners.forEach(fn => fn(state, before));
+                return Promise.resolve();
+            },
+            writes,
             subscribe: (key, fn) => { listeners.set(key, fn); },
             unsubscribe: (key) => listeners.delete(key),
             listenerCount: () => listeners.size,
@@ -153,6 +164,10 @@ export async function runTaskSearchTests(resultsDiv) {
             getBody: () => document.body,
             safeAddEventListener: (el, e, fn) => el?.addEventListener(e, fn)
         });
+        // The module takes up routine r1's view (clean), as it does at boot,
+        // before any text is put in the box (a first sight of a routine shows
+        // that routine's saved view).
+        mod.reapplyActiveFilter();
         return {
             hidden: () => [...root.querySelectorAll('.task')].filter(el => el.style.display === 'none').length,
             setQuery: (v) => { document.getElementById('task-search-input').value = v; },
@@ -265,9 +280,9 @@ export async function runTaskSearchTests(resultsDiv) {
     // ============================================
     // ↕️ Sort chips — Default restores the manual order
     //
-    // Sorting is DOM node order, captured into originalTaskOrder on the first
-    // non-default sort. Pressing Default is the ONLY way back to the order the
-    // user arranged by hand, so a Default that does not restore silently
+    // Sorting is DOM node order; Default puts the rows back in the routine's
+    // own order (state). Pressing Default is the ONLY way back to the order
+    // the user arranged by hand, so a Default that does not restore silently
     // strands the list in the last sort's order.
     // ============================================
     resultsDiv.innerHTML += '<h4 class="test-section">↕️ Sort chips</h4>';
@@ -629,6 +644,206 @@ export async function runTaskSearchTests(resultsDiv) {
         } finally {
             list.cleanup();
         }
+    });
+
+    // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">🗂️ Each routine keeps its own search (Dec 2026)</h4>';
+
+    const { UI_TIMEOUTS, LIMITS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+    const afterSave = () => new Promise(resolve => setTimeout(resolve, UI_TIMEOUTS.TASK_SEARCH_VIEW_SAVE + 60));
+
+    /**
+     * Two routines in a real-shaped DOM, with a render() that does what
+     * taskRenderer does: rebuild the rows for the open routine, then
+     * updateSearchVisibility and reapplyActiveFilter. `views` seeds
+     * appState.routineViews, as a reload with saved views would.
+     */
+    function buildRoutines({ views } = {}) {
+        const root = document.createElement('div');
+        root.id = 'search-probe-root';
+        root.innerHTML = `
+            <div id="task-search-container">
+              <button id="task-search-btn"><span class="task-search-count"></span></button>
+              <div id="task-search-input-row" class="hidden">
+                <input id="task-search-input" type="text" />
+                <button id="task-search-clear"></button>
+              </div>
+              <div id="task-filter-sort-row" class="hidden">
+                <div class="filter-chip-group collapsed">
+                  <button class="filter-chip active" data-filter="all" aria-pressed="true">All</button>
+                  <button class="filter-chip" data-filter="incomplete" aria-pressed="false">Incomplete</button>
+                </div>
+                <div class="sort-chip-group">
+                  <button class="sort-chip active" data-sort="default" aria-pressed="true">Default</button>
+                  <button class="sort-chip" data-sort="az" aria-pressed="false">A-Z</button>
+                </div>
+              </div>
+            </div>
+            <ul id="taskList"></ul>`;
+        document.body.appendChild(root);
+        const AppState = stateWith([{ id: 'a1', text: 'Tuesday stretch' }, { id: 'a2', text: 'Read book' }, { id: 'a3', text: 'Monday run', completed: true }]);
+        const state = AppState.get();
+        state.data.routine.r2 = { theme: 'classic', tasks: [{ id: 'b1', text: 'Wash car' }, { id: 'b2', text: 'Call mom' }, { id: 'b3', text: 'Pay bills' }] };
+        state.data.routine.r3 = { theme: 'classic', tasks: [{ id: 'c1', text: 'Only two' }, { id: 'c2', text: 'tasks here' }] };
+        if (views) state.appState.routineViews = structuredClone(views);
+        const render = () => {
+            const tasks = state.data.routine[state.appState.activeRoutineId].tasks;
+            document.getElementById('taskList').replaceChildren(...tasks.map(t => {
+                const li = document.createElement('li');
+                li.className = 'task';
+                li.dataset.taskId = t.id;
+                li.innerHTML = '<span class="task-text"></span>';
+                li.firstChild.textContent = t.text;
+                return li;
+            }));
+            mod.updateSearchVisibility(tasks.length);
+            mod.reapplyActiveFilter();
+        };
+        mod.destroyTaskSearch();
+        mod.setTaskSearchDependencies({
+            AppState, vocabThemeManager: themes,
+            getElementById: (id) => document.getElementById(id),
+            querySelectorAll: (sel) => document.querySelectorAll(sel),
+            getBody: () => document.body,
+            safeAddEventListener: (el, e, fn) => el?.addEventListener(e, fn)
+        });
+        render();
+        mod.initTaskSearch();
+        const input = () => document.getElementById('task-search-input');
+        return {
+            AppState, state, render,
+            type: (text) => { input().value = text; input().dispatchEvent(new Event('input')); },
+            query: () => input().value,
+            open: () => !document.getElementById('task-search-input-row').classList.contains('hidden'),
+            shown: () => [...document.querySelectorAll('#taskList .task')].filter(el => el.style.display !== 'none').map(el => el.dataset.taskId).join(','),
+            order: () => [...document.querySelectorAll('#taskList .task')].map(el => el.dataset.taskId).join(','),
+            chip: (sel) => document.querySelector(sel),
+            // A switch as the app makes it: one state write, then a render.
+            switchTo: async (id) => { await AppState.update(st => { st.appState.activeRoutineId = id; }); render(); },
+            searchButton: () => document.getElementById('task-search-btn'),
+            cleanup: () => { mod.destroyTaskSearch(); root.remove(); }
+        };
+    }
+
+    await test('a search in one routine stays with it: the next routine opens clean, and the first has it back', async () => {
+        const w = buildRoutines();
+        try {
+            w.searchButton().click();
+            w.type('day');
+            if (w.shown() !== 'a1,a3') throw new Error(`A shows ${w.shown()}`);
+            await w.switchTo('r2');
+            if (w.query() !== '' || w.open() || w.shown() !== 'b1,b2,b3') throw new Error(`B is not clean: "${w.query()}", open ${w.open()}, shows ${w.shown()}`);
+            await w.switchTo('r1');
+            if (w.query() !== 'day' || !w.open() || w.shown() !== 'a1,a3') throw new Error(`A came back as "${w.query()}", open ${w.open()}, shows ${w.shown()}`);
+        } finally { w.cleanup(); }
+    });
+
+    await test('a switch straight after typing (before the save) still keeps the text for the routine it was typed in', async () => {
+        const w = buildRoutines();
+        try {
+            w.searchButton().click();
+            w.type('book');
+            await w.switchTo('r2');          // no wait: the save is still pending
+            await afterSave();
+            if (w.state.appState.routineViews?.r1?.query !== 'book') throw new Error(`saved for r1: ${JSON.stringify(w.state.appState.routineViews)}`);
+            if (w.state.appState.routineViews?.r2) throw new Error('the text was saved for the routine switched to');
+        } finally { w.cleanup(); }
+    });
+
+    await test('filter and sort are kept per routine; Default in a routine never uses another routine\'s order', async () => {
+        const w = buildRoutines();
+        try {
+            w.searchButton().click();
+            w.chip('.sort-chip[data-sort="az"]').click();
+            if (w.order() !== 'a3,a2,a1') throw new Error(`A sorted A–Z: ${w.order()}`);
+            await w.switchTo('r2');
+            if (!w.chip('.sort-chip[data-sort="default"]').classList.contains('active') || document.body.classList.contains('tasks-sorted')) {
+                throw new Error('B arrived sorted (or with reordering paused)');
+            }
+            w.searchButton().click();
+            w.chip('.sort-chip[data-sort="az"]').click();
+            w.chip('.sort-chip[data-sort="default"]').click();
+            if (w.order() !== 'b1,b2,b3') throw new Error(`B's Default: ${w.order()}`);
+            await w.switchTo('r1');
+            if (w.order() !== 'a3,a2,a1' || !document.body.classList.contains('tasks-sorted')) throw new Error(`A lost its sort: ${w.order()}`);
+            w.chip('.filter-chip[data-filter="all"]').click();           // expand the group
+            w.chip('.filter-chip[data-filter="incomplete"]').click();    // choose
+            await w.switchTo('r2');
+            if (w.shown() !== 'b1,b2,b3') throw new Error(`B took A's filter: ${w.shown()}`);
+            await w.switchTo('r1');
+            if (w.shown() !== 'a2,a1') throw new Error(`A's filter: ${w.shown()}`);
+        } finally { w.cleanup(); document.body.classList.remove('tasks-sorted'); }
+    });
+
+    await test('the view is saved with the data as a system write (no Undo step), and a clean view saves nothing', async () => {
+        const w = buildRoutines();
+        try {
+            w.searchButton().click();
+            w.type('d');
+            w.type('da');
+            w.type('day');
+            await afterSave();
+            const saved = w.state.appState.routineViews?.r1;
+            if (!saved || saved.query !== 'day' || saved.open !== true || saved.filter !== 'all' || saved.sort !== 'default') throw new Error(`saved: ${JSON.stringify(saved)}`);
+            const writes = w.AppState.writes.filter(x => x.options);
+            if (writes.length !== 1) throw new Error(`typing saved ${writes.length} times, not once`);
+            if (writes[0].options.system !== true) throw new Error('the save is not a system write');
+            w.type('');
+            await afterSave();
+            if (w.state.appState.routineViews !== undefined) throw new Error(`a cleared search left ${JSON.stringify(w.state.appState.routineViews)}`);
+            const before = w.AppState.writes.length;
+            await w.switchTo('r2');
+            await w.switchTo('r1');
+            await afterSave();
+            if (w.AppState.writes.length !== before + 2) throw new Error('switching between clean routines wrote views');
+        } finally { w.cleanup(); }
+    });
+
+    await test('after a reload a routine opens as it was saved: text, bar, filter, sort', async () => {
+        const w = buildRoutines({ views: { r1: { query: 'day', filter: 'incomplete', sort: 'az', direction: 'desc', open: false } } });
+        try {
+            if (w.query() !== 'day' || w.open()) throw new Error(`box "${w.query()}", open ${w.open()}`);
+            if (w.shown() !== 'a1') throw new Error(`shows ${w.shown()}`);
+            if (!w.chip('.filter-chip[data-filter="incomplete"]').classList.contains('active')) throw new Error('the filter chip is not on');
+            if (!w.chip('.sort-chip[data-sort="az"]').classList.contains('active')) throw new Error('the sort chip is not on');
+            await new Promise(resolve => setTimeout(resolve, 0));   // the button's count follows each pass in a microtask
+            if (!w.searchButton().classList.contains('task-search-btn--filtering')) throw new Error('a closed bar that filters must say so on the button');
+            if (document.activeElement === document.getElementById('task-search-input')) throw new Error('reopening a view took the focus');
+        } finally { w.cleanup(); document.body.classList.remove('tasks-sorted'); }
+    });
+
+    await test('a saved view this build cannot show falls back: unknown filter or sort, text past the limit', async () => {
+        const long = 'x'.repeat(LIMITS.TASK_SEARCH_QUERY_MAX + 50);
+        const w = buildRoutines({ views: { r1: { query: long, filter: 'from-the-future', sort: 'nope', direction: 'sideways', open: true } } });
+        try {
+            if (w.query().length !== LIMITS.TASK_SEARCH_QUERY_MAX) throw new Error(`text length ${w.query().length}`);
+            if (!w.chip('.filter-chip[data-filter="all"]').classList.contains('active')) throw new Error('an unknown filter did not fall back to All');
+            if (!w.chip('.sort-chip[data-sort="default"]').classList.contains('active')) throw new Error('an unknown sort did not fall back to Default');
+        } finally { w.cleanup(); }
+    });
+
+    await test('a routine too small for search does not wipe another routine\'s search, and drops its own', async () => {
+        const w = buildRoutines({ views: { r3: { query: 'two', filter: 'all', sort: 'default', direction: 'asc', open: false } } });
+        try {
+            w.searchButton().click();
+            w.type('book');
+            await w.switchTo('r3');          // two tasks: no search button
+            await afterSave();
+            if (w.state.appState.routineViews?.r1?.query !== 'book') throw new Error(`r1 lost its search: ${JSON.stringify(w.state.appState.routineViews)}`);
+            if (w.shown() !== 'c1,c2') throw new Error(`a hidden search still filters r3: ${w.shown()}`);
+            if (w.state.appState.routineViews?.r3) throw new Error('r3 kept a search it has no button for');
+        } finally { w.cleanup(); }
+    });
+
+    await test('a deleted routine\'s saved view goes with it', async () => {
+        const w = buildRoutines({ views: { r2: { query: 'car', filter: 'all', sort: 'default', direction: 'asc', open: true } } });
+        try {
+            await w.switchTo('r2');
+            await w.AppState.update(st => { delete st.data.routine.r2; st.appState.activeRoutineId = 'r1'; });
+            w.render();
+            await afterSave();
+            if (w.state.appState.routineViews?.r2) throw new Error(`still saved: ${JSON.stringify(w.state.appState.routineViews)}`);
+        } finally { w.cleanup(); }
     });
 
     // ============================================
