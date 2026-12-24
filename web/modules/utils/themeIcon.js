@@ -13,7 +13,7 @@
  *
  * @module utils/themeIcon
  */
-import { createIconElement, getIcon } from './icons.js';
+import { createIconElement, getIcon as getSvgIcon } from './icons.js';
 import { getIcon as getLensIcon, getIconName } from '../labels/labelResolver.js';
 
 /**
@@ -23,7 +23,7 @@ import { getIcon as getLensIcon, getIconName } from '../labels/labelResolver.js'
  */
 export function themeIconName(def) {
     const name = def?.icons?.iconName ?? def?.icon;
-    return typeof name === 'string' && name && getIcon(name) ? name : null;
+    return typeof name === 'string' && name && getSvgIcon(name) ? name : null;
 }
 
 /**
@@ -69,7 +69,7 @@ export function setIconAndText(el, def, text, opts = {}) {
 export function themeIconHtml(def, { emoji = '', className = '' } = {}) {
     const name = themeIconName(def);
     const cls = `icon theme-icon ${className}`.trim();
-    if (name) return `<span class="${cls}" aria-hidden="true">${getIcon(name)}</span>`;
+    if (name) return `<span class="${cls}" aria-hidden="true">${getSvgIcon(name)}</span>`;
     return emoji ? `<span class="${cls}" aria-hidden="true">${emoji}</span>` : '';
 }
 
@@ -97,7 +97,7 @@ export function themeNotice(def, text, emoji = '') {
  */
 export function cycleCompleteMarkHtml() {
     const drawn = getIconName('cycleComplete');
-    return drawn ? getIcon(drawn) : getLensIcon('cycleComplete');
+    return drawn ? getSvgIcon(drawn) : getLensIcon('cycleComplete');
 }
 
 /**
@@ -107,5 +107,5 @@ export function cycleCompleteMarkHtml() {
  * @returns {string}
  */
 export function clearMarkHtml() {
-    return getIcon('broom-color');
+    return getSvgIcon('broom-color');
 }
