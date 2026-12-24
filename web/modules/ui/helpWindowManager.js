@@ -40,13 +40,14 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, INTERVALS, LIMITS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, BREAKPOINTS } from '../core/constants.js';
+import { UI_TIMEOUTS, INTERVALS, LIMITS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, BREAKPOINTS, MEDIA_QUERIES } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon as getSvgIcon } from '../utils/icons.js';
 import { runsAsInstalledApp } from '../utils/userManualLink.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { themeWordVars } from '../labels/themeWords.js';
 import { announce } from '../utils/announce.js';
+import { appShortcutText, undoShortcutText } from '../utils/keyboardNav.js';
 import { getHelpLine, setHelpLineListener, isHelpWindowOn } from './helpLineRegistry.js';
 
 // Vertical chrome above/below the task view — MUST match task-list.css
@@ -102,8 +103,75 @@ const LABEL_ROTATING_TIPS = Object.freeze([
         onTap: (manager) => manager.recallLastMessage(),   // "tap here" does what it says
         recallable: false                                  // or it would become "the last message"
     },
-    { id: 'drag-notifications', labelKey: 'help.tipDragNotifications' }
+    { id: 'drag-notifications', labelKey: 'help.tipDragNotifications' },
+    // How to open a task's buttons depends on the device and on Settings:
+    // the three dots when they are on, else hover with a mouse, else a long
+    // press (the same three ways the Task Timer's introduction names).
+    { id: 'task-buttons', view: 'home', labelKey: () => taskButtonsTipKey() },
+    // Press and hold shows an icon's name on a touch screen only.
+    { id: 'icon-names', labelKey: 'help.tipIconNames', when: () => !hasHoverPointer() },
+    // The search button only exists once the routine has enough tasks.
+    {
+        id: 'search',
+        view: 'home',
+        action: 'search',
+        labelKey: 'help.tipSearch',
+        when: (manager, state) => activeTaskCount(state) >= LIMITS.TASK_SEARCH_MIN_TASKS
+    },
+    // Not once the Task Timer has been added (requestedEnabled, pluginController).
+    {
+        id: 'task-timer',
+        labelKey: 'help.tipTaskTimer',
+        when: (manager, state) => state?.plugins?.taskTimer?.requestedEnabled !== true
+    },
+    // Keyboard shortcuts, where there is a mouse (and so most likely a keyboard).
+    {
+        id: 'focus-shortcut',
+        view: 'home',
+        labelKey: 'help.tipFocusShortcut',
+        vars: () => ({ focusKeys: appShortcutText('F') }),
+        when: () => hasHoverPointer()
+    },
+    {
+        id: 'undo-shortcuts',
+        labelKey: 'help.tipUndoShortcuts',
+        vars: () => ({ undoKeys: undoShortcutText('undo'), redoKeys: undoShortcutText('redo'), steps: LIMITS.UNDO_STACK }),
+        when: () => hasHoverPointer()
+    },
+    // Focus View's own tips. The Help window shows on its Routine tab.
+    { id: 'focus-move', view: 'focus', labelKey: 'help.tipFocusMove' },
+    { id: 'focus-leave', view: 'focus', labelKey: 'help.tipFocusLeave' },
+    { id: 'focus-menu', view: 'focus', labelKey: 'help.tipFocusMenu' }
 ]);
+
+/** The ids of the tips kept here, so the tips file cannot reuse one (tests). */
+export const LABEL_ROTATING_TIP_IDS = Object.freeze(LABEL_ROTATING_TIPS.map((tip) => tip.id));
+
+/** A mouse or trackpad that can hover (task buttons show on hover then). */
+function hasHoverPointer() {
+    return typeof window.matchMedia === 'function' && window.matchMedia(MEDIA_QUERIES.HOVER_POINTER).matches;
+}
+
+/**
+ * The label for "how to open a task's buttons" on this device.
+ * @returns {string}
+ */
+function taskButtonsTipKey() {
+    const settings = _deps.AppState?.get?.()?.settings || {};
+    if (settings.showThreeDots === true) return 'help.tipTaskButtonsThreeDots';
+    return hasHoverPointer() ? 'help.tipTaskButtonsHover' : 'help.tipTaskButtonsLongPress';
+}
+
+/**
+ * How many tasks the open routine has (from state, never the DOM).
+ * @param {Object|null} state
+ * @returns {number}
+ */
+function activeTaskCount(state) {
+    if (!state) return 0;
+    const routine = getRoutine(state, getActiveRoutineId(state));
+    return Array.isArray(routine?.tasks) ? routine.tasks.length : 0;
+}
 
 // Same file the loading screen and the Tips archive read (features/tipArchive.js
 // explains why it is root-absolute and outside the label system). Its
@@ -1333,12 +1401,13 @@ export class HelpWindowManager {
     /**
      * The shape shared by one-line tips: an optional icon, the label's text.
      * @param {string} labelKey - getLabel() key of the tip text
-     * @param {{icon?: string|null, text?: string|null}} [opts] - an ICONS name
-     *   in front of the text; plain text to show instead of a label (escaped)
+     * @param {{icon?: string|null, text?: string|null, vars?: Object|null}} [opts] - an ICONS name
+     *   in front of the text; plain text to show instead of a label (escaped);
+     *   more label vars (app text and numbers only, never user text)
      * @returns {HelpMessage}
      * @private
      */
-    _tipMessage(labelKey, { icon = null, text = null } = {}) {
+    _tipMessage(labelKey, { icon = null, text = null, vars = null } = {}) {
         return {
             kind: 'tip',
             key: `tip:${labelKey || text}`,
@@ -1352,7 +1421,8 @@ export class HelpWindowManager {
             render: () => {
                 // Tips may name the theme's words; those vars are label / theme
                 // text, never user text. Text from the tips file is escaped.
-                const tipText = text !== null ? escapeHtml(text) : getLabel(labelKey, { vars: themeWordVars() });
+                // `vars` are key names and numbers from the app, never user text.
+                const tipText = text !== null ? escapeHtml(text) : getLabel(labelKey, { vars: themeWordVars(vars || {}) });
                 const iconSvg = icon ? getSvgIcon(icon) : '';
                 const iconHtml = iconSvg ? `<span class="icon help-window-icon" aria-hidden="true">${iconSvg}</span> ` : '';
                 return `
@@ -1482,7 +1552,10 @@ export class HelpWindowManager {
         const shown = (id) => count(saved, id) + count(unsaved, id);
         const inFocusView = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
 
-        const all = LABEL_ROTATING_TIPS.filter((tip) => !tip.when || tip.when(this))
+        // A tip with a `view` shows only there; one with none, in both views.
+        const state = _deps.AppState?.get?.() || null;
+        const view = inFocusView ? 'focus' : 'home';
+        const all = LABEL_ROTATING_TIPS.filter((tip) => (!tip.view || tip.view === view) && (!tip.when || tip.when(this, state)))
             .concat(inFocusView ? [] : (rotatingTipPool || []));
         const open = all.filter((tip) => shown(tip.id) < LIMITS.HELP_ROTATING_TIP_MAX_SHOWS &&
             !(tip.action && count(uses, tip.action) >= LIMITS.HELP_ROTATING_TIP_RETIRE_USES));
@@ -1516,7 +1589,13 @@ export class HelpWindowManager {
         if (!tip) return false;
 
         this._lastRotatingTipAt = now;
-        const message = this._tipMessage(tip.labelKey || null, { icon: 'lightbulb', text: tip.labelKey ? null : tip.tip });
+        // A label tip may pick its label for this device, and fill in keys.
+        const labelKey = typeof tip.labelKey === 'function' ? tip.labelKey(this) : (tip.labelKey || null);
+        const message = this._tipMessage(labelKey, {
+            icon: 'lightbulb',
+            text: labelKey ? null : tip.tip,
+            vars: typeof tip.vars === 'function' ? tip.vars() : null
+        });
         return this._enqueue(Object.assign(message, {
             kind: 'rotating-tip',
             key: `rotating:${tip.id}`,

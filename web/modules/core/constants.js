@@ -495,6 +495,7 @@ export const LIMITS = Object.freeze({
     ROUTINE_BROWSER_TILE_TASKS: 4, // Browse Routines grid: tasks a tile shows before "+N more"
     ROUTINE_BROWSER_TILE_TASKS_PHONE: 3, // …on a phone (BREAKPOINTS.BROWSE_PHONE_MAX), where the tiles are narrow and a longer list made the grid too long (the user, Oct 2026)
     MAX_SPECIFIC_DATES: 366,       // Max specificDates entries per recurring task (a year of dailies). Shared by BOTH producers — the .mcyc importer (which truncates) and the panel's Add button (which refuses and notifies). Was import-only, so the panel had no cap at all and the two disagreed
+    TASK_SEARCH_MIN_TASKS: 3,       // The task search button shows once the open routine has this many tasks (taskSearch), and the Help window's search tip waits for the same
     RECURRING_SEARCH_THRESHOLD: 5,  // Show the recurring panel's search only once the list is long enough to scroll past. Below this a search box is chrome, not help — the whole list is already on screen
     DYNAMIC_CACHE_ENTRIES: 100,    // Max entries in service worker dynamic cache
     NORMALIZATION_CACHE: 50,       // Max entries in recurring settings normalization cache

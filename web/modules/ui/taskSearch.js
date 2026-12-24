@@ -12,7 +12,7 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS, LIMITS } from '../core/constants.js';
 import { compareTasksBySort, SORT_DIRECTION, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getActiveRoutine } from '../utils/cycleMode.js';
@@ -22,7 +22,7 @@ import { prefersReducedMotion } from '../utils/motionPreference.js';
 // CONSTANTS
 // ============================================================================
 
-const TASK_THRESHOLD = 3; // Show search when this many tasks exist
+const TASK_THRESHOLD = LIMITS.TASK_SEARCH_MIN_TASKS; // Show search when this many tasks exist
 
 /** @returns {boolean} True on touch-primary devices (phones/tablets) */
 function _isMobileTouch() {

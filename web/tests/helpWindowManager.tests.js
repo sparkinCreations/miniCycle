@@ -27,9 +27,10 @@ import {
     setHelpWindowManagerDependencies,
     HelpWindowManager,
     initHelpWindowManager,
-    getHelpWindowManager
+    getHelpWindowManager,
+    LABEL_ROTATING_TIP_IDS
 } from '../modules/ui/helpWindowManager.js';
-import { UI_TIMEOUTS, LIMITS, DOM_CLASSES } from '../modules/core/constants.js';
+import { UI_TIMEOUTS, LIMITS, DOM_CLASSES, MEDIA_QUERIES } from '../modules/core/constants.js';
 import { getLabel } from '../modules/labels/labelResolver.js';
 import { VALID_ACTION_IDS } from '../modules/ui/actionUsage.js';
 import { registerHelpLine, refreshHelpLines, clearHelpLines } from '../modules/ui/helpLineRegistry.js';
@@ -1445,7 +1446,7 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
             ids.add(entry.id);
             assert(inApp.has(entry.tip), `"${entry.tip}" is not an inApp tip (the app would skip it)`);
             assert(!entry.action || VALID_ACTION_IDS.has(entry.action), `"${entry.action}" is not a Quick Actions id, so "${entry.id}" could never retire by use`);
-            assert(!['recall', 'drag-notifications'].includes(entry.id), `the id "${entry.id}" belongs to a tip kept in labels`);
+            assert(!LABEL_ROTATING_TIP_IDS.includes(entry.id), `the id "${entry.id}" belongs to a tip kept in labels`);
         });
     });
 
@@ -1619,6 +1620,90 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         const offered = manager._rotatingTipCandidates();
         assert(offered.length > 0, 'no tips at all in Focus View');
         assert(!offered.some((tip) => fileIds.has(tip.id)), 'a Home View tip was offered in Focus View');
+    });
+
+    // Dec 2026 tip audit: tips that are only true on some devices, with some
+    // settings or in one view live in labels and say when they apply.
+    const offeredIds = (manager) => manager._rotatingTipCandidates().map((tip) => tip.id);
+    const showOnly = (manager, state, id) => {
+        const shows = {};
+        manager._rotatingTipCandidates().forEach((tip) => { if (tip.id !== id) shows[tip.id] = LIMITS.HELP_ROTATING_TIP_MAX_SHOWS; });
+        state.settings.helpTipShows = shows;
+        idleLongEnough(manager);
+        assert(manager._maybeShowRotatingTip() === true, `the "${id}" tip did not show`);
+        return shownText();
+    };
+    const withHover = async (hover, fn) => {
+        const real = window.matchMedia;
+        window.matchMedia = (query) => ({ matches: query === MEDIA_QUERIES.HOVER_POINTER ? hover : real.call(window, query).matches, media: query, addEventListener() {}, removeEventListener() {} });
+        try { return await fn(); } finally { window.matchMedia = real; }
+    };
+
+    await test('the task-buttons tip names how this user opens them: three dots, hover, or a long press', async () => {
+        await withHover(false, async () => {
+            const { manager, state } = await makeManagerWithTips();
+            state.settings.showThreeDots = true;
+            assert(/⋮/.test(showOnly(manager, state, 'task-buttons')), `three dots on: "${shownText()}"`);
+        });
+        await withHover(true, async () => {
+            const { manager, state } = await makeManagerWithTips();
+            state.settings.showThreeDots = false;
+            assert(/^Hover over/.test(showOnly(manager, state, 'task-buttons')), `mouse, no dots: "${shownText()}"`);
+        });
+        await withHover(false, async () => {
+            const { manager, state } = await makeManagerWithTips();
+            state.settings.showThreeDots = false;
+            assert(/^Long-press/.test(showOnly(manager, state, 'task-buttons')), `touch, no dots: "${shownText()}"`);
+        });
+    });
+
+    await test('the search tip waits until the routine has enough tasks for the search button', async () => {
+        const { manager, state } = await makeManagerWithTips();
+        const tasks = state.data.routine['routine-main'].tasks;
+        tasks.length = 0;
+        for (let i = 0; i < LIMITS.TASK_SEARCH_MIN_TASKS - 1; i++) tasks.push({ id: `t${i}`, text: `Task ${i}` });
+        assert(!offeredIds(manager).includes('search'), 'the search tip is offered with no search button');
+        tasks.push({ id: 'last', text: 'Last' });
+        assert(offeredIds(manager).includes('search'), 'the search tip is not offered once the button shows');
+    });
+
+    await test('the Task Timer tip stops once the timer has been added', async () => {
+        const { manager, state } = await makeManagerWithTips();
+        assert(offeredIds(manager).includes('task-timer'), 'the Task Timer tip is not offered');
+        state.plugins = { taskTimer: { requestedEnabled: true } };
+        assert(!offeredIds(manager).includes('task-timer'), 'the Task Timer tip is offered to someone who added it');
+    });
+
+    await test('keyboard tips only with a mouse, and they name this platform\'s keys and the undo limit', async () => {
+        await withHover(false, async () => {
+            const { manager } = await makeManagerWithTips();
+            const ids = offeredIds(manager);
+            assert(!ids.includes('undo-shortcuts') && !ids.includes('focus-shortcut'), 'keyboard tips offered on a touch screen');
+            assert(ids.includes('icon-names'), 'the press-and-hold tip is not offered on a touch screen');
+        });
+        await withHover(true, async () => {
+            const { manager, state } = await makeManagerWithTips();
+            assert(!offeredIds(manager).includes('icon-names'), 'the press-and-hold tip is offered with a mouse');
+            const text = showOnly(manager, state, 'undo-shortcuts');
+            assert(/\+Z/.test(text) && text.includes(String(LIMITS.UNDO_STACK)) && !/\{/.test(text), `undo tip reads "${text}"`);
+        });
+    });
+
+    await test('Focus View tips only in Focus View, and Home View tips kept in labels only in Home View', async () => {
+        await withHover(true, async () => {
+            const { manager, state } = await makeManagerWithTips();
+            state.data.routine['routine-main'].tasks = Array.from({ length: LIMITS.TASK_SEARCH_MIN_TASKS }, (_, i) => ({ id: `t${i}`, text: `T${i}` }));
+            const focusOnly = ['focus-move', 'focus-leave', 'focus-menu'];
+            const homeOnly = ['task-buttons', 'search', 'focus-shortcut'];
+            let ids = offeredIds(manager);
+            assert(!focusOnly.some((id) => ids.includes(id)), `a Focus View tip in Home View: ${ids.join(', ')}`);
+            assert(homeOnly.every((id) => ids.includes(id)), `a Home View tip is missing: ${ids.join(', ')}`);
+            document.body.classList.add(DOM_CLASSES.FOCUS_MODE);
+            ids = offeredIds(manager);
+            assert(focusOnly.every((id) => ids.includes(id)), `a Focus View tip is missing: ${ids.join(', ')}`);
+            assert(!homeOnly.some((id) => ids.includes(id)), `a Home View tip in Focus View: ${ids.join(', ')}`);
+            assert(/Esc/.test(showOnly(manager, state, 'focus-leave')), `with a mouse the leave tip reads "${shownText()}"`);
+        });
     });
 
     await test('the "tap here to recall" tip is only offered once there is something to recall, and a tap on it recalls', async () => {

@@ -6,10 +6,10 @@
     "To-Do mode removes completed tasks like a traditional checklist",
     "Your progress is saved locally — no account needed",
     "The app works offline once loaded — perfect for on-the-go",
-    "Unlock new themes by completing cycles — 5 themes to discover"
+    "Unlock 4 more themes as you keep up your routines"
   ],
   "inApp": [
-    "Tap the ＋/－ button to add or remove task buttons",
+    "The ＋/－ button among a task's buttons picks which buttons your routine shows",
     "Use the routine button beside the mode menu to switch routines: the 📁 list, or Browse to flip through them",
     "Rather flip through your routines one at a time? Settings → Behavior → When you open routines, show: Browse",
     "In Browse, swipe or drag the cards to see the next routine, and tap the one in front to open it",
@@ -17,19 +17,33 @@
     "On a keyboard, Alt+Shift+S opens Settings, Alt+Shift+. the menu and Alt+? every shortcut (Option on a Mac)",
     "Like single-key shortcuts? Turn them on in Settings → Behavior: M for the menu, S for Settings, ? for the list",
     "Got a .mcyc file from someone? Import it from the menu, the routine list or Browse",
-    "Tap the paintbrush button to personalize colors and themes",
-    "Tap the moon button to switch to dark mode",
-    "Click your progress badge to see detailed completion stats",
+    "The paintbrush button personalizes colors and themes",
+    "The moon button switches dark mode on and off",
+    "The dots at the bottom take you to the Stats panel, with your cycles and badges",
     "The help window explains your routine's current status and mode",
-    "Check your task history for your routine in the stats modal",
+    "Your routine's history is in the Stats panel, under History",
     "Watch the logo — it animates when you complete tasks or reset a cycle",
     "Different vocabulary themes change how the app describes your tasks",
     "Want a walkthrough? Turn on Enable Tour Prompts in the menu under Help & Support",
-    "Drag tasks to reorder them by priority",
-    "Long-press a task to see quick options like edit and delete",
+    "Drag tasks to put them in the order you do them",
+    "A task's buttons (edit, priority, delete and more) open with a long-press, a hover, or its ⋮ button",
     "Set up recurring tasks to auto-add them on a schedule",
-    "Export your routine as a .mcyc file to share with others",
-    "Use the 🧹 broom button to auto-clear specific tasks on reset or when clearing completed"
+    "Download your routine as a .mcyc file to share it with others",
+    "Clear on Reset takes a task off the list when the routine resets. In To-Do mode it is called Marked for Clearing",
+    "Want a fresh list every morning? Turn on Auto-uncheck daily in the menu under Task Actions & Features",
+    "Focus View shows one task at a time: open it with the Focus View button beside the progress bar",
+    "On a keyboard, Alt+Shift+F turns Focus View on or off (Option on a Mac)",
+    "Made a mistake? Undo goes back up to 20 steps in each routine",
+    "On a keyboard, Ctrl+Z undoes and Ctrl+Y redoes (Cmd on a Mac)",
+    "Your data stays on this device. Back it up now and then: Settings → Data Management → Backup All Routines",
+    "Turn on due dates and reminders with the ＋/－ button, then set them from a task's buttons",
+    "Give a task a priority (High, Medium or Low) with the ! button among its buttons",
+    "Long list? The search button filters it down to the tasks you need",
+    "See how long your routine takes: add the Task Timer from the menu under Rewards & Extras → Plugins",
+    "Need a variation of a routine? Duplicate it from the menu under Routine Actions instead of starting over",
+    "Text too small? Change it in Settings → Accessibility → Font Size",
+    "The User Manual has a search box. Find it in the menu under Help & Support",
+    "Every tip is in the menu under Help & Support → Tips"
   ],
   "useCases": [
     "✈️ Pre-flight checklists",
@@ -44,17 +58,17 @@
   "helpWindow": [
     {
       "id": "personalize",
-      "tip": "Tap the paintbrush button to personalize colors and themes",
+      "tip": "The paintbrush button personalizes colors and themes",
       "action": "personalization"
     },
     {
       "id": "dark-mode",
-      "tip": "Tap the moon button to switch to dark mode",
+      "tip": "The moon button switches dark mode on and off",
       "action": "dark-mode"
     },
     {
       "id": "history",
-      "tip": "Check your task history for your routine in the stats modal",
+      "tip": "Your routine's history is in the Stats panel, under History",
       "action": "history"
     },
     {
@@ -64,7 +78,7 @@
     },
     {
       "id": "drag-reorder",
-      "tip": "Drag tasks to reorder them by priority"
+      "tip": "Drag tasks to put them in the order you do them"
     },
     {
       "id": "recurring",
@@ -73,8 +87,49 @@
     },
     {
       "id": "export",
-      "tip": "Export your routine as a .mcyc file to share with others",
+      "tip": "Download your routine as a .mcyc file to share it with others",
       "action": "export"
+    },
+    {
+      "id": "auto-uncheck",
+      "tip": "Want a fresh list every morning? Turn on Auto-uncheck daily in the menu under Task Actions & Features"
+    },
+    {
+      "id": "focus-view",
+      "tip": "Focus View shows one task at a time: open it with the Focus View button beside the progress bar"
+    },
+    {
+      "id": "undo",
+      "tip": "Made a mistake? Undo goes back up to 20 steps in each routine"
+    },
+    {
+      "id": "backup",
+      "tip": "Your data stays on this device. Back it up now and then: Settings → Data Management → Backup All Routines"
+    },
+    {
+      "id": "due-dates",
+      "tip": "Turn on due dates and reminders with the ＋/－ button, then set them from a task's buttons"
+    },
+    {
+      "id": "priority",
+      "tip": "Give a task a priority (High, Medium or Low) with the ! button among its buttons"
+    },
+    {
+      "id": "duplicate",
+      "tip": "Need a variation of a routine? Duplicate it from the menu under Routine Actions instead of starting over"
+    },
+    {
+      "id": "font-size",
+      "tip": "Text too small? Change it in Settings → Accessibility → Font Size"
+    },
+    {
+      "id": "user-manual-search",
+      "tip": "The User Manual has a search box. Find it in the menu under Help & Support",
+      "action": "user-manual"
+    },
+    {
+      "id": "tips-archive",
+      "tip": "Every tip is in the menu under Help & Support → Tips"
     }
   ]
 }

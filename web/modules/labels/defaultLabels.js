@@ -3218,7 +3218,20 @@ export const DEFAULT_LABELS = deepFreeze({
         // Rotating tips (helpWindowManager): shown now and then while the user is
         // idle. The rest of the pool is the "helpWindow" list in loading-tips.json.
         tipRecall:         { touch: 'Missed a message? Tap here to see the last one again.', pointer: 'Missed a message? Click here to see the last one again.' },
-        tipDragNotifications: 'You can drag a notification anywhere, and miniCycle remembers the spot.'
+        tipDragNotifications: 'You can drag a notification anywhere, and miniCycle remembers the spot.',
+        // Offered only where they are true: helpWindowManager's
+        // LABEL_ROTATING_TIPS says on which device, setting and view.
+        tipTaskButtonsThreeDots: { touch: 'Tap ⋮ on a {taskOne} for its buttons: edit, priority, delete and more.', pointer: 'Click ⋮ on a {taskOne} for its buttons: edit, priority, delete and more.' },
+        tipTaskButtonsHover:     'Hover over a {taskOne} to show its buttons: edit, priority, delete and more.',
+        tipTaskButtonsLongPress: 'Long-press a {taskOne} to show its buttons: edit, priority, delete and more.',
+        tipIconNames:            'Not sure what an icon does? Press and hold it to see its name without using it.',
+        tipSearch:               { touch: 'Long list? Tap the search button to filter it down to the {taskWord} you need.', pointer: 'Long list? Click the search button to filter it down to the {taskWord} you need.' },
+        tipTaskTimer:            'See how long your routine takes: add the Task Timer from the menu, under Rewards & Extras, then Plugins.',
+        tipFocusShortcut:        '{focusKeys} turns Focus View on or off.',
+        tipUndoShortcuts:        'Made a mistake? {undoKeys} undoes and {redoKeys} redoes, up to {steps} steps in each routine.',
+        tipFocusMove:            { touch: 'On the Task tab, swipe up or down on the card, or use ‹ ›, to look at other {taskWord}.', pointer: 'On the Task tab, use ‹ › to look at other {taskWord}.' },
+        tipFocusLeave:           { touch: 'The ✕ in the top-left corner takes you back to Home View.', pointer: 'Press Esc twice, or the ✕ in the top-left corner, to go back to Home View.' },
+        tipFocusMenu:            'Everything for Focus View is in the ⋯ menu at the top right: routines, dark mode, themes and more.'
     },
 
     // ========================================================================
