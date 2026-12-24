@@ -2347,6 +2347,7 @@ export const DOM_SELECTORS = Object.freeze({
     // shown alongside whichever hint CSS picks; blacked out in all-tasks-complete.
     EMPTY_STATE_PITCH: '.empty-state-pitch',
     EMPTY_STATE_HINT: '.empty-state-hint',
+    FOCUS_TASK_DOT: '.focus-task-dot',   // Focus View's Task tab in the Task | Routine | Stats switcher (the Help window's Task tab tips open it)
     EMPTY_STATE_HINT_VISIBLE: '.empty-state-hint-visible',
     // Shown INSTEAD of the text/hint pair above when body carries
     // DOM_CLASSES.ALL_TASKS_COMPLETE — see task-list.css.

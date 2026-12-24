@@ -1706,6 +1706,57 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         });
     });
 
+    // Dec 2026: nothing said the Task tab exists. Once, the first time it is there.
+    const withTaskDot = async (fn) => {
+        const dot = document.createElement('button');
+        dot.className = 'dot focus-task-dot';
+        let opened = 0;
+        dot.addEventListener('click', () => { opened++; });
+        document.body.appendChild(dot);
+        document.body.classList.add(DOM_CLASSES.FOCUS_MODE);
+        try { return await fn(dot, () => opened); } finally { dot.remove(); }
+    };
+
+    await test('the Task tab is introduced once in Focus View; a tap opens it; it is saved on the next touch, not while idle', async () => {
+        await withTaskDot(async (dot, opened) => {
+            const { manager, appState, state } = makeManager();
+            const calls = [];
+            const realUpdate = appState.update;
+            appState.update = (producer, immediate, options) => { calls.push(options); realUpdate(producer); };
+            assert(manager._maybeIntroduceTaskTab() === true, 'the Task tab was not introduced');
+            assert(manager.activeMessageKind === 'notice', `showing: ${manager.activeMessageKind}`);
+            assert(/Task tab/.test(shownText()), `the window reads "${shownText()}"`);
+            assert(manager._maybeIntroduceTaskTab() === false, 'introduced twice in one visit');
+            assert(calls.length === 0, 'saved while the app sat idle');
+            helpWindowEl.click();
+            assert(opened() === 1, 'a tap on the notice did not open the Task tab');
+            document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+            assert(state.settings.taskTabIntroduced === true, 'not remembered after the next touch');
+            assert(calls.length === 1 && calls[0]?.system === true, `the save is a user step: ${JSON.stringify(calls)}`);
+            const again = makeManager({ settings: { taskTabIntroduced: true } });
+            assert(again.manager._maybeIntroduceTaskTab() === false, 'introduced again after a reload');
+        });
+    });
+
+    await test('opening the Task tab first drops the introduction; none in Home View or during the first-run introduction', async () => {
+        await withTaskDot(async () => {
+            const { manager, state } = makeManager();
+            manager.showModeDescription('todo-mode');                 // something showing, so the notice waits
+            assert(manager._maybeIntroduceTaskTab() === true, 'not queued');
+            document.dispatchEvent(new CustomEvent('panelCarousel:changed', { detail: { id: 'focus-task-panel' } }));
+            manager.dismissMessage();
+            assert(manager.activeMessageKind !== 'notice', 'the introduction showed after the user had opened the tab');
+            document.body.dispatchEvent(new Event('keydown', { bubbles: true }));
+            assert(state.settings.taskTabIntroduced === true, 'opening the tab was not remembered');
+
+            document.body.classList.add(DOM_CLASSES.FIRST_RUN_WELCOME_ACTIVE);
+            assert(makeManager().manager._maybeIntroduceTaskTab() === false, 'introduced during the first-run introduction');
+            document.body.classList.remove(DOM_CLASSES.FIRST_RUN_WELCOME_ACTIVE);
+            document.body.classList.remove(DOM_CLASSES.FOCUS_MODE);
+            assert(makeManager().manager._maybeIntroduceTaskTab() === false, 'introduced in Home View, where there is no Task tab');
+        });
+    });
+
     await test('the "tap here to recall" tip is only offered once there is something to recall, and a tap on it recalls', async () => {
         const { manager, state } = await makeManagerWithTips();
         assert(!manager._rotatingTipCandidates().some((tip) => tip.id === 'recall'), 'the recall tip is offered with nothing to recall');

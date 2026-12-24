@@ -40,7 +40,7 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, INTERVALS, LIMITS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, BREAKPOINTS, MEDIA_QUERIES } from '../core/constants.js';
+import { UI_TIMEOUTS, INTERVALS, LIMITS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, BREAKPOINTS, MEDIA_QUERIES, EVENTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon as getSvgIcon } from '../utils/icons.js';
 import { runsAsInstalledApp } from '../utils/userManualLink.js';
@@ -141,8 +141,14 @@ const LABEL_ROTATING_TIPS = Object.freeze([
     // Focus View's own tips. The Help window shows on its Routine tab.
     { id: 'focus-move', view: 'focus', labelKey: 'help.tipFocusMove' },
     { id: 'focus-leave', view: 'focus', labelKey: 'help.tipFocusLeave' },
-    { id: 'focus-menu', view: 'focus', labelKey: 'help.tipFocusMenu' }
+    { id: 'focus-menu', view: 'focus', labelKey: 'help.tipFocusMenu' },
+    { id: 'focus-task-tab', view: 'focus', labelKey: 'help.tipFocusTaskTab', onTap: () => openTaskTab() }
 ]);
+
+/** Open Focus View's Task tab, as a tap on its tab in the switcher does. */
+function openTaskTab() {
+    document.querySelector(DOM_SELECTORS.FOCUS_TASK_DOT)?.click();
+}
 
 /** The ids of the tips kept here, so the tips file cannot reuse one (tests). */
 export const LABEL_ROTATING_TIP_IDS = Object.freeze(LABEL_ROTATING_TIPS.map((tip) => tip.id));
@@ -177,6 +183,9 @@ function activeTaskCount(state) {
 // explains why it is root-absolute and outside the label system). Its
 // "helpWindow" list names the inApp lines this window also shows.
 const TIPS_URL = '/modules/labels/loading-tips.json';
+
+// The Task tab's one-time introduction (_maybeIntroduceTaskTab).
+const TASK_TAB_NOTICE_KEY = 'notice:task-tab';
 let rotatingTipPool = null;      // [{ id, tip, action? }] once loaded; [] if the file could not be read
 let rotatingTipPoolLoading = null;
 
@@ -278,6 +287,7 @@ export class HelpWindowManager {
         this._rotatingTipInterval = null;
         this._rotatingTipStart = Math.floor(Math.random() * 100);   // where this visit starts in the pool
         this._unsavedTipShows = {};   // showings not yet written to settings.helpTipShows
+        this._taskTabIntroState = null;   // null | 'queued' | 'found' (not saved yet) | 'saved'
 
         this.init();
     }
@@ -593,10 +603,24 @@ export class HelpWindowManager {
         this._inputHandler = () => {
             this._lastInputAt = Date.now();
             this._saveRotatingTipShows();
+            this._saveTaskTabIntroduced();
         };
         document.addEventListener('pointerdown', this._inputHandler, true);
         document.addEventListener('keydown', this._inputHandler, true);
-        this._rotatingTipInterval = setInterval(() => this._maybeShowRotatingTip(), INTERVALS.HELP_ROTATING_TIP_CHECK);
+        this._rotatingTipInterval = setInterval(() => {
+            this._maybeIntroduceTaskTab();
+            this._maybeShowRotatingTip();
+        }, INTERVALS.HELP_ROTATING_TIP_CHECK);
+
+        // The Task tab's one-time introduction: offered when Focus View opens
+        // or the view changes, and settled when the user opens the tab.
+        this._carouselHandler = (e) => {
+            if (e.detail?.id === DOM_IDS.FOCUS_TASK_PANEL) this._taskTabFound();
+            else this._maybeIntroduceTaskTab();
+        };
+        this._focusOnHandler = () => this._maybeIntroduceTaskTab();
+        document.addEventListener(EVENTS.PANEL_CAROUSEL_CHANGED, this._carouselHandler);
+        document.addEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._focusOnHandler);
     }
 
     // ── the status line ──────────────────────────────────────────────────────
@@ -1651,6 +1675,74 @@ export class HelpWindowManager {
         }, false, { system: true });
     }
 
+    // ── the Task tab's introduction ──────────────────────────────────────────
+
+    /**
+     * Say once that Focus View's Task tab exists. Nothing pointed at it: it
+     * appears only after the first-run introduction, whose slides cannot name
+     * a tab that is not there yet (Dec 2026). Offered the first time the tab
+     * is there (Focus View, the introduction over) and never again once seen,
+     * or once the user has opened the tab themselves. A tap opens the tab.
+     * @returns {boolean} true if it was queued
+     * @private
+     */
+    _maybeIntroduceTaskTab() {
+        if (this._taskTabIntroState) return false;   // queued, or settled this visit
+        const appState = _deps.AppState;
+        if (!appState || typeof appState.isReady !== 'function' || !appState.isReady()) return false;
+        if (appState.get()?.settings?.taskTabIntroduced === true) return false;
+        const body = document.body.classList;
+        if (!body.contains(DOM_CLASSES.FOCUS_MODE)) return false;
+        if (body.contains(DOM_CLASSES.FIRST_RUN_WELCOME_ACTIVE) || body.contains(DOM_CLASSES.ONBOARDING_ACTIVE)) return false;
+        if (!document.querySelector(DOM_SELECTORS.FOCUS_TASK_DOT)) return false;
+
+        this._taskTabIntroState = 'queued';
+        return this._enqueue(Object.assign(this._tipMessage('help.noticeTaskTab', { icon: 'lightbulb' }), {
+            kind: 'notice',
+            key: TASK_TAB_NOTICE_KEY,
+            rank: MESSAGE_RANK.notice,
+            durationMs: UI_TIMEOUTS.HELP_NOTICE,
+            maxWaitMs: 0,              // waits as long as it takes to be seen
+            waits: true,
+            replacesSameRank: false,
+            requeue: true,
+            routineBound: false,
+            toastFallback: () => getLabel('help.noticeTaskTab', { vars: themeWordVars() }),
+            onSeen: () => this._taskTabFound(),
+            onTap: () => { this.dismissMessage(); openTaskTab(); }
+        }));
+    }
+
+    /**
+     * The Task tab no longer needs introducing: the notice was seen, or the
+     * user opened the tab. Drops a notice still waiting. The flag is saved on
+     * the user's next tap or key press, not now: this can happen while the app
+     * sits idle, and an idle app must not save (see _recordRotatingTipShown).
+     * @returns {void}
+     * @private
+     */
+    _taskTabFound() {
+        if (this._taskTabIntroState === 'found' || this._taskTabIntroState === 'saved') return;
+        const wasQueued = this._taskTabIntroState === 'queued';
+        this._taskTabIntroState = 'found';
+        if (!wasQueued) return;
+        this._queue = this._queue.filter((message) => message.key !== TASK_TAB_NOTICE_KEY);
+        if (this._active?.key === TASK_TAB_NOTICE_KEY && this._active.seen !== true) this.dismissMessage();
+    }
+
+    /** Write settings.taskTabIntroduced once it has been found (system write). @private */
+    _saveTaskTabIntroduced() {
+        if (this._taskTabIntroState !== 'found') return;
+        const appState = _deps.AppState;
+        if (!appState || typeof appState.update !== 'function' ||
+            typeof appState.isReady !== 'function' || !appState.isReady()) return;
+        this._taskTabIntroState = 'saved';
+        if (appState.get()?.settings?.taskTabIntroduced === true) return;
+        appState.update((state) => {
+            if (state.settings) state.settings.taskTabIntroduced = true;
+        }, false, { system: true });
+    }
+
     // ── teardown ─────────────────────────────────────────────────────────────
 
     destroy() {
@@ -1705,6 +1797,14 @@ export class HelpWindowManager {
             document.removeEventListener('pointerdown', this._inputHandler, true);
             document.removeEventListener('keydown', this._inputHandler, true);
             this._inputHandler = null;
+        }
+        if (this._carouselHandler) {
+            document.removeEventListener(EVENTS.PANEL_CAROUSEL_CHANGED, this._carouselHandler);
+            this._carouselHandler = null;
+        }
+        if (this._focusOnHandler) {
+            document.removeEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._focusOnHandler);
+            this._focusOnHandler = null;
         }
         if (this._activateHandler) {
             this.helpWindow?.removeEventListener('click', this._activateHandler);

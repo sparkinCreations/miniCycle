@@ -3241,7 +3241,11 @@ export const DEFAULT_LABELS = deepFreeze({
         tipUndoShortcuts:        'Made a mistake? {undoKeys} undoes and {redoKeys} redoes, up to {steps} steps in each routine.',
         tipFocusMove:            { touch: 'On the Task tab, swipe up or down on the card, or use ‹ ›, to look at other {taskWord}.', pointer: 'On the Task tab, use ‹ › to look at other {taskWord}.' },
         tipFocusLeave:           { touch: 'The ✕ in the top-left corner takes you back to Home View.', pointer: 'Press Esc twice, or the ✕ in the top-left corner, to go back to Home View.' },
-        tipFocusMenu:            'Everything for Focus View is in the ⋯ menu at the top right: routines, dark mode, themes and more.'
+        tipFocusMenu:            'Everything for Focus View is in the ⋯ menu at the top right: routines, dark mode, themes and more.',
+        tipFocusTaskTab:         { touch: 'The Task tab shows one {taskOne} at a time. Tap here to open it.', pointer: 'The Task tab shows one {taskOne} at a time. Click here to open it.' },
+        // Once, the first time the Task tab is there (Focus View, after the
+        // first-run introduction), unless the user opens it first. A tap opens it.
+        noticeTaskTab:           { touch: 'Try the Task tab: it shows one {taskOne} at a time. Tap here to open it.', pointer: 'Try the Task tab: it shows one {taskOne} at a time. Click here to open it.' }
     },
 
     // ========================================================================
