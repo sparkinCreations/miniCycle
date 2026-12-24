@@ -257,6 +257,7 @@
  * @property {Object<string, number>} [helpTipShows] - Rotating Help-window tips: times each (by id) has been shown; a tip stops at LIMITS.HELP_ROTATING_TIP_MAX_SHOWS
  * @property {boolean} [newRoutineInputBarHome] - A routine created in Home View starts with its Add Task bar open (Settings → Behavior); absent = off
  * @property {boolean} [newRoutineInputBarFocus] - ...and one created in Focus View; absent = on
+ * @property {boolean} [modeSwitched] - The user has switched a routine's mode at least once (modeManager), or created one in Manual Cycle or To-Do; Create New Routine then offers the mode. Absent = not yet
  * @property {boolean} [taskTabIntroduced] - The Help window has said once that Focus View's Task tab exists (or the user opened it first); absent = not yet
  * @property {boolean} [helpTipsEnabled] - false turns the rotating Help-window tips off. NOT FOR PUBLIC USE YET: nothing sets it and there is no switch for it (Dec 2026)
  * @property {number} [taskInputNoticeCount] - Times the task bar's "shown / hidden" notification has appeared; it stops at LIMITS.TASK_INPUT_NOTICE_SHOWS, and turning Tour Prompts on sets it back to 0

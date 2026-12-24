@@ -555,6 +555,63 @@ export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
         }
     });
 
+    // Dec 2026: the first switch is remembered, so Create New Routine offers
+    // the mode only to a user who has met the modes.
+    async function switchTo({ from, autoReset, deleteChecked }) {
+        const state = { data: { routine: { r1: { autoReset: from === 'auto', deleteCheckedTasks: from === 'todo', tasks: [] } } }, appState: { activeRoutineId: 'r1' }, settings: {} };
+        const toggleAutoReset = Object.assign(document.createElement('input'), { type: 'checkbox', checked: autoReset });
+        const deleteCheckedTasks = Object.assign(document.createElement('input'), { type: 'checkbox', checked: deleteChecked });
+        setModeManagerDependencies(createMockDeps({
+            AppState: { get: () => state, update: (fn) => { fn(state); } },
+            getElementById: (id) => (id === 'toggleAutoReset' ? toggleAutoReset : id === 'deleteCheckedTasks' ? deleteCheckedTasks : null)
+        }));
+        await new ModeManager().updateStorageFromToggles();
+        return state;
+    }
+
+    await test('switching a routine\'s mode records the first switch (settings.modeSwitched)', async () => {
+        const state = await switchTo({ from: 'auto', autoReset: false, deleteChecked: true });
+        if (state.settings.modeSwitched !== true) throw new Error('a switch to To-Do was not recorded');
+        if (state.data.routine.r1.deleteCheckedTasks !== true) throw new Error('the switch itself did not save');
+    });
+
+    await test('saving the same mode again records nothing', async () => {
+        const state = await switchTo({ from: 'auto', autoReset: true, deleteChecked: false });
+        if (state.settings.modeSwitched !== undefined) throw new Error('an unchanged mode was recorded as a switch');
+    });
+
+    await test('the first switch\'s notice says once that new routines can start in any mode; the next does not', async () => {
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const state = { data: { routine: { r1: { autoReset: true, deleteCheckedTasks: false, tasks: [] } } }, appState: { activeRoutineId: 'r1' }, settings: {} };
+        const root = document.createElement('div');
+        root.innerHTML = '<select id="mode-selector"><option value="auto-cycle">A</option><option value="manual-cycle">M</option><option value="todo-mode">T</option></select>'
+            + '<input type="checkbox" id="toggleAutoReset" checked><input type="checkbox" id="deleteCheckedTasks">';
+        document.body.appendChild(root);
+        const notices = [];
+        try {
+            setModeManagerDependencies(createMockDeps({
+                AppState: { isReady: () => true, get: () => state, update: (fn) => { fn(state); } },
+                getElementById: (id) => root.querySelector(`#${id}`),
+                safeAddEventListener: (el, evt, fn) => el.addEventListener(evt, fn),
+                showNotification: (msg, type, dur, opts) => notices.push({ msg, opts })
+            }));
+            const manager = new ModeManager();
+            await manager.setupModeSelector();
+            const selector = root.querySelector('#mode-selector');
+            const switchTo = async (value) => {
+                selector.value = value;
+                await selector._changeHandler({ target: selector });
+            };
+            await switchTo('manual-cycle');
+            const first = notices[notices.length - 1];
+            if (!first || first.opts?.hint?.message !== getLabel('notify.modeChoiceOffered')) throw new Error(`first notice: ${JSON.stringify(first)}`);
+            if (state.settings.modeSwitched !== true) throw new Error('the switch was not recorded');
+            await switchTo('auto-cycle');
+            const second = notices[notices.length - 1];
+            if (!second || second.opts?.hint) throw new Error('the line was shown a second time');
+        } finally { root.remove(); }
+    });
+
     await test('updateStorageFromToggles handles missing active cycle (DI)', async () => {
         const mockAppState = {
             get: () => ({

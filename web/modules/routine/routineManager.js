@@ -30,7 +30,7 @@ import { plusButtonHintHtml } from '../labels/themeWords.js';
 import { setIconText } from '../utils/icons.js';
 import { themeChipElement } from '../utils/themeIcon.js';
 import { announce } from '../utils/announce.js';
-import { getRoutines, setActiveRoutineId, modeFields } from '../utils/cycleMode.js';
+import { getRoutines, setActiveRoutineId, modeFields, offersRoutineMode } from '../utils/cycleMode.js';
 import { restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.js';
 
 // ============================================================================
@@ -417,6 +417,11 @@ export class RoutineManager {
 
                         setActiveRoutineId(state, cycleId);
                         state.metadata.totalRoutinesCreated = (state.metadata.totalRoutinesCreated || 0) + 1;
+                        // Created in another mode: the choice stays offered (offersRoutineMode).
+                        if (mode !== 'auto') {
+                            if (!state.settings) state.settings = {};
+                            state.settings.modeSwitched = true;
+                        }
                     }, true);
 
                     if (typeof this.deps.onCycleCreated === 'function') {
@@ -639,6 +644,11 @@ export class RoutineManager {
 
                     setActiveRoutineId(state, storageKey);
                     state.metadata.totalRoutinesCreated = (state.metadata.totalRoutinesCreated || 0) + 1;
+                    // Created in another mode: the choice stays offered (offersRoutineMode).
+                    if (mode !== 'auto') {
+                        if (!state.settings) state.settings = {};
+                        state.settings.modeSwitched = true;
+                    }
 
                     finalResult = { storageKey, finalTitle };
                 }, true);
@@ -970,12 +980,15 @@ export class RoutineManager {
             nameView.appendChild(loadSampleBtn);
         }
 
-        // The mode a blank routine starts in. Only once the user has a
-        // routine: a first routine is always Auto Cycle, and a new user has
-        // not met the modes yet (Dec 2026). Names only; the modes are
-        // explained where they are switched.
-        const existingRoutines = getRoutines(this.deps.AppState.get()) || {};
-        const offerMode = Object.keys(existingRoutines).length > 0;
+        // The mode a blank routine starts in, offered only to a user who
+        // knows the modes (offersRoutineMode): a first routine is always Auto
+        // Cycle, and someone who only ever uses Auto Cycle never sees a
+        // choice they do not need (Dec 2026). Names only; the modes are
+        // explained where they are switched. The theme choice has its own
+        // rule (a theme unlocked) and needs only a routine to exist.
+        const currentState = this.deps.AppState.get();
+        const hasRoutine = Object.keys(getRoutines(currentState) || {}).length > 0;
+        const offerMode = offersRoutineMode(currentState);
         let modeGroup = null;
         if (offerMode) {
             modeGroup = document.createElement('fieldset');
@@ -1004,7 +1017,7 @@ export class RoutineManager {
         // The theme it starts in, picked the way the routine switcher picks
         // one: a palette button opening a row of the unlocked themes. Only
         // once a theme beyond Classic is unlocked; Classic is chosen.
-        const themePicker = offerMode ? this._buildThemePicker() : null;
+        const themePicker = hasRoutine ? this._buildThemePicker() : null;
         if (themePicker) nameView.appendChild(themePicker.root);
         const chosenTheme = () => themePicker?.chosen() || 'classic';
 

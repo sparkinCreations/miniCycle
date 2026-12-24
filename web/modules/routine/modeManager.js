@@ -20,7 +20,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { ModePicker, MODE_PICKER_ICONS } from './modePicker.js';
 import { themeWordVars, inputBarToggleLabel } from '../labels/themeWords.js';
-import { getActiveRoutine, getActiveRoutineId, getRoutine, getRoutines, syncTaskAutoClear } from '../utils/cycleMode.js';
+import { getActiveRoutine, getActiveRoutineId, getRoutine, getRoutines, syncTaskAutoClear, getCycleMode, offersRoutineMode } from '../utils/cycleMode.js';
 
 const MODE_LABEL_KEYS = Object.freeze({ 'auto-cycle': 'mode.auto', 'manual-cycle': 'mode.manual', 'todo-mode': 'mode.todo' });
 // The mode menu's item tooltips: each mode's one-line explanation (the help window's).
@@ -521,9 +521,19 @@ export class ModeManager {
         AppState.update(state => {
             const cycle = getRoutine(state, activeCycle);
             if (cycle) {
+                const before = getCycleMode(cycle);
                 cycle.autoReset = toggleAutoReset.checked;
                 cycle.deleteCheckedTasks = deleteCheckedTasks.checked;
                 this.syncTasksToMode(cycle, deleteCheckedTasks.checked ? 'todo' : 'cycle');
+                // The user has switched a mode (Home View's menu and Focus
+                // View's picker both come through here): from now on Create
+                // New Routine offers the mode (routineManager, Dec 2026). In
+                // the switch's own write, so it adds no Undo step, and Undo
+                // (which restores routine fields) leaves it.
+                if (getCycleMode(cycle) !== before) {
+                    if (!state.settings) state.settings = {};
+                    state.settings.modeSwitched = true;
+                }
             }
         }, true); // immediate save
 
@@ -724,7 +734,11 @@ export class ModeManager {
         const safeAdd = this.deps.safeAddEventListener;
 
         modeSelector._changeHandler = async (e) => {
+            // Whether this switch is the one that makes Create New Routine
+            // offer the mode (offersRoutineMode): judged before and after it.
+            const offeredBefore = offersRoutineMode(this.deps.AppState?.get?.());
             await syncTogglesFromMode(e.target.value);
+            const offerJustOpened = !offeredBefore && offersRoutineMode(this.deps.AppState?.get?.());
             this.updateCycleModeDescription();
 
             if (this.deps.checkCompleteAllButton) {
@@ -749,7 +763,15 @@ export class ModeManager {
             }
 
             if (this.deps.showNotification) {
-                this.deps.showNotification(this._modeSwitchedMessage(e.target.value), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
+                // The first switch says, once, that new routines can now start
+                // in any mode: a line under the usual notice, not a second one.
+                if (offerJustOpened) {
+                    this.deps.showNotification(this._modeSwitchedMessage(e.target.value), 'success', UI_TIMEOUTS.NOTIFICATION_EXTENDED, {
+                        hint: { message: getLabel('notify.modeChoiceOffered'), icon: 'sparkles' }
+                    });
+                } else {
+                    this.deps.showNotification(this._modeSwitchedMessage(e.target.value), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
+                }
             }
 
         };

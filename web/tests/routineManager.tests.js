@@ -1469,8 +1469,15 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         return { radios, routine: routineByTitle(data.data, `Mode ${mode || 'default'}`) };
     }
 
-    await test('with a routine already there, the new-routine window offers the three modes, Auto Cycle chosen', async () => {
-        const { radios, routine } = await createWithMode(null, createMockSchemaData());
+    // A user who has switched a mode before (settings.modeSwitched).
+    const switchedData = () => {
+        const data = createMockSchemaData();
+        data.settings = { ...(data.settings || {}), modeSwitched: true };
+        return data;
+    };
+
+    await test('after a mode switch, the new-routine window offers the three modes, Auto Cycle chosen', async () => {
+        const { radios, routine } = await createWithMode(null, switchedData());
         if (radios.map(r => r.value).join(',') !== 'auto,manual,todo') throw new Error(`radios: ${radios.map(r => r.value).join(',')}`);
         if (!radios[0].checked || radios.slice(1).some(r => r.checked)) throw new Error('Auto Cycle should be the one chosen');
         const legend = document.getElementById('routine-creation-mode-legend');
@@ -1479,13 +1486,44 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
     });
 
     await test('choosing Manual Cycle or To-Do creates the routine in that mode', async () => {
-        const manual = (await createWithMode('manual', createMockSchemaData())).routine;
+        const manual = (await createWithMode('manual', switchedData())).routine;
         if (!manual || manual.autoReset !== false || manual.deleteCheckedTasks !== false) throw new Error('Manual Cycle was not stored');
         document.querySelectorAll('.miniCycle-prompt-dialog').forEach(d => d.remove());
-        const todo = (await createWithMode('todo', createMockSchemaData())).routine;
+        const todoData = switchedData();
+        const todo = (await createWithMode('todo', todoData)).routine;
         if (!todo || todo.autoReset !== false || todo.deleteCheckedTasks !== true) throw new Error('To-Do was not stored');
         if (!document.body.classList.contains('todo-mode-mode')) throw new Error('the screen did not switch to To-Do');
         document.body.classList.remove('todo-mode-mode');
+    });
+
+    await test('a user who has only used Auto Cycle is offered no mode (it would be a choice they do not need)', async () => {
+        const data = createMockSchemaData();
+        Object.values(data.data.routine).forEach(r => { r.autoReset = true; r.deleteCheckedTasks = false; });
+        delete data.settings?.modeSwitched;
+        const { radios, routine } = await createWithMode(null, data);
+        if (radios.length !== 0) throw new Error('the mode was offered to an Auto Cycle-only user');
+        if (!routine || routine.autoReset !== true) throw new Error('the routine was not Auto Cycle');
+    });
+
+    await test('offersRoutineMode: after a switch, or with a routine already in Manual Cycle or To-Do; never with no routine', async () => {
+        const { offersRoutineMode } = await import(`../modules/utils/cycleMode.js?v=${window.testCacheBuster || Date.now()}`);
+        const routines = (modes) => ({ data: { routine: Object.fromEntries(modes.map((m, i) => [`r${i}`, { autoReset: m === 'auto', deleteCheckedTasks: m === 'todo' }])) }, settings: {} });
+        if (offersRoutineMode(routines(['auto', 'auto']))) throw new Error('Auto Cycle only: offered');
+        if (!offersRoutineMode(routines(['auto', 'todo']))) throw new Error('a To-Do routine: not offered');
+        if (!offersRoutineMode(routines(['manual']))) throw new Error('a Manual Cycle routine: not offered');
+        const switched = routines(['auto']); switched.settings.modeSwitched = true;
+        if (!offersRoutineMode(switched)) throw new Error('after a switch: not offered');
+        const none = routines([]); none.settings.modeSwitched = true;
+        if (offersRoutineMode(none)) throw new Error('no routine yet: offered');
+        if (offersRoutineMode(null)) throw new Error('no state: offered');
+    });
+
+    await test('creating a routine in To-Do counts as a switch, so the choice stays offered', async () => {
+        const data = switchedData();
+        delete data.settings.modeSwitched;
+        Object.values(data.data.routine).forEach(r => { r.autoReset = false; r.deleteCheckedTasks = true; });   // offered via the To-Do routine
+        await createWithMode('todo', data);
+        if (data.settings.modeSwitched !== true) throw new Error('creating in To-Do did not record the switch');
     });
 
     await test('a first routine (none yet) is offered no mode: Auto Cycle, as the first-time experience', async () => {

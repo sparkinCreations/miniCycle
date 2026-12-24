@@ -55,6 +55,20 @@ export function modeFields(mode) {
 }
 
 /**
+ * Whether Create New Routine offers the mode: once the user has switched a
+ * mode (settings.modeSwitched, recorded by modeManager), or already has a
+ * routine in Manual Cycle or To-Do (users from before the flag existed).
+ * Never before a first routine exists.
+ * @param {Object|null} state
+ * @returns {boolean}
+ */
+export function offersRoutineMode(state) {
+    const routines = Object.values(getRoutines(state) || {});
+    if (routines.length === 0) return false;
+    return state?.settings?.modeSwitched === true || routines.some(r => getCycleMode(r) !== 'auto');
+}
+
+/**
  * Whether tasks cleared from this routine count toward the cleared-task total
  * that achievements read (`userProgress.totalTasksCompleted`).
  *

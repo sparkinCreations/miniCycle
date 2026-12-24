@@ -670,6 +670,9 @@ export const DEFAULT_LABELS = deepFreeze({
 
         // Mode notifications
         modeSwitched:           'Switched to {mode}',
+        // Under the first mode switch's notice (modeManager): from then on
+        // Create New Routine offers the mode (offersRoutineMode).
+        modeChoiceOffered:       'New routines can now start in any mode: pick it in Create New Routine.',
         createRoutineUnavailable: 'Create routine not available',
 
         // Cycle/routine notifications
