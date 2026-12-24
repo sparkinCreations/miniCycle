@@ -269,31 +269,36 @@ export function showMilestoneCelebrationOverlay(iconKey, headingKey, subtitleKey
 
 /**
  * Checks if a milestone level has been reached and shows a message.
- * @param {string} miniCycleName - The name of the cycle
- * @param {number} cycleCount - The current cycle count
+ * @param {number} cycleCount - Cycles completed across ALL routines
  */
-function checkForMilestone(miniCycleName, cycleCount) {
-    const milestoneLevels = [10, 25, 50, 100, 200, 500, 1000];
-
-    if (milestoneLevels.includes(cycleCount)) {
-        showMilestoneMessage(miniCycleName, cycleCount);
+function checkForMilestone(cycleCount) {
+    if (MILESTONES.ANNOUNCED_CYCLE_COUNTS.includes(cycleCount)) {
+        showMilestoneMessage(cycleCount);
     }
 }
 
 /**
  * Displays a milestone achievement message.
- * @param {string} miniCycleName - The name of the cycle
- * @param {number} cycleCount - The number of cycles completed
+ *
+ * The count is the total across every routine (userProgress.cyclesCompleted),
+ * so the message says so and names no routine. Until Dec 2026 it read
+ * 'You've completed 25 cycles for "routine-17…"': the active routine's id
+ * where its name should be, and the all-routines total as if it were that
+ * routine's own count. A theme unlocked at the same moment has its own
+ * notice (notify.themeUnlocked), so it is not repeated here.
+ * @param {number} cycleCount - Cycles completed across all routines
  */
-function showMilestoneMessage(miniCycleName, cycleCount) {
-    const labelText = getLabel('notify.milestoneAchieved', { vars: { count: cycleCount, name: miniCycleName } });
+function showMilestoneMessage(cycleCount) {
+    const labelText = getLabel('notify.milestoneAchieved', {
+        vars: { count: cycleCount, cycleWord: getLabel('noun.cycle', { count: cycleCount }) }
+    });
 
     const milestonePopup = document.createElement("div");
     milestonePopup.classList.add(DOM_CLASSES.MILESTONE_ANIMATION);
     milestonePopup.setAttribute('role', 'status');
     milestonePopup.setAttribute('aria-live', 'assertive');
 
-    // Separate emojis from screen-reader text (use DOM methods to avoid XSS from routine name)
+    // Emojis kept out of what a screen reader says.
     const leadEmoji = document.createElement('span');
     leadEmoji.setAttribute('aria-hidden', 'true');
     leadEmoji.textContent = getIcon('celebrate') + ' ';
@@ -306,18 +311,16 @@ function showMilestoneMessage(miniCycleName, cycleCount) {
 
     document.body.appendChild(milestonePopup);
 
-    // Automatically remove the message after 3 seconds
     setTimeout(() => {
         milestonePopup.remove();
-    }, 3000);
+    }, UI_TIMEOUTS.NOTIFICATION_LONG);
 }
 
 /**
  * Handles milestone unlocks (themes, games) based on global cycle count.
- * @param {string} miniCycleName - The name of the cycle
- * @param {number} globalCyclesCompleted - Total cycles completed across all cycles
+ * @param {number} globalCyclesCompleted - Total cycles completed across all routines
  */
-function handleMilestoneUnlocks(miniCycleName, globalCyclesCompleted) {
+function handleMilestoneUnlocks(globalCyclesCompleted) {
 
     if (!deps.AppState.isReady()) {
         console.error('❌ AppState not ready for milestone unlocks');
@@ -331,7 +334,7 @@ function handleMilestoneUnlocks(miniCycleName, globalCyclesCompleted) {
     }
 
     // Show milestone achievement message based on global cycles
-    checkForMilestone(miniCycleName, globalCyclesCompleted);
+    checkForMilestone(globalCyclesCompleted);
 
     // Game unlock based on GLOBAL cycle count
     if (globalCyclesCompleted >= MILESTONES.TASK_ORDER_GAME) {
@@ -415,7 +418,7 @@ export function incrementCycleCount(miniCycleName, savedMiniCycles, completionSp
     const vtm = deps.vocabThemeManager;
     const beforeUnlocked = vtm?.getUnlockedThemeIds ? new Set(vtm.getUnlockedThemeIds()) : null;
 
-    handleMilestoneUnlocks(activeCycle, globalCyclesCompleted);
+    handleMilestoneUnlocks(globalCyclesCompleted);
 
     // First cycle celebration overlay (one-time only for truly new users)
     // Guard: globalCyclesCompleted must be exactly 1 AND the celebration must not have

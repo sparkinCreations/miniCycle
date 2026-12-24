@@ -645,6 +645,31 @@ export async function runCycleCompletionTests(resultsDiv, isPartOfSuite = false)
         }
     });
 
+    // Dec 2026 review: at 25 cycles across all routines the message read
+    // 'You've completed 25 cycles for "default"!' — the active routine's id,
+    // and the total as if it were that routine's.
+    await test('a milestone message gives the all-routines total and names no routine', async () => {
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const mockData = createMockData();
+        mockData.appState.activeRoutineId = 'routine-17';
+        mockData.userProgress.cyclesCompleted = 24;   // this completion makes 25 across all routines
+        mockData.data.routine['routine-17'] = { id: 'routine-17', title: 'Evening', cycleCount: 21, tasks: [] };
+        setCycleCompletionDependencies({
+            AppState: { isReady: () => true, get: () => mockData, update: (fn) => { fn(mockData); return mockData; } },
+            showNotification: () => {},
+            updateStatsPanel: () => {}
+        });
+        incrementCycleCount('routine-17', {});
+        const milestone = document.querySelector('.mini-cycle-milestone');
+        if (!milestone) throw new Error('no milestone message at 25 cycles across all routines');
+        const text = milestone.textContent;
+        milestone.remove();
+        const expected = getLabel('notify.milestoneAchieved', { vars: { count: 25, cycleWord: getLabel('noun.cycle', { count: 25 }) } });
+        if (!text.includes(expected)) throw new Error(`"${text}", expected "${expected}"`);
+        if (text.includes('routine-17') || text.includes('Evening')) throw new Error(`names a routine: "${text}"`);
+        if (text.includes('22')) throw new Error('the routine\'s own count leaked in');
+    });
+
     await test('does not show milestone for non-milestone counts', () => {
         const mockData = createMockData();
         mockData.appState.activeRoutineId = 'default';

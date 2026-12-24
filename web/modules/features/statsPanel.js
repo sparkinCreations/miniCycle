@@ -112,7 +112,7 @@ const _deps = new Proxy({}, {
  * @param {number} args.cleared - lifetime tasks cleared
  * @param {boolean} args.isToDoMode - whether To-Do mode is active
  * @param {Array} args.tiers - MILESTONES.TIERS (ascending)
- * @returns {{nextMilestone: number, previousMilestone: number, milestoneProgress: number, allUnlocked: boolean}}
+ * @returns {{nextMilestone: number, previousMilestone: number, milestoneProgress: number, allUnlocked: boolean, nextTier: (Object|undefined)}}
  */
 export function resolveNextBadgeTier({ cycles = 0, cleared = 0, isToDoMode = false, tiers = [] }) {
     const axis = (t) => (isToDoMode ? t.tasks : t.cycles);
@@ -148,7 +148,59 @@ export function resolveNextBadgeTier({ cycles = 0, cleared = 0, isToDoMode = fal
     // not just from bad data.
     const milestoneProgress = Math.min(100, Math.max(0, raw));
 
-    return { nextMilestone, previousMilestone, milestoneProgress, allUnlocked: false };
+    return { nextMilestone, previousMilestone, milestoneProgress, allUnlocked: false, nextTier };
+}
+
+/**
+ * The Badges card's next-badge line, also the progress bar's accessible name
+ * so the two never disagree (Dec 2026: the bar's name counted from zero —
+ * "5 of 25 cycles" — while the bar fills from the last badge earned, so it
+ * read 0% beside it).
+ *
+ * The path the user is working (cycles; cleared tasks in To-Do mode) comes
+ * first. Badges unlock on an OR, so the other path is added after "or" — but
+ * only once the user has made progress on it: someone who never clears tasks
+ * is not pointed at a path they do not use.
+ *
+ * @param {Object} args
+ * @param {number} args.cycles - lifetime cycles completed
+ * @param {number} args.cleared - lifetime tasks cleared
+ * @param {boolean} args.isToDoMode
+ * @param {Array} args.tiers - MILESTONES.TIERS (ascending)
+ * @returns {{text: string, allUnlocked: boolean}}
+ */
+export function describeNextBadge({ cycles = 0, cleared = 0, isToDoMode = false, tiers = [] }) {
+    const { nextMilestone, nextTier, allUnlocked } = resolveNextBadgeTier({ cycles, cleared, isToDoMode, tiers });
+    if (allUnlocked) return { text: getLabel('stats.allBadgesUnlocked'), allUnlocked: true };
+
+    const moreCycles = (count) => ({ count, word: getLabel('noun.cycle', { count }) });
+    const moreCleared = (count) => ({ count, word: getLabel('noun.task', { count }) });
+    const remaining = Math.max(0, nextMilestone - (isToDoMode ? cleared : cycles));
+    const otherSoFar = isToDoMode ? cycles : cleared;
+    const otherRemaining = nextTier && otherSoFar > 0
+        ? Math.max(0, (isToDoMode ? nextTier.cycles : nextTier.tasks) - otherSoFar)
+        : null;
+
+    if (isToDoMode) {
+        const own = moreCleared(remaining);
+        if (otherRemaining === null) {
+            return { text: getLabel('stats.clearedToMilestone', { vars: { remaining: own.count, taskWord: own.word } }), allUnlocked: false };
+        }
+        const other = moreCycles(otherRemaining);
+        return {
+            text: getLabel('stats.clearedOrCyclesToMilestone', { vars: { remaining: own.count, taskWord: own.word, other: other.count, cycleWord: other.word } }),
+            allUnlocked: false
+        };
+    }
+    const own = moreCycles(remaining);
+    if (otherRemaining === null) {
+        return { text: getLabel('stats.cyclesToMilestone', { vars: { remaining: own.count, cycleWord: own.word } }), allUnlocked: false };
+    }
+    const other = moreCleared(otherRemaining);
+    return {
+        text: getLabel('stats.cyclesOrClearedToMilestone', { vars: { remaining: own.count, cycleWord: own.word, other: other.count, taskWord: other.word } }),
+        allUnlocked: false
+    };
 }
 
 export function setStatsPanelDependencies(dependencies) {
@@ -781,16 +833,13 @@ export class StatsPanelManager {
         const isToDoMode = getCycleMode(activeCycleData) === 'todo';
 
         // ✅ Calculate progress to next milestone badge (mode-aware)
-        const cycleMilestones = MILESTONES.TIERS.map(t => t.cycles);
-        const taskMilestones = MILESTONES.TIERS.map(t => t.tasks);
-
         // Badges unlock on an OR (cyclesMet || tasksMet), so the next target has
         // to be the first tier unearned on EITHER axis — not the first threshold
         // above the active axis's count, which re-advertised badges the user had
         // already earned the other way. See resolveNextBadgeTier().
-        // previousMilestone is deliberately not destructured — the resolver uses
-        // it internally to compute milestoneProgress, and nothing here needs it.
-        const { nextMilestone, milestoneProgress } = resolveNextBadgeTier({
+        // Only the bar's fill is needed here; the words come from
+        // describeNextBadge(), which asks the same resolver.
+        const { milestoneProgress } = resolveNextBadgeTier({
             cycles: globalCyclesCompleted,
             cleared: globalTasksCleared,
             isToDoMode,
@@ -881,45 +930,29 @@ export class StatsPanelManager {
             }
         }
 
-        // ✅ Progress bar now shows progress to next milestone (mode-aware)
+        // ✅ The next badge, in words: the line under the bar and the bar's
+        // accessible name are the same text (describeNextBadge).
+        const nextBadge = describeNextBadge({
+            cycles: globalCyclesCompleted,
+            cleared: globalTasksCleared,
+            isToDoMode,
+            tiers: MILESTONES.TIERS
+        });
+
+        // ✅ Progress bar: from the last badge earned to the next (mode-aware)
         if (this.elements.statsProgressBar) {
             this.elements.statsProgressBar.style.transform = `scaleX(${milestoneProgress / 100})`;
-            const ariaLabel = isToDoMode
-                ? getLabel('stats.progressCleared', { vars: { current: globalTasksCleared, next: nextMilestone, taskWord: getLabel('noun.task', { count: nextMilestone }) } })
-                : getLabel('stats.progressCycles', { vars: { current: globalCyclesCompleted, next: nextMilestone, cycleWord: getLabel('noun.cycle', { count: nextMilestone }) } });
-            this.elements.statsProgressBar.setAttribute('aria-label', ariaLabel);
+            this.elements.statsProgressBar.setAttribute('aria-label', nextBadge.text);
             this.elements.statsProgressBar.setAttribute('aria-valuenow', Math.round(milestoneProgress));
         }
 
-        // ✅ Update progress text label - dynamic based on mode
+        // ✅ Update progress text label - the same words as the bar's name
         if (this.elements.milestoneProgressText) {
-            const maxCycleMilestone = cycleMilestones[cycleMilestones.length - 1];
-            const maxTaskMilestone = taskMilestones[taskMilestones.length - 1];
-
-            // Check if all milestones are unlocked (either path)
-            const allUnlocked = globalCyclesCompleted >= maxCycleMilestone || globalTasksCleared >= maxTaskMilestone;
-
-            if (allUnlocked) {
-                this.elements.milestoneProgressText.textContent = `${getIcon('celebrate')} ${getLabel('stats.allBadgesUnlocked')}`;
-                this.elements.milestoneProgressText.style.color = "";
-                this.elements.milestoneProgressText.style.fontWeight = "bold";
-            } else if (isToDoMode) {
-                // To-Do mode: show cleared tasks progress
-                const remaining = nextMilestone - globalTasksCleared;
-                const taskWord = getLabel('noun.task', { count: remaining });
-                this.elements.milestoneProgressText.textContent =
-                    getLabel('stats.clearedToMilestone', { vars: { remaining, taskWord } });
-                this.elements.milestoneProgressText.style.color = "";
-                this.elements.milestoneProgressText.style.fontWeight = "";
-            } else {
-                // Cycle mode: show cycles progress
-                const remaining = nextMilestone - globalCyclesCompleted;
-                const cycleWord = getLabel('noun.cycle', { count: remaining });
-                this.elements.milestoneProgressText.textContent =
-                    getLabel('stats.cyclesToMilestone', { vars: { remaining, cycleWord } });
-                this.elements.milestoneProgressText.style.color = "";
-                this.elements.milestoneProgressText.style.fontWeight = "";
-            }
+            this.elements.milestoneProgressText.textContent = nextBadge.allUnlocked
+                ? `${getIcon('celebrate')} ${nextBadge.text}`
+                : nextBadge.text;
+            this.elements.milestoneProgressText.style.color = "";
+            this.elements.milestoneProgressText.style.fontWeight = nextBadge.allUnlocked ? "bold" : "";
         }
 
         // Update badges via achievementsManager with both cycles and cleared tasks

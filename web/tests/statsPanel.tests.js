@@ -859,6 +859,41 @@ export async function runStatsPanelTests(resultsDiv) {
         if (r.milestoneProgress !== 100) throw new Error(`expected 100%, got ${r.milestoneProgress}`);
     });
 
+    // Dec 2026 review: the Badges card named one path; the bar's accessible
+    // name counted from zero ("5 of 25 cycles") while the bar fills from the
+    // last badge (0%). The card's line and the bar's name are now one text.
+    const { getLabel: label } = await import('../modules/labels/labelResolver.js');
+    const cyclesWord = (n) => label('noun.cycle', { count: n });
+    const tasksWord = (n) => label('noun.task', { count: n });
+
+    await test('next badge: only the path in use, while the other has no progress', () => {
+        const cycleMode = module.describeNextBadge({ cycles: 6, cleared: 0, isToDoMode: false, tiers: TIERS });
+        const expected = label('stats.cyclesToMilestone', { vars: { remaining: 19, cycleWord: cyclesWord(19) } });
+        if (cycleMode.text !== expected) throw new Error(`cycle mode: "${cycleMode.text}", expected "${expected}"`);
+        const todo = module.describeNextBadge({ cycles: 0, cleared: 5, isToDoMode: true, tiers: TIERS });
+        const expectedTodo = label('stats.clearedToMilestone', { vars: { remaining: 120, taskWord: tasksWord(120) } });
+        if (todo.text !== expectedTodo) throw new Error(`To-Do: "${todo.text}", expected "${expectedTodo}"`);
+    });
+
+    await test('next badge: both paths joined by "or" once both have progress, the one in use first', () => {
+        // The review's account: 6 cycles and 5 cleared, Fitness (25 cycles / 125 cleared) next.
+        const cycleMode = module.describeNextBadge({ cycles: 6, cleared: 5, isToDoMode: false, tiers: TIERS });
+        const expected = label('stats.cyclesOrClearedToMilestone', { vars: { remaining: 19, cycleWord: cyclesWord(19), other: 120, taskWord: tasksWord(120) } });
+        if (cycleMode.text !== expected) throw new Error(`cycle mode: "${cycleMode.text}", expected "${expected}"`);
+        const todo = module.describeNextBadge({ cycles: 6, cleared: 5, isToDoMode: true, tiers: TIERS });
+        const expectedTodo = label('stats.clearedOrCyclesToMilestone', { vars: { remaining: 120, taskWord: tasksWord(120), other: 19, cycleWord: cyclesWord(19) } });
+        if (todo.text !== expectedTodo) throw new Error(`To-Do: "${todo.text}", expected "${expectedTodo}"`);
+        if (!/ or /.test(cycleMode.text)) throw new Error('no "or" between the paths');
+    });
+
+    await test('next badge: all earned says so, and a tier earned the other way is not advertised', () => {
+        const all = module.describeNextBadge({ cycles: 100, cleared: 3, isToDoMode: false, tiers: TIERS });
+        if (!all.allUnlocked || all.text !== label('stats.allBadgesUnlocked')) throw new Error(JSON.stringify(all));
+        // 5 cleared earned milestone-5; in cycle mode with 0 cycles the next is 25 cycles or 120 cleared.
+        const cross = module.describeNextBadge({ cycles: 0, cleared: 5, isToDoMode: false, tiers: TIERS });
+        if (!cross.text.includes('25') || !cross.text.includes('120')) throw new Error(`"${cross.text}"`);
+    });
+
     await test('exposes showTaskView and showStatsPanel (panel-switch delegates)', () => {
         const statsPanel = new StatsPanelManager();
         for (const name of ['showTaskView', 'showStatsPanel']) {

@@ -546,8 +546,6 @@ export const DEFAULT_LABELS = deepFreeze({
         allRoutines:        'All Routines:',
         allRoutinesValue:   '{count} {cycleWord}',
         progressToNext:     'Progress to next badge',
-        progressCleared:    '{current} of {next} cleared {taskWord} to next badge',
-        progressCycles:     '{current} of {next} {cycleWord} to next badge',
         // The cleared figure is the BADGE counter (userProgress.totalTasksCompleted),
         // not every clear: since v2.626 only To-Do clears add to it, while each
         // routine's own "Cleared tasks" line counts clears in every mode. Saying so
@@ -559,6 +557,9 @@ export const DEFAULT_LABELS = deepFreeze({
         allBadgesUnlocked:  'All badges unlocked!',
         clearedToMilestone: 'Next badge: {remaining} more cleared {taskWord}',
         cyclesToMilestone:  'Next badge: {remaining} more {cycleWord}',
+        // Badges unlock on an OR: the other path too, once the user has used it.
+        clearedOrCyclesToMilestone: 'Next badge: {remaining} more cleared {taskWord} or {other} more {cycleWord}',
+        cyclesOrClearedToMilestone: 'Next badge: {remaining} more {cycleWord} or {other} more cleared {taskWord}',
         history:            'History'
     },
 
@@ -1084,7 +1085,7 @@ export const DEFAULT_LABELS = deepFreeze({
         deviceNeverChecked:      'Never',
 
         // Milestone/unlock notifications
-        milestoneAchieved:       'You\'ve completed {count} cycles for "{name}"! Keep going!',
+        milestoneAchieved:       '{count} {cycleWord} completed across all your routines! Keep going!',   // the all-routines total; names no routine
         gameUnlocked:            'Game Unlocked! \'Whack-a-Order\' is now available in the Games menu.',
 
         // Keyboard shortcut notifications
@@ -3971,8 +3972,8 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'stats.history',
     'stats.allRoutines',
     'stats.allRoutinesValue',
-    'stats.progressCleared',
-    'stats.progressCycles',
+    'stats.clearedOrCyclesToMilestone',
+    'stats.cyclesOrClearedToMilestone',
     'stats.globalDisplay',
     'stats.allRoutinesInfo',
     'stats.progressCircleAria',

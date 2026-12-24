@@ -764,6 +764,10 @@ export const GESTURE = Object.freeze({
  */
 export const MILESTONES = Object.freeze({
     TASK_ORDER_GAME: 100,       // global cycles → unlock Task Order game
+    // Global cycle counts that get the "N cycles completed across all your
+    // routines!" message (cycleCompletion.checkForMilestone). Not the badge
+    // tiers: 10, 200, 500 and 1000 have a message and no badge.
+    ANNOUNCED_CYCLE_COUNTS: Object.freeze([10, 25, 50, 100, 200, 500, 1000]),
 
     // One-time celebration overlay thresholds (>= so backup restores past
     // the threshold still trigger once — see cycleCompletion/taskCycleReset)
