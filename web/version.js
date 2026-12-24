@@ -2,8 +2,8 @@
 // Single source of truth for all version info
 
 // Use globalThis for universal compatibility (window, self, Node, SW)
-globalThis.APP_VERSION = '2.728';
-globalThis.CACHE_VERSION = 1571;
+globalThis.APP_VERSION = '2.729';
+globalThis.CACHE_VERSION = 1572;
 
 // Debug markers in modules derive from globalThis.APP_VERSION at runtime
 // No separate version constants needed - true single source of truth

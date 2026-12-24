@@ -1,3 +1,17 @@
+## [2.729] - 2026-12-24
+- New routine: offer the mode only after a first mode switch, and say so once
+- New routine: pick its theme once one is unlocked
+- Home View welcome: never on top of a window
+- Due-date switch adds the due-date button; new routines can start in any mode
+- Fixes from a standards review before v2.729
+- Logo flash: a tighter, brighter glow in Home View
+- Journey: keyboard reorder starts each round without a saved search
+- Logo flash: a round, glowing disc behind the logo
+- Search: each routine keeps its own search, filter and sort, saved with the data
+- Badges: redraw the flame, arm and books
+- Task Timer: timing coverage per cycle, and reasons worded as timer statuses
+
+
 ## [2.728] - 2026-12-24
 - Journey: seed the emptied routine before boot (help window wraps)
 - Review fixes: class names and the menu item through constants, the check circle in tokens
