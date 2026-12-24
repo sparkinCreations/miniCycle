@@ -10,7 +10,15 @@
  *     id:       'taskTimer.strip',         // unique
  *     pluginId: 'taskTimer',               // whose routine opt-in decides visibility
  *     render:   (ctx) => HTMLElement|null  // ctx = { routineId }; null = nothing to show
+ *     celebrationLine: (ctx) => string|null // optional; ctx = { routineId, cycleNumber }
  *   }
+ *
+ * celebrationLine: what the strip has to say about the cycle just completed,
+ * as one short phrase for Focus View's cycle-complete card, which shows it in
+ * its summary ("Cycle 4 · 2 tasks done · 0:03 timed") and hides the strips
+ * while it plays — one style on the card, not a strip under a summary.
+ * null when the plugin has nothing about THAT cycle (cycleNumber is the
+ * routine's count after the completion).
  *
  * taskRenderer calls renderRoutineFooters() after every task list render, and
  * a plugin asks for a redraw (through its host) when its own state changed.
@@ -42,6 +50,9 @@ const FOOTER_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/;
 /** @type {Map<string, Object>} Registered definitions, in registration order */
 const definitions = new Map();
 
+/** @type {Set<Function>} Told after every footer redraw (onRoutineFootersRendered) */
+const renderListeners = new Set();
+
 /**
  * @param {*} def
  * @returns {string|null} Why the definition is unusable, or null when it is fine
@@ -51,6 +62,7 @@ function describeProblem(def) {
     if (typeof def.id !== 'string' || !FOOTER_ID_PATTERN.test(def.id)) return 'invalid id';
     if (!isValidPluginId(def.pluginId)) return 'invalid pluginId';
     if (typeof def.render !== 'function') return 'render must be a function';
+    if (def.celebrationLine !== undefined && typeof def.celebrationLine !== 'function') return 'celebrationLine must be a function';
     return null;
 }
 
@@ -91,6 +103,29 @@ export function getRoutineFootersForRoutine(state, routineId) {
 }
 
 /**
+ * The footers' phrases for the cycle-complete card (see the module header),
+ * in registration order. A plugin whose celebrationLine() throws, or answers
+ * anything but a non-empty string, adds nothing.
+ * @param {Object|null} state - AppState.get()
+ * @param {string|null} routineId
+ * @param {number} cycleNumber - The routine's cycle count after the completion
+ * @returns {string[]}
+ */
+export function getRoutineFooterCelebrationLines(state, routineId, cycleNumber) {
+    const lines = [];
+    for (const def of getRoutineFootersForRoutine(state, routineId)) {
+        if (typeof def.celebrationLine !== 'function') continue;
+        try {
+            const line = def.celebrationLine({ routineId, cycleNumber });
+            if (typeof line === 'string' && line.trim()) lines.push(line.trim());
+        } catch (error) {
+            console.error(`Routine footer '${def.id}' failed to describe the cycle`, error);
+        }
+    }
+    return lines;
+}
+
+/**
  * The card the footers go in (see the module header).
  * @returns {HTMLElement|null}
  */
@@ -111,6 +146,32 @@ function footerHost() {
  * @returns {number} How many footers are on screen
  */
 export function renderRoutineFooters(state) {
+    const drawn = drawRoutineFooters(state);
+    renderListeners.forEach((listener) => {
+        try {
+            listener(state);
+        } catch (error) {
+            console.error('Routine footer listener failed', error);
+        }
+    });
+    return drawn;
+}
+
+/**
+ * Be told after every footer redraw — the moment a plugin's own state has
+ * changed. Focus View's cycle-complete card listens, because a plugin may
+ * record the completed cycle just after the card has drawn its summary.
+ * @param {Function} listener - (state) => void
+ * @returns {Function} Stops listening
+ */
+export function onRoutineFootersRendered(listener) {
+    if (typeof listener !== 'function') return () => {};
+    renderListeners.add(listener);
+    return () => renderListeners.delete(listener);
+}
+
+/** renderRoutineFooters' drawing, without telling the listeners. */
+function drawRoutineFooters(state) {
     if (typeof document === 'undefined') return 0;
     const existing = document.getElementById(DOM_IDS.ROUTINE_FOOTER_SLOT);
     const routineId = getActiveRoutineId(state);

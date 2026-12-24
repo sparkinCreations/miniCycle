@@ -14,7 +14,7 @@ export async function runFocusTaskPanelTests(resultsDiv) {
     // test reaches the same instances the panel does by importing them plainly.
     const { registerTaskOption } = await import('../modules/task/taskOptionRegistry.js');
     const { registerTaskNote } = await import('../modules/task/taskNoteRegistry.js');
-    const { registerRoutineFooter } = await import('../modules/ui/routineFooterRegistry.js');
+    const { registerRoutineFooter, renderRoutineFooters } = await import('../modules/ui/routineFooterRegistry.js');
     const { getLabel } = await import('../modules/labels/labelResolver.js');
 
     resultsDiv.innerHTML = '<h2>FocusTaskPanel Tests</h2><h3>Running tests...</h3>';
@@ -672,6 +672,47 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             await new Promise(resolve => setTimeout(resolve, 80));
             if (host.querySelector('#focus-task-text').textContent !== 'Task a') throw new Error('task 1 not shown after the celebration');
             if (row.classList.contains('hidden') || !row.querySelector('[data-plugin-option="demo.celebrate"]')) throw new Error('the plugin button did not come back with the task');
+        } finally { panel?.destroy(); unregister(); host.remove(); }
+    });
+
+    // Dec 2026: the Timer Strip sat under the summary in a style of its own;
+    // its part now joins the summary line, and the strip waits for the task.
+    await test('the celebration summary carries a plugin\'s phrase in the same style, also when it arrives just after', async () => {
+        const host = buildPanelFixture();
+        let timed = null;   // the plugin records the completed cycle a moment after the card draws
+        const asked = [];
+        const unregister = registerRoutineFooter({
+            id: 'demo.summary', pluginId: 'demo', render: () => null,
+            celebrationLine: ({ cycleNumber }) => { asked.push(cycleNumber); return timed; }
+        });
+        let panel = null;
+        try {
+            const made = await makeManager(withDemoPlugin(makeState([T('a'), T('b')], { cycleCount: 1 })));
+            panel = made.panel;
+            const { AppState } = made;
+            host.querySelector('#focus-task-panel').classList.add('show');
+            let prev = AppState.get();
+            const step = (next) => { AppState._emit(next, prev); prev = next; };
+            step(withDemoPlugin(makeState([T('a', true), T('b', true)], { cycleCount: 1 })));
+            step(withDemoPlugin(makeState([T('a'), T('b')], { cycleCount: 1 })));   // the reset
+            step(withDemoPlugin(makeState([T('a'), T('b')], { cycleCount: 2 })));   // the count goes up
+            const parts = () => [...host.querySelectorAll('#focus-task-celebration-summary span')].map(el => el.textContent);
+            const expected = [
+                getLabel('focusTask.summaryCycle', { vars: { count: 2 } }),
+                getLabel('focusTask.summaryDone', { vars: { count: 2, noun: getLabel('noun.task', { count: 2 }) } })
+            ];
+            if (parts().join('|') !== expected.join('|')) throw new Error(`summary before the plugin had it: ${JSON.stringify(parts())}`);
+            if (!asked.includes(2)) throw new Error(`the plugin was not asked about cycle 2: ${JSON.stringify(asked)}`);
+            timed = '1:00 timed';
+            renderRoutineFooters(AppState.get());   // the plugin's redraw after its write
+            if (parts().join('|') !== [...expected, '1:00 timed'].join('|')) throw new Error(`the late phrase is not in the summary: ${JSON.stringify(parts())}`);
+            const first = host.querySelector('#focus-task-celebration-summary span');
+            renderRoutineFooters(AppState.get());
+            if (host.querySelector('#focus-task-celebration-summary span') !== first) throw new Error('an unchanged summary was redrawn');
+            host.querySelector('.focus-task-card').click();   // the celebration ends
+            const before = asked.length;
+            renderRoutineFooters(AppState.get());
+            if (asked.length !== before) throw new Error('asked again after the celebration ended');
         } finally { panel?.destroy(); unregister(); host.remove(); }
     });
 

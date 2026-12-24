@@ -903,6 +903,21 @@ export function createTaskTimer(host, env = {}) {
         return strip;
     }
 
+    /**
+     * The cycle-complete card's phrase ("0:03 timed"): the time of the cycle
+     * just completed, in the card's summary, where the strip would otherwise
+     * sit under it in a style of its own. Only that cycle: a completion that
+     * was not timed says nothing, rather than an older cycle's time.
+     * @param {{routineId: string, cycleNumber: number}} ctx
+     * @returns {string|null}
+     */
+    function describeCompletedCycle({ routineId, cycleNumber }) {
+        if (unloaded || inTodoMode(routineId)) return null;
+        const last = listCycles(read(), routineId)[0];
+        if (!last || last.endReason !== END_REASON.CYCLE_COMPLETED || last.cycleNumber !== cycleNumber) return null;
+        return getLabel('plugin.taskTimerCelebrationTime', { vars: { time: formatDuration(last.elapsedMs) } });
+    }
+
     function onStripClick(event) {
         const button = event.target instanceof Element ? event.target.closest('button') : null;
         if (!button || !strip || !strip.contains(button)) return;
@@ -1341,7 +1356,7 @@ export function createTaskTimer(host, env = {}) {
             onClick: (ctx) => pressTaskButton(ctx)
         });
         host.registerTaskNote({ id: TASK_TIMER_NOTE_ID, render: renderNote });
-        host.registerRoutineFooter({ id: TASK_TIMER_FOOTER_ID, render: renderStrip });
+        host.registerRoutineFooter({ id: TASK_TIMER_FOOTER_ID, render: renderStrip, celebrationLine: describeCompletedCycle });
         host.registerHelpLine({
             id: TASK_TIMER_LINE_ID,
             render: renderLine,

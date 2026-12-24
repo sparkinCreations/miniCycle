@@ -381,6 +381,14 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     cursor: pointer;
 }
 
+/* While it celebrates, the card speaks in one style: a plugin's strip
+   (the Timer Strip's "Last timed cycle took …") says its part in the summary
+   line instead (routineFooterRegistry celebrationLine), and comes back with
+   the task. */
+.focus-task-card.focus-task-card--celebrating > .routine-footer-slot {
+    display: none;
+}
+
 /* A To-Do clear glows in the clear badge's blue. */
 .focus-task-card.focus-task-card--celebrating.focus-task-celebration--clear {
     --focus-card-glow-color: var(--color-blue-3b82f6-a90p9);

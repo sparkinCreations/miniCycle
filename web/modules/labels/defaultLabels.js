@@ -279,6 +279,7 @@ export const DEFAULT_LABELS = deepFreeze({
         // cycle finished without the timer leaves the strip on the one before; "Last
         // cycle took" read as the one just finished (review, Dec 2026).
         taskTimerLastCycleTook:   'Last timed {cycleOne} took {time}',
+        taskTimerCelebrationTime: '{time} timed',   // the cycle-complete card's summary, beside "2 tasks done"
         taskTimerPaused:          'Paused',
         taskTimerStop:            'Stop',
         taskTimerStopAria:        'Stop the routine timer',

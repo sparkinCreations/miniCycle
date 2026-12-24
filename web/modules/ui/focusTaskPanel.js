@@ -47,7 +47,7 @@ import { getActiveRoutine, getActiveRoutineId, getAllDoneHintKey, getCycleMode, 
 // Plugin extension points: static-only modules, shared with the task list (never through `?v=`).
 import { getTaskOption, getTaskOptionsForRoutine, applyTaskOptionState } from '../task/taskOptionRegistry.js';
 import { renderTaskNotes, clearTaskNotesOn } from '../task/taskNoteRegistry.js';
-import { renderRoutineFooters } from './routineFooterRegistry.js';
+import { renderRoutineFooters, getRoutineFooterCelebrationLines, onRoutineFootersRendered } from './routineFooterRegistry.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION
@@ -102,6 +102,9 @@ export class FocusTaskPanel {
         this._noteSlotObservers = new Map();
         // The Timer Strip follows the panel the user is on (routineFooterRegistry).
         this._boundFootersFollow = () => renderRoutineFooters(this.deps.AppState.get());
+        /** The open celebration's own summary phrases, or null (_drawCelebrationSummary) */
+        this._celebrationLines = null;
+        this._stopFooterWatch = null;
         this.initialized = false;
     }
 
@@ -130,6 +133,9 @@ export class FocusTaskPanel {
         this._boundSortChanged = () => this.render();
         this.deps.getBody?.()?.addEventListener(EVENTS.TASK_SORT_CHANGED, this._boundSortChanged);
         document.addEventListener(EVENTS.TASKS_CLEARED, this._boundTasksCleared);
+        this._stopFooterWatch = onRoutineFootersRendered(() => {
+            if (this._celebrationTimer) this._drawCelebrationSummary();
+        });
         this.render();
         this.initialized = true;
     }
@@ -138,6 +144,10 @@ export class FocusTaskPanel {
     destroy() {
         this._cancelCelebration();
         document.removeEventListener(EVENTS.TASKS_CLEARED, this._boundTasksCleared);
+        if (this._stopFooterWatch) {
+            this._stopFooterWatch();
+            this._stopFooterWatch = null;
+        }
         if (this._subscribed) {
             this.deps.AppState.unsubscribe(SUBSCRIBER_KEY, this._onStateChange);
             this._subscribed = false;
@@ -599,7 +609,7 @@ export class FocusTaskPanel {
      */
     _celebrate(summary = null, durationMs = UI_TIMEOUTS.FOCUS_TASK_CELEBRATION) {
         this._cancelCelebration();
-        const { celebration, celebrationText, celebrationSummary, celebrationMark, alldone, card } = this.elements;
+        const { celebration, celebrationText, celebrationMark, alldone, card } = this.elements;
         // The mark the matching Home View badge shows: in To-Do mode a clear,
         // so the clear badge's broom on its blue; otherwise the green check (or
         // the theme's mark). Trusted markup from icons.js / the theme's emoji.
@@ -632,14 +642,8 @@ export class FocusTaskPanel {
                 if (summary.cleared > 0) lines.push(getLabel('focusTask.summaryCleared', { vars: { count: summary.cleared } }));
             }
         }
-        if (celebrationSummary) {
-            celebrationSummary.replaceChildren(...lines.map((line) => {
-                const item = document.createElement('span');
-                item.textContent = line;
-                return item;
-            }));
-            celebrationSummary.classList.toggle(DOM_CLASSES.HIDDEN, lines.length === 0);
-        }
+        this._celebrationLines = { lines, cycleNumber: summary && !summary.todo ? summary.cycleCount : null };
+        this._drawCelebrationSummary();
         celebration.classList.remove(DOM_CLASSES.HIDDEN);
         // A To-Do routine is empty once its tasks are cleared, and an empty
         // routine has no card (text straight on the page). The summary keeps
@@ -663,6 +667,34 @@ export class FocusTaskPanel {
         return [position, text, completeBtn, pluginActions, prevBtn?.parentElement].filter(Boolean);
     }
 
+    /**
+     * The summary under "Cycle complete!": the card's own phrases, then the
+     * plugins' ("0:03 timed"), in the same style; their strips are hidden
+     * while the card celebrates (focus-task-panel.css). Drawn again when a
+     * plugin redraws its strip during the celebration, because the timer
+     * records the completed cycle just after the card first draws.
+     * @private
+     */
+    _drawCelebrationSummary() {
+        const { celebrationSummary } = this.elements;
+        if (!celebrationSummary || !this._celebrationLines) return;
+        const { lines, cycleNumber } = this._celebrationLines;
+        const all = [...lines];
+        if (cycleNumber !== null) {
+            const state = this.deps.AppState.get();
+            all.push(...getRoutineFooterCelebrationLines(state, getActiveRoutineId(state), cycleNumber));
+        }
+        celebrationSummary.classList.toggle(DOM_CLASSES.HIDDEN, all.length === 0);
+        // Unchanged: left alone, so a redraw does not churn the card.
+        const shown = [...celebrationSummary.children].map(item => item.textContent);
+        if (shown.length === all.length && shown.every((text, i) => text === all[i])) return;
+        celebrationSummary.replaceChildren(...all.map((line) => {
+            const item = document.createElement('span');
+            item.textContent = line;
+            return item;
+        }));
+    }
+
     /** The celebration's end, on its timer or a tap: task 1 of the new cycle. */
     _endCelebration() {
         if (!this._celebrationTimer) return;
@@ -672,6 +704,7 @@ export class FocusTaskPanel {
 
     _cancelCelebration() {
         const { card } = this.elements;
+        this._celebrationLines = null;
         card?.removeEventListener('click', this._boundEndCelebration);
         card?.classList.remove(DOM_CLASSES.FOCUS_TASK_CARD_CELEBRATING, DOM_CLASSES.FOCUS_TASK_CELEBRATION_CLEAR);
         if (this._celebrationTimer) {

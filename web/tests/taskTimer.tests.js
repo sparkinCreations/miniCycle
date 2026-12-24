@@ -36,7 +36,8 @@ import {
 } from '../modules/ui/helpLineRegistry.js';
 import { registerTaskNote, renderTaskNotes, refreshTaskNote, clearTaskNotes } from '../modules/task/taskNoteRegistry.js';
 import {
-    registerRoutineFooter, getRoutineFootersForRoutine, renderRoutineFooters, clearRoutineFooters
+    registerRoutineFooter, getRoutineFootersForRoutine, renderRoutineFooters, clearRoutineFooters,
+    getRoutineFooterCelebrationLines, onRoutineFootersRendered
 } from '../modules/ui/routineFooterRegistry.js';
 import { PLUGIN_EVENT, derivePluginEvents, derivePluginVisibilityEvents } from '../modules/other/pluginEvents.js';
 import { getPluginResets, getPluginReset, clearPluginResets } from '../modules/ui/pluginResetRegistry.js';
@@ -688,6 +689,37 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(renderRoutineFooters(state), 0, 'unregistered');
     });
 
+    await test('a footer\'s celebration phrase: only from a function, only non-empty text, a failure skipped; redraws are announced', () => {
+        addCard();
+        const state = createDocument();
+        const ns = { requestedEnabled: true, enabledRoutineIds: [R], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null };
+        state.plugins = { one: ns, two: ns, three: ns, four: ns };
+        let threw = false;
+        try { registerRoutineFooter({ id: 'one.strip', pluginId: 'one', render: () => null, celebrationLine: 'text' }); } catch { threw = true; }
+        equal(threw, true, 'a celebrationLine that is not a function is refused');
+        const seen = [];
+        registerRoutineFooter({ id: 'one.strip', pluginId: 'one', render: () => null, celebrationLine: (ctx) => { seen.push(ctx); return ' 1:00 timed '; } });
+        registerRoutineFooter({ id: 'two.strip', pluginId: 'two', render: () => null, celebrationLine: () => { throw new Error('boom'); } });
+        registerRoutineFooter({ id: 'three.strip', pluginId: 'three', render: () => null, celebrationLine: () => '' });
+        registerRoutineFooter({ id: 'four.strip', pluginId: 'four', render: () => null });
+        const realError = console.error;
+        const reported = [];
+        console.error = (...args) => reported.push(args);
+        cleanups.push(() => { console.error = realError; });
+        equal(getRoutineFooterCelebrationLines(state, R, 7).join('|'), '1:00 timed', 'one phrase, trimmed');
+        equal(reported.length, 1, 'the failing plugin was reported');
+        equal(seen[0].routineId === R && seen[0].cycleNumber === 7, true, 'asked about this routine\'s cycle');
+        equal(getRoutineFooterCelebrationLines(state, 'routine-b', 7).length, 0, 'not in a routine the plugins are not shown in');
+
+        const heard = [];
+        const stop = onRoutineFootersRendered((s) => heard.push(s));
+        renderRoutineFooters(state);
+        stop();
+        renderRoutineFooters(state);
+        equal(heard.length, 1, 'told once, then no more after stopping');
+        equal(heard[0], state, 'with the state drawn from');
+    });
+
     await test('visibility events: hidden when a routine is unticked or the plugin removed, shown when added', () => {
         const ns = (routines, on = true) => ({ plugins: { [TASK_TIMER_ID]: { requestedEnabled: on, enabledRoutineIds: routines, lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null } } });
         const types = (list) => list.map(e => `${e.type}:${e.routineId}`).join();
@@ -981,6 +1013,10 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.strip().querySelector('.task-timer-label').textContent,
             getLabel('plugin.taskTimerLastCycleTook', { vars: { time: formatDuration(3 * MINUTE) } }), 'strip says how long the last cycle took');
         equal(world.stripButton('stop'), null, 'no Stop');
+        // Focus View's cycle-complete card says it in its summary instead.
+        equal(getRoutineFooterCelebrationLines(world.appState.get(), R, 5).join(),
+            getLabel('plugin.taskTimerCelebrationTime', { vars: { time: formatDuration(3 * MINUTE) } }), 'the card\'s phrase for this cycle');
+        equal(getRoutineFooterCelebrationLines(world.appState.get(), R, 6).length, 0, 'nothing for another cycle\'s completion (an untimed one)');
     });
 
     await test('a manual reset files the timing as a reset, without a cycle number', async () => {
@@ -996,6 +1032,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(cycles.length, 1, 'cycles filed');
         equal(cycles[0].endReason, END_REASON.ROUTINE_RESET, 'reason');
         equal(cycles[0].cycleNumber, null, 'number');
+        equal(getRoutineFooterCelebrationLines(world.appState.get(), R, 5).length, 0, 'a reset is no completed cycle: no phrase for the card');
     });
 
     await test('switching routines stops the timer and says so; Play on return continues the same cycle', async () => {
