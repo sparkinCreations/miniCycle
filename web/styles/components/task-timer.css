@@ -222,6 +222,7 @@ body.focus-mode .task-timer-strip {
 }
 
 .task-timer-cycle-when,
+.task-timer-cycle-coverage,
 .task-timer-cycle-note,
 .task-timer-task-reason,
 .task-timer-cycle-empty,
@@ -256,6 +257,11 @@ body.focus-mode .task-timer-strip {
 
 .task-timer-cycle-empty {
     margin: var(--space-2) 0 0;
+}
+
+/* A task the cycle did with no timer: muted, so the timed rows lead. */
+.task-timer-task-row.task-timer-task-untimed .task-timer-task-name {
+    color: var(--modal-text-muted-effective);
 }
 
 .task-timer-history-empty {

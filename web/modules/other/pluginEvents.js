@@ -112,6 +112,17 @@ function allCompleted(tasks) {
  * @param {Object} after - The routine after the update
  * @param {(type: string, fields: Object) => void} emit
  */
+/**
+ * A task's name, for the events that end its part in a cycle (taskRemoved,
+ * taskUncompleted): the Task Timer lists the tasks a cycle did, timed or not
+ * (Dec 2026). Plain text, never markup.
+ * @param {Object} task
+ * @returns {string}
+ */
+function taskText(task) {
+    return typeof task?.text === 'string' ? task.text : '';
+}
+
 function diffRoutine(routineId, before, after, emit) {
     const oldTasks = tasksById(before);
     const newTasks = tasksById(after);
@@ -121,7 +132,7 @@ function diffRoutine(routineId, before, after, emit) {
 
     for (const [taskId, task] of oldTasks) {
         if (!newTasks.has(taskId)) {
-            emitHere(PLUGIN_EVENT.TASK_REMOVED, { routineId, taskId, wasCompleted: task.completed === true });
+            emitHere(PLUGIN_EVENT.TASK_REMOVED, { routineId, taskId, wasCompleted: task.completed === true, text: taskText(task) });
         }
     }
 
@@ -131,7 +142,7 @@ function diffRoutine(routineId, before, after, emit) {
         const was = prev.completed === true;
         const is = task.completed === true;
         if (!was && is) emitHere(PLUGIN_EVENT.TASK_COMPLETED, { routineId, taskId });
-        else if (was && !is) emitHere(PLUGIN_EVENT.TASK_UNCOMPLETED, { routineId, taskId });
+        else if (was && !is) emitHere(PLUGIN_EVENT.TASK_UNCOMPLETED, { routineId, taskId, text: taskText(task) });
     }
 
     for (const taskId of newTasks.keys()) {

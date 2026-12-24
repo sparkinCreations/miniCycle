@@ -67,7 +67,7 @@ import {
     clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
     isCycleClockRunning, hasOpenTiming, hasTodoTiming,
-    listCycles, listTodoDone, summarizeTasks, formatDuration
+    listCycles, listTodoDone, summarizeTasks, cycleCoverage, formatDuration
 } from './taskTimerModel.js';
 
 export const TASK_TIMER_ID = 'taskTimer';
@@ -1120,6 +1120,15 @@ export function createTaskTimer(host, env = {}) {
         const heading = el('span', DOM_CLASSES.TASK_TIMER_CYCLE_HEADING);
         heading.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TITLE, title));
         heading.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_WHEN, when));
+        // Timing coverage (Dec 2026): a cycle whose tasks were not all timed
+        // says so, so a half-timed run does not read as a fast one. Only for
+        // cycles that recorded the tasks they did (cycleCoverage).
+        const coverage = cycleCoverage(record);
+        if (coverage && coverage.untimed.length > 0) {
+            heading.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_COVERAGE, getLabel('plugin.taskTimerCoverage', {
+                vars: { timed: coverage.timed, total: coverage.total, noun: getLabel('noun.task', { count: coverage.total }) }
+            })));
+        }
         summary.appendChild(heading);
         const total = el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TOTAL);
         total.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(elapsedMs)));
@@ -1128,7 +1137,8 @@ export function createTaskTimer(host, env = {}) {
         details.appendChild(summary);
 
         const rows = summarizeTasks(record);
-        if (rows.length === 0) {
+        const untimed = coverage ? coverage.untimed : [];
+        if (rows.length === 0 && untimed.length === 0) {
             details.appendChild(el('p', DOM_CLASSES.TASK_TIMER_CYCLE_EMPTY, getLabel('plugin.taskTimerNoTaskTimes')));
         } else {
             const list = el('ul', DOM_CLASSES.TASK_TIMER_TASK_LIST);
@@ -1137,6 +1147,13 @@ export function createTaskTimer(host, env = {}) {
                 item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, row.text || getLabel('plugin.taskTimerUnnamedTask')));
                 item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, reasonLabel(row.endReason)));
                 item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(row.elapsedMs)));
+                list.appendChild(item);
+            }
+            // The tasks the cycle did without a timer: named, with no time.
+            for (const task of untimed) {
+                const item = el('li', `${DOM_CLASSES.TASK_TIMER_TASK_ROW} ${DOM_CLASSES.TASK_TIMER_TASK_UNTIMED}`);
+                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, task.text || getLabel('plugin.taskTimerUnnamedTask')));
+                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, getLabel('plugin.taskTimerNotTimed')));
                 list.appendChild(item);
             }
             details.appendChild(list);

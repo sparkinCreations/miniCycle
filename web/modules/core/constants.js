@@ -1579,12 +1579,14 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_CYCLE_HEADING: 'task-timer-cycle-heading',
     TASK_TIMER_CYCLE_TITLE: 'task-timer-cycle-title',
     TASK_TIMER_CYCLE_WHEN: 'task-timer-cycle-when',
+    TASK_TIMER_CYCLE_COVERAGE: 'task-timer-cycle-coverage',   // "1 of 2 tasks timed" under a cycle's title (History → Times)
     TASK_TIMER_CYCLE_TOTAL: 'task-timer-cycle-total',
     TASK_TIMER_CYCLE_NOTE: 'task-timer-cycle-note',   /* why the timing ended, when it was not a completed cycle */
     TASK_TIMER_CYCLE_EMPTY: 'task-timer-cycle-empty',   /* a cycle with no task times */
     TASK_TIMER_TASK_LIST: 'task-timer-task-list',   /* a cycle's task times */
     TASK_TIMER_TASK_ROW: 'task-timer-task-row',
     TASK_TIMER_TASK_REASON: 'task-timer-task-reason',
+    TASK_TIMER_TASK_UNTIMED: 'task-timer-task-untimed',       // a task the cycle did with no timer running ("Not timed")
     // Task Timer's introduction diagrams (mock-ups of the real parts, drawn with theme tokens; task-timer.css)
     TASK_TIMER_INTRO_TASK: 'task-timer-intro-task',   /* a task with its buttons open: the bar above, the row below */
     TASK_TIMER_INTRO_BAR: 'task-timer-intro-bar',   /* the task's button bar, the pause button marked */

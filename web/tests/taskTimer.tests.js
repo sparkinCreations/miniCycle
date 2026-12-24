@@ -24,7 +24,7 @@ import {
     restoreTodoTask, markModeNoteSeen, hasSeenModeNote,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
     getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
-    summarizeTasks, formatDuration
+    summarizeTasks, cycleCoverage, formatDuration
 } from '../modules/other/taskTimerModel.js';
 import {
     TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_FOOTER_ID, TASK_TIMER_HISTORY_TAB_ID,
@@ -468,6 +468,36 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(cycles[0].elapsedMs, 5 * MINUTE, 'cycle time');
         equal(data.running, null, 'running');
         equal(hasOpenTiming(data, R), false, 'open timing');
+    });
+
+    // Dec 2026 feedback: a cycle with an untimed task read as a fast run.
+    await test('a finished cycle records every task it did, timed or not, and its coverage says so', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
+        applyEvents(data, events(T0 + 2 * MINUTE, 'reset',
+            { type: 'taskUncompleted', taskId: 'task-1', text: 'Stretch' },
+            { type: 'taskUncompleted', taskId: 'task-2', text: 'Drink water' },
+            { type: 'taskRemoved', taskId: 'task-3', wasCompleted: true, text: 'Wipe the bench' },
+            { type: 'cycleCompleted', cycleCount: 5 }), T0);
+        const record = listCycles(data, R)[0];
+        equal(Object.keys(record.doneTasks || {}).sort().join('|'), 'task-1|task-2|task-3', 'the tasks the cycle did');
+        const coverage = cycleCoverage(record);
+        equal(`${coverage.timed} of ${coverage.total}`, '1 of 3', 'coverage');
+        equal(coverage.untimed.map(t => t.text).join('|'), 'Drink water|Wipe the bench', 'the untimed tasks, by name');
+        // In two updates (reset, then the count) the reset's tasks are kept.
+        const two = ensureTimerData({});
+        startTask(two, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
+        applyEvents(two, events(T0 + MINUTE, 'reset', { type: 'taskUncompleted', taskId: 'task-1', text: 'Stretch' }, { type: 'taskUncompleted', taskId: 'task-2', text: 'Drink water' }), T0);
+        applyEvents(two, events(T0 + MINUTE + 2, 'reset', { type: 'cycleCompleted', cycleCount: 5 }), T0);
+        equal(cycleCoverage(listCycles(two, R)[0]).total, 2, 'two-update completion keeps its tasks');
+        // A record from before this says nothing.
+        equal(cycleCoverage({ segments: [], tasks: {} }), null, 'an older record has no coverage');
+        // An uncheck by hand is not a task the cycle did.
+        const hand = ensureTimerData({});
+        startTask(hand, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
+        applyEvents(hand, events(T0 + MINUTE, 'user', { type: 'taskUncompleted', taskId: 'task-2', text: 'Drink water' }), T0);
+        applyEvents(hand, events(T0 + 2 * MINUTE, 'reset', { type: 'taskUncompleted', taskId: 'task-1', text: 'Stretch' }, { type: 'cycleCompleted', cycleCount: 2 }), T0);
+        equal(Object.keys(listCycles(hand, R)[0].doneTasks).join('|'), 'task-1', 'only the reset\'s tasks');
     });
 
     await test('a completion the app writes as two updates (reset, then count) is still one completed cycle', () => {
@@ -1105,6 +1135,24 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.times(), null, 'Times left the panel');
         timesTab.click();
         equal(world.times().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_CYCLE}`).length, 2, 'Times drawn again');
+    });
+
+    await test('Times: a cycle that did a task with no timer says "1 of 2 tasks timed" and lists it as Not timed', async () => {
+        const world = await worldWithHistory();
+        world.stripButton('history').click();
+        const entries = [...world.times().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_CYCLE}`)];
+        const finished = entries[1];
+        const coverage = finished.querySelector(`.${DOM_CLASSES.TASK_TIMER_CYCLE_COVERAGE}`);
+        const tasks = world.appState.get().data.routine[R].tasks;   // only task-1 was timed in cycle 5
+        const expected = getLabel('plugin.taskTimerCoverage', { vars: { timed: 1, total: tasks.length, noun: getLabel('noun.task', { count: tasks.length }) } });
+        equal(coverage ? coverage.textContent : null, expected, 'coverage under the title');
+        const untimed = [...finished.querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_TASK_UNTIMED}`)];
+        equal(untimed.length, tasks.length - 1, 'a row for each untimed task');
+        const name = tasks.find(t => t.id === 'task-2').text;
+        equal(untimed.some(row => row.querySelector(`.${DOM_CLASSES.TASK_TIMER_TASK_NAME}`).textContent === name), true, 'named');
+        equal(untimed[0].querySelector(`.${DOM_CLASSES.TASK_TIMER_TASK_REASON}`).textContent, getLabel('plugin.taskTimerNotTimed'), 'Not timed');
+        equal(untimed[0].querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`), null, 'no time shown for it');
+        equal(entries[0].querySelector(`.${DOM_CLASSES.TASK_TIMER_CYCLE_COVERAGE}`), null, 'the cycle in progress says nothing yet');
     });
 
     await test('Delete timer history asks first, leaves events and the cycle in progress alone, and focus returns to the strip', async () => {

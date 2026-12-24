@@ -20,7 +20,7 @@
  *       [routineId]: { startedAt, elapsedMs, tasks: { [taskId]: text }, segments: [segment] }
  *     },
  *     cycles: {                  // finished cycle timings, oldest first
- *       [routineId]: [{ startedAt, endedAt, closedAt, elapsedMs, endReason, cycleNumber, tasks, segments }]
+ *       [routineId]: [{ startedAt, endedAt, closedAt, elapsedMs, endReason, cycleNumber, tasks, segments, doneTasks? }]
  *     },
  *     todo: {                    // To-Do mode: times of tasks still in the list, per routine
  *       [routineId]: { tasks: { [taskId]: text }, segments: [segment] }
@@ -31,6 +31,11 @@
  *     modeNoteSeen: true         // optional: the user has been told that To-Do mode and the
  *                                // cycle modes keep separate times (see markModeNoteSeen)
  *   }
+ *
+ *   A finished cycle's `doneTasks` ({ [taskId]: text }) is every task the cycle
+ *   did, timed or not, from the reset that ended it, so History can say "1 of 2
+ *   tasks timed" and list the rest as Not timed. It arrived in Dec 2026 without
+ *   a version bump: a record without it says nothing about coverage.
  *
  *   running.mode is 'todo' for a task timed in To-Do mode, absent (or
  *   'cycle') otherwise. `todo`, `todoDone` and `modeNoteSeen` arrived in Dec 2026
@@ -335,9 +340,10 @@ export function startClock(data, { routineId, now }) {
  * @param {number} args.now
  * @param {string} args.reason - `cycle_completed`, `routine_reset` or `routine_deleted`
  * @param {number|null} [args.cycleNumber] - The routine's cycle count after a completion
+ * @param {Object|null} [args.doneTasks] - { [taskId]: text }: the tasks the reset unchecked or cleared
  * @returns {boolean} True when a cycle timing was filed
  */
-export function finishCycle(data, { routineId, now, reason, cycleNumber = null }) {
+export function finishCycle(data, { routineId, now, reason, cycleNumber = null, doneTasks = null }) {
     ensureTimerData(data);
     if (cycleRunOf(data, routineId)) stopRoutine(data, { now, reason });
     if (!own(data.open, routineId)) return false;
@@ -358,7 +364,8 @@ export function finishCycle(data, { routineId, now, reason, cycleNumber = null }
         endReason: reason,
         cycleNumber: Number.isInteger(cycleNumber) ? cycleNumber : null,
         tasks: open.tasks,
-        segments: open.segments
+        segments: open.segments,
+        ...(isPlainObject(doneTasks) && Object.keys(doneTasks).length > 0 ? { doneTasks: { ...doneTasks } } : {})
     });
     return true;
 }
@@ -682,6 +689,9 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
         completedCycles: new Set(list.filter(e => e.type === 'cycleCompleted').map(updateKey)),
         // Updates that unchecked or removed a task: what a completion does to its routine.
         taskChanges: new Set(list.filter(e => e.type === 'taskUncompleted' || e.type === 'taskRemoved').map(updateKey)),
+        // Per update, the tasks a cycle did: the ones its reset unchecked or
+        // cleared (a checked task removed). Filed with the cycle as doneTasks.
+        doneTasks: doneTasksByUpdate(list, updateKey),
         resetHandled: new Set(),
         timeOf: (event) => (isTime(event.occurredAt) ? event.occurredAt : now)
     };
@@ -691,6 +701,26 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
         if (handle) changed = handle(ctx, event) || changed;
     }
     return changed;
+}
+
+/**
+ * { updateKey: { [taskId]: text } } for the tasks each reset took through:
+ * unchecked by the reset, or removed while checked (Clear on Reset).
+ * @param {Array<Object>} list
+ * @param {(event: Object) => string} updateKey
+ * @returns {Map<string, Object>}
+ */
+function doneTasksByUpdate(list, updateKey) {
+    const byUpdate = new Map();
+    for (const e of list) {
+        const done = (e.type === 'taskUncompleted' && e.source === PLUGIN_EVENT_SOURCE.RESET)
+            || (e.type === 'taskRemoved' && e.wasCompleted === true);
+        if (!done || typeof e.taskId !== 'string') continue;
+        const key = updateKey(e);
+        if (!byUpdate.has(key)) byUpdate.set(key, {});
+        byUpdate.get(key)[e.taskId] = typeof e.text === 'string' ? e.text : '';
+    }
+    return byUpdate;
 }
 
 /** True when the run in progress is timing this event's task. */
@@ -742,7 +772,7 @@ const EVENT_HANDLERS = Object.freeze({
         const key = ctx.updateKey(event);
         if (event.source !== PLUGIN_EVENT_SOURCE.RESET || inTodoMode(event) || ctx.completedCycles.has(key) || ctx.resetHandled.has(key)) return false;
         ctx.resetHandled.add(key);
-        return finishCycle(ctx.data, { routineId: event.routineId, now: ctx.timeOf(event), reason: END_REASON.ROUTINE_RESET });
+        return finishCycle(ctx.data, { routineId: event.routineId, now: ctx.timeOf(event), reason: END_REASON.ROUTINE_RESET, doneTasks: ctx.doneTasks.get(key) || null });
     },
 
     allTasksCompleted: (ctx, event) => !!cycleRunOf(ctx.data, event.routineId)
@@ -760,7 +790,7 @@ const EVENT_HANDLERS = Object.freeze({
         // a Redo of a completion unchecks or removes tasks in the same update.
         if (event.source === PLUGIN_EVENT_SOURCE.UNDO && !ctx.taskChanges.has(ctx.updateKey(event))) return false;
         const completion = { routineId: event.routineId, now: ctx.timeOf(event), cycleNumber: event.cycleCount };
-        return finishCycle(ctx.data, { ...completion, reason: END_REASON.CYCLE_COMPLETED })
+        return finishCycle(ctx.data, { ...completion, reason: END_REASON.CYCLE_COMPLETED, doneTasks: ctx.doneTasks.get(ctx.updateKey(event)) || null })
             || completeJustResetCycle(ctx.data, completion);
     },
 
@@ -961,6 +991,22 @@ export function summarizeTasks(record) {
         row.endReason = segment.endReason || '';
     }
     return [...byTask.values()];
+}
+
+/**
+ * How much of a finished cycle was timed: of the tasks it did (doneTasks) and
+ * the tasks it timed, how many were timed, and the ones that were not. Null
+ * for a record that predates doneTasks: it cannot say.
+ * @param {Object} record - A finished cycle
+ * @returns {{ timed: number, total: number, untimed: Array<{ taskId: string, text: string }> }|null}
+ */
+export function cycleCoverage(record) {
+    if (!record || !isPlainObject(record.doneTasks)) return null;
+    const timedIds = new Set(summarizeTasks(record).map(row => row.taskId));
+    const untimed = Object.keys(record.doneTasks)
+        .filter(id => !timedIds.has(id))
+        .map(id => ({ taskId: id, text: String(record.doneTasks[id] || '') }));
+    return { timed: timedIds.size, total: timedIds.size + untimed.length, untimed };
 }
 
 /**

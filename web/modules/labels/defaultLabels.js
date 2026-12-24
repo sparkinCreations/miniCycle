@@ -355,11 +355,13 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerClearAllMessage: 'Every routine\'s cycle times and task times are deleted, and a running timer stops. This cannot be undone.',
         taskTimerClearedAll:      'Timer history cleared.',
         // Why a timing ended (taskTimerModel.js END_REASON).
-        taskTimerReasonManualPause:     'Paused',
+        // A task row's reason is what the TIMER did, not the task: a checked
+        // task beside a bare "Paused" read as unfinished (Dec 2026 feedback).
+        taskTimerReasonManualPause:     'Timer paused',
         taskTimerReasonTaskCompleted:   'Completed',
-        taskTimerReasonSwitchedTask:    'Switched {taskOne}',
+        taskTimerReasonSwitchedTask:    'Timer moved to another {taskOne}',
         taskTimerReasonTaskDeleted:     '{taskTitle} deleted',
-        taskTimerReasonRoutineStopped:  'Stopped',
+        taskTimerReasonRoutineStopped:  'Timer stopped',
         taskTimerReasonRoutineSwitched: 'Switched routine',
         taskTimerReasonRoutineReset:    'Reset',
         taskTimerReasonRoutineDeleted:  'Routine deleted',
@@ -370,6 +372,10 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerReasonModeChanged:     'Mode changed',
         taskTimerReasonCycleUndone:     '{cycleTitle} undone',
         taskTimerReasonRoutineReplaced: 'Routine replaced',
+        // Timing coverage in History → Times: a finished cycle that did tasks
+        // with no timer running says how many were timed, and lists the rest.
+        taskTimerCoverage:              '{timed} of {total} {noun} timed',
+        taskTimerNotTimed:              'Not timed',
         taskTimerReasonTaskCleared:     'Cleared',
         // Notifications.
         taskTimerTaskDone:        'That {taskOne} is already checked off.',
