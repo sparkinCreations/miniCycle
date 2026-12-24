@@ -31,7 +31,7 @@
     "Download your routine as a .mcyc file to share it with others",
     "Clear on Reset takes a task off the list when the routine resets. In To-Do mode it is called Marked for Clearing",
     "Want a fresh list every morning? Turn on Auto-uncheck daily in the menu under Task Actions & Features",
-    "Focus View shows one task at a time: open it with the Focus View button beside the progress bar",
+    "Focus View clears the screen down to your routine, and its Task tab shows one task at a time. Open it with the Focus View button beside the progress bar",
     "On a keyboard, Alt+Shift+F turns Focus View on or off (Option on a Mac)",
     "Made a mistake? Undo goes back up to 20 steps in each routine",
     "On a keyboard, Ctrl+Z undoes and Ctrl+Y redoes (Cmd on a Mac)",
@@ -96,7 +96,7 @@
     },
     {
       "id": "focus-view",
-      "tip": "Focus View shows one task at a time: open it with the Focus View button beside the progress bar"
+      "tip": "Focus View clears the screen down to your routine, and its Task tab shows one task at a time. Open it with the Focus View button beside the progress bar"
     },
     {
       "id": "undo",
