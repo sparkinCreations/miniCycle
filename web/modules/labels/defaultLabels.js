@@ -2547,7 +2547,8 @@ export const DEFAULT_LABELS = deepFreeze({
         vocabThemeSection:  'Routine Theme',
         vocabThemeApplied:  '{name} applied',
         vocabThemeHint:     'Complete more cycles or clear tasks in To-Do mode to unlock more themes',
-        vocabThemeHintNext: 'Next: {emoji} {name} — complete {cycles} cycles or clear {tasks} tasks to unlock'
+        // The badge is drawn in front of this (themeManager), not an emoji in it.
+        vocabThemeHintNext: 'Next: {name} — complete {cycles} cycles or clear {tasks} tasks to unlock'
     },
 
     // ========================================================================

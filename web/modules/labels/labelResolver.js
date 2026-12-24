@@ -299,6 +299,24 @@ export function getIcon(key) {
 }
 
 /**
+ * The icons.js name of a drawing the active theme uses in place of an icon's
+ * emoji: icons[`${key}IconName`] (Cleaning: cycleCompleteIconName 'soap-color',
+ * Dec 2026, since 🧼 is an empty box on older devices). Null when it has none.
+ * @param {string} key - Icon key, as getIcon() takes
+ * @returns {string|null}
+ */
+export function getIconName(key) {
+    let theme = null;
+    try {
+        theme = di.resolve().getActiveLens?.();
+    } catch {
+        // torn-down DI container (boot retry): no theme, so no drawing
+    }
+    const name = theme?.icons?.[`${key}IconName`];
+    return typeof name === 'string' && name ? name : null;
+}
+
+/**
  * Get a label with guaranteed string return (never returns the key)
  * Use when you need a fallback value instead of the key on failure
  *

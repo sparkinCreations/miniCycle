@@ -16,6 +16,7 @@ import { prefersReducedMotion } from '../utils/motionPreference.js';
 const HAPTIC_ROTATION_STEP_DEG = 180;
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon } from '../utils/icons.js';
+import { themeIconHtml, themeNotice } from '../utils/themeIcon.js';
 import { handleHorizontalArrowNav } from '../utils/keyboardNav.js';
 import { isClickOnNotification } from '../ui/modalUtils.js';
 
@@ -200,12 +201,13 @@ export class AchievementsManager {
                 if (wasNew) {
                     const def = this.deps.vocabThemeManager?.getThemeDefinition?.(milestone.reward);
                     const themeName = def?.name ?? milestone.name;
-                    const icon = def?.icons?.celebrate ?? '🎨';
+                    const notice = themeNotice(def, getLabel('notify.themeUnlocked', { vars: { name: themeName } }), def?.icons?.celebrate ?? '🎨');
                     this.deps.showNotification(
-                        `${icon} ${getLabel('notify.themeUnlocked', { vars: { name: themeName } })}`,
+                        notice.message,
                         'success',
                         6000,
                         {
+                            icon: notice.icon,
                             actionButton: {
                                 label: getLabel('action.openThemesModal'),
                                 onClick: () => this.deps.getElementById(DOM_IDS.OPEN_THEMES_PANEL)?.click()
@@ -477,7 +479,7 @@ export class AchievementsManager {
 
         return `
             <div class="achievement-card">
-                <span class="achievement-card-emoji">${milestone.emoji || '🏆'}</span>
+                <span class="achievement-card-emoji">${themeIconHtml(milestone, { emoji: milestone.emoji || '🏆' })}</span>
                 <div class="achievement-card-content">
                     <div class="achievement-card-name">${milestone.name}</div>
                     <div class="achievement-card-description">${getLabel('achievement.description', { vars: { cycles: milestone.cycleThreshold, tasks: milestone.taskThreshold } })}</div>
@@ -504,7 +506,7 @@ export class AchievementsManager {
 
         return `
             <div class="achievement-card achievement-card--upcoming">
-                <span class="achievement-card-emoji">${milestone.emoji || '🏆'}</span>
+                <span class="achievement-card-emoji">${themeIconHtml(milestone, { emoji: milestone.emoji || '🏆' })}</span>
                 <div class="achievement-card-content">
                     <div class="achievement-card-name">${milestone.name}</div>
                     <div class="achievement-card-description">${getLabel('achievement.description', { vars: { cycles: milestone.cycleThreshold, tasks: milestone.taskThreshold } })}</div>
@@ -734,7 +736,7 @@ export class AchievementsManager {
             <div class="badge-detail-popup" ${rewardAttr ? `data-reward="${rewardAttr}"` : ''}>
                 <div id="badge-spin-area" class="badge-spin-area ${isUnlocked ? 'interactive' : ''}">
                     <div id="badge-coin" class="badge-coin ${isUnlocked ? '' : 'badge-coin--locked'}" data-milestone="${milestone}" ${rewardAttr ? `data-reward="${rewardAttr}"` : ''}>
-                        <span class="badge-coin-emoji">${tierConfig.emoji}</span>
+                        <span class="badge-coin-emoji">${themeIconHtml(tierConfig, { emoji: tierConfig.emoji })}</span>
                     </div>
                     ${dragHintHtml}
                 </div>
@@ -1127,6 +1129,7 @@ export async function initAchievementsManager(deps = {}) {
             id: tier.id,
             name: tier.name,
             emoji: tier.emoji,
+            icon: tier.icon,
             description: `Complete ${tier.cycles} cycles or ${tier.tasks} cleared tasks`,
             cycleThreshold: tier.cycles,
             taskThreshold: tier.tasks,

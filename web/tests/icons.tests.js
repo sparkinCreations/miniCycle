@@ -75,6 +75,40 @@ export async function runIconsTests(resultsDiv) {
         }
     });
 
+    resultsDiv.innerHTML += '<h4 class="test-section">🏅 Drawn milestone badges (Dec 2026)</h4>';
+
+    const { MILESTONES } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+    const { THEME_DEFINITIONS } = await import(`../modules/labels/themes.js?v=${cacheBuster}`);
+    const themeIcon = await import(`../modules/utils/themeIcon.js?v=${cacheBuster}`);
+
+    await test('every milestone tier and every vocab theme names a badge drawing that exists, in the full-colour rules', () => {
+        const names = MILESTONES.TIERS.map((tier) => tier.icon)
+            .concat(Object.values(THEME_DEFINITIONS).filter((def) => def.id !== 'classic').map((def) => def.icons?.iconName));
+        for (const name of names) {
+            const svg = mod.ICONS[name];
+            if (!svg) throw new Error(`"${name}" is not in icons.js, so the emoji would show instead`);
+            if (!/data-full-color=""/.test(svg) || /\bid=|url\(#|Gradient/.test(svg)) throw new Error(`${name}: must be data-full-color with no ids or gradients`);
+        }
+        const cleaning = THEME_DEFINITIONS.cleaning;
+        if (!mod.ICONS[cleaning.icons.cycleCompleteIconName]) throw new Error('the Cleaning theme\'s cycle-complete mark (🧼) has no drawing');
+    });
+
+    await test('themeIcon: the drawing when there is one, the emoji when not, and a notice carries no emoji with a drawing', () => {
+        const fitness = THEME_DEFINITIONS.fitness;
+        if (themeIcon.themeIconName(fitness) !== 'badge-fitness') throw new Error(`fitness: ${themeIcon.themeIconName(fitness)}`);
+        if (themeIcon.themeIconName(MILESTONES.TIERS[4]) !== 'badge-crowned') throw new Error('a tier names its drawing in `icon`');
+        const drawn = themeIcon.themeIconElement(fitness, { emoji: '💪' });
+        if (!drawn?.querySelector('svg[data-full-color]') || drawn.textContent !== '') throw new Error('no drawing for a theme that has one');
+        const plain = themeIcon.themeIconElement({ icons: {} }, { emoji: '✨' });
+        if (plain?.textContent !== '✨' || plain.getAttribute('aria-hidden') !== 'true') throw new Error('no emoji fallback');
+        if (themeIcon.themeIconElement({ icons: {} }) !== null) throw new Error('nothing to show should be null');
+        if (!/^<span class="icon theme-icon[^"]*" aria-hidden="true"><svg/.test(themeIcon.themeIconHtml(fitness))) throw new Error('themeIconHtml did not draw');
+        const notice = themeIcon.themeNotice(fitness, 'Fitness unlocked', '💪');
+        if (notice.message !== 'Fitness unlocked' || notice.icon !== 'badge-fitness') throw new Error(`notice: ${JSON.stringify(notice)}`);
+        const old = themeIcon.themeNotice({ icons: {} }, 'Theme applied', '🎨');
+        if (old.message !== '🎨 Theme applied' || old.icon !== undefined) throw new Error(`fallback notice: ${JSON.stringify(old)}`);
+    });
+
     resultsDiv.innerHTML += '<h4 class="test-section">📋 Menu Section Icons</h4>';
 
     /**

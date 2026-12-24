@@ -44,6 +44,7 @@
 import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getRoutine } from '../utils/cycleMode.js';
+import { themeIconHtml, themeNotice } from '../utils/themeIcon.js';
 
 // Render order for the chips. Kept verbatim from the parent: the picker shows
 // themes in a fixed order rather than however getUnlockedThemeIds() returns them.
@@ -123,9 +124,9 @@ export function openThemePicker(deps, cycleKey) {
         chip.setAttribute('aria-checked', String(isCurrent));
         chip.setAttribute('title', def.description);
 
-        const icon = def.icons?.celebrate ?? (id === 'classic' ? '✨' : '');
+        const icon = themeIconHtml(def, { emoji: def.icons?.celebrate ?? (id === 'classic' ? '✨' : ''), className: 'theme-chip-icon' });
         chip.innerHTML = [
-            icon ? `<span class="theme-chip-icon" aria-hidden="true">${icon}</span>` : '',
+            icon,
             `<span class="theme-chip-name">${def.name}</span>`
         ].join('');
 
@@ -162,11 +163,8 @@ export function selectTheme(deps, cycleKey, themeId, def) {
 
     const success = vtm.setRoutineTheme(cycleKey, themeId);
     if (success) {
-        const icon = def.icons?.celebrate ?? '🎨';
-        deps.showNotification(
-            `${icon} ${getLabel('notify.themeApplied', { vars: { name: def.name } })}`,
-            'success', UI_TIMEOUTS.NOTIFICATION_LONG
-        );
+        const notice = themeNotice(def, getLabel('notify.themeApplied', { vars: { name: def.name } }), def.icons?.celebrate ?? '🎨');
+        deps.showNotification(notice.message, 'success', UI_TIMEOUTS.NOTIFICATION_LONG, { icon: notice.icon });
         deps.logHistoryEvent?.('theme_changed', { themeName: def.name, themeId });
         // refreshThemeLabels handles all label updates + applies vocab theme color preset
         deps.refreshThemeLabels?.();

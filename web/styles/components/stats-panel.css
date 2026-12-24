@@ -651,6 +651,15 @@ body.focus-mode #stats-panel {
     transform: scale(1.15) translateY(-2px);
 }
 
+/* The drawn badge (icons.js 'badge-*', Dec 2026), sized to the circle so it
+   follows the 30-44px the badge takes on each screen. A soft shadow keeps the
+   flame off the amber circle and the crown off the gold one. */
+.badge .icon.badge-art {
+    width: 74%;
+    height: 74%;
+    filter: drop-shadow(0 1px 1px var(--color-black-a40));
+}
+
 .badge-tap-hint {
     font-size: var(--font-size-xs);
     /* Semantic muted-text token — auto-adapts to dark mode (#999) and

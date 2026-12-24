@@ -1,0 +1,88 @@
+/**
+ * themeIcon.js — a vocab theme's (or a milestone tier's) icon, drawn.
+ *
+ * Until Dec 2026 every place that showed a theme's icon wrote its emoji
+ * (themes.js icons.celebrate / icons.badge) as text: the theme picker, the
+ * Themes window, the Stats panel's unlock lines and the unlock notifications.
+ * 🧹 (Cleaning) is an Emoji 11 glyph that older devices draw as an empty box,
+ * and the badges are drawn now anyway (icons.js 'badge-*'). A theme names its
+ * drawing in icons.iconName; these helpers show it, and fall back to the emoji
+ * only for a theme that has none (Classic's ✨, a plugin's own theme).
+ *
+ * Pure: no DI, no state. The SVGs come from the trusted icons.js set only.
+ *
+ * @module utils/themeIcon
+ */
+import { createIconElement, getIcon } from './icons.js';
+
+/**
+ * A theme definition's drawn icon, by its icons.js name.
+ * @param {Object|null|undefined} def - a themes.js definition (or a MILESTONES tier, which says `icon`)
+ * @returns {string|null}
+ */
+export function themeIconName(def) {
+    const name = def?.icons?.iconName ?? def?.icon;
+    return typeof name === 'string' && name && getIcon(name) ? name : null;
+}
+
+/**
+ * The icon as an element to put before a name: the drawing, else the emoji
+ * as text, else null. Always aria-hidden: the name beside it says what it is.
+ * @param {Object|null|undefined} def
+ * @param {{ emoji?: string, className?: string }} [opts] - the emoji to use without a drawing
+ * @returns {HTMLElement|null}
+ */
+export function themeIconElement(def, { emoji = '', className = '' } = {}) {
+    const name = themeIconName(def);
+    if (name) return createIconElement(name, `theme-icon ${className}`.trim());
+    if (!emoji) return null;
+    const span = document.createElement('span');
+    span.className = `theme-icon ${className}`.trim();
+    span.setAttribute('aria-hidden', 'true');
+    span.textContent = emoji;
+    return span;
+}
+
+/**
+ * Fill an element with "[icon] text": the drawing (or emoji) and the text, or
+ * the text alone when there is no icon. Replaces what the element held.
+ * @param {HTMLElement} el
+ * @param {Object|null|undefined} def
+ * @param {string} text
+ * @param {{ emoji?: string, className?: string }} [opts]
+ * @returns {void}
+ */
+export function setIconAndText(el, def, text, opts = {}) {
+    const icon = themeIconElement(def, opts);
+    if (icon) el.replaceChildren(icon, ` ${text}`);
+    else el.textContent = text;
+}
+
+/**
+ * The same as trusted HTML, for a template that is already innerHTML.
+ * The emoji fallback comes from themes.js / constants.js, never user text.
+ * @param {Object|null|undefined} def
+ * @param {{ emoji?: string, className?: string }} [opts]
+ * @returns {string}
+ */
+export function themeIconHtml(def, { emoji = '', className = '' } = {}) {
+    const name = themeIconName(def);
+    const cls = `icon theme-icon ${className}`.trim();
+    if (name) return `<span class="${cls}" aria-hidden="true">${getIcon(name)}</span>`;
+    return emoji ? `<span class="${cls}" aria-hidden="true">${emoji}</span>` : '';
+}
+
+/**
+ * A notification about a theme: with a drawing, the notification shows it as
+ * its icon (showNotification's options.icon) and the text carries no emoji;
+ * without one, the emoji leads the text as before.
+ * @param {Object|null|undefined} def
+ * @param {string} text - the message (already a label)
+ * @param {string} [emoji] - the emoji to lead with when there is no drawing
+ * @returns {{ message: string, icon: (string|undefined) }}
+ */
+export function themeNotice(def, text, emoji = '') {
+    const name = themeIconName(def);
+    if (name) return { message: text, icon: name };
+    return { message: emoji ? `${emoji} ${text}` : text, icon: undefined };
+}

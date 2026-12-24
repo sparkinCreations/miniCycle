@@ -769,12 +769,15 @@ export const MILESTONES = Object.freeze({
     CELEBRATE_TASKS_500: 500,   // total tasks completed
 
     // Full milestone definitions (5 tiers: 5, 25, 50, 75, 100)
-    // Emojis match vocab theme celebrate icons: 🔥 💪 📚 🧹 👑
+    // Emojis match vocab theme celebrate icons: 🔥 💪 📚 🧹 👑. `icon` is the
+    // drawn badge (icons.js), shown wherever there is room for markup; the
+    // emoji stays for plain text (🧹 included only where an icon cannot go).
     TIERS: Object.freeze([
         {
             id: 'milestone-5',
             name: 'Habit Tracker',
             emoji: '🔥',
+            icon: 'badge-habit',
             cycles: 5,
             tasks: 5,
             reward: 'habit-tracker',
@@ -785,6 +788,7 @@ export const MILESTONES = Object.freeze({
             id: 'milestone-25',
             name: 'Fitness',
             emoji: '💪',
+            icon: 'badge-fitness',
             cycles: 25,
             tasks: 125,
             reward: 'fitness',
@@ -795,6 +799,7 @@ export const MILESTONES = Object.freeze({
             id: 'milestone-50',
             name: 'Scholar',
             emoji: '📚',
+            icon: 'badge-scholar',
             cycles: 50,
             tasks: 250,
             reward: 'scholar',
@@ -805,6 +810,7 @@ export const MILESTONES = Object.freeze({
             id: 'milestone-75',
             name: 'Cleaning',
             emoji: '🧹',
+            icon: 'badge-cleaning',
             cycles: 75,
             tasks: 375,
             reward: 'cleaning',
@@ -815,6 +821,7 @@ export const MILESTONES = Object.freeze({
             id: 'milestone-100',
             name: 'Crowned',
             emoji: '👑',
+            icon: 'badge-crowned',
             cycles: 100,
             tasks: 500,
             reward: 'whack-a-order',
@@ -1449,6 +1456,8 @@ export const DOM_CLASSES = Object.freeze({
     // (plusButtonHintHtml). Hidden whenever the header button shows the + alone,
     // so the hint names the button the user can actually see.
     HINT_ACTIONS_WORD: 'hint-actions-word',
+    // The drawn badge inside a Stats panel milestone badge (statsPanelRewards; stats-panel.css)
+    BADGE_ART: 'badge-art',
     // On .focus-task-card while it celebrates a finished cycle: the green glow
     // (focus-task-panel.css; a still green edge under reduced motion).
     FOCUS_TASK_CARD_CELEBRATING: 'focus-task-card--celebrating',

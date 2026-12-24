@@ -261,6 +261,24 @@ export async function runCycleCompletionTests(resultsDiv, isPartOfSuite = false)
         }
     });
 
+    await test('a theme that draws its cycle-complete mark shows the drawing (Cleaning: soap, not 🧼)', async () => {
+        const { setLabelResolverDependencies } = await import('../modules/labels/labelResolver.js');
+        setLabelResolverDependencies({ getActiveLens: () => ({ labels: {}, icons: { cycleComplete: '🧼', cycleCompleteIconName: 'soap-color' } }) });
+        try {
+            document.querySelectorAll('.mini-cycle-complete-animation').forEach(el => el.remove());
+            showCompletionAnimation();
+            const badge = document.querySelector('.mini-cycle-complete-animation');
+            if (!badge?.querySelector('svg[data-full-color]') || badge.textContent.includes('🧼')) throw new Error(`badge: ${badge?.innerHTML}`);
+        } finally {
+            setLabelResolverDependencies({ getActiveLens: null });
+            document.querySelectorAll('.mini-cycle-complete-animation').forEach(el => el.remove());
+        }
+        showCompletionAnimation();
+        const plain = document.querySelector('.mini-cycle-complete-animation');
+        if (!plain?.textContent.includes('✔')) throw new Error('without a drawing the theme\'s emoji (or ✔) shows');
+        document.querySelectorAll('.mini-cycle-complete-animation').forEach(el => el.remove());
+    });
+
     // === INCREMENT CYCLE COUNT TESTS ===
     resultsDiv.innerHTML += '<h4 class="test-section">🔢 Increment Cycle Count</h4>';
 

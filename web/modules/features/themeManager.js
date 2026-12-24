@@ -29,6 +29,7 @@ import { createDIModule, optional } from '../core/diBase.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { themeWordVars, inputBarToggleLabel, plusButtonHintHtml } from '../labels/themeWords.js';
 import { createIconElement } from '../utils/icons.js';
+import { setIconAndText } from '../utils/themeIcon.js';
 import { renderCompleteAllButton } from '../ui/completeAllButton.js';
 import { isClickOnNotification } from '../ui/modalUtils.js';
 import { announce } from '../utils/announce.js';
@@ -800,7 +801,8 @@ export class ThemeManager {
 
                 const nameEl = document.createElement('span');
                 nameEl.className = 'vocab-theme-name';
-                nameEl.textContent = icon ? `${icon} ${def.name}` : def.name;
+                // The drawn badge where the theme has one (themeIcon.js), else its emoji.
+                setIconAndText(nameEl, def, def.name, { emoji: icon });
                 labelSpan.appendChild(nameEl);
 
                 option.appendChild(radio);
@@ -848,14 +850,14 @@ export class ThemeManager {
                 hint.className = 'vocab-theme-unlock-hint';
 
                 if (nextMilestone) {
-                    hint.textContent = getLabel('unlock.vocabThemeHintNext', {
+                    const text = getLabel('unlock.vocabThemeHintNext', {
                         vars: {
-                            emoji: nextMilestone.emoji,
                             name: nextMilestone.rewardLabel,
                             cycles: nextMilestone.cycles,
                             tasks: nextMilestone.tasks
                         }
                     });
+                    setIconAndText(hint, nextMilestone, text, { emoji: nextMilestone.emoji });
                 } else {
                     hint.textContent = getLabel('unlock.vocabThemeHint');
                 }

@@ -180,6 +180,7 @@ var BOOT_CRITICAL = [
   './modules/utils/debugMode.js',
   './modules/utils/iconInit.js',
   './modules/utils/icons.js',
+  './modules/utils/themeIcon.js',      // statically imported by themeManager, cycleCompletion, statsPanelRewards (drawn theme/badge icons)
   './modules/utils/nameUtils.js',
   './modules/utils/storageUtils.js',
   './modules/utils/keyboardNav.js',

@@ -124,6 +124,7 @@ export const THEME_DEFINITIONS = {
             cycleComplete: '👍',
             celebrate:     '🔥',
             badge:         '🔥',  // matches the 5-cycle badge in the stats badge row
+            iconName:      'badge-habit',   // the drawn badge (icons.js); the emoji is for plain text
         },
         colorPreset: {
             appBg:                'linear-gradient(160deg, #c87132 0%, #5c2800 100%)',  // cognac amber → deep mahogany
@@ -233,6 +234,7 @@ export const THEME_DEFINITIONS = {
             cycleComplete: '💪',
             celebrate:     '🏆',
             badge:         '💪',  // matches the 25-cycle badge in the stats badge row
+            iconName:      'badge-fitness',   // the drawn badge (icons.js); the emoji is for plain text
         },
         colorPreset: {
             appBg:                'linear-gradient(160deg, #22a05e 0%, #0a4a28 100%)',  // bright green → dark forest
@@ -342,6 +344,7 @@ export const THEME_DEFINITIONS = {
             cycleComplete: '📚',
             celebrate:     '🎓',
             badge:         '📚',  // matches the 50-cycle badge in the stats badge row
+            iconName:      'badge-scholar',   // the drawn badge (icons.js); the emoji is for plain text
         },
         colorPreset: {
             appBg:                'linear-gradient(160deg, #3d35b5 0%, #0d3d4a 100%)',  // slate indigo → deep teal
@@ -449,8 +452,10 @@ export const THEME_DEFINITIONS = {
         },
         icons: {
             cycleComplete: '🧼',
+            cycleCompleteIconName: 'soap-color',   // drawn in the cycle-complete badge (labelResolver.getIconName)
             celebrate:     '🧹',
             badge:         '🧹',  // matches the 75-cycle badge in the stats badge row
+            iconName:      'badge-cleaning',   // the drawn badge (icons.js); the emoji is for plain text
         },
         colorPreset: {
             appBg:                'linear-gradient(160deg, #0d9ecf 0%, #053d50 100%)',  // sky teal → deep ocean

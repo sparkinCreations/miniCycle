@@ -15,6 +15,7 @@
 import { getLabel, getIcon } from '../labels/labelResolver.js';
 import { DOM_CLASSES, DOM_SELECTORS } from '../core/constants.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { themeIconElement, setIconAndText } from '../utils/themeIcon.js';
 
 /**
  * The next vocabulary theme a To-Do user earns by CLEARING tasks: the first
@@ -85,6 +86,11 @@ export class StatsPanelRewards {
         this.m.rawDeps.querySelectorAll(`${DOM_SELECTORS.BADGES_CONTAINER} ${DOM_SELECTORS.BADGE}`).forEach(badge => {
             const tier = tiers.find(t => t.cycles === Number(badge.dataset.milestone));
             if (!tier) return;
+            // The drawn badge in place of the emoji in the markup (once).
+            if (!badge.querySelector(`.${DOM_CLASSES.BADGE_ART}`)) {
+                const art = themeIconElement(tier, { className: DOM_CLASSES.BADGE_ART });
+                if (art) badge.replaceChildren(art);
+            }
             const count = String(isToDoMode ? tier.tasks : tier.cycles);
             if (badge.dataset.labelAriaKey === key && badge.dataset.labelCount === count) return;
             badge.dataset.labelAriaKey = key;
@@ -151,7 +157,8 @@ export class StatsPanelRewards {
                         const icon = def?.icons?.badge ?? def?.icons?.celebrate ?? '✅';
                         const item = document.createElement('span');
                         item.className = DOM_CLASSES.THEME_UNLOCK_ITEM;
-                        item.textContent = `${icon} ${def.name}`;
+                        // The drawn badge (themeIcon.js), else the emoji.
+                        setIconAndText(item, def, def.name, { emoji: icon });
                         return item;
                     }));
                     themeUnlockMessage.classList.toggle(DOM_CLASSES.UNLOCKED_MESSAGE, true);
@@ -181,7 +188,7 @@ export class StatsPanelRewards {
                         const cycleWord = getLabel('noun.cycle', { count: cyclesNeeded });
                         themeUnlockText = getLabel('unlock.nextThemeUnlock', { vars: { name: nextVocabTheme.name, count: cyclesNeeded, cycleWord } });
                     }
-                    goldenUnlockMessage.textContent = nextIcon ? `${nextIcon} ${themeUnlockText}` : themeUnlockText;
+                    setIconAndText(goldenUnlockMessage, nextVocabTheme, themeUnlockText, { emoji: nextIcon });
                     goldenUnlockMessage.classList.remove(DOM_CLASSES.UNLOCKED_MESSAGE);
                     goldenUnlockMessage.classList.add(DOM_CLASSES.VISIBLE);
                 } else {
