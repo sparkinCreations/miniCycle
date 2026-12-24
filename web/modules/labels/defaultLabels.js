@@ -664,7 +664,11 @@ export const DEFAULT_LABELS = deepFreeze({
         saveCancelled:          'Save cancelled.',
         noRoutineToSave:        'No routine found to save.',
         // {clearOption}: the option that unpins it in this mode (themeWords.clearOptionName).
-        recurringKeptOnReset:   'This recurring task is pinned to your list in every mode, and paused. Turn {clearOption} back on to resume.',
+        // A recurring task's Clear on Reset / Marked for Clearing switched off
+        // (pinned: its schedule stops) and back on.
+        recurringPausedPinned:  'Recurring paused. This {taskOne} stays on your list until you turn {clearOption} back on.',
+        recurringResumedUnpinned: 'Recurring resumed. This {taskOne} clears on reset and comes back on its schedule.',
+        recurringResumedUnpinnedTodo: 'Recurring resumed. This {taskOne} is cleared when you press Clear, then comes back on its schedule.',
         taskRemovedOnReset:     'Task will be removed on reset',
         taskKeptOnComplete:     'Task will be kept on complete (pinned)',
         taskRemainOnReset:      'Task will remain in list on reset',

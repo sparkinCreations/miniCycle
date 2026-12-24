@@ -506,16 +506,6 @@ export class TaskButtons {
             const currentlyActive = button.classList.contains(DOM_CLASSES.DELETE_WHEN_COMPLETE_ACTIVE);
             const newState = !currentlyActive;
 
-            if (isRecurring && !newState) {
-                const routine = getActiveRoutine(this.deps.AppState?.get?.());
-                this.deps.showNotification?.(
-                    getLabel('notify.recurringKeptOnReset', { vars: { clearOption: clearOptionName(getAutoClearMode(routine)) } }),
-                    "info",
-                    UI_TIMEOUTS.NOTIFICATION_LONG,
-                    { icon: 'lock' }
-                );
-            }
-
             if (!this.deps.AppState?.isReady?.()) {
                 console.error('❌ AppState not available for delete-when-complete toggle');
                 this.deps.showNotification?.(getLabel('notify.featureUnavailable'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
@@ -579,18 +569,49 @@ export class TaskButtons {
                 }
             }
 
-            const kept = !newState && currentMode === 'todo';
-            let message;
-            if (newState) {
-                message = getLabel('notify.taskRemovedOnReset');
-            } else {
-                message = kept
-                    ? getLabel('notify.taskKeptOnComplete')
-                    : getLabel('notify.taskRemainOnReset');
-            }
-            this.deps.showNotification?.(message, "info", UI_TIMEOUTS.NOTIFICATION_SHORT, kept ? { icon: 'lock' } : undefined);
+            this._announceAutoClearToggle(task, getRoutine(state, activeCycleId), newState, currentMode);
         };
         safeAdd(button, "click", button._deleteWhenCompleteClickHandler);
+    }
+
+    /**
+     * The notice after a task's Clear on Reset / Marked for Clearing toggle.
+     *
+     * A recurring task kept on the list stops its schedule (the watcher never
+     * spawns a template whose instance is still there —
+     * recurringTemplate.isRecurringPinned), so for one the notice says paused /
+     * resumed, and is the only notice: until Dec 2026 the paused one was
+     * stacked over the generic "Task will remain in list on reset", and
+     * turning the option back on never said it resumed.
+     * @param {Object|undefined} task - The task, read from state after the write
+     * @param {Object|null} routine - Its routine
+     * @param {boolean} cleared - The option's new value
+     * @param {'cycle'|'todo'|undefined} mode
+     * @private
+     */
+    _announceAutoClearToggle(task, routine, cleared, mode) {
+        if (task?.recurring === true) {
+            const resumedKey = mode === 'todo' ? 'notify.recurringResumedUnpinnedTodo' : 'notify.recurringResumedUnpinned';
+            this.deps.showNotification?.(
+                cleared
+                    ? getLabel(resumedKey)
+                    : getLabel('notify.recurringPausedPinned', { vars: { clearOption: clearOptionName(getAutoClearMode(routine)) } }),
+                'info',
+                UI_TIMEOUTS.NOTIFICATION_LONG,
+                { icon: cleared ? 'play' : 'pause' }
+            );
+            return;
+        }
+        const kept = !cleared && mode === 'todo';
+        let message;
+        if (cleared) {
+            message = getLabel('notify.taskRemovedOnReset');
+        } else {
+            message = kept
+                ? getLabel('notify.taskKeptOnComplete')
+                : getLabel('notify.taskRemainOnReset');
+        }
+        this.deps.showNotification?.(message, "info", UI_TIMEOUTS.NOTIFICATION_SHORT, kept ? { icon: 'lock' } : undefined);
     }
 
     /**

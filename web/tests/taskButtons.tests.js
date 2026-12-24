@@ -207,6 +207,73 @@ export async function runTaskButtonsTests(resultsDiv) {
         if (threw) throw new Error('calling the detacher twice threw: ' + threw.message);
     });
     // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">⏸️ Clear on Reset on a recurring task</h4>';
+
+    const { getLabel } = await import('../modules/labels/labelResolver.js');
+    const { clearOptionName } = await import('../modules/labels/themeWords.js');
+
+    /** Press the Clear on Reset button of one task, in a routine of the given mode; the notices it gave. */
+    async function toggleClearOnReset({ recurring, todo, startOn }) {
+        const task = { id: 'task-1', text: 'Water plants', completed: false, recurring, autoClear: { cycle: startOn, todo: startOn } };
+        const state = {
+            settings: {},
+            appState: { activeRoutineId: 'r1' },
+            data: { routine: { r1: { id: 'r1', title: 'Home', tasks: [task], autoReset: !todo, deleteCheckedTasks: todo } } }
+        };
+        const notices = [];
+        mod.setTaskButtonsDependencies({
+            AppState: { get: () => state, isReady: () => true, update: async (producer) => { producer(state); } },
+            showNotification: (message, type, duration, options) => notices.push({ message, type, duration, icon: options?.icon }),
+            safeAddEventListener: (el, ev, fn) => el.addEventListener(ev, fn)
+        });
+        const li = document.createElement('li');
+        li.className = 'task' + (recurring ? ' recurring' : '');
+        const button = document.createElement('button');
+        button.className = 'delete-when-complete-btn' + (startOn ? ' delete-when-complete-active' : '');
+        li.appendChild(button);
+        document.body.appendChild(li);
+        try {
+            new mod.TaskButtons().setupDeleteWhenCompleteButtonHandler(button, { assignedTaskId: 'task-1' });
+            button.click();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            return { notices, task: state.data.routine.r1.tasks[0], routine: state.data.routine.r1 };
+        } finally { li.remove(); }
+    }
+
+    await test('switched off on a recurring task: ONE notice, saying paused and how to resume', async () => {
+        const { notices, task } = await toggleClearOnReset({ recurring: true, todo: false, startOn: true });
+        if (task.autoClear.cycle !== false) throw new Error('the option was not switched off');
+        if (notices.length !== 1) throw new Error(`${notices.length} notices: ${JSON.stringify(notices.map(n => n.message))}`);
+        const expected = getLabel('notify.recurringPausedPinned', { vars: { clearOption: clearOptionName('cycle') } });
+        if (notices[0].message !== expected) throw new Error(`"${notices[0].message}"`);
+        if (notices[0].icon !== 'pause') throw new Error(`icon ${notices[0].icon}`);
+        if (!notices[0].message.includes(clearOptionName('cycle'))) throw new Error('does not name the option to turn back on');
+    });
+
+    await test('switched back on: says it resumed (cycle modes clear on reset; To-Do clears on Clear)', async () => {
+        const cycle = await toggleClearOnReset({ recurring: true, todo: false, startOn: false });
+        if (cycle.notices.length !== 1 || cycle.notices[0].message !== getLabel('notify.recurringResumedUnpinned') || cycle.notices[0].icon !== 'play') {
+            throw new Error(`cycle mode: ${JSON.stringify(cycle.notices)}`);
+        }
+        const todo = await toggleClearOnReset({ recurring: true, todo: true, startOn: false });
+        if (todo.notices.length !== 1 || todo.notices[0].message !== getLabel('notify.recurringResumedUnpinnedTodo')) {
+            throw new Error(`To-Do mode: ${JSON.stringify(todo.notices)}`);
+        }
+        const todoOff = await toggleClearOnReset({ recurring: true, todo: true, startOn: true });
+        const expected = getLabel('notify.recurringPausedPinned', { vars: { clearOption: clearOptionName('todo') } });
+        if (todoOff.notices.length !== 1 || todoOff.notices[0].message !== expected) throw new Error(`To-Do off: ${JSON.stringify(todoOff.notices)}`);
+    });
+
+    await test('a task that does not recur keeps the plain notices', async () => {
+        const off = await toggleClearOnReset({ recurring: false, todo: false, startOn: true });
+        if (off.notices.length !== 1 || off.notices[0].message !== getLabel('notify.taskRemainOnReset')) throw new Error(JSON.stringify(off.notices));
+        const on = await toggleClearOnReset({ recurring: false, todo: false, startOn: false });
+        if (on.notices.length !== 1 || on.notices[0].message !== getLabel('notify.taskRemovedOnReset')) throw new Error(JSON.stringify(on.notices));
+        const kept = await toggleClearOnReset({ recurring: false, todo: true, startOn: true });
+        if (kept.notices.length !== 1 || kept.notices[0].message !== getLabel('notify.taskKeptOnComplete') || kept.notices[0].icon !== 'lock') throw new Error(JSON.stringify(kept.notices));
+    });
+
+    // ============================================
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;
     if (passed.count === total.count) {
