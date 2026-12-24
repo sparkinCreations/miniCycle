@@ -4514,12 +4514,16 @@ async function journeyHelpWindowWraps(browser, baseURL) {
             `scrollWidth ${short && short.scrollWidth} > clientWidth ${short && short.clientWidth}`);
 
         // Empty the routine: the empty-state message has the long preamble.
-        await page.evaluate(() => {
+        // Seeded before the app boots (reloadWithSeed), not written under the
+        // live app: a save still pending from the taps above (Dec 2026: the
+        // Task tab's one-time notice opens the tab when tapped, and the tab is
+        // saved) lands on unload and put the three tasks back.
+        const emptied = await page.evaluate(() => {
             const p = JSON.parse(localStorage.getItem('miniCycleData'));
             p.data.routine[p.appState.activeRoutineId].tasks = [];
-            localStorage.setItem('miniCycleData', JSON.stringify(p));
+            return JSON.stringify(p);
         });
-        await page.reload({ waitUntil: 'domcontentloaded', timeout: 25000 });
+        await reloadWithSeed(page, emptied);
         await bootApp(page);
         await helpWindowStatusLine(page);
         await page.waitForFunction(() => /first task/i.test(document.querySelector('#help-window p')?.textContent || ''), null, { timeout: 10000 }).catch(() => {});
