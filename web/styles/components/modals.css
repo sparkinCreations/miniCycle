@@ -322,7 +322,8 @@ dialog.due-date-picker-overlay[open] {
        (hover: none) and (pointer: coarse) and (max-height: 600px) {
     #open-shortcuts-modal,
     body.focus-mode .focus-mode-menu-item[data-action="keyboard-shortcuts"],
-    .settings-option.keyboard-only {
+    .settings-option.keyboard-only,
+    .settings-group-heading.keyboard-only {
         display: none;
     }
 }

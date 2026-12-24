@@ -290,6 +290,36 @@
     text-align: center;   /* the buttons' own labels are centred */
 }
 
+/* Small headings that group a section's items (Behavior: Routines, Task List,
+   Sounds & Messages, Keyboard). Quieter than the item names, so they sort the
+   list without competing with it. The first sits close under the header. */
+.settings-group-heading {
+    margin: var(--space-4) 0 var(--space-1);
+    font-size: var(--font-size-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pref-modal-text, var(--theme-modal-text, var(--color-gray-600)));
+    opacity: 0.7;
+}
+
+.settings-group-heading:first-child {
+    margin-top: var(--space-1);
+}
+
+/* One setting with a switch per view (Open the Add Task Bar on New Routines):
+   the two switches side by side under its name, as the radio pair above it. */
+.settings-switch-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+    width: 100%;
+}
+
+.settings-switch-row .settings-switch-option {
+    margin: 0;
+}
+
 /* =============================================================================
    SETTINGS BUTTONS
    ============================================================================= */

@@ -974,6 +974,7 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
                     <div class="settings-section-content" id="settings-section-behavior">
+                        <h3 class="settings-group-heading">${getLabel('settings.groupRoutines')}</h3>
                         <fieldset id="${DOM_IDS.ROUTINE_OPEN_VIEW_GROUP}" class="settings-option settings-option-vertical settings-option-described settings-radio-group" aria-describedby="routine-open-view-desc">
                             <legend>${getLabel('settings.routineOpenView')}</legend>
                             <div class="settings-radio-row">
@@ -982,26 +983,33 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </div>
                             <span class="settings-desc" id="routine-open-view-desc">${getLabel('settings.routineOpenViewDesc')}</span>
                         </fieldset>
+                        <fieldset class="settings-option settings-option-vertical settings-option-described settings-radio-group" aria-describedby="new-routine-bar-desc">
+                            <legend>${getLabel('settings.newRoutineBar')}</legend>
+                            <div class="settings-switch-row">
+                                <label class="settings-option settings-switch-option">
+                                    <span class="toggle-switch">
+                                        <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" aria-describedby="new-routine-bar-desc">
+                                        <span class="toggle-slider"></span>
+                                    </span>
+                                    <span>${getLabel('homeView.name')}</span>
+                                </label>
+                                <label class="settings-option settings-switch-option">
+                                    <span class="toggle-switch">
+                                        <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}" checked aria-describedby="new-routine-bar-desc">
+                                        <span class="toggle-slider"></span>
+                                    </span>
+                                    <span>${getLabel('focusMode.enter')}</span>
+                                </label>
+                            </div>
+                            <span class="settings-desc" id="new-routine-bar-desc">${getLabel('settings.newRoutineBarDesc')}</span>
+                        </fieldset>
+                        <h3 class="settings-group-heading">${getLabel('settings.groupTaskList')}</h3>
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-scroll-to-new-task" name="toggle-scroll-to-new-task" checked aria-describedby="toggle-scroll-to-new-task-desc">
                                 <span class="toggle-slider"></span>
                             </span>
                             <span class="settings-option-text"><span data-label-key="settings.scrollToNew">${getLabel('settings.scrollToNew')}</span><span class="settings-desc" id="toggle-scroll-to-new-task-desc">${getLabel('settings.scrollToNewDesc')}</span></span>
-                        </label>
-                        <label class="settings-option">
-                            <span class="toggle-switch">
-                                <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" aria-describedby="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}-desc">
-                                <span class="toggle-slider"></span>
-                            </span>
-                            <span class="settings-option-text"><span>${getLabel('settings.newRoutineBarHome')}</span><span class="settings-desc" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}-desc">${getLabel('settings.newRoutineBarHomeDesc')}</span></span>
-                        </label>
-                        <label class="settings-option">
-                            <span class="toggle-switch">
-                                <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}" checked aria-describedby="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}-desc">
-                                <span class="toggle-slider"></span>
-                            </span>
-                            <span class="settings-option-text"><span>${getLabel('settings.newRoutineBarFocus')}</span><span class="settings-desc" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}-desc">${getLabel('settings.newRoutineBarFocusDesc')}</span></span>
                         </label>
                         <label class="settings-option">
                             <span class="toggle-switch">
@@ -1017,6 +1025,7 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.confirmUncheckedCycle')}</span><span class="settings-desc" id="${DOM_IDS.TOGGLE_CONFIRM_UNCHECKED_CYCLE}-desc">${getLabel('settings.confirmUncheckedCycleDesc')}</span></span>
                         </label>
+                        <h3 class="settings-group-heading">${getLabel('settings.groupSoundsMessages')}</h3>
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="${DOM_IDS.TOGGLE_SOUND_EFFECTS}" name="${DOM_IDS.TOGGLE_SOUND_EFFECTS}" aria-describedby="${DOM_IDS.TOGGLE_SOUND_EFFECTS}-desc">
@@ -1024,19 +1033,20 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.soundEffects')}</span><span class="settings-desc" id="${DOM_IDS.TOGGLE_SOUND_EFFECTS}-desc">${getLabel('settings.soundEffectsDesc')}</span></span>
                         </label>
-                        <label class="settings-option ${DOM_CLASSES.KEYBOARD_ONLY}">
-                            <span class="toggle-switch">
-                                <input type="checkbox" id="${DOM_IDS.TOGGLE_SINGLE_KEY_SHORTCUTS}" name="${DOM_IDS.TOGGLE_SINGLE_KEY_SHORTCUTS}" aria-describedby="toggle-single-key-shortcuts-desc">
-                                <span class="toggle-slider"></span>
-                            </span>
-                            <span class="settings-option-text"><span>${getLabel('settings.singleKeyShortcuts')}</span><span class="settings-desc" id="toggle-single-key-shortcuts-desc">${getLabel('settings.singleKeyShortcutsDesc')}</span></span>
-                        </label>
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-notifications" name="toggle-notifications" checked aria-describedby="toggle-notifications-desc">
                                 <span class="toggle-slider"></span>
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.enableNotifications')}</span><span class="settings-desc" id="toggle-notifications-desc">${getLabel('settings.enableNotificationsDesc')}</span></span>
+                        </label>
+                        <h3 class="settings-group-heading ${DOM_CLASSES.KEYBOARD_ONLY}">${getLabel('settings.groupKeyboard')}</h3>
+                        <label class="settings-option ${DOM_CLASSES.KEYBOARD_ONLY}">
+                            <span class="toggle-switch">
+                                <input type="checkbox" id="${DOM_IDS.TOGGLE_SINGLE_KEY_SHORTCUTS}" name="${DOM_IDS.TOGGLE_SINGLE_KEY_SHORTCUTS}" aria-describedby="toggle-single-key-shortcuts-desc">
+                                <span class="toggle-slider"></span>
+                            </span>
+                            <span class="settings-option-text"><span>${getLabel('settings.singleKeyShortcuts')}</span><span class="settings-desc" id="toggle-single-key-shortcuts-desc">${getLabel('settings.singleKeyShortcutsDesc')}</span></span>
                         </label>
                     </div>
                 </div>

@@ -1900,10 +1900,14 @@ export const DEFAULT_LABELS = deepFreeze({
         factoryResetDesc:       'Deletes every routine, setting, achievement and backup on this device and starts fresh. This cannot be undone.',
         // A new routine's Add Task bar, per view (Dec 2026). Home View has the
         // + Actions button to open it later; Focus View has only the ⋯ menu.
-        newRoutineBarHome:      'Open the Add Task Bar on New Routines in Home View',
-        newRoutineBarHomeDesc:  'A routine you create in Home View starts with its bar open. Off, open it from + Actions when you are ready.',
-        newRoutineBarFocus:     'Open the Add Task Bar on New Routines in Focus View',
-        newRoutineBarFocusDesc: 'A routine you create in Focus View starts with its bar open. Off, open it from the ⋯ menu when you are ready.',
+        // One item, a switch per view (named by homeView.name / focusMode.enter).
+        newRoutineBar:          'Open the Add Task Bar on New Routines',
+        newRoutineBarDesc:      'A routine you create in that view starts with its bar open. Off, open it from + Actions in Home View or the ⋯ menu in Focus View.',
+        // Headings inside Behavior (Dec 2026: nine items in one run).
+        groupRoutines:          'Routines',
+        groupTaskList:          'Task List',
+        groupSoundsMessages:    'Sounds & Messages',
+        groupKeyboard:          'Keyboard',
         scrollToLastDesc:       'Opening a routine scrolls its list to the last task.',
         enableNotificationsDesc: 'The short messages that confirm what you did. Error messages always show.',
         singleKeyShortcutsDesc: 'When you are not typing: M menu, S Settings, [ ] previous or next routine, ? shortcut list. Off by default because screen readers and voice control use single keys.',
