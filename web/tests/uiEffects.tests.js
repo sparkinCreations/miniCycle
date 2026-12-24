@@ -8,6 +8,7 @@
 
 let setUIEffectsDependencies = null;
 let triggerLogoBackground = null;
+let uiEffectsModule = null;
 
 export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
     resultsDiv.innerHTML = '<h2>UIEffects Tests (DI-Pure)</h2><h3>Loading module...</h3>';
@@ -18,6 +19,7 @@ export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
         const module = await import(`../modules/ui/uiEffects.js?v=${cacheBuster}`);
         setUIEffectsDependencies = module.setUIEffectsDependencies;
         triggerLogoBackground = module.triggerLogoBackground;
+        uiEffectsModule = module;
         resultsDiv.innerHTML = '<h2>UIEffects Tests (DI-Pure)</h2><h3>Running tests...</h3>';
     } catch (e) {
         resultsDiv.innerHTML = `<h2>UIEffects Tests</h2><div class="result fail">Failed to import module: ${e.message}</div>`;
@@ -33,11 +35,8 @@ export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
 
     // Create mock dependencies
     function createMockDeps(overrides = {}) {
-        let currentTimeoutId = null;
         return {
             querySelector: (sel) => document.querySelector(sel),
-            getLogoTimeoutId: () => currentTimeoutId,
-            setLogoTimeoutId: (val) => { currentTimeoutId = val; },
             ...overrides
         };
     }
@@ -97,16 +96,18 @@ export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
         }
     });
 
-    await test('triggerLogoBackground defaults its fallback colour to green', async () => {
+    await test('with no colour given, the flash sets no fallback: the CSS uses the success colour', async () => {
         createTestDOM();
         setUIEffectsDependencies(createMockDeps());
 
         triggerLogoBackground();
 
         const logo = document.querySelector('.header-branding .header-logo');
-        if (logo.style.getPropertyValue('--logo-flash-fallback') !== 'green') {
-            throw new Error(`expected green, got "${logo.style.getPropertyValue('--logo-flash-fallback')}"`);
+        if (!logo.classList.contains('logo-flash')) throw new Error('the flash class is not on the logo');
+        if (logo.style.getPropertyValue('--logo-flash-fallback') !== '') {
+            throw new Error(`a fallback was set: "${logo.style.getPropertyValue('--logo-flash-fallback')}"`);
         }
+        uiEffectsModule.destroyUiEffects();
     });
 
     await test('the flash is a round disc of the checkbox colour behind the logo, with a glow (header.css)', async () => {
@@ -125,7 +126,7 @@ export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
             triggerLogoBackground('green', 1000);
             const logo = document.querySelector('.header-branding .header-logo');
             const cs = getComputedStyle(logo);
-            if (!/radial-gradient\((ellipse )?closest-side/.test(cs.backgroundImage) || !cs.backgroundImage.includes('rgb(1, 2, 3)')) {
+            if (!/radial-gradient\(circle closest-side/.test(cs.backgroundImage) || !cs.backgroundImage.includes('rgb(1, 2, 3)')) {
                 throw new Error(`the disc: ${cs.backgroundImage}`);
             }
             if (cs.borderRadius === '50%') throw new Error('the image itself was rounded (crops the logo)');
@@ -151,48 +152,31 @@ export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
         if (logo.style.getPropertyValue('--logo-flash-fallback') !== '') throw new Error('the fallback colour is still set');
     });
 
-    await test('triggerLogoBackground clears previous timeout', async () => {
+    await test('a second check inside the duration keeps the flash on for its own full duration', async () => {
         createTestDOM();
+        setUIEffectsDependencies(createMockDeps());
+        const logo = document.querySelector('.header-branding .header-logo');
+        const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-        let clearedTimeouts = [];
-        const originalClearTimeout = window.clearTimeout;
-
-        // Track clearTimeout calls
-        window.clearTimeout = (id) => {
-            clearedTimeouts.push(id);
-            originalClearTimeout(id);
-        };
-
-        let storedTimeoutId = 12345; // Fake existing timeout
-        setUIEffectsDependencies({
-            ...createMockDeps(),
-            getLogoTimeoutId: () => storedTimeoutId,
-            setLogoTimeoutId: (val) => { storedTimeoutId = val; }
-        });
-
-        triggerLogoBackground('green', 1000);
-
-        window.clearTimeout = originalClearTimeout;
-
-        if (!clearedTimeouts.includes(12345)) {
-            throw new Error('Previous timeout should be cleared');
-        }
+        triggerLogoBackground('green', 120);
+        await wait(80);
+        triggerLogoBackground('green', 120);     // the second check
+        await wait(70);                           // past the FIRST flash's end (150 > 120)
+        if (!logo.classList.contains('logo-flash')) throw new Error('the first flash\'s timer cut the second one short');
+        await wait(100);                          // past the second flash's end
+        if (logo.classList.contains('logo-flash')) throw new Error('the second flash did not end');
     });
 
-    await test('triggerLogoBackground stores new timeout ID', async () => {
+    await test('destroyUiEffects ends a flash still showing (its timer and class); init returns that destroy', async () => {
         createTestDOM();
-
-        let storedId = null;
-        setUIEffectsDependencies({
-            ...createMockDeps(),
-            getLogoTimeoutId: () => storedId,
-            setLogoTimeoutId: (val) => { storedId = val; }
-        });
-
-        triggerLogoBackground('green', 1000);
-
-        if (storedId === null) {
-            throw new Error('New timeout ID should be stored');
+        setUIEffectsDependencies(createMockDeps());
+        const handle = uiEffectsModule.initUiEffects();
+        if (typeof handle?.destroy !== 'function') throw new Error('initUiEffects returns no destroy');
+        triggerLogoBackground('green', 5000);
+        const logo = document.querySelector('.header-branding .header-logo');
+        handle.destroy();
+        if (logo.classList.contains('logo-flash') || logo.style.getPropertyValue('--logo-flash-fallback') !== '') {
+            throw new Error('the flash outlived destroy');
         }
     });
 
@@ -222,26 +206,6 @@ export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
 
         if (!flashed) {
             throw new Error('Custom querySelector should work');
-        }
-    });
-
-    await test('triggerLogoBackground clears timeout ID after reset', async () => {
-        createTestDOM();
-
-        let storedId = null;
-        setUIEffectsDependencies({
-            ...createMockDeps(),
-            getLogoTimeoutId: () => storedId,
-            setLogoTimeoutId: (val) => { storedId = val; }
-        });
-
-        triggerLogoBackground('green', 50);
-
-        // Wait for timeout to clear
-        await new Promise(resolve => setTimeout(resolve, 100));
-
-        if (storedId !== null) {
-            throw new Error('Timeout ID should be null after reset');
         }
     });
 

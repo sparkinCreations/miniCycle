@@ -411,7 +411,7 @@ async function canReloadAfterRestore() {
  * The reset has just unregistered the service worker and emptied the caches,
  * so a reload is a cold network load; offline it is a blank page, and
  * `navigator.onLine` is not to be trusted for that (it reports online on iOS
- * with no connectivity — see UI_TIMEOUTS.SW_READY_WAIT). So: a native or
+ * with no connectivity — see BOOT_TIMEOUTS.SW_READY_WAIT). So: a native or
  * desktop shell serves the page from its own bundle and can always reload;
  * on the web, actually fetch something small and uncached and let the answer
  * decide. `version.js` is the file every load requests anyway.

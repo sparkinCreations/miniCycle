@@ -102,17 +102,6 @@ function allCompleted(tasks) {
 }
 
 /**
- * Emit one routine's task and cycle events, in the documented order:
- * taskRemoved → taskCompleted / taskUncompleted → taskAdded →
- * allTasksCompleted → cycleCompleted / cycleUncompleted → routineModeChanged
- * → routineThemeChanged.
- * Each of them carries `mode`: the routine's mode after the update.
- * @param {string} routineId
- * @param {Object} before - The routine before the update
- * @param {Object} after - The routine after the update
- * @param {(type: string, fields: Object) => void} emit
- */
-/**
  * A task's name, for the events that end its part in a cycle (taskRemoved,
  * taskUncompleted): the Task Timer lists the tasks a cycle did, timed or not
  * (Dec 2026). Plain text, never markup.
@@ -123,6 +112,17 @@ function taskText(task) {
     return typeof task?.text === 'string' ? task.text : '';
 }
 
+/**
+ * Emit one routine's task and cycle events, in the documented order:
+ * taskRemoved → taskCompleted / taskUncompleted → taskAdded →
+ * allTasksCompleted → cycleCompleted / cycleUncompleted → routineModeChanged
+ * → routineThemeChanged.
+ * Each of them carries `mode`: the routine's mode after the update.
+ * @param {string} routineId
+ * @param {Object} before - The routine before the update
+ * @param {Object} after - The routine after the update
+ * @param {(type: string, fields: Object) => void} emit
+ */
 function diffRoutine(routineId, before, after, emit) {
     const oldTasks = tasksById(before);
     const newTasks = tasksById(after);

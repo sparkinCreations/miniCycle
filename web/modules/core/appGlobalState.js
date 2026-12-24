@@ -27,7 +27,6 @@ import { getActiveRoutineId, getActiveRoutine, getRoutines } from '../utils/cycl
 /**
  * @typedef {Object} AppGlobalStateType
  * @property {HTMLElement|null} draggedTask - Currently dragged task element
- * @property {number|null} logoTimeoutId - Logo animation timeout
  * @property {number} touchStartTime - Touch start timestamp
  * @property {boolean} isLongPress - Long press detection flag
  * @property {number} touchStartY - Touch start Y coordinate
@@ -86,7 +85,6 @@ export const FeatureFlags = {
 export const AppGlobalState = {
   // Drag & touch state
   draggedTask: null,
-  logoTimeoutId: null,
   touchStartTime: 0,
   isLongPress: false,
   touchStartY: 0,

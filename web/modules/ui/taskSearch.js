@@ -16,7 +16,7 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS, LIMITS, UI_TIMEOUTS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS, LIMITS, DEBOUNCE } from '../core/constants.js';
 import { compareTasksBySort, SORT_DIRECTION, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
@@ -549,7 +549,7 @@ function syncRoutineView() {
 function scheduleViewSave() {
     if (_showingView || _viewRoutineId === null) return;
     if (_viewSaveTimer) clearTimeout(_viewSaveTimer);
-    _viewSaveTimer = setTimeout(flushViewSave, UI_TIMEOUTS.TASK_SEARCH_VIEW_SAVE);
+    _viewSaveTimer = setTimeout(flushViewSave, DEBOUNCE.TASK_SEARCH_VIEW_SAVE);
 }
 
 /** Save a waiting change now, for the routine it was made in. */
@@ -620,14 +620,6 @@ function matchesFilter(taskData, themes) {
 }
 
 /**
- * Re-order task DOM elements according to current sort.
- * Non-destructive: Default puts the rows back in the routine's own order.
- * @param {HTMLElement[]} tasks - Current task elements (in current DOM order)
- * @param {HTMLElement} taskList - The <ul> task list element
- * @param {(el: HTMLElement) => Object|undefined} dataFor - The element's state record
- * @param {Array<Object>} routineTasks - The open routine's tasks (state), in its own order
- */
-/**
  * Publish the active sort for other views: body.dataset.taskSort carries the
  * value and EVENTS.TASK_SORT_CHANGED (bubbling from body) says it changed.
  * The Focus view re-renders on it so the Task tab browses the same order.
@@ -673,6 +665,14 @@ function syncSortChipUi(filterRow) {
     });
 }
 
+/**
+ * Re-order task DOM elements according to current sort.
+ * Non-destructive: Default puts the rows back in the routine's own order.
+ * @param {HTMLElement[]} tasks - Current task elements (in current DOM order)
+ * @param {HTMLElement} taskList - The <ul> task list element
+ * @param {(el: HTMLElement) => Object|undefined} dataFor - The element's state record
+ * @param {Array<Object>} routineTasks - The open routine's tasks (state), in its own order
+ */
 function applySortToDOM(tasks, taskList, dataFor, routineTasks) {
     if (currentSort === 'default') {
         // Default is the routine's own order, read from state. Until Dec 2026

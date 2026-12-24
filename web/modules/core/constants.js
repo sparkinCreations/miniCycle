@@ -196,6 +196,7 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTIFICATION_FADE: 300,        // 300ms - Notification removal animation
     MODAL_ANIMATION: 500,          // 500ms - Modal open/close animation
     CLEAR_ANIMATION: 600,          // 600ms - Cycle clear animation duration
+    LOGO_FLASH: 300,               // 300ms - The task-check logo flash (uiEffects.triggerLogoBackground); header.css's glow runs for --transition-normal, the same 300ms
     BG_HIGHLIGHT_RESET: 800,       // 800ms - Background highlight reset
     PAGE_RELOAD: 1000,             // 1000ms - Page reload after data operation
     SESSION_BACKUP_DELAY: 1000,    // 1000ms - Session backup delay after boot

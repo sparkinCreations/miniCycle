@@ -132,7 +132,7 @@
     --logo-flash-glow-color: var(--logo-flash-color);
     --logo-flash-glow-peak: var(--space-3);
     --logo-flash-glow-rest: var(--space-1);
-    background: radial-gradient(ellipse closest-side, var(--logo-flash-color) calc(100% - var(--space-px)), transparent 100%);
+    background: radial-gradient(circle closest-side, var(--logo-flash-color) calc(100% - var(--space-px)), transparent 100%);
     filter: drop-shadow(0 0 var(--logo-flash-glow-rest) var(--logo-flash-glow-color));
 }
 

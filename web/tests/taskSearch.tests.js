@@ -649,8 +649,10 @@ export async function runTaskSearchTests(resultsDiv) {
     // ============================================
     resultsDiv.innerHTML += '<h4 class="test-section">🗂️ Each routine keeps its own search (Dec 2026)</h4>';
 
-    const { UI_TIMEOUTS, LIMITS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
-    const afterSave = () => new Promise(resolve => setTimeout(resolve, UI_TIMEOUTS.TASK_SEARCH_VIEW_SAVE + 60));
+    const { DEBOUNCE, LIMITS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+    // A wait that is NaN is a wait of 0: fail loudly if the delay is ever read from the wrong place.
+    if (!(DEBOUNCE.TASK_SEARCH_VIEW_SAVE > 0)) throw new Error('DEBOUNCE.TASK_SEARCH_VIEW_SAVE is not a positive delay');
+    const afterSave = () => new Promise(resolve => setTimeout(resolve, DEBOUNCE.TASK_SEARCH_VIEW_SAVE + 60));
 
     /**
      * Two routines in a real-shaped DOM, with a render() that does what
@@ -796,6 +798,22 @@ export async function runTaskSearchTests(resultsDiv) {
             await w.switchTo('r1');
             await afterSave();
             if (w.AppState.writes.length !== before + 2) throw new Error('switching between clean routines wrote views');
+        } finally { w.cleanup(); }
+    });
+
+    await test('typing with real pauses between letters (shorter than the delay) saves once, after the last', async () => {
+        const w = buildRoutines();
+        try {
+            w.searchButton().click();
+            const gap = () => new Promise(resolve => setTimeout(resolve, DEBOUNCE.TASK_SEARCH_VIEW_SAVE / 4));
+            for (const text of ['d', 'da', 'day']) { w.type(text); await gap(); }
+            const early = w.AppState.writes.filter(x => x.options).length;
+            if (early !== 0) throw new Error(`saved ${early} time(s) while still typing`);
+            await afterSave();
+            const writes = w.AppState.writes.filter(x => x.options);
+            if (writes.length !== 1 || w.state.appState.routineViews?.r1?.query !== 'day') {
+                throw new Error(`${writes.length} save(s), saved "${w.state.appState.routineViews?.r1?.query}"`);
+            }
         } finally { w.cleanup(); }
     });
 

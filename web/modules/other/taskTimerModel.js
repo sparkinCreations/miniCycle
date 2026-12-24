@@ -682,16 +682,17 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
     // update" means here, so events that queued up from two updates are not
     // mistaken for one.
     const updateKey = (event) => `${event.routineId}@${event.occurredAt}`;
+    const completedCycles = new Set(list.filter(e => e.type === 'cycleCompleted').map(updateKey));
     const ctx = {
         data,
         clockFollowsTask,
         updateKey,
-        completedCycles: new Set(list.filter(e => e.type === 'cycleCompleted').map(updateKey)),
+        completedCycles,
         // Updates that unchecked or removed a task: what a completion does to its routine.
         taskChanges: new Set(list.filter(e => e.type === 'taskUncompleted' || e.type === 'taskRemoved').map(updateKey)),
         // Per update, the tasks a cycle did: the ones its reset unchecked or
         // cleared (a checked task removed). Filed with the cycle as doneTasks.
-        doneTasks: doneTasksByUpdate(list, updateKey),
+        doneTasks: doneTasksByUpdate(list, updateKey, completedCycles),
         resetHandled: new Set(),
         timeOf: (event) => (isTime(event.occurredAt) ? event.occurredAt : now)
     };
@@ -705,16 +706,21 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
 
 /**
  * { updateKey: { [taskId]: text } } for the tasks each reset took through:
- * unchecked by the reset, or removed while checked (Clear on Reset).
+ * unchecked by the reset, or removed while checked (Clear on Reset). A Redo
+ * of a completion unchecks its tasks with source `undo`, in the same update
+ * as its cycleCompleted: those count too, or the redone cycle would list
+ * none of the tasks it unchecked.
  * @param {Array<Object>} list
  * @param {(event: Object) => string} updateKey
+ * @param {Set<string>} completedCycles - Updates that completed a cycle
  * @returns {Map<string, Object>}
  */
-function doneTasksByUpdate(list, updateKey) {
+function doneTasksByUpdate(list, updateKey, completedCycles) {
     const byUpdate = new Map();
     for (const e of list) {
-        const done = (e.type === 'taskUncompleted' && e.source === PLUGIN_EVENT_SOURCE.RESET)
-            || (e.type === 'taskRemoved' && e.wasCompleted === true);
+        const unchecked = e.type === 'taskUncompleted' && (e.source === PLUGIN_EVENT_SOURCE.RESET
+            || (e.source === PLUGIN_EVENT_SOURCE.UNDO && completedCycles.has(updateKey(e))));
+        const done = unchecked || (e.type === 'taskRemoved' && e.wasCompleted === true);
         if (!done || typeof e.taskId !== 'string') continue;
         const key = updateKey(e);
         if (!byUpdate.has(key)) byUpdate.set(key, {});

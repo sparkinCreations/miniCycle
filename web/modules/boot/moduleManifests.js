@@ -588,9 +588,10 @@ export const MODULE_MANIFESTS = {
         path: '../ui/uiEffects.js',
         phase: PHASES.THEME_VISUAL, // Must load before TASK_MANAGEMENT so triggerLogoBackground is available
         requires: [],
-        // No optionalDeps — getLogoTimeoutId/setLogoTimeoutId were removed (April 2026):
-        // they're internal-state hooks not flowed through depMappings; uiEffects
-        // manages timeout IDs internally now.
+        // No optionalDeps. The flash's timer is the module's own (Dec 2026); the
+        // getLogoTimeoutId/setLogoTimeoutId hooks it used before were removed
+        // from here in April 2026 but kept as no-op defaults, so the timer was
+        // never cleared and a quick second check cut the flash short.
         optionalDeps: [],
         provides: ['triggerLogoBackground', 'triggerLogoScan'],
         api: 'ui'

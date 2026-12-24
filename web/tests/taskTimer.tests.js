@@ -490,6 +490,16 @@ export async function runTaskTimerTests(resultsDiv) {
         applyEvents(two, events(T0 + MINUTE, 'reset', { type: 'taskUncompleted', taskId: 'task-1', text: 'Stretch' }, { type: 'taskUncompleted', taskId: 'task-2', text: 'Drink water' }), T0);
         applyEvents(two, events(T0 + MINUTE + 2, 'reset', { type: 'cycleCompleted', cycleCount: 5 }), T0);
         equal(cycleCoverage(listCycles(two, R)[0]).total, 2, 'two-update completion keeps its tasks');
+        // A Redo of a completion unchecks with source "undo" in the update that completes.
+        const redo = ensureTimerData({});
+        startTask(redo, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
+        applyEvents(redo, events(T0 + MINUTE, 'undo',
+            { type: 'taskUncompleted', taskId: 'task-1', text: 'Stretch' },
+            { type: 'taskUncompleted', taskId: 'task-2', text: 'Drink water' },
+            { type: 'cycleCompleted', cycleCount: 6 }), T0);
+        const redone = listCycles(redo, R)[0];
+        equal(redone && cycleCoverage(redone) ? `${cycleCoverage(redone).timed} of ${cycleCoverage(redone).total}` : 'none', '1 of 2', 'a redone completion keeps its tasks');
+        // An Undo uncheck with no completion in the update is not a task the cycle did.
         // A record from before this says nothing.
         equal(cycleCoverage({ segments: [], tasks: {} }), null, 'an older record has no coverage');
         // An uncheck by hand is not a task the cycle did.

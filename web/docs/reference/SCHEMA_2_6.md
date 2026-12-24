@@ -602,7 +602,7 @@ Tracks current application state:
 |-------|------|-------------|
 | `activeRoutineId` | string\|null | Key (generated id) of the currently open routine |
 | `overdueTaskStates` | object | Map of task ID to overdue boolean |
-| `routineViews` | object (optional) | Map of routine id to that routine's search view: `query`, `filter`, `sort`, `direction`, `open` (`ui/taskSearch.js`). Only routines with a search, filter or sort on are listed; absent means none. Written with `{ system: true }` (no Undo step); a deleted routine's entry is dropped. Not in `.mcyc` exports — it belongs to this device's view, not to the routine. New in Dec 2026 without a schema bump: older data has none. |
+| `routineViews` | object (optional) | Map of routine id to that routine's search view: `query`, `filter`, `sort`, `direction`, `open` (`ui/taskSearch.js`). Only routines with a search, filter or sort on are listed; absent means none. Written with `{ system: true }` (no Undo step). A deleted routine's entry is dropped at the next search save, or at once when it was the open routine (pruning on every change would write back other tabs' saves). Not in `.mcyc` exports — it belongs to this device's view, not to the routine. New in Dec 2026 without a schema bump: older data has none. |
 
 > The current **mode** is not stored in `appState` — it's derived from the active cycle's `autoReset` / `deleteCheckedTasks` flags (`getCycleMode()` in `utils/cycleMode.js`).
 

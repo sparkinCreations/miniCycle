@@ -892,7 +892,7 @@ export class TaskDOMManager {
             // used to fire here too when in To-Do mode, which made every
             // checkbox tick read as "your list was just cleared".
             if (checkbox.checked && typeof this.deps.triggerLogoBackground === 'function') {
-                this.deps.triggerLogoBackground('green', 300);
+                this.deps.triggerLogoBackground();
             }
 
             // ✅ Update undo/redo button states

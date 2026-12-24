@@ -240,7 +240,7 @@ export class DailyResetManager {
                 this.deps.showNotification(
                     getLabel('notify.autoUncheckPending', { vars: { name, time: formatTime12(hour, minute) } }),
                     'info',
-                    UI_TIMEOUTS.NOTIFICATION_NORMAL
+                    UI_TIMEOUTS.NOTIFICATION_LONG
                 );
             }
         }
@@ -272,7 +272,7 @@ export class DailyResetManager {
         this.deps.showNotification(
             getLabel('notify.autoUncheckPending', { vars: { name, time: formatTime12(s.hour, s.minute) } }),
             'info',
-            UI_TIMEOUTS.NOTIFICATION_NORMAL
+            UI_TIMEOUTS.NOTIFICATION_LONG
         );
     }
 
@@ -313,7 +313,7 @@ export class DailyResetManager {
             this.deps.showNotification(
                 getLabel('notify.autoUncheckEnabled', { vars: { name, time } }),
                 'info',
-                UI_TIMEOUTS.NOTIFICATION_NORMAL,
+                UI_TIMEOUTS.NOTIFICATION_LONG,
                 {
                     actionButton: {
                         label: getLabel('menu.changeTime'),

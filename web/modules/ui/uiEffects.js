@@ -9,7 +9,7 @@
  */
 
 import { createDIModule, required, optional, createFallback } from '../core/diBase.js';
-import { DOM_SELECTORS, DOM_CLASSES, Z_INDEX } from '../core/constants.js';
+import { DOM_SELECTORS, DOM_CLASSES, Z_INDEX, UI_TIMEOUTS } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 
 // ============================================================================
@@ -19,14 +19,10 @@ import { prefersReducedMotion } from '../utils/motionPreference.js';
 /**
  * @typedef {Object} UIEffectsDeps
  * @property {Function} querySelector - DOM query function
- * @property {Function} [getLogoTimeoutId] - Get current timeout ID
- * @property {Function} [setLogoTimeoutId] - Set timeout ID for cleanup
  */
 
 const di = createDIModule('UIEffects', {
-    querySelector: optional((sel) => document.querySelector(sel)),
-    getLogoTimeoutId: optional(() => null),
-    setLogoTimeoutId: optional(() => {})
+    querySelector: optional((sel) => document.querySelector(sel))
 });
 
 /**
@@ -43,47 +39,65 @@ export const setUIEffectsDependencies = (dependencies) => di.setDependencies(dep
 /** The flash's colour when no checkbox fill is set (header.css reads it). */
 const LOGO_FLASH_FALLBACK_VAR = '--logo-flash-fallback';
 
+/** The flash showing now: the logo it is on and the timer that ends it. */
+let _flash = null;
+
+/** End the flash showing now, if any: its timer, its class, its colour. */
+function endLogoFlash() {
+    if (!_flash) return;
+    clearTimeout(_flash.timer);
+    _flash.logo.classList.remove(DOM_CLASSES.LOGO_FLASH);
+    _flash.logo.style.removeProperty(LOGO_FLASH_FALLBACK_VAR);
+    _flash = null;
+}
+
 /**
  * The task-check flash: a disc of the checkbox colour behind the logo, with
  * a soft glow, for `duration` ms (DOM_CLASSES.LOGO_FLASH; header.css draws
  * it). The colour is the Personalization checkbox fill (--pref-checkbox-bg,
- * read by the CSS); `color` is used only when none is set.
+ * read by the CSS), else `color`, else the theme's success colour.
  *
  * Round, as it was until Sep 2025 (TaskCycle's round logo), and painted
  * BEHIND the logo: rounding the image's own corners crops the picture, and
  * today's check mark and ring reach into its corners. A 6px square from
  * Sep 2025 to Dec 2026.
  *
- * @param {string} [color='green'] - Fallback colour when no checkbox fill is set.
- * @param {number} [duration=300] - How long the flash shows (ms).
+ * A second check inside the duration starts the flash over and keeps it on
+ * for its own full duration: the timer is the module's own. (It lived in two
+ * dependency hooks nothing supplied after Apr 2026, so the first check's
+ * timer cut the second flash short.)
+ *
+ * @param {string|null} [color=null] - Fallback colour when no checkbox fill is set
+ * @param {number} [duration=UI_TIMEOUTS.LOGO_FLASH] - How long the flash shows (ms)
  * @returns {void}
  */
-export function triggerLogoBackground(color = 'green', duration = 300) {
+export function triggerLogoBackground(color = null, duration = UI_TIMEOUTS.LOGO_FLASH) {
     const deps = di.resolve();
 
     // Target the specific logo image (not the app name)
     const logo = deps.querySelector(DOM_SELECTORS.HEADER_BRANDING_LOGO);
     if (!logo) return;
 
-    // A flash still showing ends now; this one starts over.
-    const currentTimeoutId = deps.getLogoTimeoutId?.();
-    if (currentTimeoutId) {
-        clearTimeout(currentTimeoutId);
-        deps.setLogoTimeoutId?.(null);
-    }
-
-    logo.style.setProperty(LOGO_FLASH_FALLBACK_VAR, color);
-    logo.classList.remove(DOM_CLASSES.LOGO_FLASH);
+    endLogoFlash();
+    if (typeof color === 'string' && color) logo.style.setProperty(LOGO_FLASH_FALLBACK_VAR, color);
     void logo.offsetWidth;   // restart the glow when checks come quickly
     logo.classList.add(DOM_CLASSES.LOGO_FLASH);
+    _flash = { logo, timer: setTimeout(endLogoFlash, duration) };
+}
 
-    const newTimeoutId = setTimeout(() => {
-        logo.classList.remove(DOM_CLASSES.LOGO_FLASH);
-        logo.style.removeProperty(LOGO_FLASH_FALLBACK_VAR);
-        deps.setLogoTimeoutId?.(null);
-    }, duration);
+/**
+ * Module init for the loader (findInitFunction). Nothing to set up; it is
+ * here so the loader keeps the handle and destroyAllModules reaches the
+ * flash's timer on a boot retry.
+ * @returns {{destroy: Function}}
+ */
+export function initUiEffects() {
+    return { destroy: destroyUiEffects };
+}
 
-    deps.setLogoTimeoutId?.(newTimeoutId);
+/** Undo initUiEffects: end a flash still showing (its timer and class). */
+export function destroyUiEffects() {
+    endLogoFlash();
 }
 
 /**
