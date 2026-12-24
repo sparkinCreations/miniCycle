@@ -7841,6 +7841,10 @@ async function journeyKeyboardReorder(browser, baseURL) {
                 c.recurringTemplates = {};
                 c.autoReset = false;
                 c.deleteCheckedTasks = false;
+                // A fresh list each round: a routine keeps its search across a
+                // reload (appState.routineViews, Dec 2026), and the last
+                // round's open "a" search would come back with it.
+                if (d.appState) delete d.appState.routineViews;
                 d.settings = d.settings || {};
                 d.settings.showCompletedDropdown = !!opts.dropdown;
                 d.settings.focusModeActive = false;
