@@ -1051,6 +1051,11 @@ export const EVENTS = Object.freeze({
      *  changes, including reset. body.dataset.taskSort carries the new value;
      *  focusTaskPanel re-renders so the Task tab browses the same order. */
     TASK_SORT_CHANGED: 'app:taskSortChanged',
+    /** Dispatched on document by taskCycleReset.deleteCompletedTasksImpl after
+     *  To-Do mode's Clear removed tasks: detail = { routineId, count }.
+     *  Focus View's Task card shows the clear (focusTaskPanel), as it shows a
+     *  finished cycle; the To-Do mode list never clears by itself. */
+    TASKS_CLEARED: 'tasks:cleared',
     FOCUS_MODE_ACTIVATED: 'focusMode:activated',
     FOCUS_MODE_DEACTIVATED: 'focusMode:deactivated',
     /** Dispatched on document by panelCarousel after a panel becomes active:

@@ -85,6 +85,8 @@ export class FocusTaskPanel {
         // cleared) is saved BEFORE the cycle count goes up.
         this._lastDone = null;
         this._boundEndCelebration = () => this._endCelebration();
+        // To-Do mode's Clear (the list never clears itself in To-Do mode)
+        this._boundTasksCleared = (e) => this._onTasksCleared(e);
         this._subscribed = false;
         this._onStateChange = this._onStateChange.bind(this);
         this._boundComplete = () => this._completeCurrent();
@@ -127,6 +129,7 @@ export class FocusTaskPanel {
         // the new order when the user swipes to it.
         this._boundSortChanged = () => this.render();
         this.deps.getBody?.()?.addEventListener(EVENTS.TASK_SORT_CHANGED, this._boundSortChanged);
+        document.addEventListener(EVENTS.TASKS_CLEARED, this._boundTasksCleared);
         this.render();
         this.initialized = true;
     }
@@ -134,6 +137,7 @@ export class FocusTaskPanel {
     /** Tear down listeners/subscription/timers (boot retry via destroyAllModules). */
     destroy() {
         this._cancelCelebration();
+        document.removeEventListener(EVENTS.TASKS_CLEARED, this._boundTasksCleared);
         if (this._subscribed) {
             this.deps.AppState.unsubscribe(SUBSCRIBER_KEY, this._onStateChange);
             this._subscribed = false;
@@ -532,6 +536,22 @@ export class FocusTaskPanel {
     // Celebration (D5 — card-visual only; must not fight the existing
     // cycle-complete notification flow)
     // ------------------------------------------------------------------
+
+    /**
+     * To-Do mode's Clear removed tasks: while this card is on screen it shows
+     * the clear ("3 tasks cleared" under the broom), and the clear badge
+     * stays away (cycleCompletion.showClearAnimation).
+     * @param {CustomEvent} e - detail { routineId, count }
+     * @private
+     */
+    _onTasksCleared(e) {
+        const { routineId, count } = e?.detail || {};
+        if (!this._isPanelVisible() || !count) return;
+        if (routineId !== getActiveRoutineId(this.deps.AppState.get())) return;
+        this._overrideTaskId = null;
+        this._lastDone = null;
+        this._celebrate({ todo: true, cycleCount: 0, done: count, cleared: count });
+    }
 
     /**
      * Keep the open routine's tasks while some are done, for the summary.

@@ -195,6 +195,12 @@ export function centerOnRoutineCard(badge) {
  */
 export function showClearAnimation() {
     di.resolve().playSound?.(SOUNDS.CLEAR);
+    // On Focus View's Task tab the card shows the clear itself (focusTaskPanel,
+    // EVENTS.TASKS_CLEARED), as it does a finished cycle.
+    if (isTaskCardOnScreen()) {
+        announce(getLabel('accessibility.tasksCleared'));
+        return;
+    }
     const animation = document.createElement("div");
     animation.classList.add(DOM_CLASSES.CLEAR_ANIMATION);
     animation.setAttribute('role', 'status');

@@ -51,7 +51,7 @@
 
 import { createDIModule, required, optional } from '../core/diBase.js';
 import { applyTaskStatusLabel } from './taskUtils.js';
-import { TASK_TIMEOUTS, UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, MILESTONES, LIMITS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
+import { TASK_TIMEOUTS, UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, MILESTONES, LIMITS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS, EVENTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { themeWordVars } from '../labels/themeWords.js';
 import { areAllTasksComplete, autoClearFields, clearsCountTowardAchievements, getActiveRoutine, getActiveRoutineId, getAutoClear, getAutoClearMode, getAutoClearSettings, getCycleMode, getRoutine, getRoutines } from '../utils/cycleMode.js';
@@ -1030,6 +1030,13 @@ export async function deleteCompletedTasksImpl(activeCycleId, cycleData, taskLis
     requestUIUpdate?.({
         completeAllButton: true
     });
+
+    // Tell Focus View's Task card (it shows the clear in place of the badge).
+    if (taskIdsToDelete.length > 0) {
+        document.dispatchEvent(new CustomEvent(EVENTS.TASKS_CLEARED, {
+            detail: { routineId: activeCycleId, count: taskIdsToDelete.length }
+        }));
+    }
 
     // Show clear animation for To-Do mode
     const showClearAnimation = deps.showClearAnimation || _deps.showClearAnimation;

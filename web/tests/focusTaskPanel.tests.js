@@ -426,17 +426,18 @@ export async function runFocusTaskPanelTests(resultsDiv) {
         } finally { host.remove(); }
     });
 
-    await test('in To-Do mode it says how many were cleared, on a card even though the routine is now empty', async () => {
+    // To-Do mode's list never clears by itself: it waits for Clear, which does
+    // not count a cycle. Clear tells the card (EVENTS.TASKS_CLEARED).
+    await test('To-Do mode\'s Clear: the card says how many were cleared, under the broom, on a card though the routine is empty', async () => {
         const host = buildPanelFixture();
         try {
-            const todo = { deleteCheckedTasks: true };
-            const { panel, AppState } = await makeManager(makeState([T('a'), T('b')], todo));
+            const todo = { deleteCheckedTasks: true, autoReset: false };
+            const { panel, AppState } = await makeManager(makeState([T('a', true), T('b', true)], todo));
             document.getElementById('focus-task-panel').classList.add('show');
-            let prev = AppState.get();
-            const step = (next) => { AppState._emit(next, prev); prev = next; };
-            step(makeState([T('a', true), T('b', true)], todo));
-            step(makeState([], todo));
-            step(makeState([], { ...todo, cycleCount: 1 }));
+            const prev = AppState.get();
+            const cleared = makeState([], todo);
+            AppState._emit(cleared, prev);            // the Clear's save
+            document.dispatchEvent(new CustomEvent('tasks:cleared', { detail: { routineId: 'r1', count: 2 } }));
             const title = document.getElementById('focus-task-celebration-text').textContent;
             const expected = getLabel('focusTask.summaryClearedTodo', { vars: { count: 2, noun: getLabel('noun.task', { count: 2 }) } });
             if (title !== expected) throw new Error(`reads "${title}", expected "${expected}"`);
@@ -446,7 +447,13 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             if (!mark.querySelector('svg[data-full-color]') || !mark.classList.contains('focus-task-celebration--clear')) throw new Error(`a To-Do clear should show the clear badge's broom: ${mark.outerHTML}`);
             card.click();
             if (!card.classList.contains('focus-task-empty')) throw new Error('the empty state did not come back after the summary');
+            document.getElementById('focus-task-panel').classList.remove('show');
+            document.dispatchEvent(new CustomEvent('tasks:cleared', { detail: { routineId: 'r1', count: 1 } }));
+            if (card.classList.contains('focus-task-card--celebrating')) throw new Error('celebrated while the Task tab was not showing');
             panel.destroy();
+            document.getElementById('focus-task-panel').classList.add('show');
+            document.dispatchEvent(new CustomEvent('tasks:cleared', { detail: { routineId: 'r1', count: 1 } }));
+            if (card.classList.contains('focus-task-card--celebrating')) throw new Error('destroy did not remove the tasks:cleared listener');
         } finally { host.remove(); }
     });
 

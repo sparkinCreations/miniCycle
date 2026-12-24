@@ -254,6 +254,15 @@ export async function runCycleCompletionTests(resultsDiv, isPartOfSuite = false)
             document.body.classList.remove('focus-mode');
             showCompletionAnimation();
             if (!document.querySelector('.mini-cycle-complete-animation')) throw new Error('no badge in Home View');
+            // The clear badge the same way (To-Do mode's Clear on the Task tab).
+            document.body.classList.add('focus-mode');
+            document.querySelectorAll('.mini-cycle-clear-animation').forEach(el => el.remove());
+            showClearAnimation();
+            if (document.querySelector('.mini-cycle-clear-animation')) throw new Error('the clear badge covered the Task card');
+            document.body.classList.remove('focus-mode');
+            showClearAnimation();
+            if (!document.querySelector('.mini-cycle-clear-animation')) throw new Error('no clear badge in Home View');
+            document.querySelectorAll('.mini-cycle-clear-animation').forEach(el => el.remove());
         } finally {
             panel.remove();
             document.body.classList.remove('focus-mode');
