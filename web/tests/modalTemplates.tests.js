@@ -126,6 +126,27 @@ export async function runModalTemplatesTests(resultsDiv) {
         if (blank.length) throw new Error(`no icon drawn on: ${blank.join(', ')}`);
     });
 
+    await test('every Settings control says what it does: a description it points to (Dec 2026: Advanced, Data and Font Size had none)', () => {
+        // The pre-update copy's buttons share the note above them; the Close bar needs none.
+        const exempt = new Set(['close-settings']);
+        const controls = [...settingsDoc.querySelectorAll('.settings-section-content input[type="checkbox"], .settings-section-content select, .settings-section-content > button, .settings-section-content fieldset')]
+            .filter((el) => !exempt.has(el.id) && !el.closest('[hidden]'));
+        if (controls.length < 25) throw new Error(`expected the Settings controls, found ${controls.length}`);
+        const missing = controls.filter((el) => {
+            const ids = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+            return !ids.some((id) => (settingsDoc.getElementById(id)?.textContent || '').trim().length > 10);
+        }).map((el) => el.id || el.name || el.tagName);
+        if (missing.length) throw new Error(`no description: ${missing.join(', ')}`);
+    });
+
+    await test('the two new-routine Add Task bar switches: Home View off and Focus View on as markup defaults', async () => {
+        const { DOM_IDS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+        const home = settingsDoc.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME);
+        const focus = settingsDoc.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS);
+        if (!home || !focus) throw new Error('a switch is missing');
+        if (home.hasAttribute('checked') || !focus.hasAttribute('checked')) throw new Error('defaults are Home off, Focus on');
+    });
+
     await test('Settings buttons that destroy something for good are btn-danger', async () => {
         const { DOM_IDS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
         const destructive = ['factory-reset', 'reset-achievement-progress', 'clear-undo-history', DOM_IDS.PRE_MIGRATION_DELETE];

@@ -1807,6 +1807,9 @@ export const DOM_IDS = Object.freeze({
     TOGGLE_COMPLETED_DROPDOWN: 'toggle-completed-dropdown',
     TOGGLE_SCROLL_TO_NEW_TASK: 'toggle-scroll-to-new-task',
     TOGGLE_SCROLL_ON_LOAD: 'toggle-scroll-on-load',
+    // Settings → Behavior: whether a routine created in Home View / Focus View starts with its Add Task bar open (settings.newRoutineInputBarHome / ...Focus)
+    TOGGLE_NEW_ROUTINE_BAR_HOME: 'toggle-new-routine-bar-home',
+    TOGGLE_NEW_ROUTINE_BAR_FOCUS: 'toggle-new-routine-bar-focus',
     TOGGLE_SINGLE_KEY_SHORTCUTS: 'toggle-single-key-shortcuts',   // Settings → Behavior → Single-Key Shortcuts
     TOGGLE_CONFIRM_UNCHECKED_CYCLE: 'toggle-confirm-unchecked-cycle',   // Settings → Behavior → Ask before completing with unchecked tasks
     TOGGLE_SOUND_EFFECTS: 'toggle-sound-effects',   // Settings → Behavior → Sound effects (settings.soundEffects)

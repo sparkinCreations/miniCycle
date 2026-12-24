@@ -77,6 +77,21 @@ const di = createDIModule('RoutineManager', {
     statsPanelManager: optional(null),
 });
 
+/**
+ * Does a routine created now start with its Add Task bar open? Settings →
+ * Behavior chooses, per view (Dec 2026): in Focus View on unless turned off
+ * (Focus View has no + button, and an empty routine's first task was a trip
+ * through the ⋯ menu), in Home View off unless turned on (v2.529: + Actions
+ * teaches the bar). It is the routine's own showTaskInput, so the user can
+ * still open or close it.
+ * @param {Object|null|undefined} settings - state.settings
+ * @returns {boolean}
+ */
+export function newRoutineOpensBar(settings) {
+    if (settings?.focusModeActive === true) return settings.newRoutineInputBarFocus !== false;
+    return settings?.newRoutineInputBarHome === true;
+}
+
 // Late-binding deps via Proxy
 /** @type {{AppState: Object|null, showPromptModal: Function|null, showNotification: Function|null, sanitizeInput: Function|null, completeInitialSetup: Function|null, hideMainMenu: Function|null, updateMainMenuHeader: Function|null, updateProgressBar: Function|null, checkCompleteAllButton: Function|null, autoSave: Function|null, onCycleCreated: Function|null, DEFAULT_TASK_OPTION_BUTTONS: Object|null, AppMeta: Object|null}} */
 const _deps = new Proxy({}, {
@@ -276,7 +291,7 @@ export class RoutineManager {
                     // created there landed on "Open the ⋯ menu… to show the task bar".
                     // Set inside the update, before completeInitialSetup renders:
                     // modeManager reads showTaskInput once during that render.
-                    const inFocusView = appState.get()?.settings?.focusModeActive === true;
+                    const opensBar = newRoutineOpensBar(appState.get()?.settings);
 
                     await appState.update(state => {
                         getRoutines(state)[cycleId] = {
@@ -297,7 +312,7 @@ export class RoutineManager {
                                 frequencyValue: 30,
                                 frequencyUnit: "minutes"
                             },
-                            ...(inFocusView ? { showTaskInput: true } : {})
+                            ...(opensBar ? { showTaskInput: true } : {})
                         };
 
                         setActiveRoutineId(state, cycleId);
@@ -511,12 +526,10 @@ export class RoutineManager {
                 const storageKey = cycleId;
                 let finalResult = null;
 
-                // Created in Focus View: open its input bar. Focus View hides the
-                // header, so there is no + there, and an empty routine's first
-                // task was a trip through the ⋯ menu. Home View keeps the bar
-                // hidden by default (v2.529: + teaches it). It is the routine's
-                // own showTaskInput, so the user can still hide it.
-                const inFocusView = this.deps.AppState.get()?.settings?.focusModeActive === true;
+                // Open its input bar as Settings → Behavior says for the view it
+                // was created in (newRoutineOpensBar): Focus View on by default,
+                // Home View off by default.
+                const opensBar = newRoutineOpensBar(this.deps.AppState.get()?.settings);
 
                 this.deps.AppState.update(state => {
                     getRoutines(state)[storageKey] = {
@@ -530,7 +543,7 @@ export class RoutineManager {
                         theme: 'classic',
                         recurringTemplates: {},
                         taskOptionButtons: { ...this.deps.DEFAULT_TASK_OPTION_BUTTONS },
-                        ...(inFocusView ? { showTaskInput: true } : {})
+                        ...(opensBar ? { showTaskInput: true } : {})
                     };
 
                     setActiveRoutineId(state, storageKey);

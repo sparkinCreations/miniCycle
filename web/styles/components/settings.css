@@ -463,6 +463,7 @@
     margin-right: var(--space-2-5);
 }
 
+.settings-btn-desc[hidden],
 .settings-btn[hidden] {
     display: none;   /* .settings-btn's display: flex would otherwise win over [hidden] */
 }

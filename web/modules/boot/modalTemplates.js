@@ -912,7 +912,8 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.oneSectionAtATime')}</span><span class="settings-desc" id="settings-toggle-one-section-desc">${getLabel('settings.oneSectionAtATimeDesc')}</span></span>
                         </label>
-                        <button id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('plus-minus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
+                        <button aria-describedby="open-task-options-customizer-desc" id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('plus-minus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
+                        <p class="settings-desc settings-btn-desc" id="open-task-options-customizer-desc">${getLabel('settings.addRemoveTaskButtonsDesc')}</p>
                     </div>
                 </div>
 
@@ -954,12 +955,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                         </label>
                         <div class="settings-option settings-option-vertical">
                             <label for="font-size-select" data-label-key="settings.fontSize">${getLabel('settings.fontSize')}</label>
-                            <select id="font-size-select" class="settings-select">
+                            <select id="font-size-select" class="settings-select" aria-describedby="font-size-select-desc">
                                 <option value="14" data-label-key="settings.fontSizeSmall">${getLabel('settings.fontSizeSmall')}</option>
                                 <option value="16" selected data-label-key="settings.fontSizeDefault">${getLabel('settings.fontSizeDefault')}</option>
                                 <option value="18" data-label-key="settings.fontSizeLarge">${getLabel('settings.fontSizeLarge')}</option>
                                 <option value="20" data-label-key="settings.fontSizeExtraLarge">${getLabel('settings.fontSizeExtraLarge')}</option>
                             </select>
+                            <span class="settings-desc" id="font-size-select-desc">${getLabel('settings.fontSizeDesc')}</span>
                         </div>
                     </div>
                 </div>
@@ -986,6 +988,20 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                                 <span class="toggle-slider"></span>
                             </span>
                             <span class="settings-option-text"><span data-label-key="settings.scrollToNew">${getLabel('settings.scrollToNew')}</span><span class="settings-desc" id="toggle-scroll-to-new-task-desc">${getLabel('settings.scrollToNewDesc')}</span></span>
+                        </label>
+                        <label class="settings-option">
+                            <span class="toggle-switch">
+                                <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" aria-describedby="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}-desc">
+                                <span class="toggle-slider"></span>
+                            </span>
+                            <span class="settings-option-text"><span>${getLabel('settings.newRoutineBarHome')}</span><span class="settings-desc" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}-desc">${getLabel('settings.newRoutineBarHomeDesc')}</span></span>
+                        </label>
+                        <label class="settings-option">
+                            <span class="toggle-switch">
+                                <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}" checked aria-describedby="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}-desc">
+                                <span class="toggle-slider"></span>
+                            </span>
+                            <span class="settings-option-text"><span>${getLabel('settings.newRoutineBarFocus')}</span><span class="settings-desc" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}-desc">${getLabel('settings.newRoutineBarFocusDesc')}</span></span>
                         </label>
                         <label class="settings-option">
                             <span class="toggle-switch">
@@ -1034,9 +1050,12 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                     </div>
                     <div class="settings-section-content" id="settings-section-data">
                         <p id="${DOM_IDS.STORAGE_STATUS}" class="settings-note" hidden></p>
-                        <button id="backup-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('download')}</span> <span data-label-key="settings.backupAll">${getLabel('settings.backupAll')}</span></button>
-                        <button id="restore-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('upload')}</span> <span data-label-key="settings.restoreAll">${getLabel('settings.restoreAll')}</span></button>
-                        <button id="${DOM_IDS.AUTO_BACKUPS_TOGGLE}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-expanded="false" aria-controls="${DOM_IDS.AUTO_BACKUPS}"><span class="icon" aria-hidden="true">${getIcon('clock')}</span> <span class="${DOM_CLASSES.AUTO_BACKUPS_TOGGLE_LABEL}">${getLabel('settings.autoBackupsShow')}</span></button>
+                        <button aria-describedby="backup-mini-cycles-desc" id="backup-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('download')}</span> <span data-label-key="settings.backupAll">${getLabel('settings.backupAll')}</span></button>
+                        <p class="settings-desc settings-btn-desc" id="backup-mini-cycles-desc">${getLabel('settings.backupAllDesc')}</p>
+                        <button aria-describedby="restore-mini-cycles-desc" id="restore-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('upload')}</span> <span data-label-key="settings.restoreAll">${getLabel('settings.restoreAll')}</span></button>
+                        <p class="settings-desc settings-btn-desc" id="restore-mini-cycles-desc">${getLabel('settings.restoreAllDesc')}</p>
+                        <button aria-describedby="auto-backups-toggle-desc" id="${DOM_IDS.AUTO_BACKUPS_TOGGLE}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-expanded="false" aria-controls="${DOM_IDS.AUTO_BACKUPS}"><span class="icon" aria-hidden="true">${getIcon('clock')}</span> <span class="${DOM_CLASSES.AUTO_BACKUPS_TOGGLE_LABEL}">${getLabel('settings.autoBackupsShow')}</span></button>
+                        <p class="settings-desc settings-btn-desc" id="auto-backups-toggle-desc">${getLabel('settings.autoBackupsDesc')}</p>
                         <div id="${DOM_IDS.AUTO_BACKUPS}" class="settings-subsection" hidden>
                             <p class="settings-note">${getLabel('settings.autoBackupsNote')}</p>
                             <p id="${DOM_IDS.AUTO_BACKUPS_FOLDER_NOTE}" class="settings-note" hidden></p>
@@ -1093,10 +1112,14 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.debugMode')}</span><span class="settings-desc" id="toggle-debug-mode-desc">${getLabel('settings.debugModeDesc')}</span></span>
                         </label>
-                        <button id="open-testing-modal" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('bug')}</span> ${getLabel('settings.diagnostics')}</button>
-                        <button id="${DOM_IDS.CHECK_FOR_UPDATES}" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('sync-alt')}</span> ${getLabel('settings.checkUpdates')}</button>
-                        <button id="try-lite-version" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('mobile-alt')}</span> ${getLabel('settings.tryLite')}</button>
-                        <button id="factory-reset" class="btn btn-danger settings-btn factory-reset-btn"><span class="icon" aria-hidden="true">${getIcon('exclamation-triangle')}</span> ${getLabel('settings.factoryReset')}</button>
+                        <button aria-describedby="open-testing-modal-desc" id="open-testing-modal" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('bug')}</span> ${getLabel('settings.diagnostics')}</button>
+                        <p class="settings-desc settings-btn-desc" id="open-testing-modal-desc">${getLabel('settings.diagnosticsDesc')}</p>
+                        <button aria-describedby="check-for-updates-desc" id="${DOM_IDS.CHECK_FOR_UPDATES}" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('sync-alt')}</span> ${getLabel('settings.checkUpdates')}</button>
+                        <p class="settings-desc settings-btn-desc" id="check-for-updates-desc">${getLabel('settings.checkUpdatesDesc')}</p>
+                        <button aria-describedby="try-lite-version-desc" id="try-lite-version" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('mobile-alt')}</span> ${getLabel('settings.tryLite')}</button>
+                        <p class="settings-desc settings-btn-desc" id="try-lite-version-desc">${getLabel('settings.tryLiteDesc')}</p>
+                        <button aria-describedby="factory-reset-desc" id="factory-reset" class="btn btn-danger settings-btn factory-reset-btn"><span class="icon" aria-hidden="true">${getIcon('exclamation-triangle')}</span> ${getLabel('settings.factoryReset')}</button>
+                        <p class="settings-desc settings-btn-desc" id="factory-reset-desc">${getLabel('settings.factoryResetDesc')}</p>
                     </div>
                 </div>
 

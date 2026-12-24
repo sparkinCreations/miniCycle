@@ -29,7 +29,8 @@ import {
     RoutineManager,
     setRoutineManagerDependencies,
     initRoutineManager,
-    getRoutineManager
+    getRoutineManager,
+    newRoutineOpensBar
 } from '../modules/routine/routineManager.js';
 import { LIMITS } from '../modules/core/constants.js';
 import { getLabel } from '../modules/labels/labelResolver.js';
@@ -815,6 +816,41 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         } finally {
             setRoutineManagerDependencies({ statsPanelManager: null, showTaskView: null });
         }
+    });
+
+    // Dec 2026: Settings → Behavior chooses, per view.
+    await test('newRoutineOpensBar: Focus View on and Home View off by default, each as its setting says', () => {
+        const cases = [
+            [{ focusModeActive: true }, true],
+            [{ focusModeActive: false }, false],
+            [{}, false],
+            [null, false],
+            [{ focusModeActive: true, newRoutineInputBarFocus: false }, false],
+            [{ focusModeActive: false, newRoutineInputBarHome: true }, true],
+            [{ focusModeActive: true, newRoutineInputBarHome: true, newRoutineInputBarFocus: false }, false],
+            [{ focusModeActive: false, newRoutineInputBarHome: false, newRoutineInputBarFocus: true }, false]
+        ];
+        for (const [settings, expected] of cases) {
+            if (newRoutineOpensBar(settings) !== expected) throw new Error(`${JSON.stringify(settings)} → ${!expected}, expected ${expected}`);
+        }
+    });
+
+    await test('createNewMiniCycle follows the settings: Home View opens the bar when turned on, Focus View not when turned off', async () => {
+        const create = async (settings, name) => {
+            const mockData = createMockSchemaData();
+            mockData.settings = { ...(mockData.settings || {}), ...settings };
+            const deps = createValidDeps({
+                AppState: { isReady: () => true, get: () => mockData, update: (fn) => { fn(mockData); } },
+                sanitizeInput: (input) => input.trim()
+            });
+            new RoutineManager(deps).createNewMiniCycle();
+            await fillAndConfirmCreationDialog(name, 300);
+            return routineByTitle(mockData.data, name);
+        };
+        const home = await create({ focusModeActive: false, newRoutineInputBarHome: true }, 'Home With Bar');
+        if (home?.showTaskInput !== true) throw new Error('Home View with the setting on: the bar should open');
+        const focus = await create({ focusModeActive: true, newRoutineInputBarFocus: false }, 'Focus Without Bar');
+        if (!focus || 'showTaskInput' in focus) throw new Error('Focus View with the setting off: the bar should stay closed');
     });
 
     await test('createNewMiniCycle in Focus View opens the new routine\'s input bar; Home View does not', async () => {

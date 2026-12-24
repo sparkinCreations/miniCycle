@@ -191,6 +191,7 @@ export function _resetForTesting() {
     _initialized.scrollToNewTaskToggle = false;
     _initialized.scrollOnLoadToggle = false;
     _initialized.notificationsToggle = false;
+    _initialized.newRoutineBarToggles = false;
 }
 
 // ============================================================================
@@ -220,6 +221,7 @@ const _initialized = {
     scrollToNewTaskToggle: false,
     scrollOnLoadToggle: false,
     notificationsToggle: false,
+    newRoutineBarToggles: false,
 };
 
 function replaceStoredEventListener(element, event, key, handler, options) {
@@ -955,6 +957,51 @@ export function setupScrollToNewTaskToggle() {
 }
 
 /**
+ * The two "Open the Add Task Bar on New Routines" toggles (Dec 2026): one for
+ * a routine created in Home View (settings.newRoutineInputBarHome, off by
+ * default: + Actions opens the bar) and one for Focus View
+ * (settings.newRoutineInputBarFocus, on by default: there is no + there).
+ * routineManager reads them when it creates a routine. Synced on every open,
+ * wired once (as setupScrollToNewTaskToggle).
+ * @returns {void}
+ */
+export function setupNewRoutineBarToggles() {
+    const safeAddEventListener = _deps.safeAddEventListener;
+    if (!safeAddEventListener) return;
+    const toggles = [
+        { el: document.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME), key: 'newRoutineInputBarHome', fallback: false },
+        { el: document.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS), key: 'newRoutineInputBarFocus', fallback: true }
+    ].filter((t) => t.el);
+    if (toggles.length === 0) return;
+
+    const AppState = _deps.AppState();
+    const settings = AppState?.isReady?.() ? (AppState.get()?.settings || {}) : {};
+    toggles.forEach(({ el, key, fallback }) => {
+        el.checked = typeof settings[key] === 'boolean' ? settings[key] : fallback;
+    });
+
+    if (_initialized.newRoutineBarToggles) return;
+    _initialized.newRoutineBarToggles = true;
+
+    toggles.forEach(({ el, key }) => {
+        el._changeHandler = async () => {
+            const enabled = el.checked;
+            const appState = _deps.AppState();
+            if (!appState?.isReady?.()) {
+                _deps.showNotification(getLabel('notify.settingSaveFailed'), 'error');
+                el.checked = !enabled;
+                return;
+            }
+            await appState.update((state) => {
+                if (!state.settings) state.settings = {};
+                state.settings[key] = enabled;
+            }, true);
+        };
+        safeAddEventListener(el, 'change', el._changeHandler);
+    });
+}
+
+/**
  * Setup scroll on load toggle
  */
 export function setupScrollOnLoadToggle() {
@@ -1148,7 +1195,12 @@ export function setupDebugModeToggle() {
     // developer tool, so it is only offered while Debug Mode is on (Nov 2026:
     // a review called out developer tools shown to everyday users).
     const diagnosticsBtn = document.getElementById(DOM_IDS.OPEN_TESTING_MODAL);
-    const syncDiagnosticsButton = (on) => { if (diagnosticsBtn) diagnosticsBtn.hidden = !on; };
+    // Its description goes with it (the one its aria-describedby names).
+    const diagnosticsDesc = diagnosticsBtn ? document.getElementById(diagnosticsBtn.getAttribute('aria-describedby') || '') : null;
+    const syncDiagnosticsButton = (on) => {
+        if (diagnosticsBtn) diagnosticsBtn.hidden = !on;
+        if (diagnosticsDesc) diagnosticsDesc.hidden = !on;
+    };
     syncDiagnosticsButton(debugEnabled);
 
     debugModeToggle._changeHandler = () => {
@@ -1768,6 +1820,7 @@ export function initAllToggles() {
     setupOneSectionAtATimeToggle();
     setupScrollToNewTaskToggle();
     setupScrollOnLoadToggle();
+    setupNewRoutineBarToggles();
     setupDebugModeToggle();
     setupResetRecurringButton();
     setupResetAchievementProgressButton();

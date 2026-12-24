@@ -1887,6 +1887,23 @@ export const DEFAULT_LABELS = deepFreeze({
         reducedMotionDesc:      'Turns off most animations and movement.',
         highContrastDesc:       'Stronger colors and borders, for easier reading.',
         scrollToNewDesc:        'After you add a task, the list scrolls to show it.',
+        // The descriptions under the buttons and the Font Size list, which had
+        // none (Dec 2026); every other Settings control already had one.
+        addRemoveTaskButtonsDesc: 'Choose which buttons the tasks in this routine show, such as priority, due date and reminders.',
+        fontSizeDesc:           'Makes the text throughout the app smaller or larger.',
+        backupAllDesc:          'Saves every routine, your settings, progress and achievements in one file. Keep it somewhere safe; it is also how you move to a new device.',
+        restoreAllDesc:         'Replaces everything here with a backup file you saved. A safety backup is saved first.',
+        autoBackupsDesc:        'miniCycle also saves a copy on this device by itself. See the newest copies and put one back.',
+        diagnosticsDesc:        'Checks the app and your data, repairs problems, and builds a report to send if you need help.',
+        checkUpdatesDesc:       'Looks for a newer version of miniCycle and loads it.',
+        tryLiteDesc:            'A simpler version for older devices and slow connections. It keeps its own routines.',
+        factoryResetDesc:       'Deletes every routine, setting, achievement and backup on this device and starts fresh. This cannot be undone.',
+        // A new routine's Add Task bar, per view (Dec 2026). Home View has the
+        // + Actions button to open it later; Focus View has only the ⋯ menu.
+        newRoutineBarHome:      'Open the Add Task Bar on New Routines in Home View',
+        newRoutineBarHomeDesc:  'A routine you create in Home View starts with its bar open. Off, open it from + Actions when you are ready.',
+        newRoutineBarFocus:     'Open the Add Task Bar on New Routines in Focus View',
+        newRoutineBarFocusDesc: 'A routine you create in Focus View starts with its bar open. Off, open it from the ⋯ menu when you are ready.',
         scrollToLastDesc:       'Opening a routine scrolls its list to the last task.',
         enableNotificationsDesc: 'The short messages that confirm what you did. Error messages always show.',
         singleKeyShortcutsDesc: 'When you are not typing: M menu, S Settings, [ ] previous or next routine, ? shortcut list. Off by default because screen readers and voice control use single keys.',
