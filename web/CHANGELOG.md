@@ -1,3 +1,26 @@
+## [2.728] - 2026-12-24
+- Journey: seed the emptied routine before boot (help window wraps)
+- Review fixes: class names and the menu item through constants, the check circle in tokens
+- Settings → Behavior reads in groups; the two new-routine bar switches are one item
+- Settings: choose whether a new routine opens its Add Task bar, per view; every Settings control describes itself
+- themeIcon imports the SVG getIcon as getSvgIcon
+- To-Do mode's Clear is what Focus View's Task card shows as "cleared"
+- The badges are lit like objects: soft shading, light from the top left
+- The clear badge shows its broom again (the SVG had no size)
+- A To-Do clear on Focus View's Task card shows the clear badge's broom
+- The badges get Apple-level detail: gradients, highlights, fine work
+- Focus card glow follows the celebration colour
+- Sample routines use emoji every supported device can draw
+- Focus View's cycle summary shows the green check on the card
+- The milestone badges are drawn: flame, flexed arm, books, broom, crown
+- The broom is a full-colour SVG wherever the 🧹 emoji was
+- The Help window points out Focus View's Task tab, once
+- Focus View's Task card sums up a finished cycle, in place of the green check
+- A new routine opens on its list, with a name filled in; the empty state's + Actions opens the menu
+- Tips: Focus View's Task tab is the one-at-a-time view, not all of Focus View
+- Tips: fix the out-of-date ones, add new ones, and say each where it is true
+
+
 ## [2.727] - 2026-12-23
 - Default puts three dots back to how they started
 - Task Timer, once added, is one of the default task buttons
