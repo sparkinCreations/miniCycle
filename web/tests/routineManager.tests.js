@@ -1448,6 +1448,59 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         }
     });
 
+    // Dec 2026: once the user has a routine, a new one can start in any mode.
+    // A first routine is always Auto Cycle, with no choice shown.
+    resultsDiv.innerHTML += '<h4 class="test-section">🔀 New routine mode</h4>';
+
+    async function createWithMode(mode, data) {
+        const deps = createValidDeps({
+            AppState: { isReady: () => true, get: () => data, update: (fn) => { fn(data); } },
+            sanitizeInput: (input) => input.trim()
+        });
+        const instance = new RoutineManager(deps);
+        instance.createNewMiniCycle();
+        const dialog = await waitForSelector('.miniCycle-prompt-dialog', 4000);
+        if (!dialog) throw new Error('Dialog should appear');
+        const radios = [...dialog.querySelectorAll('.routine-creation-mode input[type="radio"]')];
+        if (mode) dialog.querySelector(`.routine-creation-mode input[value="${mode}"]`).click();
+        dialog.querySelector('.miniCycle-prompt-input').value = `Mode ${mode || 'default'}`;
+        dialog.querySelector('.miniCycle-btn-confirm').click();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        return { radios, routine: routineByTitle(data.data, `Mode ${mode || 'default'}`) };
+    }
+
+    await test('with a routine already there, the new-routine window offers the three modes, Auto Cycle chosen', async () => {
+        const { radios, routine } = await createWithMode(null, createMockSchemaData());
+        if (radios.map(r => r.value).join(',') !== 'auto,manual,todo') throw new Error(`radios: ${radios.map(r => r.value).join(',')}`);
+        if (!radios[0].checked || radios.slice(1).some(r => r.checked)) throw new Error('Auto Cycle should be the one chosen');
+        const legend = document.getElementById('routine-creation-mode-legend');
+        if (legend && !legend.classList.contains('visually-hidden')) throw new Error('the legend should be for screen readers only');
+        if (!routine || routine.autoReset !== true || routine.deleteCheckedTasks !== false) throw new Error(`default routine: ${JSON.stringify(routine && { a: routine.autoReset, d: routine.deleteCheckedTasks })}`);
+    });
+
+    await test('choosing Manual Cycle or To-Do creates the routine in that mode', async () => {
+        const manual = (await createWithMode('manual', createMockSchemaData())).routine;
+        if (!manual || manual.autoReset !== false || manual.deleteCheckedTasks !== false) throw new Error('Manual Cycle was not stored');
+        document.querySelectorAll('.miniCycle-prompt-dialog').forEach(d => d.remove());
+        const todo = (await createWithMode('todo', createMockSchemaData())).routine;
+        if (!todo || todo.autoReset !== false || todo.deleteCheckedTasks !== true) throw new Error('To-Do was not stored');
+        if (!document.body.classList.contains('todo-mode-mode')) throw new Error('the screen did not switch to To-Do');
+        document.body.classList.remove('todo-mode-mode');
+    });
+
+    await test('a first routine (none yet) is offered no mode: Auto Cycle, as the first-time experience', async () => {
+        const data = createMockSchemaData();
+        data.data.routine = {};
+        const deps = createValidDeps({
+            AppState: { isReady: () => true, get: () => data, update: (fn) => { fn(data); } },
+            sanitizeInput: (input) => input.trim()
+        });
+        new RoutineManager(deps).showCycleCreationModal({ firstRoutine: true });
+        const dialog = await waitForSelector('.miniCycle-prompt-dialog', 4000);
+        if (!dialog) throw new Error('Dialog should appear');
+        if (dialog.querySelector('.routine-creation-modes')) throw new Error('a first routine should not offer the mode');
+    });
+
     // === preloadInitialRunCycle (focus-first onboarding) ===
     resultsDiv.innerHTML += '<h4 class="test-section">🚀 preloadInitialRunCycle</h4>';
 

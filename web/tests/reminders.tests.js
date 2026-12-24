@@ -14,6 +14,7 @@ import {
     installFakeExtension
 } from './testHelpers.js';
 import { LIMITS, SYSTEM_NOTIFICATIONS } from '../modules/core/constants.js';
+import { getLabel } from '../modules/labels/labelResolver.js';
 
 // Module-level variable for dynamic import
 let MiniCycleReminders;
@@ -523,6 +524,85 @@ export async function runRemindersTests(resultsDiv, isPartOfSuite = false) {
                 if (after[key] !== CONFIGURED[key]) {
                     throw new Error(`patching privacyNoticeOpen must not change ${key} (${CONFIGURED[key]} -> ${after[key]})`);
                 }
+            }
+        });
+
+        // Dec 2026: Enable Due Date Notifications puts the due-date button on the
+        // tasks (dates are set with it), the way Enable Reminders puts the bell;
+        // turning it off leaves the button and the dates. Each notice says what
+        // changed and that the other feature is not needed.
+        function routineState(taskOptionButtons) {
+            return {
+                appState: { activeRoutineId: 'r1' },
+                data: { routine: { r1: { id: 'r1', title: 'R', tasks: [], ...(taskOptionButtons ? { taskOptionButtons } : {}) } } },
+                customReminders: { ...CONFIGURED, dueDatesReminders: false }
+            };
+        }
+
+        await test('due-date notices on: the due-date button joins the tasks, and the notice says so (no reminder needed)', async () => {
+            const state = routineState(null);   // a routine that never customised its buttons
+            const { instance, notifications } = wireReminders({ state });
+            await instance.handleDueDateNoticesToggle(true);
+            const buttons = state.data.routine.r1.taskOptionButtons;
+            if (state.customReminders.dueDatesReminders !== true) throw new Error('the setting was not saved');
+            if (!buttons || buttons.dueDate !== true) throw new Error(`dueDate button: ${JSON.stringify(buttons)}`);
+            // Seeded from the defaults: the customizer reads the object whole.
+            if (buttons.rename !== true || buttons.delete !== true || buttons.highPriority !== true) {
+                throw new Error(`the other buttons were not kept at their defaults: ${JSON.stringify(buttons)}`);
+            }
+            const last = notifications[notifications.length - 1];
+            if (!last || last.msg !== getLabel('notify.dueDateNoticesOnButtonAdded')) throw new Error(`notice: ${last && last.msg}`);
+
+            // Already showing: the plain notice, nothing rewritten.
+            await instance.handleDueDateNoticesToggle(false);
+            await instance.handleDueDateNoticesToggle(true);
+            const again = notifications[notifications.length - 1];
+            if (again.msg !== getLabel('notify.dueDateNoticesOn')) throw new Error(`second notice: ${again.msg}`);
+        });
+
+        await test('due-date notices off: the due-date button and the dates stay, and the notice says so', async () => {
+            const state = routineState({ dueDate: true, rename: true, delete: true, highPriority: true });
+            state.customReminders.dueDatesReminders = true;
+            const { instance, notifications } = wireReminders({ state });
+            await instance.handleDueDateNoticesToggle(false);
+            if (state.customReminders.dueDatesReminders !== false) throw new Error('the setting was not saved');
+            if (state.data.routine.r1.taskOptionButtons.dueDate !== true) throw new Error('turning notices off hid the due-date button');
+            const last = notifications[notifications.length - 1];
+            if (last.msg !== getLabel('notify.dueDateNoticesOff') || last.type === 'error') throw new Error(`notice: ${last.msg} (${last.type})`);
+        });
+
+        await test('the customizer, if open, shows the due-date button switched on', async () => {
+            const state = routineState({ dueDate: false });
+            const modal = document.createElement('div');
+            modal.id = 'task-options-customizer-modal';
+            modal.innerHTML = '<input type="checkbox" data-option="dueDate">';
+            testContainer.appendChild(modal);
+            try {
+                const { instance } = wireReminders({ state });
+                await instance.handleDueDateNoticesToggle(true);
+                if (!modal.querySelector('[data-option="dueDate"]').checked) throw new Error('the customizer checkbox was left off');
+            } finally { modal.remove(); }
+        });
+
+        await test('the bell button writer keeps the other buttons when a routine had none customised', async () => {
+            const state = routineState(null);
+            const { instance } = wireReminders({ state });
+            const changed = await instance.setTaskOptionButton('reminders', true);
+            const buttons = state.data.routine.r1.taskOptionButtons;
+            if (!changed || buttons.reminders !== true || buttons.rename !== true || buttons.dueDate !== false) {
+                throw new Error(`buttons: ${JSON.stringify(buttons)}`);
+            }
+            if (await instance.setTaskOptionButton('reminders', true)) throw new Error('an unchanged button reported a change');
+        });
+
+        await test('the two notices tell reminders and due dates apart, with no emoji in the text', async () => {
+            const on = getLabel('notify.reminderEnabled');
+            const dueOn = getLabel('notify.dueDateNoticesOnButtonAdded');
+            if (!/bell/i.test(on)) throw new Error(`the reminders notice does not name the bell: "${on}"`);
+            if (!/no reminder needed/i.test(dueOn) || !/due-date button/i.test(dueOn)) throw new Error(`the due-date notice: "${dueOn}"`);
+            if (!/due dates/i.test(getLabel('notify.reminderDisabled'))) throw new Error('turning reminders off should say due dates are unaffected');
+            for (const key of ['reminderEnabled', 'reminderDisabled', 'dueDateNoticesOn', 'dueDateNoticesOnButtonAdded', 'dueDateNoticesOff']) {
+                if (/\p{Extended_Pictographic}/u.test(getLabel(`notify.${key}`))) throw new Error(`notify.${key} carries an emoji`);
             }
         });
 

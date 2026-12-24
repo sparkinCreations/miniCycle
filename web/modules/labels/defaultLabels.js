@@ -1251,13 +1251,20 @@ export const DEFAULT_LABELS = deepFreeze({
         undoHistoryUnavailable:  'Undo history unavailable',
 
         // Reminder notifications
-        reminderEnabled:         'Task reminders enabled!',
+        // Reminders and due-date notices are separate switches in one window,
+        // and a new user may know only one of them: each notice says what it
+        // turned on, which button it put on the tasks, and that the other
+        // does not depend on it (Dec 2026).
+        reminderEnabled:         'Reminders on. Turn on the bell button on each {taskOne} you want reminded about.',
         testsAllPassed:          'All {count} tests passed!',
         testsModulesFailed:      '{count} module(s) have failures',
         testsModulesTimedOut:    '{count} module(s) timed out (incomplete) — re-run',
         testsBackgrounded:       'Run was backgrounded — re-run with the tab focused',
         testsRequireNetwork:     'Tests require a network connection — test files are always fetched fresh. Reconnect and try again.',
-        reminderDisabled:        'Task reminders disabled.',
+        reminderDisabled:        'Reminders off. Due dates and their notices are not affected.',
+        dueDateNoticesOnButtonAdded: 'Due-date notices on. Your {taskWord} now have a due-date button: give one a date, and miniCycle tells you when it is due soon or overdue. No reminder needed.',
+        dueDateNoticesOn:        'Due-date notices on: miniCycle tells you when a {taskOne} with a due date is due soon or overdue. No reminder needed.',
+        dueDateNoticesOff:       'Due-date notices off. Your due dates and the due-date button stay.',
         taskReminderDisabled:    'Reminder disabled for task.',
 
         // Recurring settings notifications
@@ -1391,6 +1398,9 @@ export const DEFAULT_LABELS = deepFreeze({
         // works straight away; " (2)" is added when the name is taken.
         newRoutineName:           'New Routine',
         newRoutineTitle:          'Create New Routine',
+        // The mode radios under the name (shown once the user has a routine;
+        // a first routine is always Auto Cycle). Named for screen readers only.
+        newRoutineModeLegend:     'Mode',
         newRoutineMessage:        'What would you like to name it?',
         newRoutinePlaceholder:    'e.g., Daily Routine',
         liteVersionMessage:       'Try the Lite version? It works great on older devices and slower connections.',
@@ -2006,7 +2016,7 @@ export const DEFAULT_LABELS = deepFreeze({
         welcomeMessage:  'First time here? Take a quick tour of the reminder settings!',
         startButton:     'Start Tour',
         step1:           'This is the master switch — turn reminders on or off for all your tasks.',
-        step2:           'Get notified when a task\'s due date is approaching.',
+        step2:           'Get notified when a task\'s due date is approaching. Turning this on adds the due-date button to your tasks; it works without reminders.',
         step3:           { browser: 'Enable browser notifications to get alerts even when the app isn\'t in focus.', app: 'Enable system notifications to get alerts even when the app isn\'t in focus.' },
         step4:           'Customize how often you\'re reminded — choose the interval and repeat count.',
         complete:        'You\'re all set! Configure reminders to stay on top of your tasks.'
@@ -2840,10 +2850,10 @@ export const DEFAULT_LABELS = deepFreeze({
         // showNotification, never the Notification API or the native series.
         dueDatesNoteSummary: 'How these differ from task reminders',
         dueDatesNote:    {
-            browser: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while miniCycle is open in a tab.',
-            app:     'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the app is closed.',
-            desktop:   'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while the miniCycle window is open.',
-            extension: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the side panel is closed, as long as Chrome is running.'
+            browser: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. Turning them on also adds the due-date button to this routine\'s tasks. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while miniCycle is open in a tab.',
+            app:     'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. Turning them on also adds the due-date button to this routine\'s tasks. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the app is closed.',
+            desktop:   'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. Turning them on also adds the due-date button to this routine\'s tasks. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while the miniCycle window is open.',
+            extension: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. Turning them on also adds the due-date button to this routine\'s tasks. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the side panel is closed, as long as Chrome is running.'
         },
 
         // "Next reminder" summary line in the reminders modal (renderNextReminderSummary).

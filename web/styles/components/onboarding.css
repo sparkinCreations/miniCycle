@@ -922,6 +922,33 @@ body.onboarding-active .onboarding-placeholder {
     border-color: var(--color-black-a25);
 }
 
+/* The new routine's mode (routineManager._buildCreationDialog): three
+   radios in a row under the name, Auto Cycle chosen. Shown only once the
+   user has a routine. Names only; the legend is for screen readers. */
+.routine-creation-modes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-3);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    border: 0;
+    font-size: var(--font-size-sm);
+}
+
+.routine-creation-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.routine-creation-mode input[type="radio"] {
+    margin: 0;
+    accent-color: var(--theme-button-primary-bg, var(--color-primary));
+}
+
 /* Sample list view: a centred title, like every other dialog, with the corner
    logo on its left and Back in the opposite corner. */
 .sample-list-header {

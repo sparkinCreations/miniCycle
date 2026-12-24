@@ -1232,6 +1232,8 @@ export const DOM_CLASSES = Object.freeze({
     // ---- Task State ----
     RECURRING: 'recurring',
     VISUALLY_HIDDEN: 'visually-hidden',  // on screen for assistive tech only (helpers.css)
+    ROUTINE_CREATION_MODES: 'routine-creation-modes',   // the creation dialog's Auto Cycle / Manual Cycle / To-Do radios (shown once a routine exists)
+    ROUTINE_CREATION_MODE: 'routine-creation-mode',     // one of those radios with its name
     ANNOUNCE_REGION: 'announce-region', // the hidden live region announce() keeps inside an open modal dialog
     HIGH_PRIORITY: 'high-priority',
     KEPT_TASK: 'kept-task',
@@ -2321,6 +2323,7 @@ export const DOM_IDS = Object.freeze({
     // ---- Sample Creation Dialog ----
     SAMPLE_CREATION_INPUT: 'sample-creation-input',
     ROUTINE_CREATION_TITLE: 'routine-creation-title',   // <h2> naming the creation dialog's name view (aria-labelledby)
+    ROUTINE_CREATION_MODE_LEGEND: 'routine-creation-mode-legend',   // the creation dialog's hidden "Mode" name for its mode radios
     SAMPLE_CREATION_TITLE: 'sample-creation-title',     // <h2> naming the sample-picker view; the dialog's label follows the active view
     SAMPLE_CREATION_GRID: 'sample-creation-grid',
 
@@ -2753,6 +2756,8 @@ export const DATA_SELECTORS = Object.freeze({
     taskById: (id) => `.task[data-task-id="${CSS.escape(id)}"]`,
     recurringTaskById: (id) => `.recurring-task-item[data-task-id="${CSS.escape(id)}"]`,
     elementByTaskId: (id) => `[data-task-id="${CSS.escape(id)}"]`,
+    // A built-in button's checkbox in the task-options customizer (taskOptionsCustomizer data-option).
+    taskOptionCheckbox: (key) => `input[type="checkbox"][data-option="${CSS.escape(key)}"]`,
     // A plugin-supplied task option button, by its registered option id
     // (task/taskOptionRegistry.js). Escaped for the same reason as the ids above.
     // A plugin task button anywhere: the task rows' icon buttons and the Focus View Task panel's labelled one

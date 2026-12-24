@@ -42,6 +42,19 @@ export function getCycleMode(cycle) {
 }
 
 /**
+ * The stored fields of a mode: the inverse of getCycleMode, for writing a
+ * routine in a mode (a new routine created in Manual Cycle or To-Do). Spread
+ * into the routine so the stored names stay in this file.
+ * @param {'auto'|'manual'|'todo'} mode - Anything else is Auto Cycle
+ * @returns {{autoReset: boolean, deleteCheckedTasks: boolean}}
+ */
+export function modeFields(mode) {
+    if (mode === 'todo') return { autoReset: false, deleteCheckedTasks: true };
+    if (mode === 'manual') return { autoReset: false, deleteCheckedTasks: false };
+    return { autoReset: true, deleteCheckedTasks: false };
+}
+
+/**
  * Whether tasks cleared from this routine count toward the cleared-task total
  * that achievements read (`userProgress.totalTasksCompleted`).
  *

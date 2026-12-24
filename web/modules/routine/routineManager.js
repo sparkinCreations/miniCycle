@@ -29,7 +29,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { plusButtonHintHtml } from '../labels/themeWords.js';
 import { setIconText } from '../utils/icons.js';
 import { announce } from '../utils/announce.js';
-import { getRoutines, setActiveRoutineId } from '../utils/cycleMode.js';
+import { getRoutines, setActiveRoutineId, modeFields } from '../utils/cycleMode.js';
 import { restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.js';
 
 // ============================================================================
@@ -93,6 +93,24 @@ export function newRoutineOpensBar(settings) {
 }
 
 // Late-binding deps via Proxy
+/**
+ * A new routine's mode as the screen shows it: the mode menu's value and the
+ * body class (syncModeFromToggles sets both from state when it is wired;
+ * the create paths set them first so the screen is never a mode behind).
+ */
+const MODE_SCREEN = Object.freeze({
+    auto:   { selector: 'auto-cycle',   bodyClass: DOM_CLASSES.AUTO_CYCLE_MODE },
+    manual: { selector: 'manual-cycle', bodyClass: DOM_CLASSES.MANUAL_CYCLE_MODE },
+    todo:   { selector: 'todo-mode',    bodyClass: DOM_CLASSES.TODO_MODE_MODE }
+});
+
+/** The creation dialog's mode radios, in order: value and name. */
+const NEW_ROUTINE_MODES = Object.freeze([
+    { mode: 'auto',   nameKey: 'focusMode.modeAutoName' },
+    { mode: 'manual', nameKey: 'focusMode.modeManualName' },
+    { mode: 'todo',   nameKey: 'focusMode.modeTodoName' }
+]);
+
 /** @type {{AppState: Object|null, showPromptModal: Function|null, showNotification: Function|null, sanitizeInput: Function|null, completeInitialSetup: Function|null, hideMainMenu: Function|null, updateMainMenuHeader: Function|null, updateProgressBar: Function|null, checkCompleteAllButton: Function|null, autoSave: Function|null, onCycleCreated: Function|null, DEFAULT_TASK_OPTION_BUTTONS: Object|null, AppMeta: Object|null}} */
 const _deps = new Proxy({}, {
     get(_, prop) {
@@ -238,6 +256,24 @@ export class RoutineManager {
      * @returns {string}
      * @private
      */
+    /**
+     * Show a new routine's mode on screen at once: the mode menu and the body
+     * class. syncModeFromToggles, when wired, then derives the same from state.
+     * @param {'auto'|'manual'|'todo'} mode
+     * @private
+     */
+    _showModeOnScreen(mode) {
+        const screen = MODE_SCREEN[mode] || MODE_SCREEN.auto;
+        const modeSelector = this.deps.getElementById(DOM_IDS.MODE_SELECTOR);
+        if (modeSelector) modeSelector.value = screen.selector;
+        const body = this.deps.getBody();
+        // todo-mode-mode before todo-mode: `\b` matches at a hyphen (modeManager).
+        body.className = body.className.replace(
+            /\b(auto-cycle-mode|manual-cycle-mode|todo-mode-mode|todo-mode)\b/g, ''
+        );
+        body.classList.add(screen.bodyClass);
+    }
+
     _suggestedRoutineName() {
         const existing = getRoutines(this.deps.AppState?.get?.()) || {};
         return getUniqueCycleName(getLabel('modal.newRoutineName'), existing).name;
@@ -265,7 +301,7 @@ export class RoutineManager {
                 defaultName: options.firstRoutine === true ? getLabel('modal.firstRoutineName') : this._suggestedRoutineName(),
                 // First-run "Load a Sample Routine" choice opens straight to the picker.
                 startInSampleView: options.startInSampleView === true,
-                onCreateBlank: async (inputValue) => {
+                onCreateBlank: async (inputValue, mode = 'auto') => {
                     const newCycleName = this.deps.sanitizeInput(inputValue);
                     const cycleId = newRoutineId();
 
@@ -298,8 +334,7 @@ export class RoutineManager {
                             id: cycleId,
                             title: finalTitle,
                             tasks: [],
-                            autoReset: true,
-                            deleteCheckedTasks: false,
+                            ...modeFields(mode),
                             cycleCount: 0,
                             createdAt: Date.now(),
                             theme: 'classic',
@@ -328,15 +363,7 @@ export class RoutineManager {
                         });
                     }
 
-                    const onboardModeSelector = this.deps.getElementById(DOM_IDS.MODE_SELECTOR);
-                    if (onboardModeSelector) {
-                        onboardModeSelector.value = 'auto-cycle';
-                    }
-                    const body = this.deps.getBody();
-                    body.className = body.className.replace(
-                        /\b(auto-cycle-mode|manual-cycle-mode|todo-mode-mode|todo-mode)\b/g, ''
-                    );
-                    body.classList.add(DOM_CLASSES.AUTO_CYCLE_MODE);
+                    this._showModeOnScreen(mode);
 
                     this.deps.refreshThemeLabels?.();
 
@@ -512,7 +539,7 @@ export class RoutineManager {
             placeholder: 'modal.newRoutinePlaceholder',
             isOnboarding: false,
             defaultName: this._suggestedRoutineName(),
-            onCreateBlank: (inputValue) => {
+            onCreateBlank: (inputValue, mode = 'auto') => {
                 const newCycleName = this.deps.sanitizeInput(inputValue);
                 const cycleId = newRoutineId();
 
@@ -536,8 +563,7 @@ export class RoutineManager {
                         title: finalTitle,
                         id: cycleId,
                         tasks: [],
-                        autoReset: true,
-                        deleteCheckedTasks: false,
+                        ...modeFields(mode),
                         cycleCount: 0,
                         createdAt: Date.now(),
                         theme: 'classic',
@@ -564,18 +590,10 @@ export class RoutineManager {
                 const titleElement = this.deps.getElementById(DOM_IDS.MINI_CYCLE_TITLE);
                 if (titleElement && finalResult) titleElement.textContent = finalResult.finalTitle;
 
-                if (toggleAutoReset) toggleAutoReset.checked = true;
-                if (deleteCheckedTasks) deleteCheckedTasks.checked = false;
-
-                const modeSelector = this.deps.getElementById(DOM_IDS.MODE_SELECTOR);
-                if (modeSelector) {
-                    modeSelector.value = 'auto-cycle';
-                }
-                const body = this.deps.getBody();
-                body.className = body.className.replace(
-                    /\b(auto-cycle-mode|manual-cycle-mode|todo-mode-mode|todo-mode)\b/g, ''
-                );
-                body.classList.add(DOM_CLASSES.AUTO_CYCLE_MODE);
+                const fields = modeFields(mode);
+                if (toggleAutoReset) toggleAutoReset.checked = fields.autoReset;
+                if (deleteCheckedTasks) deleteCheckedTasks.checked = fields.deleteCheckedTasks;
+                this._showModeOnScreen(mode);
 
                 // Input bar: route through modeManager, never hand-rolled here.
                 //
@@ -887,6 +905,37 @@ export class RoutineManager {
             nameView.appendChild(loadSampleBtn);
         }
 
+        // The mode a blank routine starts in. Only once the user has a
+        // routine: a first routine is always Auto Cycle, and a new user has
+        // not met the modes yet (Dec 2026). Names only; the modes are
+        // explained where they are switched.
+        const existingRoutines = getRoutines(this.deps.AppState.get()) || {};
+        const offerMode = Object.keys(existingRoutines).length > 0;
+        let modeGroup = null;
+        if (offerMode) {
+            modeGroup = document.createElement('fieldset');
+            modeGroup.className = DOM_CLASSES.ROUTINE_CREATION_MODES;
+            const legend = document.createElement('legend');
+            legend.id = DOM_IDS.ROUTINE_CREATION_MODE_LEGEND;
+            legend.className = DOM_CLASSES.VISUALLY_HIDDEN;
+            legend.textContent = getLabel('modal.newRoutineModeLegend');
+            modeGroup.appendChild(legend);
+            for (const { mode, nameKey } of NEW_ROUTINE_MODES) {
+                const option = document.createElement('label');
+                option.className = DOM_CLASSES.ROUTINE_CREATION_MODE;
+                const radio = document.createElement('input');
+                radio.type = 'radio';
+                radio.name = DOM_CLASSES.ROUTINE_CREATION_MODE;
+                radio.value = mode;
+                radio.checked = mode === 'auto';
+                option.appendChild(radio);
+                option.appendChild(document.createTextNode(getLabel(nameKey)));
+                modeGroup.appendChild(option);
+            }
+            nameView.appendChild(modeGroup);
+        }
+        const chosenMode = () => modeGroup?.querySelector('input:checked')?.value || 'auto';
+
         // Buttons row
         const buttons = document.createElement('div');
         buttons.className = 'miniCycle-prompt-buttons';
@@ -1019,9 +1068,10 @@ export class RoutineManager {
                 this.deps.showNotification(getLabel('notify.titleTruncated', { vars: { limit: nameLimit } }), "warning", UI_TIMEOUTS.NOTIFICATION_SHORT);
             }
 
+            const mode = chosenMode();
             cleanup();
             closeDialog();
-            onCreateBlank(value);
+            onCreateBlank(value, mode);
         };
 
         // Typing again clears the empty-name error state.
