@@ -1134,7 +1134,8 @@ export class ModeManager {
                 e.stopPropagation();
                 setQuickActionsVisible(true);
                 this.dismissFirstTimeShimmer();
-                if (e.detail === 0) quickActionsMenu.querySelector('button')?.focus();
+                // Its first item, the one the hint names (open the task bar).
+                if (e.detail === 0) this.deps.getElementById(DOM_IDS.TOGGLE_TASK_INPUT_BTN)?.focus();
             });
         }
 

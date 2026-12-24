@@ -1463,6 +1463,10 @@ export const DOM_CLASSES = Object.freeze({
     HINT_ACTIONS_WORD: 'hint-actions-word',
     // The drawn badge inside a Stats panel milestone badge (statsPanelRewards; stats-panel.css)
     BADGE_ART: 'badge-art',
+    // A theme's or milestone's drawn icon beside its name (utils/themeIcon.js; icons.css .icon.theme-icon)
+    THEME_ICON: 'theme-icon',
+    // ...in a theme picker chip (routineSwitcherThemePicker; routine-switcher.css)
+    THEME_CHIP_ICON: 'theme-chip-icon',
     // On .focus-task-card while it celebrates a finished cycle: the green glow
     // (focus-task-panel.css; a still green edge under reduced motion).
     FOCUS_TASK_CARD_CELEBRATING: 'focus-task-card--celebrating',

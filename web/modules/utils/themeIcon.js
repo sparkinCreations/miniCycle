@@ -14,6 +14,7 @@
  * @module utils/themeIcon
  */
 import { createIconElement, getIcon as getSvgIcon } from './icons.js';
+import { DOM_CLASSES } from '../core/constants.js';
 import { getIcon as getLensIcon, getIconName } from '../labels/labelResolver.js';
 
 /**
@@ -35,10 +36,10 @@ export function themeIconName(def) {
  */
 export function themeIconElement(def, { emoji = '', className = '' } = {}) {
     const name = themeIconName(def);
-    if (name) return createIconElement(name, `theme-icon ${className}`.trim());
+    if (name) return createIconElement(name, `${DOM_CLASSES.THEME_ICON} ${className}`.trim());
     if (!emoji) return null;
     const span = document.createElement('span');
-    span.className = `theme-icon ${className}`.trim();
+    span.className = `${DOM_CLASSES.THEME_ICON} ${className}`.trim();
     span.setAttribute('aria-hidden', 'true');
     span.textContent = emoji;
     return span;
@@ -68,7 +69,7 @@ export function setIconAndText(el, def, text, opts = {}) {
  */
 export function themeIconHtml(def, { emoji = '', className = '' } = {}) {
     const name = themeIconName(def);
-    const cls = `icon theme-icon ${className}`.trim();
+    const cls = `${DOM_CLASSES.ICON} ${DOM_CLASSES.THEME_ICON} ${className}`.trim();
     if (name) return `<span class="${cls}" aria-hidden="true">${getSvgIcon(name)}</span>`;
     return emoji ? `<span class="${cls}" aria-hidden="true">${emoji}</span>` : '';
 }

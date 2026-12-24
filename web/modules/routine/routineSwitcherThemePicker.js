@@ -124,7 +124,7 @@ export function openThemePicker(deps, cycleKey) {
         chip.setAttribute('aria-checked', String(isCurrent));
         chip.setAttribute('title', def.description);
 
-        const icon = themeIconHtml(def, { emoji: def.icons?.celebrate ?? (id === 'classic' ? '✨' : ''), className: 'theme-chip-icon' });
+        const icon = themeIconHtml(def, { emoji: def.icons?.celebrate ?? (id === 'classic' ? '✨' : ''), className: DOM_CLASSES.THEME_CHIP_ICON });
         chip.innerHTML = [
             icon,
             `<span class="theme-chip-name">${def.name}</span>`
