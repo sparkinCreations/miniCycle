@@ -1545,23 +1545,6 @@ body.dark-mode .miniCycle-sample-option label {
     color: var(--theme-border);
 }
 
-body.dark-mode .load-sample-btn,
-body.dark-mode .sample-back-btn {
-    border-color: var(--overlay-white-light);
-    background: var(--color-white-a8);
-    color: var(--color-white-a70);
-}
-
-body.dark-mode .load-sample-btn:hover {
-    background: var(--color-white-a15);
-    border-color: var(--color-white-a30);
-    color: var(--color-white-a90);
-}
-
-body.dark-mode .sample-back-btn:hover {
-    background: var(--color-white-a15);
-}
-
 body.dark-mode .sample-list-title {
     color: var(--color-white-a90);
 }

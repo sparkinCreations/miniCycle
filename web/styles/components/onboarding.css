@@ -903,23 +903,11 @@ body.onboarding-active .onboarding-placeholder {
    since Nov 2026; these are its light-panel colours and dark-mode.css restores
    the white-on-charcoal ones they were written with. */
 
-/* "Load Sample" button on the name-input view */
+/* "Load Sample" on the name-input view, under Cancel / Create: placed here,
+   drawn by .btn.btn-secondary.btn-sm (buttons.css). */
 .load-sample-btn {
-    display: block;
+    display: flex;
     margin: var(--space-3) auto 0;
-    padding: 5px 20px;
-    border-radius: var(--radius-6);
-    border: 1px solid var(--overlay-strong);
-    background: var(--color-black-a4);
-    color: inherit;
-    font-size: var(--font-size-sm);
-    cursor: pointer;
-    transition: background var(--transition-fast), border-color var(--transition-fast);
-}
-
-.load-sample-btn:hover {
-    background: var(--color-black-a8);
-    border-color: var(--color-black-a25);
 }
 
 /* The new routine's mode (routineManager._buildCreationDialog): three
@@ -976,23 +964,12 @@ body.onboarding-active .onboarding-placeholder {
     text-align: center;
 }
 
+/* Back, in the header's corner: placed here, drawn by .btn.btn-secondary.btn-sm. */
 .sample-back-btn {
     position: absolute;
     top: 50%;
     right: 0;
     transform: translateY(-50%);
-    padding: 4px 10px;
-    border-radius: var(--radius-6);
-    border: 1px solid var(--overlay-strong);
-    background: var(--color-black-a4);
-    color: inherit;
-    font-size: var(--font-size-xs);
-    cursor: pointer;
-    transition: background var(--transition-fast);
-}
-
-.sample-back-btn:hover {
-    background: var(--color-black-a8);
 }
 
 .sample-list-title {

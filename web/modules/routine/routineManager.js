@@ -971,15 +971,6 @@ export class RoutineManager {
         input.value = config.defaultName || '';
         nameView.appendChild(input);
 
-        // "Load Sample" button (hidden if no samples available)
-        const loadSampleBtn = document.createElement('button');
-        loadSampleBtn.type = 'button';
-        loadSampleBtn.className = 'load-sample-btn';
-        loadSampleBtn.textContent = getLabel('button.loadSample');
-        if (samples.length > 0) {
-            nameView.appendChild(loadSampleBtn);
-        }
-
         // The mode a blank routine starts in, offered only to a user who
         // knows the modes (offersRoutineMode): a first routine is always Auto
         // Cycle, and someone who only ever uses Auto Cycle never sees a
@@ -1039,6 +1030,18 @@ export class RoutineManager {
         buttons.appendChild(confirmBtn);
         nameView.appendChild(buttons);
 
+        // "Load Sample", the other way to start, under Cancel / Create: the
+        // name, mode and theme above are all Create's, and a sample brings
+        // its own (Dec 2026: it sat between the name and those choices, in a
+        // hand-made style of its own). Hidden when there are no samples.
+        const loadSampleBtn = document.createElement('button');
+        loadSampleBtn.type = 'button';
+        loadSampleBtn.className = [DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.BTN_SM, DOM_CLASSES.LOAD_SAMPLE_BTN].join(' ');
+        loadSampleBtn.textContent = getLabel('button.loadSample');
+        if (samples.length > 0) {
+            nameView.appendChild(loadSampleBtn);
+        }
+
         box.appendChild(nameView);
 
         // =====================================================================
@@ -1058,7 +1061,7 @@ export class RoutineManager {
 
             backBtn = document.createElement('button');
             backBtn.type = 'button';
-            backBtn.className = 'sample-back-btn';
+            backBtn.className = [DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.BTN_SM, DOM_CLASSES.SAMPLE_BACK_BTN].join(' ');
             backBtn.textContent = getLabel('button.back');
             header.appendChild(backBtn);
 

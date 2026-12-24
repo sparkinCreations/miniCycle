@@ -1558,6 +1558,28 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         return { dialog, data };
     }
 
+    // Dec 2026: everything above Create is Create's (name, mode, theme), and
+    // Load Sample, the other way to start, comes after Cancel / Create. It and
+    // the sample list's Back are on the button system, not styles of their own.
+    await test('the window reads name, mode, theme, Cancel / Create, then Load Sample; Load Sample and Back are standard buttons', async () => {
+        const { dialog } = await openNewRoutineWindow(themeManagerWith(['classic', 'fitness']), switchedData());
+        const view = dialog.querySelector('.creation-view.active');
+        const at = (selector) => [...view.children].findIndex(child => child.matches(selector));
+        const order = ['.miniCycle-prompt-input', '.routine-creation-modes', '.routine-creation-theme', '.miniCycle-prompt-buttons', '.load-sample-btn'].map(at);
+        if (order.some(index => index < 0)) throw new Error(`a part is missing: ${JSON.stringify(order)}`);
+        if (order.some((index, k) => k > 0 && index <= order[k - 1])) throw new Error(`out of order: ${JSON.stringify(order)}`);
+        const loadSample = view.querySelector('.load-sample-btn');
+        for (const cls of ['btn', 'btn-secondary', 'btn-sm']) {
+            if (!loadSample.classList.contains(cls)) throw new Error(`Load Sample is not .${cls}`);
+        }
+        loadSample.click();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        const back = dialog.querySelector('.sample-back-btn');
+        if (!back || !['btn', 'btn-secondary', 'btn-sm'].every(cls => back.classList.contains(cls))) throw new Error('Back is not a standard button');
+        if (document.activeElement !== back) throw new Error('focus did not land on Back');
+        dialog.remove();
+    });
+
     await test('with only Classic unlocked, the new-routine window shows no theme choice', async () => {
         const { dialog } = await openNewRoutineWindow(themeManagerWith(['classic']));
         if (dialog.querySelector('.routine-creation-theme')) throw new Error('a theme choice with nothing to choose');

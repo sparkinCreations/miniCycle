@@ -1236,6 +1236,8 @@ export const DOM_CLASSES = Object.freeze({
     ROUTINE_CREATION_MODE: 'routine-creation-mode',     // one of those radios with its name
     ROUTINE_CREATION_THEME: 'routine-creation-theme',   // the creation dialog's theme choice: palette button + chips (once a theme is unlocked)
     ROUTINE_CREATION_THEME_BTN: 'routine-creation-theme-btn',
+    LOAD_SAMPLE_BTN: 'load-sample-btn',               // the creation dialog's Load Sample (under Cancel / Create; placement only, .btn.btn-secondary draws it)
+    SAMPLE_BACK_BTN: 'sample-back-btn',               // the sample list's Back, in its header's corner (placement only, .btn.btn-secondary draws it)
     ANNOUNCE_REGION: 'announce-region', // the hidden live region announce() keeps inside an open modal dialog
     HIGH_PRIORITY: 'high-priority',
     KEPT_TASK: 'kept-task',
