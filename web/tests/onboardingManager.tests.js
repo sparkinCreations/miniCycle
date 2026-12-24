@@ -144,6 +144,61 @@ export async function runOnboardingManagerTests(resultsDiv) {
 
     resultsDiv.innerHTML += '<h4 class="test-section">🏠 Home View invitation</h4>';
 
+    // Dec 2026: the welcome sat above a window opened under it (Create New
+    // Routine from the menu), covering the name box.
+    function welcomeWorld() {
+        const shown = [];
+        setOnboardingManagerDependencies(createMockDeps({
+            showNotification: (msg, type, dur, opts) => {
+                const n = document.createElement('div');
+                n.className = 'notification';
+                n.innerHTML = '<button class="close-btn"></button>';
+                n.querySelector('.close-btn').addEventListener('click', () => n.remove());
+                document.body.appendChild(n);
+                shown.push({ msg, el: n });
+                return n;
+            }
+        }));
+        const om = new OnboardingManager();
+        const settle = () => new Promise(resolve => setTimeout(resolve, 30));
+        return { om, shown, settle };
+    }
+
+    await test('the Home View welcome closes when a window opens while it shows', async () => {
+        const { om, shown, settle } = welcomeWorld();
+        om._showHomeViewWelcomeNotification();
+        if (shown.length !== 1 || !shown[0].el.isConnected) throw new Error('the welcome was not shown');
+        const dialog = document.createElement('dialog');
+        document.body.appendChild(dialog);
+        try {
+            dialog.showModal();
+            await settle();
+            if (shown[0].el.isConnected) throw new Error('the welcome stayed on top of the window');
+        } finally { dialog.close(); dialog.remove(); om.destroy?.(); }
+    });
+
+    await test('the Home View welcome waits while a window is already open, and shows once it closes', async () => {
+        const { om, shown, settle } = welcomeWorld();
+        const dialog = document.createElement('dialog');
+        document.body.appendChild(dialog);
+        try {
+            dialog.showModal();
+            om._showHomeViewWelcomeNotification();
+            await settle();
+            if (shown.length !== 0) throw new Error('the welcome arrived on top of an open window');
+            dialog.close();
+            await settle();
+            if (shown.length !== 1) throw new Error(`the welcome did not follow once the window closed (${shown.length})`);
+            om._showHomeViewWelcomeNotification();
+            if (shown.length !== 1) throw new Error('the welcome showed twice');
+        } finally {
+            if (dialog.open) dialog.close();
+            dialog.remove();
+            shown.forEach(n => n.el.remove());
+            om.destroy?.();
+        }
+    });
+
     await test('first focus-view exit invites the user regardless of tour prompts', async () => {
         // Tour prompts became opt-in (Sep 2026) and default to OFF. This
         // invitation is NOT one of them: it is the single offer a brand-new user

@@ -453,7 +453,28 @@ export class OnboardingManager {
         this._homeViewWelcomeShown = true;
 
         this.deps.markTourWelcomeShown?.();
-        this.deps.showNotification?.(
+        // It comes a moment after leaving Focus View, so a window may already
+        // be open (Create New Routine from the menu): wait until it closes
+        // rather than arrive on top of it.
+        this._stopHomeViewWelcomeWatch();
+        if (document.querySelector(DOM_SELECTORS.OPEN_DIALOG) && typeof MutationObserver === 'function') {
+            this._homeViewWelcomeWatch = new MutationObserver(() => {
+                if (document.querySelector(DOM_SELECTORS.OPEN_DIALOG)) return;
+                this._stopHomeViewWelcomeWatch();
+                this._postHomeViewWelcome();
+            });
+            this._homeViewWelcomeWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+            return;
+        }
+        this._postHomeViewWelcome();
+    }
+
+    /**
+     * Post the welcome notice itself (see _showHomeViewWelcomeNotification).
+     * @private
+     */
+    _postHomeViewWelcome() {
+        this._homeViewWelcomeNotice = this.deps.showNotification?.(
             getLabel('homeView.welcomeNotification'),
             'info',
             UI_TIMEOUTS.NOTIFICATION_OVERLAY,
@@ -469,6 +490,49 @@ export class OnboardingManager {
                 }
             }
         );
+        this._closeHomeViewWelcomeUnderDialogs();
+    }
+
+    /**
+     * The welcome notice sits above windows, as every notice does, so a window
+     * opened while it shows (Create New Routine from the menu, the routine
+     * switcher) had its top, name box included, covered by it (Dec 2026). The
+     * notice has done its job once the user opens a window: close it then.
+     * Watches only while the notice is on screen; destroy() stops it too.
+     * @private
+     */
+    _closeHomeViewWelcomeUnderDialogs() {
+        const notice = this._homeViewWelcomeNotice;
+        this._stopHomeViewWelcomeWatch();
+        if (!notice || typeof MutationObserver !== 'function') return;
+        this._homeViewWelcomeWatch = new MutationObserver(() => {
+            if (!notice.isConnected) {
+                this._stopHomeViewWelcomeWatch();
+                return;
+            }
+            if (document.querySelector(DOM_SELECTORS.OPEN_DIALOG)) this._dismissHomeViewWelcome();
+        });
+        this._homeViewWelcomeWatch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+    }
+
+    /** @private */
+    _stopHomeViewWelcomeWatch() {
+        this._homeViewWelcomeWatch?.disconnect();
+        this._homeViewWelcomeWatch = null;
+    }
+
+    /**
+     * Close the welcome notice now: through its own button (stops its timers),
+     * then removed straight away, as _dismissFocusViewFirstRunNotice does.
+     * @private
+     */
+    _dismissHomeViewWelcome() {
+        const notice = this._homeViewWelcomeNotice;
+        this._homeViewWelcomeNotice = null;
+        this._stopHomeViewWelcomeWatch();
+        if (!notice) return;
+        notice.querySelector(DOM_SELECTORS.CLOSE_BTN)?.click();
+        notice.remove();
     }
 
     /**
@@ -1157,6 +1221,9 @@ export class OnboardingManager {
 
         // A first-run landing still waiting to put the cursor in Add task.
         this._stopAddTaskFocusWait();
+
+        // The Home View welcome's watch for windows opening over it.
+        this._stopHomeViewWelcomeWatch();
 
         // First-run welcome banner — remove DOM + listener if still mounted
         this._hideFirstRunWelcome?.();
