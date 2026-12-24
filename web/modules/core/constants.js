@@ -1234,6 +1234,8 @@ export const DOM_CLASSES = Object.freeze({
     VISUALLY_HIDDEN: 'visually-hidden',  // on screen for assistive tech only (helpers.css)
     ROUTINE_CREATION_MODES: 'routine-creation-modes',   // the creation dialog's Auto Cycle / Manual Cycle / To-Do radios (shown once a routine exists)
     ROUTINE_CREATION_MODE: 'routine-creation-mode',     // one of those radios with its name
+    ROUTINE_CREATION_THEME: 'routine-creation-theme',   // the creation dialog's theme choice: palette button + chips (once a theme is unlocked)
+    ROUTINE_CREATION_THEME_BTN: 'routine-creation-theme-btn',
     ANNOUNCE_REGION: 'announce-region', // the hidden live region announce() keeps inside an open modal dialog
     HIGH_PRIORITY: 'high-priority',
     KEPT_TASK: 'kept-task',
@@ -1473,6 +1475,9 @@ export const DOM_CLASSES = Object.freeze({
     THEME_ICON: 'theme-icon',
     // ...in a theme picker chip (routineSwitcherThemePicker; routine-switcher.css)
     THEME_CHIP_ICON: 'theme-chip-icon',
+    THEME_CHIP: 'theme-chip',                 // one theme to pick (themeIcon.themeChipElement): the switcher's picker, the Create New Routine window
+    THEME_CHIP_NAME: 'theme-chip-name',
+    THEME_PICKER_CHIPS: 'theme-picker-chips',  // the bordered row the chips sit in
     // On .focus-task-card while it celebrates a finished cycle: the green glow
     // (focus-task-panel.css; a still green edge under reduced motion).
     FOCUS_TASK_CARD_CELEBRATING: 'focus-task-card--celebrating',
@@ -2323,7 +2328,8 @@ export const DOM_IDS = Object.freeze({
     // ---- Sample Creation Dialog ----
     SAMPLE_CREATION_INPUT: 'sample-creation-input',
     ROUTINE_CREATION_TITLE: 'routine-creation-title',   // <h2> naming the creation dialog's name view (aria-labelledby)
-    ROUTINE_CREATION_MODE_LEGEND: 'routine-creation-mode-legend',   // the creation dialog's hidden "Mode" name for its mode radios
+    ROUTINE_CREATION_MODE_LEGEND: 'routine-creation-mode-legend',
+    ROUTINE_CREATION_THEMES: 'routine-creation-themes',   // the creation dialog's row of theme chips (its palette button's aria-controls)   // the creation dialog's hidden "Mode" name for its mode radios
     SAMPLE_CREATION_TITLE: 'sample-creation-title',     // <h2> naming the sample-picker view; the dialog's label follows the active view
     SAMPLE_CREATION_GRID: 'sample-creation-grid',
 
@@ -2602,6 +2608,7 @@ export const DOM_SELECTORS = Object.freeze({
 
     // ---- Native Dialogs ----
     OPEN_DIALOG: 'dialog[open]',
+    THEME_CHIP: '.theme-chip',   // a theme chip (themeIcon.themeChipElement)
 
     // ---- Confirmation Dialogs ----
     BTN_CONFIRM: '.btn-confirm',
@@ -2749,6 +2756,14 @@ export const DOM_SELECTORS = Object.freeze({
  * Replaces magic template literal selectors scattered across modules
  * @constant {Object}
  */
+/**
+ * The order theme chips are drawn in, wherever a routine's theme is picked
+ * (the routine switcher, the Create New Routine window): a fixed order, not
+ * however getUnlockedThemeIds() returns them. Only unlocked ones are drawn.
+ * @constant {string[]}
+ */
+export const THEME_PICKER_ORDER = Object.freeze(['classic', 'habit-tracker', 'fitness', 'scholar', 'cleaning']);
+
 export const DATA_SELECTORS = Object.freeze({
     // CSS.escape like cycleByKey below: task ids can originate from imported
     // .mcyc files and legacy-data repairs, and an unescaped quote or bracket

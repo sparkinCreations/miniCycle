@@ -110,3 +110,30 @@ export function cycleCompleteMarkHtml() {
 export function clearMarkHtml() {
     return getSvgIcon('broom-color');
 }
+
+/**
+ * One theme to pick, as a radio-style chip: the theme's icon and its name,
+ * checked when current. Shared by the routine switcher's picker and the
+ * Create New Routine window so the two look and read the same. The name and
+ * description are the theme definitions' own text (labels/themes.js), not
+ * user text.
+ * @param {Object} def - A theme definition
+ * @param {string} id - The theme's id
+ * @param {boolean} isCurrent
+ * @returns {HTMLButtonElement}
+ */
+export function themeChipElement(def, id, isCurrent) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = DOM_CLASSES.THEME_CHIP;
+    chip.dataset.themeId = id;
+    chip.setAttribute('role', 'radio');
+    chip.setAttribute('aria-checked', String(isCurrent));
+    chip.setAttribute('title', def.description);
+    chip.innerHTML = themeIconHtml(def, { emoji: def.icons?.celebrate ?? (id === 'classic' ? '\u2728' : ''), className: DOM_CLASSES.THEME_CHIP_ICON });
+    const name = document.createElement('span');
+    name.className = DOM_CLASSES.THEME_CHIP_NAME;
+    name.textContent = def.name;
+    chip.appendChild(name);
+    return chip;
+}

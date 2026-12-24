@@ -41,14 +41,13 @@
  * @see {@link file://docs/archive/LARGE_MODULE_SPLITS_PLAN.md} - why this split
  */
 
-import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS } from '../core/constants.js';
+import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, THEME_PICKER_ORDER } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getRoutine } from '../utils/cycleMode.js';
-import { themeIconHtml, themeNotice } from '../utils/themeIcon.js';
+import { themeChipElement, themeNotice } from '../utils/themeIcon.js';
 
-// Render order for the chips. Kept verbatim from the parent: the picker shows
-// themes in a fixed order rather than however getUnlockedThemeIds() returns them.
-const THEME_RENDER_ORDER = ['classic', 'habit-tracker', 'fitness', 'scholar', 'cleaning'];
+// Render order for the chips: THEME_PICKER_ORDER (constants.js), shared with
+// the Create New Routine window's picker.
 
 /**
  * Toggle the picker open or closed for a routine.
@@ -107,28 +106,16 @@ export function openThemePicker(deps, cycleKey) {
 
     // Chips container (bordered area)
     const chipsContainer = document.createElement('div');
-    chipsContainer.className = 'theme-picker-chips';
+    chipsContainer.className = DOM_CLASSES.THEME_PICKER_CHIPS;
 
     // Build a chip for each unlocked theme only
-    THEME_RENDER_ORDER.forEach(id => {
+    THEME_PICKER_ORDER.forEach(id => {
         if (!unlocked.has(id)) return; // hide locked themes entirely
 
         const def = vtm.getThemeDefinition(id);
         if (!def) return;
 
-        const isCurrent = id === currentThemeId;
-
-        const chip = document.createElement('button');
-        chip.className = 'theme-chip';
-        chip.setAttribute('role', 'radio');
-        chip.setAttribute('aria-checked', String(isCurrent));
-        chip.setAttribute('title', def.description);
-
-        const icon = themeIconHtml(def, { emoji: def.icons?.celebrate ?? (id === 'classic' ? '✨' : ''), className: DOM_CLASSES.THEME_CHIP_ICON });
-        chip.innerHTML = [
-            icon,
-            `<span class="theme-chip-name">${def.name}</span>`
-        ].join('');
+        const chip = themeChipElement(def, id, id === currentThemeId);
 
         const handler = (e) => {
             e.stopPropagation();

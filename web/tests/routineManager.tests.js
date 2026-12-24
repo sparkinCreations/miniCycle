@@ -1501,6 +1501,51 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         if (dialog.querySelector('.routine-creation-modes')) throw new Error('a first routine should not offer the mode');
     });
 
+    // Dec 2026: once a theme is unlocked, the new routine's theme can be picked
+    // in the window, with the routine switcher's chips.
+    const themeManagerWith = (ids) => ({
+        getUnlockedThemeIds: () => ids,
+        getThemeDefinition: (id) => ({ name: { classic: 'Classic', fitness: 'Fitness', scholar: 'Scholar' }[id] || id, description: `${id} theme`, icons: {} })
+    });
+
+    async function openNewRoutineWindow(vocabThemeManager, data = createMockSchemaData()) {
+        const deps = createValidDeps({
+            AppState: { isReady: () => true, get: () => data, update: (fn) => { fn(data); } },
+            sanitizeInput: (input) => input.trim(),
+            vocabThemeManager
+        });
+        new RoutineManager(deps).createNewMiniCycle();
+        const dialog = await waitForSelector('.miniCycle-prompt-dialog', 4000);
+        if (!dialog) throw new Error('Dialog should appear');
+        return { dialog, data };
+    }
+
+    await test('with only Classic unlocked, the new-routine window shows no theme choice', async () => {
+        const { dialog } = await openNewRoutineWindow(themeManagerWith(['classic']));
+        if (dialog.querySelector('.routine-creation-theme')) throw new Error('a theme choice with nothing to choose');
+    });
+
+    await test('with a theme unlocked, the palette button opens the unlocked themes and the pick is the new routine\'s theme', async () => {
+        const { dialog, data } = await openNewRoutineWindow(themeManagerWith(['classic', 'fitness']));
+        const button = dialog.querySelector('.routine-creation-theme-btn');
+        if (!button) throw new Error('no theme button');
+        if (!button.textContent.includes('Classic')) throw new Error(`button reads "${button.textContent}"`);
+        const chips = dialog.querySelector('#routine-creation-themes');
+        if (!chips.classList.contains('hidden')) throw new Error('the chips should start folded away');
+        button.click();
+        if (chips.classList.contains('hidden') || button.getAttribute('aria-expanded') !== 'true') throw new Error('the palette button did not open the chips');
+        const ids = [...chips.querySelectorAll('.theme-chip')].map(c => c.dataset.themeId).join(',');
+        if (ids !== 'classic,fitness') throw new Error(`chips: ${ids} (locked themes must not show)`);
+        if (chips.getAttribute('role') !== 'radiogroup') throw new Error('the chips are not a radio group');
+        chips.querySelector('.theme-chip[data-theme-id="fitness"]').click();
+        if (!button.textContent.includes('Fitness') || !chips.classList.contains('hidden')) throw new Error('picking did not name the theme and fold the row');
+        dialog.querySelector('.miniCycle-prompt-input').value = 'Themed';
+        dialog.querySelector('.miniCycle-btn-confirm').click();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        const routine = routineByTitle(data.data, 'Themed');
+        if (!routine || routine.theme !== 'fitness') throw new Error(`stored theme: ${routine && routine.theme}`);
+    });
+
     // === preloadInitialRunCycle (focus-first onboarding) ===
     resultsDiv.innerHTML += '<h4 class="test-section">🚀 preloadInitialRunCycle</h4>';
 

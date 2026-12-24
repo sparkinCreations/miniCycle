@@ -24,10 +24,11 @@ import { GlobalUtils } from '../utils/globalUtils.js';
  * @returns {string}
  */
 const newRoutineId = () => GlobalUtils.generateId('routine');
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, UI_TIMEOUTS, LIMITS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, UI_TIMEOUTS, LIMITS, THEME_PICKER_ORDER } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { plusButtonHintHtml } from '../labels/themeWords.js';
 import { setIconText } from '../utils/icons.js';
+import { themeChipElement } from '../utils/themeIcon.js';
 import { announce } from '../utils/announce.js';
 import { getRoutines, setActiveRoutineId, modeFields } from '../utils/cycleMode.js';
 import { restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.js';
@@ -68,6 +69,8 @@ const di = createDIModule('RoutineManager', {
     DEFAULT_TASK_OPTION_BUTTONS: optional(null),
     AppMeta: optional(null),
     refreshThemeLabels: optional(null),
+    // The Create New Routine window's theme chips (once a theme is unlocked).
+    vocabThemeManager: optional(null),
     syncModeFromToggles: optional(null),
     updateRecurringInfoLink: optional(null),
     loadMiniCycle: optional(null),
@@ -159,6 +162,7 @@ export class RoutineManager {
 
             // Theme
             refreshThemeLabels: resolvedDeps.refreshThemeLabels || null,
+            vocabThemeManager: resolvedDeps.vocabThemeManager || null,
 
             // Help window — forwarded explicitly. this.deps is rebuilt from this
             // allow-list, so a dep the manifest DOES deliver is still dropped if
@@ -274,6 +278,67 @@ export class RoutineManager {
         body.classList.add(screen.bodyClass);
     }
 
+    /**
+     * The Create New Routine window's theme choice: a palette button naming
+     * the chosen theme, and under it the unlocked themes as chips
+     * (themeChipElement, THEME_PICKER_ORDER: the routine switcher's own look
+     * and order). Picking one chooses it for the new routine and folds the row
+     * away; nothing is applied until Create. Null while only Classic is
+     * unlocked, or without a theme manager.
+     * @returns {{root: HTMLElement, chosen: () => string}|null}
+     * @private
+     */
+    _buildThemePicker() {
+        const vtm = this.deps.vocabThemeManager;
+        if (!vtm) return null;
+        const unlocked = new Set(vtm.getUnlockedThemeIds());
+        const ids = THEME_PICKER_ORDER.filter(id => unlocked.has(id) && vtm.getThemeDefinition(id));
+        if (ids.length < 2) return null;
+
+        let chosen = 'classic';
+        const root = document.createElement('div');
+        root.className = DOM_CLASSES.ROUTINE_CREATION_THEME;
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = [DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.ROUTINE_CREATION_THEME_BTN].join(' ');
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-controls', DOM_IDS.ROUTINE_CREATION_THEMES);
+        const showChoice = () => setIconText(button, 'palette',
+            getLabel('modal.newRoutineThemeButton', { vars: { name: vtm.getThemeDefinition(chosen).name } }));
+        showChoice();
+
+        const chips = document.createElement('div');
+        chips.id = DOM_IDS.ROUTINE_CREATION_THEMES;
+        chips.className = `${DOM_CLASSES.THEME_PICKER_CHIPS} ${DOM_CLASSES.HIDDEN}`;
+        chips.setAttribute('role', 'radiogroup');
+        chips.setAttribute('aria-label', getLabel('switcher.themePickerTitle'));
+        for (const id of ids) chips.appendChild(themeChipElement(vtm.getThemeDefinition(id), id, id === chosen));
+
+        // Listeners live on elements of this dialog, which is removed with
+        // them when it closes (_buildCreationDialog's cleanup removes the
+        // dialog): nothing outlives it.
+        button.addEventListener('click', () => {
+            const open = chips.classList.toggle(DOM_CLASSES.HIDDEN) === false;
+            button.setAttribute('aria-expanded', String(open));
+        });
+        chips.addEventListener('click', (e) => {
+            const chip = e.target.closest(DOM_SELECTORS.THEME_CHIP);
+            if (!chip || !chips.contains(chip)) return;
+            chosen = chip.dataset.themeId;
+            chips.querySelectorAll(DOM_SELECTORS.THEME_CHIP).forEach(c => c.setAttribute('aria-checked', String(c === chip)));
+            showChoice();
+            chips.classList.add(DOM_CLASSES.HIDDEN);
+            button.setAttribute('aria-expanded', 'false');
+            button.focus();
+        });
+
+        root.appendChild(button);
+        root.appendChild(chips);
+        // Read at Create: a theme still unlocked then, else Classic.
+        return { root, chosen: () => (vtm.getUnlockedThemeIds().includes(chosen) ? chosen : 'classic') };
+    }
+
     _suggestedRoutineName() {
         const existing = getRoutines(this.deps.AppState?.get?.()) || {};
         return getUniqueCycleName(getLabel('modal.newRoutineName'), existing).name;
@@ -301,7 +366,7 @@ export class RoutineManager {
                 defaultName: options.firstRoutine === true ? getLabel('modal.firstRoutineName') : this._suggestedRoutineName(),
                 // First-run "Load a Sample Routine" choice opens straight to the picker.
                 startInSampleView: options.startInSampleView === true,
-                onCreateBlank: async (inputValue, mode = 'auto') => {
+                onCreateBlank: async (inputValue, mode = 'auto', theme = 'classic') => {
                     const newCycleName = this.deps.sanitizeInput(inputValue);
                     const cycleId = newRoutineId();
 
@@ -337,7 +402,7 @@ export class RoutineManager {
                             ...modeFields(mode),
                             cycleCount: 0,
                             createdAt: Date.now(),
-                            theme: 'classic',
+                            theme,
                             recurringTemplates: {},
                             reminders: {
                                 enabled: false,
@@ -539,7 +604,7 @@ export class RoutineManager {
             placeholder: 'modal.newRoutinePlaceholder',
             isOnboarding: false,
             defaultName: this._suggestedRoutineName(),
-            onCreateBlank: (inputValue, mode = 'auto') => {
+            onCreateBlank: (inputValue, mode = 'auto', theme = 'classic') => {
                 const newCycleName = this.deps.sanitizeInput(inputValue);
                 const cycleId = newRoutineId();
 
@@ -566,7 +631,7 @@ export class RoutineManager {
                         ...modeFields(mode),
                         cycleCount: 0,
                         createdAt: Date.now(),
-                        theme: 'classic',
+                        theme,
                         recurringTemplates: {},
                         taskOptionButtons: { ...this.deps.DEFAULT_TASK_OPTION_BUTTONS },
                         ...(opensBar ? { showTaskInput: true } : {})
@@ -936,6 +1001,13 @@ export class RoutineManager {
         }
         const chosenMode = () => modeGroup?.querySelector('input:checked')?.value || 'auto';
 
+        // The theme it starts in, picked the way the routine switcher picks
+        // one: a palette button opening a row of the unlocked themes. Only
+        // once a theme beyond Classic is unlocked; Classic is chosen.
+        const themePicker = offerMode ? this._buildThemePicker() : null;
+        if (themePicker) nameView.appendChild(themePicker.root);
+        const chosenTheme = () => themePicker?.chosen() || 'classic';
+
         // Buttons row
         const buttons = document.createElement('div');
         buttons.className = 'miniCycle-prompt-buttons';
@@ -1069,9 +1141,10 @@ export class RoutineManager {
             }
 
             const mode = chosenMode();
+            const theme = chosenTheme();
             cleanup();
             closeDialog();
-            onCreateBlank(value, mode);
+            onCreateBlank(value, mode, theme);
         };
 
         // Typing again clears the empty-name error state.

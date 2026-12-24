@@ -1401,6 +1401,9 @@ export const DEFAULT_LABELS = deepFreeze({
         // The mode radios under the name (shown once the user has a routine;
         // a first routine is always Auto Cycle). Named for screen readers only.
         newRoutineModeLegend:     'Mode',
+        // The palette button for the new routine's theme (once one is
+        // unlocked): names the theme chosen, Classic until another is picked.
+        newRoutineThemeButton:    'Theme: {name}',
         newRoutineMessage:        'What would you like to name it?',
         newRoutinePlaceholder:    'e.g., Daily Routine',
         liteVersionMessage:       'Try the Lite version? It works great on older devices and slower connections.',
