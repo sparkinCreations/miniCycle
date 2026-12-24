@@ -1144,6 +1144,21 @@ body.hide-help-window .help-window {
     font-size: 60px;
 }
 
+/* A drawn mark (the Cleaning theme's soap, the clear badge's broom) has no
+   size of its own: it takes the text size the emoji had, 1em square. Without
+   this the clear badge showed an empty blue box (Dec 2026). */
+.mini-cycle-complete-animation span svg,
+.mini-cycle-clear-animation span svg {
+    display: block;
+    width: 1em;
+    height: 1em;
+}
+
+.mini-cycle-clear-animation span {
+    display: block;
+    line-height: 1;
+}
+
 /* Safari renders ✔ (U+2714) smaller than other browsers — compensate */
 @supports (-webkit-hyphens: none) {
     .mini-cycle-complete-animation span {
