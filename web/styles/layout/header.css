@@ -125,11 +125,24 @@
    corners crops the picture, and the check mark and ring reach into the
    logo's corners. Round until Sep 2025 (TaskCycle's round logo), a 6px
    square until Dec 2026. The glow blooms and settles; with Reduce Motion it
-   is simply there. Not while the logo spins: the spin has its own glow. */
+   is simply there. Not while the logo spins: the spin has its own glow.
+   The glow's reach and colour are variables so a view can tune them. */
 .header-branding .header-logo.logo-flash {
     --logo-flash-color: var(--pref-checkbox-bg, var(--logo-flash-fallback, var(--color-success)));
-    background: radial-gradient(ellipse closest-side, var(--logo-flash-color) calc(100% - 1px), transparent 100%);
-    filter: drop-shadow(0 0 var(--space-1) var(--logo-flash-color));
+    --logo-flash-glow-color: var(--logo-flash-color);
+    --logo-flash-glow-peak: var(--space-3);
+    --logo-flash-glow-rest: var(--space-1);
+    background: radial-gradient(ellipse closest-side, var(--logo-flash-color) calc(100% - var(--space-px)), transparent 100%);
+    filter: drop-shadow(0 0 var(--logo-flash-glow-rest) var(--logo-flash-glow-color));
+}
+
+/* Home View sits on the light blue page: a wide green glow mixed with it
+   into a blue-green haze. A tighter glow, lifted toward white, reads as the
+   colour itself. Focus View's darker blue keeps the wider glow. */
+body:not(.focus-mode) .header-branding .header-logo.logo-flash {
+    --logo-flash-glow-color: color-mix(in srgb, var(--logo-flash-color) 65%, var(--color-white));
+    --logo-flash-glow-peak: var(--space-1);
+    --logo-flash-glow-rest: var(--space-0-5);
 }
 
 .header-branding .header-logo.logo-flash:not(.logo-spin) {
@@ -141,10 +154,10 @@
         filter: drop-shadow(0 0 0 transparent);
     }
     35% {
-        filter: drop-shadow(0 0 var(--space-3) var(--logo-flash-color));
+        filter: drop-shadow(0 0 var(--logo-flash-glow-peak) var(--logo-flash-glow-color));
     }
     100% {
-        filter: drop-shadow(0 0 var(--space-1) var(--logo-flash-color));
+        filter: drop-shadow(0 0 var(--logo-flash-glow-rest) var(--logo-flash-glow-color));
     }
 }
 

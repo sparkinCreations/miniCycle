@@ -111,7 +111,9 @@ export async function runUIEffectsTests(resultsDiv, isPartOfSuite = false) {
 
     await test('the flash is a round disc of the checkbox colour behind the logo, with a glow (header.css)', async () => {
         createTestDOM();
-        const css = await (await fetch(`../styles/layout/header.css?v=${Date.now()}`)).text();
+        // The tokens (variables.css) and the rule (header.css), as the app loads them.
+        const load = async (path) => (await fetch(`../styles/${path}?v=${Date.now()}`)).text();
+        const css = (await load('base/variables.css')) + '\n' + (await load('layout/header.css'));
         const style = document.createElement('style');
         style.textContent = css;
         document.head.appendChild(style);
