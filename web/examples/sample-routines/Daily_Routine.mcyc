@@ -19,7 +19,7 @@
     },
     {
       "id": "task-daily-002",
-      "text": "🪥 Brush teeth & wash face",
+      "text": "😁 Brush teeth & wash face",
       "completed": false,
       "dueDate": null,
       "priority": null,
@@ -94,7 +94,7 @@
     },
     {
       "id": "task-daily-007",
-      "text": "🧹 Tidy up living space (10 min)",
+      "text": "✨ Tidy up living space (10 min)",
       "completed": false,
       "dueDate": null,
       "priority": null,
@@ -184,7 +184,7 @@
     },
     {
       "id": "task-daily-013",
-      "text": "🧼 Clean up kitchen & dishes",
+      "text": "🍽️ Clean up kitchen & dishes",
       "completed": false,
       "dueDate": null,
       "priority": null,

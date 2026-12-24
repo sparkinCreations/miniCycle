@@ -109,7 +109,7 @@
     },
     {
       "id": "task-qa-008",
-      "text": "🪒 Check for burrs, sharp edges & cosmetic defects",
+      "text": "🔪 Check for burrs, sharp edges & cosmetic defects",
       "completed": false,
       "dueDate": null,
       "priority": null,
@@ -169,7 +169,7 @@
     },
     {
       "id": "task-qa-012",
-      "text": "🧹 Clean & return gauges and instruments to storage",
+      "text": "✨ Clean & return gauges and instruments to storage",
       "completed": false,
       "dueDate": null,
       "priority": null,
