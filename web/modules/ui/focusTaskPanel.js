@@ -242,7 +242,7 @@ export class FocusTaskPanel {
         const tasks = this._getTasks();
         const task = this._currentTask();
 
-        const taskFacing = [position, text, completeBtn, this.elements.pluginActions, prevBtn?.parentElement].filter(Boolean);
+        const taskFacing = this._taskFacingElements();
 
         if (!task) {
             // All complete (or no tasks): all-done state (D5) — the floating
@@ -610,9 +610,11 @@ export class FocusTaskPanel {
         }
         card?.classList.toggle(DOM_CLASSES.FOCUS_TASK_CELEBRATION_CLEAR, isClear);
 
-        // Hide task-facing content + all-done; show the celebration card
-        [this.elements.position, this.elements.text, this.elements.completeBtn,
-         this.elements.prevBtn?.parentElement, alldone].filter(Boolean)
+        // Hide task-facing content + all-done; show the celebration card.
+        // The same list render() shows and hides: the plugin buttons were
+        // missing from a copy of it here, so "Start timer" sat on the
+        // cycle-complete card (Dec 2026).
+        [...this._taskFacingElements(), alldone].filter(Boolean)
             .forEach(el => el.classList.add(DOM_CLASSES.HIDDEN));
 
         const lines = [];
@@ -647,6 +649,18 @@ export class FocusTaskPanel {
         card?.addEventListener('click', this._boundEndCelebration);
 
         this._celebrationTimer = setTimeout(() => this._endCelebration(), durationMs);
+    }
+
+    /**
+     * What the card shows only while it shows a task: position, name, Complete
+     * task, the plugins' buttons (and the notes beside them) and the arrows.
+     * One list, for render() and the celebration alike.
+     * @returns {HTMLElement[]}
+     * @private
+     */
+    _taskFacingElements() {
+        const { position, text, completeBtn, pluginActions, prevBtn } = this.elements;
+        return [position, text, completeBtn, pluginActions, prevBtn?.parentElement].filter(Boolean);
     }
 
     /** The celebration's end, on its timer or a tap: task 1 of the new cycle. */

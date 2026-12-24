@@ -649,6 +649,32 @@ export async function runFocusTaskPanelTests(resultsDiv) {
         } finally { panel?.destroy(); unregister(); host.remove(); }
     });
 
+    // Dec 2026: the celebration hid the card's task parts from its own copy of
+    // render()'s list, which lacked the plugin buttons — "Start timer" sat on
+    // the cycle-complete card.
+    await test('the celebration hides the plugins\' task buttons, and the next task gets them back', async () => {
+        const host = buildPanelFixture();
+        const unregister = registerTaskOption({ id: 'demo.celebrate', pluginId: 'demo', icon: 'play', labelKey: 'plugin.taskTimerStart', onClick: () => {} });
+        let panel = null;
+        try {
+            const made = await makeManager(withDemoPlugin(makeState([T('a', true), T('b', true)])));
+            panel = made.panel;
+            const { AppState } = made;
+            host.querySelector('#focus-task-panel').classList.add('show');
+            const row = host.querySelector('#focus-task-plugin-actions');
+            AppState._emit(withDemoPlugin(makeState([T('a'), T('b')])), AppState.get());
+            if (!row.querySelector('[data-plugin-option="demo.celebrate"]') || row.classList.contains('hidden')) throw new Error('no plugin button on a task before the celebration');
+            const origCelebrate = panel._celebrate.bind(panel);
+            panel._celebrate = (summary) => origCelebrate(summary, 30);
+            AppState._emit(withDemoPlugin(makeState([T('a'), T('b')], { cycleCount: 1 })), AppState.get());
+            if (host.querySelector('#focus-task-celebration').classList.contains('hidden')) throw new Error('no celebration');
+            if (!row.classList.contains('hidden')) throw new Error('the plugin button shows on the celebration');
+            await new Promise(resolve => setTimeout(resolve, 80));
+            if (host.querySelector('#focus-task-text').textContent !== 'Task a') throw new Error('task 1 not shown after the celebration');
+            if (row.classList.contains('hidden') || !row.querySelector('[data-plugin-option="demo.celebrate"]')) throw new Error('the plugin button did not come back with the task');
+        } finally { panel?.destroy(); unregister(); host.remove(); }
+    });
+
     await test('no plugin shown in the routine: no button, and the card carries no plugin markup', async () => {
         const host = buildPanelFixture();
         const unregister = registerTaskOption({ id: 'demo.idle', pluginId: 'demo', icon: 'play', labelKey: 'plugin.taskTimerStart', onClick: () => {} });
