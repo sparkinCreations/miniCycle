@@ -12,7 +12,7 @@
  * Pure leaf (labels only) so it can be imported statically.
  */
 import { getLabel, themeNounVars } from './labelResolver.js';
-import { DOM_CLASSES } from '../core/constants.js';
+import { DOM_CLASSES, DOM_IDS } from '../core/constants.js';
 
 /**
  * @param {Object} [overrides] - e.g. { button } for Focus View's own action label
@@ -63,13 +63,18 @@ export function inputBarToggleLabel(isVisible) {
  * "Press the [+ Actions] button …". The word "Actions" sits in its own span,
  * hidden (CSS, task-list.css) whenever the header shows the + alone, so a
  * small screen reads "Press the [+] button …". Labels keep "the + button";
- * only the first "+" is wrapped. Safe for innerHTML: both labels are
+ * only the first "+" is wrapped. Safe for innerHTML: all three labels are
  * var-free static strings.
+ *
+ * The chip is a button that opens the + Actions menu itself (Dec 2026: it
+ * named the button but did nothing when pressed). Its name is the header
+ * button's, so it reads the same whether or not "Actions" is showing.
  *
  * @param {string} key - e.g. 'empty.noTasksHint', 'empty.firstStepHint'
  * @returns {string} HTML
  */
 export function plusButtonHintHtml(key) {
     const word = getLabel('nav.quickActionsShort');
-    return getLabel(key).replace('+', `<strong>+<span class="${DOM_CLASSES.HINT_ACTIONS_WORD}"> ${word}</span></strong>`);
+    const name = getLabel('nav.quickActionsAria');
+    return getLabel(key).replace('+', `<button type="button" class="${DOM_CLASSES.EMPTY_HINT_PLUS_BTN}" aria-label="${name}" aria-controls="${DOM_IDS.QUICK_ACTIONS_MENU}">+<span class="${DOM_CLASSES.HINT_ACTIONS_WORD}"> ${word}</span></button>`);
 }

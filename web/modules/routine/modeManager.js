@@ -1122,6 +1122,22 @@ export class ModeManager {
         // Expose closer for inline-action handlers below (toggle-task-input, create-routine)
         this._closeQuickActionsMenu = () => setQuickActionsVisible(false);
 
+        // The empty state's "+ Actions" chip opens this menu, as the hint says
+        // (plusButtonHintHtml rebuilds the chip, so listen on the empty state).
+        // Stopped here so the outside-click handler above does not close it
+        // again. A keyboard press (detail 0) moves focus into the menu.
+        const emptyState = this.deps.getElementById(DOM_IDS.EMPTY_STATE);
+        if (emptyState) {
+            this.deps.safeAddEventListener(emptyState, 'click', (e) => {
+                const chip = e.target.closest?.(`.${DOM_CLASSES.EMPTY_HINT_PLUS_BTN}`);
+                if (!chip) return;
+                e.stopPropagation();
+                setQuickActionsVisible(true);
+                this.dismissFirstTimeShimmer();
+                if (e.detail === 0) quickActionsMenu.querySelector('button')?.focus();
+            });
+        }
+
         // Toggle task input visibility
         if (toggleTaskInputBtn && taskInput) {
             const toggleText = this.deps.getElementById(DOM_IDS.TOGGLE_TASK_INPUT_TEXT);

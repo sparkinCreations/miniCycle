@@ -1217,6 +1217,29 @@ export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
         document.getElementById('quick-actions-btn')?.parentElement?.remove();
     });
 
+    // === EMPTY STATE: the "+ Actions" chip opens the + Actions menu (Dec 2026) ===
+    await test('the empty state\'s + Actions chip opens the menu, and a keyboard press moves focus into it', async () => {
+        const host = document.createElement('div');
+        host.innerHTML = '<button id="quick-actions-btn"></button><div id="quick-actions-menu"><button id="toggle-task-input-btn"></button></div>'
+            + '<div id="empty-state"><div class="empty-state-hint">Press the <button type="button" class="empty-hint-plus-btn">+</button> button</div></div>';
+        document.body.appendChild(host);
+        setModeManagerDependencies(createMockDeps({ appInit: { waitForCore: async () => {}, addHook: () => {} } }));
+        const manager = new ModeManager();
+        manager.setupQuickActionsButton();
+        const menu = host.querySelector('#quick-actions-menu');
+        const chip = host.querySelector('.empty-hint-plus-btn');
+        try {
+            chip.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+            if (!menu.classList.contains('visible')) throw new Error('a click on the chip did not open the menu (or the outside-click closed it again)');
+            if (menu.contains(document.activeElement)) throw new Error('a mouse click moved focus into the menu');
+            document.body.click();
+            if (menu.classList.contains('visible')) throw new Error('an outside click no longer closes the menu');
+            chip.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+            if (!menu.classList.contains('visible')) throw new Error('a keyboard press on the chip did not open the menu');
+            if (!menu.contains(document.activeElement)) throw new Error('a keyboard press did not move focus into the menu');
+        } finally { manager.destroy(); host.remove(); }
+    });
+
     // === INPUT BAR: shown from another view goes to the routine view (Nov 2026) ===
     resultsDiv.innerHTML += '<h4>⌨️ Showing the input bar goes to the routine view</h4>';
     function inputBarFixture(startView) {

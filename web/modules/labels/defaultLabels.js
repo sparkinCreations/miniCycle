@@ -1381,6 +1381,9 @@ export const DEFAULT_LABELS = deepFreeze({
         createRoutineMessage:     'Enter a name to get started:',
         createRoutinePlaceholder: 'e.g., Morning Routine',
         firstRoutineName:         'My First Routine',
+        // Filled in (and selected) every time a routine is created, so Create
+        // works straight away; " (2)" is added when the name is taken.
+        newRoutineName:           'New Routine',
         newRoutineTitle:          'Create New Routine',
         newRoutineMessage:        'What would you like to name it?',
         newRoutinePlaceholder:    'e.g., Daily Routine',
@@ -4092,6 +4095,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'modal.createRoutineMessage',
     'modal.createRoutinePlaceholder',
     'modal.firstRoutineName',
+    'modal.newRoutineName',
     'modal.newRoutineTitle',
     'modal.newRoutineMessage',
     'modal.newRoutinePlaceholder',

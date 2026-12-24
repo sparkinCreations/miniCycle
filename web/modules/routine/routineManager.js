@@ -72,6 +72,9 @@ const di = createDIModule('RoutineManager', {
     updateRecurringInfoLink: optional(null),
     loadMiniCycle: optional(null),
     getBody: optional(() => document.body),
+    // A new routine opens on the Routine tab (the list), wherever the user was.
+    showTaskView: optional(null),
+    statsPanelManager: optional(null),
 });
 
 // Late-binding deps via Proxy
@@ -195,6 +198,37 @@ export class RoutineManager {
     }
 
     /**
+     * Show the Routine tab (the task list) if another view is on screen: Stats,
+     * or Focus View's Task tab, which would show an empty card for a routine
+     * that has no tasks yet. Every way of creating a routine goes through here
+     * (Dec 2026: only + Actions moved the user, and only off Stats). No-op when
+     * the list is already showing, so nothing is announced twice.
+     * @returns {void}
+     * @private
+     */
+    _landOnRoutineTab() {
+        // Read through the late-binding _deps, not this.deps: statsPanel loads
+        // in a later phase (lazyRequires), so the constructor's copy is empty.
+        const manager = typeof _deps.statsPanelManager === 'function'
+            ? _deps.statsPanelManager()
+            : _deps.statsPanelManager;
+        const active = manager?.getActivePanelId?.();
+        if (active && active !== DOM_IDS.TASK_VIEW) _deps.showTaskView?.();
+    }
+
+    /**
+     * The name filled in when a routine is created: "New Routine", made unique
+     * up front ("New Routine (2)") so pressing Create straight away needs no
+     * "name already taken" warning. Selected on open, so typing replaces it.
+     * @returns {string}
+     * @private
+     */
+    _suggestedRoutineName() {
+        const existing = getRoutines(this.deps.AppState?.get?.()) || {};
+        return getUniqueCycleName(getLabel('modal.newRoutineName'), existing).name;
+    }
+
+    /**
      * Fallback notification for when showNotification isn't available
      */
     fallbackNotification(message, type, duration) {
@@ -213,7 +247,7 @@ export class RoutineManager {
                 isOnboarding: true,
                 // First-run "Create My First Routine": a name is already there,
                 // so the first step can be just pressing Enter.
-                defaultName: options.firstRoutine === true ? getLabel('modal.firstRoutineName') : '',
+                defaultName: options.firstRoutine === true ? getLabel('modal.firstRoutineName') : this._suggestedRoutineName(),
                 // First-run "Load a Sample Routine" choice opens straight to the picker.
                 startInSampleView: options.startInSampleView === true,
                 onCreateBlank: async (inputValue) => {
@@ -294,6 +328,7 @@ export class RoutineManager {
                     this._clearHelpWindowTemporary();
                     this.deps.updateRecurringInfoLink?.();
                     await this.deps.completeInitialSetup(cycleId, appState.get());
+                    this._landOnRoutineTab();
 
                     // First-run "Create My First Routine" one-shot: now that the
                     // empty routine has rendered, swap the generic empty hint for
@@ -461,6 +496,7 @@ export class RoutineManager {
             message: 'modal.newRoutineMessage',
             placeholder: 'modal.newRoutinePlaceholder',
             isOnboarding: false,
+            defaultName: this._suggestedRoutineName(),
             onCreateBlank: (inputValue) => {
                 const newCycleName = this.deps.sanitizeInput(inputValue);
                 const cycleId = newRoutineId();
@@ -547,6 +583,7 @@ export class RoutineManager {
                 this.deps.syncModeFromToggles?.();
 
                 this.deps.hideMainMenu();
+                this._landOnRoutineTab();
                 this.deps.updateProgressBar();
                 this.deps.checkCompleteAllButton();
                 this.deps.updateMainMenuHeader();
@@ -698,6 +735,7 @@ export class RoutineManager {
 
             if (isOnboarding) {
                 await this.deps.completeInitialSetup(cycleId, appState.get());
+                this._landOnRoutineTab();
             } else {
                 // Menu path — sync mode, refresh UI, load routine
                 const modeSelector = this.deps.getElementById(DOM_IDS.MODE_SELECTOR);
@@ -709,6 +747,7 @@ export class RoutineManager {
                 body.classList.add(DOM_CLASSES.AUTO_CYCLE_MODE);
 
                 this.deps.hideMainMenu();
+                this._landOnRoutineTab();
                 this.deps.updateProgressBar();
                 this.deps.checkCompleteAllButton();
                 this.deps.updateMainMenuHeader();

@@ -201,7 +201,8 @@ body.all-tasks-complete .empty-state-hint-focus-visible {
 }
 
 .empty-state-hint strong,
-.empty-state-hint-visible strong {
+.empty-state-hint-visible strong,
+.empty-hint-plus-btn {
     /* A tint of the line's own colour, so the chip shows under navy, black or
        white text alike (a white chip vanished behind white-on-light). */
     background: var(--overlay-white-light);
@@ -209,6 +210,30 @@ body.all-tasks-complete .empty-state-hint-focus-visible {
     padding: 2px var(--space-2);
     border-radius: var(--radius-sm);
     font-weight: 600;
+}
+
+/* The "+ Actions" chip opens the + Actions menu (modeManager). It is inline
+   text that is also a button, so it takes the line's own type and colour. */
+.empty-hint-plus-btn {
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    border: none;
+    margin: 0;
+    line-height: inherit;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .empty-hint-plus-btn:hover {
+        background: color-mix(in srgb, currentColor 22%, transparent);
+    }
+}
+
+.empty-hint-plus-btn:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 /* Focus View dims the page under the card, so there the default is white. */

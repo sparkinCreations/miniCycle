@@ -1449,6 +1449,9 @@ export const DOM_CLASSES = Object.freeze({
     // (plusButtonHintHtml). Hidden whenever the header button shows the + alone,
     // so the hint names the button the user can actually see.
     HINT_ACTIONS_WORD: 'hint-actions-word',
+    // The "+ Actions" chip in Home View's empty-state hint is a real button: it
+    // opens the header's + Actions menu (modeManager.setupQuickActionsButton).
+    EMPTY_HINT_PLUS_BTN: 'empty-hint-plus-btn',
     // Set on <html> by headerLayoutManager while the header's "+ Actions" button
     // shows its icon alone (its label is hidden by a container query that
     // depends on the header's width AND the Font Size setting, so CSS elsewhere

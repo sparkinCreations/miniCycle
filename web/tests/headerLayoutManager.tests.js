@@ -370,13 +370,16 @@ export async function runHeaderLayoutManagerTests(resultsDiv) {
         });
     });
 
-    await test('plusButtonHintHtml puts the Actions word in its own span inside the + chip', async () => {
+    await test('plusButtonHintHtml puts the Actions word in its own span inside the + chip, which is a button', async () => {
         const { plusButtonHintHtml } = await import(`../modules/labels/themeWords.js?v=${window.testCacheBuster || ''}`);
+        const { getLabel } = await import(`../modules/labels/labelResolver.js?v=${window.testCacheBuster || ''}`);
         const html = plusButtonHintHtml('empty.noTasksHint');
         const box = document.createElement('div');
         box.innerHTML = html;
-        const chip = box.querySelector('strong');
+        const chip = box.querySelector('button.empty-hint-plus-btn');
         assert(chip, `no chip in "${html}"`);
+        assert(chip.type === 'button' && chip.getAttribute('aria-controls') === 'quick-actions-menu', 'the chip is not a button for the + Actions menu');
+        assert(chip.getAttribute('aria-label') === getLabel('nav.quickActionsAria'), `the chip is named "${chip.getAttribute('aria-label')}"`);
         const word = chip.querySelector('.hint-actions-word');
         assert(word && word.textContent.trim() === 'Actions', `chip word wrong in "${html}"`);
         assert(chip.textContent === '+ Actions', `chip reads "${chip.textContent}"`);

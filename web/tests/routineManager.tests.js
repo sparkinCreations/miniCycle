@@ -32,6 +32,7 @@ import {
     getRoutineManager
 } from '../modules/routine/routineManager.js';
 import { LIMITS } from '../modules/core/constants.js';
+import { getLabel } from '../modules/labels/labelResolver.js';
 
 export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) {
     resultsDiv.innerHTML = '<h2>🔄 RoutineManager Tests</h2><h3>Setting up mocks...</h3>';
@@ -764,6 +765,55 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         // Check the cycle was created
         if (!routineByTitle(mockData.data, 'Brand New Cycle')) {
             throw new Error('Cycle should be created');
+        }
+    });
+
+    // Dec 2026: the name was only filled in for the very first routine.
+    await test('createNewMiniCycle fills in a name every time, unique and selected', async () => {
+        const mockData = createMockSchemaData();
+        const first = Object.keys(mockData.data.routine)[0];
+        mockData.data.routine[first].title = getLabel('modal.newRoutineName');
+        const deps = createValidDeps({
+            AppState: { isReady: () => true, get: () => mockData, update: (fn) => { fn(mockData); } },
+            sanitizeInput: (input) => input.trim()
+        });
+        new RoutineManager(deps).createNewMiniCycle();
+        const dialog = await waitForSelector('.miniCycle-prompt-dialog', 4000);
+        const input = dialog?.querySelector('.miniCycle-prompt-input');
+        const expected = `${getLabel('modal.newRoutineName')} (2)`;
+        if (!input || input.value !== expected) throw new Error(`filled in "${input?.value}", expected "${expected}"`);
+        if (input.selectionStart !== 0 || input.selectionEnd !== input.value.length) throw new Error('the name is not selected, so typing would not replace it');
+        dialog.querySelector('.miniCycle-btn-confirm').click();
+        await new Promise(resolve => setTimeout(resolve, 50));
+        if (!routineByTitle(mockData.data, expected)) throw new Error('pressing Create did not create the suggested name');
+    });
+
+    // Dec 2026: only + Actions moved the user to the list, and only off Stats.
+    await test('a new routine opens on the Routine tab from Stats or Focus View\'s Task tab, and not twice', async () => {
+        const run = async (startView) => {
+            const view = { id: startView, shown: 0 };
+            setRoutineManagerDependencies({
+                statsPanelManager: () => ({ getActivePanelId: () => view.id }),
+                showTaskView: () => { view.shown++; view.id = 'task-view'; }
+            });
+            const mockData = createMockSchemaData();
+            const deps = createValidDeps({
+                AppState: { isReady: () => true, get: () => mockData, update: (fn) => { fn(mockData); } },
+                sanitizeInput: (input) => input.trim()
+            });
+            new RoutineManager(deps).createNewMiniCycle();
+            await fillAndConfirmCreationDialog(`From ${startView}`, 300);
+            return view;
+        };
+        try {
+            for (const startView of ['stats-panel', 'focus-task-panel']) {
+                const view = await run(startView);
+                if (view.shown !== 1 || view.id !== 'task-view') throw new Error(`from ${startView}: showTaskView called ${view.shown} times`);
+            }
+            const already = await run('task-view');
+            if (already.shown !== 0) throw new Error('showTaskView called though the list was already showing');
+        } finally {
+            setRoutineManagerDependencies({ statsPanelManager: null, showTaskView: null });
         }
     });
 
