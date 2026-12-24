@@ -39,7 +39,7 @@ import { DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, GESTU
          DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
-import { cycleCompleteMarkHtml } from '../utils/themeIcon.js';
+import { cycleCompleteMarkHtml, clearMarkHtml } from '../utils/themeIcon.js';
 import { getTaskText } from '../task/taskUtils.js';
 import { formatDueLabel } from '../utils/dueDateUtils.js';
 import { sortTasksBySort, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
@@ -580,9 +580,15 @@ export class FocusTaskPanel {
     _celebrate(summary = null, durationMs = UI_TIMEOUTS.FOCUS_TASK_CELEBRATION) {
         this._cancelCelebration();
         const { celebration, celebrationText, celebrationSummary, celebrationMark, alldone, card } = this.elements;
-        // The green check (or the theme's mark), as the Home View badge shows
-        // it: trusted markup from icons.js / the theme's emoji, never user text.
-        if (celebrationMark) celebrationMark.innerHTML = cycleCompleteMarkHtml();
+        // The mark the matching Home View badge shows: in To-Do mode a clear,
+        // so the clear badge's broom on its blue; otherwise the green check (or
+        // the theme's mark). Trusted markup from icons.js / the theme's emoji.
+        const isClear = summary?.todo === true;
+        if (celebrationMark) {
+            celebrationMark.innerHTML = isClear ? clearMarkHtml() : cycleCompleteMarkHtml();
+            celebrationMark.classList.toggle(DOM_CLASSES.FOCUS_TASK_CELEBRATION_CLEAR, isClear);
+        }
+        card?.classList.toggle(DOM_CLASSES.FOCUS_TASK_CELEBRATION_CLEAR, isClear);
 
         // Hide task-facing content + all-done; show the celebration card
         [this.elements.position, this.elements.text, this.elements.completeBtn,
@@ -633,7 +639,7 @@ export class FocusTaskPanel {
     _cancelCelebration() {
         const { card } = this.elements;
         card?.removeEventListener('click', this._boundEndCelebration);
-        card?.classList.remove(DOM_CLASSES.FOCUS_TASK_CARD_CELEBRATING);
+        card?.classList.remove(DOM_CLASSES.FOCUS_TASK_CARD_CELEBRATING, DOM_CLASSES.FOCUS_TASK_CELEBRATION_CLEAR);
         if (this._celebrationTimer) {
             clearTimeout(this._celebrationTimer);
             this._celebrationTimer = null;

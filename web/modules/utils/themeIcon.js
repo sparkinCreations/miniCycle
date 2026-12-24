@@ -99,3 +99,13 @@ export function cycleCompleteMarkHtml() {
     const drawn = getIconName('cycleComplete');
     return drawn ? getIcon(drawn) : getLensIcon('cycleComplete');
 }
+
+/**
+ * The clear mark, as trusted HTML: the full-colour broom that To-Do mode's
+ * clear badge shows (cycleCompletion.showClearAnimation) and that Focus View's
+ * Task card shows for a cleared To-Do routine, so the two match.
+ * @returns {string}
+ */
+export function clearMarkHtml() {
+    return getIcon('broom-color');
+}

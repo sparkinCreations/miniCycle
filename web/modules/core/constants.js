@@ -1461,6 +1461,8 @@ export const DOM_CLASSES = Object.freeze({
     // On .focus-task-card while it celebrates a finished cycle: the green glow
     // (focus-task-panel.css; a still green edge under reduced motion).
     FOCUS_TASK_CARD_CELEBRATING: 'focus-task-card--celebrating',
+    // ...and when what it celebrates is a To-Do clear: the clear badge's broom and blue (on the card and its mark)
+    FOCUS_TASK_CELEBRATION_CLEAR: 'focus-task-celebration--clear',
     // The "+ Actions" chip in Home View's empty-state hint is a real button: it
     // opens the header's + Actions menu (modeManager.setupQuickActionsButton).
     EMPTY_HINT_PLUS_BTN: 'empty-hint-plus-btn',

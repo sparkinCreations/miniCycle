@@ -332,6 +332,19 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     height: 62%;
 }
 
+/* A To-Do clear: the clear badge's broom on the clear badge's blue
+   (buttons.css .mini-cycle-clear-animation), as Home View shows a clear. */
+.focus-task-celebration-mark.focus-task-celebration--clear {
+    background: var(--color-blue-3b82f6-a90p9);
+    border-radius: var(--radius-md);
+    box-shadow: 0 4px 10px var(--overlay-backdrop);
+}
+
+.focus-task-celebration-mark.focus-task-celebration--clear svg {
+    width: 70%;
+    height: 70%;
+}
+
 /* The finished cycle's summary under "Cycle complete!" (focusTaskPanel): the
    cycle's number, the tasks done, the tasks cleared. */
 .focus-task-celebration-summary {
@@ -365,6 +378,11 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     box-shadow: 0 0 0 3px var(--focus-card-glow-color), 0 0 18px 2px var(--focus-card-glow-color);
     animation: focusCardGlow var(--anim-card-glow) ease-out;
     cursor: pointer;
+}
+
+/* A To-Do clear glows in the clear badge's blue. */
+.focus-task-card.focus-task-card--celebrating.focus-task-celebration--clear {
+    --focus-card-glow-color: var(--color-blue-3b82f6-a90p9);
 }
 
 /* When the card is in all-done or celebration state, the task-facing controls

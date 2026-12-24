@@ -417,8 +417,8 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             if (lines.join('|') !== expected.join('|')) throw new Error(`summary reads ${JSON.stringify(lines)}, expected ${JSON.stringify(expected)}`);
             const card = document.querySelector('.focus-task-card');
             if (!card.classList.contains('focus-task-card--celebrating')) throw new Error('the card does not glow');
-            const mark = document.getElementById('focus-task-celebration-mark').textContent;
-            if (!mark.includes('✔')) throw new Error(`no check on the card: "${mark}"`);
+            const markEl = document.getElementById('focus-task-celebration-mark');
+            if (!markEl.textContent.includes('✔') || markEl.classList.contains('focus-task-celebration--clear')) throw new Error(`no check on the card: "${markEl.textContent}"`);
             card.click();   // a tap ends it sooner
             if (card.classList.contains('focus-task-card--celebrating') || !document.getElementById('focus-task-celebration').classList.contains('hidden')) throw new Error('a tap did not end the celebration');
             if (document.getElementById('focus-task-text').textContent !== 'Task a') throw new Error('task 1 not shown after the tap');
@@ -442,6 +442,8 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             if (title !== expected) throw new Error(`reads "${title}", expected "${expected}"`);
             const card = document.querySelector('.focus-task-card');
             if (card.classList.contains('focus-task-empty')) throw new Error('the summary has no card under it');
+            const mark = document.getElementById('focus-task-celebration-mark');
+            if (!mark.querySelector('svg[data-full-color]') || !mark.classList.contains('focus-task-celebration--clear')) throw new Error(`a To-Do clear should show the clear badge's broom: ${mark.outerHTML}`);
             card.click();
             if (!card.classList.contains('focus-task-empty')) throw new Error('the empty state did not come back after the summary');
             panel.destroy();
