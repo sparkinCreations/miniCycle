@@ -10,7 +10,7 @@
 > Other sites should fetch that rather than scraping this page — both come from
 > the same counter, so they cannot disagree.
 
-**Last Updated**: December 24, 2026
+**Last Updated**: December 25, 2026
 
 ---
 
@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.729 |
+| **App Version** | 2.730 |
 | **Lite Version** | 2.098 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 199 |
-| **Total Tests** | 4761 |
+| **Total Modules** | 200 |
+| **Total Tests** | 4787 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 2099 |
+| **JSDoc Blocks** | 2110 |
 | **Documentation Files** | 263 |
 
 ---
@@ -42,14 +42,14 @@
 | `recurring/` | 18 | Recurring task scheduling, panel, activation |
 | `ui/` | 55 | Modals, menus, settings, onboarding, gestures |
 | `features/` | 14 | Themes, stats, achievements, history, reminders |
-| `utils/` | 39 | Notifications, device detection, utilities |
+| `utils/` | 40 | Notifications, device detection, utilities |
 | `labels/` | 4 | Default labels + label resolver |
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
 | `progress/` | 1 | Cycle completion tracking |
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 10 | Test infrastructure |
 | `other/` | 7 | Plugins, experimental |
-| **Total** | **199** | |
+| **Total** | **200** | |
 
 ---
 
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4761 |
+| Total Tests | 4787 |
 | Test Files | 158 |
 | Platforms Tested | Mac, iPad, iPhone |
 

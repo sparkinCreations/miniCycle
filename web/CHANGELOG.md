@@ -1,3 +1,13 @@
+## [2.730] - 2026-12-25
+- Focus: the finished card carries its next step; History logs recurring returns
+- Review fixes: the cycle confirmation names removed tasks, the auto-uncheck is in History, an empty list says so
+- Badges: milestone message says all routines; next badge shows both paths; bar's name matches it
+- Create New Routine: Load Sample under Cancel / Create, on the button system
+- Recurring task: one "paused" notice when Clear on Reset goes off, a "resumed" one when it comes back
+- Focus View celebration: the timer's time joins the summary line
+- Focus View: hide the plugins' task buttons on the cycle-complete card
+
+
 ## [2.729] - 2026-12-24
 - New routine: offer the mode only after a first mode switch, and say so once
 - New routine: pick its theme once one is unlocked
