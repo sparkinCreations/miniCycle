@@ -1965,6 +1965,11 @@ async function run() {
                 await rp.waitForSelector('#title-screen-how-cycles-work', { timeout: 5000 });
                 await rp.evaluate(() => document.getElementById('title-screen-how-cycles-work').click());
                 await rp.waitForSelector('#onboarding-modal .onboarding-content', { timeout: 8000 });
+                // The overlay slides in (fadeInUp): measured mid-slide, the box
+                // reads several px low. Wait for that entrance, not the loops.
+                await rp.evaluate(() => Promise.all(document.getElementById('onboarding-modal').getAnimations()
+                    .filter(a => a.effect && a.effect.getComputedTiming().iterations !== Infinity)
+                    .map(a => a.finished)));
                 const measureReplay = () => {
                     const box = document.querySelector('#onboarding-modal .onboarding-content').getBoundingClientRect();
                     const pic = document.querySelector('#onboarding-modal .onboarding-cycle-animation, #onboarding-modal .onboarding-tour-animation');
