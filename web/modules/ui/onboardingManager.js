@@ -669,7 +669,7 @@ export class OnboardingManager {
             `<h3>${getLabel('onboarding.step2Title')}</h3>
              <p>${getLabel('onboarding.step2Desc')}</p>
              <div class="onboarding-cycle-animation" aria-hidden="true">
-               <svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animation showing three tasks being completed and resetting as a cycle">
+               <svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg">
                  <!-- Task 1 -->
                  <line class="cycle-anim-divider" x1="0" y1="30" x2="160" y2="30" />
                  <circle class="cycle-anim-checkbox cycle-anim-checkbox-1" cx="14" cy="15" r="7" />
@@ -743,8 +743,8 @@ export class OnboardingManager {
                 <button id="${DOM_IDS.ONBOARDING_SKIP}" class="onboarding-skip">${getLabel('onboarding.skip')} <span class="close-glyph" aria-hidden="true">${getIcon('times')}</span></button>
                 <div id="${DOM_IDS.ONBOARDING_STEP_CONTENT}"></div>
                 <div class="onboarding-controls">
-                    <button id="${DOM_IDS.ONBOARDING_PREV}" class="hidden"><span aria-hidden="true">⬅</span> ${getLabel('onboarding.back')}</button>
-                    <button id="${DOM_IDS.ONBOARDING_NEXT}">${getLabel('onboarding.next')} <span aria-hidden="true">➡</span></button>
+                    <button id="${DOM_IDS.ONBOARDING_PREV}" class="${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.HIDDEN}"><span aria-hidden="true">⬅</span> ${getLabel('onboarding.back')}</button>
+                    <button id="${DOM_IDS.ONBOARDING_NEXT}" class="${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_PRIMARY}">${getLabel('onboarding.next')} <span aria-hidden="true">➡</span></button>
                 </div>
                 <span class="onboarding-step-indicator"></span>
             </div>

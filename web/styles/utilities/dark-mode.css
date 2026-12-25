@@ -704,6 +704,29 @@ body.dark-mode .onboarding-content h2 {
     color: var(--dark-onboarding-heading);
 }
 
+body.dark-mode .onboarding-content {
+    --onboarding-muted-text: var(--theme-text-muted);
+}
+
+/* Step 3's tour picture draws the real info notification, so it takes the
+   same dark fill (.notification.info above). */
+body.dark-mode .tour-anim-bar {
+    fill: var(--dark-info-bg);
+}
+
+/* The step 2 demo cards (the animation and "Try it yourself!") are small task
+   lists (onboarding.css): their edges and row lines follow dark task rows
+   too, not the light --theme-border. */
+body.dark-mode .onboarding-cycle-animation,
+body.dark-mode .cycle-demo,
+body.dark-mode .cycle-demo-task:not(:last-of-type) {
+    border-color: var(--theme-task-border);
+}
+
+body.dark-mode .cycle-anim-divider {
+    stroke: var(--theme-task-border);
+}
+
 /* =============================================================================
    DARK MODE RECURRING
    ============================================================================= */

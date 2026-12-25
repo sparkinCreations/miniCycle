@@ -72,6 +72,7 @@ body.onboarding-active .onboarding-placeholder {
     background: var(--color-black-a85);
     justify-content: center;
     align-items: center;
+    padding: var(--space-2);
     pointer-events: none;
     animation: fadeInUp var(--animation-pop) ease-out;
 }
@@ -86,15 +87,27 @@ body.onboarding-active .onboarding-placeholder {
    ============================================================================= */
 
 .onboarding-content {
+    /* Skip ×, the step count and the step 2 hint: the panel's own text
+       colour, set smaller. The panel is glass over the 85% black overlay, so
+       it reads a mid blue-grey (about rgb(180, 193, 208) in the default
+       theme), and --theme-text-muted (#717171) read 2.6:1 on it. Dark mode
+       keeps the muted grey (dark-mode.css), which clears 5:1 on charcoal. */
+    --onboarding-muted-text: var(--pref-modal-text, var(--theme-modal-text, var(--theme-text-on-surface)));
     background: var(--pref-modal-bg, var(--theme-modal-glass-bg, var(--theme-modal-bg, var(--color-white))));
     color: var(--pref-modal-text, var(--theme-modal-text, var(--theme-text-on-surface)));
     padding: var(--space-12) var(--space-6) var(--space-5);
     width: 420px;
     max-width: 95%;
+    /* Auto margins centre the box in the overlay and, unlike align-items:
+       center, never push it above the top edge: when it is taller than the
+       space they fall to 0 and it starts at the inset. */
+    margin: auto;
     /* Cap height to viewport with a small margin so the modal can never
        overflow off-screen on short viewports (landscape, browser-chrome
        visible). overflow-y allows the user to scroll to the Skip button
-       and step indicator when content is taller than the viewport. */
+       and step indicator when content is taller than the viewport.
+       100vh first for browsers without dvh (Safari before 15.4). */
+    max-height: calc(100vh - var(--space-4));
     max-height: calc(100dvh - var(--space-4));
     overflow-y: auto;
     border-radius: var(--radius-10);
@@ -160,41 +173,12 @@ body.onboarding-active .onboarding-placeholder {
     gap: var(--space-2-5);
 }
 
-.onboarding-controls button {
-    padding: var(--space-2-5) var(--space-4);
-    font-size: var(--font-size-md);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    border: none;
-    transition: background var(--transition-fast), opacity var(--transition-fast);
-}
-
+/* Next is a .btn.btn-primary and Back a .btn.btn-secondary (buttons.css),
+   which own their colours in every theme. Until Dec 2026 both were styled
+   here: Back was a 50% white fill with blue text, which in dark mode
+   composited to grey under blue. Placement only. */
 #onboarding-next {
     margin-left: auto;
-    background: var(--color-blue-medium);
-    color: var(--color-white);
-}
-
-#onboarding-next:hover {
-    opacity: 0.85;
-}
-
-#onboarding-prev {
-    background: var(--color-white-a50);
-    color: var(--color-blue-medium);
-    border: 1px solid var(--color-blue-medium);
-}
-
-#onboarding-prev:hover {
-    background: var(--color-white-a70);
-}
-
-.onboarding-step-indicator {
-    display: block;
-    text-align: center;
-    margin-top: var(--space-3);
-    font-size: var(--font-size-sm);
-    color: var(--color-gray-600, var(--color-neutral-666666));
 }
 
 /* =============================================================================
@@ -208,7 +192,7 @@ body.onboarding-active .onboarding-placeholder {
     background: none;
     border: none;
     font-size: var(--font-size-sm);
-    color: var(--color-gray-600, var(--color-neutral-666666));
+    color: var(--onboarding-muted-text);
     cursor: pointer;
     transition: color var(--transition-fast);
 }
@@ -246,8 +230,10 @@ body.onboarding-active .onboarding-placeholder {
    ============================================================================= */
 
 .onboarding-step-indicator {
+    display: block;
+    text-align: center;
     font-size: var(--font-size-xs);
-    color: var(--theme-text-muted);
+    color: var(--onboarding-muted-text);
     margin-top: var(--space-2-5);
 }
 
@@ -256,15 +242,10 @@ body.onboarding-active .onboarding-placeholder {
    ============================================================================= */
 
 @media (max-width: 768px) {
-    /* Anchor the modal near the top instead of vertically centering. On
-       short viewports the modal can't slip above the top of the screen,
-       so the Skip × button and content remain reachable; internal
-       overflow-y scrolls anything that doesn't fit. */
-    .onboarding-modal {
-        align-items: flex-start;
-        padding-top: var(--space-2);
-    }
-
+    /* Centred here too (Dec 2026; it was anchored to the top below 768px,
+       so a phone showed it pinned under the status bar). The box's auto
+       margins and its height cap keep Skip × on screen however short the
+       viewport. */
     .onboarding-content {
         padding: var(--space-10) var(--space-4) var(--space-4);
     }
@@ -303,9 +284,11 @@ body.onboarding-active .onboarding-placeholder {
     height: auto;
 }
 
-/* Notification bar — matches .notification.info background */
+/* Notification bar — the real .notification.info fill (notifications.css),
+   so the picture tracks it. Until Dec 2026 this was --theme-info, the colour
+   the real toast left in Oct 2026 for contrast: white text read 3.0:1 here. */
 .tour-anim-bar {
-    fill: var(--theme-info, var(--color-accent, var(--color-accent)));
+    fill: var(--theme-notify-info);
     stroke: none;
 }
 
@@ -315,9 +298,10 @@ body.onboarding-active .onboarding-placeholder {
     font-family: inherit;
 }
 
-/* Start Tour button — semi-transparent white, matches .notification-action-btn */
+/* Start Tour button — the real .notification-action-btn: a dark tint, which
+   keeps its white label at 4.5:1 (a white tint read 2.3:1). */
 .tour-anim-btn {
-    fill: var(--color-white-a25);
+    fill: var(--color-black-a22);
     stroke: var(--color-white-a45);
     stroke-width: 1;
 }
@@ -400,12 +384,17 @@ body.onboarding-active .onboarding-placeholder {
    ONBOARDING CYCLE ANIMATION (Step 2 — SVG + CSS)
    ============================================================================= */
 
+/* A small task list, so it is drawn with the task rows' own pair
+   (--theme-task-bg / --theme-task-text), which every theme and dark mode
+   define together. Until Dec 2026 the card was fixed white while its text
+   followed the modal, so dark mode drew #f0f0f0 on white. Centred like the
+   step 3 animation. */
 .onboarding-cycle-animation {
     display: flex;
-    justify-content: flex-start;
-    margin: var(--space-3) 0 var(--space-2);
+    justify-content: center;
+    margin: var(--space-3) auto var(--space-2);
     max-width: 200px;
-    background: var(--color-white);
+    background: var(--theme-task-bg);
     border: 1px solid var(--theme-border, var(--color-gray-200, var(--color-neutral-e2e2e2)));
     border-radius: var(--radius-12, 12px);
     padding: var(--space-2);
@@ -425,7 +414,7 @@ body.onboarding-active .onboarding-placeholder {
 
 /* Task text */
 .cycle-anim-task-text {
-    fill: var(--theme-modal-text, var(--theme-text-on-surface, var(--color-neutral-333333)));
+    fill: var(--theme-task-text);
     font-family: inherit;
 }
 
@@ -473,7 +462,7 @@ body.onboarding-active .onboarding-placeholder {
 
 /* Cycle counter text */
 .cycle-anim-counter {
-    fill: var(--theme-modal-text, var(--theme-text-on-surface, var(--color-neutral-333333)));
+    fill: var(--theme-task-text);
     font-family: inherit;
     font-weight: 600;
 }
@@ -611,7 +600,7 @@ body.onboarding-active .onboarding-placeholder {
 
 .onboarding-choice-hint {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600, var(--color-neutral-666666));
+    color: var(--onboarding-muted-text);
     text-align: center;
     margin-top: var(--space-3);
     margin-bottom: 0;
@@ -633,11 +622,13 @@ body.onboarding-active .onboarding-placeholder {
    INTERACTIVE CYCLE DEMO
    ============================================================================= */
 
+/* "Try it yourself!" swaps the animation for this: the same small task list,
+   drawn with the same task-row pair (see .onboarding-cycle-animation). */
 .cycle-demo {
     position: relative;
     max-width: 220px;
     margin: var(--space-3) auto var(--space-2);
-    background: var(--color-white);
+    background: var(--theme-task-bg);
     border: 1px solid var(--theme-border, var(--color-gray-200, var(--color-neutral-e2e2e2)));
     border-radius: var(--radius-12, 12px);
     padding: var(--space-3);
@@ -702,7 +693,7 @@ body.onboarding-active .onboarding-placeholder {
 /* Task text */
 .cycle-demo-task-text {
     font-size: var(--font-size-sm);
-    color: var(--theme-modal-text, var(--theme-text-on-surface, var(--color-neutral-333333)));
+    color: var(--theme-task-text);
     transition: opacity var(--transition-fast);
 }
 
@@ -716,7 +707,7 @@ body.onboarding-active .onboarding-placeholder {
     margin-top: var(--space-3);
     font-size: var(--font-size-sm);
     font-weight: 600;
-    color: var(--theme-modal-text, var(--theme-text-on-surface, var(--color-neutral-333333)));
+    color: var(--theme-task-text);
 }
 
 /* "Cycle Complete!" flash */

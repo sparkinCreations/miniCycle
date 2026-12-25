@@ -1151,7 +1151,7 @@ async function runAboutDialogPass(page, serious) {
 // banner pass below replays it from Focus View, where the banner shows
 // instead. Dark mode had near-white task names on a white demo card and a grey
 // Back button with blue text. Every text line of each step on its pixels, the
-// demo's SVG task names included; reduced motion holds the animations still,
+// demo's SVG task names and the "Try it yourself!" card included; reduced motion holds the animations still,
 // and the tour picture's cursor (a pointer drawn over the Start Tour button) is
 // hidden, since it is not what the text sits on.
 async function runOnboardingReplayPass(page, serious) {
@@ -1195,6 +1195,22 @@ async function runOnboardingReplayPass(page, serious) {
                         const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
                         console.log(`   ${colors.red}❌ ${where} ${line}${colors.reset}`);
                         serious.push(`${where}: ${line}`);
+                    }
+                    if (step === 1) {
+                        // "Try it yourself!" swaps the animation for a card you tick.
+                        await page.evaluate(() => document.querySelector('#onboarding-modal .onboarding-try-btn').click());
+                        await page.waitForSelector(`${SEL} .cycle-demo-task-text`, { timeout: 3000 });
+                        const tryTask = await page.evaluate(() => document.querySelector('#onboarding-modal .cycle-demo-task-text').textContent.trim());
+                        const tryLines = await measureDialogText(page, SEL);
+                        const tryWhere = `${label}, step 2 (Try it yourself)`;
+                        if (!tryLines.some(l => l.text === tryTask)) throw new Error(`Try it yourself: "${tryTask}" was not measured`);
+                        const tryFailing = tryLines.filter(l => l.ratio < l.min);
+                        if (!tryFailing.length) console.log(`   ${colors.green}✅${colors.reset} ${tryWhere} ${colors.gray}${tryLines.length} lines${colors.reset}`);
+                        for (const l of tryFailing) {
+                            const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                            console.log(`   ${colors.red}❌ ${tryWhere} ${line}${colors.reset}`);
+                            serious.push(`${tryWhere}: ${line}`);
+                        }
                     }
                     if (step < 2) {
                         await page.evaluate(() => document.getElementById('onboarding-next').click());
