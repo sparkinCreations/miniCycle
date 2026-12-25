@@ -1928,6 +1928,75 @@ async function run() {
             }
         }
 
+        // ── Onboarding replay: the Home View walkthrough is centred ──────────
+        // A returning user's Welcome Screen → "How cycles work" in Home View
+        // shows the three-step onboarding window. Until Dec 2026 it was pinned
+        // to the top below 768px wide (a phone showed it under the status bar)
+        // and step 2's demo card sat at the left edge at every width; nothing
+        // here opened it. Each step, every viewport: the box centred in the
+        // screen (or filling it, height capped, when it is taller), and the
+        // demo and tour pictures centred in the box.
+        {
+            const replayContext = await browser.newContext({ bypassCSP: true });
+            await replayContext.addInitScript(() => {
+                if (navigator.serviceWorker) {
+                    navigator.serviceWorker.register = () => Promise.reject(new Error('SW disabled for layout test'));
+                }
+            });
+            try {
+                const rp = await replayContext.newPage();
+                await rp.setViewportSize({ width: 390, height: 844 });
+                await rp.goto(`${baseURL}/miniCycle.html`, { waitUntil: 'domcontentloaded', timeout: 15000 });
+                await rp.click('[data-choice="learn"]', { timeout: 20000 });
+                await rp.waitForFunction(() => {
+                    try { return Object.keys(JSON.parse(localStorage.getItem('miniCycleData')).data.routine).length > 0; } catch (e) { return false; }
+                }, null, { timeout: 20000 });
+                await rp.waitForTimeout(1500);
+                // A returning user in Home View: onboarding done, no tour prompt.
+                await rp.evaluate(() => {
+                    const d = JSON.parse(localStorage.getItem('miniCycleData'));
+                    Object.assign(d.settings, { onboardingCompleted: true, guidedTourStep: 'done', tourPromptsEnabled: false, focusModeActive: false, taskTabIntroduced: true });
+                    localStorage.setItem('miniCycleData', JSON.stringify(d));
+                });
+                await rp.reload({ waitUntil: 'domcontentloaded' });
+                await rp.waitForFunction(() => document.documentElement.dataset.appLoaded === 'true', null, { timeout: 20000 });
+                await rp.waitForTimeout(1500);
+                await rp.evaluate(() => document.getElementById('menu-open-title-screen').click());
+                await rp.waitForSelector('#title-screen-how-cycles-work', { timeout: 5000 });
+                await rp.evaluate(() => document.getElementById('title-screen-how-cycles-work').click());
+                await rp.waitForSelector('#onboarding-modal .onboarding-content', { timeout: 8000 });
+                const measureReplay = () => {
+                    const box = document.querySelector('#onboarding-modal .onboarding-content').getBoundingClientRect();
+                    const pic = document.querySelector('#onboarding-modal .onboarding-cycle-animation, #onboarding-modal .onboarding-tour-animation');
+                    const p = pic && pic.getBoundingClientRect();
+                    return { top: Math.round(box.top), bottom: Math.round(innerHeight - box.bottom), left: Math.round(box.left), right: Math.round(innerWidth - box.right),
+                        fills: box.height >= innerHeight - 17, pic: p ? { name: pic.className, left: Math.round(p.left - box.left), right: Math.round(box.right - p.right) } : null };
+                };
+                for (let step = 1; step <= 3; step++) {
+                    for (const vp of VIEWPORTS) {
+                        await rp.setViewportSize({ width: vp.width, height: vp.height });
+                        await rp.waitForTimeout(300);
+                        const m = await rp.evaluate(measureReplay);
+                        if (step === 1 && vp === VIEWPORTS[0]) console.log(`\n${colors.cyan}▸ onboarding replay (Home View)${colors.reset}`);
+                        record(vp, `onboarding step ${step}: box centred across`, Math.abs(m.left - m.right) <= 2, `left ${m.left}px, right ${m.right}px`);
+                        record(vp, `onboarding step ${step}: box centred down (or fills the height)`,
+                            m.top >= 0 && (Math.abs(m.top - m.bottom) <= 2 || (m.fills && m.top <= 16)),
+                            `top ${m.top}px, bottom ${m.bottom}px`);
+                        if (m.pic) {
+                            record(vp, `onboarding step ${step}: ${m.pic.name} centred in the box`, Math.abs(m.pic.left - m.pic.right) <= 2,
+                                `left ${m.pic.left}px, right ${m.pic.right}px`);
+                        }
+                    }
+                    if (step < 3) {
+                        await rp.evaluate(() => document.getElementById('onboarding-next').click());
+                        await rp.waitForTimeout(500);
+                    }
+                }
+            } finally {
+                await replayContext.close();
+            }
+        }
+
         // ── Legal pages on an iPhone: Back clears the notch, and stays ───────
         {
             const phone = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

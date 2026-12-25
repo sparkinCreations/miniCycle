@@ -29,7 +29,7 @@ const { instrumentBrowser } = require('./_di-warnings.cjs');
 const WEB_ROOT = path.resolve(__dirname, '..', '..');
 const PORT = Number(process.env.CONTRAST_PORT) || 8081;   // another port lets a CONTRAST_ONLY run beside a full one
 const GATE = process.env.CONTRAST_GATE === '1';
-// CONTRAST_ONLY=badges (or history, about, timer) runs just that dialog pass (a whole run is long;
+// CONTRAST_ONLY=badges (or history, about, onboarding, timer) runs just that dialog pass (a whole run is long;
 // this is for working on those dialogs). The gate itself always runs everything.
 const ONLY = process.env.CONTRAST_ONLY || '';
 const colors = { reset: '\x1b[0m', bold: '\x1b[1m', red: '\x1b[31m', green: '\x1b[32m', yellow: '\x1b[33m', cyan: '\x1b[36m', gray: '\x1b[90m', blue: '\x1b[34m' };
@@ -483,7 +483,10 @@ function measureToastClose() {
 // default gradient with no gate looking.
 const EMPTY_HIDE_TEXT = '#notification-container, .notification { visibility: hidden !important; } '
     + '*, *::before, *::after { color: transparent !important; -webkit-text-fill-color: transparent !important; '
-    + 'text-shadow: none !important; transition: none !important; caret-color: transparent !important; }';
+    + 'text-shadow: none !important; transition: none !important; caret-color: transparent !important; } '
+    // SVG text is painted with fill, which `color` does not reach (Dec 2026: the
+    // onboarding demo's task names were the first SVG text this suite measured).
+    + 'svg text, svg tspan { fill: transparent !important; stroke: transparent !important; }';
 
 // Runs in the page: the visible matches of `sel`, each with its line boxes and colour.
 // With `ownText`, only the element's own text nodes are boxed: a child that paints
@@ -495,14 +498,19 @@ function probeTextLines(arg) {
     for (const el of document.querySelectorAll(sel)) {
         if (!el.checkVisibility({ checkVisibilityCSS: true })) continue;
         const cs = getComputedStyle(el);
-        const m = cs.color.match(/rgba?\(([^)]+)\)/);
+        // SVG text is painted with fill; `color` is only what it inherits.
+        const isSvg = el instanceof SVGElement;
+        const m = (isSvg ? cs.fill : cs.color).match(/rgba?\(([^)]+)\)/);
         if (!m) continue;
         const [r, g, b, a = 1] = m[1].split(',').map(Number);
         let opacity = 1;
         for (let n = el; n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity);
+        // Faded out (an animation frame that is not showing): not a line anyone reads.
+        if (opacity < 0.05) continue;
         const range = document.createRange();
         const boxes = [];
-        for (const node of ownText ? [...el.childNodes].filter(c => c.nodeType === 3 && c.textContent.trim()) : [el]) {
+        if (isSvg) boxes.push(el.getBoundingClientRect());
+        else for (const node of ownText ? [...el.childNodes].filter(c => c.nodeType === 3 && c.textContent.trim()) : [el]) {
             range.selectNodeContents(node);
             boxes.push(...range.getClientRects());
         }
@@ -876,12 +884,12 @@ function scrollDialog(sel) {
 }
 
 // Every text line of an open dialog, scrolled through; the worst reading per line.
-async function measureDialogText(page, sel) {
+async function measureDialogText(page, sel, { alsoHide = '' } = {}) {
     const byText = new Map();
     for (let step = 0; step < 12; step++) {
         const { marked, more } = await page.evaluate(markDialogText, sel);
         if (marked < 0) throw new Error(`${sel} is not open`);
-        for (const l of await measureEmptyLines(page, `${sel} [data-cx-text]`, { ownText: true })) {
+        for (const l of await measureEmptyLines(page, `${sel} [data-cx-text]`, { ownText: true, alsoHide })) {
             const had = byText.get(l.text);
             if (!had || l.ratio < had.ratio) byText.set(l.text, l);
         }
@@ -1132,6 +1140,80 @@ async function runAboutDialogPass(page, serious) {
         }
     } finally {
         await closeAllDialogs(page).catch(() => {});
+        await applyVocabTheme(page, { vocab: 'classic', dark: false }).catch(() => {});
+        await page.setViewportSize({ width: 1280, height: 900 });
+    }
+}
+
+// The Home View onboarding walkthrough (Dec 2026): Welcome Screen → "How cycles
+// work" for a returning user in Home View. It is a plain <div role="dialog">,
+// so the dialog pass (which waits for dialog[open]) never saw it, and the
+// banner pass below replays it from Focus View, where the banner shows
+// instead. Dark mode had near-white task names on a white demo card and a grey
+// Back button with blue text. Every text line of each step on its pixels, the
+// demo's SVG task names included; reduced motion holds the animations still,
+// and the tour picture's cursor (a pointer drawn over the Start Tour button) is
+// hidden, since it is not what the text sits on.
+async function runOnboardingReplayPass(page, serious) {
+    console.log(`\n${colors.bold}— Onboarding walkthrough (Home View) —${colors.reset}`);
+    await unlockVocabThemes(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForTimeout(400);
+    const SEL = '#onboarding-modal';
+    const STEP_MIN_LINES = [5, 9, 5];
+    try {
+        for (const theme of [...THEMES, ...VOCAB_THEMES]) {
+            await closeAllDialogs(page);
+            if (theme.vocab) await applyVocabTheme(page, theme);
+            else await applyThemeState(page, theme);
+            const label = `${theme.name} / onboarding walkthrough`;
+            try {
+                await page.evaluate(() => { if (document.body.classList.contains('focus-mode')) document.getElementById('focus-mode-exit-btn')?.click(); });
+                await page.waitForFunction(() => !document.body.classList.contains('focus-mode'), null, { timeout: 5000 });
+                await page.evaluate(() => document.getElementById('menu-open-title-screen').click());
+                await page.waitForSelector('#title-screen-how-cycles-work', { timeout: 5000 });
+                await page.evaluate(() => document.getElementById('title-screen-how-cycles-work').click());
+                await page.waitForSelector(`${SEL} .onboarding-content`, { timeout: 8000 });
+                await page.waitForTimeout(400);
+            } catch (e) {
+                console.log(`   ${colors.red}❌ ${label} did not open: ${e.message.split('\n')[0]}${colors.reset}`);
+                serious.push(`${label}: did not open`);
+                continue;
+            }
+            try {
+                for (let step = 0; step < 3; step++) {
+                    const demoTask = await page.evaluate(() => document.querySelector('#onboarding-modal .cycle-anim-task-text')?.textContent.trim() || null);
+                    const lines = await measureDialogText(page, SEL, { alsoHide: '.tour-anim-cursor { visibility: hidden !important; }' });
+                    const where = `${label}, step ${step + 1}`;
+                    if (lines.length < STEP_MIN_LINES[step]) throw new Error(`step ${step + 1}: only ${lines.length} lines found`);
+                    if (demoTask && !lines.some(l => l.text === demoTask)) throw new Error(`step ${step + 1}: the demo's "${demoTask}" was not measured`);
+                    const failing = lines.filter(l => l.ratio < l.min);
+                    const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
+                    if (!failing.length) console.log(`   ${colors.green}✅${colors.reset} ${where} ${colors.gray}${lines.length} lines, worst "${worst.text}" ${worst.ratio.toFixed(2)}:1 (min ${worst.min}:1)${colors.reset}`);
+                    for (const l of failing) {
+                        const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                        console.log(`   ${colors.red}❌ ${where} ${line}${colors.reset}`);
+                        serious.push(`${where}: ${line}`);
+                    }
+                    if (step < 2) {
+                        await page.evaluate(() => document.getElementById('onboarding-next').click());
+                        await page.waitForTimeout(400);
+                    }
+                }
+            } catch (e) {
+                console.log(`   ${colors.red}❌ ${label} could not be measured: ${e.message.split('\n')[0]}${colors.reset}`);
+                serious.push(`${label}: not measured (${e.message.split('\n')[0]})`);
+            } finally {
+                // A replay's Skip only closes it.
+                await page.evaluate(() => document.getElementById('onboarding-skip')?.click());
+                await page.waitForFunction(() => !document.getElementById('onboarding-modal'), null, { timeout: 5000 }).catch(() => {});
+                await page.waitForTimeout(300);
+            }
+        }
+    } finally {
+        await page.evaluate(() => document.getElementById('onboarding-skip')?.click()).catch(() => {});
+        await page.emulateMedia({ reducedMotion: null });
         await applyVocabTheme(page, { vocab: 'classic', dark: false }).catch(() => {});
         await page.setViewportSize({ width: 1280, height: 900 });
     }
@@ -1743,6 +1825,7 @@ async function run() {
         if (!ONLY || ONLY === 'badges') await runBadgeDialogPass(page, serious);
         if (!ONLY || ONLY === 'history') await runHistoryDialogPass(page, serious);
         if (!ONLY || ONLY === 'about') await runAboutDialogPass(page, serious);
+        if (!ONLY || ONLY === 'onboarding') await runOnboardingReplayPass(page, serious);
         if (!ONLY || ONLY === 'timer') await runTaskTimerPass(page, serious);
     } catch (e) {
         console.error(`${colors.red}❌ contrast run errored: ${e.message}${colors.reset}`);
