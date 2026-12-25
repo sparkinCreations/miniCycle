@@ -291,17 +291,20 @@ button.icon-only i {
 }
 
 /* The mode glyph (ui/completeAllButton.js) answers a press: the arrows turn
-   once, the broom sweeps — .is-acting is put on and taken off by
+   once, the broom sweeps. The same glyph on Focus View's finished card
+   (.focus-task-alldone-action, a .btn.btn-primary), so the two match — .is-acting is put on and taken off by
    replayAnimationClass. Both durations are motion tokens, 0 under reduced
    motion. */
-.complete-all-btn .action-glyph {
+.complete-all-btn .action-glyph,
+.focus-task-alldone-action .action-glyph {
     display: inline-block;
     vertical-align: -0.125em;
 }
 
 /* Pivot at the top of the handle (the broom's handle runs up to the top right),
    so the bristles at the bottom do the moving. */
-.complete-all-btn .action-glyph-broom {
+.complete-all-btn .action-glyph-broom,
+.focus-task-alldone-action .action-glyph-broom {
     transform-origin: 80% 10%;
 }
 
@@ -309,17 +312,21 @@ button.icon-only i {
    small beside the bold label). The broom was the 🧹 emoji until Dec 2026,
    now icons.js 'broom-color', which older devices can draw. */
 .complete-all-btn .action-glyph-cycle,
-.complete-all-btn .action-glyph-broom {
+.complete-all-btn .action-glyph-broom,
+.focus-task-alldone-action .action-glyph-cycle,
+.focus-task-alldone-action .action-glyph-broom {
     width: 1.3em;
     height: 1.3em;
     vertical-align: -0.28em;
 }
 
-.complete-all-btn.is-acting .action-glyph-cycle {
+.complete-all-btn.is-acting .action-glyph-cycle,
+.focus-task-alldone-action.is-acting .action-glyph-cycle {
     animation: action-spin var(--anim-action-spin) ease-in-out;
 }
 
-.complete-all-btn.is-acting .action-glyph-broom {
+.complete-all-btn.is-acting .action-glyph-broom,
+.focus-task-alldone-action.is-acting .action-glyph-broom {
     animation: action-sweep var(--anim-action-sweep) ease-in-out;
 }
 

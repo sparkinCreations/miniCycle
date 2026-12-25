@@ -47,6 +47,7 @@ export async function runFocusTaskPanelTests(resultsDiv) {
                     <div id="focus-task-alldone" class="hidden">
                         <div id="focus-task-alldone-text"></div>
                         <div id="focus-task-alldone-hint"></div>
+                        <button type="button" id="focus-task-alldone-action" class="btn btn-primary focus-task-alldone-action hidden"></button>
                     </div>
                     <div id="focus-task-celebration" class="hidden">
                         <div id="focus-task-celebration-mark"></div>
@@ -228,6 +229,60 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             const todoHint = document.getElementById('focus-task-alldone-hint').textContent;
             if (manualHint === todoHint) throw new Error('Manual and todo hints should differ (D5)');
             p2.destroy();
+        } finally { host.remove(); }
+    });
+
+    // Dec 2026 review: the card said "Use the cycle button" and the user still
+    // had to find it at the bottom right. The card now carries it.
+    await test('the finished card offers Complete Cycle (Manual Cycle) and Clear Completed Tasks (To-Do), with their glyphs, in place of the hint', async () => {
+        const host = buildPanelFixture();
+        const action = () => host.querySelector('#focus-task-alldone-action');
+        const hint = () => host.querySelector('#focus-task-alldone-hint');
+        try {
+            const { panel } = await makeManager(makeState([T('a', true)], { autoReset: false }));
+            if (action().classList.contains('hidden')) throw new Error('no button in Manual Cycle');
+            if (!hint().classList.contains('hidden')) throw new Error('the hint still shows beside the button');
+            if (!action().textContent.includes(getLabel('action.completeCycle'))) throw new Error(`label: "${action().textContent}"`);
+            if (!action().querySelector('.action-glyph-cycle')) throw new Error('no cycle glyph');
+            if (!action().classList.contains('btn') || !action().classList.contains('btn-primary')) throw new Error('not on the button system');
+            panel.destroy();
+
+            const { panel: todo } = await makeManager(makeState([T('a', true)], { autoReset: false, deleteCheckedTasks: true }));
+            if (!action().textContent.includes(getLabel('action.clearCompletedTasks'))) throw new Error(`To-Do label: "${action().textContent}"`);
+            if (!action().querySelector('.action-glyph-broom')) throw new Error('no broom glyph');
+            todo.destroy();
+        } finally { host.remove(); }
+    });
+
+    await test('no button in Auto Cycle (it resets itself) or on an empty routine; the hint stays', async () => {
+        const host = buildPanelFixture();
+        const action = () => host.querySelector('#focus-task-alldone-action');
+        const hint = () => host.querySelector('#focus-task-alldone-hint');
+        try {
+            const { panel } = await makeManager(makeState([T('a', true)], { autoReset: true }));
+            if (!action().classList.contains('hidden') || hint().classList.contains('hidden')) throw new Error('Auto Cycle offered a button');
+            panel.destroy();
+            const { panel: empty } = await makeManager(makeState([], { autoReset: false }));
+            if (!action().classList.contains('hidden') || hint().classList.contains('hidden')) throw new Error('an empty routine offered a button');
+            empty.destroy();
+        } finally { host.remove(); }
+    });
+
+    await test('the card\'s button presses the same Complete / Clear button as everywhere else, and is let go on destroy', async () => {
+        const host = buildPanelFixture();
+        const completeAll = document.createElement('button');
+        completeAll.id = 'completeAll';
+        let pressed = 0;
+        completeAll.addEventListener('click', () => { pressed++; });
+        host.appendChild(completeAll);
+        try {
+            const { panel } = await makeManager(makeState([T('a', true)], { autoReset: false }));
+            const action = host.querySelector('#focus-task-alldone-action');
+            action.click();
+            if (pressed !== 1) throw new Error(`#completeAll pressed ${pressed} times`);
+            panel.destroy();
+            action.click();
+            if (pressed !== 1) throw new Error('the listener outlived destroy()');
         } finally { host.remove(); }
     });
 

@@ -28,6 +28,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { autoClearFields, getActiveRoutineId, getAutoClearSettings, getRoutine } from '../utils/cycleMode.js';
 import { priorityFields } from '../utils/priorityLevel.js';
 import { announce } from '../utils/announce.js';
+import { createHistoryEvent, appendHistoryEvent } from '../utils/historyEvents.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -498,6 +499,19 @@ async function spawnDueTasks(activeCycleId, templates, taskList, now, extraEligi
             Object.entries(committedUpdates).forEach(([templateId, updatedTemplate]) => {
                 cycle.recurringTemplates[templateId] = updatedTemplate;
             });
+            // In this routine's History, in this same system write (no Undo
+            // step): a reset logs a recurring task leaving ("Recurring Tasks
+            // Removed"), and until Dec 2026 nothing logged it coming back, so
+            // History showed only half of what the schedule did. Names capped
+            // as the reset's are (LIMITS.HISTORY_EVENT_TASK_NAMES); the count
+            // is exact. Words snapshotted in the routine's theme.
+            const count = tasksToActuallyAdd.length;
+            appendHistoryEvent(cycle, createHistoryEvent('recurring_tasks_returned', {
+                count,
+                taskNames: tasksToActuallyAdd.map(t => t.text).filter(Boolean).slice(0, LIMITS.HISTORY_EVENT_TASK_NAMES),
+                _taskNoun: getLabel('noun.task', { count, routineId: activeCycleId }),
+                _eventLabel: getLabel('history.recurringTasksReturned', { count, routineId: activeCycleId })
+            }));
         }, true); // Immediate save
 
         // Refresh DOM on the next tick — or after app-ready, if this spawn ran during boot

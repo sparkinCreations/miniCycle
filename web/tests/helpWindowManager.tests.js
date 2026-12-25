@@ -385,6 +385,26 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         assert(parts.icon === 'edit', `empty list icon should be 'edit', got: ${parts.icon}`);
     });
 
+    // Dec 2026 review: with everything checked in Manual Cycle the line said
+    // "All tasks complete! • 3 cycles completed" and never what to press.
+    await test('all checked: Manual Cycle and To-Do say which button to press, by its name in the view; Auto Cycle keeps the count', async () => {
+        const { themeWordVars } = await import('../modules/labels/themeWords.js');
+        const step = (key, buttonKey) => getLabel(key, { vars: themeWordVars({ button: getLabel(buttonKey).replace(/\s*\n\s*/g, ' ') }) });
+        const done = makeTasks(3, 3);
+        const manual = makeManager({ tasks: done, routine: { autoReset: false, deleteCheckedTasks: false } }).manager.getCurrentStatusMessage();
+        assert(manual.cta === step('help.allCompleteNextCycle', 'action.completeCycle'), `Manual Cycle, Home View: "${manual.cta}"`);
+        const todo = makeManager({ tasks: done, routine: { autoReset: false, deleteCheckedTasks: true } }).manager.getCurrentStatusMessage();
+        assert(todo.cta === step('help.allCompleteNextTodo', 'action.clearCompletedTasks'), `To-Do, Home View: "${todo.cta}"`);
+        assert(todo.ctaIcon === 'broom', `To-Do icon: ${todo.ctaIcon}`);
+        document.body.classList.add(DOM_CLASSES.FOCUS_MODE);
+        try {
+            const focus = makeManager({ tasks: done, routine: { autoReset: false, deleteCheckedTasks: false } }).manager.getCurrentStatusMessage();
+            assert(focus.cta === step('help.allCompleteNextCycle', 'focusMode.cycleActionLabel'), `Focus View names its round button: "${focus.cta}"`);
+        } finally { document.body.classList.remove(DOM_CLASSES.FOCUS_MODE); }
+        const auto = makeManager({ tasks: done, cycleCount: 4, routine: { autoReset: true, deleteCheckedTasks: false } }).manager.getCurrentStatusMessage();
+        assert(!/Tap|Click/.test(auto.cta) && auto.cta.includes('4'), `Auto Cycle: "${auto.cta}"`);
+    });
+
     await test('status line counts remaining tasks from state', () => {
         const { manager } = makeManager({ tasks: makeTasks(5, 2) });
         const parts = manager.getCurrentStatusMessage();
@@ -430,7 +450,9 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
     });
 
     await test('status line uses the singular for one cycle', () => {
-        const { manager } = makeManager({ tasks: makeTasks(3, 3), cycleCount: 1 });
+        // Auto Cycle: with every task checked, Manual Cycle and To-Do show what
+        // to press there instead of the count (Dec 2026).
+        const { manager } = makeManager({ tasks: makeTasks(3, 3), cycleCount: 1, routine: { autoReset: true } });
         const parts = manager.getCurrentStatusMessage();
         assert(parts.cta.includes('1 cycle completed'), `cta was "${parts.cta}"`);
     });

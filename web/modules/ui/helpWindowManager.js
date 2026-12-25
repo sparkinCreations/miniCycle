@@ -44,7 +44,7 @@ import { UI_TIMEOUTS, INTERVALS, LIMITS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, AP
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon as getSvgIcon } from '../utils/icons.js';
 import { runsAsInstalledApp } from '../utils/userManualLink.js';
-import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { getActiveRoutineId, getRoutine, getCycleMode } from '../utils/cycleMode.js';
 import { themeWordVars } from '../labels/themeWords.js';
 import { announce } from '../utils/announce.js';
 import { appShortcutText, undoShortcutText } from '../utils/keyboardNav.js';
@@ -621,6 +621,11 @@ export class HelpWindowManager {
         this._focusOnHandler = () => this._maybeIntroduceTaskTab();
         document.addEventListener(EVENTS.PANEL_CAROUSEL_CHANGED, this._carouselHandler);
         document.addEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._focusOnHandler);
+        // The status line names the button to press, which differs between the
+        // views (_allCompleteNextStep): redraw it when the view changes.
+        this._viewChangeHandler = () => this.updateConstantMessage();
+        document.addEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._viewChangeHandler);
+        document.addEventListener(EVENTS.FOCUS_MODE_DEACTIVATED, this._viewChangeHandler);
     }
 
     // ── the status line ──────────────────────────────────────────────────────
@@ -717,11 +722,11 @@ export class HelpWindowManager {
      * What the status line reports, read from state (never from the page: the
      * page holds only what is drawn right now). Before state is ready every
      * figure is zero.
-     * @returns {{total: number, completed: number, cycleCount: number, cleared: number, isToDo: boolean, size: string}}
+     * @returns {{total: number, completed: number, cycleCount: number, cleared: number, isToDo: boolean, mode: string, size: string}}
      * @private
      */
     _statusFacts() {
-        const facts = { total: 0, completed: 0, cycleCount: 0, cleared: 0, isToDo: false, size: '' };
+        const facts = { total: 0, completed: 0, cycleCount: 0, cleared: 0, isToDo: false, mode: 'auto', size: '' };
         const routine = this._openRoutine();
         if (!routine) return facts;
 
@@ -729,6 +734,7 @@ export class HelpWindowManager {
         facts.cycleCount = routine.cycleCount || 0;
         facts.cleared = routine.clearedTasks?.totalCleared || 0;
         facts.isToDo = routine.deleteCheckedTasks === true;
+        facts.mode = getCycleMode(routine);
         // Routine size = routine data only (~ indicates estimate).
         // Undo cache deliberately excluded — it's a separate transient
         // store, and including it made this figure disagree with the
@@ -772,6 +778,26 @@ export class HelpWindowManager {
     }
 
     /**
+     * What to press when every task is checked, naming the button on screen:
+     * Home View's Complete Cycle / Clear Completed Tasks, or in Focus View its
+     * round button by its caption (one line, as its Switch Mode dialog does —
+     * focusMode._modeDescription). null in Auto Cycle, which resets itself.
+     * @param {string} mode - getCycleMode()
+     * @returns {string|null}
+     * @private
+     */
+    _allCompleteNextStep(mode) {
+        if (mode !== 'manual' && mode !== 'todo') return null;
+        const isToDo = mode === 'todo';
+        const inFocusView = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
+        const buttonKey = inFocusView
+            ? (isToDo ? 'focusMode.clearActionLabel' : 'focusMode.cycleActionLabel')
+            : (isToDo ? 'action.clearCompletedTasks' : 'action.completeCycle');
+        const button = getLabel(buttonKey).replace(/\s*\n\s*/g, ' ');
+        return getLabel(isToDo ? 'help.allCompleteNextTodo' : 'help.allCompleteNextCycle', { vars: themeWordVars({ button }) });
+    }
+
+    /**
      * Build the parts of the current status message.
      * Returns a structured object so the renderer can wrap the leading
      * icon and the storage-size suffix in their own spans (used by
@@ -779,7 +805,7 @@ export class HelpWindowManager {
      * @returns {{icon: string, body: string, cta: string, ctaIcon?: string, size: string}}
      */
     getCurrentStatusMessage() {
-        const { total: totalTasks, completed: completedTasks, cycleCount, cleared: clearedTasksCount, isToDo: isToDoMode, size: routineSize } = this._statusFacts();
+        const { total: totalTasks, completed: completedTasks, cycleCount, cleared: clearedTasksCount, isToDo: isToDoMode, mode, size: routineSize } = this._statusFacts();
         const remaining = totalTasks - completedTasks;
 
         // Mode-aware progress text: show cleared tasks in To-Do mode, cycles in other modes
@@ -805,7 +831,18 @@ export class HelpWindowManager {
         }
 
         if (remaining === 0 && totalTasks > 0) {
-            return { icon: 'trophy', body: getLabel('help.allComplete', { vars: themeWordVars() }), cta: progressText, ctaIcon: progressIcon, size: routineSize };
+            // Manual Cycle and To-Do wait for a press: say which, in place of
+            // the progress count (Dec 2026 review: "All tasks complete! • 3
+            // cycles completed" left the next step to be found). Auto Cycle
+            // resets by itself and keeps the count.
+            const nextStep = this._allCompleteNextStep(mode);
+            return {
+                icon: 'trophy',
+                body: getLabel('help.allComplete', { vars: themeWordVars() }),
+                cta: nextStep || progressText,
+                ctaIcon: nextStep ? (mode === 'todo' ? 'broom' : 'mode-auto') : progressIcon,
+                size: routineSize
+            };
         }
 
         const remainingText = getLabel('help.tasksRemaining', { vars: { remaining, taskWord: getLabel('noun.task', { count: remaining }) } });
@@ -1801,6 +1838,11 @@ export class HelpWindowManager {
         if (this._carouselHandler) {
             document.removeEventListener(EVENTS.PANEL_CAROUSEL_CHANGED, this._carouselHandler);
             this._carouselHandler = null;
+        }
+        if (this._viewChangeHandler) {
+            document.removeEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._viewChangeHandler);
+            document.removeEventListener(EVENTS.FOCUS_MODE_DEACTIVATED, this._viewChangeHandler);
+            this._viewChangeHandler = null;
         }
         if (this._focusOnHandler) {
             document.removeEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._focusOnHandler);

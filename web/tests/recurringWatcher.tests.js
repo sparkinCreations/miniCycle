@@ -138,6 +138,31 @@ export async function runRecurringWatcherTests(resultsDiv) {
         eq(cyc.recurringTemplates.t1.nextScheduledOccurrence, NOW + 60000, 'next occurrence advanced');
     });
 
+    // Dec 2026 review: History logged a recurring task leaving and never its
+    // return.
+    await test('a return is logged in the routine\'s History, in the same write: names and count', async () => {
+        const as = cycleState({ t1: dueTemplate('t1'), t2: dueTemplate('t2') }, []);
+        let writes = 0;
+        const deps = makeDeps({ AppState: as });
+        deps.updateAppState = async (producer, immediate, options) => { writes++; if (options?.system !== true) throw new Error('not a system write'); return as.update(producer); };
+        mod.setRecurringWatcherDependencies(deps);
+        const r = await mod.catchUpMissedRecurringTasks();
+        eq(r.added, 2, 'added two');
+        eq(writes, 1, 'one write for the tasks and their entry');
+        const events = as.get().data.routine.c1.history?.events || [];
+        eq(events.length, 1, 'one entry for the batch');
+        eq(events[0].type, 'recurring_tasks_returned', 'type');
+        eq(events[0].details.count, 2, 'count');
+        eq(events[0].details.taskNames.join(','), 'T-t1,T-t2', 'names');
+    });
+
+    await test('nothing due: nothing logged', async () => {
+        const as = cycleState({ t1: dueTemplate('t1', { nextScheduledOccurrence: NOW + 999999 }) }, []);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: as }));
+        await mod.catchUpMissedRecurringTasks();
+        eq((as.get().data.routine.c1.history?.events || []).length, 0, 'no entry');
+    });
+
     await test('a recreated instance clears in EVERY mode, whatever the template map says', async () => {
         // A recurring pin is one choice for all modes, so a single false key
         // would spawn the task already pinned — and paused (Oct 2026).

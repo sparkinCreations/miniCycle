@@ -1622,6 +1622,7 @@ export const DOM_CLASSES = Object.freeze({
     AUTO_CYCLE_MODE: 'auto-cycle-mode',
     MANUAL_CYCLE_MODE: 'manual-cycle-mode',
     TODO_MODE_MODE: 'todo-mode-mode',
+    FOCUS_TASK_ALLDONE_ACTION: 'focus-task-alldone-action',   /* that button: placed by focus-task-panel.css, drawn by .btn.btn-primary, its glyph sized with Home View's (buttons.css) */
     ACTION_PLAYING: 'is-acting',   /* Complete Cycle / Clear button: its glyph's press animation is running */
     ACTION_GLYPH: 'action-glyph',   /* the Complete Cycle / Clear button's glyph (ui/completeAllButton.js); the press animation targets it */
     ACTION_GLYPH_BROOM: 'action-glyph-broom',   /* …the To-Do 🧹 */
@@ -2253,6 +2254,7 @@ export const DOM_IDS = Object.freeze({
     FOCUS_TASK_ALLDONE: 'focus-task-alldone',
     FOCUS_TASK_ALLDONE_TEXT: 'focus-task-alldone-text',
     FOCUS_TASK_ALLDONE_HINT: 'focus-task-alldone-hint',
+    FOCUS_TASK_ALLDONE_ACTION: 'focus-task-alldone-action',   // the finished card's Complete Cycle / Clear Completed Tasks button (Manual Cycle, To-Do)
     FOCUS_TASK_CELEBRATION: 'focus-task-celebration',
     FOCUS_TASK_CELEBRATION_TEXT: 'focus-task-celebration-text',
     FOCUS_TASK_CELEBRATION_MARK: 'focus-task-celebration-mark',         // the green check (or the theme's mark) above it, as the Home View badge draws it

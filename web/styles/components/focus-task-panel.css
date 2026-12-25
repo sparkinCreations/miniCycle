@@ -394,6 +394,13 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     --focus-card-glow-color: var(--color-blue-3b82f6-a90p9);
 }
 
+/* The finished card's Complete Cycle / Clear Completed Tasks button
+   (focusTaskPanel._renderAllDoneAction): placed under "All tasks complete!";
+   .btn.btn-primary draws it, buttons.css sizes its glyph as on Home View. */
+.focus-task-alldone .focus-task-alldone-action {
+    margin-top: var(--space-4);
+}
+
 /* When the card is in all-done or celebration state, the task-facing controls
    are hidden by JS via .hidden on each — keep layout stable via min height. */
 .focus-task-card {

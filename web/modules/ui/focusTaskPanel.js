@@ -48,6 +48,8 @@ import { getActiveRoutine, getActiveRoutineId, getAllDoneHintKey, getCycleMode, 
 import { getTaskOption, getTaskOptionsForRoutine, applyTaskOptionState } from '../task/taskOptionRegistry.js';
 import { renderTaskNotes, clearTaskNotesOn } from '../task/taskNoteRegistry.js';
 import { renderRoutineFooters, getRoutineFooterCelebrationLines, onRoutineFootersRendered } from './routineFooterRegistry.js';
+import { renderCompleteAllButton } from './completeAllButton.js';
+import { replayAnimationClass } from '../utils/motionPreference.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION
@@ -90,6 +92,9 @@ export class FocusTaskPanel {
         this._subscribed = false;
         this._onStateChange = this._onStateChange.bind(this);
         this._boundComplete = () => this._completeCurrent();
+        this._boundAllDoneAction = () => this._runAllDoneAction();
+        /** Focus was on the finished card's button when it was pressed: give it to task 1 after. */
+        this._refocusAfterAction = false;
         this._boundPrev = () => this._step(-1);
         this._boundNext = () => this._step(1);
         // Vertical swipe-to-skip (touch): swipe up = next, down = previous
@@ -166,6 +171,7 @@ export class FocusTaskPanel {
             }
         }
         completeBtn?.removeEventListener('click', this._boundComplete);
+        this.elements.alldoneAction?.removeEventListener('click', this._boundAllDoneAction);
         prevBtn?.removeEventListener('click', this._boundPrev);
         nextBtn?.removeEventListener('click', this._boundNext);
         panel?.removeEventListener('touchstart', this._boundTouchStart);
@@ -277,6 +283,7 @@ export class FocusTaskPanel {
             alldoneHint.textContent = tasks.length
                 ? getLabel(getAllDoneHintKey(this._getActiveCycle().cycle))
                 : getLabel('empty.noTasksHintSwipe');
+            this._renderAllDoneAction(tasks.length > 0 ? getCycleMode(this._getActiveCycle().cycle) : null);
             card.classList.remove('focus-task-completed');
             // An EMPTY routine gets no card chrome — a white card wrapped around
             // "your routine is empty" is a container drawing attention to its own
@@ -295,6 +302,12 @@ export class FocusTaskPanel {
         alldone.classList.add(DOM_CLASSES.HIDDEN);
         card.classList.remove(DOM_CLASSES.FOCUS_TASK_EMPTY);
         taskFacing.forEach(el => el.classList.remove(DOM_CLASSES.HIDDEN));
+        if (this._refocusAfterAction) {
+            // The finished card's button had focus and is gone with the card:
+            // hand it to the new cycle's first task, not to <body>.
+            this._refocusAfterAction = false;
+            completeBtn.focus();
+        }
 
         const index = tasks.indexOf(task);
         position.textContent = getLabel('focusTask.position', {
@@ -656,6 +669,44 @@ export class FocusTaskPanel {
     }
 
     /**
+     * The finished card's own button: the routine's next step, where the user
+     * is already looking (Dec 2026 review — the card said "Use the cycle
+     * button" and the user still had to find it at the bottom right). Manual
+     * Cycle: Complete Cycle; To-Do: Clear Completed Tasks — Home View's names
+     * and glyphs (renderCompleteAllButton), in the theme's words. It replaces
+     * the hint that pointed at the button. Auto Cycle resets by itself and an
+     * empty routine has nothing to finish: no button, the hint stays.
+     * @param {'auto'|'manual'|'todo'|null} mode - null: no tasks
+     * @private
+     */
+    _renderAllDoneAction(mode) {
+        const { alldoneAction, alldoneHint } = this.elements;
+        if (!alldoneAction) return;
+        const offered = mode === 'manual' || mode === 'todo';
+        alldoneAction.classList.toggle(DOM_CLASSES.HIDDEN, !offered);
+        alldoneHint?.classList.toggle(DOM_CLASSES.HIDDEN, offered);
+        if (!offered) return;
+        const isToDo = mode === 'todo';
+        renderCompleteAllButton(alldoneAction, isToDo, getLabel(isToDo ? 'action.clearCompletedTasks' : 'action.completeCycle'));
+        alldoneAction.dataset.mode = mode;
+    }
+
+    /**
+     * The finished card's button pressed: exactly what Home View's button and
+     * Focus View's bottom-right one do — the same #completeAll press, so its
+     * confirmation, celebration and Undo come along unchanged.
+     * @private
+     */
+    _runAllDoneAction() {
+        const btn = this.elements.alldoneAction;
+        if (!btn) return;
+        replayAnimationClass(btn, DOM_CLASSES.ACTION_PLAYING,
+            btn.dataset.mode === 'todo' ? '--anim-action-sweep' : '--anim-action-spin');
+        this._refocusAfterAction = document.activeElement === btn;
+        this.deps.getElementById(DOM_IDS.COMPLETE_ALL)?.click();
+    }
+
+    /**
      * What the card shows only while it shows a task: position, name, Complete
      * task, the plugins' buttons (and the notes beside them) and the arrows.
      * One list, for render() and the celebration alike.
@@ -776,6 +827,7 @@ export class FocusTaskPanel {
             alldone: byId(DOM_IDS.FOCUS_TASK_ALLDONE),
             alldoneText: byId(DOM_IDS.FOCUS_TASK_ALLDONE_TEXT),
             alldoneHint: byId(DOM_IDS.FOCUS_TASK_ALLDONE_HINT),
+            alldoneAction: byId(DOM_IDS.FOCUS_TASK_ALLDONE_ACTION),
             celebration: byId(DOM_IDS.FOCUS_TASK_CELEBRATION),
             celebrationText: byId(DOM_IDS.FOCUS_TASK_CELEBRATION_TEXT),
             celebrationSummary: byId(DOM_IDS.FOCUS_TASK_CELEBRATION_SUMMARY),
@@ -804,6 +856,7 @@ export class FocusTaskPanel {
         const add = this.deps.safeAddEventListener
             || ((el, ev, fn, opts) => el.addEventListener(ev, fn, opts));
         add(this.elements.completeBtn, 'click', this._boundComplete);
+        if (this.elements.alldoneAction) add(this.elements.alldoneAction, 'click', this._boundAllDoneAction);
         add(this.elements.prevBtn, 'click', this._boundPrev);
         add(this.elements.nextBtn, 'click', this._boundNext);
         // Vertical swipe-to-skip — scoped to the PANEL element (not document),

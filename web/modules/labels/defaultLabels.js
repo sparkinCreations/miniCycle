@@ -3003,6 +3003,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskDeleted:          'Task Deleted',
         taskEdited:           'Task Edited',
         recurringTasksRemoved: 'Recurring Tasks Removed',
+        recurringTasksReturned: { one: 'Recurring Task Returned', other: 'Recurring Tasks Returned' },   // the schedule brought it back (recurringWatcher)
         tasksRemovedOnReset:  'Tasks Removed on Reset',
         // The daily auto-uncheck (dailyResetManager): a scheduled action, logged so
         // it can be found after its notice is gone (Dec 2026).
@@ -3264,6 +3265,10 @@ export const DEFAULT_LABELS = deepFreeze({
         clearedPartSeparator: '·',   // set between spaces by the renderer
         addFirstTask:      'Add your first task to get started!',
         allComplete:       'All {taskWord} complete!',
+        // After allComplete in Manual Cycle / To-Do: the button to press, by the
+        // name it has on screen ({button}: Home View's, or Focus View's round one).
+        allCompleteNextCycle: { touch: 'Tap {button} to start the next {cycleOne}', pointer: 'Click {button} to start the next {cycleOne}' },
+        allCompleteNextTodo:  { touch: 'Tap {button} to clear them', pointer: 'Click {button} to clear them' },
         tasksRemaining:    '{remaining} {taskWord} remaining',
         clearFirst:        'Clear your first completed {taskOne}!',
         completeFirst:     'Complete your first {cycleOne}!',

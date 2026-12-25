@@ -100,6 +100,7 @@ export class HistoryManager {
             'task_deleted': 'history.taskDeleted',
             'task_edited': 'history.taskEdited',
             'recurring_tasks_removed': 'history.recurringTasksRemoved',
+            'recurring_tasks_returned': 'history.recurringTasksReturned',
             'tasks_removed_on_reset': 'history.tasksRemovedOnReset',
             'tasks_auto_unchecked': 'history.tasksAutoUnchecked',
             'task_priority_set': 'history.taskPrioritySet',
@@ -1033,6 +1034,7 @@ export class HistoryManager {
             'task_deleted': '🗑️',
             'task_edited': '✏️',
             'recurring_tasks_removed': '🔁',
+            'recurring_tasks_returned': '🔁',
             'tasks_removed_on_reset': getSvgIcon('broom-color'),   // an SVG: 🧹 is an empty box on older devices
             'tasks_auto_unchecked': '⏰',
             'task_priority_set': '⚠️',
@@ -1052,6 +1054,7 @@ export class HistoryManager {
             'task_deleted': getLabel('history.taskDeleted'),
             'task_edited': getLabel('history.taskEdited'),
             'recurring_tasks_removed': getLabel('history.recurringTasksRemoved'),
+            'recurring_tasks_returned': getLabel('history.recurringTasksReturned'),
             'tasks_removed_on_reset': getLabel('history.tasksRemovedOnReset'),
             'tasks_auto_unchecked': getLabel('history.tasksAutoUnchecked'),
             'task_priority_set': getLabel('history.taskPrioritySet'),
