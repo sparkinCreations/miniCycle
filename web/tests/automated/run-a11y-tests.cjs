@@ -322,10 +322,20 @@ async function run() {
                 const toggle = document.getElementById('toggle-task-input-btn');
                 const row = document.getElementById('task-input-row');
                 if (!toggle || !row) return 'no Add Tasks toggle';
-                if (!row.classList.contains('hidden')) toggle.click();   // start from hidden
+                if (!row.classList.contains('hidden')) document.getElementById('hide-task-input-btn').click();   // start from hidden (the × hides it)
                 toggle.click();
-                const synchronous = document.activeElement?.id === 'taskInput';
-                return synchronous ? 'ok' : `focus after the click was on ${document.activeElement?.id || document.activeElement?.tagName}`;
+                if (document.activeElement?.id !== 'taskInput') return `focus after the click was on ${document.activeElement?.id || document.activeElement?.tagName}`;
+                // Pressed again with the bar up: in Home View it stays and the
+                // cursor goes back to it; Focus View's ⋯ item is still a switch.
+                document.activeElement.blur();
+                toggle.click();
+                if (document.body.classList.contains('focus-mode')) {
+                    if (!row.classList.contains('hidden')) return 'pressed again in Focus View, the bar stayed';
+                    toggle.click();   // leave it showing, as it was
+                    return 'ok';
+                }
+                if (row.classList.contains('hidden')) return 'pressed again, Add Tasks hid the bar';
+                return document.activeElement?.id === 'taskInput' ? 'ok' : `pressed again, focus was on ${document.activeElement?.id || document.activeElement?.tagName}`;
             });
             if (r === 'ok') console.log(`   ${colors.green}✅${colors.reset} Add Tasks focuses the task input within the click`);
             else { console.log(`   ${colors.red}❌ Add Tasks: ${r}${colors.reset}`); failures.push(`Add Tasks focus: ${r}`); }

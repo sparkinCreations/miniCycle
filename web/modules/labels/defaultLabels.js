@@ -1811,7 +1811,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskOptionsTitle:        'Add or remove task option buttons',
         recurring:               'Recurring',
         recurringTitle:          'Manage recurring tasks',
-        inputBarTitle:           'Show or hide the task input bar',
+        inputBarTitle:           'Open the add-task bar and start typing',
         enterFocusView:          'Focus View',
         enterFocusViewTitle:     'Hide chrome and focus on the task list',
         modeRadioGroupAria:      'Switch routine mode',
@@ -2584,7 +2584,7 @@ export const DEFAULT_LABELS = deepFreeze({
         exportData:     'Export Data',
         taskOrderGame:  'Task Order Game',
         userManual:     'User Manual',
-        toggleInput:    'Toggle Task Input',
+        toggleInput:    'Add {tasks}',
         taskOptions:    'Task Options',
         // One tip, on the first switch between the three views (it was one per
         // view, so the first three switches each raised a notification).

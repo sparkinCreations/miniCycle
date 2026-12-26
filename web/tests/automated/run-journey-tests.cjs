@@ -7297,6 +7297,23 @@ async function journeyTaskInputHideButton(browser, baseURL) {
         record('the × is named and has a tooltip', s.name === 'Hide Add Task Bar' && s.title === 'Hide Add Task Bar',
             `aria-label "${s.name}", title "${s.title}"`);
 
+        // Home View's menu items add, never hide: with the bar up they still
+        // read Add Tasks, and pressing one keeps the bar and puts the cursor in it.
+        const items = await page.evaluate(() => {
+            const plus = document.getElementById('toggle-task-input-text')?.textContent || '';
+            const menu = document.getElementById('menu-toggle-input-bar-text')?.textContent || '';
+            document.activeElement?.blur?.();
+            document.getElementById('menu-toggle-input-bar').click();
+            return { plus, menu };
+        });
+        await page.waitForTimeout(400);
+        s = await look();
+        record('with the bar up, Home View\'s items read Add Tasks', items.plus === 'Add Tasks' && items.menu === 'Add Tasks',
+            `+ menu "${items.plus}", main menu "${items.menu}"`);
+        record('the main menu\'s Add Tasks keeps the bar and puts the cursor in it', !s.hidden && s.active === 'taskInput',
+            `hidden=${s.hidden}, focus on ${s.active}`);
+        await showBar();
+
         await page.focus('#addTaskBtn');
         await page.keyboard.press('Tab');
         s = await look();
@@ -7346,7 +7363,11 @@ async function journeyTaskInputNoticeQuietsAfterFour(browser, baseURL) {
     const pressToggle = async () => {
         await dismissToasts();
         await page.waitForTimeout(200);
-        await page.evaluate(() => document.getElementById('toggle-task-input-btn').click());
+        // Home View: Add Tasks shows the bar, its × hides it (Dec 2026).
+        await page.evaluate(() => {
+            const shown = !document.getElementById('task-input-row').classList.contains('hidden');
+            document.getElementById(shown ? 'hide-task-input-btn' : 'toggle-task-input-btn').click();
+        });
         await page.waitForTimeout(500);
         return noticeRe.test(await page.evaluate(() => document.getElementById('notification-container')?.textContent || ''));
     };

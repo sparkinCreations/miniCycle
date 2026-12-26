@@ -19,7 +19,7 @@ import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, EVENTS, LIMITS } from
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { ModePicker, MODE_PICKER_ICONS } from './modePicker.js';
-import { themeWordVars, inputBarToggleLabel } from '../labels/themeWords.js';
+import { themeWordVars, addTasksLabel } from '../labels/themeWords.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine, getRoutines, syncTaskAutoClear, getCycleMode, offersRoutineMode } from '../utils/cycleMode.js';
 
 const MODE_LABEL_KEYS = Object.freeze({ 'auto-cycle': 'mode.auto', 'manual-cycle': 'mode.manual', 'todo-mode': 'mode.todo' });
@@ -1168,9 +1168,11 @@ export class ModeManager {
             // Update button text and visibility based on state
             // Use CSS class toggle (visibility:hidden) instead of display:none to prevent CLS
             this._updateTaskInputVisibility = (isVisible) => {
-                if (toggleText) toggleText.textContent = inputBarToggleLabel(isVisible);
+                // Home View's items always add (the × hides the bar there);
+                // Focus View's ⋯ item names the switch itself (focusMode).
+                if (toggleText) toggleText.textContent = addTasksLabel();
                 const menuText = this.deps.getElementById(DOM_IDS.MENU_TOGGLE_INPUT_BAR_TEXT);
-                if (menuText) menuText.textContent = inputBarToggleLabel(isVisible);
+                if (menuText) menuText.textContent = addTasksLabel();
                 // Remove inline display style if present (from initial HTML)
                 if (taskInput.style.display) {
                     taskInput.style.display = '';
@@ -1197,10 +1199,29 @@ export class ModeManager {
             const initialVisible = this._shouldShowTaskInput(activeCycle);
             this._updateTaskInputVisibility(initialVisible);
 
+            // Every way in presses this button: the + menu's item, the main
+            // menu's, Quick Actions, Alt+Shift+I and Focus View's ⋯ menu. In
+            // Home View it ADDS — shows the bar if it is hidden and puts the
+            // cursor in it — and only the × hides the bar; Focus View, which
+            // has no + button, keeps it a switch (the user's call, Dec 2026).
             this.deps.safeAddEventListener(toggleTaskInputBtn, 'click', async () => {
                 const currentVisible = !taskInput.classList.contains(DOM_CLASSES.HIDDEN);
-                const newVisible = !currentVisible;
+                const inFocusMode = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
+                const newVisible = inFocusMode ? !currentVisible : true;
+                if (newVisible === currentVisible) {
+                    // Home View with the bar already up: just go to it.
+                    this._closeQuickActionsMenu?.();
+                    this._switchToRoutineViewIfElsewhere();
+                    this._focusTaskTextInput();
+                    return;
+                }
+                await this._setTaskInputShown(newVisible);
+            });
 
+            // Shows or hides the bar and saves it on the routine — the one path
+            // for the button above and the × below, so the saved setting and
+            // the teaching notice cannot drift between them.
+            this._setTaskInputShown = async (newVisible) => {
                 // Update UI immediately
                 this._updateTaskInputVisibility(newVisible);
                 this._closeQuickActionsMenu?.();
@@ -1210,18 +1231,8 @@ export class ModeManager {
                 // call, Nov 2026). Hiding it leaves the user where they are.
                 if (newVisible) this._switchToRoutineViewIfElsewhere();
 
-                // Focus the text input when showing the input bar — in the
-                // tap itself: iOS opens the keyboard only for a focus() made
-                // inside the user's gesture, and the frame-later focus left the
-                // bar shown but not focused there (Nov 2026 QA report). The
-                // frame-later try stays as a fallback for a bar still hidden.
-                if (newVisible) {
-                    const textInput = this.deps.getElementById(DOM_IDS.TASK_INPUT);
-                    textInput?.focus();
-                    if (textInput && document.activeElement !== textInput) {
-                        requestAnimationFrame(() => textInput.focus());
-                    }
-                }
+                // Cursor in the bar, before any await (see _focusTaskTextInput).
+                if (newVisible) this._focusTaskTextInput();
 
                 // The "Task input shown / hidden" notification is a teaching
                 // message: it shows for the first few presses, then goes quiet
@@ -1258,19 +1269,18 @@ export class ModeManager {
                         UI_TIMEOUTS.NOTIFICATION_EXTENDED
                     );
                 }
-            });
+            };
 
-            // The × inside the bar hides it (Dec 2026). It presses the same
-            // switch as every other way in (the three menus, Quick Actions,
-            // Alt+Shift+I), so the routine's saved setting, the teaching notice
-            // and the Quick Actions count all follow without a second copy.
+            // The × inside the bar hides it (Dec 2026) — in Home View the only
+            // way to. It does not press the button above (that one adds in
+            // Home View, and its Quick Actions count is for the menus' item).
             // Focus then moves to the button that brings the bar back: the ×
             // is hidden with the bar, and focus left on it drops to the page.
             const hideBtn = this.deps.getElementById(DOM_IDS.HIDE_TASK_INPUT_BTN);
             if (hideBtn) {
                 this.deps.safeAddEventListener(hideBtn, 'click', () => {
                     if (taskInput.classList.contains(DOM_CLASSES.HIDDEN)) return;
-                    toggleTaskInputBtn.click();
+                    this._setTaskInputShown(false);
                     const inFocusMode = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
                     const reopenId = inFocusMode ? DOM_IDS.FOCUS_MODE_MENU_BTN : DOM_IDS.QUICK_ACTIONS_BTN;
                     this.deps.getElementById(reopenId)?.focus();
@@ -1295,6 +1305,21 @@ export class ModeManager {
             });
         }
 
+    }
+
+    /**
+     * Put the cursor in the add-task bar — in the tap itself: iOS opens the
+     * keyboard only for a focus() made inside the user's gesture, and the
+     * frame-later focus left the bar shown but not focused there (Nov 2026 QA
+     * report). The frame-later try stays as a fallback for a bar still hidden.
+     * @private
+     */
+    _focusTaskTextInput() {
+        const textInput = this.deps.getElementById(DOM_IDS.TASK_INPUT);
+        textInput?.focus();
+        if (textInput && document.activeElement !== textInput) {
+            requestAnimationFrame(() => textInput.focus());
+        }
     }
 
     /**

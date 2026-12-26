@@ -27,7 +27,7 @@ import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, STORAGE_KEYS, UI_TIMEOUTS, MILESTO
 import { attachLongPressHint } from '../utils/longPressHint.js';
 import { createDIModule, optional } from '../core/diBase.js';
 import { getLabel } from '../labels/labelResolver.js';
-import { themeWordVars, inputBarToggleLabel, plusButtonHintHtml } from '../labels/themeWords.js';
+import { themeWordVars, inputBarToggleLabel, addTasksLabel, plusButtonHintHtml } from '../labels/themeWords.js';
 import { createIconElement } from '../utils/icons.js';
 import { setIconAndText } from '../utils/themeIcon.js';
 import { renderCompleteAllButton } from '../ui/completeAllButton.js';
@@ -253,15 +253,12 @@ function _refreshLiveLensLabels() {
         appSubtitle.textContent = getLabel('nav.appSubtitle');
     }
 
-    // Quick-action "Add Task" / "Hide Task Input" button text
+    // Home View's "Add Tasks" items (the + menu's and the main menu's): they
+    // always add — the × on the bar hides it (modeManager).
     const addTaskText = _deps.getElementById(DOM_IDS.TOGGLE_TASK_INPUT_TEXT);
-    if (addTaskText) {
-        const taskInputContainer = _deps.querySelector(DOM_SELECTORS.TASK_INPUT);
-        const isTaskInputVisible = taskInputContainer && !taskInputContainer.classList.contains(DOM_CLASSES.HIDDEN);
-        addTaskText.textContent = inputBarToggleLabel(!!isTaskInputVisible);
-        const menuInputBar = _deps.getElementById(DOM_IDS.MENU_TOGGLE_INPUT_BAR_TEXT);
-        if (menuInputBar) menuInputBar.textContent = inputBarToggleLabel(!!isTaskInputVisible);
-    }
+    if (addTaskText) addTaskText.textContent = addTasksLabel();
+    const menuInputBar = _deps.getElementById(DOM_IDS.MENU_TOGGLE_INPUT_BAR_TEXT);
+    if (menuInputBar) menuInputBar.textContent = addTasksLabel();
 
     // Complete-all button text ("Complete Cycle" → "Complete Habits" etc.)
     const completeBtn = _deps.getElementById(DOM_IDS.COMPLETE_ALL);

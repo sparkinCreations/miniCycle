@@ -1302,7 +1302,7 @@ export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
     function inputBarFixture(startView) {
         const host = document.createElement('div');
         host.innerHTML = '<button id="quick-actions-btn"></button><div id="quick-actions-menu"></div>'
-            + '<button id="toggle-task-input-btn"></button><div class="task-input hidden"><input id="taskInput"></div>';
+            + '<button id="toggle-task-input-btn"></button><div class="task-input hidden"><input id="taskInput"><button id="hide-task-input-btn"></button></div>';
         document.body.appendChild(host);
         const view = { id: startView, shown: 0 };
         setModeManagerDependencies(createMockDeps({
@@ -1313,8 +1313,9 @@ export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
         const manager = new ModeManager();
         manager.setupQuickActionsButton();
         const toggle = () => host.querySelector('#toggle-task-input-btn').click();
+        const hide = () => host.querySelector('#hide-task-input-btn').click();
         const barShown = () => !host.querySelector('.task-input').classList.contains('hidden');
-        return { view, toggle, barShown, remove: () => { manager.destroy(); host.remove(); } };
+        return { view, toggle, hide, barShown, remove: () => { manager.destroy(); host.remove(); } };
     }
 
     await test('input bar: shown from Focus View\'s Task view → the routine view', async () => {
@@ -1326,16 +1327,39 @@ export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
         } finally { f.remove(); }
     });
 
-    await test('input bar: shown from Stats → the routine view; hidden from Stats → stays in Stats', async () => {
+    await test('input bar: shown from Stats → the routine view; hidden (×) from Stats → stays in Stats', async () => {
         const f = inputBarFixture('stats-panel');
         try {
             f.toggle();   // show
             if (f.view.shown !== 1) throw new Error('showing from Stats did not go to the routine view');
             f.view.id = 'stats-panel';
-            f.toggle();   // hide
+            f.hide();     // the ×
             if (f.barShown()) throw new Error('bar not hidden');
             if (f.view.shown !== 1 || f.view.id !== 'stats-panel') throw new Error('hiding moved the user out of Stats');
         } finally { f.remove(); }
+    });
+
+    await test('input bar: Home View\'s Add Tasks never hides it — pressed again it goes to the bar', async () => {
+        const f = inputBarFixture('task-view');
+        try {
+            f.toggle();   // show
+            f.view.id = 'stats-panel';
+            f.toggle();   // again, from Stats, with the bar up
+            if (!f.barShown()) throw new Error('Add Tasks hid the bar in Home View');
+            if (f.view.shown !== 1) throw new Error('pressing it again did not go back to the routine view');
+            if (document.activeElement?.id !== 'taskInput') throw new Error('cursor not in the bar');
+        } finally { f.remove(); }
+    });
+
+    await test('input bar: in Focus View the same button is still a switch', async () => {
+        const f = inputBarFixture('task-view');
+        document.body.classList.add('focus-mode');
+        try {
+            f.toggle();
+            if (!f.barShown()) throw new Error('bar not shown');
+            f.toggle();
+            if (f.barShown()) throw new Error('Focus View\'s item did not hide the bar');
+        } finally { document.body.classList.remove('focus-mode'); f.remove(); }
     });
 
     await test('input bar: shown from the routine view → no view change', async () => {

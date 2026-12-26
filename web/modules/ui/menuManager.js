@@ -285,9 +285,10 @@ export class MenuManager {
 
         replaceStoredEventListener(deleteBtn, "click", "__miniCycleMenuManagerClickHandler", () => this.deleteAllTasks());
 
-        // Show/Hide Input Bar — delegates to the existing quick-action toggle
-        // button so we don't duplicate the toggle logic. Same pattern as
-        // quickActionsManager 'toggleTaskInput' and the focus-mode menu.
+        // Add Tasks — delegates to the + menu's item so we don't duplicate its
+        // logic (it opens the bar and puts the cursor in it; the × hides it).
+        // Same pattern as quickActionsManager 'toggleTaskInput' and the
+        // focus-mode menu, where the same button is still a switch.
         replaceStoredEventListener(toggleInputBarBtn, "click", "__miniCycleMenuManagerClickHandler", () => {
             this.hideMainMenu();
             // Defer one tick so the menu-close transition starts before the

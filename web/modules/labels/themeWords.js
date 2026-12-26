@@ -82,6 +82,11 @@ export function cycleCompletionMessage({ removed = 0, unchecked = 0, total = 0, 
  * @param {boolean} isVisible - whether the bar is showing now
  * @returns {string}
  */
+/** Home View's item for the bar: it always adds ("Add Habits"); the × hides it. */
+export function addTasksLabel() {
+    return getLabel('nav.addTasks', { vars: themeWordVars() });
+}
+
 export function inputBarToggleLabel(isVisible) {
     return getLabel(isVisible ? 'nav.hideAddTaskBar' : 'nav.addTasks', { vars: themeWordVars() });
 }

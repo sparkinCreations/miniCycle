@@ -683,7 +683,7 @@ export const KEYBOARD_SHORTCUTS = Object.freeze({
     OPEN_ROUTINE:     'KeyO',   // open the routine switcher
     NEXT_MODE:        'KeyM',   // Auto Cycle → Manual Cycle → To-Do → Auto Cycle
     FOCUS_VIEW:       'KeyF',   // Focus View on / off
-    TOGGLE_INPUT_BAR: 'KeyI',   // show / hide the add-task input bar
+    TOGGLE_INPUT_BAR: 'KeyI',   // Add Tasks: opens the bar (Focus View: show / hide)
     USER_MANUAL:      'KeyU',   // open the user manual
     PREVIOUS_ROUTINE: 'BracketLeft',    // the routine used before this one (Recent order)
     NEXT_ROUTINE:     'BracketRight',   // the other way, wrapping from the newest to the oldest
