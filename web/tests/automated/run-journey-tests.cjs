@@ -9468,6 +9468,78 @@ async function journeyRecurringFormRoundTrip(browser, baseURL) {
     return { name: 'a saved recurring schedule survives being opened and applied untouched', failures };
 }
 
+// ── Two tabs add a task at the same moment: nothing is lost without a word ──
+// Dec 2026 review: a task added in each tab at the same instant was stored in
+// only one, and the other tab dropped its task silently. Each tab's saved
+// copy looked older than the other's EDIT (saves are debounced), so the later
+// edit overwrote the earlier save and the earlier tab then adopted it with
+// nothing unsaved to warn about. Now a write this tab has not seen is never
+// saved over: the tab that loses adopts the stored copy and says so
+// (notify.multiTabConflict). Three rounds; in each, both tabs must end with
+// what storage holds, and any tab whose task is not stored must have shown the
+// warning.
+async function journeySimultaneousAddTwoTabs(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, A, B } = await openTwoTabsOnSeed(browser, baseURL, (doc) => {
+        Object.assign(doc.settings, { onboardingCompleted: true, guidedTourStep: 'done', tourPromptsEnabled: false, focusModeActive: false });
+    });
+    const watchWarnings = (p) => p.evaluate(() => {
+        window.__conflictWarnings = 0;
+        new MutationObserver(() => {
+            document.querySelectorAll('.notification').forEach(n => {
+                if (!n.__counted && /another tab/i.test(n.textContent)) { n.__counted = true; window.__conflictWarnings++; }
+            });
+        }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    const addAt = (p, text) => p.evaluate(async (text) => {
+        const url = (q) => (globalThis.__MC_MODULE_MAP && globalThis.__MC_MODULE_MAP[q]) || `${q}?v=${globalThis.APP_VERSION}`;
+        const { getStateManager } = await import(url('/modules/core/appState.js'));
+        // The add the task bar makes: a producer, saved on the normal debounce.
+        await getStateManager().update(d => {
+            const r = d.data.routine[d.appState.activeRoutineId];
+            r.tasks.push({ id: 'sim-' + Math.random().toString(36).slice(2), text, completed: false, dueDate: null, priority: null,
+                remindersEnabled: false, recurring: false, recurringSettings: {}, autoClear: { cycle: false, todo: true }, schemaVersion: 2 });
+        });
+    }, text);
+    const inMemory = (p) => p.evaluate(async () => {
+        const url = (q) => (globalThis.__MC_MODULE_MAP && globalThis.__MC_MODULE_MAP[q]) || `${q}?v=${globalThis.APP_VERSION}`;
+        const { getStateManager } = await import(url('/modules/core/appState.js'));
+        const d = getStateManager().get();
+        return d.data.routine[d.appState.activeRoutineId].tasks.map(t => t.text);
+    });
+    const stored = (p) => p.evaluate(() => {
+        const d = JSON.parse(localStorage.getItem('miniCycleData'));
+        return d.data.routine[d.appState.activeRoutineId].tasks.map(t => t.text);
+    });
+    try {
+        await A.waitForTimeout(1500);
+        for (let round = 1; round <= 3; round++) {
+            // A warning still on screen swallows a repeat (notifications skip an
+            // identical one), so each round starts with none showing.
+            await Promise.all([A, B].map(p => p.evaluate(() => document.querySelectorAll('#notification-container .notification').forEach(n => n.remove()))));
+            await watchWarnings(A); await watchWarnings(B);
+            const a = `Round ${round} from A`, b = `Round ${round} from B`;
+            await Promise.all([addAt(A, a), addAt(B, b)]);
+            await A.waitForTimeout(2500);
+            const store = await stored(A);
+            const [memA, memB] = [await inMemory(A), await inMemory(B)];
+            const [warnA, warnB] = [await A.evaluate(() => window.__conflictWarnings), await B.evaluate(() => window.__conflictWarnings)];
+            record(`round ${round}: at least one tab's task is stored`, store.includes(a) || store.includes(b), `stored: ${store.join(' | ')}`);
+            record(`round ${round}: both tabs hold what storage holds`,
+                JSON.stringify(memA) === JSON.stringify(store) && JSON.stringify(memB) === JSON.stringify(store),
+                `stored ${store.length}, A ${memA.length}, B ${memB.length}`);
+            const kept = `A kept ${store.includes(a)} warned ${warnA}; B kept ${store.includes(b)} warned ${warnB}`;
+            record(`round ${round}: a tab whose task was not kept said so`,
+                (store.includes(a) || warnA > 0) && (store.includes(b) || warnB > 0), kept);
+            record(`round ${round}: a tab whose task was kept was not warned`,
+                (!store.includes(a) || warnA === 0) && (!store.includes(b) || warnB === 0), kept);
+        }
+    } finally {
+        await context.close();
+    }
+    return { name: 'two tabs adding a task at the same moment lose nothing without a word', failures };
+}
+
 const JOURNEYS = [
     { name: 'Browse Routines: device default, list hand-over, wheel, keys, swipe, setting', fn: journeyBrowseRoutines },
     { name: 'Open Routine with many routines: fast first open, keyboard, phone layout', fn: journeySwitcherManyRoutines },
@@ -9491,6 +9563,7 @@ const JOURNEYS = [
     { name: 'a due recurring task comes back once with two tabs open', fn: journeyRecurringTwoTabs },
     { name: 'a saved recurring schedule survives being opened and applied untouched', fn: journeyRecurringFormRoundTrip },
     { name: 'another tab\'s change shows on screen, and two tabs settle', fn: journeyOtherTabScreenFollows },
+    { name: 'two tabs adding a task at the same moment lose nothing without a word', fn: journeySimultaneousAddTwoTabs },
     { name: 'the task bar notification goes quiet after four presses; tours bring it back', fn: journeyTaskInputNoticeQuietsAfterFour },
     { name: 'pre-2.5 leftovers are never migrated or deleted', fn: journeyLegacyLeftoversUntouched },
     { name: 'priority levels follow the theme', fn: journeyPriorityLevelsFollowTheme },

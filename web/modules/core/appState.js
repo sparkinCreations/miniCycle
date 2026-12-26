@@ -149,6 +149,18 @@ class MiniCycleState {
         // can't distinguish "another tab saved" from "our own rapid-fire saves",
         // so every save stamps metadata.lastModifiedBy with this id.
         this._tabId = `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        // Which stored document this tab holds. Every save() names its write
+        // (metadata.saveId) and the write it was based on (metadata.basedOn);
+        // _syncedSaveId is the id of the document this tab last read, wrote or
+        // adopted, _lastWriteId this tab's own last write. Times cannot order
+        // two tabs' saves: metadata.lastModified is the EDIT time and saves are
+        // debounced, and each tab keeps its own copy of localStorage that hears
+        // of the other's write a moment later, so two tabs saving at once both
+        // read the old value and both wrote. The later edit's tab kept its task,
+        // the other adopted that copy with nothing unsaved to warn about, and a
+        // task vanished without a word (Dec 2026 review).
+        this._syncedSaveId = null;
+        this._lastWriteId = null;
         // Set when another tab cleared the saved data (a factory reset or a
         // restore) while this tab was open; a refresh starts a new page without
         // it. The state can be adopted again afterwards, but the screen still
@@ -462,7 +474,91 @@ class MiniCycleState {
      * restore) can't stack duplicate global listeners. destroy() clears the flag.
      * @private
      */
+    /**
+     * Write this.data, named: the write's id and the one it was based on go
+     * into the stored copy only, for every tab's unseen-write checks (see
+     * _syncedSaveId). Throws what setItem throws (save() handles a full store).
+     * @private
+     */
+    _writeNamedSave() {
+        const saveId = `${this._tabId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        this.deps.storage.setItem(STORAGE_KEYS.DATA, JSON.stringify({
+            ...this.data,
+            metadata: { ...this.data.metadata, saveId, basedOn: this._syncedSaveId }
+        }));
+        this._syncedSaveId = saveId;
+        this._lastWriteId = saveId;
+    }
+
+    /**
+     * The document to judge for a storage event: the store's current value when
+     * it is a named write other than the event's (two tabs writing at once can
+     * deliver an event after a later write; an event is never newer than the
+     * store), else the event's.
+     * @param {string} eventValue - event.newValue
+     * @returns {Object} the parsed document
+     * @private
+     */
+    _currentStoredDoc(eventValue) {
+        try {
+            const current = this.deps.storage.getItem(STORAGE_KEYS.DATA);
+            if (current && current !== eventValue) {
+                const parsed = JSON.parse(current);
+                if (parsed?.metadata?.saveId) return parsed;
+            }
+        } catch { /* unreadable store: judge the event's copy */ }
+        return JSON.parse(eventValue);
+    }
+
+    /** @private @returns {boolean} `doc` is the named write this tab holds */
+    _holdsDoc(doc) {
+        return !!doc?.metadata?.saveId && doc.metadata.saveId === this._syncedSaveId;
+    }
+
+    /**
+     * Whether the stored `doc` may be another tab's write that save() must not
+     * write over: newer by edit time, or a named write this tab has not seen —
+     * never the document this tab already holds.
+     * @private
+     * @param {Object} doc
+     * @param {boolean} newerByEditTime
+     * @returns {boolean}
+     */
+    _mayConflict(doc, newerByEditTime) {
+        if (this._holdsDoc(doc)) return false;
+        return newerByEditTime || this._isUnseenWrite(doc);
+    }
+
+    /** @private @returns {boolean} `doc` is a named write this tab has not seen */
+    _isUnseenWrite(doc) {
+        return !!doc?.metadata?.saveId && doc.metadata.saveId !== this._syncedSaveId;
+    }
+
+    /**
+     * Whether `doc` replaced this tab's last save without having seen it: this
+     * tab held its own write, and `doc` was based on something else.
+     * @private
+     * @returns {boolean}
+     */
+    _overwroteOurLastSave(doc) {
+        return this._isUnseenWrite(doc) && !!this._lastWriteId
+            && this._syncedSaveId === this._lastWriteId
+            && doc.metadata.basedOn !== this._lastWriteId;
+    }
+
+    /**
+     * Record that this tab now holds the stored document `doc` (just read,
+     * adopted or written). See _syncedSaveId.
+     * @param {Object|null} doc - The stored document
+     * @private
+     */
+    _markSynced(doc) {
+        this._syncedSaveId = doc?.metadata?.saveId || null;
+    }
+
     _registerPersistenceListeners() {
+        // Every load path ends here with this.data parsed from storage.
+        this._markSynced(this.data);
         if (this._persistenceListenersRegistered) return;
         this._persistenceListenersRegistered = true;
 
@@ -537,7 +633,13 @@ class MiniCycleState {
             }
 
             try {
-                const externalData = JSON.parse(event.newValue);
+                // The document in storage NOW when it is a named write other
+                // than the event's: two tabs writing at once can deliver an event
+                // after a later write, and the stored value is the one every tab
+                // must end on (an event is never newer than the store).
+                const externalData = this._currentStoredDoc(event.newValue);
+                // Already the document this tab holds (its own write, or one it adopted).
+                if (this._holdsDoc(externalData)) return;
                 // Another tab upgraded and wrote a newer document: stop here —
                 // do not adopt it, and (via _blockOnNewerData) stop saving over it.
                 if (classifyStoredVersion(externalData) === 'newer') {
@@ -552,16 +654,24 @@ class MiniCycleState {
                 }
                 const externalTimestamp = externalData?.metadata?.lastModified || 0;
                 const ourTimestamp = this.data?.metadata?.lastModified || 0;
+                // A named write this tab has not seen is the current document,
+                // whatever the edit times say...
+                const unseenWrite = this._isUnseenWrite(externalData);
+                // ...and if it was not based on this tab's own last write, that
+                // write was overwritten: this tab's change is gone and must say so.
+                const overwroteOurs = this._overwroteOurLastSave(externalData);
 
-                // Only reload if external data is newer
-                if (externalTimestamp > ourTimestamp) {
+                // Reload if external data is newer, or a write this tab has not seen
+                if (externalTimestamp > ourTimestamp || unseenWrite) {
 
-                    // If we have unsaved changes, warn user
-                    if (this.isDirty) {
+                    // If we have unsaved changes, or our last save was written over, warn user
+                    if (this.isDirty || overwroteOurs) {
                         console.warn('⚠️ Multi-tab conflict: Local unsaved changes will be overwritten');
                         if (this.deps.showNotification) {
+                            // Unsaved edits dropped, or a save of ours written over
+                            // by another tab's save made at the same moment.
                             this.deps.showNotification(
-                                getLabel('notify.multiTabConflict'),
+                                getLabel(this.isDirty ? 'notify.multiTabConflict' : 'notify.multiTabOverwritten'),
                                 'warning',
                                 UI_TIMEOUTS.NOTIFICATION_SLOW
                             );
@@ -581,6 +691,7 @@ class MiniCycleState {
                     this.data = this._ensureMetadata(externalData);
                     this.isDirty = false;
                     this.lastSavedTimestamp = externalTimestamp;
+                    this._markSynced(externalData);
 
                     // Notify subscribers of the change — marked as another tab's.
                     this.notifyListeners(previousData, this.data, { external: true });
@@ -1201,9 +1312,10 @@ class MiniCycleState {
                     const storedData = JSON.parse(currentStored);
                     const storedTimestamp = storedData?.metadata?.lastModified || 0;
                     const ourTimestamp = this.data?.metadata?.lastModified || 0;
-
-                    // If stored data is newer, check if it's a real conflict or just rapid saves
-                    if (storedTimestamp > ourTimestamp) {
+                    // If stored data is newer, or is a write this tab has not seen,
+                    // check if it's a real conflict or just rapid saves. The
+                    // document this tab already holds never is, whatever its time.
+                    if (this._mayConflict(storedData, storedTimestamp > ourTimestamp)) {
                         const diff = storedTimestamp - ourTimestamp;
 
                         // A real conflict is a newer write from ANOTHER tab. When the
@@ -1248,6 +1360,7 @@ class MiniCycleState {
                             this.data = this._ensureMetadata(storedData);
                             this.isDirty = false;
                             this.lastSavedTimestamp = storedTimestamp;
+                            this._markSynced(storedData);
                             this._hideSavingIndicator();
                             this.notifyListeners(previousData, this.data, { external: true });
                             return;
@@ -1262,7 +1375,7 @@ class MiniCycleState {
             }
 
             try {
-                this.deps.storage.setItem(STORAGE_KEYS.DATA, JSON.stringify(this.data));
+                this._writeNamedSave();
             } catch (storageError) {
                 if (this._handleQuotaError(storageError)) return;
                 throw storageError;

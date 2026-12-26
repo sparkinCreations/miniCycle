@@ -12,7 +12,9 @@ the UI rendering ghost edits (drift-review v2 §1.1). Since then (current as of 
 detection itself was hardened: the primary discriminator is now `isForeignWrite` — a per-tab
 identity stamp (`storedData.metadata.lastModifiedBy !== this._tabId`) — with the timestamp-diff
 threshold (`diff > DEBOUNCE.CONCURRENT_MOD_CONFLICT`) kept only as a fallback for stored data
-without the stamp.
+without the stamp. Since Dec 2026 a conflict is also recognised by write identity (`saveId` /
+`basedOn`, ADR-011 addendum), so two tabs saving at the same moment no longer drop one tab's edit
+silently — still last-write-wins, now always announced.
 
 What last-write-wins does **not** do: preserve the losing context's unsaved edits. Those are still
 dropped — now announced, not silent. The 2025 AppState spec

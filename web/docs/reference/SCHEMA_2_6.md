@@ -124,6 +124,8 @@ colours of the user's own, the Golden or Ocean preset is written into `settings.
     schemaVersion: "2.6",                  // Duplicated here as well as at the root
     lastModifiedBy: "tab-x7f2",            // Writing tab's id — multi-tab conflict detection
                                            // (appState.js stamps it on every save; not seeded)
+    saveId: "tab-x7f2-my3oo1te-qaqtxe",    // This write's name; basedOn: the write it started from
+    basedOn: "tab-a91c-my3onzxl-jzc177",   // (save() puts both in the stored copy; ADR-011 addendum)
     storageQuota: { /* … */ }              // Cached quota estimate (storageUtils.js; not seeded)
     // NOT here: `appVersion`, `migrationHistory` and `totalTasksCompleted` were
     // documented on metadata but nothing writes them. `totalTasksCompleted` is
@@ -332,6 +334,8 @@ Tracks application-level information and where the document came from:
 | `totalRoutinesCreated` | number | Lifetime routine creation count (create, import, duplicate, sample) |
 | `totalCyclesCompleted` | number | Seeded as `0` and kept by the migration; no module updates it |
 | `lastModifiedBy` | string | Id of the tab that last saved (multi-tab conflict detection) |
+| `saveId` | string | Name of the write that stored this document (`AppState.save()`; not seeded) |
+| `basedOn` | string\|null | The write this one started from — another tab's save that is not based on yours wrote over it (ADR-011 addendum) |
 | `storageQuota` | object | Cached storage-quota estimate (`utils/storageUtils.js`) |
 
 Not on metadata: an app version, a migration history, or `totalTasksCompleted`

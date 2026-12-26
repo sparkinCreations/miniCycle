@@ -910,6 +910,74 @@ export async function runAppStateTests(resultsDiv, isPartOfSuite = false) {
         }
     });
 
+    // ── Two tabs saving at the same moment (Dec 2026 review) ──────────────
+    // Each tab keeps its own copy of localStorage and hears of another tab's
+    // write a moment later, and lastModified is the EDIT time; so two tabs
+    // saving at once were ordered wrong, the later edit wrote over the earlier
+    // save, and the other tab's task vanished without a word. Writes are now
+    // named (metadata.saveId, basedOn) and judged by identity.
+    const namedDoc = (saveId, basedOn, theme, lastModified) => {
+        const d = createMockData();
+        d.metadata = { ...(d.metadata || {}), lastModified, lastModifiedBy: 'tab-other', saveId, basedOn };
+        d.settings.theme = theme;
+        return d;
+    };
+
+    await test('a save never writes over a named write this tab has not seen, even one with an older edit time', async () => {
+        localStorage.setItem('miniCycleData', JSON.stringify(createMockData()));
+        const warnings = [];
+        const sm = createStateManager({ showNotification: (msg, type) => warnings.push(`${type}: ${msg}`) });
+        await sm.init();
+        sm.update(d => { d.settings.theme = 'ours'; });
+        // Another tab's save lands first; its edit time is OLDER than ours.
+        const theirs = namedDoc('other-1', null, 'theirs', sm.get().metadata.lastModified - 1);
+        localStorage.setItem('miniCycleData', JSON.stringify(theirs));
+        sm.save();
+        const stored = JSON.parse(localStorage.getItem('miniCycleData'));
+        if (stored.metadata.saveId !== 'other-1') throw new Error('the other tab\'s write was saved over');
+        if (sm.get().settings.theme !== 'theirs') throw new Error('this tab did not adopt the stored document');
+        if (!warnings.some(w => /another tab/i.test(w))) throw new Error(`expected the other-tab warning, got ${JSON.stringify(warnings)}`);
+    });
+
+    await test('a later write not based on this tab\'s save is adopted and announced; one based on it is adopted quietly', async () => {
+        localStorage.setItem('miniCycleData', JSON.stringify(createMockData()));
+        const warnings = [];
+        const sm = createStateManager({ showNotification: (msg, type) => warnings.push(`${type}: ${msg}`) });
+        await sm.init();
+        sm.update(d => { d.settings.theme = 'mine'; });
+        sm.save();
+        const mine = JSON.parse(localStorage.getItem('miniCycleData')).metadata.saveId;
+        if (!mine) throw new Error('save() did not name its write');
+
+        // Based on our save: the other tab saw it, nothing of ours is lost.
+        const followUp = namedDoc('other-2', mine, 'built-on-mine', Date.now() + 10);
+        localStorage.setItem('miniCycleData', JSON.stringify(followUp));
+        sm._storageHandler({ key: 'miniCycleData', newValue: JSON.stringify(followUp) });
+        if (sm.get().settings.theme !== 'built-on-mine') throw new Error('a later write was not adopted');
+        if (warnings.length) throw new Error(`a write that included ours warned: ${JSON.stringify(warnings)}`);
+
+        // Our next save, then a write made WITHOUT seeing it (same base as ours).
+        sm.update(d => { d.settings.theme = 'mine-again'; });
+        sm.save();
+        const mine2 = JSON.parse(localStorage.getItem('miniCycleData')).metadata.saveId;
+        const clobber = namedDoc('other-3', 'other-2', 'clobbered', Date.now() - 50);
+        localStorage.setItem('miniCycleData', JSON.stringify(clobber));
+        sm._storageHandler({ key: 'miniCycleData', newValue: JSON.stringify(clobber) });
+        if (sm.get().settings.theme !== 'clobbered') throw new Error('the stored document was not adopted: the tabs now disagree');
+        if (!warnings.some(w => /same moment/i.test(w))) throw new Error(`overwritten save not announced: ${JSON.stringify(warnings)} (ours was ${mine2})`);
+    });
+
+    await test('an event for an earlier write does not undo this tab\'s later one still in storage', async () => {
+        localStorage.setItem('miniCycleData', JSON.stringify(createMockData()));
+        const sm = createStateManager({ showNotification: () => {} });
+        await sm.init();
+        sm.update(d => { d.settings.theme = 'final'; });
+        sm.save();   // this tab's write is the one in storage
+        const earlier = namedDoc('other-early', null, 'early', Date.now() - 100);
+        sm._storageHandler({ key: 'miniCycleData', newValue: JSON.stringify(earlier) });
+        if (sm.get().settings.theme !== 'final') throw new Error('adopted the earlier write over the stored one');
+    });
+
     await test('cross-tab storage adoption passes adopted state to subscribers (not undefined)', async () => {
         // Regression guard (Aug 2026 external review, Finding 1): the storage-event
         // handler adopted newer data from another tab and then called

@@ -1032,6 +1032,7 @@ export const DEFAULT_LABELS = deepFreeze({
         damagedDataHeld:         'Your saved data was damaged, and storage was too full to keep a copy before repairing it. Changes are not being saved until you save a copy of the damaged data.',
         damagedDataSaved:        'Copy saved. Your changes are being saved again.',
         multiTabConflict:        'Data updated from another tab. Your unsaved changes were overwritten.',
+        multiTabOverwritten:     'Another tab saved at the same moment, so your last change was replaced. Make it again if you still need it.',
         dataClearedElsewhere:    'All data was cleared in another tab. Refresh this tab to continue.',
         stateUpdateFailed:       'State update failed',
 

@@ -430,6 +430,23 @@ the unimplemented `mergeStates()` branch sketched in the 2025 AppState spec
 - Does **not** supersede ADR-003 (its guarantee stands and is now honored here); supersedes only
   the unimplemented 2025 merge sketch.
 
+**Addendum (Dec 2026): conflicts are detected by write identity, not time.** The policy above is
+unchanged; what counts as a conflict changed. Times cannot order two tabs' saves:
+`metadata.lastModified` is the *edit* time and saves are debounced, and each tab keeps its own copy
+of localStorage that hears of another tab's write a moment later, so two tabs saving at once both
+read the old value. A review found a task added in two tabs at the same moment kept in one and
+dropped from the other without a word. Every `save()` now names its write in the stored copy
+(`metadata.saveId`, and `metadata.basedOn`, the write it started from); each tab tracks the id it
+holds (`_syncedSaveId`) and its own last write (`_lastWriteId`).
+- `save()` never writes over a named stored write this tab has not seen (the conflict branch), and
+  never treats the document it already holds as one, whatever the edit times say.
+- The storage listener judges the store's **current** value (an event can arrive after a later
+  write), adopts a named write it has not seen, and warns (`notify.multiTabOverwritten`) when that
+  write was not based on this tab's own last save — the save that lost.
+- Documents without the names (older builds, direct repair writes) fall back to the edit-time rule.
+Pinned by the journey *two tabs adding a task at the same moment lose nothing without a word* and
+the "Two tabs saving at the same moment" tests in `appState.tests.js`.
+
 ---
 
 ## ADR-012 — Request durable origin storage (persistence); backups remain the net
