@@ -1,3 +1,16 @@
+## [2.731] - 2026-12-26
+- Add-task bar: an × that hides it
+- Blog: self-host the Inter font and the five icons; drop cdnjs and Google Fonts
+- Publish only the screenshots the site shows; trim the CSP to what is used
+- Two tabs saving at the same moment no longer lose a change silently
+- Task-row lookups no longer land on the Focus View card
+- Review fixes: Focus tip on Create, theme words for screen readers and the preview, app Reduce Motion
+- Recurring settings: the form loads every saved field and resets fully
+- Layout test: measure the onboarding box after its entrance slide
+- Onboarding walkthrough: centred on phones, readable in every theme
+- Tests: measure the Home View onboarding walkthrough (contrast + centring)
+
+
 ## [2.730] - 2026-12-25
 - Focus: the finished card carries its next step; History logs recurring returns
 - Review fixes: the cycle confirmation names removed tasks, the auto-uncheck is in History, an empty list says so
