@@ -1,0 +1,88 @@
+/* =============================================================================
+   Blog fonts and icons, self-hosted (Dec 2026)
+
+   Replaces two outside stylesheets: Google Fonts (Inter) and cdnjs (Font Awesome
+   Free 6.4.2, all.min.css + ~400 KB of webfonts). The blog's security policy in
+   web/netlify.toml no longer allows either host.
+
+   Inter: the Latin subset, weights 300/400/600/700 (from @fontsource/inter 5.3.2).
+   Font Awesome: the regular and solid fonts cut down to the FIVE icons the blog
+   uses. An icon class that is not listed below renders as an empty box: add its
+   glyph to the subset (see web/blog/README.md, "Fonts and icons") and its rule
+   here. `npm run test:site` fails when a blog page or script names an fa- icon
+   this file does not define.
+
+   Licences: ../fonts/LICENSE-inter.txt (SIL OFL 1.1),
+             ../fonts/LICENSE-font-awesome.txt (icons CC BY 4.0, fonts SIL OFL 1.1).
+   ============================================================================= */
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('../fonts/inter-300.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/inter-400.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/inter-600.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/inter-700.woff2') format('woff2');
+}
+
+/* Icons wait for their font instead of flashing a fallback letter. */
+@font-face {
+  font-family: 'Font Awesome 6 Free';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('../fonts/fa-regular-subset.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Font Awesome 6 Free';
+  font-style: normal;
+  font-weight: 900;
+  font-display: block;
+  src: url('../fonts/fa-solid-subset.woff2') format('woff2');
+}
+
+.fa-regular,
+.fa-solid {
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+  display: inline-block;
+  font-family: 'Font Awesome 6 Free';
+  font-style: normal;
+  font-variant: normal;
+  line-height: 1;
+  text-rendering: auto;
+}
+
+.fa-regular { font-weight: 400; }
+.fa-solid { font-weight: 900; }
+
+/* The icons in the subset — keep in step with the fonts. */
+.fa-calendar::before { content: "\f133"; }
+.fa-clock::before { content: "\f017"; }
+.fa-moon::before { content: "\f186"; }
+.fa-sun::before { content: "\f185"; }
+.fa-circle-half-stroke::before { content: "\f042"; }

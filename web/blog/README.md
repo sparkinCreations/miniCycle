@@ -12,6 +12,8 @@ Folder layout
   - posts/               # your .md files here
   - assets/              # images/covers used by posts
   - styles/blog.css      # shared CSS for index + posts
+  - styles/fonts.css     # self-hosted Inter + the blog's icons (see "Fonts and icons")
+  - fonts/               # the font files and their licences
   - scripts/prefs.js     # theme + text size toggle (shared)
   - scripts/build.mjs    # Markdown → HTML + SoundCloud embed
   - package.json         # local build dependencies
@@ -48,6 +50,20 @@ Build posts
 Link from index
 - Edit web/blog.html and set the card link to blog/posts/your-slug.html
 
+Fonts and icons
+- Everything is served from this site; the blog's security policy (web/netlify.toml)
+  allows no outside font or icon host, so a link to Google Fonts or cdnjs will not load.
+- Inter: Latin subset, weights 300/400/600/700, from @fontsource/inter.
+- Icons: Font Awesome Free 6.4.2, cut down to the five icons the blog uses
+  (fa-regular calendar, clock, moon, sun; fa-solid circle-half-stroke). Any other
+  fa- class renders as an empty box, and `npm run test:site` fails on it.
+- To add an icon: look up its code point in Font Awesome 6.4.2's all.min.css, rebuild
+  the subset from the package's .ttf (its .woff2 does not subset) with every code point
+  the blog needs, e.g.
+    pyftsubset fa-regular-400.ttf --unicodes=U+F133,U+F017,U+F186,U+F185 \
+      --flavor=woff2 --output-file=fonts/fa-regular-subset.woff2
+  then add its `.fa-name::before { content: "\fXXX"; }` rule to styles/fonts.css.
+
 Tips
 - Keep titles under ~65 chars for good SEO
 - Use a short excerpt (140–200 chars) to help readers scan
@@ -56,5 +72,7 @@ Tips
 
 Troubleshooting
 - If images don’t appear, check the path: posts pages are at web/blog/posts/, so images should be referenced as ../assets/<file>
-- If SoundCloud doesn’t load, confirm the track URL works in a browser and is public
+- If SoundCloud doesn’t load, confirm the track URL works in a browser and is public.
+  The blog's security policy in web/netlify.toml does not allow outside frames, so an
+  embed stays blank on the live site until that policy allows https://w.soundcloud.com
 - If build fails, ensure Node 18+ and that npm install succeeded

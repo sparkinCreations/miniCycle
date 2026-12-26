@@ -22,6 +22,10 @@
  *                     so "Show more" was counted as product-show-less (Dec 2026).
  *   Sideways scroll   the product page shipped 296px too wide for months (the
  *                     same sweep test:layout runs; see _static-pages.cjs).
+ *   Blog fonts        the blog's font and icons are self-hosted and its policy
+ *                     allows no outside host (Dec 2026). The icon font holds
+ *                     only the icons the blog uses, so a new fa- class would
+ *                     render as an empty box with no error anywhere.
  *
  * Usage:
  *   npm run test:site            # headless, spawns its own server
@@ -219,6 +223,113 @@ function testLinks() {
     }
 }
 
+// ── Blog fonts and icons ────────────────────────────────────────────────────
+// Every file that writes blog markup: the index, the posts, the post template,
+// the generator and the two scripts that set icon classes.
+function blogSources() {
+    const posts = fs.readdirSync(path.join(WEB_ROOT, 'blog/posts'))
+        .filter(name => name.endsWith('.html')).map(name => `blog/posts/${name}`);
+    return ['blog.html', ...posts, 'blog/docs/post_template.html',
+        'blog/scripts/build.mjs', 'blog/scripts/index.js', 'blog/scripts/prefs.js'];
+}
+const BLOG_PAGES = (sources) => sources.filter(rel => rel.endsWith('.html') || rel.endsWith('build.mjs'));
+const FA_STYLES = new Set(['fa-regular', 'fa-solid']);
+
+/** Each `fa-style fa-name` pair the blog writes, as "style name". */
+function blogIconPairs(sources) {
+    const pairs = new Set();
+    for (const rel of sources) {
+        for (const m of read(rel).matchAll(/\b(fa-regular|fa-solid|fa-brands|fa)\s+(fa-[a-z0-9-]+)/g)) {
+            pairs.add(`${m[1]} ${m[2]}`);
+        }
+    }
+    return [...pairs];
+}
+
+function testBlogFonts() {
+    heading('Blog: fonts and icons are served from this site');
+    const group = 'blog fonts';
+    const sources = blogSources();
+    const css = read('blog/styles/fonts.css');
+
+    for (const rel of BLOG_PAGES(sources)) {
+        const html = read(rel).replace(/<!--[\s\S]*?-->/g, '');
+        const outside = [...html.matchAll(/<link\b[^>]*\bhref=["'](https?:)?\/\/[^"']+["'][^>]*>/gi)]
+            .map(m => m[0]).filter(tag => /\brel=["']stylesheet["']/i.test(tag));
+        check(group, `${rel}: no outside stylesheet`, outside.length === 0, outside.join(' '));
+        check(group, `${rel}: links fonts.css`, /href=["'][^"']*styles\/fonts\.css["']|\$\{FONTS_PATH\}/.test(html),
+            'the page would render in a fallback font with blank icons');
+    }
+
+    const defined = new Set([...css.matchAll(/\.(fa-[a-z0-9-]+)::?before\s*\{/g)].map(m => m[1]));
+    const pairs = blogIconPairs(sources);
+    const undefinedIcons = pairs.filter(pair => {
+        const [style, name] = pair.split(' ');
+        return !FA_STYLES.has(style) || !defined.has(name);
+    });
+    check(group, `${pairs.length} icon(s) the blog uses are all in styles/fonts.css`, undefinedIcons.length === 0,
+        `not in the self-hosted set: ${undefinedIcons.join(', ')} — see web/blog/README.md, "Fonts and icons"`);
+
+    // One [[headers]] block at a time: a route without its own policy (such as
+    // /blog/docs/*) takes the site-wide one, which names no font or style host.
+    const blocks = read('netlify.toml').split('[[headers]]');
+    const policies = blocks
+        .map(block => [(block.match(/for = "(\/blog[^"]*)"/) || [])[1], (block.match(/Content-Security-Policy = "([^"]+)"/) || [])[1]])
+        .filter(([route, policy]) => route && policy);
+    check(group, 'the blog routes have their own security policy', policies.length >= 3,
+        `found ${policies.length}; expected /blog, /blog.html and /blog/posts/*`);
+    for (const [route, policy] of policies) {
+        const hosts = policy.match(/https?:\/\/[^\s;]+/g) || [];
+        check(group, `${route}: the security policy names no outside host`, hosts.length === 0, hosts.join(', '));
+    }
+}
+
+/**
+ * Each icon the blog uses must be a glyph in the subset font, not the empty
+ * box a missing one falls back to. A canvas draws the code point in the icon
+ * font and in a family that does not exist: the same pixels mean the font did
+ * not have it.
+ */
+async function testBlogIconGlyphs(context, baseURL) {
+    heading('Blog: every icon is drawn from the self-hosted icon font');
+    const group = 'blog icons';
+    const pairs = blogIconPairs(blogSources());
+    const page = await context.newPage();
+    await page.goto(`${baseURL}/blog.html`, { waitUntil: 'load', timeout: 20000 });
+    const results = await page.evaluate(async (pairList) => {
+        const out = [];
+        for (const pair of pairList) {
+            const [style, name] = pair.split(' ');
+            const el = document.createElement('i');
+            el.className = `${style} ${name}`;
+            document.body.appendChild(el);
+            const cs = getComputedStyle(el);
+            const before = getComputedStyle(el, '::before').content;
+            const ch = (before.match(/^"(.*)"$/) || [])[1] || '';
+            const weight = cs.fontWeight;
+            const family = cs.fontFamily;
+            await document.fonts.load(`${weight} 40px ${family}`, ch);
+            const draw = (fam) => {
+                const c = document.createElement('canvas');
+                c.width = 60; c.height = 60;
+                const g = c.getContext('2d');
+                g.font = `${weight} 40px ${fam}`;
+                g.fillText(ch, 5, 45);
+                return Array.from(g.getImageData(0, 0, 60, 60).data).join(',');
+            };
+            const inked = draw(family);
+            out.push({ pair, ch: ch ? ch.codePointAt(0).toString(16) : '', drawn: !!ch && inked !== draw('"no-such-font-xyz"') });
+            el.remove();
+        }
+        return out;
+    }, pairs);
+    for (const r of results) {
+        check(group, `${r.pair} (U+${r.ch.toUpperCase() || '?'}) is in the font`, r.drawn,
+            'renders as an empty box — rebuild the subset with this code point (web/blog/README.md)');
+    }
+    await page.close();
+}
+
 // ── Browser checks ──────────────────────────────────────────────────────────
 function slug(text) {
     return String(text || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -320,6 +431,7 @@ async function run() {
     testChangeDetector();
     testSearch();
     testLinks();
+    testBlogFonts();
 
     let srv;
     try {
@@ -346,6 +458,7 @@ async function run() {
 
     try {
         await testPagesLoad(context, baseURL);
+        await testBlogIconGlyphs(context, baseURL);
         await testClickTracking(context, baseURL, sent);
         await testSidewaysScroll(context, baseURL);
     } catch (e) {

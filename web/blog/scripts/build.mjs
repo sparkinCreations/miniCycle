@@ -11,6 +11,7 @@ const __dirname = path.dirname(__filename);
 const BLOG_DIR = path.resolve(__dirname, '..');
 const POSTS_DIR = path.join(BLOG_DIR, 'posts');
 const STYLES_PATH = path.relative(POSTS_DIR, path.join(BLOG_DIR, 'styles', 'blog.css'));
+const FONTS_PATH = path.relative(POSTS_DIR, path.join(BLOG_DIR, 'styles', 'fonts.css'));
 const PREFS_PATH = path.relative(POSTS_DIR, path.join(BLOG_DIR, 'scripts', 'prefs.js'));
 
 const md = new MarkdownIt({
@@ -63,9 +64,8 @@ function pageTemplate({ html, meta }) {
   <link rel="icon" type="image/png" href="../../assets/images/logo/logo.png" />
   <link rel="apple-touch-icon" href="../../assets/images/logo/logo.png" />
   <meta name="theme-color" content="#0b1220" />
+  <link rel="stylesheet" href="${FONTS_PATH}" />
   <link rel="stylesheet" href="${STYLES_PATH}" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" />
 </head>
 <body>
   <header class="site-header" role="banner">
