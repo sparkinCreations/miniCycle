@@ -179,7 +179,10 @@ export async function runRecurringPanelEventsTests(resultsDiv) {
             '<div id="yearly-day-container">' +
             '<div class="yearly-day-box" data-day="5" aria-checked="false">5</div>' +
             '</div>' +
-            `<input type="checkbox" id="yearly-apply-all" ${applyAll ? 'checked' : ''}>` +
+            // The checkbox the panel really draws (modalTemplates.js). Until Dec
+            // 2026 this fixture used "yearly-apply-all", the id the handler read
+            // and no element had, so the test passed while the feature never did.
+            `<input type="checkbox" id="yearly-apply-days-to-all" ${applyAll ? 'checked' : ''}>` +
             '<select id="yearly-month-select"><option value="3" selected>Mar</option></select>'
         );
         return deps;

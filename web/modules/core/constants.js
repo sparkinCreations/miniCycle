@@ -2175,7 +2175,6 @@ export const DOM_IDS = Object.freeze({
     YEARLY_SPECIFIC_MONTHS: 'yearly-specific-months',
     YEARLY_SPECIFIC_DAYS_LABEL: 'yearly-specific-days-label',
     YEARLY_DAYS_FOR_MONTH_LABEL: 'yearly-days-for-month-label',
-    YEARLY_APPLY_ALL: 'yearly-apply-all',
     YEARLY_APPLY_ALL_LABEL: 'yearly-apply-all-label',
     BIWEEKLY_SPECIFIC_DAYS: 'biweekly-specific-days',
     BIWEEKLY_DAY_CONTAINER: 'biweekly-day-container',

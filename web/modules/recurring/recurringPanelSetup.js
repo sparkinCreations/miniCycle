@@ -193,7 +193,7 @@ export function setupToggleCheckAll(deps, onUpdate) {
 /**
  * Setup advanced settings toggle
  * @param {Object} deps - Dependencies (getElementById, querySelectorAll, safeAddEventListener)
- * @returns {{resetAdvanced: Function}|undefined} Object with resetAdvanced callback, or undefined if toggle element not found
+ * @returns {{resetAdvanced: Function, showAdvanced: Function}|undefined} Callbacks that collapse / expand it, or undefined if toggle element not found
  */
 export function setupAdvancedToggle(deps) {
     const toggleBtn = deps.getElementById(DOM_IDS.TOGGLE_ADVANCED_SETTINGS);
@@ -261,8 +261,9 @@ export function setupAdvancedToggle(deps) {
         setAdvancedVisibility(!advancedVisible);
     });
 
-    // Expose reset for use when panel reopens
-    return { resetAdvanced: () => setAdvancedVisibility(false) };
+    // Expose reset for use when panel reopens, and a way to open it when the
+    // schedule loaded into the form uses an option inside it.
+    return { resetAdvanced: () => setAdvancedVisibility(false), showAdvanced: () => setAdvancedVisibility(true) };
 }
 
 // ============================================================================

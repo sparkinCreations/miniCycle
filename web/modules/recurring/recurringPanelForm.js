@@ -287,66 +287,64 @@ export function buildRecurringSettingsFromPanel(deps, state) {
 // FORM DATA WRITING
 // ============================================================================
 
+// Every control the builder above reads is set here, and every one is reset
+// first. Until Dec 2026 this wrote back only the frequency, the duration and
+// the time, and the reset touched three fields; the builder still read the
+// rest from whatever the form held. So a weekly Mon + Wed schedule opened after
+// a reload and applied untouched was saved as "weekly on <today>" (the
+// normaliser's default for no days), and a box ticked on one task and
+// cancelled was saved onto the next (a review reproduced both on the live
+// site). The round trip — open a saved schedule, apply it untouched, store the
+// same schedule — is pinned in recurringPanelForm.tests.js.
+
+const FREQUENCIES_WITH_TIME = ['daily', 'weekly', 'biweekly', 'monthly', 'yearly'];
+
+/** Tick or untick a checkbox and run its own change handler (visibility, exclusions). */
+function setChecked(el, checked) {
+    if (!el || el.checked === !!checked) return;
+    el.checked = !!checked;
+    el.dispatchEvent(new Event('change'));
+}
+
+/** Select or clear a day/month box the way its click handler does (class + aria-checked). */
+function setBoxSelected(box, selected) {
+    box.classList.toggle(DOM_CLASSES.SELECTED, !!selected);
+    box.setAttribute('aria-checked', selected ? 'true' : 'false');
+}
+
 /**
- * Populate recurring form with settings
- * @param {Object} deps - Dependencies (getElementById)
+ * Populate the recurring form with a saved schedule: reset it, then set every
+ * field the builder reads.
+ * @param {Object} deps - Dependencies (getElementById, querySelector, querySelectorAll)
  * @param {Object} settings - Recurring settings to populate
+ * @param {Object} state - Panel state (selectedYearlyDays)
  * @returns {void}
  */
-export function populateRecurringFormWithSettings(deps, settings) {
+export function populateRecurringFormWithSettings(deps, settings, state) {
 
     try {
-        // Frequency dropdown — dispatches 'change' to show correct frequency section
-        const frequencySelect = deps.getElementById(DOM_IDS.RECUR_FREQUENCY);
-        if (frequencySelect && settings.frequency) {
-            frequencySelect.value = settings.frequency;
-            frequencySelect.dispatchEvent(new Event('change'));
-        }
+        clearRecurringForm(deps, state);
+        if (!settings) return;
 
-        // Indefinite checkbox
-        const indefiniteCheckbox = deps.getElementById(DOM_IDS.RECUR_INDEFINITELY);
-        if (indefiniteCheckbox) {
-            indefiniteCheckbox.checked = settings.indefinitely !== false;
-            indefiniteCheckbox.dispatchEvent(new Event('change'));
-        }
-
-        // Duration type: count or until date
-        if (settings.indefinitely === false) {
-            if (settings.count) {
-                const countRadio = deps.getElementById(DOM_IDS.RECUR_COUNT_RADIO);
-                if (countRadio) {
-                    countRadio.checked = true;
-                    countRadio.dispatchEvent(new Event('change'));
-                }
-                const countInput = deps.getElementById(DOM_IDS.RECUR_COUNT_INPUT);
-                if (countInput) {
-                    countInput.value = settings.count;
-                }
-            } else if (settings.untilDate) {
-                const untilRadio = deps.getElementById(DOM_IDS.RECUR_UNTIL_RADIO);
-                if (untilRadio) {
-                    untilRadio.checked = true;
-                    untilRadio.dispatchEvent(new Event('change'));
-                }
-                const untilDateInput = deps.getElementById(DOM_IDS.RECUR_UNTIL_DATE);
-                if (untilDateInput) {
-                    untilDateInput.value = settings.untilDate;
-                }
+        // Specific dates replace the whole frequency UI.
+        if (settings.specificDates?.enabled) {
+            populateSpecificDates(deps, settings);
+        } else {
+            const frequencySelect = deps.getElementById(DOM_IDS.RECUR_FREQUENCY);
+            if (frequencySelect && settings.frequency) {
+                frequencySelect.value = settings.frequency;
+                frequencySelect.dispatchEvent(new Event('change'));
             }
-        }
-
-        // Time settings — populate if a specific time is set
-        if (settings.time && settings.useSpecificTime !== false) {
             const freq = settings.frequency || 'daily';
-            const timeCheckbox = deps.getElementById(DOM_IDS.freqSpecificTime(freq));
-            if (timeCheckbox) {
-                timeCheckbox.checked = true;
-                timeCheckbox.dispatchEvent(new Event('change'));
+            if (freq !== 'hourly' && settings.time && settings.useSpecificTime !== false) {
+                setChecked(deps.getElementById(DOM_IDS.freqSpecificTime(freq)), true);
+                const timeInput = deps.getElementById(DOM_IDS.freqTime(freq));
+                if (timeInput) timeInput.value = toTimeInputValue(settings.time);
             }
-
-            const timeInput = deps.getElementById(DOM_IDS.freqTime(freq));
-            if (timeInput) timeInput.value = toTimeInputValue(settings.time);
+            populateFrequencyOptions(deps, settings, state);
         }
+
+        populateDuration(deps, settings);
 
         // Update the summary display via callback
         di.resolve().updateRecurringSummary?.();
@@ -356,14 +354,136 @@ export function populateRecurringFormWithSettings(deps, settings) {
     }
 }
 
+function populateSpecificDates(deps, settings) {
+    setChecked(deps.getElementById(DOM_IDS.RECUR_SPECIFIC_DATES), true);   // its handler adds the first date input
+    const dates = settings.specificDates.dates || [];
+    dates.forEach((date, i) => {
+        if (i > 0) deps.getElementById(DOM_IDS.ADD_SPECIFIC_DATE)?.click();  // the Add button keeps the cap
+        const inputs = deps.querySelectorAll(DOM_SELECTORS.SPECIFIC_DATE_INPUT);
+        const input = inputs[inputs.length - 1];
+        if (input && inputs.length === i + 1) input.value = date;
+    });
+    if (settings.useSpecificTime && settings.time) {
+        setChecked(deps.getElementById(DOM_IDS.SPECIFIC_DATE_SPECIFIC_TIME), true);
+        const timeInput = deps.getElementById(DOM_IDS.SPECIFIC_DATE_TIME);
+        if (timeInput) timeInput.value = toTimeInputValue(settings.time);
+    }
+}
+
+function populateFrequencyOptions(deps, settings, state) {
+    const hourly = settings.hourly || {};
+    if (hourly.useSpecificMinute) {
+        setChecked(deps.getElementById(DOM_IDS.HOURLY_SPECIFIC_TIME), true);
+        const minute = deps.getElementById(DOM_IDS.HOURLY_MINUTE);
+        if (minute) minute.value = String(hourly.minute ?? 0);
+    }
+
+    const weeklyDays = settings.weekly?.days || [];
+    if (weeklyDays.length) {
+        setChecked(deps.getElementById(DOM_IDS.WEEKLY_SPECIFIC_DAYS), true);
+        deps.querySelectorAll(DOM_SELECTORS.WEEKLY_DAY_BOX).forEach(box => setBoxSelected(box, weeklyDays.includes(box.dataset.day)));
+    }
+
+    const week1 = settings.biweekly?.week1 || [];
+    const week2 = settings.biweekly?.week2 || [];
+    if (week1.length || week2.length) {
+        setChecked(deps.getElementById(DOM_IDS.BIWEEKLY_SPECIFIC_DAYS), true);
+        deps.querySelectorAll(DOM_SELECTORS.BIWEEKLY_DAY_BOX).forEach(box => {
+            const days = box.dataset.week === '2' ? week2 : week1;
+            setBoxSelected(box, days.includes(box.dataset.day));
+        });
+    }
+
+    const monthly = settings.monthly || {};
+    if (monthly.useWeekOfMonth) {
+        setChecked(deps.getElementById(DOM_IDS.MONTHLY_WEEK_OF_MONTH), true);
+        const ordinal = deps.getElementById(DOM_IDS.MONTHLY_WEEK_ORDINAL);
+        const day = deps.getElementById(DOM_IDS.MONTHLY_WEEK_DAY);
+        if (ordinal && monthly.weekOfMonth?.ordinal) ordinal.value = String(monthly.weekOfMonth.ordinal);
+        if (day && monthly.weekOfMonth?.day) day.value = monthly.weekOfMonth.day;
+    } else if (monthly.useSpecificDays) {
+        setChecked(deps.getElementById(DOM_IDS.MONTHLY_SPECIFIC_DAYS), true);
+        const days = (monthly.days || []).map(Number);
+        deps.querySelectorAll(DOM_SELECTORS.MONTHLY_DAY_BOX).forEach(box => setBoxSelected(box, days.includes(parseInt(box.dataset.day, 10))));
+        const lastDay = deps.getElementById(DOM_IDS.MONTHLY_LAST_DAY);
+        if (lastDay) lastDay.checked = !!monthly.lastDay;
+    }
+
+    populateYearly(deps, settings.yearly || {}, state);
+}
+
+function populateYearly(deps, yearly, state) {
+    const months = (yearly.months || []).map(Number);
+    if (!months.length) return;
+    // The day lists live in panel state, not in the boxes: set them before the
+    // months are pressed, since each press redraws the day grid from state.
+    const byMonth = yearly.daysByMonth || {};
+    const applyAll = yearly.applyDaysToAll !== false && Array.isArray(byMonth.all);
+    state.selectedYearlyDays = {};
+    if (applyAll) {
+        state.selectedYearlyDays.all = [...byMonth.all];
+        months.forEach(m => { state.selectedYearlyDays[m] = [...byMonth.all]; });
+    } else {
+        Object.keys(byMonth).forEach(k => { if (Array.isArray(byMonth[k])) state.selectedYearlyDays[k] = [...byMonth[k]]; });
+    }
+    setChecked(deps.getElementById(DOM_IDS.YEARLY_SPECIFIC_MONTHS), true);
+    // Press each month as a user does: the click handler rebuilds the month
+    // dropdown, the day grid and the labels that depend on the selection.
+    deps.querySelectorAll(DOM_SELECTORS.YEARLY_MONTH_BOX).forEach(box => {
+        if (months.includes(parseInt(box.dataset.month, 10))) box.click();
+    });
+    if (yearly.useSpecificDays) setChecked(deps.getElementById(DOM_IDS.YEARLY_SPECIFIC_DAYS), true);
+    setChecked(deps.getElementById(DOM_IDS.YEARLY_APPLY_DAYS_TO_ALL), applyAll);
+}
+
+function populateDuration(deps, settings) {
+    setChecked(deps.getElementById(DOM_IDS.RECUR_INDEFINITELY), settings.indefinitely !== false);
+    if (settings.indefinitely !== false) return;
+    if (settings.count) {
+        setChecked(deps.getElementById(DOM_IDS.RECUR_COUNT_RADIO), true);
+        const countInput = deps.getElementById(DOM_IDS.RECUR_COUNT_INPUT);
+        if (countInput) countInput.value = settings.count;
+    } else if (settings.untilDate) {
+        setChecked(deps.getElementById(DOM_IDS.RECUR_UNTIL_RADIO), true);
+        const untilDateInput = deps.getElementById(DOM_IDS.RECUR_UNTIL_DATE);
+        if (untilDateInput) untilDateInput.value = settings.untilDate;
+    }
+}
+
 /**
- * Clear/reset the recurring form
- * @param {Object} deps - Dependencies (getElementById)
+ * Whether a schedule uses an option the form keeps under Advanced: chosen
+ * days or months, or a limited duration.
+ * @param {Object|null} settings
+ * @returns {boolean}
+ */
+export function scheduleUsesAdvancedOptions(settings) {
+    if (!settings || settings.specificDates?.enabled) return false;
+    const freq = settings.frequency;
+    return settings.indefinitely === false
+        || (freq === 'weekly' && (settings.weekly?.days || []).length > 0)
+        || (freq === 'biweekly' && ((settings.biweekly?.week1 || []).length + (settings.biweekly?.week2 || []).length) > 0)
+        || (freq === 'monthly' && !!(settings.monthly?.useSpecificDays || settings.monthly?.useWeekOfMonth))
+        || (freq === 'yearly' && (settings.yearly?.months || []).length > 0);
+}
+
+/**
+ * Clear/reset the recurring form: every control the builder reads goes back
+ * to how the panel first draws it.
+ * @param {Object} deps - Dependencies (getElementById, querySelectorAll)
+ * @param {Object} [state] - Panel state (selectedYearlyDays)
  * @returns {void}
  */
-export function clearRecurringForm(deps) {
+export function clearRecurringForm(deps, state) {
 
     try {
+        // Specific dates first: unticking restores the frequency UI.
+        setChecked(deps.getElementById(DOM_IDS.RECUR_SPECIFIC_DATES), false);
+        const dateList = deps.getElementById(DOM_IDS.SPECIFIC_DATE_LIST);
+        if (dateList) dateList.innerHTML = '';
+        setChecked(deps.getElementById(DOM_IDS.SPECIFIC_DATE_SPECIFIC_TIME), false);
+        const specificTime = deps.getElementById(DOM_IDS.SPECIFIC_DATE_TIME);
+        if (specificTime) specificTime.value = '';
+
         // Reset frequency to default
         const frequencySelect = deps.getElementById(DOM_IDS.RECUR_FREQUENCY);
         if (frequencySelect) {
@@ -371,17 +491,47 @@ export function clearRecurringForm(deps) {
             frequencySelect.dispatchEvent(new Event('change'));
         }
 
-        // Reset indefinite checkbox
-        const indefiniteCheckbox = deps.getElementById(DOM_IDS.RECUR_INDEFINITELY);
-        if (indefiniteCheckbox) {
-            indefiniteCheckbox.checked = true;
-        }
+        // Time of day, per frequency
+        FREQUENCIES_WITH_TIME.forEach(freq => {
+            setChecked(deps.getElementById(DOM_IDS.freqSpecificTime(freq)), false);
+            const timeInput = deps.getElementById(DOM_IDS.freqTime(freq));
+            if (timeInput) timeInput.value = '';
+        });
 
-        // Clear repeat count
+        // Hourly minute
+        setChecked(deps.getElementById(DOM_IDS.HOURLY_SPECIFIC_TIME), false);
+        const minute = deps.getElementById(DOM_IDS.HOURLY_MINUTE);
+        if (minute) minute.value = '';
+
+        // Weekly / biweekly / monthly days
+        [DOM_IDS.WEEKLY_SPECIFIC_DAYS, DOM_IDS.BIWEEKLY_SPECIFIC_DAYS, DOM_IDS.MONTHLY_SPECIFIC_DAYS, DOM_IDS.MONTHLY_WEEK_OF_MONTH]
+            .forEach(id => setChecked(deps.getElementById(id), false));
+        [DOM_SELECTORS.WEEKLY_DAY_BOX, DOM_SELECTORS.BIWEEKLY_DAY_BOX, DOM_SELECTORS.MONTHLY_DAY_BOX]
+            .forEach(sel => deps.querySelectorAll(sel).forEach(box => setBoxSelected(box, false)));
+        const lastDay = deps.getElementById(DOM_IDS.MONTHLY_LAST_DAY);
+        if (lastDay) lastDay.checked = false;
+        const ordinal = deps.getElementById(DOM_IDS.MONTHLY_WEEK_ORDINAL);
+        if (ordinal) ordinal.selectedIndex = 0;
+        const weekDay = deps.getElementById(DOM_IDS.MONTHLY_WEEK_DAY);
+        if (weekDay) weekDay.selectedIndex = 0;
+
+        // Yearly: unpress the months (their handler rebuilds the dropdown and
+        // labels), then drop the day lists and redraw the grid.
+        setChecked(deps.getElementById(DOM_IDS.YEARLY_APPLY_DAYS_TO_ALL), false);
+        setChecked(deps.getElementById(DOM_IDS.YEARLY_SPECIFIC_DAYS), false);
+        deps.querySelectorAll(DOM_SELECTORS.YEARLY_MONTH_BOX_SELECTED).forEach(box => box.click());
+        setChecked(deps.getElementById(DOM_IDS.YEARLY_SPECIFIC_MONTHS), false);
+        if (state) state.selectedYearlyDays = {};
+        deps.querySelectorAll(DOM_SELECTORS.YEARLY_DAY_BOX).forEach(box => setBoxSelected(box, false));
+
+        // Duration, as the template draws it: indefinite, with "a number of
+        // times" chosen and set to 1 for when that is unticked.
+        setChecked(deps.getElementById(DOM_IDS.RECUR_INDEFINITELY), true);
+        setChecked(deps.getElementById(DOM_IDS.RECUR_COUNT_RADIO), true);
         const countInput = deps.getElementById(DOM_IDS.RECUR_COUNT_INPUT);
-        if (countInput) {
-            countInput.value = '';
-        }
+        if (countInput) countInput.value = '1';
+        const untilDate = deps.getElementById(DOM_IDS.RECUR_UNTIL_DATE);
+        if (untilDate) untilDate.value = '';
 
     } catch (error) {
         console.error('Error clearing form:', error);

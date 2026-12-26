@@ -437,18 +437,72 @@ export async function runRecurringPanelFormTests(resultsDiv) {
         }
     });
 
-    await test('clearRecurringForm resets frequency=daily, indefinite=true, count cleared', () => {
+    await test('clearRecurringForm resets frequency=daily, indefinite=true, count back to the template\'s 1', () => {
         const deps = mount(
             '<select id="recur-frequency"><option value="daily">daily</option><option value="weekly" selected>weekly</option></select>' +
             '<input type="checkbox" id="recur-indefinitely">' +
+            '<input type="radio" name="d" id="recur-count-radio"><input type="radio" name="d" id="recur-until-radio" checked>' +
             '<input id="recur-count-input" value="9">'
         );
         try {
-            mod.clearRecurringForm(deps);
+            mod.clearRecurringForm(deps, { selectedYearlyDays: { 3: [4] } });
             if (sandbox.querySelector('#recur-frequency').value !== 'daily') throw new Error('frequency not reset');
             if (sandbox.querySelector('#recur-indefinitely').checked !== true) throw new Error('indefinite not reset');
-            if (sandbox.querySelector('#recur-count-input').value !== '') throw new Error('count not cleared');
+            if (sandbox.querySelector('#recur-count-radio').checked !== true) throw new Error('count radio not reset');
+            if (sandbox.querySelector('#recur-count-input').value !== '1') throw new Error('count not reset to 1');
         } finally { unmount(); }
+    });
+
+    // The two bugs a Dec 2026 review reproduced on the live site.
+    const DAY_BOXES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+        .map(d => `<div class="weekly-day-box" data-day="${d}" aria-checked="false"></div>`).join('');
+    const WEEKLY_FORM =
+        '<select id="recur-frequency"><option value="daily">daily</option><option value="weekly">weekly</option></select>' +
+        '<input type="checkbox" id="recur-indefinitely" checked>' +
+        '<input type="checkbox" id="daily-specific-time"><input type="time" id="daily-time">' +
+        '<input type="checkbox" id="weekly-specific-time"><input type="time" id="weekly-time">' +
+        '<input type="checkbox" id="weekly-specific-days">' + DAY_BOXES;
+
+    await test('populate restores saved weekly days into a fresh form (reopen after reload)', () => {
+        mod.setFormActions({ updateRecurringSummary: null, normalizeRecurringSettings: null });
+        const deps = mount(WEEKLY_FORM);
+        try {
+            mod.populateRecurringFormWithSettings(deps, {
+                frequency: 'weekly', indefinitely: true, useSpecificTime: true,
+                time: { hour: 3, minute: 0, meridiem: 'PM', military: false },
+                weekly: { days: ['Mon', 'Wed'] }
+            }, { selectedYearlyDays: {} });
+            const built = mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} });
+            if (built.weekly.days.join() !== 'Mon,Wed') throw new Error(`days=${built.weekly.days.join()}`);
+            if (!built.useSpecificTime || built.time.hour !== 3 || built.time.meridiem !== 'PM') throw new Error(`time=${JSON.stringify(built.time)}`);
+            if (!sandbox.querySelector('#weekly-specific-days').checked) throw new Error('specific-days box not ticked');
+            if (sandbox.querySelector('.weekly-day-box[data-day="Mon"]').getAttribute('aria-checked') !== 'true') throw new Error('Mon not announced as checked');
+        } finally { unmount(); }
+    });
+
+    await test('populate leaves no box from the last task: a ticked time is unticked when the schedule has none', () => {
+        mod.setFormActions({ updateRecurringSummary: null, normalizeRecurringSettings: null });
+        const deps = mount(WEEKLY_FORM);
+        try {
+            // Task A: the time box ticked, Monday chosen, then Cancel (nothing saved).
+            sandbox.querySelector('#daily-specific-time').checked = true;
+            sandbox.querySelector('.weekly-day-box[data-day="Mon"]').classList.add('selected');
+            // Task B: daily, no time.
+            mod.populateRecurringFormWithSettings(deps, { frequency: 'daily', indefinitely: true, time: null }, { selectedYearlyDays: {} });
+            const built = mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} });
+            if (built.useSpecificTime || built.time) throw new Error(`task B got a time: ${JSON.stringify(built.time)}`);
+            if (sandbox.querySelector('.weekly-day-box.selected')) throw new Error('a day box stayed selected');
+        } finally { unmount(); }
+    });
+
+    await test('scheduleUsesAdvancedOptions: days, months and a limited duration open Advanced; a plain daily does not', () => {
+        const f = mod.scheduleUsesAdvancedOptions;
+        if (f({ frequency: 'daily', indefinitely: true })) throw new Error('plain daily');
+        if (!f({ frequency: 'weekly', indefinitely: true, weekly: { days: ['Mon'] } })) throw new Error('weekly days');
+        if (!f({ frequency: 'daily', indefinitely: false, count: 3 })) throw new Error('limited duration');
+        if (!f({ frequency: 'yearly', indefinitely: true, yearly: { months: [4] } })) throw new Error('yearly months');
+        if (f({ frequency: 'weekly', specificDates: { enabled: true }, weekly: { days: ['Mon'] } })) throw new Error('specific dates hide Advanced');
+        if (f(null)) throw new Error('null');
     });
 
     await test('build → populate → build round-trip preserves count', () => {

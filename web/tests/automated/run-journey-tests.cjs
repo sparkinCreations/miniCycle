@@ -9312,6 +9312,132 @@ async function journeyRoutineKeepsItsSearch(browser, baseURL) {
     return { name: 'each routine keeps its own search, across switches and a reload', failures };
 }
 
+// ── A saved recurring schedule survives being opened and applied untouched ──
+// Dec 2026 review: the settings form wrote back only frequency, duration and
+// time, and its reset touched three fields, while Apply read every option
+// from the form. A weekly Mon + Wed task reopened after a reload and applied
+// without a change was saved as "weekly on <today>"; a time box ticked on one
+// task and cancelled was saved onto the next. Each kind of schedule here is
+// seeded through the app's state, the page reloaded (a fresh form), the task
+// opened through Change Settings and applied untouched: the stored schedule
+// must not move. Then the cancelled-tick case.
+async function journeyRecurringFormRoundTrip(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const T = (hour, minute, meridiem) => ({ hour, minute, meridiem, military: false });
+    const FIXTURES = [
+        ['weekly Mon + Wed at 3 PM', { frequency: 'weekly', indefinitely: true, useSpecificTime: true, time: T(3, 0, 'PM'), weekly: { days: ['Mon', 'Wed'] } }],
+        ['biweekly Mon / Thu', { frequency: 'biweekly', indefinitely: true, biweekly: { week1: ['Mon'], week2: ['Thu'], referenceDate: '2026-11-02T10:00:00.000Z' } }],
+        ['monthly 1st, 15th and last day', { frequency: 'monthly', indefinitely: true, monthly: { useSpecificDays: true, days: [1, 15], lastDay: true } }],
+        ['monthly 2nd Tuesday at 9:30 AM', { frequency: 'monthly', indefinitely: true, useSpecificTime: true, time: T(9, 30, 'AM'), monthly: { useWeekOfMonth: true, weekOfMonth: { ordinal: '2', day: 'Tue' } } }],
+        ['yearly Mar + Jun, the 5th of both', { frequency: 'yearly', indefinitely: true, yearly: { months: [3, 6], useSpecificDays: true, applyDaysToAll: true, daysByMonth: { all: [5] } } }],
+        ['yearly Mar 1st and Jun 10th', { frequency: 'yearly', indefinitely: true, yearly: { months: [3, 6], useSpecificDays: true, applyDaysToAll: false, daysByMonth: { 3: [1], 6: [10] } } }],
+        ['hourly at :15', { frequency: 'hourly', indefinitely: true, hourly: { useSpecificMinute: true, minute: 15 } }],
+        ['two dates at 6 PM', { frequency: 'daily', indefinitely: true, useSpecificTime: true, time: T(6, 0, 'PM'), specificDates: { enabled: true, dates: ['2027-01-10', '2027-02-14'] } }],
+        ['daily, 5 times', { frequency: 'daily', indefinitely: false, count: 5 }],
+        ['daily until a date', { frequency: 'daily', indefinitely: false, untilDate: '2027-03-01' }]
+    ];
+    const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys)
+        : (v && typeof v === 'object') ? Object.keys(v).sort().reduce((o, k) => { o[k] = sortKeys(v[k]); return o; }, {}) : v;
+    // What the schedule means. The normaliser stamps biweekly.referenceDate with
+    // "now" on every save, used only by a biweekly schedule; and week-of-month
+    // wins over specific days in the matcher, so the form keeps them exclusive.
+    const meaning = (raw) => {
+        const c = JSON.parse(JSON.stringify(raw));
+        if (c.frequency !== 'biweekly' && c.biweekly) delete c.biweekly.referenceDate;
+        if (c.monthly && c.monthly.useWeekOfMonth) delete c.monthly.useSpecificDays;
+        return JSON.stringify(sortKeys(c));
+    };
+    try {
+        const seed = async (settingsA) => {
+            await page.evaluate(async (settingsA) => {
+                const url = (p) => (globalThis.__MC_MODULE_MAP && globalThis.__MC_MODULE_MAP[p]) || `${p}?v=${globalThis.APP_VERSION}`;
+                const { normalizeRecurringSettings } = await import(url('/modules/recurring/recurringSettings.js'));
+                const { getStateManager } = await import(url('/modules/core/appState.js'));
+                await getStateManager().update((d) => {
+                    Object.assign(d.settings, { onboardingCompleted: true, guidedTourStep: 'done', tourPromptsEnabled: false, focusModeActive: false, taskTabIntroduced: true });
+                    const r = d.data.routine[d.appState.activeRoutineId];
+                    r.recurringTemplates = r.recurringTemplates || {};
+                    const set = (task, raw) => {
+                        const n = normalizeRecurringSettings(raw);
+                        if (raw.biweekly && raw.biweekly.referenceDate) n.biweekly.referenceDate = raw.biweekly.referenceDate;
+                        task.recurring = true;
+                        task.recurringSettings = n;
+                        r.recurringTemplates[task.id] = Object.assign({}, r.recurringTemplates[task.id] || {}, { id: task.id, text: task.text, recurring: true, recurringSettings: n });
+                    };
+                    set(r.tasks[0], settingsA);
+                    set(r.tasks[1], { frequency: 'daily', indefinitely: true });
+                }, true);
+            }, settingsA);
+            await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
+            await bootApp(page);
+            await page.waitForTimeout(800);
+            for (let i = 0; i < 3; i++) {
+                if (!(await page.evaluate(() => !!document.querySelector('dialog[open]')))) break;
+                await page.keyboard.press('Escape');
+                await page.waitForTimeout(300);
+            }
+        };
+        const stored = (i) => page.evaluate((i) => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            const r = d.data.routine[d.appState.activeRoutineId];
+            const t = r.tasks[i];
+            return { id: t.id, task: t.recurringSettings, template: r.recurringTemplates[t.id].recurringSettings };
+        }, i);
+        const openSettingsFor = async (id) => {
+            await page.evaluate(() => document.getElementById('open-recurring-panel').click());
+            await page.waitForSelector(`#recurring-task-list .recurring-task-item[data-task-id="${id}"]`, { state: 'attached', timeout: 10000 });
+            await page.waitForTimeout(300);
+            await page.evaluate((id) => document.querySelector(`#recurring-task-list .recurring-task-item[data-task-id="${id}"]`).click(), id);
+            await page.waitForSelector('#change-recurring-settings', { state: 'visible', timeout: 5000 });
+            await page.evaluate(() => document.getElementById('change-recurring-settings').click());
+            await page.waitForTimeout(400);
+        };
+        const apply = async () => {
+            await page.evaluate(() => document.getElementById('apply-recurring-settings').click());
+            await page.waitForTimeout(900);
+        };
+
+        for (const [name, fixture] of FIXTURES) {
+            await seed(fixture);
+            const before = await stored(0);
+            await openSettingsFor(before.id);
+            await apply();
+            const after = await stored(0);
+            const same = meaning(after.task) === meaning(before.task) && meaning(after.template) === meaning(after.task);
+            record(`${name}: applied untouched after a reload, the schedule is unchanged`, same,
+                same ? '' : `before ${meaning(before.task)}\n      after  ${meaning(after.task)}`);
+            await page.keyboard.press('Escape');
+            await page.waitForTimeout(400);
+        }
+
+        // A box ticked on one task and cancelled never reaches another.
+        await seed({ frequency: 'daily', indefinitely: true });
+        const a = await stored(0);
+        const b = await stored(1);
+        await openSettingsFor(a.id);
+        await page.evaluate(() => {
+            const box = document.getElementById('daily-specific-time');
+            box.checked = true;
+            box.dispatchEvent(new Event('change'));
+        });
+        await page.evaluate(() => document.getElementById('cancel-recurring-settings').click());
+        await page.waitForTimeout(400);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(400);
+        await openSettingsFor(b.id);
+        const carried = await page.evaluate(() => document.getElementById('daily-specific-time').checked);
+        record('a time box ticked and cancelled is not ticked on the next task', !carried, carried ? 'the box was still ticked' : '');
+        await apply();
+        const bAfter = await stored(1);
+        const noTime = !bAfter.task.time && !bAfter.task.useSpecificTime;
+        record('applying the next task untouched saves no time onto it', noTime, noTime ? '' : `saved ${JSON.stringify(bAfter.task.time)}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'a saved recurring schedule survives being opened and applied untouched', failures };
+}
+
 const JOURNEYS = [
     { name: 'Browse Routines: device default, list hand-over, wheel, keys, swipe, setting', fn: journeyBrowseRoutines },
     { name: 'Open Routine with many routines: fast first open, keyboard, phone layout', fn: journeySwitcherManyRoutines },
@@ -9333,6 +9459,7 @@ const JOURNEYS = [
     { name: 'the first gesture after load can be undone', fn: journeyFirstGestureUndo },
     { name: 'sound effects: on for new users, silent for existing data, toggle in Settings', fn: journeySoundEffects },
     { name: 'a due recurring task comes back once with two tabs open', fn: journeyRecurringTwoTabs },
+    { name: 'a saved recurring schedule survives being opened and applied untouched', fn: journeyRecurringFormRoundTrip },
     { name: 'another tab\'s change shows on screen, and two tabs settle', fn: journeyOtherTabScreenFollows },
     { name: 'the task bar notification goes quiet after four presses; tours bring it back', fn: journeyTaskInputNoticeQuietsAfterFour },
     { name: 'pre-2.5 leftovers are never migrated or deleted', fn: journeyLegacyLeftoversUntouched },
