@@ -265,6 +265,12 @@ again with `--prod` added. `--prod` publishes straight to minicycle.app.
      loss — `validate:cache` reads the SOURCE `web/netlify.toml`, and a site missing its
      CSP still loads fine, so a bad deploy would look healthy. `assertMustPublish()` runs
      right after the copy pass and fails the build instead.
+   - **Path filters inside the copy** (logged as `⏭  not published: …`): `lite/tests/`
+     and `lite/*.md` (Lite dev-only), and **`assets/images/screenshots/`** — the working
+     screenshot folder (~1 GB, 839 files), which shipped and was public until Dec 2026.
+     Images the site shows live in `assets/images/manual/` (the user manual) and
+     `assets/images/app-screenshots/` (the install screenshots in `manifest.json` /
+     `manifest-lite.json`); put a published image there, never in `screenshots/`.
    - **`tests/` IS published** (143 entries) — deliberately, on `test.minicycle.app` with
      its own CSP block in `netlify.toml`. `tests/` is the right home for test scaffolding,
      but it is not a private folder.

@@ -163,6 +163,14 @@ const isLitePrivate = (src) =>
   src === path.join(LITE_DIR, 'tests') ||
   src.startsWith(path.join(LITE_DIR, 'tests') + path.sep) ||
   (path.dirname(src) === LITE_DIR && src.endsWith('.md'));
+// assets/images/screenshots/ is a working folder (screenshots taken while
+// building and reviewing, ~1 GB). Until Dec 2026 all 839 files shipped and
+// were public (a review opened one on the live site). The images the site
+// shows live in assets/images/manual/ (the user manual) and
+// assets/images/app-screenshots/ (the install screenshots in the manifests).
+const WORKING_SCREENSHOTS_DIR = path.join(WEB, 'assets', 'images', 'screenshots');
+const isWorkingScreenshot = (src) =>
+  src === WORKING_SCREENSHOTS_DIR || src.startsWith(WORKING_SCREENSHOTS_DIR + path.sep);
 function copyStatic() {
   for (const name of fs.readdirSync(WEB)) {
     if (COPY_EXCLUDE.has(name)) continue;
@@ -175,6 +183,11 @@ function copyStatic() {
     fs.cpSync(path.join(WEB, name), path.join(DIST, name), {
       recursive: true,
       filter: (src) => {
+        if (src === WORKING_SCREENSHOTS_DIR) {
+          console.log(`⏭  not published: ${path.relative(WEB, src)}/ — working screenshots`);
+          return false;
+        }
+        if (isWorkingScreenshot(src)) return false;
         if (!isLitePrivate(src)) return true;
         console.log(`⏭  not published: ${path.relative(WEB, src)} — Lite dev-only (tests/notes)`);
         return false;

@@ -46,14 +46,14 @@
   ],
   "screenshots": [
     {
-      "src": "assets/images/screenshots/lite-mobile-1080x1920.png",
-      "sizes": "1080x1920",
+      "src": "assets/images/app-screenshots/lite-mobile-1080x1920.png",
+      "sizes": "558x1004",
       "type": "image/png",
       "form_factor": "narrow"
     },
     {
-      "src": "assets/images/screenshots/lite-desktop-1920x1080.png",
-      "sizes": "1920x1080",
+      "src": "assets/images/app-screenshots/lite-desktop-1920x1080.png",
+      "sizes": "2360x1322",
       "type": "image/png",
       "form_factor": "wide"
     }

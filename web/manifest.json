@@ -83,14 +83,14 @@
   ],
   "screenshots": [
     {
-      "src": "assets/images/screenshots/full-mobile.png",
+      "src": "assets/images/app-screenshots/full-mobile.png",
       "sizes": "1080x1920",
       "type": "image/png",
       "form_factor": "narrow"
     },
     {
-      "src": "assets/images/screenshots/full-desktop.png",
-      "sizes": "1920x1080",
+      "src": "assets/images/app-screenshots/full-desktop.png",
+      "sizes": "1990x1246",
       "type": "image/png",
       "form_factor": "wide"
     }
