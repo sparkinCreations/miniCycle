@@ -32,10 +32,6 @@
  * Static import, like the theme picker: no module-level state, no DI of its own,
  * no import-time work. See routineSwitcherThemePicker.js for the full reasoning.
  *
- * KNOWN INCONSISTENCY, MOVED AS-IS: `openPreviewReviewModal` hardcodes
- * `overlay.id = 'preview-review-overlay'` while looking the same element up via
- * `DOM_IDS.PREVIEW_REVIEW_OVERLAY`. An extraction should not change behaviour,
- * so it moves unchanged; worth a follow-up.
  *
  * @module routine/routineSwitcherPreview
  * @see {@link file://docs/archive/LARGE_MODULE_SPLITS_PLAN.md} - why this split
@@ -289,7 +285,8 @@ export function openPreviewReviewModal(deps, callbacks) {
     const cycleData = getRoutine(currentState, cycleKey);
     if (!cycleData?.tasks) return;
 
-    const cycleName = cycleData.title || cycleKey;
+    // Never the generated key: an untitled routine reads as one.
+    const cycleName = cycleData.title || getLabel('routine.untitled');
     const timestamp = cycleData.lastModified || cycleData.createdAt;
     const dateStr = timestamp
         ? new Date(timestamp).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
@@ -312,18 +309,23 @@ export function openPreviewReviewModal(deps, callbacks) {
 
     // Create modal as native dialog for proper top-layer stacking
     const overlay = document.createElement('dialog');
-    overlay.id = 'preview-review-overlay';
+    overlay.id = DOM_IDS.PREVIEW_REVIEW_OVERLAY;
     overlay.className = 'preview-review-dialog';
     overlay.innerHTML = `
         <div class="modal-content preview-review-modal">
             <button class="close-modal preview-review-close" aria-label="${getLabel('button.close')}">&times;</button>
             <h3 class="preview-review-title">${escapeText(cycleName)}</h3>
-            <div class="preview-review-meta">
-                ${cycleData.tasks.length} task${cycleData.tasks.length !== 1 ? 's' : ''} &middot; ${completedCount} completed${dateStr ? ` &middot; ${dateLabel}: ${dateStr}` : ''}
-            </div>
+            <div class="preview-review-meta"></div>
             <div class="preview-review-body">${taskRows}</div>
         </div>
     `;
+
+    // In the previewed routine's own words (its theme may differ from the open one's).
+    const count = cycleData.tasks.length;
+    overlay.querySelector(DOM_SELECTORS.PREVIEW_REVIEW_META).textContent = getLabel(
+        dateStr ? 'switcher.previewMetaDated' : 'switcher.previewMeta',
+        { count, routineId: cycleKey, vars: { count, completed: completedCount, dateLabel, date: dateStr } }
+    );
 
     document.body.appendChild(overlay);
     overlay.showModal();

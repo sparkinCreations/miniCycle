@@ -122,7 +122,7 @@ export const DEFAULT_LABELS = deepFreeze({
         deleteAllMenu:        'Delete All',
         deleteAllTitle:       'Delete all tasks in this routine',
         clearCompletedTasks:  'Clear Completed Tasks',
-        markTaskComplete:     'Mark task "{name}" as complete',
+        markTaskComplete:     'Mark {taskOne} "{name}" as complete',   // theme nouns: a screen reader said "task" under Habit Tracker until Dec 2026
         taskItemLabel:        '{name}, {status}',
         taskItemRecurring:    '{name}, {status}, recurring',
         searchTasks:          'Search {taskWord}',
@@ -494,6 +494,10 @@ export const DEFAULT_LABELS = deepFreeze({
         selectFirst:        'Select a routine first to change its theme.',
         modified:            'Modified',
         created:             'Created',
+        // The enlarged preview's line under the routine name. Built in English in
+        // the template until Dec 2026, so it ignored the routine's theme words.
+        previewMeta:         { one: '{count} {taskOne} · {completed} completed', other: '{count} {taskWord} · {completed} completed' },
+        previewMetaDated:    { one: '{count} {taskOne} · {completed} completed · {dateLabel}: {date}', other: '{count} {taskWord} · {completed} completed · {dateLabel}: {date}' },
         tasksPreviewLabel:   'Tasks',
         noCyclesFound:       'No routines found',
         noModeRoutinesFound: 'No {mode} routines found',
@@ -506,8 +510,8 @@ export const DEFAULT_LABELS = deepFreeze({
 
     stats: {
         // Static buttons in miniCycle.html (data-label-*-key; themeManager's label sweep)
-        milestoneBadgeAria: '{count} cycles milestone',
-        milestoneBadgeAriaCleared: '{count} cleared tasks milestone',   // To-Do mode (statsPanelRewards.updateBadgeLabels)
+        milestoneBadgeAria: '{count} {cycleWord} milestone',
+        milestoneBadgeAriaCleared: '{count} cleared {taskWord} milestone',   // To-Do mode (statsPanelRewards.updateBadgeLabels)
         title:              'Stats',
         currentRoutine:     'Current Routine',
         completion:         '{completed} of {total} {taskWord}',
@@ -794,7 +798,7 @@ export const DEFAULT_LABELS = deepFreeze({
 
         // Recurring notification
         recurringTipExplanation: 'Recurring tasks are removed on cycle reset and will reappear on their schedule',
-        recurringInfoAria:      'How recurring tasks work',   // the recurring popup's ⓘ
+        recurringInfoAria:      'How recurring {taskWord} work',   // the recurring popup's ⓘ
         recurringStatus:         'Recurring set to {frequency} ({pattern})',
         changeSettings:          'Change Settings',
         moreOptions:             'More Options',
@@ -2238,7 +2242,7 @@ export const DEFAULT_LABELS = deepFreeze({
     // Focus task panel — one-task-at-a-time card inside focus view
     // (FOCUS_TASK_VIEW_PLAN Phase 1)
     focusTask: {
-        panelAria:        'Current task',
+        panelAria:        'Current {taskOne}',
         position:         '{current} of {total}',
         completeTask:     'Complete task',
         uncompleteTask:   'Mark incomplete',

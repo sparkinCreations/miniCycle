@@ -2489,6 +2489,7 @@ export const DOM_SELECTORS = Object.freeze({
     ROUTINE_SWITCHER_RIGHT: '.routine-switcher-right',
     SWITCH_BUTTONS: '.switch-buttons',
     PREVIEW_REVIEW_CLOSE: '.preview-review-close',
+    PREVIEW_REVIEW_META: '.preview-review-meta',   // the enlarged routine preview's count line (textContent, routineSwitcherPreview.js)
 
     // ---- Progress ----
     PROGRESS_CONTAINER: '.progress-container',

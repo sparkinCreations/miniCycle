@@ -583,6 +583,23 @@ export async function runGlobalUtilsTests(resultsDiv) {
         }
     });
 
+    // History / Cleared Tasks → Recreate scrolls to the new rows through
+    // landOnTasks, which read the device setting alone until Dec 2026 (a review
+    // found the app's own switch did not stop that glide).
+    await test('landOnTasks scrolls without a glide while the app reduced-motion class is set', async () => {
+        const { landOnTasks } = await import(`../modules/utils/landOnTasks.js?v=${window.testCacheBuster || Date.now()}`);
+        let behavior = null;
+        const row = document.createElement('li');
+        row.scrollIntoView = (opts) => { behavior = opts && opts.behavior; };
+        document.documentElement.classList.add('reduced-motion');
+        try {
+            await landOnTasks(['t1'], { delayMs: 0, querySelector: () => row });
+            if (behavior !== 'auto') throw new Error(`scrolled with behavior "${behavior}"`);
+        } finally {
+            document.documentElement.classList.remove('reduced-motion');
+        }
+    });
+
     // Summary
     await test('REGRESSION: normalizeText (sanitizeInput) keeps whole emoji and drops direction overrides', async () => {
         const { GlobalUtils } = await import(`../modules/utils/globalUtils.js?v=${window.testCacheBuster || Date.now()}`);

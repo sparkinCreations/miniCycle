@@ -14,6 +14,7 @@ import {
     setupTestingTabs
 } from './testing-modal-core.js';
 import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, Z_INDEX, UI_TIMEOUTS } from '../core/constants.js';
+import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLabel } from '../labels/labelResolver.js';
 
 // ==========================================
@@ -382,8 +383,7 @@ export function addTestingModalDoubleClickToCenter() {
             const centerX = (window.innerWidth - rect.width) / 2;
             const centerY = (window.innerHeight - rect.height) / 2;
 
-            const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-            const duration = reducedMotion ? '0ms' : '0.3s';
+            const duration = prefersReducedMotion() ? '0ms' : '0.3s';
             modalContent.style.transition = `left ${duration} ease, top ${duration} ease`;
             modalContent.style.left = `${centerX}px`;
             modalContent.style.top = `${centerY}px`;

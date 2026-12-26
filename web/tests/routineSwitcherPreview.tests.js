@@ -219,6 +219,11 @@ export async function runRoutineSwitcherPreviewTests(resultsDiv) {
         if (!/1 completed/.test(meta.textContent)) {
             throw new Error(`completed count wrong: "${meta.textContent.trim()}"`);
         }
+        // From the label system (switcher.previewMeta*), not English built in
+        // the template: the noun follows the routine's theme (Dec 2026).
+        if (!/^2 tasks · 1 completed( · |$)/.test(meta.textContent.trim())) {
+            throw new Error(`meta line: "${meta.textContent.trim()}"`);
+        }
         document.getElementById('preview-review-overlay')?.remove();
     });
 

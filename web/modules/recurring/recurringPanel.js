@@ -24,6 +24,7 @@
 
 import { createDIModule, required, optional } from '../core/diBase.js';
 import { DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
+import { scrollBehavior } from '../utils/motionPreference.js';
 import { priorityFields } from '../utils/priorityLevel.js';
 import { ICONS } from '../utils/icons.js';
 import { getLabel } from '../labels/labelResolver.js';
@@ -1556,9 +1557,8 @@ export class RecurringPanelManager {
 
                 // Scroll the selected task into view within the list
                 requestAnimationFrame(() => {
-                    const body = this.deps.getBody?.() || document.body;
-                    const scrollBehavior = body.classList.contains(DOM_CLASSES.REDUCED_MOTION) ? 'auto' : 'smooth';
-                    itemToSelect.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
+                    // Both "less motion" sources (it read the app's class only, not the device's).
+                    itemToSelect.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
                 });
 
                 // Show task preview

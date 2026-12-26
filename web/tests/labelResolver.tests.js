@@ -362,6 +362,27 @@ export async function runLabelResolverTests(resultsDiv) {
         if (result !== 'Recurring Chores') throw new Error(`Expected "Recurring Chores", got "${result}"`);
     });
 
+    // A screen reader hears these, so they follow the theme like the screen
+    // does. Until Dec 2026 each had "task" or "cycles" typed into it, and under
+    // Habit Tracker it said "Mark task ..." beside a row reading "habit".
+    await test('screen-reader labels use the theme\'s nouns (Habit Tracker)', async () => {
+        const { THEME_DEFINITIONS: VOCAB_THEMES } = await import(`../modules/labels/themes.js?v=${cacheBuster}`);
+        const habit = { labels: VOCAB_THEMES['habit-tracker'].labels, icons: {} };
+        setLabelResolverDependencies({ getActiveLens: () => habit, getRoutineLens: null }, { replace: true });
+        let got;
+        try {
+            got = {
+                check: getLabel('action.markTaskComplete', { vars: { name: 'Drink water' } }),
+                badge: getLabel('stats.milestoneBadgeAria', { vars: { count: 25 } }),
+                badgeCleared: getLabel('stats.milestoneBadgeAriaCleared', { vars: { count: 125 } }),
+                recurringInfo: getLabel('notify.recurringInfoAria')
+            };
+        } finally { setLabelResolverDependencies({ getActiveLens: null, getRoutineLens: null }, { replace: true }); }
+        const expect = { check: 'Mark habit "Drink water" as complete', badge: '25 check-ins milestone', badgeCleared: '125 cleared habits milestone', recurringInfo: 'How recurring habits work' };
+        const wrong = Object.keys(expect).filter(k => got[k] !== expect[k]);
+        if (wrong.length) throw new Error(wrong.map(k => `${k}: "${got[k]}"`).join('; '));
+    });
+
     await test('every vocab theme that renames the task also names its article (noun.aTask)', async () => {
         const { THEME_DEFINITIONS: VOCAB_THEMES } = await import(`../modules/labels/themes.js?v=${cacheBuster}`);
         const missing = Object.entries(VOCAB_THEMES || {})

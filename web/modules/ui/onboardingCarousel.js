@@ -519,6 +519,18 @@ export class OnboardingCarousel {
     }
 
     /**
+     * The tip that ends the walkthrough in Focus View: where you are, the exit
+     * button's icon and the drag tip (the Create / Sample landing's hints).
+     * Shown by Done and by "Create your own routine" on the last slide.
+     * @private
+     */
+    _showFocusViewDoneTip() {
+        this.m._showFocusViewFirstRunNotice(getLabel('notify.focusViewTourDone', {
+            vars: { focusName: getLabel('focusMode.enter') }
+        }));
+    }
+
+    /**
      * The corner Skip/Done button. The first run opens in Focus View, and the
      * one line that says so is on the second slide — so a user who pressed
      * Skip before it was shown was left in a stripped-down view with no word
@@ -549,9 +561,7 @@ export class OnboardingCarousel {
         // Create / Sample landing shows — the exit button's icon and the drag
         // tip — which this path never had (the user's call, Nov 2026).
         if (pressedDone && !replay && inFocusView) {
-            this.m._showFocusViewFirstRunNotice(getLabel('notify.focusViewTourDone', {
-                vars: { focusName: getLabel('focusMode.enter') }
-            }));
+            this._showFocusViewDoneTip();
             return;
         }
 
@@ -594,7 +604,13 @@ export class OnboardingCarousel {
         btn.textContent = getLabel('firstRunWelcome.createRoutineCta');
 
         const handler = () => {
+            // The other way off the last slide, so it leaves the same tip as
+            // Done (missing until Dec 2026: a review found this exit skipped it).
+            // Read before the hide, which clears the replay flag.
+            const replay = !!this.m._firstRunWelcomeReplay;
+            const inFocusView = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
             this._hideFirstRunWelcome({ persist: true });
+            if (!replay && inFocusView) this._showFocusViewDoneTip();
             this.m.deps.showCycleCreationModal?.();
         };
         btn.addEventListener('click', handler);

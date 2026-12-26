@@ -10,6 +10,7 @@
  * Pure DOM + injected navigation; no DI of its own, no AppState.
  */
 import { DATA_SELECTORS, DOM_CLASSES, UI_TIMEOUTS } from '../core/constants.js';
+import { scrollBehavior } from './motionPreference.js';
 
 /**
  * @param {string[]} taskIds - ids of the tasks just created (state ids)
@@ -24,7 +25,6 @@ export function landOnTasks(taskIds, { showTaskView = null, delayMs = UI_TIMEOUT
     try { showTaskView?.(); } catch (e) { console.warn('⚠️ landOnTasks: showTaskView failed', e); }
     return new Promise((resolve) => {
         setTimeout(() => {
-            const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
             let found = 0, last = null;
             for (const id of ids) {
                 const row = querySelector(DATA_SELECTORS.taskById(id));
@@ -36,7 +36,9 @@ export function landOnTasks(taskIds, { showTaskView = null, delayMs = UI_TIMEOUT
                 row.addEventListener('animationend', () => row.classList.remove(DOM_CLASSES.TASK_RECREATED), { once: true });
                 setTimeout(() => row.classList.remove(DOM_CLASSES.TASK_RECREATED), UI_TIMEOUTS.RECREATE_FLASH);
             }
-            last?.scrollIntoView?.({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
+            // The app's Reduce Motion switch counts too, not only the device's
+            // (it read the media query alone until Dec 2026).
+            last?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() });
             resolve(found);
         }, delayMs);
     });

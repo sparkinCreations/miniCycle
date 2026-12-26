@@ -7815,6 +7815,36 @@ async function journeyIntroDoneAndFocusNotice(browser, baseURL) {
     } finally {
         if (ctx) await ctx.close();
     }
+    // 3. "Create your own routine" on the last slide is the other way off it:
+    // the same tip as Done, then the create dialog (Dec 2026 review: this exit
+    // opened the dialog with no tip).
+    ctx = null;
+    try {
+        const { context, page } = await openIntro(); ctx = context;
+        const n = await page.locator('#taskList li .task-text').count();
+        for (let i = 0; i < n; i++) {
+            await page.locator('#taskList li .task-text').nth(i).click();
+            await page.waitForTimeout(400);
+        }
+        for (let i = 0; i < 6 && !(await page.locator('.first-run-welcome__cta').count()); i++) {
+            await clickEl(page, '#first-run-welcome-next').catch(() => {});
+            await page.waitForTimeout(700);
+        }
+        await clickEl(page, '.first-run-welcome__cta');
+        await page.waitForTimeout(1200);
+        const tip = await page.evaluate(() => {
+            const n = [...document.querySelectorAll('.notification')].find(x => /which shows just your tasks/.test(x.textContent));
+            return n ? n.querySelectorAll('.notification-hint-icon svg').length : -1;
+        });
+        record('"Create your own routine" leaves the same Focus View tip as Done', tip === 2, `hint icons ${tip}`);
+        record('…and opens the create dialog', await page.evaluate(() => !!document.querySelector('dialog.miniCycle-prompt-dialog[open], #miniCycle-prompt-dialog[open]')),
+            'no create dialog');
+    } catch (e) {
+        console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        if (ctx) await ctx.close();
+    }
     return { name: 'the intro reads Done once it is finished; skipping it explains Focus View', failures };
 }
 
