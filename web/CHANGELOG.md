@@ -1,3 +1,10 @@
+## [2.732] - 2026-12-26
+- Shortcut journey: Alt+Shift+I opens the bar in Home View
+- New routines open their add-task bar in Home View by default too
+- Home View's Add Tasks always opens the bar; only the × hides it
+- Add-task bar ×: a divider from Add and a larger, thinner ×
+
+
 ## [2.731] - 2026-12-26
 - Add-task bar: an × that hides it
 - Blog: self-host the Inter font and the five icons; drop cdnjs and Google Fonts
