@@ -907,7 +907,7 @@ export class DragDropManager {
                 requestAnimationFrame(() => {
                     // Escaped builder, not an inline template — an id with a
                     // quote/bracket would throw DOMException here otherwise.
-                    const movedTask = document.querySelector(DATA_SELECTORS.elementByTaskId(taskId));
+                    const movedTask = document.querySelector(DATA_SELECTORS.taskById(taskId));
                     if (!movedTask) return;
 
                     if (via === 'keyboard') {

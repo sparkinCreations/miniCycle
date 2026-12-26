@@ -239,6 +239,41 @@ export async function runRecurringActivationTests(resultsDiv) {
         if (!(Date.parse(start) >= before - 1000)) throw new Error(`expected Week 1 to start now, got ${start} (the defaults' date)`);
     });
 
+    await test('REGRESSION: the task ROW is marked recurring, not the Focus View card showing the same task', async () => {
+        // The Focus View task card carries the task's data-task-id and comes
+        // before the list in the document. Until Dec 2026 the lookup matched it
+        // first: the task the card showed stayed unmarked until a reload.
+        const box = document.createElement('div');
+        box.innerHTML = '<div class="focus-task-card" data-task-id="t1"></div>'
+            + '<ul><li class="task" data-task-id="t1" aria-label="Water plants"><span class="task-text">Water plants</span></li></ul>';
+        document.body.appendChild(box);
+        const state = {
+            appState: { activeRoutineId: 'c1' },
+            data: { routine: { c1: { tasks: [{ id: 't1', text: 'Water plants' }], recurringTemplates: {} } } },
+            settings: {}
+        };
+        try {
+            setRecurringActivationDependencies({
+                querySelector: (sel) => box.querySelector(sel),
+                normalizeRecurringSettings,
+                calculateNextOccurrence: () => 1,
+                updateAppState: async (producer) => { producer(state); },
+                showNotification: () => {},
+                notifications: null,
+                showNotificationWithTip: null,
+                restartRecurringWatcher: null,
+                updatePanelButtonVisibility: null
+            });
+            await handleRecurringTaskActivation(state.data.routine.c1.tasks[0], {
+                assignedTaskId: 't1', currentCycle: state.data.routine.c1, settings: {}
+            });
+            if (!box.querySelector('li.task').classList.contains('recurring')) throw new Error('the row was not marked recurring');
+            if (box.querySelector('.focus-task-card').classList.contains('recurring')) throw new Error('the Focus View card was marked instead');
+        } finally {
+            box.remove();
+        }
+    });
+
     // ============================================
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;

@@ -2779,6 +2779,9 @@ export const DATA_SELECTORS = Object.freeze({
     // in an id turns querySelector into a thrown DOMException at every call site.
     taskById: (id) => `.task[data-task-id="${CSS.escape(id)}"]`,
     recurringTaskById: (id) => `.recurring-task-item[data-task-id="${CSS.escape(id)}"]`,
+    // ANY element with the id: the Focus View task card carries it too and comes
+    // first in the document. For a task row use taskById; use this only inside a
+    // container that holds just one kind (a list's own querySelector).
     elementByTaskId: (id) => `[data-task-id="${CSS.escape(id)}"]`,
     // A built-in button's checkbox in the task-options customizer (taskOptionsCustomizer data-option).
     taskOptionCheckbox: (key) => `input[type="checkbox"][data-option="${CSS.escape(key)}"]`,

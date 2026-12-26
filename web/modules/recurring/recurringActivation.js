@@ -148,7 +148,12 @@ export async function handleRecurringTaskActivation(task, taskContext, button = 
     assertInjected('querySelector', Deps.querySelector);
     assertInjected('normalizeRecurringSettings', Deps.normalizeRecurringSettings);
     assertInjected('calculateNextOccurrence', Deps.calculateNextOccurrence);
-    const taskItem = Deps.querySelector(DATA_SELECTORS.elementByTaskId(assignedTaskId));
+    // The task ROW. The Focus View task card carries the same data-task-id and
+    // comes first in the document, so the bare [data-task-id] lookup this used
+    // until Dec 2026 marked the card: the task the card showed (the first, on a
+    // fresh session) stayed unmarked until a reload. Same for the other lookups
+    // below and in dragDropManager / notifications.
+    const taskItem = Deps.querySelector(DATA_SELECTORS.taskById(assignedTaskId));
 
     const defaultSettings = settings.defaultRecurringSettings || {
         frequency: "daily",
@@ -271,7 +276,7 @@ export async function handleRecurringTaskDeactivation(task, taskContext, assigne
         return;
     }
 
-    const taskItem = Deps.querySelector(DATA_SELECTORS.elementByTaskId(assignedTaskId));
+    const taskItem = Deps.querySelector(DATA_SELECTORS.taskById(assignedTaskId));
 
     // Get current mode
     const currentCycle = getRoutine(state, activeCycleId);
@@ -381,7 +386,7 @@ export async function applyRecurringToTask(taskId, newSettings) {
 
     // Update DOM
     assertInjected('querySelector', Deps.querySelector);
-    const taskElement = Deps.querySelector(DATA_SELECTORS.elementByTaskId(taskId));
+    const taskElement = Deps.querySelector(DATA_SELECTORS.taskById(taskId));
     if (taskElement) {
         setTaskRecurringState(taskElement, true);
         taskElement.setAttribute(DATA_SELECTORS.ATTR_RECURRING_SETTINGS, JSON.stringify(updatedTask?.recurringSettings || task.recurringSettings));

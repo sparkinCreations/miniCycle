@@ -1810,7 +1810,7 @@ async setDefaultPosition(notificationContainer) {
     const giveFocusBack = () => {
       if (typeof returnFocus === 'function') { returnFocus(); return; }
       const target = returnFocusTo?.isConnected ? returnFocusTo
-        : (taskId ? document.querySelector(DATA_SELECTORS.elementByTaskId(taskId))?.querySelector(DOM_SELECTORS.PRIORITY_BTN) : null);
+        : (taskId ? document.querySelector(DATA_SELECTORS.taskById(taskId))?.querySelector(DOM_SELECTORS.PRIORITY_BTN) : null);
       target?.focus();
     };
     const dismissNow = () => {
@@ -1878,7 +1878,7 @@ async setDefaultPosition(notificationContainer) {
 
       // Apply color to the specific task's DOM element immediately (visual-only)
       if (taskId) {
-        const taskEl = document.querySelector(DATA_SELECTORS.elementByTaskId(taskId));
+        const taskEl = document.querySelector(DATA_SELECTORS.taskById(taskId));
         if (taskEl) taskEl.style.setProperty('--task-priority-color', color);
       }
 
