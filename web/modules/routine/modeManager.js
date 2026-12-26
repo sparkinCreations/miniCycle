@@ -1259,6 +1259,23 @@ export class ModeManager {
                     );
                 }
             });
+
+            // The × inside the bar hides it (Dec 2026). It presses the same
+            // switch as every other way in (the three menus, Quick Actions,
+            // Alt+Shift+I), so the routine's saved setting, the teaching notice
+            // and the Quick Actions count all follow without a second copy.
+            // Focus then moves to the button that brings the bar back: the ×
+            // is hidden with the bar, and focus left on it drops to the page.
+            const hideBtn = this.deps.getElementById(DOM_IDS.HIDE_TASK_INPUT_BTN);
+            if (hideBtn) {
+                this.deps.safeAddEventListener(hideBtn, 'click', () => {
+                    if (taskInput.classList.contains(DOM_CLASSES.HIDDEN)) return;
+                    toggleTaskInputBtn.click();
+                    const inFocusMode = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
+                    const reopenId = inFocusMode ? DOM_IDS.FOCUS_MODE_MENU_BTN : DOM_IDS.QUICK_ACTIONS_BTN;
+                    this.deps.getElementById(reopenId)?.focus();
+                });
+            }
         }
 
         // Create new routine

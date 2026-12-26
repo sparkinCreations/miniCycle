@@ -126,6 +126,52 @@ input[type="text"]:focus-visible {
 }
 
 /* =============================================================================
+   HIDE BUTTON (×)
+   Hides the bar — the menus' "Hide Add Task Bar" switch, at the bar itself.
+   30px like Add's min-height, so the row (and Focus View's top band, which is
+   measured from it) keeps its height. The ink is the bar's own: --input-ink on
+   the glass bar, the input text colour on High Contrast's solid one.
+   ============================================================================= */
+
+#hide-task-input-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--space-7-5);
+    height: var(--space-7-5);
+    margin-left: calc(var(--space-1) * -1); /* the row's gap is for Add; sit closer to it */
+    padding: 0;
+    background: transparent;
+    color: var(--input-ink, var(--theme-input-text, var(--theme-text-on-surface)));
+    border: none;
+    border-radius: var(--radius-full);
+    cursor: pointer;
+}
+
+#hide-task-input-btn svg {
+    width: var(--space-3-5);
+    height: var(--space-3-5);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    #hide-task-input-btn:hover {
+        background: var(--color-black-a12);
+    }
+
+    body.dark-mode #hide-task-input-btn:hover,
+    body.focus-mode #hide-task-input-btn:hover,
+    body.has-bg-image:not(.focus-mode) #hide-task-input-btn:hover {
+        background: var(--color-white-a15);
+    }
+}
+
+#hide-task-input-btn:focus-visible {
+    outline: 2px solid var(--theme-input-focus-border, var(--color-primary));
+    outline-offset: 2px;
+}
+
+/* =============================================================================
    TASK INPUT BUTTONS (inside input container)
    NOTE: Colors inherited from base button styles in buttons.css
    ============================================================================= */

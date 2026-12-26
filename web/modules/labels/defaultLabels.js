@@ -627,11 +627,12 @@ export const DEFAULT_LABELS = deepFreeze({
         priorityMedium:         'Medium',
         priorityLow:            'Low',
         priorityColorSaved:     'Priority color saved',
-        taskInputShown:         'Add tasks using the input bar. Press + to hide it when you\'re done.',
+        taskInputShown:         'Add tasks using the input bar. Press × on the bar to hide it when you\'re done.',
         taskInputHidden:        'Task input hidden. Press + to show it again.',
-        // Focus-mode variants — the + button is hidden in focus mode, so
-        // the user toggles via the ⋯ menu in the top-right corner instead.
-        taskInputShownFocus:    'Add tasks using the input bar. Press the ⋯ menu above to hide it when you\'re done.',
+        // Focus-mode variants — the + button is hidden in focus mode, so a
+        // hidden bar comes back through the ⋯ menu in the top-right corner.
+        // Both "shown" variants name the × on the bar itself (Dec 2026).
+        taskInputShownFocus:    'Add tasks using the input bar. Press × on the bar to hide it when you\'re done.',
         taskInputHiddenFocus:   'Task input hidden. Press the ⋯ menu above to show it again.',
         // Shown once when a first-run user lands in Focus View after choosing
         // "Create My First Routine" / "Load a Sample Routine". Says what the screen is

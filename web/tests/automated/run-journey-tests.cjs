@@ -7260,6 +7260,81 @@ async function journeySettingsDescribedAndTourToggle(browser, baseURL) {
     return { name: 'Settings explain themselves; the tour-prompts button turns prompts on and off', failures };
 }
 
+// The × at the end of the add-task bar hides it (Dec 2026, the user's request).
+// It presses the same switch as the menus, so the routine's saved setting and
+// the teaching notice follow, and it has to work without a mouse: Tab reaches it
+// after Add, Enter hides the bar, and focus lands on the button that brings the
+// bar back (+ Actions, or Focus View's ⋯) instead of dropping to the page.
+async function journeyTaskInputHideButton(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const showBar = async () => {
+        await page.evaluate(() => {
+            const row = document.getElementById('task-input-row');
+            if (row.classList.contains('hidden')) document.getElementById('toggle-task-input-btn').click();
+            document.querySelectorAll('#notification-container .close-btn').forEach(b => b.click());
+        });
+        await page.waitForTimeout(400);
+    };
+    const look = () => page.evaluate(() => {
+        const x = document.getElementById('hide-task-input-btn');
+        return {
+            hidden: document.getElementById('task-input-row').classList.contains('hidden'),
+            active: document.activeElement?.id || '',
+            name: x?.getAttribute('aria-label') || '', title: x?.title || '', tabIndex: x?.tabIndex,
+            notice: document.getElementById('notification-container')?.textContent || ''
+        };
+    });
+    try {
+        await page.evaluate(() => {
+            document.getElementById('first-run-welcome-dismiss')?.click();
+            if (document.body.classList.contains('focus-mode')) document.getElementById('focus-mode-exit-btn')?.click();
+        });
+        await page.waitForTimeout(900);
+        await showBar();
+
+        let s = await look();
+        record('the × is named and has a tooltip', s.name === 'Hide Add Task Bar' && s.title === 'Hide Add Task Bar',
+            `aria-label "${s.name}", title "${s.title}"`);
+
+        await page.focus('#addTaskBtn');
+        await page.keyboard.press('Tab');
+        s = await look();
+        record('Tab from Add reaches the ×', s.active === 'hide-task-input-btn', `focus on "${s.active}"`);
+
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(900);
+        s = await look();
+        record('Enter on the × hides the bar', s.hidden, 'the bar is still showing');
+        record('…focus moves to + Actions, which brings the bar back', s.active === 'quick-actions-btn', `focus on "${s.active || 'the page'}"`);
+        record('…the hidden × leaves the tab order', s.tabIndex === -1, `tabIndex ${s.tabIndex}`);
+        record('…and the notice says how to get it back', /Press \+ to show it again/.test(s.notice), `notice: ${s.notice.slice(0, 120)}`);
+
+        const stored = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            return d.data.routine[d.appState.activeRoutineId].showTaskInput;
+        });
+        record('the routine saves the bar as hidden', stored === false, `showTaskInput=${stored}`);
+        await page.reload();
+        await page.waitForFunction(() => document.documentElement.dataset.appLoaded === 'true', null, { timeout: 25000 });
+        await page.waitForTimeout(1200);
+        record('…and it stays hidden after a reload', (await look()).hidden, 'the bar came back after a reload');
+
+        // Focus View: the + Actions button is not there, so focus goes to ⋯.
+        await page.evaluate(() => document.getElementById('focus-mode-btn')?.click());
+        await page.waitForTimeout(1200);
+        await showBar();
+        await page.click('#hide-task-input-btn');
+        await page.waitForTimeout(600);
+        s = await look();
+        record('in Focus View the × hides the bar and focus moves to the ⋯ menu',
+            s.hidden && s.active === 'focus-mode-menu-btn', `hidden=${s.hidden}, focus on "${s.active || 'the page'}"`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', failures };
+}
+
 // The task bar's "Task input shown / hidden" notification taught the + button on
 // every press, forever. It now shows for the first LIMITS.TASK_INPUT_NOTICE_SHOWS
 // presses (4) and goes quiet; turning Tour Prompts on brings it back (Nov 2026).
@@ -9565,6 +9640,7 @@ const JOURNEYS = [
     { name: 'another tab\'s change shows on screen, and two tabs settle', fn: journeyOtherTabScreenFollows },
     { name: 'two tabs adding a task at the same moment lose nothing without a word', fn: journeySimultaneousAddTwoTabs },
     { name: 'the task bar notification goes quiet after four presses; tours bring it back', fn: journeyTaskInputNoticeQuietsAfterFour },
+    { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
     { name: 'pre-2.5 leftovers are never migrated or deleted', fn: journeyLegacyLeftoversUntouched },
     { name: 'priority levels follow the theme', fn: journeyPriorityLevelsFollowTheme },
     { name: 'data written by a newer build is never overwritten', fn: journeyNewerDataNeverOverwritten },

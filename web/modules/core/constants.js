@@ -2260,6 +2260,7 @@ export const DOM_IDS = Object.freeze({
     FOCUS_TASK_CELEBRATION_SUMMARY: 'focus-task-celebration-summary',   // the cycle's summary under the title (focusTaskPanel._celebrate)
     QUICK_ACTIONS_MENU: 'quick-actions-menu',
     TOGGLE_TASK_INPUT_BTN: 'toggle-task-input-btn',
+    HIDE_TASK_INPUT_BTN: 'hide-task-input-btn',     // the × inside the add-task bar
     CREATE_ROUTINE_BTN: 'create-routine-btn',
     TOGGLE_TASK_INPUT_TEXT: 'toggle-task-input-text',
     APP_SUBTITLE: 'app-subtitle',
