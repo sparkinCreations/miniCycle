@@ -131,6 +131,7 @@ input[type="text"]:focus-visible {
    30px like Add's min-height, so the row (and Focus View's top band, which is
    measured from it) keeps its height. The ink is the bar's own: --input-ink on
    the glass bar, the input text colour on High Contrast's solid one.
+   A hairline divider (::before) sets it apart from Add, in the same ink.
    ============================================================================= */
 
 #hide-task-input-btn {
@@ -140,7 +141,8 @@ input[type="text"]:focus-visible {
     flex-shrink: 0;
     width: var(--space-7-5);
     height: var(--space-7-5);
-    margin-left: calc(var(--space-1) * -1); /* the row's gap is for Add; sit closer to it */
+    position: relative; /* anchors the divider */
+    margin-left: var(--space-1); /* room either side of the divider */
     padding: 0;
     background: transparent;
     color: var(--input-ink, var(--theme-input-text, var(--theme-text-on-surface)));
@@ -150,8 +152,21 @@ input[type="text"]:focus-visible {
 }
 
 #hide-task-input-btn svg {
-    width: var(--space-3-5);
-    height: var(--space-3-5);
+    width: var(--space-4-5);
+    height: var(--space-4-5);
+}
+
+/* The divider: centred in the space between Add and the ×, in the bar's ink. */
+#hide-task-input-btn::before {
+    content: "";
+    position: absolute;
+    left: calc(var(--space-1-5) * -1);
+    top: 15%;
+    bottom: 15%;
+    width: 1px;
+    background: currentColor;
+    opacity: 0.35;
+    pointer-events: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
