@@ -8238,10 +8238,20 @@ async function journeyAppShortcuts(browser, baseURL) {
         await press('F');
         await reset();
 
+        // Home View: Alt+Shift+I is Add Tasks — it opens the bar (or keeps it
+        // open) and puts the cursor in it; only the × hides it (Dec 2026).
+        await page.evaluate(() => { const r = document.getElementById('task-input-row'); if (!r.classList.contains('hidden')) document.getElementById('hide-task-input-btn').click(); document.activeElement?.blur?.(); });
+        await page.waitForTimeout(400);
         const shownBefore = (await state()).inputShown;
         await press('I');
         const shownAfter = (await state()).inputShown;
-        record('Alt+Shift+I toggles the input bar', shownAfter !== shownBefore, `before ${shownBefore}, after ${shownAfter}`);
+        const cursorIn = await page.evaluate(() => document.activeElement?.id === 'taskInput');
+        await page.evaluate(() => document.activeElement?.blur?.());
+        await press('I');
+        const shownAgain = (await state()).inputShown;
+        record('Alt+Shift+I opens the input bar with the cursor in it, and pressed again keeps it open',
+            shownBefore === false && shownAfter === true && cursorIn && shownAgain === true,
+            `before ${shownBefore}, after ${shownAfter}, cursor in bar ${cursorIn}, after 2nd press ${shownAgain}`);
         await reset();
 
         // Alt+? — Alt+Shift+/ — for the list, on or off.
