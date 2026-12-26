@@ -958,9 +958,8 @@ export function setupScrollToNewTaskToggle() {
 
 /**
  * The two "Open the Add Task Bar on New Routines" toggles (Dec 2026): one for
- * a routine created in Home View (settings.newRoutineInputBarHome, off by
- * default: + Actions opens the bar) and one for Focus View
- * (settings.newRoutineInputBarFocus, on by default: there is no + there).
+ * a routine created in Home View (settings.newRoutineInputBarHome) and one for
+ * Focus View (settings.newRoutineInputBarFocus), both on by default.
  * routineManager reads them when it creates a routine. Synced on every open,
  * wired once (as setupScrollToNewTaskToggle).
  * @returns {void}
@@ -969,7 +968,7 @@ export function setupNewRoutineBarToggles() {
     const safeAddEventListener = _deps.safeAddEventListener;
     if (!safeAddEventListener) return;
     const toggles = [
-        { el: document.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME), key: 'newRoutineInputBarHome', fallback: false },
+        { el: document.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME), key: 'newRoutineInputBarHome', fallback: true },
         { el: document.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS), key: 'newRoutineInputBarFocus', fallback: true }
     ].filter((t) => t.el);
     if (toggles.length === 0) return;

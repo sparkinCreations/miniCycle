@@ -819,12 +819,13 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
     });
 
     // Dec 2026: Settings → Behavior chooses, per view.
-    await test('newRoutineOpensBar: Focus View on and Home View off by default, each as its setting says', () => {
+    await test('newRoutineOpensBar: on in both views by default, each as its setting says', () => {
         const cases = [
             [{ focusModeActive: true }, true],
-            [{ focusModeActive: false }, false],
-            [{}, false],
-            [null, false],
+            [{ focusModeActive: false }, true],
+            [{}, true],
+            [null, true],
+            [{ focusModeActive: false, newRoutineInputBarHome: false }, false],
             [{ focusModeActive: true, newRoutineInputBarFocus: false }, false],
             [{ focusModeActive: false, newRoutineInputBarHome: true }, true],
             [{ focusModeActive: true, newRoutineInputBarHome: true, newRoutineInputBarFocus: false }, false],
@@ -853,7 +854,7 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         if (!focus || 'showTaskInput' in focus) throw new Error('Focus View with the setting off: the bar should stay closed');
     });
 
-    await test('createNewMiniCycle in Focus View opens the new routine\'s input bar; Home View does not', async () => {
+    await test('createNewMiniCycle opens the new routine\'s input bar in Focus View and Home View', async () => {
         const create = async (focusModeActive, name) => {
             const mockData = createMockSchemaData();
             mockData.settings = { ...(mockData.settings || {}), focusModeActive };
@@ -870,14 +871,14 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         if (focus.showTaskInput !== true) throw new Error(`Focus View: showTaskInput should be true, got ${focus.showTaskInput}`);
         const home = await create(false, 'Home Created');
         if (!home) throw new Error('routine not created in Home View');
-        if ('showTaskInput' in home) throw new Error('Home View: the bar stays hidden by default (v2.529)');
+        if (home.showTaskInput !== true) throw new Error(`Home View: the bar opens by default (Dec 2026), got ${home.showTaskInput}`);
     });
 
     // The onboarding create path (the tour's "All Set!" → "Create your own
     // routine", the Home View help window) is a separate onCreateBlank, and
     // until Dec 2026 it never set showTaskInput: a routine created there IN
     // Focus View landed with no input bar, unlike the menu's.
-    await test('showCycleCreationModal in Focus View opens the new routine\'s input bar; Home View does not', async () => {
+    await test('showCycleCreationModal opens the new routine\'s input bar in Focus View and Home View', async () => {
         const create = async (focusModeActive, name) => {
             const mockData = createMockSchemaData();
             mockData.settings = { ...(mockData.settings || {}), focusModeActive };
@@ -897,7 +898,7 @@ export async function runRoutineManagerTests(resultsDiv, isPartOfSuite = false) 
         if (focus.showTaskInput !== true) throw new Error(`Focus View: showTaskInput should be true, got ${focus.showTaskInput}`);
         const home = await create(false, 'Tour Home Created');
         if (!home) throw new Error('routine not created in Home View');
-        if ('showTaskInput' in home) throw new Error('Home View: the bar stays hidden by default (v2.529)');
+        if (home.showTaskInput !== true) throw new Error(`Home View: the bar opens by default (Dec 2026), got ${home.showTaskInput}`);
     });
 
     await test('createNewMiniCycle handles duplicate title with numbered suffix', async () => {

@@ -139,12 +139,12 @@ export async function runModalTemplatesTests(resultsDiv) {
         if (missing.length) throw new Error(`no description: ${missing.join(', ')}`);
     });
 
-    await test('the two new-routine Add Task bar switches: Home View off and Focus View on as markup defaults', async () => {
+    await test('the two new-routine Add Task bar switches: both on as markup defaults', async () => {
         const { DOM_IDS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
         const home = settingsDoc.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME);
         const focus = settingsDoc.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS);
         if (!home || !focus) throw new Error('a switch is missing');
-        if (home.hasAttribute('checked') || !focus.hasAttribute('checked')) throw new Error('defaults are Home off, Focus on');
+        if (!home.hasAttribute('checked') || !focus.hasAttribute('checked')) throw new Error('defaults are both on');
     });
 
     await test('Settings buttons that destroy something for good are btn-danger', async () => {

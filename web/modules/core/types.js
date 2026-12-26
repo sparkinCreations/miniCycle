@@ -255,7 +255,7 @@
  * @property {boolean} [singleKeyShortcuts] - Opt-in single-key shortcuts (M, S, [, ], ?) besides the Alt+Shift ones; absent = off
  * @property {number} [customizerOpenCount] - Times the customizer was opened from a task's +/- button; the Help window's customizer tip stops at LIMITS.HELP_CUSTOMIZER_TIP_RETIRE_USES, and counting stops there too
  * @property {Object<string, number>} [helpTipShows] - Rotating Help-window tips: times each (by id) has been shown; a tip stops at LIMITS.HELP_ROTATING_TIP_MAX_SHOWS
- * @property {boolean} [newRoutineInputBarHome] - A routine created in Home View starts with its Add Task bar open (Settings → Behavior); absent = off
+ * @property {boolean} [newRoutineInputBarHome] - A routine created in Home View starts with its Add Task bar open (Settings → Behavior); absent = on
  * @property {boolean} [newRoutineInputBarFocus] - ...and one created in Focus View; absent = on
  * @property {boolean} [modeSwitched] - The user has switched a routine's mode at least once (modeManager), or created one in Manual Cycle or To-Do; Create New Routine then offers the mode. Absent = not yet
  * @property {boolean} [taskTabIntroduced] - The Help window has said once that Focus View's Task tab exists (or the user opened it first); absent = not yet

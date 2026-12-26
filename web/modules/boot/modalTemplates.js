@@ -988,7 +988,7 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             <div class="settings-switch-row">
                                 <label class="settings-option settings-switch-option">
                                     <span class="toggle-switch">
-                                        <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" aria-describedby="new-routine-bar-desc">
+                                        <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" checked aria-describedby="new-routine-bar-desc">
                                         <span class="toggle-slider"></span>
                                     </span>
                                     <span>${getLabel('homeView.name')}</span>

@@ -1940,11 +1940,11 @@ export const DEFAULT_LABELS = deepFreeze({
         checkUpdatesDesc:       'Looks for a newer version of miniCycle and loads it.',
         tryLiteDesc:            'A simpler version for older devices and slow connections. It keeps its own routines.',
         factoryResetDesc:       'Deletes every routine, setting, achievement and backup on this device and starts fresh. This cannot be undone.',
-        // A new routine's Add Task bar, per view (Dec 2026). Home View has the
-        // + Actions button to open it later; Focus View has only the ⋯ menu.
+        // A new routine's Add Task bar, per view (Dec 2026), on in both by
+        // default. Home View opens it later from + Actions; Focus View from ⋯.
         // One item, a switch per view (named by homeView.name / focusMode.enter).
         newRoutineBar:          'Open the Add Task Bar on New Routines',
-        newRoutineBarDesc:      'A routine you create in that view starts with its bar open. Off, open it from + Actions in Home View or the ⋯ menu in Focus View.',
+        newRoutineBarDesc:      'A routine you create in that view starts with its bar open. Off, open it with Add Tasks in + Actions in Home View, or from the ⋯ menu in Focus View.',
         // Headings inside Behavior (Dec 2026: nine items in one run).
         groupRoutines:          'Routines',
         groupTaskList:          'Task List',

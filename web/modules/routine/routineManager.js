@@ -82,17 +82,17 @@ const di = createDIModule('RoutineManager', {
 
 /**
  * Does a routine created now start with its Add Task bar open? Settings →
- * Behavior chooses, per view (Dec 2026): in Focus View on unless turned off
- * (Focus View has no + button, and an empty routine's first task was a trip
- * through the ⋯ menu), in Home View off unless turned on (v2.529: + Actions
- * teaches the bar). It is the routine's own showTaskInput, so the user can
- * still open or close it.
+ * Behavior chooses, per view (Dec 2026), both on unless turned off: Focus View
+ * has no + button, and an empty routine's first task was a trip through the ⋯
+ * menu; Home View was off by default (v2.529: + Actions taught the bar) until
+ * Dec 2026, when a new routine there opens ready to type (the user's call). It
+ * is the routine's own showTaskInput, so the user can still open or close it.
  * @param {Object|null|undefined} settings - state.settings
  * @returns {boolean}
  */
 export function newRoutineOpensBar(settings) {
     if (settings?.focusModeActive === true) return settings.newRoutineInputBarFocus !== false;
-    return settings?.newRoutineInputBarHome === true;
+    return settings?.newRoutineInputBarHome !== false;
 }
 
 // Late-binding deps via Proxy
@@ -624,8 +624,7 @@ export class RoutineManager {
                 let finalResult = null;
 
                 // Open its input bar as Settings → Behavior says for the view it
-                // was created in (newRoutineOpensBar): Focus View on by default,
-                // Home View off by default.
+                // was created in (newRoutineOpensBar): on by default in both.
                 const opensBar = newRoutineOpensBar(this.deps.AppState.get()?.settings);
 
                 this.deps.AppState.update(state => {
