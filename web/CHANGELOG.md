@@ -1,3 +1,7 @@
+## [2.733] - 2026-12-28
+- Fix the due-date prompt from the Task card, the reminder unit word, the recurring dialog's fit
+
+
 ## [2.732] - 2026-12-26
 - Shortcut journey: Alt+Shift+I opens the bar in Home View
 - New routines open their add-task bar in Home View by default too
