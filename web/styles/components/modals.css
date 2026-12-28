@@ -484,7 +484,7 @@ dialog.due-date-picker-overlay[open] {
     border-radius: var(--modal-radius);
     /* The side padding, named so a full-bleed footer can cancel exactly it
        (recurring.css .close-recurring-panel) at every width below. */
-    --modal-panel-pad-x: 25px;
+    --modal-panel-pad-x: var(--space-6-25);
     padding: var(--space-5) var(--modal-panel-pad-x);
     z-index: var(--z-modal);
     box-shadow:
@@ -1018,7 +1018,7 @@ body.dark-mode .btn-choice:hover {
 
     .modal-panel {
         --modal-panel-pad-x: var(--space-5);
-        padding: 15px var(--modal-panel-pad-x);
+        padding: var(--space-3-75) var(--modal-panel-pad-x);
     }
 }
 
