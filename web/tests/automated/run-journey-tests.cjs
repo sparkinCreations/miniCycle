@@ -7352,6 +7352,112 @@ async function journeyTaskInputHideButton(browser, baseURL) {
     return { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', failures };
 }
 
+// Focus View's Task card checks the cycle twice for one tap (its 'change' runs
+// the list's check, then it checks again). Until Dec 2026 the second check saw
+// the due-date prompt already open, skipped it, and fired the timed reset under
+// it: the cycle completed and its due dates were gone before the user chose,
+// so Cancel did nothing.
+async function journeyTaskCardDueDatePromptWaits(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const read = () => page.evaluate(() => {
+        const d = JSON.parse(localStorage.getItem('miniCycleData'));
+        const r = d.data.routine[d.appState.activeRoutineId];
+        const b = r.tasks.find(t => t.id === 'dd-b');
+        return { cycleCount: r.cycleCount || 0, bDone: b?.completed === true, bDue: !!b?.dueDate, prompt: !!document.querySelector('dialog[open]') };
+    });
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: true, onboardingCompleted: true, guidedTourStep: 'done', taskTabIntroduced: true });
+            const r = d.data.routine[d.appState.activeRoutineId];
+            r.autoReset = true; r.deleteCheckedTasks = false; r.recurringTemplates = {};
+            const due = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+            r.tasks = [['dd-a', 'Pack lunch', true, null], ['dd-b', 'Send invoice', false, due]].map(([id, text, completed, dueDate]) => (
+                { id, text, completed, dueDate, priority: null, remindersEnabled: false, recurring: false, recurringSettings: {}, autoClear: { cycle: false, todo: true }, schemaVersion: 2 }));
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.waitForTimeout(600);
+        if (!(await page.evaluate(() => document.body.classList.contains('focus-mode')))) await clickEl(page, '#focus-mode-btn');
+        await page.waitForTimeout(700);
+        await clickEl(page, '#nav-dots .dot[aria-controls="focus-task-panel"]');
+        await page.waitForTimeout(700);
+        await clickEl(page, '#focus-task-complete-btn');
+        await page.waitForTimeout(2000);   // past TASK_TIMEOUTS.AUTO_RESET_DELAY
+        const open = await read();
+        record('completing the last task from the Task card waits on the due-date prompt',
+            open.prompt && open.cycleCount === 0 && open.bDue, JSON.stringify(open));
+        await page.evaluate(() => [...document.querySelectorAll('dialog[open] button')].find(b => /cancel/i.test(b.textContent))?.click());
+        await page.waitForTimeout(800);
+        const after = await read();
+        record('…and Cancel leaves the cycle unfinished, the task open and its due date kept',
+            !after.prompt && after.cycleCount === 0 && !after.bDone && after.bDue, JSON.stringify(after));
+    } finally {
+        await context.close();
+    }
+    return { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', failures };
+}
+
+// The recurring dialog's settings form outgrew its frame (Dec 2026): the Close
+// bar's flat -25px bleed was 10px wider than the panel on a phone, and on a
+// desktop window an end date made the settings column taller than the 75vh
+// dialog, with the task list floating mid-dialog beside it.
+async function journeyRecurringDialogFitsFrame(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            const r = d.data.routine[d.appState.activeRoutineId];
+            const rs = { frequency: 'daily', indefinitely: true };
+            r.tasks = [{ id: 'rf1', text: 'Water the plants on the balcony', completed: false, recurring: true, recurringSettings: rs, autoClear: { cycle: false, todo: false }, schemaVersion: 2 }];
+            r.recurringTemplates = { rf1: { id: 'rf1', text: 'Water the plants on the balcony', recurring: true, recurringSettings: rs, nextScheduledOccurrence: Date.now() + 86400000, lastTriggeredTimestamp: null, paused: false } };
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        for (const [w, h] of [[390, 844], [768, 1024], [1280, 800]]) {
+            await page.setViewportSize({ width: w, height: h });
+            await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+            await page.waitForTimeout(300);
+            await clickEl(page, '#open-recurring-panel');
+            await page.waitForTimeout(700);
+            await page.evaluate(() => document.querySelector('#recurring-panel .recurring-task-item, #recurring-panel li')?.click());
+            await page.waitForTimeout(400);
+            await page.evaluate(() => document.getElementById('change-recurring-settings')?.click());
+            await page.waitForTimeout(400);
+            const m = await page.evaluate(() => {
+                const ind = document.getElementById('recur-indefinitely');
+                if (ind?.checked) ind.click();
+                document.getElementById('recur-until-radio')?.click();
+                const panel = document.getElementById('recurring-panel');
+                const bar = document.getElementById('close-recurring-panel');
+                const left = panel.querySelector('.recurring-panel-left'), right = panel.querySelector('.recurring-panel-right');
+                const pr = panel.getBoundingClientRect(), br = bar.getBoundingClientRect();
+                // Side by side only where the CSS lays it out so (768px and up).
+                const twoCol = getComputedStyle(panel.querySelector('.recurring-panel-body')).display === 'grid';
+                return {
+                    hiddenOverflow: panel.scrollWidth - panel.clientWidth,
+                    barVsPanel: Math.round(br.width - pr.width),
+                    settingsShown: !document.getElementById('recurring-settings-panel').classList.contains('hidden'),
+                    twoCol,
+                    topGap: twoCol && left && right ? Math.round(Math.abs(left.getBoundingClientRect().top - right.getBoundingClientRect().top)) : 0,
+                    capOk: pr.height <= innerHeight
+                };
+            });
+            record(`${w}px: nothing in the recurring dialog is wider than it, and Close runs exactly edge to edge`,
+                m.settingsShown && m.hiddenOverflow === 0 && Math.abs(m.barVsPanel) <= 1 && m.capOk, JSON.stringify(m));
+            if (m.twoCol) record(`${w}px: the task list column starts level with the settings column`, m.topGap <= 2, JSON.stringify(m));
+        }
+    } finally {
+        await context.close();
+    }
+    return { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', failures };
+}
+
 // The task bar's "Task input shown / hidden" notification taught the + button on
 // every press, forever. It now shows for the first LIMITS.TASK_INPUT_NOTICE_SHOWS
 // presses (4) and goes quiet; turning Tour Prompts on brings it back (Nov 2026).
@@ -9672,6 +9778,8 @@ const JOURNEYS = [
     { name: 'two tabs adding a task at the same moment lose nothing without a word', fn: journeySimultaneousAddTwoTabs },
     { name: 'the task bar notification goes quiet after four presses; tours bring it back', fn: journeyTaskInputNoticeQuietsAfterFour },
     { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
+    { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
+    { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },
     { name: 'pre-2.5 leftovers are never migrated or deleted', fn: journeyLegacyLeftoversUntouched },
     { name: 'priority levels follow the theme', fn: journeyPriorityLevelsFollowTheme },
     { name: 'data written by a newer build is never overwritten', fn: journeyNewerDataNeverOverwritten },

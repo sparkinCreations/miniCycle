@@ -482,7 +482,10 @@ dialog.due-date-picker-overlay[open] {
     background-color: var(--pref-modal-bg, var(--theme-modal-glass-bg, var(--theme-modal-bg, var(--color-gray-100))));
     color: var(--pref-modal-text, var(--theme-modal-text, var(--theme-text-on-surface)));
     border-radius: var(--modal-radius);
-    padding: var(--space-5) 25px;
+    /* The side padding, named so a full-bleed footer can cancel exactly it
+       (recurring.css .close-recurring-panel) at every width below. */
+    --modal-panel-pad-x: 25px;
+    padding: var(--space-5) var(--modal-panel-pad-x);
     z-index: var(--z-modal);
     box-shadow:
         var(--shadow-modal-heavy),
@@ -1014,12 +1017,14 @@ body.dark-mode .btn-choice:hover {
     }
 
     .modal-panel {
-        padding: 15px var(--space-5);
+        --modal-panel-pad-x: var(--space-5);
+        padding: 15px var(--modal-panel-pad-x);
     }
 }
 
 @media (max-width: 480px) {
     .modal-panel {
+        --modal-panel-pad-x: var(--space-3-75);
         padding: var(--space-3-75);
     }
 

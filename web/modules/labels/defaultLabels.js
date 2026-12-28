@@ -2891,6 +2891,7 @@ export const DEFAULT_LABELS = deepFreeze({
         nextDate:         'Next reminder {date} at {time}',
         nextMinuteUnit:   { one: 'minute', other: 'minutes' },
         nextHourUnit:     { one: 'hour', other: 'hours' },
+        nextDayUnit:      { one: 'day', other: 'days' },
         summaryTasks:     '{count} {taskWord} flagged',
         summarySent:      '{sent} of {total} sent',
         summaryNoTasks:   'No tasks have the 🔔 on yet, so nothing will fire.',

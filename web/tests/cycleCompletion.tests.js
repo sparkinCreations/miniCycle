@@ -1133,6 +1133,38 @@ export async function runCycleCompletionTests(resultsDiv, isPartOfSuite = false)
         }
     });
 
+    // REGRESSION (Dec 2026): Focus View's Task card checks the cycle twice for one
+    // tap (its 'change' runs the list's check, then it checks again). The second
+    // call saw the prompt already open, skipped it, and scheduled the timed
+    // no-due-date reset, which fired under the open prompt: the cycle completed
+    // and its due dates were cleared before the user chose, so Cancel did nothing.
+    await test('checkMiniCycle twice for one tap: the open due-date prompt decides, no reset fires under it', async () => {
+        const { TASK_TIMEOUTS } = await import('../modules/core/constants.js');
+        let answer = null;
+        let modals = 0;
+        let resets = 0;
+        setCycleCompletionDependencies({
+            AppState: appStateWithTasks([
+                { id: 't1', text: 'One', completed: true, dueDate: '2026-09-20' },
+                { id: 't2', text: 'Two', completed: true }
+            ], { autoReset: true }),
+            getProgressBar: () => document.createElement('div'),
+            showConfirmationModal: (config) => { modals++; answer = config.callback; },
+            resetTasks: () => { resets++; },
+            updateStatsPanel: () => {}
+        });
+        checkMiniCycle();
+        checkMiniCycle();
+        await new Promise(r => setTimeout(r, TASK_TIMEOUTS.AUTO_RESET_DELAY + 300));
+        try {
+            if (modals !== 1) throw new Error(`expected one prompt, got ${modals}`);
+            if (resets !== 0) throw new Error('the cycle reset while its due-date prompt was still open');
+        } finally {
+            answer?.(false); // release the module's one-prompt guard for the next test
+        }
+        if (resets !== 0) throw new Error('Cancel must not reset');
+    });
+
     await test('checkMiniCycle cancelling the due-date warning un-completes the last toggled task', async () => {
         const mockAppState = appStateWithTasks([
             { id: 't1', text: 'One', completed: true, dueDate: '2026-09-20' },

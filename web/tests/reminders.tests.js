@@ -1413,6 +1413,17 @@ export async function runRemindersTests(resultsDiv, isPartOfSuite = false) {
             if (b.indefinite !== false || b.repeatCount !== 3) throw new Error(`a user's repeat cap must be kept: ${JSON.stringify(b)}`);
         });
 
+        // REGRESSION (Dec 2026): the stored unit key (always plural) was written
+        // as is, so a 1-minute schedule read "Every 1 minutes".
+        await test('the bell\'s notice words the unit for its number: 1 minute, 2 hours, 1 day', async () => {
+            for (const [freq, unit, word] of [[1, 'minutes', /Every 1 minute(?!s)/], [2, 'hours', /Every 2 hours/], [1, 'days', /Every 1 day(?!s)/]]) {
+                const { button, notifications } = wireTaskReminder({ globalEnabled: true, freq, unit });
+                await button._reminderClickHandler();
+                const n = notifications[notifications.length - 1];
+                if (!n || !word.test(n.msg)) throw new Error(`${freq} ${unit}: expected ${word}, got ${JSON.stringify(n && n.msg)}`);
+            }
+        });
+
         await test('turning a bell OFF leaves the global switch alone', async () => {
             const { button, state } = wireTaskReminder({ globalEnabled: true });
             state.data.routine.r1.tasks[0].remindersEnabled = true;

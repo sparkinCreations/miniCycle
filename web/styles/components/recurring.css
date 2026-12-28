@@ -396,10 +396,12 @@ body.dark-mode .recurring-panel-hint {
     border-radius: 0 0 var(--radius-15) var(--radius-15);
     /* Bottom 0, not -20px: the panel's bottom padding is gone (see
        #recurring-panel below), and a sticky element cannot hang past the edge
-       it sticks to. The -25px sides still bleed it full-width; the panel's
-       overflow-x clips the excess. */
-    margin: var(--space-2-5) -25px 0;
-    width: calc(100% + 50px);
+       it sticks to. The sides cancel the panel's own side padding, so it runs
+       edge to edge. A flat -25px did that only above 768px: against the 15px
+       and 20px paddings below it the bar was 10px / 5px wider than the
+       panel, a hidden overflow the panel had to clip (Dec 2026). */
+    margin: var(--space-2-5) calc(-1 * var(--modal-panel-pad-x)) 0;
+    width: calc(100% + 2 * var(--modal-panel-pad-x));
 }
 
 /* =============================================================================
@@ -1214,13 +1216,16 @@ dialog.reminders-modal[open] {
     overflow-x: hidden;
 }
 
+/* The shared .modal-panel cap of 75vh left a quarter of the screen unused
+   while the settings form scrolled inside the rest — on a phone first, and on
+   a desktop window too (Dec 2026): an end date or Advanced Options made the
+   settings column taller than the dialog at every width. */
+#recurring-panel {
+    max-height: calc(100vh - var(--modal-viewport-inset));
+    max-height: calc(100dvh - var(--modal-viewport-inset));
+}
+
 @media (max-width: 767px) {
-    /* The shared .modal-panel cap of 75vh left a quarter of a phone screen
-       unused while the settings form scrolled inside the rest. */
-    #recurring-panel {
-        max-height: calc(100vh - var(--modal-viewport-inset));
-        max-height: calc(100dvh - var(--modal-viewport-inset));
-    }
 
     /* A flat 200px held the hint, the search box AND the list, which left room
        for under two tasks. Grow with the screen; never below the old height. */
@@ -1248,11 +1253,14 @@ dialog.reminders-modal[open] {
         transition: width var(--transition-normal) ease;
     }
 
+    /* Top-aligned (Dec 2026): centred, a tall settings column left the task
+       list floating mid-dialog with empty space above it, and it scrolled
+       away with the form. */
     #recurring-panel.two-col-active .recurring-panel-body {
         display: grid;
         grid-template-columns: 1fr 1fr;
         gap: var(--space-4);
-        align-items: center;
+        align-items: start;
     }
 
     #recurring-panel.two-col-active .recurring-panel-left,

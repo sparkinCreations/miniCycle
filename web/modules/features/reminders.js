@@ -42,6 +42,13 @@ import {
     cancelNativeReminderSeries
 } from '../platform/capacitorBridge.js';
 
+/** A stored reminder unit (FREQUENCY_MS key) → its counted word's label key. */
+const FREQUENCY_UNIT_LABEL_KEYS = Object.freeze({
+    minutes: 'reminders.nextMinuteUnit',
+    hours: 'reminders.nextHourUnit',
+    days: 'reminders.nextDayUnit'
+});
+
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
 // ============================================================================
@@ -1194,10 +1201,15 @@ export class MiniCycleReminders {
                 let notificationType;
                 let actionLabel;
                 if (remindersGloballyEnabled) {
-                    const freq = reminderSettings.frequencyValue || 0;
-                    const unit = reminderSettings.frequencyUnit || 'hours';
+                    const freq = Number(reminderSettings.frequencyValue) || 0;
+                    // The unit as a word for that number ("1 minute", "2 minutes"):
+                    // the stored key is always plural, and was written as is
+                    // ("Every 1 minutes") until Dec 2026.
+                    const unitKey = Object.prototype.hasOwnProperty.call(FREQUENCY_UNIT_LABEL_KEYS, reminderSettings.frequencyUnit)
+                        ? FREQUENCY_UNIT_LABEL_KEYS[reminderSettings.frequencyUnit]
+                        : FREQUENCY_UNIT_LABEL_KEYS.hours;
                     const settingsText = freq > 0
-                        ? getLabel('notify.reminderEveryFrequency', { vars: { freq, unit } })
+                        ? getLabel('notify.reminderEveryFrequency', { vars: { freq, unit: getLabel(unitKey, { count: freq }) } })
                         : getLabel('notify.reminderCustomSettings');
                     const messageKey = autoEnabled ? 'notify.reminderAutoEnabled' : 'notify.reminderEnabledWithSettings';
                     message = getLabel(messageKey, { vars: { settings: settingsText } });

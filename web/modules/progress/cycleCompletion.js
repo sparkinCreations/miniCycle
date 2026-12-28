@@ -687,8 +687,16 @@ export function checkMiniCycle(options = {}) {
             // Check if any tasks have due dates that will be cleared on reset
             const hasDueDates = tasks.some(task => task.dueDate);
 
-            // Show warning modal if due dates exist (guard prevents double-modal)
-            if (hasDueDates && deps.showConfirmationModal && !_showingDueDateModal) {
+            // The prompt for this completion is already up — a second call for
+            // the same tap (Focus View's Task card checks after its 'change'
+            // runs the list's check). Its answer decides. Falling through here
+            // (until Dec 2026) scheduled the no-due-date reset below, which
+            // fired under the open prompt: the cycle completed and its due
+            // dates were gone before the user chose, so Cancel did nothing.
+            if (hasDueDates && _showingDueDateModal) return;
+
+            // Show warning modal if due dates exist
+            if (hasDueDates && deps.showConfirmationModal) {
                 _showingDueDateModal = true;
                 deps.showConfirmationModal({
                     title: getLabel('modal.resetTasksTitle'),
@@ -743,6 +751,8 @@ export function checkMiniCycle(options = {}) {
             const expectedCycleId = activeCycleId;
             setTimeout(() => {
                 // ✅ FIX: Verify cycle hasn't changed and autoReset still enabled during delay
+                // A due-date prompt opened meanwhile owns the completion.
+                if (_showingDueDateModal) return;
                 const freshState = deps.AppState.get();
 
                 // Only validate if we can read fresh state (backwards compatible with tests)
