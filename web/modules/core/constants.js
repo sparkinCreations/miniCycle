@@ -309,6 +309,15 @@ export const PREFERENCES_SECTIONS = Object.freeze({
     LAYOUT: 'desktop-layout'       // Layout: Show Help Window and the plugins' switches (PLUGIN_SETTING_PLACES.LAYOUT)
 });
 
+/**
+ * Settings' sections by their data-section name (modalTemplates.js), for
+ * opening the modal on one (settingsUIManager.openSettingsModal({ section })).
+ * @constant {Object}
+ */
+export const SETTINGS_SECTIONS = Object.freeze({
+    BEHAVIOR: 'behavior'           // Behavior: its Plugins group holds the plugins' switches (PLUGIN_SETTING_PLACES.SETTINGS)
+});
+
 // ============================================================================
 // DEBOUNCE / INTERVALS (milliseconds)
 // ============================================================================
@@ -1421,6 +1430,8 @@ export const DOM_CLASSES = Object.freeze({
     ACHIEVEMENTS_BACK_BTN: 'achievements-back-btn',
     // Settings' full-width row layout; the look comes from .btn + a role.
     SETTINGS_BTN: 'settings-btn',
+    SETTINGS_OPTION: 'settings-option',         // a setting's row: its switch, then its name and line
+    SETTINGS_OPTION_TEXT: 'settings-option-text',   // …the name and the line, stacked
     SETTINGS_DESC: 'settings-desc',             // a setting's explanation line
     SETTINGS_BTN_DESC: 'settings-btn-desc',     // …under a Settings button (Reset Options)
     PLUGIN_RESET_OPTIONS: 'plugin-reset-options',   // Reset Options: where the plugins' own resets are drawn
@@ -1866,6 +1877,9 @@ export const DOM_IDS = Object.freeze({
     RESET_TASK_VIEW_LAYOUT: 'reset-task-view-layout',
     // Settings → Reset Options: the resets plugins register (ui/pluginResetRegistry.js)
     PLUGIN_RESET_OPTIONS: 'plugin-reset-options',
+    // Settings → Behavior → Plugins: added plugins' switches (PLUGIN_SETTING_PLACES.SETTINGS), and the group around them
+    SETTINGS_PLUGIN_SETTINGS: 'settings-plugin-settings',
+    SETTINGS_PLUGIN_GROUP: 'settings-plugin-group',
 
     // ---- Lite Version ----
     TRY_LITE_VERSION: 'try-lite-version',
@@ -2717,7 +2731,7 @@ export const DOM_SELECTORS = Object.freeze({
     PLUGIN_WINDOW_TOGGLE: '[data-plugin-toggle]',   /* a card's "Show in this routine" switch */
     PLUGIN_WINDOW_CONTROL: 'button, input',         /* a card's first control, for focus after a redraw */
     PLUGIN_RESET_BUTTON: '[data-plugin-reset]',     /* a plugin's button in Settings → Reset Options (settingsUIManager) */
-    PLUGIN_SETTING_INPUT: 'input[data-plugin-setting]',           /* a plugin setting's switch (Personalization → Layout) */
+    PLUGIN_SETTING_INPUT: 'input[data-plugin-setting]',           /* a plugin setting's switch (Personalization → Layout, Settings → Behavior → Plugins) */
     TASK_OPTION_PREVIEW: '.task-option-preview',
     OPTION_CHECKBOX: '.option-checkbox',
     OPTION_CHECKBOX_CONTAINER: '.option-checkbox-container',

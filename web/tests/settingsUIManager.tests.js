@@ -414,6 +414,92 @@ export async function runSettingsUIManagerTests(resultsDiv) {
     }
 
     // ============================================
+    // 🔌 Behavior → Plugins: an added plugin's switches (PLUGIN_SETTING_PLACES.SETTINGS)
+    // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">🔌 Plugin switches in Behavior</h4>';
+
+    /** The parts of the Settings modal the open path touches, with Behavior's Plugins group. */
+    function buildSettingsFixture() {
+        const host = document.createElement('div');
+        host.innerHTML = `
+            <button id="open-settings" type="button">Settings</button>
+            <dialog class="settings-modal"><div class="settings-modal-content">
+                <div class="settings-section collapsible collapsed" data-section="behavior">
+                    <div class="settings-section-header" role="button" tabindex="0" aria-expanded="false">Behavior</div>
+                    <div class="settings-section-content">
+                        <div id="settings-plugin-group" hidden><h3 class="settings-group-heading">Plugins</h3><div id="settings-plugin-settings"></div></div>
+                    </div>
+                </div>
+                <button id="close-settings" type="button">Close</button>
+            </div></dialog>`;
+        document.body.appendChild(host);
+        return host;
+    }
+
+    await test('Behavior → Plugins: an added plugin\'s Settings switch is drawn on open, saved when flipped, put back when it cannot be', async () => {
+        const { PLUGIN_SETTING_PLACES, PLUGIN_RESULT } = await import(`../modules/other/pluginCatalog.js?v=${cacheBuster}`);
+        const { getLabel } = await import(`../modules/labels/labelResolver.js?v=${cacheBuster}`);
+        const host = buildSettingsFixture();
+        const dialog = host.querySelector('dialog');
+        const calls = [];
+        const notices = [];
+        let added = false;
+        let answer = PLUGIN_RESULT.OK;
+        const setting = (id, place, value) => ({ id, place, value, defaultValue: false, labelKey: 'plugin.taskTimerStartNext', descriptionKey: 'plugin.taskTimerStartNextDescription' });
+        const controller = {
+            listPlugins: () => [{ id: 'taskTimer', added, settings: [setting('showStrip', PLUGIN_SETTING_PLACES.LAYOUT, false), setting('startNextTask', PLUGIN_SETTING_PLACES.SETTINGS, false)] }],
+            setSetting: async (...args) => { calls.push(args.join(':')); return answer; }
+        };
+        try {
+            mod._resetForTesting();
+            mod.setSettingsUIManagerDependencies({
+                // Callable AND an object, as the production Proxy is: the open
+                // path reads it both ways (AppState() and AppState.get()).
+                AppState: Object.assign(appStateWith({ settings: {}, appState: { activeRoutineId: 'r1' } }),
+                    appStateWith({ settings: {}, appState: { activeRoutineId: 'r1' } })()),
+                safeAddEventListener: (el, ev, fn) => el.addEventListener(ev, fn),
+                showNotification: (message, type) => notices.push(`${type}:${message}`),
+                pluginController: () => controller
+            });
+            mod.setupSettingsMenu();
+            const group = () => document.getElementById('settings-plugin-group');
+            const inputs = () => [...document.querySelectorAll('#settings-plugin-settings input[data-plugin-setting]')];
+
+            document.getElementById('open-settings').click();
+            if (!group().hidden) throw new Error('the Plugins group shows with no plugin added');
+            dialog.close();
+
+            added = true;
+            if (mod.openSettingsModal({ section: 'behavior' }) !== true) throw new Error('openSettingsModal did not open');
+            if (!dialog.open) throw new Error('the modal is not open');
+            const section = host.querySelector('[data-section="behavior"]');
+            if (section.classList.contains('collapsed')) throw new Error('Behavior was not expanded');
+            if (document.activeElement !== section.querySelector('.settings-section-header')) throw new Error('focus is not on the Behavior header');
+            if (group().hidden) throw new Error('the Plugins group is hidden with a plugin added');
+            if (inputs().length !== 1 || inputs()[0].dataset.pluginSetting !== 'startNextTask') throw new Error(`switches: ${inputs().map(i => i.dataset.pluginSetting)} — only the Settings-place one belongs here`);
+            const row = inputs()[0].closest('label');
+            if (!row.textContent.includes(getLabel('plugin.taskTimerStartNext'))) throw new Error('the switch is not named');
+            const desc = document.getElementById(inputs()[0].getAttribute('aria-describedby'));
+            if (!desc || desc.textContent !== getLabel('plugin.taskTimerStartNextDescription')) throw new Error('the switch is not described');
+
+            inputs()[0].click();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (calls.join() !== 'taskTimer:startNextTask:true') throw new Error(`setSetting calls: ${calls.join()}`);
+            if (inputs()[0].checked !== true) throw new Error('a saved switch went back');
+
+            answer = PLUGIN_RESULT.NOT_SAVED;
+            inputs()[0].click();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (inputs()[0].checked !== true) throw new Error('a switch that could not be saved stayed flipped');
+            if (notices.length !== 1 || !notices[0].startsWith('error:')) throw new Error(`notices: ${notices.join()}`);
+        } finally {
+            if (dialog.open) dialog.close();
+            host.remove();
+            mod._resetForTesting();
+        }
+    });
+
+    // ============================================
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;
     if (passed.count === total.count) {

@@ -241,8 +241,12 @@ export const DEFAULT_LABELS = deepFreeze({
         pluginNotAdded:           'Not added',
         pluginShowInRoutine:      'Show in this routine',
         pluginHowItWorks:         'How it works',
+        // A plugin's settings live where the app's own of their kind are:
+        // Settings for what it does, Personalization → Layout for what shows.
         pluginSettings:           'Settings',
-        pluginSettingsAria:       'Open {name} settings in Personalization',
+        pluginSettingsAria:       'Open {name} settings in Settings',
+        pluginLayout:             'Layout',
+        pluginLayoutAria:         'Open {name} layout settings in Personalization',
         pluginIntroPosition:      '{current} of {total}',
         // The introduction as an offer, shown once to a returning user who has
         // not added the plugin (ui/pluginAnnouncement.js): the line under the
@@ -306,6 +310,9 @@ export const DEFAULT_LABELS = deepFreeze({
         // named for the thing like its neighbours there (Help Window, Quick Actions).
         taskTimerShowStrip:            'Timer Strip',
         taskTimerShowStripDescription: 'Show the cycle time in a strip under your tasks instead of in the Help window.',
+        // Settings → Behavior → Plugins (Dec 2026). Off by default.
+        taskTimerStartNext:            'Start the Next Task Automatically',
+        taskTimerStartNextDescription: 'When you check off the task being timed, the timer starts on the next unchecked task in your list, then comes back for any you skipped above. Tasks your search hides are skipped.',
         // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
         // from its How it works button. The diagrams' sample tasks are illustrations.
         taskTimerIntroTimeTitle:  'Time a step',
@@ -1950,6 +1957,9 @@ export const DEFAULT_LABELS = deepFreeze({
         groupTaskList:          'Task List',
         groupSoundsMessages:    'Sounds & Messages',
         groupKeyboard:          'Keyboard',
+        // The plugins' own switches that change what they do (Task Timer's
+        // Start the Next Task Automatically), shown once a plugin is added.
+        groupPlugins:           'Plugins',
         scrollToLastDesc:       'Opening a routine scrolls its list to the last task.',
         enableNotificationsDesc: 'The short messages that confirm what you did. Error messages always show.',
         singleKeyShortcutsDesc: 'When you are not typing: M menu, S Settings, [ ] previous or next routine, ? shortcut list. Off by default because screen readers and voice control use single keys.',

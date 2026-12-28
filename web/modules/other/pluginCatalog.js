@@ -54,12 +54,14 @@
  */
 
 /**
- * Where a plugin setting's switch is offered. One value so far; a setting that
- * changes how the app behaves rather than what shows on screen would get a
- * Settings place here, with the window that draws it.
+ * Where a plugin setting's switch is offered: with the app's own switches of
+ * its kind. What shows on screen in Personalization → Layout; what the plugin
+ * does in Settings → Behavior (Dec 2026, Task Timer's Start the Next Task
+ * Automatically). The Plugins window opens each place from the plugin's card.
  */
 export const PLUGIN_SETTING_PLACES = Object.freeze({
-    LAYOUT: 'layout'    // Personalization → Layout, under Show Help Window (preferencesManager.js)
+    LAYOUT: 'layout',       // Personalization → Layout, under Show Help Window (preferencesManager.js): what shows
+    SETTINGS: 'settings'    // Settings → Behavior → Plugins (settingsUIManager.js): what the plugin does
 });
 
 export const FIRST_PARTY_PLUGINS = Object.freeze([
@@ -85,6 +87,16 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
                 default: false,
                 // What shows on screen, like Show Help Window beside it.
                 place: PLUGIN_SETTING_PLACES.LAYOUT
+            }),
+            // On: checking off the task being timed starts the next one
+            // (taskTimerPlugin.js nextTaskFor). Off: the timer stops with it.
+            Object.freeze({
+                id: 'startNextTask',
+                labelKey: 'plugin.taskTimerStartNext',
+                descriptionKey: 'plugin.taskTimerStartNextDescription',
+                default: false,
+                // What the timer does, so with the app's own behaviour switches.
+                place: PLUGIN_SETTING_PLACES.SETTINGS
             })
         ])
     }),

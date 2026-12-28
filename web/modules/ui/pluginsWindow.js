@@ -21,7 +21,7 @@
  * @module ui/pluginsWindow
  */
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, PREFERENCES_SECTIONS } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, PREFERENCES_SECTIONS, SETTINGS_SECTIONS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon, setIconText } from '../utils/icons.js';
 import { getActiveRoutineId } from '../utils/cycleMode.js';
@@ -38,9 +38,11 @@ const di = createDIModule('PluginsWindow', {
     // is the same phase, loaded first (manifest `after`); without it the menu
     // item stays hidden — the window has nothing to offer.
     pluginController: optional(null),
-    // For a plugin's Settings button: Personalization, opened on the section
-    // that holds its switches.
+    // For a plugin's Settings and Layout buttons: the window that holds its
+    // switches, opened on their section (SETTING_PLACES below).
+    // preferencesManager is an instance accessor; openSettingsModal a function.
     preferencesManager: optional(null),
+    openSettingsModal: optional(null),
     hideMainMenu: optional(null)
 });
 
@@ -49,10 +51,20 @@ export const setPluginsWindowDependencies = di.setDependencies;
 /** The window's own card actions, beside Add / Remove / Show / Hide (PLUGIN_ACTION). */
 const WINDOW_ACTION = Object.freeze({ INTRO: 'intro', SETTINGS: 'settings' });
 
-/** Where each place a plugin setting can live opens Personalization (PLUGIN_SETTING_PLACES). */
-const SETTING_PLACE_SECTIONS = Object.freeze({
-    [PLUGIN_SETTING_PLACES.LAYOUT]: PREFERENCES_SECTIONS.LAYOUT
-});
+/** The windows a card's settings buttons open (SETTING_PLACES, _opener). */
+const SETTING_WINDOW = Object.freeze({ SETTINGS: 'settings', PREFERENCES: 'preferences' });
+
+/**
+ * Each place a plugin setting can live (PLUGIN_SETTING_PLACES), as a card
+ * button: the window it opens, the section, and the button's words. In this
+ * order on the card, one button per place the plugin has switches in.
+ */
+const SETTING_PLACES = Object.freeze([
+    Object.freeze({ place: PLUGIN_SETTING_PLACES.SETTINGS, opens: SETTING_WINDOW.SETTINGS, section: SETTINGS_SECTIONS.BEHAVIOR,
+        labelKey: 'taskOptions.pluginSettings', ariaKey: 'taskOptions.pluginSettingsAria' }),
+    Object.freeze({ place: PLUGIN_SETTING_PLACES.LAYOUT, opens: SETTING_WINDOW.PREFERENCES, section: PREFERENCES_SECTIONS.LAYOUT,
+        labelKey: 'taskOptions.pluginLayout', ariaKey: 'taskOptions.pluginLayoutAria' })
+]);
 
 function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -91,6 +103,21 @@ export class PluginsWindow {
     _preferences() {
         const get = this.deps.preferencesManager;
         return typeof get === 'function' ? get() || null : null;
+    }
+
+    /**
+     * The function that opens a place's window on a section, or null when that
+     * window is not here (its card button is then left off).
+     * @param {string} opens - One of SETTING_WINDOW
+     * @returns {((section: string) => void)|null}
+     */
+    _opener(opens) {
+        if (opens === SETTING_WINDOW.SETTINGS) {
+            const openSettings = this.deps.openSettingsModal;
+            return typeof openSettings === 'function' ? (section) => openSettings({ section }) : null;
+        }
+        const preferences = this._preferences();
+        return preferences ? (section) => preferences.openModal({ section }) : null;
     }
 
     /** Wire the menu item, shown only when this build offers a plugin. */
@@ -236,12 +263,14 @@ export class PluginsWindow {
             how.setAttribute('aria-label', getLabel('taskOptions.pluginIntroAria', { vars: { name } }));
             actions.appendChild(how);
         }
-        const place = plugin.settings.map(setting => setting.place).find(p => Object.prototype.hasOwnProperty.call(SETTING_PLACE_SECTIONS, p));
-        if (place && this._preferences()) {
-            const settings = button(compact(DOM_CLASSES.BTN_SECONDARY), getLabel('taskOptions.pluginSettings'), { pluginAction: WINDOW_ACTION.SETTINGS, section: SETTING_PLACE_SECTIONS[place] });
-            settings.setAttribute('aria-label', getLabel('taskOptions.pluginSettingsAria', { vars: { name } }));
-            actions.appendChild(settings);
-        }
+        const places = new Set(plugin.settings.map(setting => setting.place));
+        SETTING_PLACES.forEach(target => {
+            if (!places.has(target.place) || !this._opener(target.opens)) return;
+            const open = button(compact(DOM_CLASSES.BTN_SECONDARY), getLabel(target.labelKey),
+                { pluginAction: WINDOW_ACTION.SETTINGS, opens: target.opens, section: target.section });
+            open.setAttribute('aria-label', getLabel(target.ariaKey, { vars: { name } }));
+            actions.appendChild(open);
+        });
         const remove = button(compact(DOM_CLASSES.BTN_SECONDARY), getLabel('taskOptions.pluginRemove'), { pluginAction: PLUGIN_ACTION.REMOVE });
         remove.setAttribute('aria-label', getLabel('taskOptions.pluginRemoveAria', { vars: { name } }));
         actions.appendChild(remove);
@@ -258,10 +287,9 @@ export class PluginsWindow {
         if (action === WINDOW_ACTION.INTRO) {
             openPluginIntro({ controller: this._controller(), AppState: this.deps.AppState, routineId: this._routineId(), pluginId });
         } else if (action === WINDOW_ACTION.SETTINGS) {
-            const section = target.dataset.section;
-            const preferences = this._preferences();
+            const open = this._opener(target.dataset.opens);
             this.close();
-            if (preferences) preferences.openModal({ section });
+            if (open) open(target.dataset.section);
         } else {
             this._change(pluginId, action);
         }

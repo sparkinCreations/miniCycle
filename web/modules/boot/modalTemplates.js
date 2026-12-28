@@ -1040,6 +1040,11 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.enableNotifications')}</span><span class="settings-desc" id="toggle-notifications-desc">${getLabel('settings.enableNotificationsDesc')}</span></span>
                         </label>
+                        <!-- Added plugins' switches (PLUGIN_SETTING_PLACES.SETTINGS), drawn on each open by settingsUIManager; hidden while none is added. -->
+                        <div id="${DOM_IDS.SETTINGS_PLUGIN_GROUP}" hidden>
+                            <h3 class="settings-group-heading">${getLabel('settings.groupPlugins')}</h3>
+                            <div id="${DOM_IDS.SETTINGS_PLUGIN_SETTINGS}"></div>
+                        </div>
                         <h3 class="settings-group-heading ${DOM_CLASSES.KEYBOARD_ONLY}">${getLabel('settings.groupKeyboard')}</h3>
                         <label class="settings-option ${DOM_CLASSES.KEYBOARD_ONLY}">
                             <span class="toggle-switch">

@@ -37,7 +37,7 @@ import { getLabel } from '../modules/labels/labelResolver.js';
 import { registerPluginIntro, getPluginIntro } from '../modules/ui/pluginIntroRegistry.js';
 import { pluginIntroDialog } from '../modules/ui/pluginIntroDialog.js';
 import { getIcon } from '../modules/utils/icons.js';
-import { UI_TIMEOUTS, DOM_IDS, PREFERENCES_SECTIONS, LIMITS } from '../modules/core/constants.js';
+import { UI_TIMEOUTS, DOM_IDS, PREFERENCES_SECTIONS, SETTINGS_SECTIONS, LIMITS } from '../modules/core/constants.js';
 import { PluginsWindow, setPluginsWindowDependencies } from '../modules/ui/pluginsWindow.js';
 import { PluginAnnouncement, setPluginAnnouncementDependencies, findPluginToAnnounce } from '../modules/ui/pluginAnnouncement.js';
 import { taskTimerPlugin } from '../modules/other/taskTimerPlugin.js';
@@ -129,7 +129,7 @@ export async function runPluginControllerTests(resultsDiv) {
             document.querySelectorAll('.plugin-controller-test-rows').forEach(el => el.remove());
             setBasicPluginSystemDependencies({ AppState: null, AppGlobalState: null, showNotification: null, appInit: null, showChoiceModal: null });
             setTaskOptionsCustomizerDependencies({ pluginController: null });
-            setPluginsWindowDependencies({ pluginController: null, preferencesManager: null });
+            setPluginsWindowDependencies({ pluginController: null, preferencesManager: null, openSettingsModal: null });
             setPluginAnnouncementDependencies({ pluginController: null, appInit: null, isModalOpen: null });
             pluginIntroDialog.close();
             document.querySelectorAll('#task-options-customizer-modal, #plugins-modal, .plugins-window-test-menu, .plugin-announcement-test-dialog').forEach(el => el.remove());
@@ -991,11 +991,11 @@ export async function runPluginControllerTests(resultsDiv) {
         if (ui.dialog()) throw new Error('close left the window');
     });
 
-    await test('plugins window: How it works, the first-time introduction, and Settings opening Personalization on Layout', async () => {
+    await test('plugins window: How it works, the first-time introduction, and Settings / Layout opening the window each switch is in', async () => {
         const world = createWorld();
         const unregister = sampleIntro();
         const opened = [];
-        const preferences = { openModal: (options) => { opened.push(options); } };
+        const preferences = { openModal: (options) => { opened.push({ window: 'preferences', ...options }); } };
         try {
             const ui = openWindow(world, { preferences });
             ui.win.open();
@@ -1009,23 +1009,41 @@ export async function runPluginControllerTests(resultsDiv) {
             ui.win.close();
             if (document.getElementById('plugin-intro-modal')) throw new Error('closing the window left the introduction open');
 
-            // Settings: only for a plugin with a switch somewhere, and it opens
-            // Personalization on that section. The sample has none; give it one.
+            // A button per place the plugin has a switch in: Settings (what it
+            // does) and Layout (what shows), each opening its window on that
+            // section. The sample has none; give it one of each.
+            setPluginsWindowDependencies({ openSettingsModal: (options) => { opened.push({ window: 'settings', ...options }); } });
             ui.win.open();
             if (ui.card().querySelector('[data-plugin-action="settings"]')) throw new Error('Settings offered for a plugin with no settings');
             ui.win.close();
             const real = world.controller;
             const withSetting = Object.create(real);
+            const setting = (id, place) => ({ id, labelKey: 'plugin.taskTimerShowStrip', descriptionKey: 'plugin.taskTimerShowStripDescription', place, defaultValue: false, value: false });
             withSetting.listPlugins = (routineId) => real.listPlugins(routineId).map(plugin => (plugin.id === SAMPLE
-                ? { ...plugin, settings: [{ id: 'x', labelKey: 'plugin.taskTimerShowStrip', descriptionKey: 'plugin.taskTimerShowStripDescription', place: PLUGIN_SETTING_PLACES.LAYOUT, defaultValue: false, value: false }] }
+                ? { ...plugin, settings: [setting('x', PLUGIN_SETTING_PLACES.LAYOUT), setting('y', PLUGIN_SETTING_PLACES.SETTINGS)] }
                 : plugin));
             setPluginsWindowDependencies({ pluginController: () => withSetting });
+            const name = getLabel('plugin.sampleButtonName');
+            const buttons = () => [...ui.card().querySelectorAll('[data-plugin-action="settings"]')];
             ui.win.open();
-            const settings = ui.card().querySelector('[data-plugin-action="settings"]');
-            if (!settings || settings.getAttribute('aria-label') !== getLabel('taskOptions.pluginSettingsAria', { vars: { name: getLabel('plugin.sampleButtonName') } })) throw new Error('no named Settings button');
-            settings.click();
+            const labels = buttons().map(b => `${b.textContent}|${b.getAttribute('aria-label')}`).join();
+            const expected = [
+                `${getLabel('taskOptions.pluginSettings')}|${getLabel('taskOptions.pluginSettingsAria', { vars: { name } })}`,
+                `${getLabel('taskOptions.pluginLayout')}|${getLabel('taskOptions.pluginLayoutAria', { vars: { name } })}`
+            ].join();
+            if (labels !== expected) throw new Error(`buttons: ${labels}`);
+            buttons()[0].click();
+            if (ui.dialog()) throw new Error('the window stayed open under Settings');
+            ui.win.open();
+            buttons()[1].click();
             if (ui.dialog()) throw new Error('the window stayed open under Personalization');
-            if (opened.length !== 1 || opened[0].section !== PREFERENCES_SECTIONS.LAYOUT) throw new Error(`opened: ${JSON.stringify(opened)}`);
+            const got = opened.map(o => `${o.window}:${o.section}`).join();
+            if (got !== `settings:${SETTINGS_SECTIONS.BEHAVIOR},preferences:${PREFERENCES_SECTIONS.LAYOUT}`) throw new Error(`opened: ${got}`);
+
+            // A window that is not here: its button is left off.
+            setPluginsWindowDependencies({ openSettingsModal: null });
+            ui.win.open();
+            if (buttons().map(b => b.textContent).join() !== getLabel('taskOptions.pluginLayout')) throw new Error('a Settings button with no Settings window to open');
             ui.win.destroy();
         } finally { pluginIntroDialog.close(); unregister(); }
     });

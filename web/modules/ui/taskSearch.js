@@ -21,6 +21,7 @@ import { compareTasksBySort, SORT_DIRECTION, TASK_SORT_DATASET_KEY, TASK_SORT_DI
 import { getLabel } from '../labels/labelResolver.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
+import { taskMatchesView } from '../utils/routineView.js';
 
 // ============================================================================
 // CONSTANTS
@@ -40,10 +41,11 @@ function _isMobileTouch() {
 
 const di = createDIModule('TaskSearch', {
     // The Priority chip and "Priority First" read the task's LEVEL from state
-    // (utils/priorityLevel.js) — the DOM's high-priority class is only on/off
-    // and cannot put Medium before Low.
+    // (utils/priorityLevel.js, through utils/routineView.js and taskSort.js) —
+    // the DOM's high-priority class is only on/off and cannot put Medium
+    // before Low. (vocabThemeManager was required for that read until Dec
+    // 2026; its getTaskPriorityLevel is the same getPriorityLevel.)
     AppState: required(),
-    vocabThemeManager: required(),
     getElementById: optional((id) => document.getElementById(id)),
     querySelectorAll: optional((sel) => document.querySelectorAll(sel)),
     getBody: optional(() => document.body),
@@ -598,28 +600,6 @@ function saveView(routineId, view) {
 }
 
 /**
- * Check whether a task matches the current category filter.
- * Decided from the task's record in state, never from its row: a row can be
- * mid-patch (the box already ticked, or not yet) and the DOM holds only what
- * is rendered (CLAUDE.md, "Deriving state from the DOM").
- * @param {Object|undefined} taskData - The task's state record (undefined when the
- *   element has no counterpart in state, e.g. a placeholder)
- * @param {Object} themes - vocabThemeManager
- * @returns {boolean}
- */
-function matchesFilter(taskData, themes) {
-    if (currentFilter === 'all') return true;
-
-    if (currentFilter === 'incomplete') return taskData?.completed !== true;
-    if (currentFilter === 'completed')  return taskData?.completed === true;
-    if (currentFilter === 'priority')   return themes.getTaskPriorityLevel(taskData) !== null;
-    if (currentFilter === 'due-date')   return !!taskData?.dueDate;
-    if (currentFilter === 'recurring')  return taskData?.recurring === true;
-
-    return true;
-}
-
-/**
  * Publish the active sort for other views: body.dataset.taskSort carries the
  * value and EVENTS.TASK_SORT_CHANGED (bubbling from body) says it changed.
  * The Focus view re-renders on it so the Task tab browses the same order.
@@ -807,7 +787,6 @@ function applyFiltersAndSort(query) {
     const routine = getActiveRoutine(deps.AppState.get());
     const taskById = new Map((routine?.tasks ?? []).map(task => [task.id, task]));
     const dataFor = (el) => taskById.get(el.dataset.taskId);
-    const themes = deps.vocabThemeManager;
 
     // 1. Apply sort (reorders DOM nodes in the active list)
     applySortToDOM(tasks, taskList, dataFor, routine?.tasks ?? []);
@@ -823,12 +802,12 @@ function applyFiltersAndSort(query) {
     // The count the search button shows ("6 of 12") is this pass's own
     // decisions, not a later read of which rows are visible.
     lastShownCount = 0;
+    const view = { query: lowerQuery, filter: currentFilter };
     const applyTo = (task) => {
-        const taskData = dataFor(task);
-        const taskText = String(taskData?.text ?? '').toLowerCase();
-        const textMatch = lowerQuery === '' || taskText.includes(lowerQuery);
-        const categoryMatch = matchesFilter(taskData, themes);
-        const shown = textMatch && categoryMatch;
+        // Decided from the task's record in state, never from its row: a row
+        // can be mid-patch and the DOM holds only what is rendered. The same
+        // rule as the Timer's "start the next task" (utils/routineView.js).
+        const shown = taskMatchesView(dataFor(task), view);
         if (shown) lastShownCount++;
         task.style.display = shown ? '' : 'none';
     };

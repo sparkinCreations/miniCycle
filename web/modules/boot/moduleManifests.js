@@ -500,7 +500,10 @@ export const MODULE_MANIFESTS = {
         // (`deps.utils.showChoiceModal = …`) during the early notifications init,
         // which is why the depMappings route resolves but nothing declares it.
         optionalDeps: ['clearAllUndoHistory', 'closeUndoIndexedDB', 'initUndoIndexedDB', 'loadMiniCycle', 'showLoader', 'hideLoader', 'closeAllModals', 'hasActiveNotifications', 'hideMainMenu', 'BackupManager', 'BackupFolder', 'StoragePersistence', 'DataValidator', 'calculateNextOccurrence', 'disableDebug', 'enableDebug', 'isDebug', 'handleTaskListMovement', 'organizeCompletedTasks', 'onCycleCreated', 'refreshTaskListUI', 'resetDefaultRecurringSettings', 'setupDarkModeToggle', 'setupQuickDarkToggle', 'showChoiceModal', 'showConfirmationModal', 'showPromptModal', 'showSettingsTourNotification', 'startGuidedTour', 'enableTourPrompts', 'toggleHoverTaskOptions', 'updateCompletedTasksCount', 'updateHelpWindow', 'updateMoveArrowsVisibility', 'updateProgressBar', 'updateStatsPanel', 'vocabThemeManager'],
-        provides: ['syncCurrentSettingsToStorage', 'exportMiniCycleData', 'downloadBackupFile', 'saveBackupFileAs', 'shareCurrentRoutine'],
+        // pluginController is Phase 7 and only read when the modal opens
+        // (added plugins' switches in Behavior → Plugins).
+        lazyRequires: ['pluginController'],
+        provides: ['syncCurrentSettingsToStorage', 'exportMiniCycleData', 'downloadBackupFile', 'saveBackupFileAs', 'shareCurrentRoutine', 'openSettingsModal'],
         provideInstance: 'settingsManager',
         api: 'ui',
         after: ['menuManager', 'themeManager', 'undoRedoManager']
@@ -613,8 +616,8 @@ export const MODULE_MANIFESTS = {
     taskSearch: {
         path: '../ui/taskSearch.js',
         phase: PHASES.UI_MANAGERS,
-        // AppState + vocabThemeManager: the Priority chip and sort read the level from state
-        requires: ['appInit', 'AppState', 'vocabThemeManager'],
+        // AppState: the Priority chip and sort read the level from state (utils/routineView.js)
+        requires: ['appInit', 'AppState'],
         provides: ['initTaskSearch', 'updateSearchVisibility', 'resetSearch', 'reapplyActiveFilter'],
         api: 'ui',
         after: ['taskDOM']
@@ -936,7 +939,9 @@ export const MODULE_MANIFESTS = {
         path: '../ui/pluginsWindow.js',
         phase: PHASES.FEATURES,
         requires: ['AppState', 'showNotification', 'safeAddEventListener'],
-        optionalDeps: ['pluginController', 'preferencesManager', 'hideMainMenu'],
+        // openSettingsModal / preferencesManager: a card's Settings and Layout
+        // buttons open the place its plugin's switches are (PLUGIN_SETTING_PLACES).
+        optionalDeps: ['pluginController', 'preferencesManager', 'openSettingsModal', 'hideMainMenu'],
         provides: [],
         provideInstance: 'pluginsWindow',
         api: 'ui',

@@ -7400,6 +7400,92 @@ async function journeyTaskCardDueDatePromptWaits(browser, baseURL) {
     return { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', failures };
 }
 
+// Task Timer's Start the Next Task Automatically (Dec 2026): switched on from the
+// Plugins window's Settings button (Settings → Behavior → Plugins), a timer
+// started in the middle of the list goes on down it when its task is checked
+// off, comes back for the task skipped above, and the Focus View Task card
+// shows the task the timer moved to. The card goes on from the task last
+// checked off while it is loaded (Focus View); in Home View it is not, so the
+// list steps here are taken in Focus View's Routine tab.
+async function journeyTimerStartsNextTask(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const read = () => page.evaluate(() => {
+        const d = JSON.parse(localStorage.getItem('miniCycleData'));
+        const ns = d.plugins && d.plugins.taskTimer;
+        const run = ns && ns.data && ns.data.running;
+        return {
+            setting: !!(ns && ns.settings && ns.settings.startNextTask),
+            timing: run && run.task ? run.task.taskId : null,
+            settingsOpen: !!document.querySelector('dialog.settings-modal[open]')
+        };
+    });
+    const timing = (id) => page.waitForFunction((want) => {
+        const d = JSON.parse(localStorage.getItem('miniCycleData'));
+        const run = d.plugins?.taskTimer?.data?.running;
+        return (run && run.task ? run.task.taskId : null) === want;
+    }, id, { timeout: 8000 }).then(() => true, () => false);
+    const check = (id) => clickEl(page, `#taskList .task[data-task-id="${id}"] input[type="checkbox"]`);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done', taskTabIntroduced: true,
+                pluginAnnouncementsSeen: { taskTimer: true } });
+            const id = d.appState.activeRoutineId;
+            const r = d.data.routine[id];
+            r.autoReset = false; r.deleteCheckedTasks = false; r.recurringTemplates = {};
+            r.tasks = [['nt1', 'Stretch'], ['nt2', 'Coffee'], ['nt3', 'Read']].map(([tid, text]) => (
+                { id: tid, text, completed: false, priority: null, remindersEnabled: false, recurring: false, recurringSettings: {}, autoClear: { cycle: false, todo: true }, schemaVersion: 2 }));
+            d.plugins = { taskTimer: { requestedEnabled: true, enabledRoutineIds: [id], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: {} } };
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.waitForSelector('#taskList .task[data-task-id="nt2"] .plugin-task-btn', { state: 'attached', timeout: 10000 });
+
+        // Plugins window → the timer's Settings button → Settings, on Behavior, with the switch.
+        await clickEl(page, '#open-plugins-window');
+        await clickEl(page, '#plugins-modal [data-plugin-id="taskTimer"] [data-plugin-action="settings"][data-opens="settings"]');
+        await page.waitForSelector('dialog.settings-modal[open] #settings-plugin-settings input[data-plugin-setting="startNextTask"]', { state: 'attached', timeout: 8000 });
+        const place = await page.evaluate(() => {
+            const behavior = document.querySelector('.settings-section[data-section="behavior"]');
+            const input = document.querySelector('#settings-plugin-settings input[data-plugin-setting="startNextTask"]');
+            return { expanded: !behavior.classList.contains('collapsed'), checked: input.checked, plugins: !!document.querySelector('#plugins-modal[open]') };
+        });
+        record('the Plugins window\'s Settings opens Settings on Behavior, with the switch off', place.expanded && !place.checked && !place.plugins, JSON.stringify(place));
+        await clickEl(page, '#settings-plugin-settings input[data-plugin-setting="startNextTask"]');
+        await page.waitForFunction(() => JSON.parse(localStorage.getItem('miniCycleData')).plugins?.taskTimer?.settings?.startNextTask === true, null, { timeout: 8000 }).catch(() => {});
+        record('flipping it is stored as the timer\'s own setting', (await read()).setting, JSON.stringify(await read()));
+        await clickEl(page, '#close-settings');
+        await page.waitForTimeout(400);
+        await clickEl(page, '#focus-mode-btn');
+        await page.waitForTimeout(900);
+
+        // Started in the middle (the Routine tab's list): Coffee.
+        await clickEl(page, '#taskList .task[data-task-id="nt2"] .plugin-task-btn');
+        record('Play on the middle task times it', await timing('nt2'), JSON.stringify(await read()));
+        await check('nt2');
+        record('checking it off starts the next task down', await timing('nt3'), JSON.stringify(await read()));
+
+        // The Task card shows the task the timer moved to.
+        await clickEl(page, '#nav-dots .dot[aria-controls="focus-task-panel"]');
+        await page.waitForTimeout(700);
+        const card = await page.evaluate(() => document.getElementById('focus-task-text')?.textContent);
+        record('the Task card is on the task being timed', card === 'Read', `card: ${card}`);
+        await clickEl(page, '#focus-task-complete-btn');
+        record('completing it from the card comes back for the task skipped above', await timing('nt1'), JSON.stringify(await read()));
+        await page.waitForTimeout(400);
+        const card2 = await page.evaluate(() => document.getElementById('focus-task-text')?.textContent);
+        record('…and the card goes there too', card2 === 'Stretch', `card: ${card2}`);
+        await clickEl(page, '#focus-task-complete-btn');
+        record('the last task checked off: nothing left to time', await timing(null), JSON.stringify(await read()));
+        record('no starved dependencies', page.__diWarnings.length === 0, `DI warnings: ${page.__diWarnings.join(' | ')}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'the timer starts the next task when its task is checked off, and the Task card agrees', failures };
+}
+
 // The recurring dialog's settings form outgrew its frame (Dec 2026): the Close
 // bar's flat -25px bleed was 10px wider than the panel on a phone, and on a
 // desktop window an end date made the settings column taller than the 75vh
@@ -9780,6 +9866,7 @@ const JOURNEYS = [
     { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },
+    { name: 'the timer starts the next task when its task is checked off, and the Task card agrees', fn: journeyTimerStartsNextTask },
     { name: 'pre-2.5 leftovers are never migrated or deleted', fn: journeyLegacyLeftoversUntouched },
     { name: 'priority levels follow the theme', fn: journeyPriorityLevelsFollowTheme },
     { name: 'data written by a newer build is never overwritten', fn: journeyNewerDataNeverOverwritten },

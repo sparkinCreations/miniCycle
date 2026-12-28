@@ -194,6 +194,7 @@ var BOOT_CRITICAL = [
   './modules/utils/pluginData.js',
   './modules/utils/priorityLevel.js',
   './modules/utils/taskSort.js',
+  './modules/utils/routineView.js',      // search view rules: taskSearch, focusTaskPanel, Task Timer's next task
   './modules/utils/dueDateUtils.js',
   './modules/utils/systemNotifications.js',
   './modules/utils/schemaVersion.js',

@@ -669,11 +669,23 @@ export function hasSeenModeNote(data) {
  * @param {Object} data
  * @param {Array<Object>} events - In the order the host delivered them
  * @param {number} now - Used only for an event that carries no `occurredAt`
+ * START THE NEXT TASK (Settings → Start the Next Task Automatically). When
+ * `nextTask` names the task to time after one, and the user checks that one
+ * off while it is being timed (`source: 'user'`), the timer goes straight on
+ * to the next task: the finished task is closed as completed and the next one
+ * starts at the same moment, in the same run — no pause between them, even
+ * under the hidden-clock rule. Which task is next is the plugin's to decide
+ * (utils/routineView.js nextOpenTaskInView); the model only applies it.
+ *
+ * @param {Object} data
+ * @param {Array<Object>} events - In the order the host delivered them
+ * @param {number} now - Used only for an event that carries no `occurredAt`
  * @param {Object} [options]
  * @param {boolean} [options.clockFollowsTask=false]
+ * @param {{routineId: string, afterTaskId: string, taskId: string, text?: string}|null} [options.nextTask=null]
  * @returns {boolean} True when the data changed
  */
-export function applyEvents(data, events, now, { clockFollowsTask = false } = {}) {
+export function applyEvents(data, events, now, { clockFollowsTask = false, nextTask = null } = {}) {
     ensureTimerData(data);
     const list = (Array.isArray(events) ? events : []).filter(e => e && e.source !== PLUGIN_EVENT_SOURCE.EXTERNAL);
     if (list.length === 0) return false;
@@ -686,6 +698,7 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
     const ctx = {
         data,
         clockFollowsTask,
+        nextTask,
         updateKey,
         completedCycles,
         // Updates that unchecked or removed a task: what a completion does to its routine.
@@ -746,6 +759,18 @@ function endRunningTask(ctx, event, reason) {
         : closeTask(data, ctx.timeOf(event), reason);
 }
 
+/**
+ * The running task was checked off and the next one starts: close it as
+ * completed, then time the next from the same moment. The run (and in a cycle
+ * mode the cycle clock) carries on, so nothing is paused between the two.
+ */
+function startNextTask(ctx, event, next) {
+    const at = ctx.timeOf(event);
+    closeTask(ctx.data, at, END_REASON.TASK_COMPLETED);
+    startTask(ctx.data, { routineId: event.routineId, taskId: next.taskId, text: next.text, now: at, mode: event.mode });
+    return true;
+}
+
 /** Stop the run in progress when it is in this routine. */
 function stopRunIn(ctx, event, reason) {
     const { data } = ctx;
@@ -757,7 +782,15 @@ const inTodoMode = (event) => event.mode === TODO_MODE;
 
 /** Each plugin event's effect on the timer (applyEvents). Each returns true when the data changed. */
 const EVENT_HANDLERS = Object.freeze({
-    taskCompleted: (ctx, event) => runningTaskIs(ctx.data, event) && endRunningTask(ctx, event, END_REASON.TASK_COMPLETED),
+    taskCompleted: (ctx, event) => {
+        if (!runningTaskIs(ctx.data, event)) return false;
+        const next = ctx.nextTask;
+        if (next && event.source === PLUGIN_EVENT_SOURCE.USER && next.routineId === event.routineId
+            && next.afterTaskId === event.taskId && typeof next.taskId === 'string' && next.taskId !== event.taskId) {
+            return startNextTask(ctx, event, next);
+        }
+        return endRunningTask(ctx, event, END_REASON.TASK_COMPLETED);
+    },
 
     // A task that Undo brings back takes its To-Do time off the history.
     taskAdded: (ctx, event) => event.source === PLUGIN_EVENT_SOURCE.UNDO

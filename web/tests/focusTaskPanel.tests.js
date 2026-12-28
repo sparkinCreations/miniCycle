@@ -361,7 +361,11 @@ export async function runFocusTaskPanelTests(resultsDiv) {
     // completed, and only then was the override dropped — the card stayed on
     // that task while _step() worked from the first incomplete one (index 0,
     // nothing before it). The list checkbox here updates state the same way.
-    await test('REGRESSION: completing a task reached with › shows the first incomplete one, and the arrows work from it', async () => {
+    // Until Dec 2026 the card went back to the first incomplete task here; it
+    // now goes on to the task after the one completed (the task Task Timer's
+    // Start the Next Task Automatically times next, utils/routineView.js).
+    // What this has always pinned: the card and the arrows agree on where they are.
+    await test('REGRESSION: completing a task reached with › goes on to the task after it, and the arrows work from it', async () => {
         const host = buildPanelFixture();
         try {
             const state = makeState([T('a'), T('b'), T('c')]);
@@ -377,13 +381,39 @@ export async function runFocusTaskPanelTests(resultsDiv) {
             const prev = document.getElementById('focus-task-prev-btn');
             document.getElementById('focus-task-next-btn').click();
             if (text() !== 'Task b') throw new Error(`› should show Task b, shows "${text()}"`);
+            const next = document.getElementById('focus-task-next-btn');
             document.getElementById('focus-task-complete-btn').click();
-            if (text() !== 'Task a') throw new Error(`after completing Task b the card should show the first incomplete task (Task a), it shows "${text()}"`);
-            if (!prev.disabled) throw new Error('‹ should be disabled on the first task — the card and the arrows disagree about where they are');
-            document.getElementById('focus-task-next-btn').click();
-            if (text() !== 'Task b') throw new Error(`› from Task a should reach Task b, shows "${text()}"`);
+            if (text() !== 'Task c') throw new Error(`after completing Task b the card should go on to Task c, it shows "${text()}"`);
+            if (!next.disabled) throw new Error('› should be disabled on the last task — the card and the arrows disagree about where they are');
+            prev.click();
+            if (text() !== 'Task b') throw new Error(`‹ from Task c should reach Task b, shows "${text()}"`);
             prev.click();
             if (text() !== 'Task a') throw new Error(`‹ should step back to Task a, shows "${text()}"`);
+            // Completing the last one left comes back for the task skipped above.
+            next.click(); next.click();
+            if (text() !== 'Task c') throw new Error(`› › should reach Task c, shows "${text()}"`);
+            document.getElementById('focus-task-complete-btn').click();
+            if (text() !== 'Task a') throw new Error(`after completing Task c the card should come back to Task a, it shows "${text()}"`);
+            panel.destroy();
+        } finally { host.remove(); }
+    });
+
+    await test('a task checked off in the list moves the card on from it, as the timer goes on from the task it timed', async () => {
+        const host = buildPanelFixture();
+        try {
+            const state = makeState([T('a'), T('b'), T('c')]);
+            const { panel, AppState } = await makeManager(state);
+            const text = () => document.getElementById('focus-task-text').textContent;
+            const check = (ids) => {
+                const old = structuredClone(state);
+                ids.forEach(id => { state.data.routine.r1.tasks.find(t => t.id === id).completed = true; });
+                AppState._emit(state, old);
+            };
+            if (text() !== 'Task a') throw new Error(`fixture: the card should start on Task a, shows "${text()}"`);
+            check(['b']);
+            if (text() !== 'Task c') throw new Error(`after Task b is checked off in the list the card should go on to Task c, it shows "${text()}"`);
+            check(['c']);
+            if (text() !== 'Task a') throw new Error(`after Task c the card should come back for Task a, it shows "${text()}"`);
             panel.destroy();
         } finally { host.remove(); }
     });

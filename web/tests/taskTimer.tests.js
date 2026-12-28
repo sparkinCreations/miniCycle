@@ -28,7 +28,7 @@ import {
 } from '../modules/other/taskTimerModel.js';
 import {
     TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_FOOTER_ID, TASK_TIMER_HISTORY_TAB_ID,
-    TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_RESET_ID, TASK_TIMER_STRIP_SETTING, CYCLE_TIME_PLACE, TIMER_LINE_KIND,
+    TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_RESET_ID, TASK_TIMER_STRIP_SETTING, TASK_TIMER_START_NEXT_SETTING, CYCLE_TIME_PLACE, TIMER_LINE_KIND,
     createTaskTimer, initTaskTimerPlugin
 } from '../modules/other/taskTimerPlugin.js';
 import {
@@ -41,7 +41,8 @@ import {
 } from '../modules/ui/routineFooterRegistry.js';
 import { PLUGIN_EVENT, derivePluginEvents, derivePluginVisibilityEvents } from '../modules/other/pluginEvents.js';
 import { getPluginResets, getPluginReset, clearPluginResets } from '../modules/ui/pluginResetRegistry.js';
-import { FIRST_PARTY_PLUGINS, getCatalogEntry, getPluginSettingDefinitions, listAvailablePlugins } from '../modules/other/pluginCatalog.js';
+import { FIRST_PARTY_PLUGINS, getCatalogEntry, getPluginSettingDefinitions, listAvailablePlugins, PLUGIN_SETTING_PLACES } from '../modules/other/pluginCatalog.js';
+import { nextOpenTaskInView, taskMatchesView, readRoutineView } from '../modules/utils/routineView.js';
 import { PluginController, setPluginControllerDependencies } from '../modules/other/pluginController.js';
 import { PluginManager, setBasicPluginSystemDependencies } from '../modules/other/basicPluginSystem.js';
 import { getTaskOption, getTaskOptionsForRoutine, clearTaskOptions } from '../modules/task/taskOptionRegistry.js';
@@ -2098,7 +2099,7 @@ export async function runTaskTimerTests(resultsDiv) {
     await test('the strip setting moves the cycle time between the Help window and the strip, and is the timer\'s own stored choice', async () => {
         const world = await createWorld();
         const listed = () => world.controller.listPlugins(R).find(plugin => plugin.id === TASK_TIMER_ID).settings;
-        equal(listed().map(setting => `${setting.id}:${setting.value}`).join(), `${TASK_TIMER_STRIP_SETTING}:false`, 'offered, off by default');
+        equal(listed().map(setting => `${setting.id}:${setting.value}`).join(), `${TASK_TIMER_STRIP_SETTING}:false,${TASK_TIMER_START_NEXT_SETTING}:false`, 'offered, off by default');
         equal(getPluginNamespace(world.appState.get(), TASK_TIMER_ID).settings, undefined, 'nothing stored until it is changed');
         await world.play('task-1');
         equal(!!world.line(), true, 'in the Help window');
@@ -2152,15 +2153,134 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(getCycleElapsed(world.data(), R, world.clock.now + 60 * MINUTE), 2 * MINUTE, 'time up to that moment is kept');
     });
 
-    await test('the timer\'s catalog entry offers the strip setting, off by default, with labels that exist', () => {
+    await test('the timer\'s catalog entry offers the strip and start-next settings, off by default, each in its place, with labels that exist', () => {
         const settings = getPluginSettingDefinitions(getCatalogEntry(TASK_TIMER_ID, { devHost: false }));
-        equal(settings.length, 1, 'one setting');
-        equal(settings[0].id, TASK_TIMER_STRIP_SETTING, 'the id the plugin reads');
-        equal(settings[0].default, false, 'off by default');
-        equal(getLabel(settings[0].labelKey) !== settings[0].labelKey, true, 'label resolves');
-        equal(getLabel(settings[0].descriptionKey) !== settings[0].descriptionKey, true, 'description resolves');
+        equal(settings.map(setting => `${setting.id}@${setting.place}`).join(),
+            `${TASK_TIMER_STRIP_SETTING}@${PLUGIN_SETTING_PLACES.LAYOUT},${TASK_TIMER_START_NEXT_SETTING}@${PLUGIN_SETTING_PLACES.SETTINGS}`,
+            'the ids the plugin reads: what shows in Layout, what it does in Settings');
+        for (const setting of settings) {
+            equal(setting.default, false, `${setting.id} off by default`);
+            equal(getLabel(setting.labelKey) !== setting.labelKey, true, `${setting.id} label resolves`);
+            equal(getLabel(setting.descriptionKey) !== setting.descriptionKey, true, `${setting.id} description resolves`);
+        }
         equal(getPluginSettingDefinitions(getCatalogEntry('sampleButton', { devHost: true })).length, 0, 'a plugin without settings');
         equal(getPluginSettingDefinitions(null).length, 0, 'an unknown plugin');
+    });
+
+    // === START THE NEXT TASK AUTOMATICALLY ===
+    resultsDiv.innerHTML += '<h4 class="test-section">⏭️ Start the next task automatically</h4>';
+
+    await test('next task: down the list from the one finished, then back for the ones above; never a checked or hidden task', () => {
+        const tasks = [
+            { id: 'a', text: 'Alpha', completed: false },
+            { id: 'b', text: 'Bravo', completed: true },
+            { id: 'c', text: 'Charlie', completed: false },
+            { id: 'd', text: 'Delta', completed: false }
+        ];
+        const all = readRoutineView(null, R);
+        equal(nextOpenTaskInView(tasks, all, 'c')?.id, 'd', 'the next one down');
+        equal(nextOpenTaskInView(tasks, all, 'd')?.id, 'a', 'from the last: back to the first unchecked above');
+        equal(nextOpenTaskInView(tasks, all, 'a')?.id, 'c', 'a checked task is passed over');
+        equal(nextOpenTaskInView(tasks, { query: 'ta' }, 'a')?.id, 'd', 'a task the search hides is passed over');
+        equal(nextOpenTaskInView(tasks, { filter: 'completed' }, 'a'), null, 'nothing the view shows is unchecked');
+        equal(nextOpenTaskInView(tasks, { sort: 'az', direction: 'desc' }, 'd')?.id, 'c', 'in the order the sort shows (Z–A)');
+        equal(nextOpenTaskInView([tasks[0]], all, 'a'), null, 'never the finished task itself');
+        equal(nextOpenTaskInView(tasks, all, 'gone')?.id, 'a', 'a finished task no longer listed: the first unchecked');
+        equal(taskMatchesView({ text: 'Drink WATER' }, { query: '  water ' }), true, 'search text: case and spaces ignored');
+        equal(taskMatchesView({ text: 'x', priority: 'high' }, { filter: 'priority' }), true, 'the Priority chip reads the level');
+        equal(taskMatchesView({ text: 'x' }, { filter: 'no-such-chip' }), true, 'an unknown filter narrows nothing');
+        const state = { appState: { routineViews: { [R]: { query: 'ea', filter: 'incomplete', sort: 'az', direction: 'desc', open: true } } } };
+        equal(JSON.stringify(readRoutineView(state, R)), JSON.stringify({ query: 'ea', filter: 'incomplete', sort: 'az', direction: 'desc' }), 'the saved view, read from state');
+        equal(readRoutineView(state, 'constructor').query, '', 'a routine with nothing saved (and no prototype keys) is the clean view');
+    });
+
+    await test('model: with a next task, the checked-off task closes as completed and the next starts at the same moment, in the same run', () => {
+        for (const clockFollowsTask of [false, true]) {
+            const data = ensureTimerData({});
+            startTask(data, { routineId: R, taskId: 'task-2', text: 'Drink water', now: T0 });
+            const at = T0 + 5 * MINUTE;
+            const nextTask = { routineId: R, afterTaskId: 'task-2', taskId: 'task-3', text: 'Read' };
+            equal(applyEvents(data, events(at, 'user', { type: 'taskCompleted', taskId: 'task-2', mode: 'auto' }), T0, { clockFollowsTask, nextTask }), true, 'changed');
+            equal(data.running.task.taskId, 'task-3', `the next task is timed (clockFollowsTask ${clockFollowsTask})`);
+            equal(data.running.task.startedAt, at, 'from the moment the other finished');
+            equal(data.running.startedAt, T0, 'the same run: nothing paused between them');
+            equal(data.open[R].segments.length, 1, 'one closed segment');
+            equal(data.open[R].segments[0].endReason, END_REASON.TASK_COMPLETED, 'closed as completed');
+            equal(data.open[R].segments[0].elapsedMs, 5 * MINUTE, 'its time');
+            equal(getCycleElapsed(data, R, at + MINUTE), 6 * MINUTE, 'the cycle clock ran on');
+        }
+        const todo = ensureTimerData({});
+        startTask(todo, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0, mode: 'todo' });
+        applyEvents(todo, events(T0 + MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1', mode: 'todo' }), T0,
+            { nextTask: { routineId: R, afterTaskId: 'task-1', taskId: 'task-2', text: 'Drink water' } });
+        equal(todo.running.task.taskId, 'task-2', 'To-Do mode: the next task is timed too');
+        equal(getTodoTaskElapsed(todo, R, 'task-1', T0 + 9 * MINUTE), MINUTE, 'the finished To-Do task keeps its time');
+    });
+
+    await test('model: a next task is taken only for the user\'s own check-off of the task being timed', () => {
+        const nextTask = { routineId: R, afterTaskId: 'task-1', taskId: 'task-2', text: 'Drink water' };
+        for (const source of ['reset', 'undo', 'external']) {
+            const data = ensureTimerData({});
+            startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
+            applyEvents(data, events(T0 + MINUTE, source, { type: 'taskCompleted', taskId: 'task-1', mode: 'auto' }), T0, { nextTask });
+            equal(data.running && data.running.task ? data.running.task.taskId : null, source === 'external' ? 'task-1' : null, `${source}: no next task started`);
+        }
+        const other = ensureTimerData({});
+        startTask(other, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
+        applyEvents(other, events(T0 + MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-3', mode: 'auto' }), T0, { nextTask });
+        equal(other.running.task.taskId, 'task-1', 'another task checked off: the timed one carries on');
+    });
+
+    await test('off (the default): checking off the timed task stops its timer and starts none', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        equal(world.data().running.task, null, 'no task timed');
+    });
+
+    await test('on: started in the middle, the timer goes on down the list, comes back for the task above, and stops when all are done', async () => {
+        const world = await createWorld();
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_START_NEXT_SETTING, true), 'ok', 'switching it on');
+        await world.play('task-2');
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[1].completed = true; });
+        equal(getRunningTask(world.data(), R)?.taskId, 'task-3', 'the next task down');
+        world.advance(2 * MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[2].completed = true; });
+        equal(getRunningTask(world.data(), R)?.taskId, 'task-1', 'then the one skipped above');
+        world.advance(3 * MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        equal(getRunningTask(world.data(), R), null, 'all done: nothing left to time');
+        equal(isCycleClockRunning(world.data(), R), false, 'and the cycle clock paused, as before');
+        equal(getTaskElapsed(world.data(), R, 'task-2', world.clock.now), MINUTE, 'task 2');
+        equal(getTaskElapsed(world.data(), R, 'task-3', world.clock.now), 2 * MINUTE, 'task 3');
+        equal(getTaskElapsed(world.data(), R, 'task-1', world.clock.now), 3 * MINUTE, 'task 1');
+        equal(getCycleElapsed(world.data(), R, world.clock.now), 6 * MINUTE, 'no gap between them');
+    });
+
+    await test('on: a task the routine\'s search hides is skipped; with the Help window off the clock carries straight on', async () => {
+        const world = await createWorld({ helpWindow: false });
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_START_NEXT_SETTING, true), 'ok', 'switching it on');
+        await world.change(state => { state.appState.routineViews = { [R]: { query: 'ea', filter: 'all', sort: 'default', direction: 'asc' } }; });
+        await world.play('task-1');
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        equal(getRunningTask(world.data(), R)?.taskId, 'task-3', '"Drink water" is hidden by the search "ea"; "Read" is next');
+        equal(isCycleClockRunning(world.data(), R), true, 'the clock runs: a task is being timed');
+    });
+
+    await test('on: a reset, Undo or another task checked off starts nothing', async () => {
+        const world = await createWorld();
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_START_NEXT_SETTING, true), 'ok', 'switching it on');
+        await world.play('task-1');
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[2].completed = true; });
+        equal(getRunningTask(world.data(), R)?.taskId, 'task-1', 'another task checked off: the timed one carries on');
+        world.globalState.isPerformingUndoRedo = true;
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        world.globalState.isPerformingUndoRedo = false;
+        equal(getRunningTask(world.data(), R), null, 'checked off by Redo: its timer stops, no next task');
     });
 
     // === BACKUP AND RESTORE ===

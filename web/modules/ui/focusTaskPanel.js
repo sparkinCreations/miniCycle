@@ -43,6 +43,7 @@ import { cycleCompleteMarkHtml, clearMarkHtml } from '../utils/themeIcon.js';
 import { getTaskText } from '../task/taskUtils.js';
 import { formatDueLabel } from '../utils/dueDateUtils.js';
 import { sortTasksBySort, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
+import { readRoutineView, nextOpenTaskInView } from '../utils/routineView.js';
 import { getActiveRoutine, getActiveRoutineId, getAllDoneHintKey, getCycleMode, getAutoClearMode, getRoutine, getTaskResetIndicator, getAutoClearForMode } from '../utils/cycleMode.js';
 // Plugin extension points: static-only modules, shared with the task list (never through `?v=`).
 import { getTaskOption, getTaskOptionsForRoutine, applyTaskOptionState } from '../task/taskOptionRegistry.js';
@@ -80,7 +81,8 @@ const SUBSCRIBER_KEY = 'focusTaskPanel';
 export class FocusTaskPanel {
     constructor() {
         this.elements = {};
-        this._overrideTaskId = null;   // ‹ › browse override (D2) — null = auto (first incomplete)
+        this._overrideTaskId = null;   // ‹ › browse override (D2) — null = auto (see _currentTask)
+        this._afterTaskId = null;      // the last task completed from the card: auto goes on from it
         this._celebrationTimer = null;
         // The open routine's tasks the last time some were done: the cycle's
         // summary is drawn from it, because the reset (tasks unchecked or
@@ -191,6 +193,8 @@ export class FocusTaskPanel {
      * until some later state change redrew it. Dec 2026, reported by the user.
      */
     clearOverride() {
+        // Only the browsing: the task the card goes on from (_afterTaskId) is
+        // where the user is in the list, and stays when they look elsewhere.
         if (this._overrideTaskId === null) return;
         this._overrideTaskId = null;
         this.render();
@@ -221,13 +225,32 @@ export class FocusTaskPanel {
             body?.dataset?.[TASK_SORT_DIRECTION_DATASET_KEY] || 'asc');
     }
 
-    /** The task the card shows: override if valid, else first incomplete. */
+    /**
+     * The task the card shows: the browse override if valid; else, after a
+     * completion from the card, the task that comes next after it; else the
+     * first incomplete task.
+     *
+     * "Next" is the next unchecked task after the one completed, then the
+     * ones left above, skipping what the routine's search hides — the task
+     * Task Timer's Start the Next Task Automatically times next
+     * (utils/routineView.js), so the card and the timer agree. Browsed to the
+     * middle of the list, the card goes on down from there; until Dec 2026 it
+     * went back to the first unchecked task. The task it goes on from is the
+     * last one checked off in this routine, on the card or anywhere else
+     * (_onStateChange), and the next is worked out on every read.
+     */
     _currentTask() {
         const tasks = this._getTasks();
         if (this._overrideTaskId) {
             const overridden = tasks.find(t => t.id === this._overrideTaskId);
             if (overridden) return overridden;
             this._overrideTaskId = null; // task gone (deleted/cleared) — fall through
+        }
+        if (this._afterTaskId) {
+            const state = this.deps.AppState.get();
+            const { cycleId } = this._getActiveCycle(state);
+            const next = nextOpenTaskInView(tasks, readRoutineView(state, cycleId), this._afterTaskId);
+            if (next) return next;
         }
         return tasks.find(t => !t.completed) ?? null;
     }
@@ -474,11 +497,13 @@ export class FocusTaskPanel {
         const wasCompleted = checkbox.checked;
         this.deps.enableUndoSystemOnFirstInteraction?.();
         // Auto-advance (D2): drop any browse override BEFORE the change, so the
-        // render its state update triggers shows the first incomplete task.
-        // AppState.update runs its producer and notifies synchronously, so
-        // clearing afterwards (as this did until Dec 2026) left the card on the
-        // task just completed while _currentTask() had already moved on.
+        // render its state update triggers shows the task that comes next
+        // (_currentTask). AppState.update runs its producer and notifies
+        // synchronously, so clearing afterwards (as this did until Dec 2026)
+        // left the card on the task just completed while _currentTask() had
+        // already moved on. Unchecking goes back to the first incomplete task.
         this._overrideTaskId = null;
+        this._afterTaskId = wasCompleted ? null : task.id;
         checkbox.checked = !checkbox.checked;
         checkbox.dispatchEvent(new Event('change'));
         this.deps.checkMiniCycle?.({ lastToggledElement: taskEl });
@@ -523,8 +548,9 @@ export class FocusTaskPanel {
 
         if (newActive !== oldActive) {
             // Routine switch: override + celebration are meaningless now.
-            // The field, not clearOverride(): the render below draws it once.
+            // The fields, not clearOverride(): the render below draws it once.
             this._overrideTaskId = null;
+            this._afterTaskId = null;
             this._cancelCelebration();
             this.render();
             return;
@@ -538,6 +564,7 @@ export class FocusTaskPanel {
         const oldCount = getRoutine(oldState, oldActive)?.cycleCount ?? 0;
         if (newCount > oldCount) {
             this._overrideTaskId = null; // drawn by the render or the celebration's end below
+            this._afterTaskId = null;    // a new cycle starts at the top (D5)
             const summary = this._cycleSummary(routine, newActive, newCount);
             this._lastDone = null;
             if (this._isPanelVisible()) {
@@ -546,9 +573,27 @@ export class FocusTaskPanel {
             }
         } else {
             this._rememberDone(routine, newActive);
+            // One task checked off anywhere — the card, the list, a keyboard
+            // shortcut: the card goes on from it, as Task Timer's Start the
+            // Next Task Automatically does from the task it was timing.
+            const checked = this._newlyCompleted(getRoutine(oldState, oldActive), routine);
+            if (checked) this._afterTaskId = checked;
         }
 
         this.render();
+    }
+
+    /**
+     * The id of the one task this change checked off, or null (none, or
+     * several at once: Complete All leaves nothing to go on from).
+     * @param {Object|null} before - The routine before the change
+     * @param {Object|null} after - …and after
+     * @returns {string|null}
+     */
+    _newlyCompleted(before, after) {
+        const was = new Map((before?.tasks || []).map(task => [task.id, task.completed === true]));
+        const done = (after?.tasks || []).filter(task => task.completed === true && was.get(task.id) === false);
+        return done.length === 1 ? done[0].id : null;
     }
 
     _isPanelVisible() {
@@ -572,6 +617,7 @@ export class FocusTaskPanel {
         if (!this._isPanelVisible() || !count) return;
         if (routineId !== getActiveRoutineId(this.deps.AppState.get())) return;
         this._overrideTaskId = null;
+        this._afterTaskId = null;
         this._lastDone = null;
         this._celebrate({ todo: true, cycleCount: 0, done: count, cleared: count });
     }

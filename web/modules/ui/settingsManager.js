@@ -66,7 +66,10 @@ const di = createDIModule('SettingsManager', {
     showLoader: optional(null),
     hideLoader: optional(null),
     onCycleCreated: optional(null),
-    showPromptModal: optional(null)
+    showPromptModal: optional(null),
+    // Forward-through to settingsUIManager: added plugins' switches in
+    // Behavior → Plugins. An accessor; Phase 7, read when the modal opens.
+    pluginController: optional(null)
 });
 
 /** @type {{appInit: Object|null, AppState: Object, showNotification: Function, showConfirmationModal: Function, hideMainMenu: Function|null, setupDarkModeToggle: Function|null, setupQuickDarkToggle: Function|null, updateMoveArrowsVisibility: Function|null, toggleHoverTaskOptions: Function|null, refreshTaskListUI: Function|null, resetDefaultRecurringSettings: Function|null, organizeCompletedTasks: Function|null, DataValidator: Object|null, calculateNextOccurrence: Function|null, sanitizeInput: Function, AppMeta: Object|null, safeAddEventListener: Function, BackupManager: Object|null}} */
@@ -140,6 +143,7 @@ async function loadSubModules(version) {
         setupClearUndoHistoryButton: settingsUIModule.setupClearUndoHistoryButton,
         syncCurrentSettingsToStorage: settingsUIModule.syncCurrentSettingsToStorage,
         initAllToggles: settingsUIModule.initAllToggles,
+        openSettingsModal: settingsUIModule.openSettingsModal,
 
         // Cycle Export
         setCycleExportManagerDependencies: cycleExportModule.setCycleExportManagerDependencies,
@@ -212,7 +216,9 @@ function wireSubModuleDependencies(dependencies) {
         enableTourPrompts: dependencies.enableTourPrompts,
         updateHelpWindow: dependencies.updateHelpWindow,
         showSettingsTourNotification: dependencies.showSettingsTourNotification,
-        hasActiveNotifications: dependencies.hasActiveNotifications
+        hasActiveNotifications: dependencies.hasActiveNotifications,
+        // An accessor (called when the modal opens), so reading it here is safe.
+        pluginController: dependencies.pluginController
     });
 
     _subModules.setCycleExportManagerDependencies({
@@ -538,6 +544,14 @@ export function syncCurrentSettingsToStorage() { return _subModules?.syncCurrent
  * @returns {void}
  */
 export function initAllToggles() { _subModules?.initAllToggles?.(); }
+
+/**
+ * Open Settings, optionally on one section (SETTINGS_SECTIONS) — the Plugins
+ * window's Settings button.
+ * @param {Object} [options]
+ * @returns {boolean} False when the modal could not be opened
+ */
+export function openSettingsModal(options) { return _subModules?.openSettingsModal?.(options) === true; }
 
 /**
  * Initialize the export button for downloading cycle data.

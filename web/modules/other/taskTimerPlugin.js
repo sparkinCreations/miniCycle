@@ -60,6 +60,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine, getCycleMode } from '../utils/cycleMode.js';
 import { PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
+import { readRoutineView, nextOpenTaskInView } from '../utils/routineView.js';
 import {
     TIMER_DATA_VERSION, END_REASON, TODO_MODE, RUN_MODE,
     ensureTimerData, migrateTimerData,
@@ -79,6 +80,8 @@ export const TASK_TIMER_NOTE_ID = 'taskTimer.time';
 export const TASK_TIMER_RESET_ID = 'taskTimer.clearAll';
 /** The on/off setting in the timer's catalog entry (pluginCatalog.js): show the strip. Off by default. */
 export const TASK_TIMER_STRIP_SETTING = 'showStrip';
+/** The on/off setting in the timer's catalog entry: checking off the timed task starts the next. Off by default. */
+export const TASK_TIMER_START_NEXT_SETTING = 'startNextTask';
 
 /** What the Help window line shows (its data-kind): the question, the running clock, a paused cycle, a To-Do task's Total. */
 export const TIMER_LINE_KIND = Object.freeze({ ASKING: 'asking', RUNNING: 'running', PAUSED: 'paused', TODO: 'todo' });
@@ -638,14 +641,40 @@ export function createTaskTimer(host, env = {}) {
         return event.mode === TODO_MODE ? 'plugin.taskTimerModeNoteToTodo' : 'plugin.taskTimerModeNoteToCycle';
     }
 
+    /**
+     * Start the Next Task Automatically: the task to time after the one the
+     * user just checked off, or null. Only for the user's own tap on the task
+     * this page is timing (not a reset, Undo or another tab; not a run waiting
+     * for "keep running?"), in a routine that shows the timer. The next task
+     * is the next one not checked off in the order the list shows, skipping
+     * what its search hides (utils/routineView.js) — read from state, never
+     * from the rows.
+     * @param {Array<Object>} batch
+     * @returns {{routineId: string, afterTaskId: string, taskId: string, text: string}|null}
+     */
+    function nextTaskFor(batch) {
+        if (!host.getSetting(TASK_TIMER_START_NEXT_SETTING, false)) return null;
+        const run = currentRun();
+        if (!run || !run.task || awaitingResume || run.startedAt !== ownedRun) return null;
+        const done = batch.find(e => e.type === PLUGIN_EVENT.TASK_COMPLETED && e.source === PLUGIN_EVENT_SOURCE.USER
+            && e.routineId === run.routineId && e.taskId === run.task.taskId);
+        if (!done || !host.isShownInRoutine(done.routineId)) return null;
+        const state = host.getState();
+        const routine = getRoutine(state, done.routineId);
+        const next = nextOpenTaskInView(routine && Array.isArray(routine.tasks) ? routine.tasks : [],
+            readRoutineView(state, done.routineId), done.taskId);
+        return next ? { routineId: done.routineId, afterTaskId: done.taskId, taskId: next.id, text: String(next.text || '') } : null;
+    }
+
     async function drainEvents() {
         const batch = pendingEvents.splice(0);
         if (unloaded || batch.length === 0) return;
         const wasRunning = !!currentRun() && !awaitingResume;
         const follows = clockFollowsTask();
         const modeNote = modeNoteFor(batch, read());
+        const nextTask = nextTaskFor(batch);
         const changed = await mutate(data => {
-            const applied = applyEvents(data, batch, now(), { clockFollowsTask: follows });
+            const applied = applyEvents(data, batch, now(), { clockFollowsTask: follows, nextTask });
             const noted = !!modeNote && markModeNoteSeen(data);
             return applied || noted;
         });
