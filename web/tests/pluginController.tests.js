@@ -311,6 +311,19 @@ export async function runPluginControllerTests(resultsDiv) {
         if (button.dataset.pluginIcon !== 'pause') throw new Error('icon did not follow the state');
     });
 
+    await test('registry: a markIcon draws two icons in a wider tab — the standard kept for two-icon buttons, though none uses it now', () => {
+        const def = goodOption({ icon: 'play', markIcon: 'hourglass' });
+        const button = document.createElement('button');
+        button.className = 'task-btn';
+        applyTaskOptionState(button, def, { taskId: 'task-1', routineId: 'routine-a' });
+        if (!button.classList.contains('plugin-task-btn--marked')) throw new Error('not marked');
+        if (button.querySelectorAll('svg').length !== 2 || !button.querySelector('.plugin-task-btn-mark svg')) throw new Error('not two icons, the mark first');
+        if (button.dataset.pluginIcon !== 'hourglass+play') throw new Error(`drawn as ${button.dataset.pluginIcon}`);
+        const plain = document.createElement('button');
+        applyTaskOptionState(plain, goodOption({ icon: 'play' }), { taskId: 'task-1', routineId: 'routine-a' });
+        if (plain.classList.contains('plugin-task-btn--marked') || plain.querySelectorAll('svg').length !== 1) throw new Error('a button without a mark drew two icons');
+    });
+
     await test('registry: a throwing plugin callback cannot break the task row', () => {
         const def = goodOption({ icon: () => { throw new Error('boom'); }, labelKey: () => { throw new Error('boom'); }, isPressed: () => { throw new Error('boom'); } });
         const button = document.createElement('button');
@@ -766,6 +779,29 @@ export async function runPluginControllerTests(resultsDiv) {
         await world.controller.removePlugin(SAMPLE);
         await world.controller.addPlugin(SAMPLE, 'routine-a');
         if (world.ns().settings.demoSwitch !== true) throw new Error('the setting was lost');
+    });
+
+    await test('controller: a length setting is listed with its range and stored only as whole seconds in it', async () => {
+        const world = createWorld();
+        const entry = { ...getCatalogEntry(SAMPLE, { devHost: true }), settings: [
+            { id: 'demoSwitch', labelKey: 'plugin.taskTimerShowStrip', descriptionKey: 'plugin.taskTimerShowStripDescription', default: false },
+            { id: 'demoLength', type: 'length', labelKey: 'plugin.taskTimerDefaultLength', descriptionKey: 'plugin.taskTimerDefaultLengthDescription', default: 300, min: 1, max: 86399, hintKey: 'plugin.taskTimerDefaultLengthHint' }
+        ] };
+        world.controller._catalogOptions = { catalog: [entry], devHost: true };
+        const listed = () => world.controller.listPlugins('routine-a')[0].settings.find(s => s.id === 'demoLength');
+        const first = listed();
+        if (first.type !== 'length' || first.value !== 300 || first.defaultValue !== 300 || first.min !== 1 || first.max !== 86399 || first.hintKey !== 'plugin.taskTimerDefaultLengthHint') {
+            throw new Error(`listed as ${JSON.stringify(first)}`);
+        }
+        if (world.controller.listPlugins('routine-a')[0].settings.find(s => s.id === 'demoSwitch').type !== 'toggle') throw new Error('a switch is not listed as one');
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        if (await world.controller.setSetting(SAMPLE, 'demoLength', 900) !== PLUGIN_RESULT.OK) throw new Error('15:00 was refused');
+        if (world.ns().settings.demoLength !== 900 || listed().value !== 900) throw new Error('not stored');
+        for (const bad of [0, 1.5, 86400, -60, true, '600']) {
+            if (await world.controller.setSetting(SAMPLE, 'demoLength', bad) !== PLUGIN_RESULT.UNKNOWN) throw new Error(`${JSON.stringify(bad)} was accepted`);
+        }
+        if (await world.controller.setSetting(SAMPLE, 'demoSwitch', 600) !== PLUGIN_RESULT.UNKNOWN) throw new Error('a number was accepted for a switch');
+        if (world.ns().settings.demoLength !== 900) throw new Error('a refused value changed the stored one');
     });
 
     await test('customizer: a plugin\'s own settings are not offered in Customize Task Buttons', async () => {

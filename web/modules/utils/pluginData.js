@@ -13,8 +13,9 @@
  *       dataVersion: number,           // the plugin's own data version (≥ 1) — independent of
  *                                      // the document's schemaVersion and the task stamp
  *       data: <any JSON>,              // opaque to everything but the plugin
- *       settings?: { <id>: boolean }   // the user's on/off choices for this plugin; absent
- *                                      // until one is changed (pluginCatalog.js lists them)
+ *       settings?: { <id>: boolean|number }  // the user's choices for this plugin: on/off, or
+ *                                      // a length in seconds; absent until one is changed
+ *                                      // (pluginCatalog.js lists them and their ranges)
  *     }
  *   }
  *
@@ -115,10 +116,16 @@ export function normalizePluginNamespace(ns) {
     return normalized;
 }
 
+/** A value a plugin setting may store: on or off, or a whole number of seconds (a length, Dec 2026). */
+const isSettingValue = (value) => typeof value === 'boolean'
+    || (Number.isInteger(value) && value >= 0 && value <= PLUGIN_STORAGE.MAX_SETTING_NUMBER);
+
 /**
- * A plugin's on/off settings as they may be stored: `{ settingId: boolean }`.
+ * A plugin's settings as they may be stored: `{ settingId: boolean|number }`.
  * Anything else in the map is dropped (a setting id is a short identifier, a
- * value is true or false), and at most PLUGIN_STORAGE.MAX_SETTINGS are kept.
+ * value is true or false or a whole number up to
+ * PLUGIN_STORAGE.MAX_SETTING_NUMBER), and at most PLUGIN_STORAGE.MAX_SETTINGS
+ * are kept. Each setting's own range is the catalog's (pluginController).
  * Which settings a plugin offers, and their defaults, are in pluginCatalog.js;
  * a stored id the catalog no longer lists is kept and simply never read.
  * @param {*} settings
@@ -131,7 +138,7 @@ export function normalizePluginSettings(settings) {
     for (const id of Object.keys(settings)) {
         if (kept >= PLUGIN_STORAGE.MAX_SETTINGS) break;
         // A setting id is held to the same rule as a plugin id: safe as an object key.
-        if (!isValidPluginId(id) || typeof settings[id] !== 'boolean') continue;
+        if (!isValidPluginId(id) || !isSettingValue(settings[id])) continue;
         out[id] = settings[id];
         kept++;
     }
@@ -143,16 +150,16 @@ export function normalizePluginSettings(settings) {
  * @param {Object|null|undefined} state
  * @param {string} pluginId
  * @param {string} settingId
- * @param {boolean} [fallback=false] - The setting's default (pluginCatalog.js)
- * @returns {boolean}
+ * @param {boolean|number} [fallback=false] - The setting's default (pluginCatalog.js)
+ * @returns {boolean|number}
  */
 export function getPluginSetting(state, pluginId, settingId, fallback = false) {
     const ns = getPluginNamespace(state, pluginId);
     const settings = ns && ns.settings && typeof ns.settings === 'object' ? ns.settings : null;
-    if (settings && Object.prototype.hasOwnProperty.call(settings, settingId) && typeof settings[settingId] === 'boolean') {
+    if (settings && Object.prototype.hasOwnProperty.call(settings, settingId) && isSettingValue(settings[settingId])) {
         return settings[settingId];
     }
-    return fallback === true;
+    return typeof fallback === 'number' ? fallback : fallback === true;
 }
 
 /**

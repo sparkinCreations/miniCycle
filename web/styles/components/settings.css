@@ -267,6 +267,20 @@
     flex: 1;
 }
 
+/* A plugin's length setting (Task Timer's Default Timer Length): the row is
+   not a label, the button showing the length is what opens Edit timer. The
+   button is a .btn.btn-secondary.btn-sm; this only sizes it so 5:00 and
+   1:30:00 sit in the same column. */
+.settings-option.settings-option--length {
+    cursor: default;
+}
+
+.settings-option--length > .btn {
+    flex: 0 0 auto;
+    min-width: 4.5em;
+    font-variant-numeric: tabular-nums;
+}
+
 /* One line under each control saying what it does (Oct 2026: Settings had
    none). Under a toggle it sits in .settings-option-text beside the name; under
    a button it follows the button, tucked up against it. */

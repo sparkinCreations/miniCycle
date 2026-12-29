@@ -207,8 +207,10 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
 }
 
 /* One with a mark (markIcon): which of a plugin's buttons it is, small, then
-   what a press does — Task Timer's clock + play and hourglass + play. Two
-   icons need a wider tab: 40px, as the timer's intro slide draws it
+   what a press does. The standard for two icons in a tab, kept although no
+   button uses it since Dec 2026 (Task Timer's clock + play and hourglass +
+   play did until then). Two icons need a wider tab: 40px, as the intro slide
+   drew it
    (task-timer.css .task-timer-intro-button). The icons are fixed sizes
    (--task-option-mark-icon / --task-option-mark-action-icon), as on every
    other option: until Dec 2026 they were in em, so the play icon grew

@@ -433,7 +433,7 @@ export class FocusTaskPanel {
             slot.className = DOM_CLASSES.FOCUS_TASK_PLUGIN_NOTE;
             slot.dataset.taskNoteSlotFor = def.noteId;
             item.appendChild(slot);
-            this._watchNoteSlot(item, slot, button);
+            this._watchNoteSlot(item, slot, button, def.noteHidesButton === true);
         }
         item.appendChild(button);
         return item;
@@ -441,13 +441,20 @@ export class FocusTaskPanel {
 
     /**
      * The button beside a note is an icon while the note shows and labelled
-     * while it does not. The note comes and goes through the note registry —
+     * while it does not — or, for a definition with noteHidesButton, gone
+     * while the note shows. The note comes and goes through the note registry —
      * after a list render, or a plugin's own refreshTaskNote() — not through
      * this panel, so the slot is watched rather than read after a render.
      * childList only: the note's ticking time does not wake it.
      */
-    _watchNoteSlot(item, slot, button) {
-        const sync = () => button.classList.toggle(DOM_CLASSES.BTN_ICON, slot.childElementCount > 0);
+    _watchNoteSlot(item, slot, button, noteHidesButton = false) {
+        // def.noteHidesButton: the note has its own controls, so the button
+        // that adds it (Task Timer's "Add timer") goes while it shows.
+        const sync = () => {
+            const noted = slot.childElementCount > 0;
+            button.classList.toggle(DOM_CLASSES.BTN_ICON, noted && !noteHidesButton);
+            button.classList.toggle(DOM_CLASSES.HIDDEN, noted && noteHidesButton);
+        };
         sync();
         if (typeof MutationObserver === 'undefined') return;
         const observer = new MutationObserver(sync);

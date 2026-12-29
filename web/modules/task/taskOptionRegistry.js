@@ -10,14 +10,20 @@
  *     pluginId:  'taskTimer',               // whose routine opt-in decides visibility
  *     icon:      'play' | (ctx) => 'pause', // a name from utils/icons.js
  *     markIcon:  'clock',                   // optional; drawn small before `icon` on the task
- *                                           // rows, which says which button this is when a
- *                                           // plugin has two that play and pause (Task Timer's
- *                                           // Stopwatch and Timer). Not on the Task panel,
- *                                           // where the button's label or note says it
+ *                                           // rows (a 40px tab, task-options.css
+ *                                           // .plugin-task-btn--marked), which says which button
+ *                                           // this is when a plugin has two that play and pause.
+ *                                           // Not on the Task panel, where the button's label or
+ *                                           // note says it. Kept for that, unused since Dec 2026
+ *                                           // (Task Timer's Stopwatch and Timer had one each)
  *     labelKey:  'plugin.x' | (ctx) => key, // a defaultLabels.js key: name, title, long-press hint
  *     isPressed: (ctx) => boolean,          // optional; makes it a toggle (aria-pressed)
  *     noteId:    'taskTimer.time',          // optional; the task note (taskNoteRegistry) that shows
  *                                           // what this button does to the task
+ *     noteHidesButton: true,                // optional, with noteId; on the Task panel the button
+ *                                           // goes while its note shows, the note having its own
+ *                                           // controls (Task Timer's Timer: the hourglass adds the
+ *                                           // countdown, whose note has play / pause and Set)
  *     onClick:   (ctx) => void | Promise    // ctx = { taskId, routineId }
  *     choice:    {                          // optional; the button is one the user chooses
  *       nameKey, descriptionKey, icon,      //   per routine in Customize Task Buttons, a
@@ -71,6 +77,7 @@ function describeProblem(def) {
     if (typeof def.onClick !== 'function') return 'onClick must be a function';
     if (def.isPressed !== undefined && typeof def.isPressed !== 'function') return 'isPressed must be a function';
     if (def.noteId !== undefined && (typeof def.noteId !== 'string' || !OPTION_ID_PATTERN.test(def.noteId))) return 'invalid noteId';
+    if (def.noteHidesButton !== undefined && (typeof def.noteHidesButton !== 'boolean' || def.noteId === undefined)) return 'noteHidesButton must be a boolean, with a noteId';
     if (def.choice !== undefined) {
         const c = def.choice;
         if (!c || typeof c !== 'object') return 'choice must be an object';

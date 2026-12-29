@@ -33,7 +33,8 @@ import { getIcon } from '../utils/icons.js';
 // The resets plugins offer in Reset Options (Task Timer's Clear Timer History).
 import { getPluginResets, getPluginReset } from './pluginResetRegistry.js';
 // Where an added plugin's switch is offered; Behavior → Plugins draws the SETTINGS ones.
-import { PLUGIN_RESULT, PLUGIN_SETTING_PLACES } from '../other/pluginCatalog.js';
+import { PLUGIN_RESULT, PLUGIN_SETTING_PLACES, PLUGIN_SETTING_TYPES } from '../other/pluginCatalog.js';
+import { openCountdownDialog, formatLength } from './countdownDialog.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -157,9 +158,9 @@ function getSettingsPluginSettings() {
 }
 
 /**
- * Draw the added plugins' switches into Behavior → Plugins, from the stored
+ * Draw the added plugins' settings into Behavior → Plugins, from the stored
  * choices, as the app's own switches are drawn (a toggle, its name and the
- * line under it). The group is hidden while there is none. Built with
+ * line under it; a length, a button showing it). The group is hidden while there is none. Built with
  * textContent: the names are labels, but nothing here needs HTML.
  */
 function renderPluginSettings() {
@@ -168,6 +169,7 @@ function renderPluginSettings() {
     if (!group || !host) return;
     const rows = getSettingsPluginSettings().map(({ plugin, setting }) => {
         const id = `settings-plugin-${plugin.id}-${setting.id}`.replace(/[^A-Za-z0-9_-]/g, '-');
+        if (setting.type === PLUGIN_SETTING_TYPES.LENGTH) return pluginLengthRow(plugin, setting, id);
         const row = document.createElement('label');
         row.className = DOM_CLASSES.SETTINGS_OPTION;
         const toggle = document.createElement('span');
@@ -183,20 +185,73 @@ function renderPluginSettings() {
         const slider = document.createElement('span');
         slider.className = DOM_CLASSES.TOGGLE_SLIDER;
         toggle.append(input, slider);
-        const text = document.createElement('span');
-        text.className = DOM_CLASSES.SETTINGS_OPTION_TEXT;
-        const name = document.createElement('span');
-        name.textContent = getLabel(setting.labelKey);
-        const desc = document.createElement('span');
-        desc.className = DOM_CLASSES.SETTINGS_DESC;
-        desc.id = `${id}-desc`;
-        desc.textContent = getLabel(setting.descriptionKey);
-        text.append(name, desc);
-        row.append(toggle, text);
+        row.append(toggle, settingText(setting, id));
         return row;
     });
     host.replaceChildren(...rows);
     group.hidden = rows.length === 0;
+}
+
+/** A setting's name and the line under it, stacked (.settings-option-text). */
+function settingText(setting, id) {
+    const text = document.createElement('span');
+    text.className = DOM_CLASSES.SETTINGS_OPTION_TEXT;
+    const name = document.createElement('span');
+    name.textContent = getLabel(setting.labelKey);
+    const desc = document.createElement('span');
+    desc.className = DOM_CLASSES.SETTINGS_DESC;
+    desc.id = `${id}-desc`;
+    desc.textContent = getLabel(setting.descriptionKey);
+    text.append(name, desc);
+    return text;
+}
+
+/**
+ * A plugin's length setting (Task Timer's Default Timer Length): in the
+ * switch's place, a button that shows the length and opens the Edit timer
+ * window (onPluginLengthClick); then its name and line, as a switch has.
+ */
+function pluginLengthRow(plugin, setting, id) {
+    const row = document.createElement('div');
+    row.className = `${DOM_CLASSES.SETTINGS_OPTION} ${DOM_CLASSES.SETTINGS_OPTION_LENGTH}`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = id;
+    button.className = `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`;
+    button.dataset.pluginId = plugin.id;
+    button.dataset.pluginSettingLength = setting.id;
+    const time = formatLength(setting.value);
+    button.textContent = time;
+    button.setAttribute('aria-label', getLabel('settings.pluginLengthAria', { vars: { name: getLabel(setting.labelKey), time } }));
+    button.setAttribute('aria-describedby', `${id}-desc`);
+    row.append(button, settingText(setting, id));
+    return row;
+}
+
+/**
+ * A length setting's button: the Edit timer window, at its length now. The
+ * chosen length is stored (pluginController.setSetting) and the row redrawn;
+ * focus goes back to the redrawn button.
+ * @param {Event} event
+ */
+async function onPluginLengthClick(event) {
+    const button = event.target instanceof Element ? event.target.closest(DOM_SELECTORS.PLUGIN_SETTING_LENGTH_BUTTON) : null;
+    if (!button) return;
+    const { pluginId, pluginSettingLength: settingId } = button.dataset;
+    const found = getSettingsPluginSettings().find(({ plugin, setting }) => plugin.id === pluginId && setting.id === settingId);
+    if (!found) return;
+    const { setting } = found;
+    const seconds = await openCountdownDialog({ taskText: getLabel(setting.labelKey), seconds: setting.value, hintKey: setting.hintKey || undefined });
+    if (seconds === null) return;
+    const controller = _deps.pluginController?.();
+    const wanted = Math.min(Math.max(seconds, setting.min), setting.max);
+    const result = controller ? await controller.setSetting(pluginId, settingId, wanted) : PLUGIN_RESULT.NOT_SAVED;
+    if (result !== PLUGIN_RESULT.OK) {
+        _deps.showNotification(getLabel('notify.pluginNotSaved'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
+        return;
+    }
+    renderPluginSettings();
+    document.getElementById(button.id)?.focus({ preventScroll: true });
 }
 
 /**
@@ -471,7 +526,10 @@ export function setupSettingsMenu() {
     _openSettings = openSettings;
 
     const pluginSettings = document.getElementById(DOM_IDS.SETTINGS_PLUGIN_SETTINGS);
-    if (pluginSettings) safeAddEventListener(pluginSettings, 'change', onPluginSettingChange);
+    if (pluginSettings) {
+        safeAddEventListener(pluginSettings, 'change', onPluginSettingChange);
+        safeAddEventListener(pluginSettings, 'click', onPluginLengthClick);
+    }
 
     const pluginResets = document.getElementById(DOM_IDS.PLUGIN_RESET_OPTIONS);
     if (pluginResets) safeAddEventListener(pluginResets, 'click', onPluginResetClick);
