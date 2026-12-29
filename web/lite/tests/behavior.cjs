@@ -670,6 +670,42 @@ test('full screen: progress and cycles stay, the bar goes, and a swipe still rea
     assert(!(await getState(page)).statsShowing, '...and the other way comes back');
 });
 
+test('keyboard: right and left arrows switch Tasks and Stats, but not while typing or in a menu', async ({ open }) => {
+    const { page } = await open();
+    const stats = async () => (await getState(page)).statsShowing;
+    await page.keyboard.press('ArrowRight');
+    assert(await stats(), 'right arrow opens Stats');
+    await page.keyboard.press('ArrowRight');
+    assert(await stats(), 'right arrow again stays on Stats');
+    await page.keyboard.press('ArrowLeft');
+    assert(!(await stats()), 'left arrow returns to Tasks');
+
+    // Full screen has no Tasks | Stats buttons: this is the keyboard's way across.
+    await page.locator('#focus-toggle').click();
+    await page.keyboard.press('ArrowRight');
+    assert(await stats(), 'right arrow opens Stats in full screen, with the focus on a button');
+    await page.keyboard.press('ArrowLeft');
+    await page.locator('#focus-toggle').click();
+
+    // Typing: the arrows move the caret.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Walk dog');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');
+    assert(!(await stats()), 'arrows in a text field do not change view');
+    await page.locator('#close-add-task-modal').click();
+
+    // A task's own buttons use the arrows to move between themselves.
+    await page.locator('#taskList .task').nth(0).locator('.three-dots-btn').click();
+    await page.locator('#taskList .task').nth(0).locator('.three-dots-btn').focus();
+    await page.keyboard.press('ArrowRight');
+    assert(!(await stats()), 'arrows among a task\'s buttons do not change view');
+
+    await page.locator('#mode-button').click();
+    await page.keyboard.press('ArrowRight');
+    assert(!(await stats()), 'arrows in the mode menu do not change view');
+});
+
 // ─── New-look notice ────────────────────────────────────────────────────────
 
 test('new-look notice: once for someone with a saved list, never for a first visit', async ({ open }) => {

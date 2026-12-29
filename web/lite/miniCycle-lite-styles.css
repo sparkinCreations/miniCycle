@@ -1966,8 +1966,13 @@ body.focus-mode .footer-links {
 }
 
 /* The way out is the button that got you in: it shows as pressed. */
+/* The filled circle is 36px inside the 44px button: the padding is left
+   unpainted, so the tap target keeps its size and the icon its own. */
 #focus-toggle[aria-pressed="true"] {
+  padding: 4px;
   background: #0b1f5c;
+  -webkit-background-clip: content-box;
+  background-clip: content-box;
   color: #ffffff;
 }
 
@@ -2077,7 +2082,7 @@ body.dark-mode .help-mode-active {
 }
 
 body.dark-mode #focus-toggle[aria-pressed="true"] {
-  background: #e6efff;
+  background-color: #e6efff; /* not the shorthand: it would undo the smaller circle */
   color: #0f1626;
 }
 

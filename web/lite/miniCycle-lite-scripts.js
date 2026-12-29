@@ -3325,6 +3325,30 @@ function setupBasicEventListeners() {
     });
   }
   
+  // ✅ Left / right arrow: Tasks / Stats. What a sideways swipe does, for a
+  // keyboard — the only way to change view in full screen without a pointer.
+  // Not while typing, in a dialog or menu, or on a control with its own arrows.
+  document.addEventListener('keydown', function(e) {
+    var key = e.keyCode || e.which;
+    if (key !== 37 && key !== 39) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    var target = e.target;
+    if (target && target.nodeType === 1 && closestParent(target,
+        'input, textarea, select, [contenteditable="true"], .task-options, ' +
+        '.add-task-modal, .feedback-modal, .menu-container, .mode-menu, .mc-modal')) {
+      return;
+    }
+    var statsPanel = document.getElementById('stats-panel');
+    var statsShowing = !!statsPanel && hasClass(statsPanel, 'show');
+    if (key === 39 && !statsShowing) {
+      e.preventDefault();
+      showStatsPanel();
+    } else if (key === 37 && statsShowing) {
+      e.preventDefault();
+      showTaskView();
+    }
+  });
+
   // ✅ Global keyboard shortcuts
   document.addEventListener('keydown', function(e) {
     // Ctrl+Z for undo
