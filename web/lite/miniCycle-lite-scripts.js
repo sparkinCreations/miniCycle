@@ -97,6 +97,8 @@ var LITE_ICONS = {
   info: liteIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
   warning: liteIcon('<path d="M12 3l10 18H2zM12 10v5M12 18v.5"/>'),
   error: liteIcon('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'),
+  undo: liteIcon('<path d="M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3"/>'),
+  redo: liteIcon('<path d="M15 14l5-5-5-5M20 9h-9a6 6 0 0 0 0 12h3"/>'),
   sun: liteIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
 };
 
@@ -2016,10 +2018,6 @@ function updateCyclesCompleted(stats) {
   // (measured: one auto cycle took the count from 7 to 9).
   var cycles = getCyclesCompletedFromStorage();
   updateStatElement('mini-cycle-count', cycles);
-  // The routine header shows the same count ("12 cycles completed").
-  updateStatElement('header-cycle-count', cycles);
-  var cycleWord = document.getElementById('header-cycle-word');
-  if (cycleWord) cycleWord.textContent = cycles === 1 ? 'cycle' : 'cycles';
 }
 
 // ✅ ENHANCED storage functions with better error handling
@@ -3881,7 +3879,11 @@ function updateUndoRedoButtons() {
   if (undoBtn) {
     undoBtn.style.display = anyStep ? 'block' : 'none';
     undoBtn.disabled = !hasUndo;
-    undoBtn.textContent = hasUndo ? 'Undo (' + undoStack.length + ')' : 'Undo';
+    // Arrow, word, count. On a phone the stylesheet hides the word: the card
+    // sits beside the routine's name and has to stay narrow.
+    undoBtn.innerHTML = LITE_ICONS.undo + '<span class="undo-redo-word">Undo</span>' +
+      (hasUndo ? '<span class="undo-redo-count">' + undoStack.length + '</span>' : '');
+    undoBtn.setAttribute('aria-label', hasUndo ? 'Undo last action (' + countOf(undoStack.length, 'step') + ')' : 'Nothing to undo');
     if (undoBtn.parentNode) {
       if (anyStep) {
         addClass(undoBtn.parentNode, 'has-steps');
@@ -3894,7 +3896,9 @@ function updateUndoRedoButtons() {
   if (redoBtn) {
     redoBtn.style.display = anyStep ? 'block' : 'none';
     redoBtn.disabled = !hasRedo;
-    redoBtn.textContent = hasRedo ? 'Redo (' + redoStack.length + ')' : 'Redo';
+    redoBtn.innerHTML = LITE_ICONS.redo + '<span class="undo-redo-word">Redo</span>' +
+      (hasRedo ? '<span class="undo-redo-count">' + redoStack.length + '</span>' : '');
+    redoBtn.setAttribute('aria-label', hasRedo ? 'Redo last undone action (' + countOf(redoStack.length, 'step') + ')' : 'Nothing to redo');
   }
 }
 

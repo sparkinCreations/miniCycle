@@ -354,7 +354,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 64%;
-  padding: 10px 18px 0 16px;
+  padding: 10px 18px 10px 16px;
   border-radius: 0 20px 20px 0;
   background: #ffffff;
 }
@@ -369,29 +369,15 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   border-radius: 6px;
 }
 
-/* The card's lower row: 44px with its divider, the height of Redo beside it. */
-.cycle-line {
-  height: 44px;
-  margin-top: 8px;
-  border-top: 2px solid #b9e0fb;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 42px;
-}
-
-/* Undo / Redo: the title card's mirror on the right edge. Undo is level with
-   the routine's name, Redo with the cycle count, one divider between them.
-   The card appears once there is a step either way; the button with no step
-   stays in place, greyed. */
+/* Undo | Redo: the title card's mirror on the right edge, the same height,
+   one divider between the two. The card appears once there is a step either
+   way; the button with no step stays in place, greyed. */
 .undo-redo-slot {
   display: none;
   -webkit-flex: none;
   flex: none;
-  -webkit-box-orient: vertical;
-  -webkit-flex-direction: column;
-  flex-direction: column;
   margin-left: 8px;
-  padding: 0 12px 0 14px;
+  padding: 0 6px 0 8px;
   border-radius: 20px 0 0 20px;
   background: #ffffff;
 }
@@ -403,8 +389,9 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 }
 
 .undo-redo-btn {
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 4px;
+  padding: 0 8px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -419,17 +406,41 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   cursor: default;
 }
 
-#undo-btn {
-  -webkit-box-flex: 1;
-  -webkit-flex: 1 1 auto;
-  flex: 1 1 auto;
+.undo-redo-btn .icon,
+.undo-redo-word,
+.undo-redo-count {
+  display: inline-block;
+  vertical-align: middle;
 }
 
+.undo-redo-word {
+  margin-left: 6px;
+}
+
+.undo-redo-count {
+  margin-left: 4px;
+}
+
+/* The divider: inset top and bottom, as the dividers in the list are inset. */
 #redo-btn {
-  -webkit-flex: none;
-  flex: none;
-  height: 44px;
-  border-top: 2px solid #b9e0fb;
+  position: relative;
+}
+
+#redo-btn:before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 2px;
+  background: #b9e0fb;
+}
+
+/* Phones: arrows and counts only. */
+@media (max-width: 479px) {
+  .undo-redo-word {
+    display: none;
+  }
 }
 
 .progress-block {
@@ -1869,8 +1880,8 @@ body.dark-mode .undo-redo-btn:disabled {
   color: #a9bbdf;
 }
 
-body.dark-mode #redo-btn {
-  border-top-color: #2f4f8a;
+body.dark-mode #redo-btn:before {
+  background: #2f4f8a;
 }
 
 body.dark-mode .mode-selector {
@@ -1879,7 +1890,7 @@ body.dark-mode .mode-selector {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6efff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E");
 }
 
-body.dark-mode .cycle-line,
+
 body.dark-mode .lite-info-text {
   border-top-color: #2f4f8a;
 }
