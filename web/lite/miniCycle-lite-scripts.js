@@ -2463,13 +2463,27 @@ function positionDraggedTask() {
   if (wantTop < listRect.top) wantTop = listRect.top;
   var middle = wantTop + drag.height / 2;
 
-  // The slot: before the first other row whose own middle is below the lifted row's.
-  var before = null;
-  for (i = 0; i < rows.length; i++) {
-    if (rows[i] === dragged) continue;
-    if (middle < getTaskRowSlotTop(rows[i], listRect.top) + rows[i].offsetHeight / 2) {
+  // The slot. A row gives way once the lifted row covers half of it: going up,
+  // when the lifted row's top edge passes that row's middle; going down, when
+  // its bottom edge does. (Comparing middle with middle looks the same, but
+  // the lifted row stops at the ends of the list, and from there its middle
+  // can never pass the first row's: a task could not be dropped at the top.)
+  var draggedIndex = Array.prototype.indexOf.call(rows, dragged);
+  var before = dragged.nextSibling; // where it is now
+  var moved = false;
+  for (i = 0; i < draggedIndex; i++) {
+    if (wantTop < getTaskRowSlotTop(rows[i], listRect.top) + rows[i].offsetHeight / 2) {
       before = rows[i];
+      moved = true;
       break;
+    }
+  }
+  if (!moved) {
+    for (i = rows.length - 1; i > draggedIndex; i--) {
+      if (wantTop + drag.height > getTaskRowSlotTop(rows[i], listRect.top) + rows[i].offsetHeight / 2) {
+        before = rows[i].nextSibling; // after that row; null at the end of the list
+        break;
+      }
     }
   }
 
@@ -2487,9 +2501,9 @@ function positionDraggedTask() {
     }
     for (i = 0; i < order.length; i++) {
       if (order[i] === dragged) continue;
-      var moved = was[i] - order[i].offsetTop;
-      if (moved !== 0) {
-        setTaskRowShift(order[i], moved, false, false);
+      var shifted = was[i] - order[i].offsetTop;
+      if (shifted !== 0) {
+        setTaskRowShift(order[i], shifted, false, false);
         order[i].offsetHeight; // commit the starting point before the slide
         setTaskRowShift(order[i], 0, true, false);
       }

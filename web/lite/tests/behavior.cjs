@@ -267,6 +267,47 @@ test('mouse drag: the lifted row follows the pointer and stays inside the list',
     assertEqual(leftovers, 0, 'rows left with drag styles after the drop');
 });
 
+// Reported the day the redesign shipped: a task from the middle of the list could
+// not be dropped at the top. The lifted row stops at the top of the list, and
+// the old rule (its middle must pass the first row's middle) could never be met
+// from there when the rows are the same height.
+test('drag: a task from the middle can be dropped at the very top, by mouse and by touch', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const rows = page.locator('#taskList .task');
+    const third = await rows.nth(2).boundingBox();
+    const first = await rows.nth(0).boundingBox();
+    const x = third.x + 150;
+    await page.mouse.move(x, third.y + third.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, third.y + third.height / 2 - 12, { steps: 3 });
+    await page.mouse.move(x, first.y + first.height / 2, { steps: 10 });   // onto the first row, no overshoot
+    await page.mouse.up();
+    assertEqual(texts(await getState(page)), ['Stretch', 'Make bed', 'Drink water', 'Review plan'], 'mouse: third task dropped on the first row lands first');
+
+    const touch = await open({ mode: 'manual-cycle' });
+    await touch.page.evaluate(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const all = document.querySelectorAll('#taskList .task');
+        const row = all[3];
+        const txt = row.querySelector('.task-text');
+        const from = row.getBoundingClientRect();
+        const to = all[0].getBoundingClientRect();
+        const fire = (type, y) => {
+            const t = new Touch({ identifier: 1, target: txt, clientX: from.left + 120, clientY: y });
+            txt.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+                touches: type === 'touchend' ? [] : [t], targetTouches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+        };
+        const startY = from.top + from.height / 2;
+        const endY = to.top + to.height / 2;
+        fire('touchstart', startY);
+        await sleep(450);
+        for (let i = 1; i <= 12; i++) { fire('touchmove', startY + (endY - startY) * i / 12); await sleep(20); }
+        fire('touchend', endY);
+        await sleep(200);
+    });
+    assertEqual(texts(await getState(touch.page)), ['Review plan', 'Make bed', 'Drink water', 'Stretch'], 'touch: last task dropped on the first row lands first');
+});
+
 // The list has no scroller of its own: the page scrolls. Until Dec 2026 the
 // drag still tried to scroll the list's container, so a long list could not be
 // reordered past the bottom of the screen.
@@ -333,9 +374,11 @@ test('touch long-press drag reorders; sideways motion during it is not a swipe',
         fire('touchstart', x, y);
         await sleep(450);
         const lifted = /task-dragging/.test(row.className);
+        // A row gives way once the lifted row covers half of it: 1.2 rows down
+        // passes the next row's middle (at 0.5) and not the one after (at 1.5).
         fire('touchmove', x, y + step * 0.8); await sleep(30);
-        fire('touchmove', x - 140, y + step * 1.8); await sleep(30);
-        fire('touchend', x - 140, y + step * 1.8);
+        fire('touchmove', x - 140, y + step * 1.2); await sleep(30);
+        fire('touchend', x - 140, y + step * 1.2);
         await sleep(200);
         return { lifted };
     });
