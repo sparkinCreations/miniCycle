@@ -37,7 +37,7 @@
 //   • Multiple cycles, Recurring tasks, Due dates, Reminders
 //   • Theme unlocks, Gamification, Import/export, Advanced settings
 //
-// Last meaningful update: v2.102 (intentionally static thereafter)
+// Last meaningful update: v2.103 (intentionally static thereafter)
 // © 2026 sparkinCreations - https://sparkincreations.com
 // ================================================================================
 
@@ -245,7 +245,7 @@ console.log('📱 miniCycle Lite Mode Activated for maximum compatibility!');
 
 
 
-var currentVersion = '2.102'; 
+var currentVersion = '2.103'; 
 
 // ✅ ADD version display function
 function showVersionInfo() {
@@ -729,9 +729,15 @@ function setupModeSelector() {
   updateHelpForMode(savedMode);
   updateModeMenu(savedMode);
   
+  var activeMode = savedMode;
+
   // ✅ Create a unified change handler
   function handleModeChange(newMode, sourceSelector) {
     console.log('🎛️ Mode changing to:', newMode, 'from:', sourceSelector ? sourceSelector.id : 'unknown');
+    // A select fires both `input` and `change` for one choice: only the first
+    // is a change of mode.
+    var modeChanged = newMode !== activeMode;
+    activeMode = newMode;
     
     // ✅ Save to localStorage
     safeSetItem('miniCycleLiteMode', newMode);
@@ -754,6 +760,15 @@ function setupModeSelector() {
     updateHelpForMode(newMode);
     updateModeMenu(newMode);
     updateEmptyStateForMode();
+
+    // Auto Cycle resets a finished list by itself. A list finished in Manual
+    // Cycle or To-Do and then switched to Auto Cycle is a finished list in
+    // Auto Cycle: it resets and counts its cycle, as the full app does. One
+    // undo step puts the checks back.
+    if (allTasksCompleteInAutoMode()) {
+      if (modeChanged) saveUndoState('autoReset');
+      checkForAutoReset();
+    }
     
     // ✅ Show feedback
     
@@ -3061,9 +3076,12 @@ function showTaskView() {
 function sanitizeInput(input) {
   if (typeof input !== 'string') return '';
   
-  // Remove dangerous characters but keep emoji and international text
+  // A task says what was typed. Quotes and angle brackets used to be removed
+  // here ('Read "Dune"' was saved as 'Read Dune'), as a guard against markup.
+  // They are no danger: a task's text only ever reaches the page as text
+  // (textContent, setAttribute, JSON in storage), never as HTML. Keep it that
+  // way: a new place that shows a task must not use innerHTML.
   return input
-    .replace(/[<>"]/g, '') // Remove HTML/script dangerous chars (apostrophes are safe with textContent)
     .replace(/^\s+|\s+$/g, '') // Trim whitespace
     .substring(0, TASK_LIMIT); // Enforce length limit
 }
@@ -3981,8 +3999,52 @@ function resetAllTasks() {
 // ✅ ADD cycle completion animation:
 // The pop-up in the middle of the screen. A finished cycle shows a green tick;
 // kind 'cleared' (To-Do mode's Clear Completed) shows a blue broom.
+function prefersReducedMotion() {
+  try {
+    return !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) { return false; }
+}
+
+// A finished cycle: the logo turns once, like a coin (the full app's mark).
+function triggerLogoSpin() {
+  var headerLogo = document.querySelector('.header-logo');
+  if (!headerLogo) return;
+  removeClass(headerLogo, 'task-completed-glow'); // the turn has its own glow
+  removeClass(headerLogo, 'logo-spin');
+  headerLogo.offsetHeight; // restart the animation if it is already playing
+  addClass(headerLogo, 'logo-spin');
+  setTimeout(function() {
+    removeClass(headerLogo, 'logo-spin');
+  }, 700); // just past the turn in the stylesheet
+}
+
+// Clearing completed tasks: a blue line passes down the logo and back up (the
+// full app's mark for clearing). The line is laid over the logo where it is on
+// screen; nothing is drawn if the logo is out of sight or motion is reduced.
+function triggerLogoScan() {
+  var headerLogo = document.querySelector('.header-logo');
+  if (!headerLogo || !headerLogo.getBoundingClientRect || prefersReducedMotion()) return;
+  var rect = headerLogo.getBoundingClientRect();
+  if (!rect.width || rect.bottom <= 0) return;
+  var line = document.createElement('div');
+  line.className = 'logo-scan-line';
+  line.setAttribute('aria-hidden', 'true');
+  line.style.left = (rect.left - 2) + 'px';
+  line.style.top = (rect.top - 1) + 'px';
+  line.style.width = (rect.width + 4) + 'px';
+  document.body.appendChild(line);
+  setTimeout(function() {
+    if (line.parentNode) line.parentNode.removeChild(line);
+  }, 900); // just past the pass in the stylesheet
+}
+
 function showCycleCompletionAnimation(kind) {
   var cleared = kind === 'cleared';
+  if (cleared) {
+    triggerLogoScan();
+  } else {
+    triggerLogoSpin();
+  }
   var animation = document.createElement('div');
   animation.className = 'cycle-complete-animation' + (cleared ? ' cleared' : '');
   // Looks come from .cycle-complete-animation in the stylesheet.
@@ -4168,7 +4230,7 @@ function handleTryFullVersion() {
 }
 
 function switchToFullVersion() {
-  var currentVersion = '2.102';
+  var currentVersion = '2.103';
 
   // Show confirmation
   showNotification(
@@ -5656,6 +5718,13 @@ function closeAddTaskModal(addTasks) {
   var modalInput = document.getElementById('modalTaskInput');
 
   if (!modal) return;
+
+  // A task still in the box is added too. Closing used to throw it away without
+  // a word: type a task, press Done, and it was gone. (Press Add to enter
+  // several; the last one does not need it.)
+  if (addTasks && modalInput && modalInput.value.replace(/^\s+|\s+$/g, '')) {
+    addTaskToModalList();
+  }
 
   // ✅ Add pending tasks to the actual task list
   if (addTasks && pendingModalTasks.length > 0) {

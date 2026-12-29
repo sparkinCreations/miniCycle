@@ -37,7 +37,7 @@
      6. Dock (bottom bar)        12. Wider screens
                                  13. Dark mode
 
-   Last meaningful update: v2.102 (intentionally static thereafter)
+   Last meaningful update: v2.103 (intentionally static thereafter)
    © 2026 sparkinCreations - https://sparkincreations.com
    ================================================================================ */
 
@@ -357,6 +357,66 @@ body.dark-mode .header-logo.task-completed-glow {
   0% { filter: drop-shadow(0 0 0 rgba(95, 208, 138, 0)); transform: scale(1); }
   30% { filter: drop-shadow(0 0 8px rgba(95, 208, 138, 1)) drop-shadow(0 0 3px rgba(95, 208, 138, 1)); transform: scale(1.25); }
   100% { filter: drop-shadow(0 0 0 rgba(95, 208, 138, 0)); transform: scale(1); }
+}
+
+/* A finished cycle turns the logo once on its upright axis, like a coin, with
+   the same green glow: what the full app does. A browser without 3D
+   transforms leaves the logo still. */
+.header-logo.logo-spin,
+body.dark-mode .header-logo.logo-spin {
+  -webkit-animation: liteLogoFlip 0.6s ease-in-out;
+  animation: liteLogoFlip 0.6s ease-in-out;
+}
+
+@-webkit-keyframes liteLogoFlip {
+  0% { -webkit-filter: drop-shadow(0 0 2px rgba(26, 127, 55, 0.6)); -webkit-transform: rotateY(0deg); }
+  50% { -webkit-filter: drop-shadow(0 0 7px rgba(26, 127, 55, 1)) drop-shadow(0 0 3px rgba(26, 127, 55, 1)); }
+  100% { -webkit-filter: drop-shadow(0 0 2px rgba(26, 127, 55, 0)); -webkit-transform: rotateY(360deg); }
+}
+
+@keyframes liteLogoFlip {
+  0% { filter: drop-shadow(0 0 2px rgba(26, 127, 55, 0.6)); transform: rotateY(0deg); }
+  50% { filter: drop-shadow(0 0 7px rgba(26, 127, 55, 1)) drop-shadow(0 0 3px rgba(26, 127, 55, 1)); }
+  100% { filter: drop-shadow(0 0 2px rgba(26, 127, 55, 0)); transform: rotateY(360deg); }
+}
+
+/* Clearing completed tasks (To-Do) passes a blue line down the logo and back
+   up, as if scanning it: the full app's mark for clearing. The script places
+   the line over the logo; the logo is 26px tall. */
+.logo-scan-line {
+  position: fixed;
+  z-index: 700;
+  height: 4px;
+  border-radius: 6px;
+  background: #0b6bd3;
+  -webkit-box-shadow: 0 0 8px #0b6bd3;
+  box-shadow: 0 0 8px #0b6bd3;
+  opacity: 0;
+  pointer-events: none;
+  -webkit-animation: liteLogoScan 0.8s ease-in-out;
+  animation: liteLogoScan 0.8s ease-in-out;
+}
+
+body.dark-mode .logo-scan-line {
+  background: #8ec9f7;
+  -webkit-box-shadow: 0 0 8px #8ec9f7;
+  box-shadow: 0 0 8px #8ec9f7;
+}
+
+@-webkit-keyframes liteLogoScan {
+  0% { opacity: 0; -webkit-transform: translate(0, 0); }
+  12% { opacity: 1; }
+  50% { opacity: 1; -webkit-transform: translate(0, 24px); }
+  88% { opacity: 1; }
+  100% { opacity: 0; -webkit-transform: translate(0, 0); }
+}
+
+@keyframes liteLogoScan {
+  0% { opacity: 0; transform: translate(0, 0); }
+  12% { opacity: 1; }
+  50% { opacity: 1; transform: translate(0, 24px); }
+  88% { opacity: 1; }
+  100% { opacity: 0; transform: translate(0, 0); }
 }
 
 @-webkit-keyframes liteLogoPop {

@@ -830,6 +830,98 @@ test('badges: earning the next one celebrates it and moves the row on', async ({
     assertEqual(row, ['25*', '50*', '100*', '250'], 'the row moved on: 100 earned, 250 next');
 });
 
+// From a review: a task typed into the box and left there was thrown away by
+// Done, and quotes and < were removed from saved tasks.
+test('add tasks: Done adds what is still in the box, and a task keeps its quotes and angle brackets', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Read "Dune" <ch. 3>');
+    await page.locator('#done-adding-tasks').click();   // no press of Add
+    const all = texts(await getState(page));
+    assertEqual(all[all.length - 1], 'Read "Dune" <ch. 3>', 'the typed task was added, as typed');
+
+    // Two with Add, a third left in the box: all three arrive.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('One');
+    await page.locator('#modalAddTask').click();
+    await page.locator('#modalTaskInput').fill('Two');
+    await page.locator('#modalAddTask').click();
+    await page.locator('#modalTaskInput').fill('Three');
+    await page.locator('#done-adding-tasks').click();
+    assertEqual(texts(await getState(page)).slice(-3), ['One', 'Two', 'Three'], 'added tasks and the one still in the box');
+
+    // Markup in a task is shown as text and is never run; it survives a reload.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('<img src=x onerror="window.__ran = 1">');
+    await page.locator('#done-adding-tasks').click();
+    await page.reload();
+    await waitForReady(page);
+    const safe = await page.evaluate(() => {
+        const rows = document.querySelectorAll('#taskList .task');
+        const last = rows[rows.length - 1];
+        return { text: last.querySelector('.task-text').textContent, images: last.querySelectorAll('img').length, ran: window.__ran === 1,
+            name: last.querySelector('input[type="checkbox"]').getAttribute('aria-label') };
+    });
+    assertEqual(safe, { text: '<img src=x onerror="window.__ran = 1">', images: 0, ran: false, name: '<img src=x onerror="window.__ran = 1">' }, 'markup is text, not an element');
+    // The delete confirmation quotes it as text too.
+    await page.locator('#taskList .task').last().locator('.three-dots-btn').click();
+    await page.locator('#taskList .task').last().locator('.delete-btn').click();
+    assertEqual(await page.evaluate(() => document.querySelectorAll('#confirm-dialog img').length + (window.__ran === 1 ? 1 : 0)), 0, 'and in the confirm window');
+    await page.locator('#confirm-dialog-cancel').click();
+});
+
+// The full app's marks, on Lite's logo: a finished cycle turns it like a coin,
+// and clearing completed tasks passes a blue line down it and back.
+test('logo: a finished cycle turns it once, and clearing completed tasks scans it', async ({ open }) => {
+    const { page } = await open({ mode: 'auto-cycle' });
+    for (let i = 0; i < 4; i++) await checkTask(page, i);
+    await page.waitForFunction(() => document.querySelector('.header-logo').classList.contains('logo-spin'), null, { timeout: 4000 });
+    assertEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.header-logo')).animationName), 'liteLogoFlip', 'the logo turns');
+    await page.waitForTimeout(900);
+    assert(!(await page.evaluate(() => document.querySelector('.header-logo').classList.contains('logo-spin'))), 'and comes to rest');
+
+    const todo = await open({ mode: 'todo-mode' });
+    await checkTask(todo.page, 0);
+    await todo.page.locator('#completeAll').click();
+    const line = await todo.page.evaluate(() => {
+        const el = document.querySelector('.logo-scan-line');
+        if (!el) return null;
+        const a = el.getBoundingClientRect();
+        const b = document.querySelector('.header-logo').getBoundingClientRect();
+        return { overLogo: a.left <= b.left && a.right >= b.right && a.top >= b.top - 2 && a.bottom <= b.bottom + 2, animation: getComputedStyle(el).animationName };
+    });
+    assertEqual(line, { overLogo: true, animation: 'liteLogoScan' }, 'a line is laid over the logo and scans it');
+    await todo.page.waitForTimeout(1100);
+    assertEqual(await todo.page.locator('.logo-scan-line').count(), 0, 'the line is removed afterwards');
+});
+
+// A list finished in Manual Cycle or To-Do, then switched to Auto Cycle, is a
+// finished list in Auto Cycle: it resets and counts, as the full app does.
+test('switching to Auto Cycle with every task checked resets the list and counts the cycle', async ({ open }) => {
+    for (const from of ['manual-cycle', 'todo-mode']) {
+        const { page } = await open({ mode: from });
+        for (let i = 0; i < 4; i++) await checkTask(page, i);
+        const before = (await getState(page)).cycles;
+        assertEqual(checkedPattern(await getState(page)), '1111', `${from}: all checked, not yet reset`);
+        await setMode(page, 'auto-cycle');
+        await page.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
+        const after = await getState(page);
+        assertEqual(texts(after).length, 4, `${from}: the tasks are kept`);
+        assertEqual(after.cycles, before + 1, `${from}: one cycle counted`);
+        // One undo step puts the checks back and takes the cycle away.
+        await page.locator('#undo-btn').click();
+        const undone = await getState(page);
+        assertEqual([checkedPattern(undone), undone.cycles], ['1111', before], `${from}: undo restores the checks and the count`);
+    }
+
+    // Not when something is still unchecked.
+    const { page } = await open({ mode: 'manual-cycle' });
+    await checkTask(page, 0);
+    await setMode(page, 'auto-cycle');
+    await page.waitForTimeout(2000);
+    assertEqual(checkedPattern(await getState(page)), '1000', 'a part-done list is left alone');
+});
+
 // ─── Accessibility ───────────────────────────────────────────────────────────
 
 // Reported: a screen reader said "checkbox, not checked" for every task, with
