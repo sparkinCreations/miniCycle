@@ -94,6 +94,17 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
                 // What shows on screen, like Show Help Window beside it.
                 place: PLUGIN_SETTING_PLACES.LAYOUT
             }),
+            // On (the default): Timer ▶ starts the task's Stopwatch too, and
+            // the Timer's pause (or Reset) pauses it; the Stopwatch's pause
+            // leaves the Timer counting. Off: the two run separately
+            // (taskTimerPlugin.js toggleCountdown).
+            Object.freeze({
+                id: 'timerStartsStopwatch',
+                labelKey: 'plugin.taskTimerLinkStopwatch',
+                descriptionKey: 'plugin.taskTimerLinkStopwatchDescription',
+                default: true,
+                place: PLUGIN_SETTING_PLACES.SETTINGS
+            }),
             // On: checking off the task being timed starts the next one
             // (taskTimerPlugin.js nextTaskFor). Off: the timer stops with it.
             Object.freeze({

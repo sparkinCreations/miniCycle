@@ -359,6 +359,8 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerShowStrip:            'Timer Strip',
         taskTimerShowStripDescription: 'Show the cycle time in a strip under your tasks instead of in the Help window.',
         // Settings → Behavior → Plugins (Dec 2026). Off by default.
+        taskTimerLinkStopwatch:            'Timer Also Starts the Stopwatch',
+        taskTimerLinkStopwatchDescription: 'Starting a task\'s Timer starts its Stopwatch too, so the time is saved in History. Pausing or resetting the Timer pauses the Stopwatch; pausing the Stopwatch leaves the Timer counting. Turn this off to run them separately.',
         taskTimerStartNext:            'Start the Next Task Automatically',
         taskTimerStartNextDescription: 'When you check off the task being timed, the timer starts on the next unchecked task in your list, then comes back for any you skipped above. Tasks your search hides are skipped.',
         // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
@@ -373,8 +375,8 @@ export const DEFAULT_LABELS = deepFreeze({
         // The Timer's slide (the countdown). Cycle modes start it again every cycle;
         // To-Do mode has no cycle, so only Reset does.
         taskTimerIntroTimerTitle: 'Count down with the Timer',
-        taskTimerIntroTimerBody:  'Turn the Timer on in Customize Task Buttons. A {taskOne} counts down from 5:00, or from the time you choose with Set timer, and starts there again every {cycleOne}. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it.',
-        taskTimerIntroTimerBodyTodo: 'Turn the Timer on in Customize Task Buttons. A {taskOne} counts down from 5:00, or from the time you choose with Set timer, and starts there again when you press Reset. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it.',
+        taskTimerIntroTimerBody:  'Turn the Timer on in Customize Task Buttons. A {taskOne} counts down from 5:00, or from the time you choose with Set timer, and starts there again every {cycleOne}. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it. It starts the Stopwatch with it, so the time is saved; to run them separately, turn off Timer Also Starts the Stopwatch in Settings.',
+        taskTimerIntroTimerBodyTodo: 'Turn the Timer on in Customize Task Buttons. A {taskOne} counts down from 5:00, or from the time you choose with Set timer, and starts there again when you press Reset. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it. It starts the Stopwatch with it, so the time is saved; to run them separately, turn off Timer Also Starts the Stopwatch in Settings.',
         // The second slide follows the open routine's mode (taskTimerPlugin introCycleKeys).
         taskTimerIntroCycleTitle: 'The {cycleOne} clock',
         taskTimerIntroCycleBody:  'Your first Start also starts the {cycleOne} clock. It keeps counting between {taskWord}, and pauses when you press Stop, check off the last {taskOne}, or switch modes. Resume continues it. It shows in the Help window; to see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',

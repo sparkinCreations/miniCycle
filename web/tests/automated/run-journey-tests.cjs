@@ -7602,7 +7602,8 @@ async function journeyTimerCountdown(browser, baseURL) {
 
         // Timer ▶ (its own button, among the task's buttons).
         await page.evaluate(() => document.querySelector('#taskList .task[data-task-id="ct2"] [data-plugin-option="taskTimer.countdown"]').click());
-        record('Timer ▶ times the task and starts its countdown', await until(() => {
+        // Timer Also Starts the Stopwatch is on by default: both start (off, the Timer runs alone).
+        record('Timer ▶ starts its countdown and, by default, the task\'s Stopwatch', await until(() => {
             const d = JSON.parse(localStorage.getItem('miniCycleData'));
             const data = d.plugins?.taskTimer?.data;
             return data?.running?.task?.taskId === 'ct2' && typeof data?.countdowns?.[d.appState.activeRoutineId]?.ct2?.armedAt === 'number';
