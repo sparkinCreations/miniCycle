@@ -912,15 +912,17 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.oneSectionAtATime')}</span><span class="settings-desc" id="settings-toggle-one-section-desc">${getLabel('settings.oneSectionAtATimeDesc')}</span></span>
                         </label>
-                        <fieldset id="${DOM_IDS.TIME_FORMAT_GROUP}" class="settings-option settings-option-vertical settings-option-described settings-radio-group" aria-describedby="time-format-desc">
-                            <legend>${getLabel('settings.timeFormat')}</legend>
-                            <div class="settings-radio-row settings-radio-row--three">
-                                <label class="theme-radio-option"><input type="radio" name="time-format" value="${TIME_FORMAT.AUTO}" checked><span class="theme-radio-label">${getLabel('settings.timeFormatAuto')}</span></label>
-                                <label class="theme-radio-option"><input type="radio" name="time-format" value="${TIME_FORMAT.H12}"><span class="theme-radio-label">${getLabel('settings.timeFormat12')}</span></label>
-                                <label class="theme-radio-option"><input type="radio" name="time-format" value="${TIME_FORMAT.H24}"><span class="theme-radio-label">${getLabel('settings.timeFormat24')}</span></label>
-                            </div>
-                            <span class="settings-desc" id="time-format-desc">${getLabel('settings.timeFormatDesc')}</span>
-                        </fieldset>
+                        <div class="settings-option settings-option-vertical settings-option-described">
+                            <label for="${DOM_IDS.TIME_FORMAT_SELECT}">${getLabel('settings.timeFormat')}</label>
+                            <span class="settings-select-wrap">
+                                <select id="${DOM_IDS.TIME_FORMAT_SELECT}" class="settings-select" aria-describedby="${DOM_IDS.TIME_FORMAT_SELECT}-desc">
+                                    <option value="${TIME_FORMAT.AUTO}" selected>${getLabel('settings.timeFormatAuto')}</option>
+                                    <option value="${TIME_FORMAT.H12}">${getLabel('settings.timeFormat12')}</option>
+                                    <option value="${TIME_FORMAT.H24}">${getLabel('settings.timeFormat24')}</option>
+                                </select>
+                            </span>
+                            <span class="settings-desc" id="${DOM_IDS.TIME_FORMAT_SELECT}-desc">${getLabel('settings.timeFormatDesc')}</span>
+                        </div>
                         <button aria-describedby="open-task-options-customizer-desc" id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('plus-minus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
                         <p class="settings-desc settings-btn-desc" id="open-task-options-customizer-desc">${getLabel('settings.addRemoveTaskButtonsDesc')}</p>
                     </div>
@@ -964,12 +966,14 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                         </label>
                         <div class="settings-option settings-option-vertical">
                             <label for="font-size-select" data-label-key="settings.fontSize">${getLabel('settings.fontSize')}</label>
-                            <select id="font-size-select" class="settings-select" aria-describedby="font-size-select-desc">
-                                <option value="14" data-label-key="settings.fontSizeSmall">${getLabel('settings.fontSizeSmall')}</option>
-                                <option value="16" selected data-label-key="settings.fontSizeDefault">${getLabel('settings.fontSizeDefault')}</option>
-                                <option value="18" data-label-key="settings.fontSizeLarge">${getLabel('settings.fontSizeLarge')}</option>
-                                <option value="20" data-label-key="settings.fontSizeExtraLarge">${getLabel('settings.fontSizeExtraLarge')}</option>
-                            </select>
+                            <span class="settings-select-wrap">
+                                <select id="font-size-select" class="settings-select" aria-describedby="font-size-select-desc">
+                                    <option value="14" data-label-key="settings.fontSizeSmall">${getLabel('settings.fontSizeSmall')}</option>
+                                    <option value="16" selected data-label-key="settings.fontSizeDefault">${getLabel('settings.fontSizeDefault')}</option>
+                                    <option value="18" data-label-key="settings.fontSizeLarge">${getLabel('settings.fontSizeLarge')}</option>
+                                    <option value="20" data-label-key="settings.fontSizeExtraLarge">${getLabel('settings.fontSizeExtraLarge')}</option>
+                                </select>
+                            </span>
                             <span class="settings-desc" id="font-size-select-desc">${getLabel('settings.fontSizeDesc')}</span>
                         </div>
                     </div>

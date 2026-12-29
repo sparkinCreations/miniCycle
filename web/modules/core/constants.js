@@ -1816,7 +1816,7 @@ export const DOM_IDS = Object.freeze({
     ROUTINE_LIST_EXPAND_BTN: 'routine-list-expand-btn', // Open Routine: the list heading's Expand / Collapse
     SWITCH_BROWSE_BTN: 'switch-browse-btn',          // Open Routine's top-right corner → Browse Routines
     ROUTINE_OPEN_VIEW_GROUP: 'routine-open-view-group', // Settings → When you open routines, show: List / Browse (radios)
-    TIME_FORMAT_GROUP: 'time-format-group',             // Settings → Display → Time Format: Automatic / 12-hour / 24-hour (radios)
+    TIME_FORMAT_SELECT: 'time-format-select',           // Settings → Display → Time Format: Automatic / 12-hour / 24-hour (a dropdown, like Font Size)
     SHORTCUTS_MODAL: 'shortcuts-modal',
     SHORTCUTS_MODAL_TITLE: 'shortcuts-modal-title',
     CLOSE_SHORTCUTS_BTN: 'close-shortcuts-btn',     // the Shortcuts modal's Close bar
@@ -2477,7 +2477,6 @@ export const DOM_SELECTORS = Object.freeze({
     // themselves (a <select>'s type-to-pick, listboxes, menus, sliders).
     SINGLE_KEY_SKIP: 'select, [role="listbox"], [role="menu"], [role="menubar"], [role="combobox"], [role="slider"], [role="spinbutton"]',
     ROUTINE_OPEN_VIEW_RADIO: '#routine-open-view-group input[type="radio"]',   // Settings → When you open routines, show
-    TIME_FORMAT_RADIO: '#time-format-group input[type="radio"]',               // Settings → Display → Time Format
     TIME_INPUT: 'input[type="time"]',                                          // a native time box (ui/timeField.js makes it follow Time Format)
     MODE_RADIO_OPTION: '.mode-radio-option',
     MODE_RADIO_LABEL: '.mode-radio-label',

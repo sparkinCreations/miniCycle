@@ -273,7 +273,7 @@ export function _resetForTesting() {
     _initialized.highContrastToggle = false;
     _initialized.fontSizeSelect = false;
     _initialized.routineOpenViewRadios = false;
-    _initialized.timeFormatRadios = false;
+    _initialized.timeFormatSelect = false;
     _initialized.singleKeyShortcutsToggle = false;
     _initialized.confirmUncheckedCycleToggle = false;
     _initialized.soundEffectsToggle = false;
@@ -304,7 +304,7 @@ const _initialized = {
     highContrastToggle: false,
     fontSizeSelect: false,
     routineOpenViewRadios: false,
-    timeFormatRadios: false,
+    timeFormatSelect: false,
     singleKeyShortcutsToggle: false,
     confirmUncheckedCycleToggle: false,
     soundEffectsToggle: false,
@@ -1897,37 +1897,36 @@ function followStoredTimeFormat(newState) {
 }
 
 /**
- * Display → "Time Format: Automatic / 12-hour / 24-hour" (Dec 2026). The
+ * Display → Time Format: a dropdown showing the current choice, like Font
+ * Size (Dec 2026; three radio cards until the owner asked for this). The
  * choice is applied to <html> (utils/timeFormat.js), which every shown time
  * and time box reads; the head's pre-paint reader applies it before the first
- * render. Like the routine-view radios: wired once, the stored value re-read on
- * every call (initAllToggles runs on each Settings open).
+ * render. Wired once, the stored value re-read on every call (initAllToggles
+ * runs on each Settings open), so it never shows a stale choice.
  */
-export function setupTimeFormatRadios() {
-    const radios = Array.from(document.querySelectorAll(DOM_SELECTORS.TIME_FORMAT_RADIO));
+export function setupTimeFormatSelect() {
+    const select = document.getElementById(DOM_IDS.TIME_FORMAT_SELECT);
     const state = currentSettings() ? _deps.AppState().get() : null;
     if (state) applyTimeFormat(getStoredTimeFormat(state));
-    const check = (format) => radios.forEach(radio => { radio.checked = radio.value === format; });
-    if (state) check(getStoredTimeFormat(state));
+    if (select && state) select.value = getStoredTimeFormat(state);
 
-    if (_initialized.timeFormatRadios || radios.length === 0) return;
+    if (_initialized.timeFormatSelect || !select) return;
     const safeAddEventListener = _deps.safeAddEventListener;
     if (!safeAddEventListener) {
         console.error('SettingsUIManager: safeAddEventListener dependency not injected');
         return;
     }
-    _initialized.timeFormatRadios = true;
+    _initialized.timeFormatSelect = true;
     // Off first: subscribe() appends, and a test reset can bring this back here.
     _deps.AppState().unsubscribe(TIME_FORMAT_SUBSCRIBER_KEY, followStoredTimeFormat);
     _deps.AppState().subscribe(TIME_FORMAT_SUBSCRIBER_KEY, followStoredTimeFormat);
 
-    const changeHandler = async (event) => {
-        if (!event.target.checked) return;
-        const format = isTimeFormat(event.target.value) ? event.target.value : TIME_FORMAT.AUTO;
+    select._changeHandler = async () => {
+        const format = isTimeFormat(select.value) ? select.value : TIME_FORMAT.AUTO;
         const AppState = _deps.AppState();
         if (!AppState.isReady()) {
             _deps.showNotification(getLabel('notify.settingSaveFailed'), 'error');
-            check(TIME_FORMAT.AUTO);
+            select.value = TIME_FORMAT.AUTO;
             return;
         }
         await AppState.update(next => {
@@ -1938,11 +1937,7 @@ export function setupTimeFormatRadios() {
         }, true);
         if (applyTimeFormat(format)) _deps.refreshTaskListUI?.();
     };
-
-    radios.forEach(radio => {
-        radio._changeHandler = changeHandler;
-        safeAddEventListener(radio, 'change', changeHandler);
-    });
+    safeAddEventListener(select, 'change', select._changeHandler);
 }
 
 /**
@@ -2035,7 +2030,7 @@ export function initAllToggles() {
     setupHighContrastToggle();
     setupFontSizeSelect();
     setupRoutineOpenViewRadios();
-    setupTimeFormatRadios();
+    setupTimeFormatSelect();
     setupSingleKeyShortcutsToggle();
     setupConfirmUncheckedCycleToggle();
     setupSoundEffectsToggle();

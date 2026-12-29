@@ -7409,6 +7409,14 @@ async function journeyTimeFormatEverywhere(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
     const plain = (t) => String(t || '').replace(/[\u00a0\u202f]/g, ' ');
+    // Settings opens with its sections collapsed: open Display, where Time Format is.
+    const openDisplay = async () => {
+        await page.evaluate(() => {
+            const section = document.querySelector('.settings-section[data-section="display"]');
+            if (section.classList.contains('collapsed')) section.querySelector('.settings-section-header').click();
+        });
+        await page.waitForTimeout(300);
+    };
     const look = () => page.evaluate(() => {
         const d = JSON.parse(localStorage.getItem('miniCycleData'));
         const r = d.data.routine[d.appState.activeRoutineId];
@@ -7455,7 +7463,8 @@ async function journeyTimeFormatEverywhere(browser, baseURL) {
         // Settings → Display → 24-hour
         await clickEl(page, '#open-settings');
         await page.waitForTimeout(500);
-        await clickEl(page, '#time-format-group input[value="24h"]');
+        await openDisplay();
+        await page.selectOption('#time-format-select', '24h');
         await page.waitForTimeout(500);
         await clickEl(page, '#close-settings');
         await page.waitForTimeout(500);
@@ -7484,7 +7493,8 @@ async function journeyTimeFormatEverywhere(browser, baseURL) {
         // 12-hour, then a reload: applied before the list renders.
         await clickEl(page, '#open-settings');
         await page.waitForTimeout(500);
-        await clickEl(page, '#time-format-group input[value="12h"]');
+        await openDisplay();
+        await page.selectOption('#time-format-select', '12h');
         await page.waitForTimeout(500);
         await clickEl(page, '#close-settings');
         await page.waitForTimeout(500);

@@ -1,6 +1,6 @@
 {
-  "totalTests": 4809,
-  "fingerprint": "64db82554e22fa9684b014cb76be99f6f107ab2d",
-  "generatedAt": "2026-12-28T23:29:55.965Z",
+  "totalTests": 4825,
+  "fingerprint": "55baac73232c7decbcdd33bc0a08f6a9be611861",
+  "generatedAt": "2026-12-29T03:43:06.952Z",
   "note": "Written by run-browser-tests.cjs; read by scripts/collect-stats.cjs. Do not hand-edit."
 }
