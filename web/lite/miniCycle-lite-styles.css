@@ -361,31 +361,25 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   font-weight: 700;
 }
 
-.mode-selector-container {
+/* Undo above Redo, beside the card: each is hidden until it has a step. */
+.undo-redo-slot {
   -webkit-box-flex: 1;
   -webkit-flex: 1 0 auto;
   flex: 1 0 auto;
-  padding: 6px 12px 0 8px;
-  text-align: right;
+  padding: 4px 12px 0 8px;
 }
 
-.mode-selector {
-  max-width: 100%;
-  height: 38px;
-  padding: 0 30px 0 12px;
+.undo-redo-btn {
+  height: 36px;
+  margin: 0 0 6px auto;
+  padding: 0 14px;
   border: 0;
-  border-radius: 19px;
-  background-color: #ffffff;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1f5c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  background-size: 14px 14px;
+  border-radius: 18px;
+  background: #ffffff;
   color: #0b1f5c;
   font-size: 14px;
   font-weight: 700;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
+  white-space: nowrap;
 }
 
 .progress-block {
@@ -699,21 +693,32 @@ body.task-drag-active {
   pointer-events: auto;
 }
 
-.undo-redo-btn {
-  margin-right: 2px;
-  background: #cfe8fc;
-  color: #0b1f5c;
-}
-
-#undo-btn {
+/* The mode is a tab that opens the system's own picker. */
+.mode-selector {
+  padding: 0 32px 0 14px;
   border-top-left-radius: 0;
+  background-color: #cfe8fc;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1f5c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 14px 14px;
+  color: #0b1f5c;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
 }
 
+/* Green: finishing the cycle is the one "done" action on the page. In To-Do
+   mode the same button clears tasks, and stays the page's blue. */
 .complete-all-btn {
   margin-left: auto;
   border-top-right-radius: 0;
-  background: #0b6bd3;
+  background: #1a7f37;
   color: #ffffff;
+}
+
+.complete-all-btn.clears-tasks {
+  background: #0b6bd3;
 }
 
 .complete-all-btn:before {
@@ -1510,7 +1515,6 @@ body.task-drag-active {
 /* ── 11. Focus mode: the list and its progress, nothing else ───────────────── */
 
 body.focus-mode .title-card,
-body.focus-mode .mode-selector-container,
 body.focus-mode .progress-label,
 body.focus-mode .footer-links {
   display: none;
@@ -1624,13 +1628,15 @@ body.dark-mode .main-menu-header-logo img {
 }
 
 body.dark-mode .title-card,
-body.dark-mode .mode-selector {
+body.dark-mode .undo-redo-btn {
   background-color: #0f1626;
   color: #e6efff;
 }
 
 body.dark-mode .mode-selector {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6efff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-color: #24365c;
+  color: #e6efff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6efff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E");
 }
 
 body.dark-mode .cycle-line,
@@ -1705,13 +1711,17 @@ body.dark-mode .task-dragging {
   background: #24365c;
 }
 
-body.dark-mode .undo-redo-btn,
 body.dark-mode .mc-pill {
   background: #24365c;
   color: #e6efff;
 }
 
-body.dark-mode .complete-all-btn,
+body.dark-mode .complete-all-btn {
+  background: #5fd08a;
+  color: #06210f;
+}
+
+body.dark-mode .complete-all-btn.clears-tasks,
 body.dark-mode .add-task-btn,
 body.dark-mode .done-adding-btn,
 body.dark-mode .modal-add-btn,

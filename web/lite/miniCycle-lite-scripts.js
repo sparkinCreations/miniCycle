@@ -731,6 +731,12 @@ function updateCompleteAllButtonText() {
   
   // ✅ Show button for manual and to-do modes
   completeAllButton.style.display = 'block';
+  // To-Do mode's button removes tasks: it is not the green "cycle done" button.
+  if (mode === 'todo' || mode === 'todo-mode') {
+    addClass(completeAllButton, 'clears-tasks');
+  } else {
+    removeClass(completeAllButton, 'clears-tasks');
+  }
 
   var description = COMPLETE_BUTTON_DESCRIPTIONS[mode === 'todo' ? 'todo-mode' : (mode === 'manual' ? 'manual-cycle' : mode)];
   if (description) {

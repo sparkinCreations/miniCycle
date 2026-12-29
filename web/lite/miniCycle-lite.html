@@ -386,14 +386,10 @@ window.addEventListener('appinstalled', function () {
              tabindex="0">My Tasks</div>
         <div class="cycle-line"><span id="header-cycle-count">0</span> <span id="header-cycle-word">cycles</span> completed</div>
       </div>
-      <div class="mode-selector-container">
-        <label for="mode-selector" class="sr-only">Task completion mode</label>
-        <select id="mode-selector" class="mode-selector" aria-describedby="mode-selector-desc">
-          <option value="auto-cycle">Auto Cycle</option>
-          <option value="manual-cycle">Manual Cycle</option>
-          <option value="todo-mode">To-Do</option>
-        </select>
-        <span id="mode-selector-desc" class="sr-only">Auto Cycle resets tasks automatically when all are checked. Manual Cycle resets them when you press Start New Cycle. To-Do Mode removes checked tasks when you press Clear Completed.</span>
+      <!-- Undo / Redo: each shows only while it has a step to take -->
+      <div class="undo-redo-slot">
+        <button id="undo-btn" class="undo-redo-btn" style="display: none;" aria-label="Undo last action" tabindex="0">Undo</button>
+        <button id="redo-btn" class="undo-redo-btn" style="display: none;" aria-label="Redo last undone action" tabindex="0">Redo</button>
       </div>
     </div>
     <div class="progress-block">
@@ -487,9 +483,8 @@ window.addEventListener('appinstalled', function () {
 </div><!-- /.app-shell -->
 
 <!-- ✅ Dock: one bar at the bottom (help, Tasks | Stats, Add task). Above it,
-     two tabs that only appear when they have something to do: Undo / Redo on
-     the left, and the mode's own button (Complete All, Start New Cycle, Clear
-     Completed) on the right. -->
+     two tabs: the mode on the left, and on the right the mode's own button
+     (Complete All, Start New Cycle, Clear Completed), which Auto Cycle hides. -->
 <footer id="footer-container" role="contentinfo">
   <div class="dock-inner">
     <div id="help-window" class="help-window" role="complementary" aria-label="Help information">
@@ -505,8 +500,13 @@ window.addEventListener('appinstalled', function () {
     </div>
     <div class="dock-tabs">
       <div class="dock-tabs-left">
-        <button id="undo-btn" class="undo-redo-btn dock-tab" style="display: none;" aria-label="Undo last action" tabindex="0">Undo</button>
-        <button id="redo-btn" class="undo-redo-btn dock-tab" style="display: none;" aria-label="Redo last action" tabindex="0">Redo</button>
+        <label for="mode-selector" class="sr-only">Task completion mode</label>
+        <select id="mode-selector" class="mode-selector dock-tab" aria-describedby="mode-selector-desc">
+          <option value="auto-cycle">Auto Cycle</option>
+          <option value="manual-cycle">Manual Cycle</option>
+          <option value="todo-mode">To-Do</option>
+        </select>
+        <span id="mode-selector-desc" class="sr-only">Auto Cycle resets tasks automatically when all are checked. Manual Cycle resets them when you press Start New Cycle. To-Do Mode removes checked tasks when you press Clear Completed.</span>
       </div>
       <button id="completeAll"
               class="complete-all-btn dock-tab"
