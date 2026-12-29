@@ -4,9 +4,10 @@
  * The ARIA combobox pattern (an editable input with a listbox popup): typing
  * narrows the list to the choices that start with what was typed, ▾ shows them
  * all scrolled to the current one, Arrow keys move through them, Enter or a
- * tap picks one, Escape closes the list (and only the list — the dialog it
- * sits in stays open). A value typed and left is kept when it is one of the
- * choices, or a number in range (clamped); anything else goes back.
+ * tap picks one (a swipe scrolls the list), Escape closes the list (and only
+ * the list — the dialog it sits in stays open). A value typed and left is
+ * kept when it is one of the choices, or a number in range (clamped);
+ * anything else goes back.
  *
  * Built for Time Format's hour / minute / AM-PM boxes (ui/timeField.js) and
  * meant for any other number picked this way (the Timer's Set dialog). A
@@ -18,7 +19,7 @@
  *
  * @module ui/numberCombo
  */
-import { DOM_CLASSES } from '../core/constants.js';
+import { DOM_CLASSES, GESTURE } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 
@@ -184,12 +185,30 @@ export function createNumberCombo({ choices, name, value = '', range = null, inp
         const picked = resolveTyped(input.value);
         commit(picked === null ? current : picked);
     };
-    // pointerdown, not click: picking must not blur the input first (its blur commits the typed text).
+    // A pick is a TAP on a row: down and up on it without moving more than
+    // GESTURE.TAP_SLOP and without the list scrolling. It was the pointerdown
+    // alone until Dec 2026, so on a phone the first touch of a swipe picked
+    // the row under the finger and the list could never be scrolled (the
+    // routine browser's list picks on the tap the same way). A swipe the
+    // browser takes for a scroll ends in pointercancel, which drops it.
+    // The pointerdown is still cancelled, so the input keeps focus: its blur
+    // commits the typed text.
+    let press = null;   // { pointerId, x, y, scrollTop }
+    const optionAt = (target) => (target instanceof Element ? target.closest(`.${DOM_CLASSES.NUMBER_COMBO_OPTION}`) : null);
     const onListPointerDown = (e) => {
-        const option = e.target instanceof Element ? e.target.closest(`.${DOM_CLASSES.NUMBER_COMBO_OPTION}`) : null;
         e.preventDefault();
+        press = optionAt(e.target) ? { pointerId: e.pointerId, x: e.clientX, y: e.clientY, scrollTop: listbox.scrollTop } : null;
+    };
+    const onListPointerUp = (e) => {
+        const started = press;
+        press = null;
+        if (!started || started.pointerId !== e.pointerId) return;
+        if (Math.abs(e.clientX - started.x) > GESTURE.TAP_SLOP || Math.abs(e.clientY - started.y) > GESTURE.TAP_SLOP) return;
+        if (listbox.scrollTop !== started.scrollTop) return;
+        const option = optionAt(e.target);
         if (option) commit(option.dataset.value);
     };
+    const onListPointerCancel = () => { press = null; };
     const onTogglePointerDown = (e) => {
         e.preventDefault();
         if (input.disabled) return;
@@ -205,6 +224,8 @@ export function createNumberCombo({ choices, name, value = '', range = null, inp
     input.addEventListener('keydown', onKeyDown);
     input.addEventListener('blur', onBlur);
     listbox.addEventListener('pointerdown', onListPointerDown);
+    listbox.addEventListener('pointerup', onListPointerUp);
+    listbox.addEventListener('pointercancel', onListPointerCancel);
     toggle.addEventListener('pointerdown', onTogglePointerDown);
     toggle.addEventListener('click', onToggleClick);
 
@@ -234,6 +255,8 @@ export function createNumberCombo({ choices, name, value = '', range = null, inp
             input.removeEventListener('keydown', onKeyDown);
             input.removeEventListener('blur', onBlur);
             listbox.removeEventListener('pointerdown', onListPointerDown);
+            listbox.removeEventListener('pointerup', onListPointerUp);
+            listbox.removeEventListener('pointercancel', onListPointerCancel);
             toggle.removeEventListener('pointerdown', onTogglePointerDown);
             toggle.removeEventListener('click', onToggleClick);
             root.remove();
