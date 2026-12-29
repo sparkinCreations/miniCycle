@@ -417,7 +417,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   width: 0;
   height: 100%;
   border-radius: 999px;
-  background: #0b6bd3;
+  background: #1a7f37; /* green: it counts the checked tasks */
   -webkit-transition: width 0.3s ease;
   transition: width 0.3s ease;
 }
@@ -1840,7 +1840,7 @@ body.dark-mode .progress-container {
 }
 
 body.dark-mode .progress-bar {
-  background: #5aa9ff;
+  background: #5fd08a;
 }
 
 body.dark-mode .task,
