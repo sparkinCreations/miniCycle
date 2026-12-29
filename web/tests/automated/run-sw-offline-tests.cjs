@@ -457,6 +457,55 @@ async function run() {
         if (srvL) await srvL.close();
     }
 
+    // ── Test 4c: Lite after a release — the new page, not the previous one ────
+    // activate keeps the previous release's caches as an offline fallback, and
+    // caches.match() searches oldest first, so the previous Lite page was
+    // served on every load after a release. Lite has no verifyVersionFresh()
+    // to rescue it (Dec 2026: a phone stuck on Lite 2.099 after 2.1 shipped).
+    // Here an older cache holding a stale Lite page is planted ahead of the
+    // current one, as a release leaves it.
+    console.log(`\n${colors.cyan}▸ Lite after a release: served from this release's cache, not the previous one${colors.reset}`);
+    let srvU;
+    const ctxU = await browser.newContext();
+    try {
+        srvU = await startStaticServer(WEB_ROOT, PORT - 5);
+        const pU = await ctxU.newPage();
+        const liteUrl = `${srvU.url}/lite/miniCycle-lite.html`;
+        await pU.goto(liteUrl, { waitUntil: 'load', timeout: 30000 });
+        await pU.evaluate(() => navigator.serviceWorker.ready);
+        await pU.waitForFunction(async () => { for (const n of await caches.keys()) { if (await (await caches.open(n)).match('./lite/miniCycle-lite.html')) return true; } return false; }, null, { timeout: 30000 });
+        await pU.reload({ waitUntil: 'load', timeout: 30000 });
+        await pU.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
+        const planted = await pU.evaluate(async (url) => {
+            const names = (await caches.keys()).filter((k) => k.indexOf('miniCycle-') === 0);
+            const current = names.filter((k) => k.indexOf('miniCycle-static-') === 0)[0];
+            const cache = await caches.open(current);
+            const saved = [];
+            for (const req of await cache.keys()) saved.push([req, await cache.match(req)]);
+            for (const k of names) await caches.delete(k);
+            // Created first, so caches.match() reaches it first.
+            const older = await caches.open('miniCycle-static-v0001');
+            await older.put(url, new Response('<!DOCTYPE html><html><head><title>stale</title></head><body id="stale-lite-page"></body></html>',
+                { headers: { 'Content-Type': 'text/html' } }));
+            const again = await caches.open(current);
+            for (const pair of saved) await again.put(pair[0], pair[1]);
+            return (await caches.keys()).join(', ');
+        }, liteUrl);
+        await pU.goto(liteUrl, { waitUntil: 'load', timeout: 25000 });
+        const served = await pU.evaluate(() => ({
+            stale: !!document.getElementById('stale-lite-page'),
+            current: !!document.getElementById('mode-selector')
+        }));
+        record('Lite is served from the current release, with an older copy still cached', served.current && !served.stale,
+            served.stale ? `the previous release's page was served (caches: ${planted})` : '');
+    } catch (e) {
+        console.error(`\n${colors.red}❌ Test 4c errored: ${e.message}${colors.reset}`);
+        failures.push(`Lite after-release run error: ${e.message}`);
+    } finally {
+        await ctxU.close();
+        if (srvU) await srvU.close();
+    }
+
     // ── Test 5: Whack-a-Order offline — only once it is unlocked ─────────────
     // The game is network-first and is cached ONLY when the page sends
     // CACHE_UNLOCKED_GAMES (gamesManager does, once the game is unlocked). So

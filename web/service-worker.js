@@ -674,6 +674,37 @@ var _appCodeNetworkDown = false;
  */
 var FETCH_TIMEOUT_MS = 10000; // 10 seconds
 
+// A Lite page is looked up in THIS release's caches before any other.
+//
+// caches.match() searches every cache, oldest first, and activate keeps the
+// previous release's caches as an offline fallback. So after a release the
+// previous release's copy of a page was found before the new one, on every
+// load, until the release after that deleted it: the page ran one release
+// behind for good. The full app is rescued by verifyVersionFresh() in
+// boot-sw.js, which notices the stale shell, clears the caches and reloads.
+// Lite does not load boot-sw.js and has no such check. Measured Dec 2026: a
+// phone stayed on Lite 2.099 through any number of reloads after 2.1 shipped.
+//
+// Only Lite: its page names its files with ?v=, so a current page asks for
+// current files. The full app keeps the old order on purpose: when iOS kills
+// a long install, the old shell with its old modules still boots offline,
+// where a new shell with half its modules would not.
+function isLitePage(pathname) {
+  return pathname.indexOf(new URL(fromScope('lite/')).pathname) === 0;
+}
+
+function matchCurrentFirst(request) {
+  return caches.open(STATIC_CACHE).then(function (cache) {
+    return cache.match(request);
+  }).then(function (hit) {
+    return hit || caches.open(DYNAMIC_CACHE).then(function (cache) {
+      return cache.match(request);
+    });
+  }).then(function (hit) {
+    return hit || caches.match(request); // an older release's copy, as a last resort
+  });
+}
+
 function fetchWithTimeout(request, timeoutMs) {
   timeoutMs = timeoutMs || FETCH_TIMEOUT_MS;
 
@@ -1074,7 +1105,7 @@ self.addEventListener('fetch', function (event) {
     }
 
     event.respondWith(
-      caches.match(request).then(function (cached) {
+      (isLitePage(url.pathname) ? matchCurrentFirst(request) : caches.match(request)).then(function (cached) {
         if (cached) {
           // ✅ Cache hit — serve instantly, revalidate in background
           console.log('⚡ Navigation cache-first:', url.pathname);
