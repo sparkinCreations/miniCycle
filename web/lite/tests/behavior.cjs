@@ -830,6 +830,46 @@ test('badges: earning the next one celebrates it and moves the row on', async ({
     assertEqual(row, ['25*', '50*', '100*', '250'], 'the row moved on: 100 earned, 250 next');
 });
 
+// From a review: a task typed into the box and left there was thrown away by
+// Done, and quotes and < were removed from saved tasks.
+test('add tasks: Done adds what is still in the box, and a task keeps its quotes and angle brackets', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Read "Dune" <ch. 3>');
+    await page.locator('#done-adding-tasks').click();   // no press of Add
+    const all = texts(await getState(page));
+    assertEqual(all[all.length - 1], 'Read "Dune" <ch. 3>', 'the typed task was added, as typed');
+
+    // Two with Add, a third left in the box: all three arrive.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('One');
+    await page.locator('#modalAddTask').click();
+    await page.locator('#modalTaskInput').fill('Two');
+    await page.locator('#modalAddTask').click();
+    await page.locator('#modalTaskInput').fill('Three');
+    await page.locator('#done-adding-tasks').click();
+    assertEqual(texts(await getState(page)).slice(-3), ['One', 'Two', 'Three'], 'added tasks and the one still in the box');
+
+    // Markup in a task is shown as text and is never run; it survives a reload.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('<img src=x onerror="window.__ran = 1">');
+    await page.locator('#done-adding-tasks').click();
+    await page.reload();
+    await waitForReady(page);
+    const safe = await page.evaluate(() => {
+        const rows = document.querySelectorAll('#taskList .task');
+        const last = rows[rows.length - 1];
+        return { text: last.querySelector('.task-text').textContent, images: last.querySelectorAll('img').length, ran: window.__ran === 1,
+            name: last.querySelector('input[type="checkbox"]').getAttribute('aria-label') };
+    });
+    assertEqual(safe, { text: '<img src=x onerror="window.__ran = 1">', images: 0, ran: false, name: '<img src=x onerror="window.__ran = 1">' }, 'markup is text, not an element');
+    // The delete confirmation quotes it as text too.
+    await page.locator('#taskList .task').last().locator('.three-dots-btn').click();
+    await page.locator('#taskList .task').last().locator('.delete-btn').click();
+    assertEqual(await page.evaluate(() => document.querySelectorAll('#confirm-dialog img').length + (window.__ran === 1 ? 1 : 0)), 0, 'and in the confirm window');
+    await page.locator('#confirm-dialog-cancel').click();
+});
+
 // ─── Accessibility ───────────────────────────────────────────────────────────
 
 // Reported: a screen reader said "checkbox, not checked" for every task, with

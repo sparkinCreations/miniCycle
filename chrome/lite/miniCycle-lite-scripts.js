@@ -3063,9 +3063,12 @@ function showTaskView() {
 function sanitizeInput(input) {
   if (typeof input !== 'string') return '';
   
-  // Remove dangerous characters but keep emoji and international text
+  // A task says what was typed. Quotes and angle brackets used to be removed
+  // here ('Read "Dune"' was saved as 'Read Dune'), as a guard against markup.
+  // They are no danger: a task's text only ever reaches the page as text
+  // (textContent, setAttribute, JSON in storage), never as HTML. Keep it that
+  // way: a new place that shows a task must not use innerHTML.
   return input
-    .replace(/[<>"]/g, '') // Remove HTML/script dangerous chars (apostrophes are safe with textContent)
     .replace(/^\s+|\s+$/g, '') // Trim whitespace
     .substring(0, TASK_LIMIT); // Enforce length limit
 }
@@ -5600,6 +5603,13 @@ function closeAddTaskModal(addTasks) {
   var modalInput = document.getElementById('modalTaskInput');
 
   if (!modal) return;
+
+  // A task still in the box is added too. Closing used to throw it away without
+  // a word: type a task, press Done, and it was gone. (Press Add to enter
+  // several; the last one does not need it.)
+  if (addTasks && modalInput && modalInput.value.replace(/^\s+|\s+$/g, '')) {
+    addTaskToModalList();
+  }
 
   // ✅ Add pending tasks to the actual task list
   if (addTasks && pendingModalTasks.length > 0) {
