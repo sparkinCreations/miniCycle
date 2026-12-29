@@ -162,6 +162,74 @@ export async function runTimeFormatTests(resultsDiv) {
         } finally { combo.destroy(); dialog.close(); dialog.remove(); }
     });
 
+    // A phone's list: a tap on a row picks it, a swipe scrolls (Dec 2026:
+    // the first touch of a swipe picked the row under the finger, so the
+    // Set timer's lists could never be scrolled on an iPhone).
+    const pointer = (el, type, x, y, id = 7) => el.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y
+    }));
+    const openList = (combo) => {
+        key(combo.input, 'ArrowDown');
+        const list = combo.root.querySelector('[role="listbox"]');
+        if (list.hidden) throw new Error('did not open');
+        return list;
+    };
+    const row = (combo, value) => combo.root.querySelector(`[role="option"][data-value="${value}"]`);
+
+    await test('a tap on a row picks it, on the lift and not the touch', () => {
+        const picks = [];
+        const combo = mount({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 }, onCommit: (v) => picks.push(v) });
+        try {
+            openList(combo);
+            const r = row(combo, '20');
+            pointer(r, 'pointerdown', 50, 100);
+            if (picks.length || combo.getValue() !== '15') throw new Error(`picked on the touch: ${combo.getValue()}`);
+            pointer(r, 'pointerup', 53, 104);   // a finger's tremble is still a tap
+            if (combo.getValue() !== '20' || picks.join() !== '20') throw new Error(`tap gave ${combo.getValue()} (${picks.join()})`);
+        } finally { combo.destroy(); }
+    });
+
+    await test('a swipe across the rows picks nothing', () => {
+        const combo = mount({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 } });
+        try {
+            openList(combo);
+            pointer(row(combo, '20'), 'pointerdown', 50, 200);
+            pointer(row(combo, '17'), 'pointerup', 50, 120);
+            if (combo.getValue() !== '15') throw new Error(`a swipe picked ${combo.getValue()}`);
+            if (combo.root.querySelector('[role="listbox"]').hidden) throw new Error('a swipe closed the list');
+        } finally { combo.destroy(); }
+    });
+
+    await test('a touch the list scrolled under, or that the browser took for a scroll, picks nothing', () => {
+        const combo = mount({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 } });
+        try {
+            const list = openList(combo);
+            list.style.maxHeight = '80px';      // so it can scroll here (this page has no forms.css)
+            list.style.overflowY = 'auto';
+            list.style.display = 'block';
+            list.scrollTop = 0;
+            pointer(row(combo, '2'), 'pointerdown', 50, 100);
+            list.scrollTop = 40;
+            if (list.scrollTop === 0) throw new Error('setup: the list did not scroll');
+            pointer(row(combo, '2'), 'pointerup', 50, 100);
+            if (combo.getValue() !== '15') throw new Error(`picked ${combo.getValue()} after the list scrolled`);
+            pointer(row(combo, '3'), 'pointerdown', 50, 100);
+            pointer(row(combo, '3'), 'pointercancel', 50, 100);
+            pointer(row(combo, '3'), 'pointerup', 50, 100);
+            if (combo.getValue() !== '15') throw new Error(`picked ${combo.getValue()} after pointercancel`);
+        } finally { combo.destroy(); }
+    });
+
+    await test('a touch keeps the box focused (its blur would commit the typed text)', () => {
+        const combo = mount({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 } });
+        try {
+            openList(combo);
+            const down = new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', clientX: 1, clientY: 1 });
+            row(combo, '20').dispatchEvent(down);
+            if (!down.defaultPrevented) throw new Error('the touch was not cancelled');
+        } finally { combo.destroy(); }
+    });
+
     await test('destroy removes it from the page', () => {
         const combo = mount({ name: 'Minute', choices: minutes });
         combo.destroy();

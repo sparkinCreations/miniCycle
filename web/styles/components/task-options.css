@@ -93,6 +93,10 @@ body:not(.show-three-dots-enabled) .task:hover .task-options.task-options-force-
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    /* They hold only an icon, centred: the general button padding (12px a side
+       on a phone, buttons.css) left a 32px button 6px for it, so the Task
+       Timer's two icons spilled out of theirs (Dec 2026, on an iPhone). */
+    padding: 0;
 }
 
 .task-btn {
@@ -203,19 +207,39 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
 }
 
 /* One with a mark (markIcon): which of a plugin's buttons it is, small, then
-   what a press does — Task Timer's clock + play and hourglass + play. */
-.plugin-task-btn--marked {
+   what a press does — Task Timer's clock + play and hourglass + play. Two
+   icons need a wider tab: 40px, as the timer's intro slide draws it
+   (task-timer.css .task-timer-intro-button). The icons are fixed sizes
+   (--task-option-mark-icon / --task-option-mark-action-icon), as on every
+   other option: until Dec 2026 they were in em, so the play icon grew
+   with Font Size inside a tab that did not (11px out at 32px), and each icon
+   carried a label's margin (below). The intro
+   slide's picture of the button takes the same icons. */
+.task-btn.plugin-task-btn--marked {
+    width: 40px;
     gap: var(--space-0-5);
 }
 
-.plugin-task-btn--marked .plugin-task-btn-mark svg {
-    width: 0.85em;
-    height: 0.85em;
+.task-btn.plugin-task-btn--marked .icon,
+.task-timer-intro-button.plugin-task-btn--marked .icon {
+    width: auto;
+    height: auto;
+    /* The gap above spaces them. icons.css gives an icon beside a LABEL
+       0.4em before it (button .icon), and two icons are not :only-child, so
+       each took that too: 12px apiece at Font Size 32, the rest of the spill. */
+    margin-right: 0;
 }
 
-.plugin-task-btn--marked .icon:not(.plugin-task-btn-mark) svg {
-    width: 0.7em;
-    height: 0.7em;
+.task-btn.plugin-task-btn--marked .plugin-task-btn-mark svg,
+.task-timer-intro-button.plugin-task-btn--marked .plugin-task-btn-mark svg {
+    width: var(--task-option-mark-icon);
+    height: var(--task-option-mark-icon);
+}
+
+.task-btn.plugin-task-btn--marked .icon:not(.plugin-task-btn-mark) svg,
+.task-timer-intro-button.plugin-task-btn--marked .icon:not(.plugin-task-btn-mark) svg {
+    width: var(--task-option-mark-action-icon);
+    height: var(--task-option-mark-action-icon);
 }
 
 .edit-btn,
@@ -1078,10 +1102,13 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     margin-bottom: var(--space-4);
 }
 
-/* Customize button */
+/* Customize button. Its "+/-" is the one option drawn in text, so it is
+   sized like the icons beside it (--task-option-icon), not in
+   --font-size-sm: that grows with Font Size inside a tab that does not, and
+   at 24px the text spilled out of it (Dec 2026). */
 .task-btn.customize-btn {
     font-weight: bold;
-    font-size: var(--font-size-sm);
+    font-size: var(--task-option-icon);
 }
 
 /* =============================================================================

@@ -572,6 +572,14 @@
   --font-size-2xl: calc(var(--font-size-base) + 8px);
   --font-size-3xl: calc(var(--font-size-base) + 14px);
 
+  /* What sits in a task's option tabs (the half-circle buttons). Fixed, NOT
+     --font-size-*: the 32px / 40px tabs do not grow with Font Size, so what
+     is in them must not either (Dec 2026: the Task Timer's icons and the +/-
+     spilled out of theirs). */
+  --task-option-icon: 14px;               /* every option's icon, and the +/- */
+  --task-option-mark-icon: 13px;          /* a two-icon tab's first: the Task Timer's clock / hourglass */
+  --task-option-mark-action-icon: 10px;   /* …and its second: play / pause */
+
   --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;

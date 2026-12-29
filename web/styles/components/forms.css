@@ -238,8 +238,20 @@ input[type="time"][hidden],
     top: calc(100% + var(--space-1));
     z-index: var(--z-elevated);
     min-width: 100%;
-    max-height: 220px;
+    /* Five and a half rows: the cut row says there are more below. At 220px
+       the Set timer's Hours list ended exactly after "4", and a phone shows
+       no scrollbar until you scroll, so it read as a list of 0-4 (Dec 2026,
+       on an iPhone). A row is .number-combo-option's line plus its padding,
+       in the list's own em, so it holds at every Font Size. */
+    --number-combo-row: calc(1.5em + 2 * var(--space-2));
+    max-height: calc(var(--number-combo-row) * 5.5 + 2 * var(--space-1));
     overflow-y: auto;
+    /* A flick past the last row stays in the list, not the dialog under it;
+       a vertical swipe is the list's own scroll (a tap picks: numberCombo.js). */
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: var(--theme-input-border) transparent;
     margin: 0;
     padding: var(--space-1);
     list-style: none;
@@ -258,6 +270,7 @@ input[type="time"][hidden],
 
 .number-combo-option {
     padding: var(--space-2) var(--space-3);
+    line-height: 1.5;   /* the row .number-combo-list's height counts in */
     border-radius: var(--radius-sm);
     font-variant-numeric: tabular-nums;
     cursor: pointer;
