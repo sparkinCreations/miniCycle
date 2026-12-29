@@ -232,6 +232,7 @@ console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
   }
  
   // Initialize features
+  setupNewLookNotice(); // before loadMiniCycle: it asks whether data was already saved
   loadMiniCycle();
   updateCyclesCompleted();
   initializeDefaultViewState();
@@ -2521,6 +2522,57 @@ function editTask(taskItem) {
 
 var _confirmModalCallback = null;
 var _confirmModalPreviousFocus = null;
+
+// ==========================================
+// 👋 NEW-LOOK NOTICE (once, for people who knew the old layout)
+// ==========================================
+// Someone who already had a list saved when the Dec 2026 redesign reached them
+// is told, once, where the controls went. A first-time visitor is marked as
+// having seen it, so adding tasks and coming back never triggers it. If the
+// mark cannot be saved (storage that rejects writes), the notice is skipped:
+// better never than on every visit.
+var NEW_LOOK_KEY = 'miniCycleLiteSeenLook';
+var NEW_LOOK_VERSION = '2';
+
+function setupNewLookNotice() {
+  var modal = document.getElementById('new-look-dialog');
+  if (!modal) return;
+  if (safeGetItem(NEW_LOOK_KEY) === NEW_LOOK_VERSION) return;
+
+  var hadSavedList = safeGetItem('miniCycleLite') !== null;
+  if (!safeSetItem(NEW_LOOK_KEY, NEW_LOOK_VERSION) || !hadSavedList) return;
+
+  var okBtn = document.getElementById('new-look-ok');
+  var closeBtn = document.getElementById('close-new-look');
+  var overlay = modal.querySelector('.add-task-modal-overlay');
+
+  function close() {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  if (okBtn) okBtn.addEventListener('click', close);
+  if (closeBtn) closeBtn.addEventListener('click', close);
+  if (overlay) overlay.addEventListener('click', close);
+  modal.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      e.preventDefault();
+      close();
+      return;
+    }
+    // Tab stays inside: the dialog has two buttons.
+    if ((e.key === 'Tab' || e.keyCode === 9) && okBtn && closeBtn) {
+      e.preventDefault();
+      try { (document.activeElement === okBtn ? closeBtn : okBtn).focus(); } catch (err) {}
+    }
+  });
+
+  // After the loader has gone (it fades at 500ms and is removed at 1s).
+  setTimeout(function() {
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    if (okBtn) { try { okBtn.focus(); } catch (e) {} }
+  }, 1200);
+}
 
 function setupConfirmModal() {
   var modal = document.getElementById('confirm-dialog');

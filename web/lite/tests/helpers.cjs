@@ -16,6 +16,7 @@ const STORAGE = {
     cleared: 'miniCycleLiteToDoDeleted',
     notifications: 'miniCycleLiteNotifications',
     focus: 'miniCycleLiteFocusMode',
+    seenLook: 'miniCycleLiteSeenLook',
 };
 
 const DEFAULT_TASKS = ['Make bed', 'Drink water', 'Stretch', 'Review plan'];
@@ -31,6 +32,8 @@ const DEFAULT_TASKS = ['Make bed', 'Drink water', 'Stretch', 'Review plan'];
  * @param {boolean} [opts.dark]
  * @param {boolean} [opts.notifications]  toasts on? (off by default — they cover controls)
  * @param {{width:number,height:number}} [opts.viewport]
+ * @param {boolean} [opts.returning]  someone with a saved list who has not seen the new-look notice
+ * @param {boolean} [opts.firstVisit]  nothing in storage at all
  * @param {boolean} [opts.chrome]  open the Chrome Edition popup page instead of web Lite
  * @param {number} [opts.deviceScaleFactor]  pixel density (default 1)
  */
@@ -52,9 +55,13 @@ async function openLite(browser, baseUrl, opts = {}) {
         [STORAGE.theme]: opts.dark ? 'dark' : 'default',
         [STORAGE.notifications]: opts.notifications ? 'on' : 'off',
         [STORAGE.focus]: 'off',
+        // The one-time "new look" notice would cover every test's first click.
+        [STORAGE.seenLook]: '2',
         [STORAGE.cycles]: '0',
         [STORAGE.cleared]: '0',
     };
+    if (opts.returning) delete seed[STORAGE.seenLook];
+    if (opts.firstVisit) Object.keys(seed).forEach((k) => { if (k !== STORAGE.notifications) delete seed[k]; });
 
     const context = await browser.newContext({
         viewport: opts.viewport || { width: 1024, height: 768 },

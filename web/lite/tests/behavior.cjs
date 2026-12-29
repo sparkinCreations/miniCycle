@@ -464,6 +464,37 @@ async function contrastWalk(page, { emptyState }) {
     });
 });
 
+// ─── New-look notice ────────────────────────────────────────────────────────
+
+test('new-look notice: once for someone with a saved list, never for a first visit', async ({ open }) => {
+    const shown = (page) => page.evaluate(() => document.getElementById('new-look-dialog').style.display !== 'none');
+
+    const returning = await open({ returning: true });
+    await returning.page.locator('#new-look-ok').waitFor({ state: 'visible', timeout: 5000 });
+    assert(await returning.page.evaluate(() => document.activeElement && document.activeElement.id === 'new-look-ok'), 'Got it has the focus');
+    await returning.page.locator('#new-look-ok').click();
+    assert(!(await shown(returning.page)), 'Got it closes the notice');
+    await checkTask(returning.page, 0);
+    assertEqual(checkedPattern(await getState(returning.page)), '1000', 'the list works after the notice');
+    await returning.page.reload();
+    await waitForReady(returning.page);
+    await returning.page.waitForTimeout(1600);
+    assert(!(await shown(returning.page)), 'not shown a second time');
+
+    // A first visit: add a task, come back. That list is theirs, not an old one.
+    const fresh = await open({ firstVisit: true });
+    await fresh.page.waitForTimeout(1600);
+    assert(!(await shown(fresh.page)), 'not shown on a first visit');
+    await fresh.page.locator('#open-add-task-modal').click();
+    await fresh.page.locator('#modalTaskInput').fill('Walk dog');
+    await fresh.page.keyboard.press('Enter');
+    await fresh.page.locator('#done-adding-tasks').click();
+    await fresh.page.reload();
+    await waitForReady(fresh.page);
+    await fresh.page.waitForTimeout(1600);
+    assert(!(await shown(fresh.page)), 'not shown when a first-time visitor comes back');
+});
+
 // ─── Standards: what Lite's oldest browsers can run ─────────────────────────
 // Static, no page: web Lite's script and stylesheet must stay inside the floor
 // set in CLEANUP_PLAN.md ("Ground rules") and at the top of the stylesheet.

@@ -1407,6 +1407,10 @@ body.stats-view .stats-head {
   display: flex;
 }
 
+.new-look-intro {
+  margin: 0 0 10px;
+}
+
 .confirm-dialog-message {
   margin: 0;
   font-size: 16px;
