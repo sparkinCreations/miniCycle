@@ -853,7 +853,7 @@ function triggerLogoGlow() {
     // ✅ Remove the class after animation completes
     setTimeout(function() {
       removeClass(headerLogo, 'task-completed-glow');
-    }, 500);
+    }, 900); // the length of the glow in the stylesheet
     
     console.log('✨ Logo glow triggered for task completion');
   }

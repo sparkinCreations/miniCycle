@@ -277,9 +277,40 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   margin-left: 6px;
 }
 
+/* Checking a task lights the logo green for a moment. A browser without
+   `filter` still gets the small pop. */
 .header-logo.task-completed-glow {
-  -webkit-animation: liteLogoPop 0.5s ease;
-  animation: liteLogoPop 0.5s ease;
+  -webkit-animation: liteLogoGlow 0.9s ease;
+  animation: liteLogoGlow 0.9s ease;
+}
+
+body.dark-mode .header-logo.task-completed-glow {
+  -webkit-animation: liteLogoGlowDark 0.9s ease;
+  animation: liteLogoGlowDark 0.9s ease;
+}
+
+@-webkit-keyframes liteLogoGlow {
+  0% { -webkit-filter: drop-shadow(0 0 0 rgba(26, 127, 55, 0)); -webkit-transform: scale(1); }
+  30% { -webkit-filter: drop-shadow(0 0 7px rgba(26, 127, 55, 1)) drop-shadow(0 0 3px rgba(26, 127, 55, 1)); -webkit-transform: scale(1.25); }
+  100% { -webkit-filter: drop-shadow(0 0 0 rgba(26, 127, 55, 0)); -webkit-transform: scale(1); }
+}
+
+@keyframes liteLogoGlow {
+  0% { filter: drop-shadow(0 0 0 rgba(26, 127, 55, 0)); transform: scale(1); }
+  30% { filter: drop-shadow(0 0 7px rgba(26, 127, 55, 1)) drop-shadow(0 0 3px rgba(26, 127, 55, 1)); transform: scale(1.25); }
+  100% { filter: drop-shadow(0 0 0 rgba(26, 127, 55, 0)); transform: scale(1); }
+}
+
+@-webkit-keyframes liteLogoGlowDark {
+  0% { -webkit-filter: drop-shadow(0 0 0 rgba(95, 208, 138, 0)); -webkit-transform: scale(1); }
+  30% { -webkit-filter: drop-shadow(0 0 8px rgba(95, 208, 138, 1)) drop-shadow(0 0 3px rgba(95, 208, 138, 1)); -webkit-transform: scale(1.25); }
+  100% { -webkit-filter: drop-shadow(0 0 0 rgba(95, 208, 138, 0)); -webkit-transform: scale(1); }
+}
+
+@keyframes liteLogoGlowDark {
+  0% { filter: drop-shadow(0 0 0 rgba(95, 208, 138, 0)); transform: scale(1); }
+  30% { filter: drop-shadow(0 0 8px rgba(95, 208, 138, 1)) drop-shadow(0 0 3px rgba(95, 208, 138, 1)); transform: scale(1.25); }
+  100% { filter: drop-shadow(0 0 0 rgba(95, 208, 138, 0)); transform: scale(1); }
 }
 
 @-webkit-keyframes liteLogoPop {
