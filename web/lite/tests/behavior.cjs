@@ -642,12 +642,18 @@ test('full screen: progress and cycles stay, the bar goes, and a swipe still rea
             cycles: document.querySelector('.cycle-count').textContent.replace(/\s+/g, ' ').trim(),
             cyclesShown: shown('.cycle-count'),
             bar: shown('.footer-nav-row'),
+            undo: shown('#undo-btn'),
+            exitLooksPressed: getComputedStyle(document.getElementById('focus-toggle')).backgroundColor !== 'rgba(0, 0, 0, 0)',
             modeTab: shown('#mode-button'),
             completeAll: shown('#completeAll'),
         };
     });
     assertEqual(seen, { progress: '1 of 4 tasks complete', progressShown: true, cycles: '7 cycles', cyclesShown: true,
-        bar: false, modeTab: true, completeAll: true }, 'full screen');
+        bar: false, undo: false, exitLooksPressed: true, modeTab: true, completeAll: true }, 'full screen');
+    // Undo has no button here, but its keyboard shortcut still works.
+    await page.keyboard.press('Control+z');
+    assertEqual(checkedPattern(await getState(page)), '0000', 'Ctrl+Z still undoes in full screen');
+    await checkTask(page, 0);
 
     const row = await page.locator('#taskList .task').nth(2).boundingBox();
     const y = row.y + row.height / 2;

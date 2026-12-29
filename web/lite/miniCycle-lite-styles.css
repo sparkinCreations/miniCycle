@@ -1959,16 +1959,16 @@ body.focus-mode.stats-view .mc-toast-wrap {
    with. The bar and its Tasks | Stats switch go; a sideways swipe still
    changes view, and the mode tab and Complete All stay at the bottom edge. */
 body.focus-mode .routine-head .title-card,
+body.focus-mode .undo-redo-slot.has-steps,
 body.focus-mode .footer-nav-row,
 body.focus-mode .footer-links {
   display: none;
 }
 
-/* With the routine's card gone, Undo | Redo keeps its place on the right. */
-body.focus-mode .routine-head .routine-head-row {
-  -webkit-box-pack: end;
-  -webkit-justify-content: flex-end;
-  justify-content: flex-end;
+/* The way out is the button that got you in: it shows as pressed. */
+#focus-toggle[aria-pressed="true"] {
+  background: #0b1f5c;
+  color: #ffffff;
 }
 
 body.focus-mode .progress-block {
@@ -2074,6 +2074,11 @@ body.dark-mode .feedback-modal-close,
 body.dark-mode .modal-task-remove,
 body.dark-mode .help-mode-active {
   color: #e6efff;
+}
+
+body.dark-mode #focus-toggle[aria-pressed="true"] {
+  background: #e6efff;
+  color: #0f1626;
 }
 
 body.dark-mode .header-btn:hover,
