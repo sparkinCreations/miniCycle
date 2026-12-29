@@ -22,7 +22,7 @@ import {
     elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle, forgetRoutine,
     closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
     restoreTodoTask, markModeNoteSeen, hasSeenModeNote, isButtonShown, setButtonShown, showsAnyButton, TIMER_BUTTON,
-    countdownSecondsOf, withCountdownSeconds, isCountdownRunning, isCountdownStarted, getCountdownSpent, getCountdownRemaining,
+    countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownRunning, isCountdownStarted, getCountdownSpent, getCountdownRemaining,
     armCountdown, pauseCountdown, resetCountdown, getRunningCountdown, isCountdownAlerted,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
     getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
@@ -30,7 +30,7 @@ import {
 } from '../modules/other/taskTimerModel.js';
 import {
     TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_COUNTDOWN_OPTION_ID, TASK_TIMER_COUNTDOWN_NOTE_ID, COUNTDOWN_ACTION, TASK_TIMER_FOOTER_ID, TASK_TIMER_HISTORY_TAB_ID,
-    TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_RESET_ID, TASK_TIMER_STRIP_SETTING, TASK_TIMER_START_NEXT_SETTING, TASK_TIMER_LINK_SETTING, CYCLE_TIME_PLACE, TIMER_LINE_KIND,
+    TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_RESET_ID, TASK_TIMER_STRIP_SETTING, TASK_TIMER_START_NEXT_SETTING, TASK_TIMER_LINK_SETTING, TASK_TIMER_DEFAULT_LENGTH_SETTING, CYCLE_TIME_PLACE, TIMER_LINE_KIND,
     createTaskTimer, initTaskTimerPlugin, isOlderVersion
 } from '../modules/other/taskTimerPlugin.js';
 import {
@@ -289,7 +289,9 @@ export async function runTaskTimerTests(resultsDiv) {
             /** The Timer's countdown note on a task's row: its time and its Set timer / Reset button. */
             countdown: (taskId) => card.querySelector(`.${DOM_CLASSES.TASK}[data-task-id="${taskId}"] .${DOM_CLASSES.TASK_TIMER_COUNTDOWN}`),
             countdownTime: (taskId) => world.countdown(taskId)?.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`).textContent ?? null,
-            countdownButton: (taskId) => world.countdown(taskId)?.querySelector(DOM_SELECTORS.TASK_TIMER_COUNTDOWN_ACTION) ?? null,
+            countdownButton: (taskId) => world.countdown(taskId)?.querySelector(`.${DOM_CLASSES.TASK_TIMER_COUNTDOWN_BTN}`) ?? null,
+            /** The countdown's own play / pause button. */
+            countdownPlay: (taskId) => world.countdown(taskId)?.querySelector(`.${DOM_CLASSES.TASK_TIMER_COUNTDOWN_PLAY}`) ?? null,
             noteTime: (taskId) => {
                 const note = world.note(taskId);
                 return note ? note.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`).textContent : null;
@@ -890,7 +892,8 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(intro.slides[1].titleKey, 'plugin.taskTimerIntroTimerTitle', 'the second is the Timer\'s');
         const timerPicture = intro.slides[1].render();
         equal(timerPicture.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`).textContent, '4:18', 'it shows a countdown');
-        equal(timerPicture.querySelectorAll(`.${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}`).length, 2, 'the Stopwatch and Timer buttons, as the rows draw them');
+        equal(timerPicture.querySelectorAll(`.${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}`).length, 1, 'the Stopwatch drawn as the rows draw it: clock + play');
+        equal(!!timerPicture.querySelector(`.${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} [data-icon="hourglass"], .${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} .icon`), true, 'and the Timer\'s hourglass, pressed');
         for (const key of ['plugin.taskTimerIntroTimeBodyHover', 'plugin.taskTimerIntroTimeBodyLongPress']) {
             if (!/Start stopwatch/.test(getLabel(key)) || /Start timer/.test(getLabel(key))) throw new Error(`${key} still names the old Start timer button`);
         }
@@ -2120,7 +2123,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const world = await createWorld();
         const listed = () => world.controller.listPlugins(R).find(plugin => plugin.id === TASK_TIMER_ID).settings;
         equal(listed().map(setting => `${setting.id}:${setting.value}`).join(),
-            `${TASK_TIMER_STRIP_SETTING}:false,${TASK_TIMER_LINK_SETTING}:true,${TASK_TIMER_START_NEXT_SETTING}:false`, 'offered, at their defaults');
+            `${TASK_TIMER_STRIP_SETTING}:false,${TASK_TIMER_DEFAULT_LENGTH_SETTING}:300,${TASK_TIMER_LINK_SETTING}:true,${TASK_TIMER_START_NEXT_SETTING}:false`, 'offered, at their defaults');
         equal(getPluginNamespace(world.appState.get(), TASK_TIMER_ID).settings, undefined, 'nothing stored until it is changed');
         await world.play('task-1');
         equal(!!world.line(), true, 'in the Help window');
@@ -2177,11 +2180,13 @@ export async function runTaskTimerTests(resultsDiv) {
     await test('the timer\'s catalog entry offers its settings, each in its place, at its default, with labels that exist', () => {
         const settings = getPluginSettingDefinitions(getCatalogEntry(TASK_TIMER_ID, { devHost: false }));
         equal(settings.map(setting => `${setting.id}@${setting.place}`).join(),
-            `${TASK_TIMER_STRIP_SETTING}@${PLUGIN_SETTING_PLACES.LAYOUT},${TASK_TIMER_LINK_SETTING}@${PLUGIN_SETTING_PLACES.SETTINGS},${TASK_TIMER_START_NEXT_SETTING}@${PLUGIN_SETTING_PLACES.SETTINGS}`,
+            `${TASK_TIMER_STRIP_SETTING}@${PLUGIN_SETTING_PLACES.LAYOUT},${TASK_TIMER_DEFAULT_LENGTH_SETTING}@${PLUGIN_SETTING_PLACES.SETTINGS},${TASK_TIMER_LINK_SETTING}@${PLUGIN_SETTING_PLACES.SETTINGS},${TASK_TIMER_START_NEXT_SETTING}@${PLUGIN_SETTING_PLACES.SETTINGS}`,
             'the ids the plugin reads: what shows in Layout, what it does in Settings');
         for (const setting of settings) {
             // Timer Also Starts the Stopwatch is on: a Timer's time goes into History unless the user parts them.
-            equal(setting.default, setting.id === TASK_TIMER_LINK_SETTING, `${setting.id} ${setting.id === TASK_TIMER_LINK_SETTING ? 'on' : 'off'} by default`);
+            // Default Timer Length is a length: 5:00.
+            const wanted = setting.id === TASK_TIMER_DEFAULT_LENGTH_SETTING ? 300 : setting.id === TASK_TIMER_LINK_SETTING;
+            equal(setting.default, wanted, `${setting.id} defaults to ${wanted}`);
             equal(getLabel(setting.labelKey) !== setting.labelKey, true, `${setting.id} label resolves`);
             equal(getLabel(setting.descriptionKey) !== setting.descriptionKey, true, `${setting.id} description resolves`);
         }
@@ -2287,14 +2292,25 @@ export async function runTaskTimerTests(resultsDiv) {
     // === THE COUNTDOWN (the Timer button): THE RULES ===
     resultsDiv.innerHTML += '<h4 class="test-section">⏳ Countdown rules</h4>';
 
-    await test('model: a countdown\'s length is read from the task, the default (5 minutes) is never stored', () => {
+    await test('model: a task has a Timer only once the hourglass adds one; its length is the task\'s, else the default', () => {
         equal(countdownSecondsOf(null), 300, 'no value: 5 minutes');
-        equal(countdownSecondsOf({ countdownSeconds: 1500 }), 1500, 'a set length');
+        equal(countdownSecondsOf(null, 900), 900, 'no value: the Default Timer Length given');
+        equal(countdownSecondsOf({ countdownSeconds: 1500 }, 900), 1500, 'a set length wins');
         for (const bad of [0, -5, 1.5, '60', 86400, null]) equal(countdownSecondsOf({ countdownSeconds: bad }), 300, `unusable ${JSON.stringify(bad)} reads as the default`);
-        equal(JSON.stringify(withCountdownSeconds(null, 1500)), JSON.stringify({ countdownSeconds: 1500 }), 'stored');
-        equal(withCountdownSeconds({ countdownSeconds: 1500 }, 300), null, 'back to the default stores nothing');
-        equal(JSON.stringify(withCountdownSeconds({ other: 1 }, 300)), JSON.stringify({ other: 1 }), 'other keys kept');
+        equal(JSON.stringify(withCountdownSeconds(null, 1500)), JSON.stringify({ countdownOn: true, countdownSeconds: 1500 }), 'Set timer stores the length');
+        equal(withCountdownSeconds({ countdownSeconds: 1500 }, 300).countdownSeconds, 300, 'even the 5:00 default: a task\'s Timer keeps its own length');
+        equal(withCountdownSeconds({ other: 1 }, 300).other, 1, 'other keys kept');
         equal(withCountdownSeconds(null, 99999).countdownSeconds, 86399, 'kept under 24 hours');
+
+        equal(hasCountdown(null), false, 'a task nobody gave one: no Timer');
+        equal(hasCountdown({ countdownSeconds: 1500 }), true, 'stored before Dec 2026 with a length the user set: keeps its Timer');
+        equal(hasCountdown({ countdownSeconds: 0 }), false, 'a damaged length is no Timer');
+        const added = withCountdownShown(null, true, 600);
+        equal(JSON.stringify(added), JSON.stringify({ countdownOn: true, countdownSeconds: 600 }), 'added at the default it is given, kept on the task');
+        const off = withCountdownShown({ countdownOn: true, countdownSeconds: 1500 }, false);
+        equal(hasCountdown(off), false, 'taken off');
+        equal(off.countdownSeconds, 1500, '…keeping its length');
+        equal(withCountdownShown(off, true, 300).countdownSeconds, 1500, 'added again: the length it had, not the default');
     });
 
     await test('model: Timer ▶ counts down on its own clock: no Stopwatch, no task time, one Timer at a time', () => {
@@ -2442,8 +2458,10 @@ export async function runTaskTimerTests(resultsDiv) {
 
     /** A world with the Timer chosen in the routine (the Stopwatch too, unless `stopwatch: false`). */
     /** …and `linked: false` turns Timer Also Starts the Stopwatch off (it is on by default). */
-    async function timerWorld({ stopwatch = true, linked = true, ...options } = {}) {
+    /** …and every task a Timer (the hourglass pressed on each), unless `timers: false`. */
+    async function timerWorld({ stopwatch = true, linked = true, timers = true, ...options } = {}) {
         const world = await createWorld(options);
+        if (timers) await world.change(state => state.data.routine[R].tasks.forEach(task => { task.plugins = { taskTimer: { countdownOn: true } }; }));
         const [stopwatchDef, timerDef] = getTaskOptionChoices(TASK_TIMER_ID);
         equal(await timerDef.choice.setShown(R, true), true, 'Timer chosen');
         if (!stopwatch) equal(await stopwatchDef.choice.setShown(R, false), true, 'Stopwatch off');
@@ -2453,7 +2471,54 @@ export async function runTaskTimerTests(resultsDiv) {
         return world;
     }
 
-    await test('Timer chosen: every open task shows its countdown at full length with Set timer; none before it is chosen', async () => {
+    await test('the hourglass gives one task its countdown at the Default Timer Length, says so with Change, and takes it off keeping the length', async () => {
+        const world = await timerWorld({ timers: false });
+        const ctx = { taskId: 'task-1', routineId: R };
+        const hourglass = getTaskOption(TASK_TIMER_COUNTDOWN_OPTION_ID);
+        for (const id of ['task-1', 'task-2', 'task-3']) equal(world.countdown(id), null, `${id}: no countdown until the hourglass adds one`);
+        equal(hourglass.isPressed(ctx), false, 'the hourglass is not pressed');
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_DEFAULT_LENGTH_SETTING, 600), 'ok', 'Default Timer Length 10:00');
+        await hourglass.onClick(ctx);
+        await world.settle();
+        renderTaskNotes(world.appState.get());
+        equal(world.countdownTime('task-1'), '10:00', 'task-1 has its countdown, at the default');
+        equal(world.countdown('task-2'), null, 'task-2 still has none');
+        equal(hourglass.isPressed(ctx), true, 'pressed');
+        equal(!!world.countdownPlay('task-1'), true, 'with its own play button');
+        const added = world.notices.find(n => n.message.startsWith('Timer added'));
+        equal(added?.message, 'Timer added to \u201CStretch\u201D: 10:00', 'the notice says so');
+        equal(added?.duration, UI_TIMEOUTS.TASK_TIMER_ADDED, 'long enough to reach its button');
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_DEFAULT_LENGTH_SETTING, 900), 'ok', 'the default changed later');
+        renderTaskNotes(world.appState.get());
+        equal(world.countdownTime('task-1'), '10:00', 'a Timer already added keeps its length');
+
+        await hourglass.onClick(ctx);
+        await world.settle();
+        renderTaskNotes(world.appState.get());
+        equal(world.countdown('task-1'), null, 'not started: taken off without asking');
+        equal(world.confirms.length, 0, 'no question');
+        await hourglass.onClick(ctx);
+        await world.settle();
+        renderTaskNotes(world.appState.get());
+        equal(world.countdownTime('task-1'), '10:00', 'added again: its own length, not the new default');
+
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        world.answers.confirm = false;
+        await hourglass.onClick(ctx);
+        await world.settle();
+        equal(world.confirms.length, 1, 'started: asked first');
+        equal(isCountdownRunning(world.data(), R, 'task-1'), true, 'Cancel: it counts on');
+        world.answers.confirm = true;
+        await hourglass.onClick(ctx);
+        await world.settle();
+        renderTaskNotes(world.appState.get());
+        equal(world.countdown('task-1'), null, 'Remove: gone');
+        equal(isCountdownStarted(world.data(), R, 'task-1'), false, 'back at full length');
+        equal(getRunningTask(world.data(), R), null, 'and, linked, its Stopwatch paused as a Reset would');
+    });
+
+    await test('a task given its Timer shows it at full length with play and Set timer', async () => {
         const plain = await createWorld();
         equal(plain.countdown('task-1'), null, 'not chosen: no countdown');
         await plain.controller.removePlugin?.(TASK_TIMER_ID);
@@ -2462,6 +2527,8 @@ export async function runTaskTimerTests(resultsDiv) {
             equal(world.countdownTime(id), '5:00', `${id}: 5 minutes`);
             equal(world.countdownButton(id).textContent, 'Set timer', `${id}: Set timer`);
             equal(world.countdownButton(id).dataset.taskTimerCountdown, COUNTDOWN_ACTION.SET, 'its action');
+            equal(world.countdownPlay(id).dataset.taskTimerCountdown, COUNTDOWN_ACTION.TOGGLE, 'and play');
+            equal(world.countdownPlay(id).getAttribute('aria-label'), 'Start timer', 'named');
         }
         equal(world.countdown('task-1').querySelector('[role="timer"]').getAttribute('aria-label'), 'Time left on this task', 'named for a screen reader');
         equal(getTaskOptionsForRoutine(world.appState.get(), R).map(def => def.id).join(), `${TASK_TIMER_OPTION_ID},${TASK_TIMER_COUNTDOWN_OPTION_ID}`, 'both buttons drawn');
@@ -2663,7 +2730,7 @@ export async function runTaskTimerTests(resultsDiv) {
         dialog().querySelector(`.${DOM_CLASSES.BTN_PRIMARY}:not([data-countdown-preset])`).click();
         await back;
         await world.settle();
-        equal('plugins' in world.appState.get().data.routine[R].tasks[2], false, 'back to 5 minutes: nothing stored on the task');
+        equal(world.appState.get().data.routine[R].tasks[2].plugins.taskTimer.countdownSeconds, 300, 'back to 5 minutes, kept on the task');
     });
 
     await test('the Set timer / Reset button on a row works by click, and a click there never checks the task off', async () => {
@@ -2688,9 +2755,9 @@ export async function runTaskTimerTests(resultsDiv) {
     await test('at 0:00: one ding and one notice that the timer counts on; not again after a pause, until Reset', async () => {
         const world = await timerWorld();
         const ctx = { taskId: 'task-1', routineId: R };
-        getTaskOption(TASK_TIMER_COUNTDOWN_OPTION_ID).onClick(ctx);
+        world.countdownPlay('task-1').click();
         await world.settle();
-        equal(world.prepared.join(), 'timer', 'the tap readied the ding');
+        equal(world.prepared.join(), 'timer', 'the tap on the countdown\'s play readied the ding');
         world.advance(4 * MINUTE);
         world.timer().tick();
         await world.settle();

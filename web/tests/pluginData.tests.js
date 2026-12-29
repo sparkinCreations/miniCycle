@@ -127,12 +127,16 @@ export async function runPluginDataTests(resultsDiv, isPartOfSuite = false) {
         if (getPlugins(state) !== null) throw new Error('getPlugins not null');
     });
 
-    await test('settings: only on/off values under safe ids are kept, and a namespace without any is stored as before', () => {
-        const hostile = JSON.parse('{"showStrip":true,"quiet":false,"__proto__":true,"constructor":true,"a b":true,"count":3,"name":"x","nested":{"a":true}}');
+    await test('settings: on/off values and whole lengths under safe ids are kept, and a namespace without any is stored as before', () => {
+        const hostile = JSON.parse('{"showStrip":true,"quiet":false,"__proto__":true,"constructor":true,"a b":true,"count":3,"half":1.5,"below":-1,"huge":99999999,"name":"x","nested":{"a":true}}');
         const kept = normalizePluginSettings(hostile);
-        if (JSON.stringify(kept) !== '{"showStrip":true,"quiet":false}') throw new Error(`kept ${JSON.stringify(kept)}`);
+        if (JSON.stringify(kept) !== '{"showStrip":true,"quiet":false,"count":3}') throw new Error(`kept ${JSON.stringify(kept)}`);
         if (({}).showStrip !== undefined) throw new Error('prototype polluted');
-        for (const nothing of [undefined, null, [], 'yes', {}, { count: 3 }]) {
+        const lengths = sampleDocument();
+        setPluginNamespace(lengths, 'taskTimer', { ...samplePlugins().taskTimer, settings: { countdownDefault: 900 } });
+        if (getPluginSetting(lengths, 'taskTimer', 'countdownDefault', 300) !== 900) throw new Error('a stored length is not read');
+        if (getPluginSetting(sampleDocument(), 'taskTimer', 'countdownDefault', 300) !== 300) throw new Error('a length\'s default is not its number');
+        for (const nothing of [undefined, null, [], 'yes', {}, { half: 1.5 }]) {
             if (normalizePluginSettings(nothing) !== null) throw new Error(`kept something for ${JSON.stringify(nothing)}`);
         }
         const many = {};

@@ -7547,7 +7547,7 @@ async function journeyTimerCountdown(browser, baseURL) {
     const row = (sel) => `#taskList .task[data-task-id="ct2"] ${sel}`;
     const noteText = () => page.evaluate(() => {
         const note = document.querySelector('#taskList .task[data-task-id="ct2"] .task-timer-countdown');
-        return note ? { time: note.querySelector('.task-timer-time').textContent, button: note.querySelector('[data-task-timer-countdown]').textContent } : null;
+        return note ? { time: note.querySelector('.task-timer-time').textContent, button: note.querySelector('.task-timer-countdown-btn').textContent } : null;
     });
     try {
         const doc = await page.evaluate(() => {
@@ -7584,12 +7584,21 @@ async function journeyTimerCountdown(browser, baseURL) {
         }), JSON.stringify(await stored()));
         await page.keyboard.press('Escape');
         await page.waitForTimeout(500);
+        await page.waitForTimeout(400);
+        record('chosen, still no countdown until a task\'s hourglass adds one', (await noteText()) === null, JSON.stringify(await noteText()));
+
+        // The hourglass (among the task's buttons) gives this task its Timer.
+        await page.evaluate(() => document.querySelector('#taskList .task[data-task-id="ct2"] [data-plugin-option="taskTimer.countdown"]').click());
         await page.waitForSelector(row('.task-timer-countdown'), { state: 'attached', timeout: 8000 }).catch(() => {});
         const shown = await noteText();
-        record('every task shows its countdown at 5:00 with Set timer', !!shown && shown.time === '5:00' && shown.button === 'Set timer', JSON.stringify(shown));
+        record('the hourglass adds a countdown at 5:00 with Set timer, on that task only', !!shown && shown.time === '5:00' && shown.button === 'Set timer'
+            && !(await page.$('#taskList .task[data-task-id="ct1"] .task-timer-countdown')), JSON.stringify(shown));
+        const addedNotice = await page.evaluate(() => [...document.querySelectorAll('#notification-container .notification')].map(n => n.textContent).find(t => t.includes('Timer added')) || null);
+        record('…and says so, with Change', !!addedNotice && addedNotice.includes('Change'), addedNotice);
+        await page.evaluate(() => document.querySelectorAll('#notification-container .notification').forEach(n => n.remove()));
 
         // Set timer → 25 min → Set.
-        await clickEl(page, row('[data-task-timer-countdown]'));
+        await clickEl(page, row('.task-timer-countdown-btn'));
         await page.waitForSelector('dialog.countdown-dialog[open]', { timeout: 8000 });
         await clickEl(page, 'dialog.countdown-dialog [data-countdown-preset="1500"]');
         await clickEl(page, 'dialog.countdown-dialog .mini-modal-buttons .btn-primary');
@@ -7600,8 +7609,8 @@ async function journeyTimerCountdown(browser, baseURL) {
         await page.waitForTimeout(300);
         record('…and shown: 25:00', (await noteText())?.time === '25:00', JSON.stringify(await noteText()));
 
-        // Timer ▶ (its own button, among the task's buttons).
-        await page.evaluate(() => document.querySelector('#taskList .task[data-task-id="ct2"] [data-plugin-option="taskTimer.countdown"]').click());
+        // Its play button, on the countdown.
+        await clickEl(page, row('.task-timer-countdown-play'));
         // Timer Also Starts the Stopwatch is on by default: both start (off, the Timer runs alone).
         record('Timer ▶ starts its countdown and, by default, the task\'s Stopwatch', await until(() => {
             const d = JSON.parse(localStorage.getItem('miniCycleData'));
@@ -7648,8 +7657,16 @@ async function journeyTimerCountdown(browser, baseURL) {
             const payload = buildMcycPayload(id, d.data.routine[id], { includeHistory: false });
             return payload.tasks.map(t => ({ id: t.id, plugins: t.plugins || null }));
         });
-        record('the .mcyc file carries the length, and only on that task',
-            exported.find(t => t.id === 'ct2')?.plugins?.taskTimer?.countdownSeconds === 1500 && exported.find(t => t.id === 'ct1')?.plugins === null, JSON.stringify(exported));
+        record('the .mcyc file carries the Timer and its length, and only on that task',
+            exported.find(t => t.id === 'ct2')?.plugins?.taskTimer?.countdownSeconds === 1500 && exported.find(t => t.id === 'ct2')?.plugins?.taskTimer?.countdownOn === true
+            && exported.find(t => t.id === 'ct1')?.plugins === null, JSON.stringify(exported));
+
+        // The hourglass again takes it off (asked first: it has not started, so no question), keeping the length.
+        await page.evaluate(() => document.querySelector('#taskList .task[data-task-id="ct2"] [data-plugin-option="taskTimer.countdown"]').click());
+        record('the hourglass again takes the Timer off', await until(() => !document.querySelector('#taskList .task[data-task-id="ct2"] .task-timer-countdown')), JSON.stringify(await noteText()));
+        await page.evaluate(() => document.querySelector('#taskList .task[data-task-id="ct2"] [data-plugin-option="taskTimer.countdown"]').click());
+        await page.waitForSelector(row('.task-timer-countdown'), { state: 'attached', timeout: 8000 }).catch(() => {});
+        record('…and once more brings it back at its own 25:00', (await noteText())?.time === '25:00', JSON.stringify(await noteText()));
         record('no starved dependencies', page.__diWarnings.length === 0, `DI warnings: ${page.__diWarnings.join(' | ')}`);
     } finally {
         await context.close();

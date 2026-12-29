@@ -908,11 +908,17 @@ class PluginManager {
              * Show a notification. `message` must already be through getLabel().
              * `duration` (a UI_TIMEOUTS value) is for a message that takes longer
              * to read; without it the notification keeps the app's usual time.
+             * `action` puts one button on it ({ label, onClick }, the label
+             * through getLabel()): Task Timer's "Timer added … Change". Only
+             * those two reach the notification system.
              */
-            notify: (message, type = 'info', duration) => {
+            notify: (message, type = 'info', duration, action) => {
                 const show = di.resolve().showNotification;
                 if (typeof show !== 'function') return;
-                if (typeof duration === 'number') show(message, type, duration);
+                const button = action && typeof action.label === 'string' && typeof action.onClick === 'function'
+                    ? { actionButton: { label: action.label, onClick: () => action.onClick() } } : null;
+                if (button) show(message, type, typeof duration === 'number' ? duration : null, button);
+                else if (typeof duration === 'number') show(message, type, duration);
                 else show(message, type);
             }
         });

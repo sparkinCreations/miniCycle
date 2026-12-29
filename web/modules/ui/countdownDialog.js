@@ -37,6 +37,13 @@ export function splitSeconds(total) {
     return { hours: Math.floor(whole / HOUR), minutes: Math.floor((whole % HOUR) / MINUTE), seconds: whole % MINUTE };
 }
 
+/** A length as a clock reads it: "5:00", "1:30:00" (Settings → Default Timer Length). */
+export function formatLength(total) {
+    const { hours, minutes, seconds } = splitSeconds(total);
+    const ss = String(seconds).padStart(2, '0');
+    return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${ss}` : `${minutes}:${ss}`;
+}
+
 /** A quick choice's name: "5 min", "1 hr". */
 export function presetLabel(seconds) {
     return seconds === HOUR

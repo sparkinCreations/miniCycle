@@ -555,6 +555,56 @@ export async function runSettingsUIManagerTests(resultsDiv) {
         }
     });
 
+    await test('Behavior → Plugins: a length setting is a button showing the length; it opens Set timer and stores the length chosen', async () => {
+        const { PLUGIN_SETTING_PLACES, PLUGIN_RESULT } = await import(`../modules/other/pluginCatalog.js?v=${cacheBuster}`);
+        const { getLabel } = await import(`../modules/labels/labelResolver.js?v=${cacheBuster}`);
+        const host = buildSettingsFixture();
+        const dialog = host.querySelector('dialog');
+        const calls = [];
+        let value = 300;
+        const controller = {
+            listPlugins: () => [{ id: 'taskTimer', added: true, settings: [{
+                id: 'countdownDefault', type: 'length', place: PLUGIN_SETTING_PLACES.SETTINGS, value, defaultValue: 300, min: 1, max: 86399,
+                hintKey: 'plugin.taskTimerDefaultLengthHint', labelKey: 'plugin.taskTimerDefaultLength', descriptionKey: 'plugin.taskTimerDefaultLengthDescription'
+            }] }],
+            setSetting: async (...args) => { calls.push(args.join(':')); value = args[2]; return PLUGIN_RESULT.OK; }
+        };
+        try {
+            mod._resetForTesting();
+            mod.setSettingsUIManagerDependencies({
+                AppState: Object.assign(appStateWith({ settings: {}, appState: { activeRoutineId: 'r1' } }),
+                    appStateWith({ settings: {}, appState: { activeRoutineId: 'r1' } })()),
+                safeAddEventListener: (el, ev, fn) => el.addEventListener(ev, fn),
+                showNotification: () => {},
+                pluginController: () => controller
+            });
+            mod.setupSettingsMenu();
+            mod.openSettingsModal({ section: 'behavior' });
+            const button = () => document.querySelector('#settings-plugin-settings button[data-plugin-setting-length]');
+            if (!button()) throw new Error('no length button');
+            if (button().textContent !== '5:00') throw new Error(`shows "${button().textContent}"`);
+            if (button().getAttribute('aria-label') !== `${getLabel('plugin.taskTimerDefaultLength')}: 5:00. Change`) throw new Error(`named "${button().getAttribute('aria-label')}"`);
+            if (!button().closest('.settings-option').textContent.includes(getLabel('plugin.taskTimerDefaultLengthDescription'))) throw new Error('not described');
+            if (document.querySelector('#settings-plugin-settings input[data-plugin-setting]')) throw new Error('a length drawn as a switch');
+            button().click();
+            await new Promise(resolve => setTimeout(resolve, 0));
+            const setTimer = document.querySelector('dialog.countdown-dialog[open]');
+            if (!setTimer) throw new Error('Set timer did not open');
+            if (!setTimer.textContent.includes(getLabel('plugin.taskTimerDefaultLengthHint'))) throw new Error('the window does not say what the length is for');
+            setTimer.querySelector('[data-countdown-preset="900"]').click();
+            setTimer.querySelector('.btn-primary:not([data-countdown-preset])').click();
+            await new Promise(resolve => setTimeout(resolve, 20));
+            if (calls.join() !== 'taskTimer:countdownDefault:900') throw new Error(`setSetting calls: ${calls.join()}`);
+            if (button().textContent !== '15:00') throw new Error(`redrawn as "${button().textContent}"`);
+            if (document.activeElement !== button()) throw new Error('focus did not come back to the button');
+        } finally {
+            document.querySelectorAll('dialog.countdown-dialog').forEach(d => { if (d.open) d.close(); d.remove(); });
+            if (dialog.open) dialog.close();
+            host.remove();
+            mod._resetForTesting();
+        }
+    });
+
     // ============================================
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;

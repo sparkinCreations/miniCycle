@@ -1402,7 +1402,10 @@ async function runTaskTimerPass(page, serious) {
         await page.evaluate(() => { const box = document.querySelector('[data-plugin-choice-toggle="taskTimer.countdown"]'); if (!box.checked) box.click(); });
         await page.waitForFunction(() => document.querySelector('[data-plugin-choice-toggle="taskTimer.countdown"]')?.checked, null, { timeout: 10000 });
         await closeAllDialogs(page);
+        // A task has a countdown once its hourglass adds one (Dec 2026): give the first task its Timer.
+        await page.evaluate(() => document.querySelector('#taskList .task [data-plugin-option="taskTimer.countdown"]').click());
         await page.waitForSelector('#taskList .task-timer-countdown', { timeout: 10000 });
+        await page.evaluate(() => document.querySelectorAll('#notification-container .notification').forEach(n => n.remove()));
         await startTimer();
         // The customizer's tip (10s) may be next in the Help window's queue.
         await page.waitForSelector(LINE, { timeout: 25000 });

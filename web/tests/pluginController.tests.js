@@ -768,6 +768,29 @@ export async function runPluginControllerTests(resultsDiv) {
         if (world.ns().settings.demoSwitch !== true) throw new Error('the setting was lost');
     });
 
+    await test('controller: a length setting is listed with its range and stored only as whole seconds in it', async () => {
+        const world = createWorld();
+        const entry = { ...getCatalogEntry(SAMPLE, { devHost: true }), settings: [
+            { id: 'demoSwitch', labelKey: 'plugin.taskTimerShowStrip', descriptionKey: 'plugin.taskTimerShowStripDescription', default: false },
+            { id: 'demoLength', type: 'length', labelKey: 'plugin.taskTimerDefaultLength', descriptionKey: 'plugin.taskTimerDefaultLengthDescription', default: 300, min: 1, max: 86399, hintKey: 'plugin.taskTimerDefaultLengthHint' }
+        ] };
+        world.controller._catalogOptions = { catalog: [entry], devHost: true };
+        const listed = () => world.controller.listPlugins('routine-a')[0].settings.find(s => s.id === 'demoLength');
+        const first = listed();
+        if (first.type !== 'length' || first.value !== 300 || first.defaultValue !== 300 || first.min !== 1 || first.max !== 86399 || first.hintKey !== 'plugin.taskTimerDefaultLengthHint') {
+            throw new Error(`listed as ${JSON.stringify(first)}`);
+        }
+        if (world.controller.listPlugins('routine-a')[0].settings.find(s => s.id === 'demoSwitch').type !== 'toggle') throw new Error('a switch is not listed as one');
+        await world.controller.addPlugin(SAMPLE, 'routine-a');
+        if (await world.controller.setSetting(SAMPLE, 'demoLength', 900) !== PLUGIN_RESULT.OK) throw new Error('15:00 was refused');
+        if (world.ns().settings.demoLength !== 900 || listed().value !== 900) throw new Error('not stored');
+        for (const bad of [0, 1.5, 86400, -60, true, '600']) {
+            if (await world.controller.setSetting(SAMPLE, 'demoLength', bad) !== PLUGIN_RESULT.UNKNOWN) throw new Error(`${JSON.stringify(bad)} was accepted`);
+        }
+        if (await world.controller.setSetting(SAMPLE, 'demoSwitch', 600) !== PLUGIN_RESULT.UNKNOWN) throw new Error('a number was accepted for a switch');
+        if (world.ns().settings.demoLength !== 900) throw new Error('a refused value changed the stored one');
+    });
+
     await test('customizer: a plugin\'s own settings are not offered in Customize Task Buttons', async () => {
         // That window chooses which buttons a task has; a plugin setting is
         // offered where its catalog `place` says (Personalization → Layout for

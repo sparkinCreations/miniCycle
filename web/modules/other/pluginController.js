@@ -26,7 +26,7 @@ import { createDIModule, required, optional } from '../core/diBase.js';
 import { LIMITS } from '../core/constants.js';
 import { getActiveRoutineId, getRoutines } from '../utils/cycleMode.js';
 import { getPluginNamespace, getPluginSetting, setPluginNamespace } from '../utils/pluginData.js';
-import { getCatalogEntry, getPluginSettingDefinitions, listAvailablePlugins, PLUGIN_RESULT } from './pluginCatalog.js';
+import { getCatalogEntry, getPluginSettingDefinitions, isPluginSettingValue, listAvailablePlugins, pluginSettingType, PLUGIN_RESULT, PLUGIN_SETTING_TYPES } from './pluginCatalog.js';
 
 /**
  * Options for every AppState write of the plugins section. `system` tells the
@@ -118,14 +118,22 @@ export class PluginController {
                 systemNoticeNoteKey: typeof entry.systemNoticeNoteKey === 'string' ? entry.systemNoticeNoteKey : null,
                 shownInRoutine: added && ns.enabledRoutineIds.includes(routineId),
                 newerData: !!ns && ns.dataVersion > entry.dataVersion,
-                settings: getPluginSettingDefinitions(entry).map(setting => ({
-                    id: setting.id,
-                    labelKey: setting.labelKey,
-                    descriptionKey: setting.descriptionKey,
-                    place: setting.place,
-                    defaultValue: setting.default === true,
-                    value: getPluginSetting(state, entry.id, setting.id, setting.default)
-                }))
+                settings: getPluginSettingDefinitions(entry).map(setting => {
+                    const type = pluginSettingType(setting);
+                    const defaultValue = type === PLUGIN_SETTING_TYPES.LENGTH ? setting.default : setting.default === true;
+                    const stored = getPluginSetting(state, entry.id, setting.id, defaultValue);
+                    return {
+                        id: setting.id,
+                        type,
+                        labelKey: setting.labelKey,
+                        descriptionKey: setting.descriptionKey,
+                        place: setting.place,
+                        defaultValue,
+                        // A stored value the setting cannot hold reads as its default.
+                        value: isPluginSettingValue(setting, stored) ? stored : defaultValue,
+                        ...(type === PLUGIN_SETTING_TYPES.LENGTH ? { min: setting.min, max: setting.max, hintKey: setting.hintKey || null } : {})
+                    };
+                })
             };
         });
     }
@@ -247,18 +255,18 @@ export class PluginController {
     }
 
     /**
-     * Change one of an added plugin's on/off settings (the ones its catalog
-     * entry lists). Applies everywhere the plugin is shown, not per routine.
+     * Change one of an added plugin's settings (the ones its catalog entry
+     * lists): on or off for a switch, whole seconds in range for a length. Applies everywhere the plugin is shown, not per routine.
      * The plugin hears about it as an ordinary state change and redraws.
      * @param {string} pluginId
      * @param {string} settingId
-     * @param {boolean} value
+     * @param {boolean|number} value
      * @returns {Promise<string>} One of PLUGIN_RESULT
      */
     async setSetting(pluginId, settingId, value) {
         const entry = getCatalogEntry(pluginId, this._catalogOptions);
-        const offered = getPluginSettingDefinitions(entry).some(setting => setting.id === settingId);
-        if (!offered || typeof value !== 'boolean') return PLUGIN_RESULT.UNKNOWN;
+        const setting = getPluginSettingDefinitions(entry).find(s => s.id === settingId);
+        if (!setting || !isPluginSettingValue(setting, value)) return PLUGIN_RESULT.UNKNOWN;
         const current = getPluginNamespace(this.deps.AppState.get(), pluginId);
         if (!current || current.requestedEnabled !== true) return PLUGIN_RESULT.NOT_ADDED;
 

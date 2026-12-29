@@ -51,9 +51,13 @@
  *   timing, so the two could not be parted. One Timer counts at a
  *   time: starting one pauses any other (armCountdown). Its pause, checking
  *   its task off, a routine switch, a mode change and the plugin hidden there
- *   pause it (pauseCountdown). Its length is not here: it is part of how the routine is set
- *   up, so it is on the task (task.plugins.taskTimer.countdownSeconds,
- *   utils/pluginData.js) and travels with it. Checking or unchecking a task
+ *   pause it (pauseCountdown). Whether a task HAS a Timer, and its
+ *   length, are not here: they are part of how the routine is set up, so they
+ *   are on the task (task.plugins.taskTimer = { countdownOn, countdownSeconds },
+ *   utils/pluginData.js; hasCountdown, withCountdownShown) and travel with it.
+ *   The hourglass button adds a Timer to one task at the Default Timer Length
+ *   and takes it off again, keeping the length (Dec 2026: until then every
+ *   task showed one, at 5:00). Checking or unchecking a task
  *   leaves the countdown where it is; Reset puts it back to full length, and
  *   so does the end of a cycle (every task's) or the task leaving the list.
  *
@@ -756,32 +760,69 @@ export function showsAnyButton(data, routineId) {
 // The countdown (the Timer button) — see THE COUNTDOWN in the header
 // ---------------------------------------------------------------------------
 
-/**
- * A task's countdown length, in seconds, from what the task stores
- * (task.plugins.taskTimer, utils/pluginData.js getTaskPluginData). Anything
- * unusable — absent, not a whole number, out of range — is the default.
- * @param {*} taskValue - The timer's value on the task, or null
- * @returns {number}
- */
-export function countdownSecondsOf(taskValue) {
-    const seconds = isPlainObject(taskValue) ? taskValue.countdownSeconds : undefined;
-    return Number.isInteger(seconds) && seconds >= 1 && seconds <= LIMITS.TASK_TIMER_COUNTDOWN_MAX_S
-        ? seconds : LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S;
+/** A countdown length that can be used: whole seconds, 1 to LIMITS.TASK_TIMER_COUNTDOWN_MAX_S. */
+export function isCountdownLength(seconds) {
+    return Number.isInteger(seconds) && seconds >= 1 && seconds <= LIMITS.TASK_TIMER_COUNTDOWN_MAX_S;
 }
 
 /**
- * The timer's value on a task after setting its countdown length: the length
- * at the default is not stored, so a task nobody set keeps no plugin key.
+ * A task's countdown length, in seconds, from what the task stores
+ * (task.plugins.taskTimer, utils/pluginData.js getTaskPluginData). Anything
+ * unusable — absent, not a whole number, out of range — is `fallback`: the
+ * Default Timer Length setting where the plugin reads it.
+ * @param {*} taskValue - The timer's value on the task, or null
+ * @param {number} [fallback=LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S]
+ * @returns {number}
+ */
+export function countdownSecondsOf(taskValue, fallback = LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S) {
+    const seconds = isPlainObject(taskValue) ? taskValue.countdownSeconds : undefined;
+    if (isCountdownLength(seconds)) return seconds;
+    return isCountdownLength(fallback) ? fallback : LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S;
+}
+
+/**
+ * True when the task has a Timer: the hourglass button added one (`countdownOn`).
+ * A task stored before Dec 2026, when every task showed one, has a Timer if
+ * the user set its length (`countdownSeconds` with no `countdownOn`): those
+ * keep theirs, the ones left at the default lose it.
+ * @param {*} taskValue - The timer's value on the task, or null
+ * @returns {boolean}
+ */
+export function hasCountdown(taskValue) {
+    if (!isPlainObject(taskValue)) return false;
+    if (typeof taskValue.countdownOn === 'boolean') return taskValue.countdownOn;
+    return isCountdownLength(taskValue.countdownSeconds);
+}
+
+/**
+ * The timer's value on a task with its Timer added or taken off. Taken off,
+ * the length stays, so adding it again brings back the length the user set;
+ * added with none set, it starts at `seconds` (the Default Timer Length) and
+ * keeps that, so a later change of the default leaves it alone.
+ * @param {*} taskValue - The current value (may carry other keys, kept)
+ * @param {boolean} on
+ * @param {number} [seconds] - The length for a task that has none
+ * @returns {Object} The new value
+ */
+export function withCountdownShown(taskValue, on, seconds) {
+    const next = isPlainObject(taskValue) ? { ...taskValue } : {};
+    next.countdownOn = on === true;
+    if (next.countdownOn && !isCountdownLength(next.countdownSeconds)) next.countdownSeconds = countdownSecondsOf(null, seconds);
+    return next;
+}
+
+/**
+ * The timer's value on a task after Set timer: the length, stored as chosen
+ * (whole seconds, kept in range), on a task that has its Timer.
  * @param {*} taskValue - The current value (may carry other keys, kept)
  * @param {number} seconds
- * @returns {Object|null} The new value, or null for none
+ * @returns {Object|null} The new value, or null when `seconds` is no number
  */
 export function withCountdownSeconds(taskValue, seconds) {
-    const next = isPlainObject(taskValue) ? { ...taskValue } : {};
     const whole = Math.round(Number(seconds));
-    if (!Number.isFinite(whole) || whole === LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S) delete next.countdownSeconds;
-    else next.countdownSeconds = Math.min(Math.max(whole, 1), LIMITS.TASK_TIMER_COUNTDOWN_MAX_S);
-    return Object.keys(next).length > 0 ? next : null;
+    if (!Number.isFinite(whole)) return isPlainObject(taskValue) ? { ...taskValue } : null;
+    return { ...(isPlainObject(taskValue) ? taskValue : {}), countdownOn: true,
+        countdownSeconds: Math.min(Math.max(whole, 1), LIMITS.TASK_TIMER_COUNTDOWN_MAX_S) };
 }
 
 /** The stored countdown of one task, or null. Read only: it may be the live stored data. */

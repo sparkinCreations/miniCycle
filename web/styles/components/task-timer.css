@@ -118,8 +118,9 @@ body.focus-mode .task-timer-strip {
     font-weight: var(--font-weight-bold);
 }
 
-/* The Timer's countdown: the time left, then Set timer / Reset (a compact
-   .btn.btn-secondary.btn-sm, which this only places). Past zero it counts on,
+/* The Timer's countdown, on a task the hourglass gave one: the time left, its
+   play / pause, then Set timer / Reset (a compact .btn.btn-secondary.btn-sm,
+   which this only places). Past zero it counts on,
    in bold: the colour stays the row's own, which every theme already reads at
    contrast. */
 .task-timer-countdown {
@@ -128,6 +129,13 @@ body.focus-mode .task-timer-strip {
 
 .task-timer-countdown-btn {
     margin-left: var(--space-1);
+}
+
+/* Its play / pause: an icon .btn.btn-secondary.btn-icon, drawn at the small
+   icon size (the tap area stays --btn-touch-target). The hourglass among the
+   task's buttons only adds or removes the Timer (Dec 2026). */
+.task-timer-countdown-play {
+    --btn-icon-size: var(--btn-icon-size-small);
 }
 
 .task-timer-countdown--over .task-timer-time {

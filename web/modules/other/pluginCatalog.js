@@ -33,9 +33,11 @@
  *                  Task Buttons turns it back on. Removing the plugin ends that
  *                  (pluginController.js). Without it the button shows only
  *                  where the user turns it on.
- *   settings       optional on/off settings the user can change, once the
- *                  plugin is added: [{ id, labelKey, descriptionKey, default,
- *                  place }]. `place` is one of PLUGIN_SETTING_PLACES: where in
+ *   settings       optional settings the user can change, once the plugin is
+ *                  added: [{ id, labelKey, descriptionKey, default, place }],
+ *                  each a switch, or with `type: 'length'`, `min`, `max` and
+ *                  `hintKey` a length in seconds, set in the Set timer window
+ *                  (PLUGIN_SETTING_TYPES). `place` is one of PLUGIN_SETTING_PLACES: where in
  *                  the app the switch is offered, beside the app's own switches
  *                  of the same kind. Not in Customize Task Buttons: that window
  *                  chooses which buttons a task has, and a plugin's settings are
@@ -53,6 +55,8 @@
  * @module other/pluginCatalog
  */
 
+import { LIMITS } from '../core/constants.js';
+
 /**
  * Where a plugin setting's switch is offered: with the app's own switches of
  * its kind. What shows on screen in Personalization → Layout; what the plugin
@@ -62,6 +66,17 @@
 export const PLUGIN_SETTING_PLACES = Object.freeze({
     LAYOUT: 'layout',       // Personalization → Layout, under Show Help Window (preferencesManager.js): what shows
     SETTINGS: 'settings'    // Settings → Behavior → Plugins (settingsUIManager.js): what the plugin does
+});
+
+/**
+ * What a plugin setting holds. A switch (the default: no `type`), or a length
+ * in whole seconds within `min`..`max`, drawn as the length and a Set button
+ * that opens the Set timer window (Dec 2026, Task Timer's Default Timer
+ * Length). A length is offered only in Settings.
+ */
+export const PLUGIN_SETTING_TYPES = Object.freeze({
+    TOGGLE: 'toggle',
+    LENGTH: 'length'
 });
 
 export const FIRST_PARTY_PLUGINS = Object.freeze([
@@ -93,6 +108,20 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
                 default: false,
                 // What shows on screen, like Show Help Window beside it.
                 place: PLUGIN_SETTING_PLACES.LAYOUT
+            }),
+            // What a Timer starts at when the hourglass gives a task one: the
+            // task keeps it after (taskTimerModel withCountdownShown).
+            Object.freeze({
+                id: 'countdownDefault',
+                type: PLUGIN_SETTING_TYPES.LENGTH,
+                labelKey: 'plugin.taskTimerDefaultLength',
+                descriptionKey: 'plugin.taskTimerDefaultLengthDescription',
+                default: LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S,
+                min: 1,
+                max: LIMITS.TASK_TIMER_COUNTDOWN_MAX_S,
+                // The line under the boxes in the Set timer window it opens.
+                hintKey: 'plugin.taskTimerDefaultLengthHint',
+                place: PLUGIN_SETTING_PLACES.SETTINGS
             }),
             // On (the default): Timer ▶ starts the task's Stopwatch too, and
             // the Timer's pause (or Reset) pauses it; the Stopwatch's pause
@@ -180,10 +209,24 @@ export function getCatalogEntry(id, options) {
     return listAvailablePlugins(options).find(entry => entry.id === id) || null;
 }
 
+/** A setting's kind (PLUGIN_SETTING_TYPES): a switch unless it says it is a length. */
+export function pluginSettingType(setting) {
+    return setting && setting.type === PLUGIN_SETTING_TYPES.LENGTH ? PLUGIN_SETTING_TYPES.LENGTH : PLUGIN_SETTING_TYPES.TOGGLE;
+}
+
+/**
+ * True when `value` is one the setting can hold: on or off for a switch, a
+ * whole number of seconds in its range for a length.
+ */
+export function isPluginSettingValue(setting, value) {
+    if (pluginSettingType(setting) === PLUGIN_SETTING_TYPES.TOGGLE) return typeof value === 'boolean';
+    return Number.isInteger(value) && value >= setting.min && value <= setting.max;
+}
+
 /**
  * The settings a catalog entry offers (never undefined).
  * @param {Object|null} entry
- * @returns {ReadonlyArray<{id: string, labelKey: string, descriptionKey: string, default: boolean}>}
+ * @returns {ReadonlyArray<{id: string, labelKey: string, descriptionKey: string, default: (boolean|number), type?: string, min?: number, max?: number}>}
  */
 export function getPluginSettingDefinitions(entry) {
     return entry && Array.isArray(entry.settings) ? entry.settings : [];
