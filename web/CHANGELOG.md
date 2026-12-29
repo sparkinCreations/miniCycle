@@ -1,3 +1,9 @@
+## [2.742] - 2026-12-29
+- Lite: switching to Auto Cycle resets a list that is already finished
+- Lite: the full app's logo marks for a finished cycle and for clearing
+- Lite: Done adds the task still in the box, and a task keeps what was typed
+
+
 ## [2.741] - 2026-12-29
 - Timer: Edit timer instead of Set timer; Change timer settings on the notice
 - Stopwatch back to a plain play / pause; the two-icon standard kept, unused
