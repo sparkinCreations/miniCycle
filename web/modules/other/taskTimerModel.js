@@ -30,6 +30,7 @@
  *     },
  *     modeNoteSeen: true,        // optional: the user has been told that To-Do mode and the
  *                                // cycle modes keep separate times (see markModeNoteSeen)
+ *     stopwatchNoteSeen: true,   // optional: told the button is now the Stopwatch (markStopwatchNoteSeen)
  *     buttons: {                 // optional: which of the timer's task buttons a routine
  *       [routineId]: { stopwatch?: boolean, countdown?: boolean }   // shows (TIMER_BUTTON);
  *     },                         // absent = the default, Stopwatch on and Timer off
@@ -664,6 +665,25 @@ export function markModeNoteSeen(data) {
 /** @param {Object|null} data @returns {boolean} True when the mode note has been shown */
 export function hasSeenModeNote(data) {
     return isPlainObject(data) && data.modeNoteSeen === true;
+}
+
+/**
+ * The user who had the timer before it had two buttons has been told, once,
+ * that its button is now the Stopwatch and that a Timer counts down (version
+ * 1.1.0, Dec 2026; taskTimerPlugin.js). Kept like modeNoteSeen.
+ * @param {Object} data
+ * @returns {boolean} True when it was not marked before
+ */
+export function markStopwatchNoteSeen(data) {
+    ensureTimerData(data);
+    if (data.stopwatchNoteSeen === true) return false;
+    data.stopwatchNoteSeen = true;
+    return true;
+}
+
+/** @param {Object|null} data @returns {boolean} True when the Stopwatch note has been shown */
+export function hasSeenStopwatchNote(data) {
+    return isPlainObject(data) && data.stopwatchNoteSeen === true;
 }
 
 /**

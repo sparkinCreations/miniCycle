@@ -210,6 +210,7 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTIFICATION_SLOW: 5000,       // 5000ms - Slow notification (critical errors, init failures)
     NOTIFICATION_EXTRA_LONG: 6000, // 6000ms - Extra-long notification (migration, milestones)
     NOTIFICATION_PERSISTENT: 8000, // 8000ms - Near-persistent notification (data loss warnings)
+    TASK_TIMER_STOPWATCH_NOTE: 9000, // 9000ms - Task Timer plugin: the one-time notification to someone who had the timer before 1.1.0, saying its button is now the Stopwatch and that a Timer counts down. Two sentences, read once
     TASK_TIMER_TIMES_UP: 8000,     // 8000ms - Task Timer plugin: the "Time's up" notification when a countdown reaches 0:00. It says the timer keeps counting, so it stays as long as the mode note
     TASK_TIMER_MODE_NOTE: 8000,    // 8000ms - Task Timer plugin: the one-time notification saying To-Do mode and the cycle modes keep separate times. Two sentences (three when a To-Do task was stopped by the switch), read once, so it stays longer than an ordinary notification
     PLUGIN_ANNOUNCEMENT_DELAY: 1500, // 1500ms - After the app is on screen, how long ui/pluginAnnouncement.js waits before offering a new plugin to a returning user: launch notifications and dialogs (an update, a restore) get there first, and the routine is drawn before anything covers it

@@ -1239,11 +1239,11 @@ export async function runPluginControllerTests(resultsDiv) {
     await test('Task Timer describes its introduction before it is added, in the open routine\'s mode', () => {
         const doc = createDocument();
         const intro = taskTimerPlugin.describeIntro(() => doc);
-        if (!intro || intro.slides.length !== 3) throw new Error('three slides expected');
+        if (!intro || intro.slides.length !== 4) throw new Error('four slides expected');
         for (const slide of intro.slides) {
             if (!(slide.render() instanceof HTMLElement)) throw new Error('a slide did not draw');
         }
-        const title = () => intro.slides[1].titleKey();
+        const title = () => intro.slides[2].titleKey();
         if (title() !== 'plugin.taskTimerIntroCycleTitle') throw new Error(`cycle mode: ${title()}`);
         doc.data.routine['routine-a'].deleteCheckedTasks = true;
         if (title() !== 'plugin.taskTimerIntroTodoTitle') throw new Error(`To-Do mode: ${title()}`);

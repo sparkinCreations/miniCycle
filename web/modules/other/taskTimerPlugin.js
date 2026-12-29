@@ -67,7 +67,7 @@ import {
     TIMER_DATA_VERSION, END_REASON, TODO_MODE, RUN_MODE,
     ensureTimerData, migrateTimerData,
     startTask, pauseTask, stopRoutine, startClock, closeInterrupted, checkpoint, deleteHistory,
-    clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote,
+    clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote, markStopwatchNoteSeen, hasSeenStopwatchNote,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
     isCycleClockRunning, hasOpenTiming, hasTodoTiming, isButtonShown, setButtonShown, TIMER_BUTTON,
     countdownSecondsOf, withCountdownSeconds, isCountdownRunning, isCountdownStarted, getCountdownRemaining,
@@ -94,6 +94,19 @@ export const TIMER_LINE_KIND = Object.freeze({ ASKING: 'asking', RUNNING: 'runni
 
 /** Where the running cycle time is shown (see the module header). */
 export const CYCLE_TIME_PLACE = Object.freeze({ LINE: 'line', STRIP: 'strip', NONE: 'none' });
+
+/** The version that brought the Stopwatch and the Timer (pluginCatalog.js). */
+const STOPWATCH_SINCE = '1.1.0';
+
+/** True when version `a` ("1.0.0") is older than `b`. Unreadable parts count as 0. */
+export function isOlderVersion(a, b) {
+    const parts = (v) => String(v).split('.').map(n => Number.parseInt(n, 10) || 0);
+    const [x, y] = [parts(a), parts(b)];
+    for (let i = 0; i < Math.max(x.length, y.length); i++) {
+        if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+    }
+    return false;
+}
 
 /** What the button beside a countdown does (its data-task-timer-countdown). */
 export const COUNTDOWN_ACTION = Object.freeze({ SET: 'set', RESET: 'reset' });
@@ -138,7 +151,7 @@ function formatClock(timestamp) {
 }
 
 // ----------------------------------------------------------------------
-// The introduction (ui/pluginIntroRegistry.js): three slides, each a small
+// The introduction (ui/pluginIntroRegistry.js): four slides, each a small
 // mock-up of the real part it explains, in the theme's colours. Decorative
 // (the dialog hides diagrams from screen readers); the sample tasks are
 // labels, so the pictures read in the user's language.
@@ -166,7 +179,13 @@ export function taskTimerIntroSlides(getState) {
      * one of the task's buttons, not on the row itself), the pause button
      * marked, and the time under the name.
      */
-    function introRowDiagram() {
+    /**
+     * A task with its buttons open: edit, repeat, delete, then the timer's
+     * Stopwatch (clock + play / pause) and Timer (hourglass + play / pause) as
+     * the rows draw them, the one being used pressed; under the name, its time.
+     * @param {'stopwatch'|'countdown'} using - Which of the two is running
+     */
+    function introRowDiagram(using) {
         const task = el('div', DOM_CLASSES.TASK_TIMER_INTRO_TASK);
         const bar = el('div', DOM_CLASSES.TASK_TIMER_INTRO_BAR);
         for (const icon of ['edit', 'repeat', 'trash']) {
@@ -174,14 +193,19 @@ export function taskTimerIntroSlides(getState) {
             button.appendChild(createIconElement(icon));
             bar.appendChild(button);
         }
-        const pause = el('span', `${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON} ${DOM_CLASSES.ACTIVE}`);
-        pause.appendChild(createIconElement('pause'));
-        bar.appendChild(pause);
+        for (const [kind, mark] of [[TIMER_BUTTON.STOPWATCH, 'clock'], [TIMER_BUTTON.COUNTDOWN, 'hourglass']]) {
+            const pressed = kind === using;
+            const button = el('span', `${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON} ${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}${pressed ? ` ${DOM_CLASSES.ACTIVE}` : ''}`);
+            button.append(createIconElement(mark, DOM_CLASSES.PLUGIN_TASK_BTN_MARK), createIconElement(pressed ? 'pause' : 'play'));
+            bar.appendChild(button);
+        }
         const row = el('div', DOM_CLASSES.TASK_TIMER_INTRO_ROW);
         const name = el('div', DOM_CLASSES.TASK_TIMER_INTRO_NAME);
         name.appendChild(el('span', '', getLabel('plugin.taskTimerIntroSampleTask')));
+        const counting = using === TIMER_BUTTON.COUNTDOWN;
         const note = el('span', `${DOM_CLASSES.TASK_TIMER_NOTE} ${DOM_CLASSES.TASK_TIMER_NOTE_RUNNING}`);
-        note.append(introIcon('clock'), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(42 * 1000)));
+        note.append(introIcon(counting ? 'hourglass' : 'clock'),
+            el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration((counting ? 4 * 60 + 18 : 42) * 1000)));
         name.appendChild(note);
         row.append(el('span', DOM_CLASSES.TASK_TIMER_INTRO_CHECK), name);
         task.append(bar, row);
@@ -242,7 +266,12 @@ export function taskTimerIntroSlides(getState) {
 
     function introSlides() {
         return [
-            { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: introOpenButtonsKey, render: introRowDiagram },
+            { titleKey: 'plugin.taskTimerIntroTimeTitle', bodyKey: introOpenButtonsKey, render: () => introRowDiagram(TIMER_BUTTON.STOPWATCH) },
+            {
+                titleKey: 'plugin.taskTimerIntroTimerTitle',
+                bodyKey: () => (introTodo() ? 'plugin.taskTimerIntroTimerBodyTodo' : 'plugin.taskTimerIntroTimerBody'),
+                render: () => introRowDiagram(TIMER_BUTTON.COUNTDOWN)
+            },
             {
                 titleKey: () => (introTodo() ? 'plugin.taskTimerIntroTodoTitle' : 'plugin.taskTimerIntroCycleTitle'),
                 bodyKey: () => (introTodo() ? 'plugin.taskTimerIntroTodoBody' : 'plugin.taskTimerIntroCycleBody'),
@@ -1694,6 +1723,22 @@ export function createTaskTimer(host, env = {}) {
 
         reconcile();
         refreshUI();
+        tellAboutStopwatch();
+    }
+
+    /**
+     * Once, to someone who had the timer before 1.1.0 (its data says so):
+     * the button they knew is now the Stopwatch, and there is a Timer. Someone
+     * adding it now is stamped 1.1.0 by the add and is never told.
+     */
+    function tellAboutStopwatch() {
+        const stored = host.getLastUsedVersion();
+        if (typeof stored !== 'string' || !isOlderVersion(stored, STOPWATCH_SINCE) || hasSeenStopwatchNote(read())) return;
+        enqueue(async () => {
+            if (await mutate(data => markStopwatchNoteSeen(data), { adopt: false })) {
+                host.notify(getLabel('plugin.taskTimerStopwatchNote'), 'info', UI_TIMEOUTS.TASK_TIMER_STOPWATCH_NOTE);
+            }
+        });
     }
 
     /** Everything that must go even if unload() failed halfway. Safe to run twice. */

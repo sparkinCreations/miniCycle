@@ -31,7 +31,7 @@ import {
 import {
     TASK_TIMER_ID, TASK_TIMER_OPTION_ID, TASK_TIMER_COUNTDOWN_OPTION_ID, TASK_TIMER_COUNTDOWN_NOTE_ID, COUNTDOWN_ACTION, TASK_TIMER_FOOTER_ID, TASK_TIMER_HISTORY_TAB_ID,
     TASK_TIMER_LINE_ID, TASK_TIMER_NOTE_ID, TASK_TIMER_RESET_ID, TASK_TIMER_STRIP_SETTING, TASK_TIMER_START_NEXT_SETTING, CYCLE_TIME_PLACE, TIMER_LINE_KIND,
-    createTaskTimer, initTaskTimerPlugin
+    createTaskTimer, initTaskTimerPlugin, isOlderVersion
 } from '../modules/other/taskTimerPlugin.js';
 import {
     registerHelpLine, getHelpLine, refreshHelpLines, setHelpLineListener, isHelpWindowOn, clearHelpLines
@@ -880,13 +880,20 @@ export async function runTaskTimerTests(resultsDiv) {
     // === PLUGIN ===
     resultsDiv.innerHTML += '<h4 class="test-section">🔌 Plugin in the host</h4>';
 
-    await test('its introduction: three slides, and the first says how THIS user opens a task\'s buttons', async () => {
+    await test('its introduction: four slides (Stopwatch, Timer, cycle clock, times), and the first says how THIS user opens a task\'s buttons', async () => {
         // A tap on a task completes it, so the slide may never say "tap the task"
         // (Dec 2026). Three dots on → ⋮; off with a mouse → hover; off on touch → long press.
         const world = await createWorld();
         const intro = getPluginIntro(TASK_TIMER_ID);
         equal(!!intro, true, 'registered on load');
-        equal(intro.slides.length, 3, 'three slides');
+        equal(intro.slides.length, 4, 'four slides');
+        equal(intro.slides[1].titleKey, 'plugin.taskTimerIntroTimerTitle', 'the second is the Timer\'s');
+        const timerPicture = intro.slides[1].render();
+        equal(timerPicture.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`).textContent, '4:18', 'it shows a countdown');
+        equal(timerPicture.querySelectorAll(`.${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}`).length, 2, 'the Stopwatch and Timer buttons, as the rows draw them');
+        for (const key of ['plugin.taskTimerIntroTimeBodyHover', 'plugin.taskTimerIntroTimeBodyLongPress']) {
+            if (!/Start stopwatch/.test(getLabel(key)) || /Start timer/.test(getLabel(key))) throw new Error(`${key} still names the old Start timer button`);
+        }
         const firstKey = () => intro.slides[0].bodyKey();
         await world.change(state => { state.settings = { ...state.settings, showThreeDots: true }; });
         equal(firstKey(), 'plugin.taskTimerIntroTimeBodyThreeDots', 'three dots on');
@@ -1892,12 +1899,14 @@ export async function runTaskTimerTests(resultsDiv) {
     await test('the intro\'s cycle slide follows the open routine\'s mode', async () => {
         const world = await createWorld();
         const intro = getPluginIntro(TASK_TIMER_ID);
-        equal(intro.slides[1].titleKey(), 'plugin.taskTimerIntroCycleTitle', 'cycle mode');
+        equal(intro.slides[2].titleKey(), 'plugin.taskTimerIntroCycleTitle', 'cycle mode');
+        equal(intro.slides[1].bodyKey(), 'plugin.taskTimerIntroTimerBody', 'the Timer starts again every cycle');
         await world.change(state => { state.data.routine[R].deleteCheckedTasks = true; });
-        equal(intro.slides[1].titleKey(), 'plugin.taskTimerIntroTodoTitle', 'To-Do mode title');
-        equal(intro.slides[1].bodyKey(), 'plugin.taskTimerIntroTodoBody', 'To-Do mode text');
-        equal(intro.slides[2].bodyKey(), 'plugin.taskTimerIntroTimesBodyTodo', 'Times slide too');
-        equal(intro.slides[1].render().querySelector(`.${DOM_CLASSES.TASK_TIMER_LABEL}`).textContent, getLabel('plugin.taskTimerTotal'), 'the picture says Total');
+        equal(intro.slides[2].titleKey(), 'plugin.taskTimerIntroTodoTitle', 'To-Do mode title');
+        equal(intro.slides[2].bodyKey(), 'plugin.taskTimerIntroTodoBody', 'To-Do mode text');
+        equal(intro.slides[1].bodyKey(), 'plugin.taskTimerIntroTimerBodyTodo', 'the Timer slide: only Reset starts it again');
+        equal(intro.slides[3].bodyKey(), 'plugin.taskTimerIntroTimesBodyTodo', 'Times slide too');
+        equal(intro.slides[2].render().querySelector(`.${DOM_CLASSES.TASK_TIMER_LABEL}`).textContent, getLabel('plugin.taskTimerTotal'), 'the picture says Total');
     });
 
     // === WHERE THE CYCLE TIME SHOWS ===
@@ -2647,6 +2656,24 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.timer().noticeDueAt(), null, 'Reset: dropped');
         await world.play('task-2');
         equal(world.timer().noticeDueAt(), null, 'the Stopwatch alone: none');
+    });
+
+    await test('someone who had the timer before 1.1.0 is told once that its button is now the Stopwatch; someone adding it now is not', async () => {
+        const note = getLabel('plugin.taskTimerStopwatchNote');
+        equal(note.includes('Stopwatch') && note.includes('Customize Task Buttons'), true, 'the note says what changed and where');
+        const doc = createDocument();
+        doc.plugins = { [TASK_TIMER_ID]: { requestedEnabled: true, enabledRoutineIds: [R], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: null } };
+        const before = await createWorld({ document: doc, add: false });
+        equal(before.notices.filter(n => n.message === note).length, 1, 'told');
+        equal(before.notices.find(n => n.message === note).duration, UI_TIMEOUTS.TASK_TIMER_STOPWATCH_NOTE, 'kept long enough to read');
+        equal(before.data().stopwatchNoteSeen, true, 'remembered');
+        await before.manager.disable(TASK_TIMER_ID);
+        await before.controller.syncWithState();
+        await before.settle();
+        equal(before.notices.filter(n => n.message === note).length, 1, 'once');
+        const fresh = await createWorld();
+        equal(fresh.notices.some(n => n.message === note), false, 'a new user is not told');
+        equal(isOlderVersion('1.0.0', '1.1.0') && !isOlderVersion('1.1.0', '1.1.0') && !isOlderVersion('2.0', '1.1.0') && isOlderVersion('1.0.9', '1.1'), true, 'version order');
     });
 
     // === START THE NEXT TASK AUTOMATICALLY ===

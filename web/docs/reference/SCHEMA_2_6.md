@@ -503,6 +503,7 @@ Each task object in the `tasks` array:
 | `priority` | string\|null | Priority LEVEL: `'high'` / `'medium'` / `'low'` / `null`. No colour is stored — the row shows the active theme's swatch for the level (`vocabThemeManager.getTaskPriorityColor`) |
 | `dueDate` | string\|null | Due date in ISO format |
 | `dueTime` | string\|null | Due time `"HH:MM"` (24-hour, local), only beside a `dueDate`; absent in data written before Oct 2026 |
+| `plugins` | object | Optional (Dec 2026). Plugins' per-task values, one key per plugin id: `{ taskTimer: { countdownSeconds: 1500 } }` (Task Timer's countdown length; the 300-second default is never stored). Absent when no plugin set anything. Checked by `utils/pluginData.js` `normalizeTaskPlugins` (valid plugin ids, plain JSON, `PLUGIN_STORAGE.MAX_TASK_BYTES`), written only through the plugin host's `updateTaskData`. It is part of how the routine is set up, so it travels with the task: recurring templates (and the tasks they bring back), `.mcyc` files, duplicates, backups. Unlike `state.plugins` (a plugin's running data), nothing in core reads it |
 | `remindersEnabled` | boolean | Task-specific reminder toggle |
 | `recurring` | boolean | Whether task is recurring |
 | `recurringSettings` | object | Recurring task configuration (`{}` when not recurring) |

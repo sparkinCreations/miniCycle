@@ -68,7 +68,9 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
     Object.freeze({
         id: 'taskTimer',
         moduleName: 'taskTimerPlugin',
-        version: '1.0.0',
+        // 1.1.0 (Dec 2026): two buttons, the Stopwatch and the Timer. Data
+        // stamped with an older version belongs to someone told once (taskTimerPlugin).
+        version: '1.1.0',
         dataVersion: 1,             // TIMER_DATA_VERSION in taskTimerModel.js; a test keeps the two equal
         icon: 'clock',
         nameKey: 'plugin.taskTimerName',

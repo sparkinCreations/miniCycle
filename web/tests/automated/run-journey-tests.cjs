@@ -7523,6 +7523,139 @@ async function journeyTimeFormatEverywhere(browser, baseURL) {
 // shows the task the timer moved to. The card goes on from the task last
 // checked off while it is loaded (Focus View); in Home View it is not, so the
 // list steps here are taken in Focus View's Routine tab.
+// The Timer (Task Timer 1.1.0, Dec 2026): chosen in Customize Task Buttons,
+// set through its dialog, started from its own button, left where it is by a
+// check-off, put back by Reset; its length is kept on the task, through a
+// reload and into the .mcyc file.
+async function journeyTimerCountdown(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const stored = () => page.evaluate(() => {
+        const d = JSON.parse(localStorage.getItem('miniCycleData'));
+        const id = d.appState.activeRoutineId;
+        const data = d.plugins?.taskTimer?.data || {};
+        const task = d.data.routine[id].tasks.find(t => t.id === 'ct2');
+        return {
+            chosen: data.buttons?.[id]?.countdown === true,
+            length: task?.plugins?.taskTimer?.countdownSeconds ?? null,
+            completed: task?.completed === true,
+            timing: data.running?.task?.taskId ?? null,
+            countdown: data.countdowns?.[id]?.ct2 ?? null
+        };
+    });
+    const until = (test) => page.waitForFunction(test, null, { timeout: 8000 }).then(() => true, () => false);
+    const row = (sel) => `#taskList .task[data-task-id="ct2"] ${sel}`;
+    const noteText = () => page.evaluate(() => {
+        const note = document.querySelector('#taskList .task[data-task-id="ct2"] .task-timer-countdown');
+        return note ? { time: note.querySelector('.task-timer-time').textContent, button: note.querySelector('[data-task-timer-countdown]').textContent } : null;
+    });
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done', taskTabIntroduced: true,
+                pluginAnnouncementsSeen: { taskTimer: true }, pluginIntrosSeen: { taskTimer: true } });
+            const id = d.appState.activeRoutineId;
+            const r = d.data.routine[id];
+            r.autoReset = false; r.deleteCheckedTasks = false; r.recurringTemplates = {};
+            r.tasks = [['ct1', 'Stretch'], ['ct2', 'Read']].map(([tid, text]) => (
+                { id: tid, text, completed: false, priority: null, remindersEnabled: false, recurring: false, recurringSettings: {}, autoClear: { cycle: false, todo: true }, schemaVersion: 2 }));
+            d.plugins = { taskTimer: { requestedEnabled: true, enabledRoutineIds: [id], lastUsedPluginVersion: '1.1.0', dataVersion: 1, data: {} } };
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.waitForSelector(row('.plugin-task-btn'), { state: 'attached', timeout: 10000 });
+        record('before it is chosen, no countdown on the rows', (await noteText()) === null, JSON.stringify(await noteText()));
+
+        // Customize Task Buttons → Task Timer's box → Timer.
+        await openMenu(page).catch(() => {});
+        await page.waitForTimeout(300);
+        await page.evaluate(() => document.getElementById('menu-task-options')?.click());
+        await page.waitForSelector('dialog[open]#task-options-customizer-modal [data-plugin-choice-toggle="taskTimer.countdown"]', { state: 'attached', timeout: 8000 });
+        const box = await page.evaluate(() => {
+            const toggle = (id) => document.querySelector(`#task-options-customizer-modal [data-plugin-choice-toggle="${id}"]`);
+            return { stopwatch: toggle('taskTimer.playPause')?.checked, timer: toggle('taskTimer.countdown')?.checked };
+        });
+        record('Task Timer\'s box: Stopwatch checked, Timer not', box.stopwatch === true && box.timer === false, JSON.stringify(box));
+        await page.evaluate(() => document.querySelector('#task-options-customizer-modal [data-plugin-choice-toggle="taskTimer.countdown"]').click());
+        record('checking Timer is kept for the routine', await until(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            return d.plugins?.taskTimer?.data?.buttons?.[d.appState.activeRoutineId]?.countdown === true;
+        }), JSON.stringify(await stored()));
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(500);
+        await page.waitForSelector(row('.task-timer-countdown'), { state: 'attached', timeout: 8000 }).catch(() => {});
+        const shown = await noteText();
+        record('every task shows its countdown at 5:00 with Set timer', !!shown && shown.time === '5:00' && shown.button === 'Set timer', JSON.stringify(shown));
+
+        // Set timer → 25 min → Set.
+        await clickEl(page, row('[data-task-timer-countdown]'));
+        await page.waitForSelector('dialog.countdown-dialog[open]', { timeout: 8000 });
+        await clickEl(page, 'dialog.countdown-dialog [data-countdown-preset="1500"]');
+        await clickEl(page, 'dialog.countdown-dialog .mini-modal-buttons .btn-primary');
+        record('the length is kept on the task', await until(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            return d.data.routine[d.appState.activeRoutineId].tasks.find(t => t.id === 'ct2')?.plugins?.taskTimer?.countdownSeconds === 1500;
+        }), JSON.stringify(await stored()));
+        await page.waitForTimeout(300);
+        record('…and shown: 25:00', (await noteText())?.time === '25:00', JSON.stringify(await noteText()));
+
+        // Timer ▶ (its own button, among the task's buttons).
+        await page.evaluate(() => document.querySelector('#taskList .task[data-task-id="ct2"] [data-plugin-option="taskTimer.countdown"]').click());
+        record('Timer ▶ times the task and starts its countdown', await until(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            const data = d.plugins?.taskTimer?.data;
+            return data?.running?.task?.taskId === 'ct2' && typeof data?.countdowns?.[d.appState.activeRoutineId]?.ct2?.armedAt === 'number';
+        }), JSON.stringify(await stored()));
+        await page.waitForTimeout(1300);
+        const running = await noteText();
+        record('it counts down, and Set timer is now Reset', !!running && running.time !== '25:00' && running.time.startsWith('24:') && running.button === 'Reset', JSON.stringify(running));
+
+        // Checked off: stopped where it was, not reset.
+        await clickEl(page, row('input[type="checkbox"]'));
+        await until(() => JSON.parse(localStorage.getItem('miniCycleData')).plugins?.taskTimer?.data?.running?.task == null);
+        const after = await stored();
+        record('checking it off stops the countdown but keeps it', after.completed && after.countdown && after.countdown.armedAt === null && after.countdown.spentMs > 0, JSON.stringify(after));
+        await clickEl(page, row('input[type="checkbox"]'));
+        const unchecked = await until(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            return d.data.routine[d.appState.activeRoutineId].tasks.find(t => t.id === 'ct2')?.completed === false;
+        });
+        const afterUncheck = await stored();
+        record('unchecking leaves it too', unchecked && !!afterUncheck.countdown && afterUncheck.countdown.spentMs === after.countdown.spentMs, JSON.stringify(afterUncheck));
+
+        // Reset.
+        await clickEl(page, row('[data-task-timer-countdown="reset"]'));
+        record('Reset puts it back to full length', await until(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            return !d.plugins?.taskTimer?.data?.countdowns?.[d.appState.activeRoutineId]?.ct2;
+        }), JSON.stringify(await stored()));
+        await page.waitForTimeout(300);
+        const reset = await noteText();
+        record('…showing 25:00 and Set timer', reset?.time === '25:00' && reset?.button === 'Set timer', JSON.stringify(reset));
+
+        // A reload, and the routine as a .mcyc file.
+        await page.reload();
+        await bootApp(page);
+        await page.waitForSelector(row('.task-timer-countdown'), { state: 'attached', timeout: 10000 }).catch(() => {});
+        record('after a reload the task still has its 25:00', (await noteText())?.time === '25:00', JSON.stringify(await noteText()));
+        const exported = await page.evaluate(async () => {
+            const url = (x) => (globalThis.__MC_MODULE_MAP && globalThis.__MC_MODULE_MAP[x]) || `${x}?v=${globalThis.APP_VERSION}`;
+            const { buildMcycPayload } = await import(url('/modules/utils/mcycPayload.js'));
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            const id = d.appState.activeRoutineId;
+            const payload = buildMcycPayload(id, d.data.routine[id], { includeHistory: false });
+            return payload.tasks.map(t => ({ id: t.id, plugins: t.plugins || null }));
+        });
+        record('the .mcyc file carries the length, and only on that task',
+            exported.find(t => t.id === 'ct2')?.plugins?.taskTimer?.countdownSeconds === 1500 && exported.find(t => t.id === 'ct1')?.plugins === null, JSON.stringify(exported));
+        record('no starved dependencies', page.__diWarnings.length === 0, `DI warnings: ${page.__diWarnings.join(' | ')}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'the Timer counts down, resets, and travels with its task', failures };
+}
+
 async function journeyTimerStartsNextTask(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
@@ -7552,7 +7685,7 @@ async function journeyTimerStartsNextTask(browser, baseURL) {
             r.autoReset = false; r.deleteCheckedTasks = false; r.recurringTemplates = {};
             r.tasks = [['nt1', 'Stretch'], ['nt2', 'Coffee'], ['nt3', 'Read']].map(([tid, text]) => (
                 { id: tid, text, completed: false, priority: null, remindersEnabled: false, recurring: false, recurringSettings: {}, autoClear: { cycle: false, todo: true }, schemaVersion: 2 }));
-            d.plugins = { taskTimer: { requestedEnabled: true, enabledRoutineIds: [id], lastUsedPluginVersion: '1.0.0', dataVersion: 1, data: {} } };
+            d.plugins = { taskTimer: { requestedEnabled: true, enabledRoutineIds: [id], lastUsedPluginVersion: '1.1.0', dataVersion: 1, data: {} } };
             return JSON.stringify(d);
         });
         await reloadWithSeed(page, doc);
@@ -9983,6 +10116,7 @@ const JOURNEYS = [
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },
     { name: 'the timer starts the next task when its task is checked off, and the Task card agrees', fn: journeyTimerStartsNextTask },
+    { name: 'the Timer counts down, resets, and travels with its task', fn: journeyTimerCountdown },
     { name: 'Time Format: Automatic follows the device, 12- and 24-hour show and take every time that way', fn: journeyTimeFormatEverywhere },
     { name: 'pre-2.5 leftovers are never migrated or deleted', fn: journeyLegacyLeftoversUntouched },
     { name: 'priority levels follow the theme', fn: journeyPriorityLevelsFollowTheme },

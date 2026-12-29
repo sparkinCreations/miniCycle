@@ -724,6 +724,12 @@ class PluginManager {
                     && Array.isArray(ns.enabledRoutineIds) && ns.enabledRoutineIds.includes(routineId);
             },
 
+            /** @returns {string|null} The plugin version that last wrote this plugin's data (lastUsedPluginVersion), or null */
+            getLastUsedVersion: () => {
+                const ns = getPluginNamespace(readState(), pluginId);
+                return ns ? ns.lastUsedPluginVersion : null;
+            },
+
             /** @returns {number|null} The `dataVersion` of the stored data, or null when the plugin was never added */
             getDataVersion: () => {
                 const ns = getPluginNamespace(readState(), pluginId);

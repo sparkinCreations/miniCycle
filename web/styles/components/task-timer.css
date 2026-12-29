@@ -371,6 +371,13 @@ body.focus-mode .task-timer-strip {
 }
 
 /* The button the slide is about: the play / pause button, as it looks while timing. */
+/* The Stopwatch and Timer buttons carry two icons (clock / hourglass, then
+   play / pause), as on the rows (task-options.css .plugin-task-btn--marked). */
+.task-timer-intro-button.plugin-task-btn--marked {
+    width: 40px;
+    gap: var(--space-0-5);
+}
+
 .task-timer-intro-button.active {
     background: var(--btn-primary-bg);
     color: var(--btn-primary-text);
