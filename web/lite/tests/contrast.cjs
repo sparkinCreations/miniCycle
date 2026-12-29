@@ -21,8 +21,7 @@
  * Not measured: emoji (they ignore `color`), text clipped by a scrolling
  * ancestor, and anything covered by something else at its centre.
  *
- * Added Dec 2026 with the contrast fixes in miniCycle-lite-polish.css (the
- * "Contrast" section at its end), after an audit found 70+ items below minimum.
+ * Added Dec 2026, after an audit found 70+ items below minimum.
  */
 
 const HIDE_TEXT = [

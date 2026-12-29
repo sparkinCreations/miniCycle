@@ -1,3 +1,4 @@
+// GENERATED from web/lite/ by web/scripts/build-chrome-lite.cjs. Do not edit: change web/lite/ (or the script) and rebuild.
 // ES5 toast implementation - Single notification mode (replaces instead of stacking)
 (function () {
   var wrapId = 'mc-toast-wrap';
@@ -15,10 +16,12 @@
     return el;
   }
   function iconFor(type) {
-    if (type === 'success') return '✅';
-    if (type === 'warning') return '⚠️';
-    if (type === 'error')   return '❌';
-    return 'ℹ️';
+    // Line icons from the main script (loaded just above this block).
+    var icons = window.LITE_ICONS || {};
+    if (type === 'success') return icons.check || '';
+    if (type === 'warning') return icons.warning || '';
+    if (type === 'error')   return icons.error || '';
+    return icons.info || '';
   }
   function removeCurrentToast() {
     if (currentTimeout) {
@@ -58,7 +61,7 @@
       var close = document.createElement('button');
       close.className = 'mc-toast-close';
       close.setAttribute('aria-label', 'Close notification');
-      close.innerHTML = '×';
+      close.innerHTML = (window.LITE_ICONS && window.LITE_ICONS.close) || '&times;';
       close.onclick = function () {
         removeCurrentToast();
       };

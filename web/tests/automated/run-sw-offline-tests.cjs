@@ -68,6 +68,26 @@ function assertPrecacheCoversCss() {
     return imported.filter(f => !precached.has(f));
 }
 
+// Same guard for Lite. It is the page the worker serves when the full app cannot
+// boot offline (the emergency shell), so a user can land on it without ever
+// having loaded it online: whatever its HTML loads must be precached, not left
+// to the runtime cache. Dec 2026: its second stylesheet of the time (every
+// contrast fix) and the header wordmark were not.
+function assertPrecacheCoversLite() {
+    const html = fs.readFileSync(path.join(WEB_ROOT, 'lite', 'miniCycle-lite.html'), 'utf8');
+    const sw = fs.readFileSync(path.join(WEB_ROOT, 'service-worker.js'), 'utf8');
+    const precached = new Set((sw.match(/'\.\/[^'?]+/g) || []).map(s => s.slice(3)));
+    const refs = new Set();
+    const tag = /<(?:link|script|img)\b[^>]*?\b(?:href|src)="([^"]+)"/g;
+    let m;
+    while ((m = tag.exec(html))) {
+        if (/^(?:[a-z]+:)?\/\//i.test(m[1])) continue;                 // another origin
+        const rel = path.posix.normalize('lite/' + m[1].split(/[?#]/)[0]);
+        if (rel !== 'service-worker.js') refs.add(rel);
+    }
+    return [...refs].filter(f => !precached.has(f));
+}
+
 // Reload and wait for the app to report booted; returns { ok, ms }.
 // The page's recent console lines, for the diagnostics a failure prints.
 const consoleTail = new WeakMap();
@@ -129,6 +149,10 @@ async function run() {
     console.log(`\n${colors.cyan}▸ precache drift guard${colors.reset}`);
     const moduleDrift = assertPrecacheCoversModules();
     const cssDrift = assertPrecacheCoversCss();
+    const liteDrift = assertPrecacheCoversLite();
+    liteDrift.forEach(f => { console.log(`   ${colors.red}❌ Lite file not precached: ${f}${colors.reset}`); failures.push(`precache missing Lite file: ${f}`); });
+    if (liteDrift.length) console.log(`      ${colors.yellow}→ add it to LITE_SHELL in service-worker.js${colors.reset}`);
+    else console.log(`   ${colors.green}✅${colors.reset} ${colors.gray}precache covers every file the Lite page loads${colors.reset}`);
     if (moduleDrift.length === 0 && cssDrift.length === 0) {
         console.log(`   ${colors.green}✅${colors.reset} ${colors.gray}precache covers every boot-graph module and @imported stylesheet${colors.reset}`);
     } else {
@@ -384,6 +408,102 @@ async function run() {
     } finally {
         await ctx2.close();
         if (srv2) await srv2.close();
+    }
+
+    // ── Test 4b: Lite offline, never visited online ──────────────────────────
+    // The worker serves Lite when the full app cannot boot offline, so its files
+    // must come from the precache: this user only ever opened the full app.
+    console.log(`\n${colors.cyan}▸ Lite offline, never opened online: script, stylesheet and logo${colors.reset}`);
+    let srvL;
+    const ctxL = await browser.newContext();
+    try {
+        srvL = await startStaticServer(WEB_ROOT, PORT - 4);
+        const pL = await ctxL.newPage();
+        await pL.goto(`${srvL.url}/miniCycle.html`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await pL.waitForFunction(() => document.documentElement.dataset.appLoaded === 'true', null, { timeout: 30000 });
+        await pL.evaluate(() => navigator.serviceWorker.ready);
+        await pL.waitForFunction(async () => { for (const n of await caches.keys()) { if (await (await caches.open(n)).match('./lite/miniCycle-lite-scripts.js')) return true; } return false; }, null, { timeout: 30000 });
+        await pL.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+        await pL.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
+        const liteUrl = `${srvL.url}/lite/miniCycle-lite.html`;
+        await srvL.close();
+        srvL = null;
+        await new Promise(r => setTimeout(r, 600));
+        await pL.goto(liteUrl, { waitUntil: 'load', timeout: 25000 }).catch(() => {});
+        const lite = await pL.evaluate(() => {
+            const rules = (name) => {
+                const sheet = Array.prototype.filter.call(document.styleSheets, (s) => (s.href || '').indexOf(name) !== -1)[0];
+                try { return sheet ? sheet.cssRules.length : 0; } catch (_) { return 0; }
+            };
+            const sheets = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), (l) => l.getAttribute('href').split('?')[0]);
+            const imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
+            return {
+                page: !!document.getElementById('mode-selector'),
+                script: typeof window.showNotification === 'function' && typeof window.autoSave === 'function',
+                sheets: sheets.length,
+                unstyled: sheets.filter((href) => rules(href) === 0),
+                images: imgs.length,
+                broken: imgs.filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.getAttribute('src'))
+            };
+        }).catch(() => ({}));
+        record('Lite opens offline with its script', !!(lite.page && lite.script), lite.page ? (lite.script ? '' : 'the script did not load') : 'the Lite page did not load');
+        record('…every stylesheet it links', lite.sheets > 0 && lite.unstyled.length === 0, lite.sheets ? (lite.unstyled.join(', ') || `${lite.sheets} loaded`) : 'no stylesheet found');
+        record('…and every image', lite.images > 0 && lite.broken.length === 0, lite.images ? (lite.broken.join(', ') || `${lite.images} loaded`) : 'no image found');
+    } catch (e) {
+        console.error(`\n${colors.red}❌ Test 4b errored: ${e.message}${colors.reset}`);
+        failures.push(`Lite offline run error: ${e.message}`);
+    } finally {
+        await ctxL.close();
+        if (srvL) await srvL.close();
+    }
+
+    // ── Test 4c: Lite after a release — the new page, not the previous one ────
+    // activate keeps the previous release's caches as an offline fallback, and
+    // caches.match() searches oldest first, so the previous Lite page was
+    // served on every load after a release. Lite has no verifyVersionFresh()
+    // to rescue it (Dec 2026: a phone stuck on Lite 2.099 after 2.1 shipped).
+    // Here an older cache holding a stale Lite page is planted ahead of the
+    // current one, as a release leaves it.
+    console.log(`\n${colors.cyan}▸ Lite after a release: served from this release's cache, not the previous one${colors.reset}`);
+    let srvU;
+    const ctxU = await browser.newContext();
+    try {
+        srvU = await startStaticServer(WEB_ROOT, PORT - 5);
+        const pU = await ctxU.newPage();
+        const liteUrl = `${srvU.url}/lite/miniCycle-lite.html`;
+        await pU.goto(liteUrl, { waitUntil: 'load', timeout: 30000 });
+        await pU.evaluate(() => navigator.serviceWorker.ready);
+        await pU.waitForFunction(async () => { for (const n of await caches.keys()) { if (await (await caches.open(n)).match('./lite/miniCycle-lite.html')) return true; } return false; }, null, { timeout: 30000 });
+        await pU.reload({ waitUntil: 'load', timeout: 30000 });
+        await pU.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 30000 });
+        const planted = await pU.evaluate(async (url) => {
+            const names = (await caches.keys()).filter((k) => k.indexOf('miniCycle-') === 0);
+            const current = names.filter((k) => k.indexOf('miniCycle-static-') === 0)[0];
+            const cache = await caches.open(current);
+            const saved = [];
+            for (const req of await cache.keys()) saved.push([req, await cache.match(req)]);
+            for (const k of names) await caches.delete(k);
+            // Created first, so caches.match() reaches it first.
+            const older = await caches.open('miniCycle-static-v0001');
+            await older.put(url, new Response('<!DOCTYPE html><html><head><title>stale</title></head><body id="stale-lite-page"></body></html>',
+                { headers: { 'Content-Type': 'text/html' } }));
+            const again = await caches.open(current);
+            for (const pair of saved) await again.put(pair[0], pair[1]);
+            return (await caches.keys()).join(', ');
+        }, liteUrl);
+        await pU.goto(liteUrl, { waitUntil: 'load', timeout: 25000 });
+        const served = await pU.evaluate(() => ({
+            stale: !!document.getElementById('stale-lite-page'),
+            current: !!document.getElementById('mode-selector')
+        }));
+        record('Lite is served from the current release, with an older copy still cached', served.current && !served.stale,
+            served.stale ? `the previous release's page was served (caches: ${planted})` : '');
+    } catch (e) {
+        console.error(`\n${colors.red}❌ Test 4c errored: ${e.message}${colors.reset}`);
+        failures.push(`Lite after-release run error: ${e.message}`);
+    } finally {
+        await ctxU.close();
+        if (srvU) await srvU.close();
     }
 
     // ── Test 5: Whack-a-Order offline — only once it is unlocked ─────────────

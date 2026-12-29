@@ -1,7 +1,6 @@
 /**
- * Visual baselines for miniCycle Lite — the guard for Phase 2 of CLEANUP_PLAN.md
- * (folding miniCycle-lite-polish.css into the base stylesheet must not move a
- * pixel). Each shot opens Lite in a fixed state and compares a screenshot to
+ * Visual baselines for miniCycle Lite — the guard for a CSS refactor that must
+ * not move a pixel. Each shot opens Lite in a fixed state and compares a screenshot to
  * baselines/<name>.png.
  *
  * Local-only by design: rendering depends on the machine's fonts, so baselines

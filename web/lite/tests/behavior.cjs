@@ -173,9 +173,36 @@ test('menu confirms: Delete All, Reset Stats (Escape keeps), Try Full Version (c
     assertEqual((await getState(page)).cycles, 0, 'confirm resets stats');
 
     await menuAction(page, 'try-full-version');
+    // The dialog used to say only "Your tasks will be preserved", and people
+    // expected the list to appear in the full app. It says where the list stays.
+    const handoff = await page.locator('#confirm-dialog-message').textContent();
+    assert(/stays here in Lite/.test(handoff) && /will not appear in the full version/.test(handoff),
+        `Try Full Version says the list stays in Lite (got "${handoff}")`);
     await page.locator('#confirm-dialog-cancel').click();
     assertEqual(await page.evaluate(() => localStorage.getItem('miniCycleForceFullVersion')), null,
         'cancel does not switch to the full version');
+});
+
+// Old Safari in private mode has localStorage but rejects every write. Until
+// Dec 2026 the theme toggle, the mode selector and Try Full Version wrote
+// unguarded, so the throw stopped each of them part-way (no redirect at all).
+test('storage that rejects writes: theme, mode and Try Full Version still work', async ({ open }) => {
+    const { page } = await open();
+    await page.route('**/miniCycle.html?*', (route) => route.fulfill({ contentType: 'text/html', body: '<title>full</title>' }));
+    await page.evaluate(() => {
+        Storage.prototype.setItem = function () { throw new Error('QuotaExceededError'); };
+    });
+
+    await page.locator('#quick-dark-toggle').click();
+    assert(await page.evaluate(() => document.body.className.indexOf('dark-mode') !== -1), 'dark mode applied');
+    assertEqual(await page.locator('#quick-dark-toggle').getAttribute('aria-label'), 'Switch to light mode', 'toggle label follows');
+
+    await setMode(page, 'manual-cycle');
+    await page.locator('#completeAll').waitFor({ state: 'visible' });
+
+    await menuAction(page, 'try-full-version');
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForURL(/miniCycle\.html\?.*source=lite/, { timeout: 8000 });
 });
 
 test('feedback modal: Cancel sits in the footer, below the fields (overlap regression)', async ({ open }) => {
@@ -215,6 +242,122 @@ test('mouse drag reorders, one undo step restores the order', async ({ open }) =
     assertEqual(texts(await getState(page)), ['Make bed', 'Drink water', 'Stretch', 'Review plan'], 'after undo');
 });
 
+// The drag itself (Dec 2026): the lifted row used to stay in its slot and jump
+// from one to the next; it now moves with the pointer.
+test('mouse drag: the lifted row follows the pointer and stays inside the list', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const rows = page.locator('#taskList .task');
+    const first = await rows.nth(0).boundingBox();
+    const startY = first.y + first.height / 2;
+    await page.mouse.move(first.x + 150, startY);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 150, startY + 12, { steps: 3 });
+    await page.mouse.move(first.x + 150, startY + 40, { steps: 4 });
+    const lifted = page.locator('#taskList .task-dragging');
+    const at = await lifted.boundingBox();
+    const centre = at.y + at.height / 2;
+    assert(Math.abs(centre - (startY + 40)) <= 6, `lifted row is under the pointer (row centre ${centre.toFixed(0)}, pointer ${(startY + 40).toFixed(0)})`);
+    assertEqual(await lifted.locator('.task-text').textContent(), 'Make bed', 'the row that was pressed is the one lifted');
+
+    // Far below the list: the row stops at the list's last slot.
+    await page.mouse.move(first.x + 150, startY + 900, { steps: 6 });
+    const list = await page.locator('#taskList').boundingBox();
+    const low = await lifted.boundingBox();
+    assert(low.y + low.height <= list.y + list.height + 8, 'lifted row does not leave the list');
+    await page.mouse.up();
+    assertEqual(texts(await getState(page)), ['Drink water', 'Stretch', 'Review plan', 'Make bed'], 'dropped at the end');
+    await page.waitForTimeout(600);
+    const leftovers = await page.evaluate(() => Array.prototype.filter.call(document.querySelectorAll('#taskList .task'),
+        (row) => row.style.transform || row.style.transition || /task-(dragging|dropped|holding)/.test(row.className)).length);
+    assertEqual(leftovers, 0, 'rows left with drag styles after the drop');
+});
+
+// Reported the day the redesign shipped: a task from the middle of the list could
+// not be dropped at the top. The lifted row stops at the top of the list, and
+// the old rule (its middle must pass the first row's middle) could never be met
+// from there when the rows are the same height.
+test('drag: a task from the middle can be dropped at the very top, by mouse and by touch', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const rows = page.locator('#taskList .task');
+    const third = await rows.nth(2).boundingBox();
+    const first = await rows.nth(0).boundingBox();
+    const x = third.x + 150;
+    await page.mouse.move(x, third.y + third.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x, third.y + third.height / 2 - 12, { steps: 3 });
+    await page.mouse.move(x, first.y + first.height / 2, { steps: 10 });   // onto the first row, no overshoot
+    await page.mouse.up();
+    assertEqual(texts(await getState(page)), ['Stretch', 'Make bed', 'Drink water', 'Review plan'], 'mouse: third task dropped on the first row lands first');
+
+    const touch = await open({ mode: 'manual-cycle' });
+    await touch.page.evaluate(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const all = document.querySelectorAll('#taskList .task');
+        const row = all[3];
+        const txt = row.querySelector('.task-text');
+        const from = row.getBoundingClientRect();
+        const to = all[0].getBoundingClientRect();
+        const fire = (type, y) => {
+            const t = new Touch({ identifier: 1, target: txt, clientX: from.left + 120, clientY: y });
+            txt.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+                touches: type === 'touchend' ? [] : [t], targetTouches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+        };
+        const startY = from.top + from.height / 2;
+        const endY = to.top + to.height / 2;
+        fire('touchstart', startY);
+        await sleep(450);
+        for (let i = 1; i <= 12; i++) { fire('touchmove', startY + (endY - startY) * i / 12); await sleep(20); }
+        fire('touchend', endY);
+        await sleep(200);
+    });
+    assertEqual(texts(await getState(touch.page)), ['Review plan', 'Make bed', 'Drink water', 'Stretch'], 'touch: last task dropped on the first row lands first');
+});
+
+// The list has no scroller of its own: the page scrolls. Until Dec 2026 the
+// drag still tried to scroll the list's container, so a long list could not be
+// reordered past the bottom of the screen.
+test('mouse drag: holding a task above the dock scrolls a long list', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 30; i++) tasks.push('Task ' + i);
+    const { page } = await open({ mode: 'manual-cycle', tasks, viewport: { width: 375, height: 667 } });
+    const first = await page.locator('#taskList .task').nth(0).boundingBox();
+    const dockTop = (await page.locator('#footer-container').boundingBox()).y;
+    await page.mouse.move(first.x + 150, first.y + first.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 150, first.y + first.height / 2 + 12, { steps: 3 });
+    await page.mouse.move(first.x + 150, dockTop - 10, { steps: 8 });
+    await page.waitForTimeout(1500);
+    const scrolled = await page.evaluate(() => window.pageYOffset);
+    await page.mouse.up();
+    assert(scrolled > 200, `the page scrolled while the task was held near the dock (scrolled ${scrolled}px)`);
+    const index = texts(await getState(page)).indexOf('Task 1');
+    assert(index > 8, `Task 1 travelled past the first screen (now at position ${index + 1})`);
+});
+
+test('touch: holding a task tints it before it lifts, and a tap does not', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const seen = await page.evaluate(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const row = document.querySelectorAll('#taskList .task')[0];
+        const txt = row.querySelector('.task-text');
+        const b = row.getBoundingClientRect();
+        const fire = (type) => {
+            const t = new Touch({ identifier: 1, target: txt, clientX: b.left + 120, clientY: b.top + b.height / 2 });
+            txt.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+                touches: type === 'touchend' ? [] : [t], targetTouches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+        };
+        const state = () => (/task-holding/.test(row.className) ? 'holding' : /task-dragging/.test(row.className) ? 'lifted' : 'idle');
+        const out = {};
+        fire('touchstart'); await sleep(60); out.tapAt60 = state();
+        fire('touchend'); await sleep(50); out.afterTap = state();
+        fire('touchstart'); await sleep(220); out.holdAt220 = state();
+        await sleep(230); out.holdAt450 = state();
+        fire('touchend'); await sleep(50); out.released = state();
+        return out;
+    });
+    assertEqual(seen, { tapAt60: 'idle', afterTap: 'idle', holdAt220: 'holding', holdAt450: 'lifted', released: 'idle' }, 'row state through a tap and a hold');
+});
+
 test('touch long-press drag reorders; sideways motion during it is not a swipe', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });
     const result = await page.evaluate(async () => {
@@ -230,13 +373,17 @@ test('touch long-press drag reorders; sideways motion during it is not a swipe',
                 changedTouches: [t],
             }));
         };
-        const x = b.left + 120, y = b.top + b.height / 2, step = b.height + 8;
+        // One row's pitch, measured: the rows have no gap between them now.
+        const next = document.querySelectorAll('#taskList .task')[1].getBoundingClientRect();
+        const x = b.left + 120, y = b.top + b.height / 2, step = next.top - b.top;
         fire('touchstart', x, y);
         await sleep(450);
         const lifted = /task-dragging/.test(row.className);
+        // A row gives way once the lifted row covers half of it: 1.2 rows down
+        // passes the next row's middle (at 0.5) and not the one after (at 1.5).
         fire('touchmove', x, y + step * 0.8); await sleep(30);
-        fire('touchmove', x - 140, y + step * 1.8); await sleep(30);
-        fire('touchend', x - 140, y + step * 1.8);
+        fire('touchmove', x - 140, y + step * 1.2); await sleep(30);
+        fire('touchend', x - 140, y + step * 1.2);
         await sleep(200);
         return { lifted };
     });
@@ -317,14 +464,60 @@ test('high-priority icon sits after the text; task names stay aligned', async ({
     assertEqual(Math.round(text.x), Math.round(otherText.x), 'task name aligned with other rows');
 });
 
-test('toast appears just below the mode selector (phone)', async ({ open }) => {
-    const { page } = await open({ viewport: { width: 375, height: 812 }, notifications: true });
-    await page.evaluate(() => window.showNotification('Test toast', 'info', 0));
-    await page.waitForTimeout(400);
-    const bar = await page.locator('.mobile-mode-selector-wrapper').boundingBox();
-    const toast = await page.locator('.mc-toast').boundingBox();
-    const gap = toast.y - (bar.y + bar.height);
-    assert(gap >= 0 && gap <= 16, `toast should sit 0–16px under the selector bar (gap ${gap.toFixed(1)}px)`);
+// A message rests on the dock. Before Dec 2026 it floated over the routine's
+// name and progress, the first thing a person reads.
+test('toast rests on the dock: clear of the routine header, the tabs and the bar (phone)', async ({ open }) => {
+    const { page } = await open({ viewport: { width: 375, height: 812 }, notifications: true, mode: 'manual-cycle' });
+    const gapAbove = async (selector) => {
+        await page.evaluate(() => window.showNotification('Test toast', 'info', 0));
+        await page.waitForTimeout(300);
+        const toast = await page.locator('.mc-toast').boundingBox();
+        const below = await page.locator(selector).boundingBox();
+        return { gap: below.y - (toast.y + toast.height), toast };
+    };
+    const tasks = await gapAbove('#mode-button');
+    assert(tasks.gap >= 0 && tasks.gap <= 16, `toast should sit 0–16px above the dock tabs (gap ${tasks.gap.toFixed(1)}px)`);
+    const head = await page.locator('.routine-head').boundingBox();
+    assert(tasks.toast.y > head.y + head.height, 'toast does not cover the routine header');
+
+    await page.locator('.dot[data-view="stats"]').click();
+    const stats = await gapAbove('.footer-nav-row');
+    assert(stats.gap >= 0 && stats.gap <= 16, `on Stats the toast sits 0–16px above the bar (gap ${stats.gap.toFixed(1)}px)`);
+
+    await page.locator('.dot[data-view="tasks"]').click();
+    await page.locator('#focus-toggle').click();
+    const focus = await gapAbove('#mode-button');
+    assert(focus.gap >= 0 && focus.gap <= 16, `in focus view the toast sits 0–16px above the dock tabs (gap ${focus.gap.toFixed(1)}px)`);
+});
+
+// One message per action was the old habit. A message is for what the page
+// does not already show.
+test('no toast for an action whose result is on screen (add, check, flag, move, mode, theme, undo)', async ({ open }) => {
+    const { page } = await open({ notifications: true, mode: 'manual-cycle' });
+    await page.evaluate(() => {
+        window.__toasts = [];
+        const original = window.showNotification;
+        window.showNotification = function (message) { window.__toasts.push(message); return original.apply(this, arguments); };
+    });
+    await checkTask(page, 0);
+    await taskOption(page, 1, 'priority-btn');
+    await taskOption(page, 1, 'move-down-btn');
+    await page.locator('#undo-btn').click();
+    await page.locator('#redo-btn').click();
+    await setMode(page, 'todo-mode');
+    await page.locator('#quick-dark-toggle').click();
+    await page.locator('#focus-toggle').click();
+    await page.locator('#focus-toggle').click(); // back out: full screen has no Add task
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Walk dog');
+    await page.keyboard.press('Enter');
+    await page.locator('#done-adding-tasks').click();
+    assertEqual(await page.evaluate(() => window.__toasts), [], 'toasts shown');
+
+    // A refusal still speaks.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalAddTask').click();
+    assertEqual(await page.evaluate(() => window.__toasts), ['Please enter a task'], 'an empty task is still refused out loud');
 });
 
 // ─── Image fallback & contrast (Dec 2026) ───────────────────────────────────────
@@ -438,7 +631,607 @@ async function contrastWalk(page, { emptyState }) {
     });
 });
 
+// ─── Mode menu and full screen ──────────────────────────────────────────────
+
+test('mode menu: opens from the tab, says what each mode does, ticks the current one, and sets the mode', async ({ open }) => {
+    const { page } = await open();
+    const menu = page.locator('#mode-menu');
+    const button = page.locator('#mode-button');
+    assert(!(await menu.isVisible()), 'menu starts closed');
+    assert(!(await page.locator('#mode-selector').isVisible()), 'the system dropdown is not shown once the menu is set up');
+    assertEqual((await button.textContent()).trim(), 'Auto Cycle', 'tab names the current mode');
+
+    await button.click();
+    assert(await menu.isVisible(), 'menu opens');
+    assertEqual(await button.getAttribute('aria-expanded'), 'true', 'tab says it is expanded');
+    const rows = await page.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#mode-menu .mode-option'), (o) => ({
+        name: o.querySelector('strong').textContent,
+        note: o.querySelector('.mode-option-note').textContent.length > 15,
+        checked: o.getAttribute('aria-checked'),
+        focused: document.activeElement === o,
+    })));
+    assertEqual(rows, [
+        { name: 'Auto Cycle', note: true, checked: 'true', focused: true },
+        { name: 'Manual Cycle', note: true, checked: 'false', focused: false },
+        { name: 'To-Do', note: true, checked: 'false', focused: false },
+    ], 'rows');
+
+    // Keyboard: down to Manual Cycle, Enter chooses it, focus returns to the tab.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert(!(await menu.isVisible()), 'choosing closes the menu');
+    assertEqual((await button.textContent()).trim(), 'Manual Cycle', 'tab follows');
+    assertEqual(await page.evaluate(() => [document.getElementById('mode-selector').value, localStorage.getItem('miniCycleLiteMode'), document.activeElement.id]),
+        ['manual-cycle', 'manual-cycle', 'mode-button'], 'mode set, saved, focus back on the tab');
+    await page.locator('#completeAll').waitFor({ state: 'visible' });
+
+    // Escape and a click elsewhere both close it without changing anything.
+    await button.click();
+    await page.keyboard.press('Escape');
+    assert(!(await menu.isVisible()), 'Escape closes');
+    await button.click();
+    await page.locator('#taskList').click({ position: { x: 300, y: 5 } });
+    assert(!(await menu.isVisible()), 'a click outside closes');
+    assertEqual((await button.textContent()).trim(), 'Manual Cycle', 'mode unchanged');
+});
+
+test('full screen: progress and cycles stay, the bar goes, and a swipe still reaches Stats', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle', viewport: { width: 375, height: 812 } });
+    await page.evaluate(() => localStorage.setItem('miniCycleLiteCycles', '7'));
+    await page.reload();
+    await waitForReady(page);
+    await checkTask(page, 0);
+    await page.locator('#focus-toggle').click();
+    const seen = await page.evaluate(() => {
+        const shown = (sel) => { const e = document.querySelector(sel); return !!e && e.getBoundingClientRect().height > 0; };
+        return {
+            progress: document.getElementById('progress-label').textContent,
+            progressShown: shown('#progress-label'),
+            cycles: document.querySelector('.cycle-count').textContent.replace(/\s+/g, ' ').trim(),
+            cyclesShown: shown('.cycle-count'),
+            bar: shown('.footer-nav-row'),
+            undo: shown('#undo-btn'),
+            exitLooksPressed: getComputedStyle(document.getElementById('focus-toggle')).backgroundColor !== 'rgba(0, 0, 0, 0)',
+            modeTab: shown('#mode-button'),
+            completeAll: shown('#completeAll'),
+        };
+    });
+    assertEqual(seen, { progress: '1 of 4 tasks complete', progressShown: true, cycles: '7 cycles', cyclesShown: true,
+        bar: false, undo: false, exitLooksPressed: true, modeTab: true, completeAll: true }, 'full screen');
+    // Undo has no button here, but its keyboard shortcut still works.
+    await page.keyboard.press('Control+z');
+    assertEqual(checkedPattern(await getState(page)), '0000', 'Ctrl+Z still undoes in full screen');
+    await checkTask(page, 0);
+
+    const row = await page.locator('#taskList .task').nth(2).boundingBox();
+    const y = row.y + row.height / 2;
+    await page.mouse.move(row.x + 280, y);
+    await page.mouse.down();
+    await page.mouse.move(row.x + 60, y, { steps: 8 });
+    await page.mouse.up();
+    assert((await getState(page)).statsShowing, 'a sideways drag opens Stats with no bar');
+    const box = await page.locator('#stats-panel').boundingBox();
+    await page.mouse.move(box.x + 60, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 280, box.y + 200, { steps: 8 });
+    await page.mouse.up();
+    assert(!(await getState(page)).statsShowing, '...and the other way comes back');
+});
+
+// Reported from an iPhone the day the redesign shipped: Stats needed a scroll
+// to reach the second row of badges, and its empty bar looked full.
+test('stats: the whole page fits a phone screen, and an empty bar reads as empty', async ({ open }) => {
+    const { page } = await open();
+    await page.setViewportSize({ width: 393, height: 700 });   // an iPhone in Safari with both bars showing
+    await page.locator('.dot[data-view="stats"]').click();
+    await page.waitForTimeout(350);
+    const fit = await page.evaluate(() => {
+        const last = document.querySelectorAll('#stats-panel .badge-label');
+        const dock = document.querySelector('.dock-inner').getBoundingClientRect();
+        return {
+            scrolls: document.documentElement.scrollHeight > window.innerHeight,
+            lastLabelAboveDock: last[last.length - 1].getBoundingClientRect().bottom <= dock.top - 32,   // clear of the fade too
+            track: getComputedStyle(document.querySelector('.stats-routine .progress-container')).backgroundColor,
+        };
+    });
+    assertEqual(fit, { scrolls: false, lastLabelAboveDock: true, track: 'rgb(213, 223, 239)' }, 'Stats fits with no scroll; the empty track is grey');
+});
+
+test('add tasks from Stats: Done goes to the task list; closing without adding stays on Stats', async ({ open }) => {
+    const { page } = await open();
+    await page.locator('.dot[data-view="stats"]').click();
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#close-add-task-modal').click();
+    assert(await page.locator('#stats-panel').isVisible(), 'closing with nothing added stays on Stats');
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Added from Stats');
+    await page.locator('#modalTaskInput').press('Enter');
+    await page.locator('#done-adding-tasks').click();
+    assert(await page.locator('#task-view').isVisible() && !(await page.locator('#stats-panel').isVisible()), 'Done shows the task list');
+    assert(texts(await getState(page)).indexOf('Added from Stats') !== -1, 'with the new task in it');
+});
+
+// Badges used to be a fixed four that stopped at 50. A row still shows four,
+// but moves on: once three are earned its last medal is the next to earn. The
+// dialog lists the earned ones.
+test('badges: a row of four that moves on as badges are earned; View all earned badges lists them', async ({ open }) => {
+    const rowOf = (page, id) => page.evaluate((rowId) => Array.prototype.map.call(
+        document.querySelectorAll('#' + rowId + ' .badge'),
+        (b) => b.textContent + (b.classList.contains('unlocked') ? '*' : '')), id);
+
+    // Nothing earned: the first four, and no button, since there is nothing to view.
+    const fresh = await open();
+    await fresh.page.locator('.dot[data-view="stats"]').click();
+    assertEqual(await rowOf(fresh.page, 'cycle-badges'), ['1', '10', '25', '50'], 'no cycles: the first four, none earned');
+    assert(!(await fresh.page.locator('#see-all-badges').isVisible()), 'no View all earned badges button before a badge is earned');
+
+    // 300 cycles and 12 cleared, as someone arriving from the old four badges.
+    const { page } = await open();
+    await page.evaluate(() => {
+        localStorage.setItem('miniCycleLiteCycles', '300');
+        localStorage.setItem('miniCycleLiteToDoDeleted', '12');
+        localStorage.setItem('miniCycleLite_celebratedBadges', '[1,10,25,50]');       // what the old four had announced
+        localStorage.setItem('miniCycleLite_celebratedClearedBadges', '[1,10]');
+        localStorage.removeItem('miniCycleLiteBadgeSet');
+        localStorage.setItem('miniCycleLiteNotifications', 'on');
+    });
+    await page.reload();
+    await waitForReady(page);
+    await page.waitForTimeout(700);
+    assertEqual((await page.locator('.mc-toast').allTextContents()).filter((t) => /Achievement/.test(t)), [], 'badges passed before they existed are not announced on arrival');
+    await page.locator('.dot[data-view="stats"]').click();
+    assertEqual(await rowOf(page, 'cycle-badges'), ['50*', '100*', '250*', '500'], '300 cycles: three earned and the next');
+    assertEqual(await rowOf(page, 'cleared-badges'), ['1*', '10*', '25', '50'], '12 cleared: still the first four, two earned');
+    assertEqual(await page.locator('#see-all-badges').textContent(), 'View all earned badges (8)', 'button counts both rows');
+
+    await page.locator('#see-all-badges').click();
+    assert(await page.locator('#badges-dialog').isVisible(), 'dialog opens');
+    assertEqual(await rowOf(page, 'all-cycle-badges'), ['1*', '10*', '25*', '50*', '100*', '250*'], 'the earned cycle badges, and no others');
+    assertEqual(await rowOf(page, 'all-cleared-badges'), ['1*', '10*'], 'the earned cleared badges');
+    assertEqual(await page.locator('#all-cycle-badges-count').textContent(), '6 earned', 'cycle total');
+    assertEqual(await page.locator('#next-cycle-badge').textContent(), 'Next badge: 500 cycles', 'what comes next');
+    const box = await page.evaluate(() => {
+        const r = document.querySelector('.badges-dialog-content').getBoundingClientRect();
+        return { top: r.top >= 0, bottom: r.bottom <= window.innerHeight };
+    });
+    assertEqual(box, { top: true, bottom: true }, 'the dialog fits the screen');
+    await page.keyboard.press('Escape');
+    assert(!(await page.locator('#badges-dialog').isVisible()), 'Escape closes it');
+    assertEqual(await page.evaluate(() => document.activeElement.id), 'see-all-badges', 'focus returns to the button');
+
+    // Far along: short numbers in the medal, commas under it, and a dialog that still fits.
+    await page.evaluate(() => { localStorage.setItem('miniCycleLiteCycles', '1000000'); localStorage.removeItem('miniCycleLiteBadgeSet'); });
+    await page.reload();
+    await waitForReady(page);
+    await page.locator('.dot[data-view="stats"]').click();
+    assertEqual(await rowOf(page, 'cycle-badges'), ['100k*', '250k*', '500k*', '1M*'], 'every badge earned: the last four');
+    assertEqual(await page.locator('#cycle-badges .badge-label').nth(0).textContent(), '100,000 cycles', 'caption with commas');
+    await page.locator('#see-all-badges').click();
+    assertEqual(await page.locator('#all-cycle-badges .badge').count(), 17, 'seventeen badges up to a million');
+    assertEqual(await page.locator('#next-cycle-badge').textContent(), 'Every badge earned', 'nothing left');
+    const tall = await page.evaluate(() => {
+        const r = document.querySelector('.badges-dialog-content').getBoundingClientRect();
+        return { top: r.top >= 0, bottom: r.bottom <= window.innerHeight };
+    });
+    assertEqual(tall, { top: true, bottom: true }, 'a full dialog still fits: its list scrolls inside');
+});
+
+test('badges: earning the next one celebrates it and moves the row on', async ({ open }) => {
+    const { page } = await open({ mode: 'auto-cycle', notifications: true });
+    await page.evaluate(() => { localStorage.setItem('miniCycleLiteCycles', '99'); });
+    await page.reload();
+    await waitForReady(page);
+    for (let i = 0; i < 4; i++) await checkTask(page, i);   // completes the 100th cycle
+    await page.waitForTimeout(3000);
+    assertEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleLite_celebratedBadges')).indexOf(100) !== -1), true, 'the 100 badge is celebrated');
+    await page.locator('.dot[data-view="stats"]').click();
+    const row = await page.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#cycle-badges .badge'),
+        (b) => b.textContent + (b.classList.contains('unlocked') ? '*' : '')));
+    assertEqual(row, ['25*', '50*', '100*', '250'], 'the row moved on: 100 earned, 250 next');
+});
+
+test('changing view: the incoming view animates in from its own side and settles in place', async ({ open }) => {
+    const { page } = await open();
+    const playing = (sel) => page.evaluate((s) => {
+        const style = getComputedStyle(document.querySelector(s));
+        return { name: style.animationName, seconds: parseFloat(style.animationDuration) };
+    }, sel);
+    await page.locator('.dot[data-view="stats"]').click();
+    assertEqual(await playing('#stats-panel'), { name: 'liteViewFromRight', seconds: 0.2 }, 'Stats comes in from the right');
+    await page.locator('.dot[data-view="tasks"]').click();
+    assertEqual(await playing('#task-view'), { name: 'liteViewFromLeft', seconds: 0.2 }, 'Tasks comes in from the left');
+    await page.waitForTimeout(350);
+    const settled = await page.evaluate(() => {
+        const view = document.getElementById('task-view');
+        const style = getComputedStyle(view);
+        return { opacity: style.opacity, left: Math.round(view.getBoundingClientRect().left - document.querySelector('.app-shell').getBoundingClientRect().left) };
+    });
+    assertEqual(settled, { opacity: '1', left: 0 }, 'the view ends fully visible and in place');
+    await checkTask(page, 0);
+    assertEqual(checkedPattern(await getState(page)), '1000', 'and works');
+});
+
+test('keyboard: right and left arrows switch Tasks and Stats, but not while typing or in a menu', async ({ open }) => {
+    const { page } = await open();
+    const stats = async () => (await getState(page)).statsShowing;
+    await page.keyboard.press('ArrowRight');
+    assert(await stats(), 'right arrow opens Stats');
+    await page.keyboard.press('ArrowRight');
+    assert(await stats(), 'right arrow again stays on Stats');
+    await page.keyboard.press('ArrowLeft');
+    assert(!(await stats()), 'left arrow returns to Tasks');
+
+    // Full screen has no Tasks | Stats buttons: this is the keyboard's way across.
+    await page.locator('#focus-toggle').click();
+    await page.keyboard.press('ArrowRight');
+    assert(await stats(), 'right arrow opens Stats in full screen, with the focus on a button');
+    await page.keyboard.press('ArrowLeft');
+    await page.locator('#focus-toggle').click();
+
+    // Typing: the arrows move the caret.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Walk dog');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowRight');
+    assert(!(await stats()), 'arrows in a text field do not change view');
+    await page.locator('#close-add-task-modal').click();
+
+    // A task's own buttons use the arrows to move between themselves.
+    await page.locator('#taskList .task').nth(0).locator('.three-dots-btn').click();
+    await page.locator('#taskList .task').nth(0).locator('.three-dots-btn').focus();
+    await page.keyboard.press('ArrowRight');
+    assert(!(await stats()), 'arrows among a task\'s buttons do not change view');
+
+    await page.locator('#mode-button').click();
+    await page.keyboard.press('ArrowRight');
+    assert(!(await stats()), 'arrows in the mode menu do not change view');
+});
+
+// The header is pinned (Dec 2026): on a long list it used to scroll away, taking
+// the menu, dark mode and full-screen buttons with it.
+test('pinned header: stays while a long list scrolls behind it; hidden tasks cannot be tapped through it', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 25; i++) tasks.push('Task ' + i);
+    const { page } = await open({ mode: 'manual-cycle', tasks, viewport: { width: 375, height: 812 } });
+    const headerBox = () => page.locator('.lite-top').boundingBox();
+    const start = await headerBox();
+    const first = await page.locator('#taskList .task').nth(0).boundingBox();
+    assert(first.y >= start.y + start.height - 60, `at the top, the first task starts below the header (task ${first.y}, header ends ${start.y + start.height})`);
+
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.waitForTimeout(150);
+    const after = await headerBox();
+    assertEqual([Math.round(after.y), Math.round(after.height)], [0, Math.round(start.height)], 'header is still at the top, the same size');
+    assert(await page.locator('#menu-button').isVisible(), 'menu button still reachable');
+
+    // A tap on the routine's name area lands on the header, not on the task scrolled behind it.
+    const before = checkedPattern(await getState(page));
+    await page.mouse.click(300, 150);
+    await page.mouse.click(120, 120);
+    assertEqual(checkedPattern(await getState(page)), before, 'no task was toggled through the header');
+
+    // ...and a task below the header still works.
+    const visible = await page.evaluate((limit) => {
+        const rows = document.querySelectorAll('#taskList .task');
+        for (let i = 0; i < rows.length; i++) if (rows[i].getBoundingClientRect().top > limit) return i;
+        return -1;
+    }, after.height + 10);
+    await page.locator('#taskList .task').nth(visible).locator('.task-text').click();
+    assertEqual((await getState(page)).tasks[visible].checked, true, 'a task below the header can be checked');
+
+    // Switching view and full screen keep the page's top space in step with the header.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (const step of [() => page.locator('#focus-toggle').click(), () => page.locator('#focus-toggle').click()]) {
+        await step();
+        const gap = await page.evaluate(() => {
+            const top = document.querySelector('.lite-top').getBoundingClientRect();
+            const row = document.querySelector('#taskList .task').getBoundingClientRect();
+            return Math.round(row.top - top.bottom);
+        });
+        assert(gap >= -60 && gap <= 8, `first task sits just under the header after a full-screen toggle (gap ${gap}px)`);
+    }
+});
+
+test('long list: tasks fade out under the header and above the dock, in both themes', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 25; i++) tasks.push('Task ' + i);
+    for (const dark of [false, true]) {
+        const { page } = await open({ tasks, dark, viewport: { width: 375, height: 812 } });
+        await page.evaluate(() => window.scrollTo(0, 400));
+        const fades = await page.evaluate(() => {
+            const fade = (sel) => getComputedStyle(document.querySelector(sel), ':before').backgroundImage;
+            return { top: fade('.lite-top'), bottom: fade('.dock-inner') };
+        });
+        const solid = dark ? 'rgb(15, 22, 38)' : 'rgb(255, 255, 255)';
+        const clear = dark ? 'rgba(15, 22, 38, 0)' : 'rgba(255, 255, 255, 0)';
+        for (const end of ['top', 'bottom']) {
+            assert(/gradient/.test(fades[end]) && fades[end].indexOf(solid) !== -1 && fades[end].indexOf(clear) !== -1,
+                `${dark ? 'dark' : 'light'} ${end} fade runs from the page colour to clear (got ${fades[end]})`);
+        }
+        // The fade is paint only at the bottom: a task under it can still be checked.
+        const dockTop = (await page.locator('.dock-inner').boundingBox()).y;
+        const index = await page.evaluate((limit) => {
+            const rows = document.querySelectorAll('#taskList .task');
+            for (let i = rows.length - 1; i >= 0; i--) {
+                const r = rows[i].getBoundingClientRect();
+                if (r.top + r.height / 2 < limit) return i;
+            }
+            return -1;
+        }, dockTop - 4);
+        const row = await page.locator('#taskList .task').nth(index).boundingBox();
+        await page.mouse.click(row.x + 150, Math.min(row.y + row.height / 2, dockTop - 6));
+        assertEqual((await getState(page)).tasks[index].checked, true, 'a task under the bottom fade can be checked');
+    }
+});
+
+test('short screens: the header is not pinned, so the list keeps its room', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 25; i++) tasks.push('Task ' + i);
+    const { page } = await open({ tasks, viewport: { width: 320, height: 568 } });
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await page.waitForTimeout(150);
+    const header = await page.locator('.lite-top').boundingBox();
+    assert(header.y + header.height <= 0, 'header has scrolled away');
+    assertEqual(await page.evaluate(() => document.getElementById('app-container').style.paddingTop), '', 'no extra space at the top of the page');
+});
+
+test('To-Do: Clear Completed wears a broom, and clearing pops a broom where a cycle pops a tick', async ({ open }) => {
+    const { page } = await open({ mode: 'todo-mode' });
+    const prefix = () => page.evaluate(() => {
+        const before = getComputedStyle(document.getElementById('completeAll'), ':before');
+        return { text: before.content.replace(/["']/g, ''), image: /svg/.test(before.backgroundImage) };
+    });
+    assertEqual(await prefix(), { text: '', image: true }, 'To-Do button prefix is the broom picture');
+    await checkTask(page, 0);
+    await page.locator('#completeAll').click();
+    const pop = page.locator('.cycle-complete-animation');
+    await pop.waitFor({ state: 'visible' });
+    assertEqual(await pop.evaluate((el) => [/(^|\s)cleared(\s|$)/.test(el.className), !!el.querySelector('svg rect')]), [true, true], 'the pop-up is the broom');
+
+    await setMode(page, 'manual-cycle');
+    assertEqual(await prefix(), { text: '✓', image: false }, 'Manual Cycle button prefix is the tick');
+    await page.locator('.cycle-complete-animation').waitFor({ state: 'detached', timeout: 4000 });
+    await page.locator('#completeAll').click();   // complete all
+    await page.locator('#completeAll').click();   // start new cycle
+    const tick = page.locator('.cycle-complete-animation');
+    await tick.waitFor({ state: 'visible' });
+    assertEqual(await tick.evaluate((el) => /(^|\s)cleared(\s|$)/.test(el.className)), false, 'a finished cycle still pops the tick');
+});
+
+test('help: the ? button shows as pressed while the help is open', async ({ open }) => {
+    const { page } = await open();
+    const button = page.locator('#quick-help-toggle');
+    const look = () => button.evaluate((el) => ({ expanded: el.getAttribute('aria-expanded'), filled: getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)' }));
+    assertEqual(await look(), { expanded: 'false', filled: false }, 'closed');
+    await button.click();
+    assert(await page.locator('#help-window').isVisible(), 'help opens');
+    assertEqual(await look(), { expanded: 'true', filled: true }, 'open');
+    await page.locator('#taskList').click({ position: { x: 300, y: 5 } });   // a click elsewhere closes it
+    assertEqual(await look(), { expanded: 'false', filled: false }, 'closed by a click elsewhere');
+    await button.click();
+    await page.locator('#mode-button').click();                              // the mode menu takes its place
+    assertEqual(await look(), { expanded: 'false', filled: false }, 'closed by the mode menu opening');
+});
+
+test('routine name: 50 characters when edited; a longer saved name is left alone until then', async ({ open }) => {
+    const { page } = await open({ notifications: true });
+    const title = page.locator('#mini-cycle-title');
+    const text = () => title.evaluate((el) => el.textContent);
+    await title.click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('1234567890'.repeat(6));   // 60 characters
+    assertEqual((await text()).length, 50, 'typing stops at 50');
+    assert(await page.locator('.mc-toast').isVisible(), 'and says why');
+    await page.keyboard.press('Enter');
+    assertEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleLite')).title.length), 50, 'saved at 50');
+
+    // Text put in all at once (a paste) is cut back too.
+    await title.click();
+    await title.evaluate((el) => {
+        el.textContent = 'x'.repeat(200);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assertEqual((await text()).length, 50, 'a long paste is cut to 50');
+
+    // A name saved before the limit existed stays until it is edited.
+    const long = 'A long routine name that was saved before any limit was added to Lite';
+    const old = await open();
+    await old.page.evaluate((name) => {
+        const data = JSON.parse(localStorage.getItem('miniCycleLite'));
+        data.title = name;
+        localStorage.setItem('miniCycleLite', JSON.stringify(data));
+    }, long);
+    await old.page.reload();
+    await waitForReady(old.page);
+    const oldTitle = old.page.locator('#mini-cycle-title');
+    assertEqual(await oldTitle.evaluate((el) => el.textContent), long, 'shown in full');
+    await oldTitle.click();
+    await old.page.locator('#taskList').click({ position: { x: 300, y: 5 } });
+    assertEqual(await oldTitle.evaluate((el) => el.textContent), long, 'still in full after a focus and blur with no edit');
+});
+
+// ─── New-look notice ────────────────────────────────────────────────────────
+
+test('new-look notice: once for someone with a saved list, never for a first visit', async ({ open }) => {
+    const shown = (page) => page.evaluate(() => document.getElementById('new-look-dialog').style.display !== 'none');
+
+    const returning = await open({ returning: true });
+    await returning.page.locator('#new-look-ok').waitFor({ state: 'visible', timeout: 5000 });
+    assert(await returning.page.evaluate(() => document.activeElement && document.activeElement.id === 'new-look-ok'), 'Got it has the focus');
+    await returning.page.locator('#new-look-ok').click();
+    assert(!(await shown(returning.page)), 'Got it closes the notice');
+    await checkTask(returning.page, 0);
+    assertEqual(checkedPattern(await getState(returning.page)), '1000', 'the list works after the notice');
+    await returning.page.reload();
+    await waitForReady(returning.page);
+    await returning.page.waitForTimeout(1600);
+    assert(!(await shown(returning.page)), 'not shown a second time');
+
+    // A first visit: add a task, come back. That list is theirs, not an old one.
+    const fresh = await open({ firstVisit: true });
+    await fresh.page.waitForTimeout(1600);
+    assert(!(await shown(fresh.page)), 'not shown on a first visit');
+    await fresh.page.locator('#open-add-task-modal').click();
+    await fresh.page.locator('#modalTaskInput').fill('Walk dog');
+    await fresh.page.keyboard.press('Enter');
+    await fresh.page.locator('#done-adding-tasks').click();
+    await fresh.page.reload();
+    await waitForReady(fresh.page);
+    await fresh.page.waitForTimeout(1600);
+    assert(!(await shown(fresh.page)), 'not shown when a first-time visitor comes back');
+});
+
+// ─── Standards: what Lite's oldest browsers can run ─────────────────────────
+// Static, no page: web Lite's script and stylesheet must stay inside the floor
+// set in CLEANUP_PLAN.md ("Ground rules") and at the top of the stylesheet.
+// A modern token in the script stops the whole file on an old browser; an
+// unknown CSS value silently drops its declaration.
+
+test('standards: web Lite script is ES5 and the stylesheet stays inside the old-browser floor', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const acorn = require('acorn');
+    const dir = path.join(__dirname, '..');
+    const problems = [];
+
+    const sources = [['miniCycle-lite-scripts.js', fs.readFileSync(path.join(dir, 'miniCycle-lite-scripts.js'), 'utf8')]];
+    const html = fs.readFileSync(path.join(dir, 'miniCycle-lite.html'), 'utf8');
+    const inline = /<script>([\s\S]*?)<\/script>/g;
+    let m;
+    let n = 0;
+    while ((m = inline.exec(html))) sources.push([`miniCycle-lite.html inline script ${++n}`, m[1]]);
+    sources.forEach(([name, code]) => {
+        try { acorn.parse(code, { ecmaVersion: 5 }); } catch (e) { problems.push(`${name}: not ES5 (${e.message})`); }
+    });
+    // A name nothing defines parses fine and throws when its line runs. Dec 2026:
+    // a removed `var count` left one reader behind, and Done in Add Tasks threw.
+    const { Linter } = require('eslint');
+    const browser = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'console', 'setTimeout', 'clearTimeout',
+        'setInterval', 'clearInterval', 'MutationObserver', 'XMLHttpRequest', 'FormData', 'MessageChannel', 'Storage', 'confirm',
+        'caches', 'history', 'location', 'showNotification'];
+    const globals = {};
+    browser.forEach((name) => { globals[name] = 'writable'; });
+    new Linter().verify(sources[0][1], { languageOptions: { ecmaVersion: 5, sourceType: 'script', globals }, rules: { 'no-undef': 'error' } })
+        .forEach((msg) => problems.push(`script line ${msg.line}: ${msg.message}`));
+
+    // ES5 syntax can still call what an old browser lacks: these need a guard or a helper.
+    const js = sources[0][1].replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    [/\.forEach\(/, /Object\.(keys|assign|entries|values)\b/, /\.(includes|startsWith|endsWith|padStart|repeat|find|findIndex)\(/,
+        /Array\.(from|of)\b/, /\bPromise\b/, /\bfetch\(/, /\.dataset\b/, /\.remove\(\)/, /requestAnimationFrame/]
+        .forEach((re) => { if (re.test(js)) problems.push(`script uses ${re.source}`); });
+
+    const css = fs.readFileSync(path.join(dir, 'miniCycle-lite-styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    [[/var\(--/, 'a CSS custom property'], [/display:\s*(inline-)?grid/, 'grid'], [/(^|[\s;{])gap:/, 'flex gap'],
+        [/(^|[\s;{])inset:/, 'inset'], [/\b(clamp|min|max)\(/, 'clamp()/min()/max()'], [/:(is|where|has)\(/, ':is/:where/:has'],
+        [/position:\s*sticky/, 'position: sticky'], [/aspect-ratio/, 'aspect-ratio'],
+        [/background-position:\s*(right|left|top|bottom)\s+[\d.]/, 'a 4-value background-position']]
+        .forEach(([re, what]) => { if (re.test(css)) problems.push(`stylesheet uses ${what}`); });
+
+    const NEWER = /calc\(|\d(vh|vw)\b|env\(|constant\(/;
+    const PREFIXED = ['transform', 'transition', 'animation', 'box-shadow', 'box-sizing', 'user-select', 'appearance', 'flex', 'order',
+        'align-items', 'justify-content', 'flex-direction'];
+    const rule = /([^{}]+)\{([^{}]*)\}/g;
+    while ((m = rule.exec(css))) {
+        const selector = m[1].trim().split('\n').pop().trim();
+        const decls = m[2].split(';').map((d) => d.trim()).filter(Boolean).map((d) => {
+            const i = d.indexOf(':');
+            return [d.slice(0, i).trim(), d.slice(i + 1).trim()];
+        });
+        decls.forEach(([prop, value], i) => {
+            const before = decls.slice(0, i);
+            if (prop === 'display' && value === 'flex' &&
+                !(before.some(([p, v]) => p === 'display' && v === '-webkit-box') && before.some(([p, v]) => p === 'display' && v === '-webkit-flex'))) {
+                problems.push(`${selector}: display: flex without -webkit-box and -webkit-flex before it`);
+            }
+            // A keyframe step ("50%") is exempt: each @keyframes has an @-webkit-keyframes twin.
+            if (PREFIXED.indexOf(prop) !== -1 && !/%$/.test(selector) && !before.some(([p]) => p.indexOf('-webkit-') === 0)) {
+                problems.push(`${selector}: ${prop} without a -webkit- form before it`);
+            }
+            if (NEWER.test(value) && !before.some(([p, v]) => !NEWER.test(v) && (p === prop || prop.indexOf(p + '-') === 0))) {
+                problems.push(`${selector}: ${prop}: ${value} has no plain fallback before it`);
+            }
+        });
+    }
+    assertEqual(problems, [], 'Lite standards');
+});
+
+// The scheme at the top of the stylesheet, counted. Before Dec 2026 the page had
+// two "same" blues, five light blues, 14 corner sizes and 16 text sizes.
+test('standards: web Lite stylesheet keeps to its scheme (colours, corners, text sizes, button height)', async ({ open }) => {
+    const fs = require('fs');
+    const path = require('path');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'miniCycle-lite-styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const light = css.slice(0, css.indexOf('body.dark-mode'));
+    const stray = (found, allowed) => Array.from(new Set(found)).filter((v) => allowed.indexOf(v) === -1).sort();
+
+    const COLOURS = ['#ffffff', '#0b1f5c', '#0b6bd3', '#8ec9f7', '#e6f3fd', '#3b9cf0', '#1a7f37', '#b3261e', '#33456e', '#55678d', '#d5dfef'];
+    const colours = (light.match(/(#|%23)[0-9a-fA-F]{6}\b/g) || []).map((c) => c.replace('%23', '#').toLowerCase());
+    assertEqual(stray(colours, COLOURS), [], 'colours outside the scheme (light theme)');
+
+    const radii = (css.match(/border-radius:\s*[^;]+/g) || []).map((r) => r.replace(/border-radius:\s*/, ''))
+        .reduce((all, r) => all.concat(r.split(/\s+/)), []);
+    assertEqual(stray(radii, ['20px', '12px', '6px', '999px', '50%', '0']), [], 'corner sizes outside the scheme');
+
+    const sizes = (css.match(/font-size:\s*[^;]+/g) || []).map((f) => f.replace(/font-size:\s*/, ''));
+    assertEqual(stray(sizes, ['12px', '14px', '16px', '18px', '20px', '24px', '30px', '44px']), [], 'text sizes outside the scheme');
+
+    // Every button a person can see, on both views and in a dialog, is at least 44px tall.
+    const { page } = await open({ mode: 'manual-cycle' });
+    const short = async (label) => page.evaluate((where) => {
+        const out = [];
+        Array.prototype.forEach.call(document.querySelectorAll('button, select'), (el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 && r.height < 43.5) out.push(`${where}: ${el.id || el.className} is ${Math.round(r.height)}px tall`);
+        });
+        return out;
+    }, label);
+    await checkTask(page, 0);
+    let low = await short('tasks');
+    await page.locator('#taskList .task').nth(1).locator('.three-dots-btn').click();
+    low = low.concat(await short('task options'));
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('One more');
+    await page.locator('#modalAddTask').click();
+    low = low.concat(await short('Add Tasks dialog'));
+    await page.locator('#done-adding-tasks').click();
+    await page.locator('.dot[data-view="stats"]').click();
+    low = low.concat(await short('stats'));
+    await page.locator('#menu-button').click();
+    low = low.concat(await short('menu'));
+    assertEqual(low, [], 'buttons under 44px');
+});
+
 // ─── Chrome Edition popup ───────────────────────────────────────────────
+
+// The popup is generated from web/lite/ (web/scripts/build-chrome-lite.cjs).
+// Until Dec 2026 it was ported by hand and fell a whole design behind.
+test('Chrome Edition: chrome/lite/ is what the build makes from web/lite/ today', async () => {
+    const { outOfDate } = require('../../scripts/build-chrome-lite.cjs');
+    assertEqual(outOfDate(), [], 'generated files that differ from a fresh build (run: npm run build:chrome-lite)');
+});
+
+test('Chrome Edition: the new design in a 400x600 popup, with no inline script', async ({ open }) => {
+    const { page, errors } = await open({ chrome: true, viewport: { width: 400, height: 600 }, mode: 'manual-cycle' });
+    const seen = await page.evaluate(() => ({
+        inlineScripts: Array.prototype.filter.call(document.scripts, (s) => !s.src).length,
+        serviceWorkerCode: /serviceWorker\.register/.test(document.documentElement.innerHTML),
+        dock: !!document.querySelector('.footer-nav-row'),
+        modeTab: document.getElementById('mode-button').textContent.trim(),
+        footer: document.querySelector('.footer-links').textContent.replace(/\s+/g, ' ').trim(),
+        productLink: document.querySelector('.footer-product-link').getAttribute('href'),
+        brokenImages: Array.prototype.filter.call(document.images, (i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.getAttribute('src')),
+        sideways: document.documentElement.scrollWidth > 400,
+    }));
+    assert(/Chrome Edition v\d+\.\d+$/.test(seen.footer), `footer names the edition (got "${seen.footer}")`);
+    delete seen.footer;
+    assertEqual(seen, { inlineScripts: 0, serviceWorkerCode: false, dock: true, modeTab: 'Manual Cycle',
+        productLink: 'https://minicycleapp.com', brokenImages: [], sideways: false }, 'popup');
+    await setMode(page, 'todo-mode');
+    await checkTask(page, 1);
+    await page.locator('#completeAll').click();
+    assertEqual(texts(await getState(page)), ['Make bed', 'Stretch', 'Review plan'], 'Clear Completed works in the popup');
+    assertEqual(errors, [], 'page errors');
+});
 
 test('Chrome Edition: loads, checks a task, Try Full Version opens minicycleapp.com', async ({ open }) => {
     const { page } = await open({ chrome: true, viewport: { width: 400, height: 600 }, mode: 'manual-cycle' });

@@ -37,7 +37,7 @@
 //   • Multiple cycles, Recurring tasks, Due dates, Reminders
 //   • Theme unlocks, Gamification, Import/export, Advanced settings
 //
-// Last meaningful update: v2.098 (intentionally static thereafter)
+// Last meaningful update: v2.1 (intentionally static thereafter)
 // © 2026 sparkinCreations - https://sparkincreations.com
 // ================================================================================
 
@@ -73,12 +73,110 @@ function detectDeviceCapabilities() {
 }
 
 var deviceCapabilities = detectDeviceCapabilities();
+
+// Storage can be present and still throw: old Safari in private mode rejects
+// every setItem, and a browser with site data blocked throws on the read too.
+// A preference that cannot be saved must not stop the action that set it.
+// Inline SVG icons (no icon font, no emoji: emoji ignore the theme colour and
+// render as empty boxes on the oldest Android this page is for).
+function liteIcon(paths, filled) {
+  return '<svg class="icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" ' +
+    (filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') +
+    '>' + paths + '</svg>';
+}
+var LITE_ICONS = {
+  dots: liteIcon('<circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/>', true),
+  up: liteIcon('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+  down: liteIcon('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+  flag: liteIcon('<path d="M5 21V4h12l-2.5 4 2.5 4H5"/>'),
+  edit: liteIcon('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),
+  trash: liteIcon('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
+  moon: liteIcon('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>'),
+  close: liteIcon('<path d="M6 6l12 12M18 6L6 18"/>'),
+  check: liteIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  info: liteIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
+  warning: liteIcon('<path d="M12 3l10 18H2zM12 10v5M12 18v.5"/>'),
+  error: liteIcon('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'),
+  undo: liteIcon('<path d="M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3"/>'),
+  redo: liteIcon('<path d="M15 14l5-5-5-5M20 9h-9a6 6 0 0 0 0 12h3"/>'),
+  // The full app's broom (web/modules/utils/icons.js, 'broom'): clearing, not completing.
+  broom: '<svg class="icon" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true" focusable="false" fill="currentColor">' +
+    '<g transform="rotate(35 32 32)"><path d="M32 4v29" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="23" y="31" width="18" height="7" rx="2"/><path d="M23 40h18l8 19-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3-3-3z"/></g></svg>',
+  sun: liteIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
+};
+
+// NOTIFICATIONS: only for what the page does not already show. A message is
+// for a refusal ("Please enter a task"), a failure, an achievement, or a "nothing
+// happened, and here is why". An action whose result is on screen (a task
+// added, moved, flagged, a mode or theme changed, an undo) gets none.
+
+// The header is pinned on a tall enough screen (a media query decides), and a
+// pinned header takes no room in the page: give the page that room, measured,
+// because the header's height changes with the view, full screen and a title
+// that wraps. Where it is not pinned, the space is taken back.
+function syncTopSpace() {
+  var top = document.querySelector('.lite-top');
+  var main = document.getElementById('app-container');
+  if (!top || !main) return;
+  var pinned = false;
+  try {
+    pinned = !!window.getComputedStyle && window.getComputedStyle(top, null).position === 'fixed';
+  } catch (e) {}
+  main.style.paddingTop = pinned ? top.offsetHeight + 'px' : '';
+}
+
+// Open or close the help window, and tell its button: the ? shows as pressed
+// while the help is open (aria-expanded, which the stylesheet reads).
+function setHelpWindowOpen(open) {
+  var helpWindow = document.getElementById('help-window');
+  var helpToggle = document.getElementById('quick-help-toggle');
+  if (helpWindow) helpWindow.style.display = open ? 'block' : 'none';
+  if (helpToggle) helpToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+// A routine's name: 50 characters. Without a limit the name's card, and the
+// pinned header with it, grows until the list has no room. A name that was
+// already longer is left alone until someone edits it.
+var TITLE_LIMIT = 50;
+
+// Cut an over-long title back to the limit, leaving the caret at its end.
+// Returns true if anything was cut. (Setting textContent also drops any
+// formatting a paste brought with it.)
+function limitTitleLength(titleElement) {
+  var text = titleElement.textContent || '';
+  if (text.length <= TITLE_LIMIT) return false;
+  titleElement.textContent = text.substring(0, TITLE_LIMIT);
+  try {
+    var range = document.createRange();
+    range.selectNodeContents(titleElement);
+    range.collapse(false);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  } catch (e) { /* no selection API: the text is still cut */ }
+  return true;
+}
+
+// "1 cycle", "3 cycles": the first badge is at 1.
+function countOf(count, word) {
+  return count + ' ' + word + (count === 1 ? '' : 's');
+}
+
+function safeGetItem(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function safeSetItem(key, value) {
+  try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
+}
+function safeRemoveItem(key) {
+  try { localStorage.removeItem(key); return true; } catch (e) { return false; }
+}
 console.log('📱 miniCycle Lite Mode Activated for maximum compatibility!');
 
 
 
 
-var currentVersion = '2.098'; 
+var currentVersion = '2.1'; 
 
 // ✅ ADD version display function
 function showVersionInfo() {
@@ -191,11 +289,16 @@ console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
   }
  
   // Initialize features
+  setupNewLookNotice(); // before loadMiniCycle: it asks whether data was already saved
+  settleEarlierBadges(); // before the first badge update
+  setupBadgesDialog();
   loadMiniCycle();
+  updateCyclesCompleted();
   initializeDefaultViewState();
   updateProgressBar();
   setupBasicEventListeners();
   setupModeSelector();
+  setupModeMenu();
   setupMenuSystem();
   setupBasicTheme();
   setupBasicSwipe();
@@ -236,6 +339,12 @@ console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
   // ✅ Notify users redirected from full version boot failure
   checkFullVersionRedirect();
 
+  syncTopSpace();
+  setTimeout(syncTopSpace, 400); // again once the first layout has settled
+  window.addEventListener('resize', syncTopSpace, false);
+  window.addEventListener('orientationchange', syncTopSpace, false);
+  window.addEventListener('load', syncTopSpace, false);
+
   console.log('✅ miniCycle Lite v' + currentVersion + ' initialized successfully');
 });
 
@@ -250,7 +359,7 @@ function initializeBadgeSystem() {
   }, 1000);
   
   // ✅ If no lifetime stats exist, initialize to 0
-  if (getLifetimeCompletedTasks() === 0 && localStorage.getItem('miniCycleLiteLifetimeCompleted') === null) {
+  if (getLifetimeCompletedTasks() === 0 && safeGetItem('miniCycleLiteLifetimeCompleted') === null) {
     try {
       localStorage.setItem('miniCycleLiteLifetimeCompleted', '0');
       console.log('🏅 Initialized lifetime completed tasks counter');
@@ -359,7 +468,7 @@ function setupMobileInputOverlay() {
     '<div class="mobile-input-container">',
       '<div class="mobile-input-header">',
         '<span class="mobile-input-title">Add New Task</span>',
-        '<button id="mobile-input-cancel" class="mobile-cancel-btn" type="button">✕</button>',
+        '<button id="mobile-input-cancel" class="mobile-cancel-btn" type="button" aria-label="Close">' + LITE_ICONS.close + '</button>',
       '</div>',
       '<div class="mobile-input-form">',
         '<input type="text" id="mobile-task-input" placeholder="Enter your task here..." maxlength="100" autocomplete="off">',
@@ -518,7 +627,6 @@ function setupMobileInputOverlay() {
     addTask(cleanText, false, true);
     
     // ✅ Success feedback
-    showNotification('Task added successfully!', 'success');
     
     // ✅ Hide overlay
     hideMobileInputOverlay();
@@ -550,13 +658,14 @@ function setupModeSelector() {
   if (desktopSelect) desktopSelect.value = savedMode;
   if (mobileSelect) mobileSelect.value = savedMode;
   updateHelpForMode(savedMode);
+  updateModeMenu(savedMode);
   
   // ✅ Create a unified change handler
   function handleModeChange(newMode, sourceSelector) {
     console.log('🎛️ Mode changing to:', newMode, 'from:', sourceSelector ? sourceSelector.id : 'unknown');
     
     // ✅ Save to localStorage
-    localStorage.setItem('miniCycleLiteMode', newMode);
+    safeSetItem('miniCycleLiteMode', newMode);
 
     // ✅ Leaving Auto Cycle (or re-selecting it) during the completion
     // celebration must not let the queued reset run.
@@ -574,9 +683,9 @@ function setupModeSelector() {
     updateCompleteAllButtonText();
     checkCompleteAllButton();
     updateHelpForMode(newMode);
+    updateModeMenu(newMode);
     
     // ✅ Show feedback
-    showNotification('Mode changed to: ' + getModeDisplayName(newMode), 'info');
     
     console.log('✅ Mode successfully changed to:', newMode);
   }
@@ -649,6 +758,123 @@ function getModeDisplayName(mode) {
 }
 
 // ✅ Highlight the help popup's description of the mode in use
+// ==========================================
+// 🔽 MODE MENU
+// ==========================================
+// Lite's own menu for the mode, in place of the system's picker: three rows,
+// each with what the mode does, opening upward from the mode tab. The
+// <select> stays in the page as the value the rest of the script reads, and
+// choosing a row sets it and fires its change event, so there is one code
+// path for a mode change. If this setup never runs, the <select> is the tab.
+
+function updateModeMenu(mode) {
+  var label = document.getElementById('mode-button-label');
+  var tabIcon = document.getElementById('mode-button-icon');
+  var options = document.querySelectorAll('.mode-option');
+  for (var i = 0; i < options.length; i++) {
+    var current = options[i].getAttribute('data-mode') === mode;
+    options[i].setAttribute('aria-checked', current ? 'true' : 'false');
+    if (current) {
+      addClass(options[i], 'mode-option-current');
+      if (label) label.textContent = options[i].getAttribute('data-label');
+      // The tab wears the current mode's icon: the one drawn on its row.
+      var rowIcon = options[i].querySelector('.mode-option-icon');
+      if (tabIcon && rowIcon) tabIcon.innerHTML = rowIcon.innerHTML;
+    } else {
+      removeClass(options[i], 'mode-option-current');
+    }
+  }
+}
+
+function isModeMenuOpen() {
+  var menuEl = document.getElementById('mode-menu');
+  return !!menuEl && menuEl.style.display !== 'none';
+}
+
+function openModeMenu() {
+  var menuEl = document.getElementById('mode-menu');
+  var button = document.getElementById('mode-button');
+  if (!menuEl || !button) return;
+  menuEl.style.display = 'block';
+  button.setAttribute('aria-expanded', 'true');
+  var helpWindow = document.getElementById('help-window');
+  if (helpWindow) setHelpWindowOpen(false); // the two open in the same place
+  var current = menuEl.querySelector('.mode-option-current') || menuEl.querySelector('.mode-option');
+  if (current) { try { current.focus(); } catch (e) {} }
+}
+
+function closeModeMenu(returnFocus) {
+  var menuEl = document.getElementById('mode-menu');
+  var button = document.getElementById('mode-button');
+  if (!menuEl || menuEl.style.display === 'none') return;
+  menuEl.style.display = 'none';
+  if (button) {
+    button.setAttribute('aria-expanded', 'false');
+    if (returnFocus) { try { button.focus(); } catch (e) {} }
+  }
+}
+
+function setupModeMenu() {
+  var menuEl = document.getElementById('mode-menu');
+  var button = document.getElementById('mode-button');
+  var select = document.getElementById('mode-selector');
+  if (!menuEl || !button || !select) return;
+  var options = menuEl.querySelectorAll('.mode-option');
+
+  button.addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (isModeMenuOpen()) {
+      closeModeMenu(false);
+    } else {
+      openModeMenu();
+    }
+  });
+  button.addEventListener('keydown', function(e) {
+    var key = e.keyCode || e.which;
+    if (key === 38 || key === 40) { // Arrow up / down opens it, as a menu button does
+      e.preventDefault();
+      openModeMenu();
+    }
+  });
+
+  for (var i = 0; i < options.length; i++) {
+    (function(option, index) {
+      option.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var mode = option.getAttribute('data-mode');
+        closeModeMenu(true);
+        if (select.value !== mode) {
+          select.value = mode;
+          triggerEvent(select, 'change');
+        }
+      });
+      option.addEventListener('keydown', function(e) {
+        var key = e.keyCode || e.which;
+        if (key === 40 || key === 38) { // Arrow down / up moves through the rows
+          e.preventDefault();
+          var next = options[(index + (key === 40 ? 1 : options.length - 1)) % options.length];
+          try { next.focus(); } catch (err) {}
+        } else if (key === 27) { // Escape
+          e.preventDefault();
+          e.stopPropagation();
+          closeModeMenu(true);
+        } else if (key === 9) { // Tab leaves the menu, so it closes
+          closeModeMenu(false);
+        }
+      });
+    })(options[i], i);
+  }
+
+  document.addEventListener('click', function(e) {
+    if (isModeMenuOpen() && !closestParent(e.target, '#mode-menu')) {
+      closeModeMenu(false);
+    }
+  });
+
+  // From here the menu is the tab; the stylesheet hides the <select>.
+  addClass(document.body, 'has-mode-menu');
+}
+
 function updateHelpForMode(mode) {
   var helpWindow = document.getElementById('help-window');
   if (!helpWindow) return;
@@ -699,6 +925,12 @@ function updateCompleteAllButtonText() {
   
   // ✅ Show button for manual and to-do modes
   completeAllButton.style.display = 'block';
+  // To-Do mode's button removes tasks: it is not the green "cycle done" button.
+  if (mode === 'todo' || mode === 'todo-mode') {
+    addClass(completeAllButton, 'clears-tasks');
+  } else {
+    removeClass(completeAllButton, 'clears-tasks');
+  }
 
   var description = COMPLETE_BUTTON_DESCRIPTIONS[mode === 'todo' ? 'todo-mode' : (mode === 'manual' ? 'manual-cycle' : mode)];
   if (description) {
@@ -726,10 +958,10 @@ function getEmptyButtonText(mode) {
       return 'Complete All (Auto Reset)';
     case 'manual':
     case 'manual-cycle':
-      return 'Complete All (Manual)';
+      return 'Complete All';
     case 'todo':
     case 'todo-mode':
-      return 'Clear Completed Tasks';
+      return 'Clear Completed';
     default:
       return 'Complete All';
   }
@@ -739,13 +971,13 @@ function getCompleteButtonText(mode) {
   switch(mode) {
     case 'auto':
     case 'auto-cycle':
-      return 'Auto-Reset Active ⚡';
+      return 'Auto-Reset Active';
     case 'manual':
     case 'manual-cycle':
       return 'Start New Cycle';
     case 'todo':
     case 'todo-mode':
-      return 'Clear Completed Tasks 🗑️';
+      return 'Clear Completed';
     default:
       return 'All Complete!';
   }
@@ -758,7 +990,7 @@ function getIncompleteButtonText(mode, remaining) {
       return 'Complete All (' + remaining + ' left, auto-reset)';
     case 'manual':
     case 'manual-cycle':
-      return 'Complete All (' + remaining + ' left, manual)';
+      return 'Complete All (' + remaining + ' left)';
     case 'todo':
     case 'todo-mode':
       return 'Clear Completed (' + (taskList.children.length - remaining) + ' checked)';
@@ -776,7 +1008,7 @@ function getCurrentCycleMode() {
   }
   
   // ✅ Fallback: check localStorage for saved preference
-  var savedMode = localStorage.getItem('miniCycleLiteMode');
+  var savedMode = safeGetItem('miniCycleLiteMode');
   return savedMode || 'auto-cycle'; // ✅ CHANGE from 'manual-cycle' to 'auto-cycle'
 }
 
@@ -799,7 +1031,7 @@ function triggerLogoGlow() {
     // ✅ Remove the class after animation completes
     setTimeout(function() {
       removeClass(headerLogo, 'task-completed-glow');
-    }, 500);
+    }, 900); // the length of the glow in the stylesheet
     
     console.log('✨ Logo glow triggered for task completion');
   }
@@ -868,7 +1100,8 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Move up button
   var moveUpBtn = document.createElement("button");
   moveUpBtn.className = "task-btn move-btn move-up-btn";
-  moveUpBtn.innerHTML = "↑";
+  moveUpBtn.innerHTML = LITE_ICONS.up;
+  moveUpBtn.setAttribute('aria-label', 'Move up');
   moveUpBtn.title = "Move up";
   moveUpBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   moveUpBtn.addEventListener("click", function(e) {
@@ -879,7 +1112,8 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Move down button  
   var moveDownBtn = document.createElement("button");
   moveDownBtn.className = "task-btn move-btn move-down-btn";
-  moveDownBtn.innerHTML = "↓";
+  moveDownBtn.innerHTML = LITE_ICONS.down;
+  moveDownBtn.setAttribute('aria-label', 'Move down');
   moveDownBtn.title = "Move down";
   moveDownBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   moveDownBtn.addEventListener("click", function(e) {
@@ -890,8 +1124,9 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Priority button
   var priorityBtn = document.createElement("button");
   priorityBtn.className = "task-btn priority-btn";
-  priorityBtn.innerHTML = "⚠️";
+  priorityBtn.innerHTML = LITE_ICONS.flag;
   priorityBtn.title = "Toggle high priority";
+  priorityBtn.setAttribute('aria-label', 'Toggle high priority');
   priorityBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   priorityBtn.addEventListener("click", function(e) {
     e.stopPropagation();
@@ -901,7 +1136,8 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Edit button
   var editBtn = document.createElement("button");
   editBtn.className = "task-btn edit-btn";
-  editBtn.innerHTML = "✏️";
+  editBtn.innerHTML = LITE_ICONS.edit;
+  editBtn.setAttribute('aria-label', 'Edit task');
   editBtn.title = "Edit task";
   editBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   editBtn.addEventListener("click", function(e) {
@@ -913,7 +1149,8 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Delete button
   var deleteBtn = document.createElement("button");
   deleteBtn.className = "task-btn delete-btn";
-  deleteBtn.innerHTML = "🗑️";
+  deleteBtn.innerHTML = LITE_ICONS.trash;
+  deleteBtn.setAttribute('aria-label', 'Delete task');
   deleteBtn.title = "Delete task";
   deleteBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   deleteBtn.addEventListener("click", function(e) {
@@ -924,7 +1161,7 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Three dots trigger
   var threeDots = document.createElement("button");
   threeDots.className = "task-btn three-dots-btn";
-  threeDots.innerHTML = "⋯";
+  threeDots.innerHTML = LITE_ICONS.dots;
   threeDots.title = "Task options";
   threeDots.setAttribute('aria-label', 'Task options');
   threeDots.setAttribute('tabindex', '0'); // ✅ ADD THIS
@@ -943,7 +1180,7 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   var priorityIndicator = document.createElement("span");
   priorityIndicator.className = "priority-indicator";
   // Use Font Awesome with emoji fallback for older browsers
-  priorityIndicator.innerHTML = '<i class="fas fa-exclamation-circle" aria-hidden="true"></i><span class="priority-fallback">❗</span>';
+  priorityIndicator.innerHTML = '<span class="priority-mark" aria-hidden="true">!</span>';
   priorityIndicator.title = "High Priority";
 
   // ✅ Task content assembly
@@ -962,7 +1199,6 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
     addClass(priorityIndicator, 'visible');
     var priorityButton = taskItem.querySelector('.priority-btn');
     if (priorityButton) {
-      priorityButton.innerHTML = "⚠️";
       priorityButton.title = "Remove high priority";
       addClass(priorityButton, 'active');
     }
@@ -1159,7 +1395,6 @@ function moveTaskUp(taskItem) {
     taskList.insertBefore(taskItem, previousSibling);
     autoSave();
     updateMoveButtonsVisibility();
-    showNotification("Task moved up", "info");
   }
 }
 
@@ -1172,7 +1407,6 @@ function moveTaskDown(taskItem) {
     taskList.insertBefore(nextSibling, taskItem);
     autoSave();
     updateMoveButtonsVisibility();
-    showNotification("Task moved down", "info");
   }
 }
 
@@ -1237,12 +1471,10 @@ function toggleTaskPriority(taskItem) {
       removeClass(priorityIndicator, 'visible');
     }
     if (priorityBtn) {
-      priorityBtn.innerHTML = "⚠️";
       priorityBtn.title = "Mark as high priority";
       removeClass(priorityBtn, 'active');
     }
     console.log('📝 Task priority removed');
-    showNotification('Priority removed', 'info');
   } else {
     // ✅ Add high priority
     addClass(taskItem, 'high-priority');
@@ -1250,12 +1482,10 @@ function toggleTaskPriority(taskItem) {
       addClass(priorityIndicator, 'visible');
     }
     if (priorityBtn) {
-      priorityBtn.innerHTML = "⚠️";
       priorityBtn.title = "Remove high priority";
       addClass(priorityBtn, 'active');
     }
     console.log('⚠️ Task marked as high priority');
-    showNotification('Marked as high priority', 'warning');
   }
 
   // ✅ Save changes
@@ -1311,7 +1541,7 @@ function autoSave() {
       title: (titleElement ? titleElement.textContent : null) || "My Tasks",
       tasks: tasks,
       autoReset: true,
-      cycleCount: parseInt(localStorage.getItem("miniCycleLiteCount"), 10) || 0,
+      cycleCount: parseInt(safeGetItem("miniCycleLiteCount"), 10) || 0,
       lastSaved: new Date().getTime()
     };
 
@@ -1320,7 +1550,7 @@ function autoSave() {
     
   } catch (error) {
     console.error('❌ Error saving data:', error);
-    showNotification("⚠️ Failed to save data", "error");
+    showNotification("Failed to save data", "error");
   }
 }
 
@@ -1330,7 +1560,7 @@ function loadMiniCycle() {
     return;
   }
 
-  var savedData = localStorage.getItem("miniCycleLite");
+  var savedData = safeGetItem("miniCycleLite");
   
   if (!savedData) {
     console.log('📱 No saved data found - starting fresh');
@@ -1373,7 +1603,7 @@ function loadMiniCycle() {
     
   } catch (error) {
     console.error('❌ Error loading data:', error);
-    showNotification("⚠️ Error loading saved data", "error");
+    showNotification("Error loading saved data", "error");
   }
 
 
@@ -1511,6 +1741,218 @@ function updateStatElement(elementId, value) {
   }
 }
 
+// ─── Badges ──────────────────────────────────────────────────────────────────
+// Badges are not a fixed set. A row (cycles completed, tasks cleared) always
+// shows four: the first four to begin with, and once three are earned it
+// moves on so that its last medal is the next to earn. There is always a
+// badge to work towards. Every earned badge is in the dialog.
+//
+// The milestones follow one rule: 1, then 10, 25, 50 and the same three steps
+// ten times larger each time, up to a million.
+var BADGE_LIMIT = 1000000;
+var BADGE_MILESTONES = (function() {
+  var list = [1];
+  for (var base = 10; base <= BADGE_LIMIT; base *= 10) {
+    list.push(base);
+    if (base * 2.5 <= BADGE_LIMIT) list.push(base * 2.5);
+    if (base * 5 <= BADGE_LIMIT) list.push(base * 5);
+  }
+  return list;
+}());
+var BADGE_ROW_SIZE = 4;
+
+// 1000 -> "1,000"
+function withCommas(n) {
+  var text = String(n);
+  var out = '';
+  while (text.length > 3) {
+    out = ',' + text.substring(text.length - 3) + out;
+    text = text.substring(0, text.length - 3);
+  }
+  return text + out;
+}
+
+// The number inside a medal: 250 -> "250", 2500 -> "2.5k", 1000000 -> "1M".
+function badgeNumber(milestone) {
+  if (milestone >= 1000000) return (milestone / 1000000) + 'M';
+  return milestone >= 1000 ? (milestone / 1000) + 'k' : String(milestone);
+}
+
+// The words under a medal: "1 cycle", "1,000 cycles", "25 cleared".
+function badgeCaption(kind, milestone) {
+  if (kind === 'cleared') return withCommas(milestone) + ' cleared';
+  return withCommas(milestone) + ' cycle' + (milestone === 1 ? '' : 's');
+}
+
+function countEarnedBadges(count) {
+  var earned = 0;
+  for (var i = 0; i < BADGE_MILESTONES.length; i++) {
+    if (count >= BADGE_MILESTONES[i]) earned++;
+  }
+  return earned;
+}
+
+// Which milestones a row shows, as [first, last] positions in the list. Always
+// four: the first four to begin with; once three are earned the row moves on
+// one at a time, so its last medal is the next to earn. With every badge
+// earned it is the last four.
+function getBadgeRowRange(count) {
+  var first = countEarnedBadges(count) - (BADGE_ROW_SIZE - 1);
+  var lastStart = BADGE_MILESTONES.length - BADGE_ROW_SIZE;
+  if (first > lastStart) first = lastStart;
+  if (first < 0) first = 0;
+  return [first, first + BADGE_ROW_SIZE - 1];
+}
+
+// One medal with its caption. `attribute`, when given, is the data attribute
+// the update functions find a row's medals by; the dialog's medals have none
+// and are drawn in their final state.
+function makeBadgeItem(kind, milestone, count, attribute) {
+  var item = document.createElement('div');
+  item.className = 'badge-item';
+  item.setAttribute('role', 'listitem');
+
+  var badge = document.createElement('div');
+  var earned = count >= milestone;
+  badge.className = 'badge' + (kind === 'cleared' ? ' cleared-badge' : '') +
+    (milestone >= 1000 ? ' badge-small-number' : '') +
+    (attribute ? '' : (earned ? ' unlocked' : ' locked'));
+  if (attribute) badge.setAttribute(attribute, String(milestone));
+  badge.setAttribute('role', 'img');
+  badge.setAttribute('aria-label', badgeCaption(kind, milestone) + (earned ? ', earned' : ', not earned yet'));
+  badge.appendChild(document.createTextNode(badgeNumber(milestone)));
+
+  var caption = document.createElement('div');
+  caption.className = 'badge-label';
+  caption.setAttribute('aria-hidden', 'true');
+  caption.appendChild(document.createTextNode(badgeCaption(kind, milestone)));
+
+  item.appendChild(badge);
+  item.appendChild(caption);
+  return item;
+}
+
+// Draw a row's medals. Redrawn only when the set changes, so a medal that is
+// mid-celebration is not replaced under its own animation.
+function renderBadgeRow(kind, count) {
+  var row = document.getElementById(kind === 'cleared' ? 'cleared-badges' : 'cycle-badges');
+  if (!row) return;
+  var range = getBadgeRowRange(count);
+  var shown = range[0] + '-' + range[1];
+  if (row.getAttribute('data-shown') === shown && row.firstChild) return;
+  while (row.firstChild) row.removeChild(row.firstChild);
+  var attribute = kind === 'cleared' ? 'data-cleared-milestone' : 'data-milestone';
+  for (var i = range[0]; i <= range[1]; i++) {
+    row.appendChild(makeBadgeItem(kind, BADGE_MILESTONES[i], count, attribute));
+  }
+  row.setAttribute('data-shown', shown);
+}
+
+// The View all earned badges button carries the number earned across both
+// rows, and is not shown until there is one.
+function updateSeeAllBadges() {
+  var button = document.getElementById('see-all-badges');
+  if (!button) return;
+  var earned = countEarnedBadges(getCyclesCompletedFromStorage()) + countEarnedBadges(getToDoDeletedTasks());
+  button.innerHTML = '';
+  button.appendChild(document.createTextNode('View all earned badges (' + earned + ')'));
+  button.style.display = earned > 0 ? '' : 'none'; // nothing earned: nothing to view
+  button.removeAttribute('aria-label');
+}
+
+// Milestones past 50 arrived after people had already passed them. Mark the
+// ones already earned as celebrated, once, so opening the page does not
+// announce a run of old achievements.
+function settleEarlierBadges() {
+  if (safeGetItem('miniCycleLiteBadgeSet') === '2') return;
+  var lists = [
+    { key: 'miniCycleLite_celebratedBadges', count: getCyclesCompletedFromStorage() },
+    { key: 'miniCycleLite_celebratedClearedBadges', count: getToDoDeletedTasks() }
+  ];
+  for (var i = 0; i < lists.length; i++) {
+    var celebrated = [];
+    try { celebrated = JSON.parse(safeGetItem(lists[i].key) || '[]') || []; } catch (e) { celebrated = []; }
+    for (var j = 0; j < BADGE_MILESTONES.length; j++) {
+      if (BADGE_MILESTONES[j] > 50 && lists[i].count >= BADGE_MILESTONES[j] && celebrated.indexOf(BADGE_MILESTONES[j]) === -1) {
+        celebrated.push(BADGE_MILESTONES[j]);
+      }
+    }
+    safeSetItem(lists[i].key, JSON.stringify(celebrated));
+  }
+  safeSetItem('miniCycleLiteBadgeSet', '2');
+}
+
+var _badgesDialogPreviousFocus = null;
+
+function openBadgesDialog() {
+  var modal = document.getElementById('badges-dialog');
+  if (!modal) return;
+  var kinds = [
+    { kind: 'cycle', list: 'all-cycle-badges', total: 'all-cycle-badges-count', next: 'next-cycle-badge', count: getCyclesCompletedFromStorage() },
+    { kind: 'cleared', list: 'all-cleared-badges', total: 'all-cleared-badges-count', next: 'next-cleared-badge', count: getToDoDeletedTasks() }
+  ];
+  for (var i = 0; i < kinds.length; i++) {
+    var list = document.getElementById(kinds[i].list);
+    var total = document.getElementById(kinds[i].total);
+    if (!list) continue;
+    // Earned badges only: one that is not earned yet does not exist yet.
+    while (list.firstChild) list.removeChild(list.firstChild);
+    var earned = countEarnedBadges(kinds[i].count);
+    for (var j = 0; j < earned; j++) {
+      list.appendChild(makeBadgeItem(kinds[i].kind, BADGE_MILESTONES[j], kinds[i].count, null));
+    }
+    var next = document.getElementById(kinds[i].next);
+    if (next) {
+      next.textContent = earned < BADGE_MILESTONES.length ?
+        (earned === 0 ? 'None yet. First badge: ' : 'Next badge: ') + badgeCaption(kinds[i].kind, BADGE_MILESTONES[earned]) :
+        'Every badge earned';
+    }
+    if (total) total.textContent = earned > 0 ? earned + ' earned' : '';
+  }
+  _badgesDialogPreviousFocus = document.activeElement;
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+  var okBtn = document.getElementById('badges-dialog-ok');
+  if (okBtn) { try { okBtn.focus(); } catch (e) {} }
+}
+
+function closeBadgesDialog() {
+  var modal = document.getElementById('badges-dialog');
+  if (!modal) return;
+  modal.style.display = 'none';
+  document.body.style.overflow = '';
+  if (_badgesDialogPreviousFocus && _badgesDialogPreviousFocus.focus) {
+    try { _badgesDialogPreviousFocus.focus(); } catch (e) {}
+  }
+  _badgesDialogPreviousFocus = null;
+}
+
+function setupBadgesDialog() {
+  var modal = document.getElementById('badges-dialog');
+  var opener = document.getElementById('see-all-badges');
+  if (!modal || !opener) return;
+  var okBtn = document.getElementById('badges-dialog-ok');
+  var closeBtn = document.getElementById('close-badges-dialog');
+  var overlay = modal.querySelector('.add-task-modal-overlay');
+
+  opener.addEventListener('click', openBadgesDialog);
+  if (okBtn) okBtn.addEventListener('click', closeBadgesDialog);
+  if (closeBtn) closeBtn.addEventListener('click', closeBadgesDialog);
+  if (overlay) overlay.addEventListener('click', closeBadgesDialog);
+  modal.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      e.preventDefault();
+      closeBadgesDialog();
+      return;
+    }
+    // Tab stays inside: the dialog has two buttons.
+    if ((e.key === 'Tab' || e.keyCode === 9) && okBtn && closeBtn) {
+      e.preventDefault();
+      try { (document.activeElement === okBtn ? closeBtn : okBtn).focus(); } catch (err) {}
+    }
+  });
+}
+
 // ✅ Helper to get/set celebrated badges from localStorage
 function getCelebratedBadges() {
   try {
@@ -1557,6 +1999,8 @@ function setCelebratedClearedBadge(milestone) {
 
 // ✅ CORRECTED updateProgressBadges function - tracks CYCLES completed, not individual tasks
 function updateProgressBadges(stats) {
+  renderBadgeRow('cycle', getCyclesCompletedFromStorage());
+  updateSeeAllBadges();
   var badges = document.querySelectorAll('.badge[data-milestone]');
 
   if (badges.length === 0) {
@@ -1579,8 +2023,8 @@ function updateProgressBadges(stats) {
       // ✅ Achievement unlocked
       removeClass(badge, 'locked');
       addClass(badge, 'unlocked');
-      badge.setAttribute('aria-label', milestone + ' cycles milestone - ACHIEVED!');
-      badge.title = 'Achievement unlocked: ' + milestone + ' cycles completed!';
+      badge.setAttribute('aria-label', badgeCaption('cycle', milestone) + ', earned');
+      badge.title = 'Achievement unlocked: ' + countOf(milestone, 'cycle') + ' completed!';
 
       // ✅ Only show notification if not already celebrated
       if (!alreadyCelebrated) {
@@ -1589,7 +2033,7 @@ function updateProgressBadges(stats) {
         // ✅ Show celebration notification
         setTimeout(function(milestoneValue) {
           return function() {
-            showNotification('🏅 Achievement unlocked: ' + milestoneValue + ' cycles completed!', 'success');
+            showNotification('Achievement unlocked: ' + countOf(milestoneValue, 'cycle') + ' completed!', 'success');
           };
         }(milestone), 300);
 
@@ -1613,14 +2057,16 @@ function updateProgressBadges(stats) {
       removeClass(badge, 'celebrating');
       removeClass(badge, 'celebrated');
       addClass(badge, 'locked');
-      badge.setAttribute('aria-label', milestone + ' cycles milestone - ' + (milestone - cyclesCompleted) + ' cycles remaining');
-      badge.title = 'Complete ' + (milestone - cyclesCompleted) + ' more cycles to unlock this achievement';
+      badge.setAttribute('aria-label', countOf(milestone, 'cycle') + ' milestone - ' + countOf(milestone - cyclesCompleted, 'cycle') + ' remaining');
+      badge.title = 'Complete ' + countOf(milestone - cyclesCompleted, 'more cycle') + ' to unlock this achievement';
     }
   }
 }
 
 // ✅ NEW updateClearedBadges function - tracks tasks cleared in To-Do mode
 function updateClearedBadges() {
+  renderBadgeRow('cleared', getToDoDeletedTasks());
+  updateSeeAllBadges();
   var badges = document.querySelectorAll('.badge[data-cleared-milestone]');
 
   if (badges.length === 0) {
@@ -1643,8 +2089,8 @@ function updateClearedBadges() {
       // ✅ Achievement unlocked
       removeClass(badge, 'locked');
       addClass(badge, 'unlocked');
-      badge.setAttribute('aria-label', milestone + ' tasks cleared milestone - ACHIEVED!');
-      badge.title = 'Achievement unlocked: ' + milestone + ' tasks cleared!';
+      badge.setAttribute('aria-label', badgeCaption('cleared', milestone) + ', earned');
+      badge.title = 'Achievement unlocked: ' + countOf(milestone, 'task') + ' cleared!';
 
       // ✅ Only show notification if not already celebrated
       if (!alreadyCelebrated) {
@@ -1653,7 +2099,7 @@ function updateClearedBadges() {
         // ✅ Show celebration notification
         setTimeout(function(milestoneValue) {
           return function() {
-            showNotification('🗑️ Achievement unlocked: ' + milestoneValue + ' tasks cleared!', 'success');
+            showNotification('Achievement unlocked: ' + countOf(milestoneValue, 'task') + ' cleared!', 'success');
           };
         }(milestone), 300);
 
@@ -1677,8 +2123,8 @@ function updateClearedBadges() {
       removeClass(badge, 'celebrating');
       removeClass(badge, 'celebrated');
       addClass(badge, 'locked');
-      badge.setAttribute('aria-label', milestone + ' tasks cleared milestone - ' + (milestone - tasksCleared) + ' tasks remaining');
-      badge.title = 'Clear ' + (milestone - tasksCleared) + ' more tasks to unlock this achievement';
+      badge.setAttribute('aria-label', countOf(milestone, 'task') + ' cleared milestone - ' + countOf(milestone - tasksCleared, 'task') + ' remaining');
+      badge.title = 'Clear ' + countOf(milestone - tasksCleared, 'more task') + ' to unlock this achievement';
     }
   }
 }
@@ -1857,6 +2303,7 @@ function deleteCompletedTasks() {
   // ✅ Track tasks deleted via Complete All in To-Do mode
   if (deletedCount > 0) {
     incrementToDoDeletedTasks(deletedCount);
+    showCycleCompletionAnimation('cleared'); // a broom, where a finished cycle shows a tick
   }
 
   // ✅ Show empty state if all tasks were deleted
@@ -1964,7 +2411,12 @@ function updateCyclesCompleted(stats) {
   // which every reset path calls. This function used to ALSO count a cycle whenever
   // it saw every task checked, so each completed cycle was counted twice
   // (measured: one auto cycle took the count from 7 to 9).
-  updateStatElement('mini-cycle-count', getCyclesCompletedFromStorage());
+  var cycles = getCyclesCompletedFromStorage();
+  updateStatElement('mini-cycle-count', cycles);
+  // The Tasks header shows it too, at the end of the progress line ("12 cycles").
+  updateStatElement('header-cycle-count', cycles);
+  var cycleWord = document.getElementById('header-cycle-word');
+  if (cycleWord) cycleWord.textContent = cycles === 1 ? 'cycle' : 'cycles';
 }
 
 // ✅ ENHANCED storage functions with better error handling
@@ -2165,38 +2617,74 @@ function setupBasicSwipe() {
 // Mouse: press a task and move up/down to pick it up (sideways stays a
 //        swipe to Stats).
 // Touch: long-press a task to pick it up — moving before then is a scroll
-//        or a swipe, and a quick tap still toggles it.
-// Rows reorder live as the task passes their midpoints; the list scrolls
-// itself near its top/bottom edge. One drop = one undo step.
-
+//        or a swipe, and a quick tap still toggles it. While the hold is
+//        being counted the row tints, so the press visibly "takes".
+// The lifted row follows the pointer. The other rows make room as it passes
+// their midpoints, sliding rather than jumping, and the page scrolls when the
+// row is held near the top of the window or the top of the dock.
+// One drop = one undo step.
 var TASK_DRAG_LONG_PRESS_MS = 350; // Touch hold before a task lifts
+var TASK_DRAG_HOLD_CUE_MS = 120;   // Hold before the row tints (a tap is shorter)
 var TASK_DRAG_START_DISTANCE = 6;  // Mouse movement before a press becomes a drag
-var TASK_DRAG_EDGE = 40;           // Auto-scroll zone at the list's top/bottom (px)
+var TASK_DRAG_EDGE = 56;           // Auto-scroll zone at the top and above the dock (px)
+var TASK_DRAG_SLIDE_MS = 160;      // How long a row takes to slide out of the way
 
 var _taskDragActive = false;   // Read by the swipe handler
-var _taskDrag = null;          // { item, startTasks, startIndex, lastY, scrollTimer }
+var _taskDrag = null;          // { item, startTasks, startIndex, lastY, grabOffset, height, scrollTimer }
 var _taskDragPending = null;   // Mouse press waiting to become a drag
 var _taskDragHoldTimer = null; // Touch long-press timer
+var _taskDragHoldCueTimer = null;
+var _taskDragHoldItem = null;  // Row showing the hold tint
 
 function getTaskIndex(taskItem) {
   return Array.prototype.indexOf.call(taskList.children, taskItem);
 }
 
+// Move a row from where the list puts it, by `y` pixels. Old WebKit reads the
+// -webkit- properties; everything newer reads the plain ones.
+function setTaskRowShift(row, y, slide, lifted) {
+  var transition = slide ? TASK_DRAG_SLIDE_MS + 'ms ease' : '';
+  row.style.webkitTransition = slide ? '-webkit-transform ' + transition : 'none';
+  row.style.transition = slide ? 'transform ' + transition : 'none';
+  var value = (y || lifted) ? 'translate(0, ' + Math.round(y) + 'px)' + (lifted ? ' scale(1.02)' : '') : '';
+  row.style.webkitTransform = value;
+  row.style.transform = value;
+}
+
+function clearTaskRowShift(row) {
+  row.style.webkitTransition = '';
+  row.style.transition = '';
+  row.style.webkitTransform = '';
+  row.style.transform = '';
+}
+
+// Where the list itself puts a row, in window coordinates. offsetTop ignores
+// transforms, so a row that is mid-slide still reports its real slot.
+function getTaskRowSlotTop(row, listTop) {
+  return listTop + row.offsetTop - taskList.offsetTop;
+}
+
 function startTaskDrag(taskItem, clientY) {
   if (!taskList || taskList.children.length < 2) return;
 
+  var rect = taskItem.getBoundingClientRect();
   _taskDragActive = true;
   _taskDrag = {
     item: taskItem,
     startTasks: getCurrentTasksState(), // Pre-move snapshot for undo
     startIndex: getTaskIndex(taskItem),
     lastY: clientY,
+    grabOffset: clientY - rect.top, // Where in the row it was grabbed
+    height: rect.height,
     scrollTimer: null
   };
 
+  clearTaskHoldCue();
   hideAllTaskOptions();
+  removeClass(taskItem, 'task-dropped');
   addClass(taskItem, 'task-dragging');
   addClass(document.body, 'task-drag-active');
+  setTaskRowShift(taskItem, 0, false, true);
 
   // ✅ Light haptic tick where supported (Android)
   try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
@@ -2208,49 +2696,104 @@ function startTaskDrag(taskItem, clientY) {
 function moveTaskDrag(clientY) {
   if (!_taskDrag) return;
   _taskDrag.lastY = clientY;
-  reorderDraggedTask(clientY);
+  positionDraggedTask();
 }
 
-// Place the dragged row before the first other row whose midpoint is below the pointer.
-function reorderDraggedTask(clientY) {
-  var dragged = _taskDrag.item;
+// Put the lifted row under the pointer, and give it the slot its middle is over.
+function positionDraggedTask() {
+  var drag = _taskDrag;
+  var dragged = drag.item;
+  var listRect = taskList.getBoundingClientRect();
   var rows = taskList.children;
+  var i;
 
-  for (var i = 0; i < rows.length; i++) {
-    var row = rows[i];
-    if (row === dragged) continue;
-    var rect = row.getBoundingClientRect();
-    if (clientY < rect.top + rect.height / 2) {
-      if (dragged.nextSibling !== row) {
-        taskList.insertBefore(dragged, row);
+  // The row stays inside the list, however far the pointer goes.
+  var wantTop = drag.lastY - drag.grabOffset;
+  if (wantTop > listRect.bottom - drag.height) wantTop = listRect.bottom - drag.height;
+  if (wantTop < listRect.top) wantTop = listRect.top;
+  var middle = wantTop + drag.height / 2;
+
+  // The slot. A row gives way once the lifted row covers half of it: going up,
+  // when the lifted row's top edge passes that row's middle; going down, when
+  // its bottom edge does. (Comparing middle with middle looks the same, but
+  // the lifted row stops at the ends of the list, and from there its middle
+  // can never pass the first row's: a task could not be dropped at the top.)
+  var draggedIndex = Array.prototype.indexOf.call(rows, dragged);
+  var before = dragged.nextSibling; // where it is now
+  var moved = false;
+  for (i = 0; i < draggedIndex; i++) {
+    if (wantTop < getTaskRowSlotTop(rows[i], listRect.top) + rows[i].offsetHeight / 2) {
+      before = rows[i];
+      moved = true;
+      break;
+    }
+  }
+  if (!moved) {
+    for (i = rows.length - 1; i > draggedIndex; i--) {
+      if (wantTop + drag.height > getTaskRowSlotTop(rows[i], listRect.top) + rows[i].offsetHeight / 2) {
+        before = rows[i].nextSibling; // after that row; null at the end of the list
+        break;
       }
-      return;
     }
   }
 
-  if (taskList.lastChild !== dragged) {
-    taskList.appendChild(dragged);
+  var alreadyThere = before ? dragged.nextSibling === before : taskList.lastChild === dragged;
+  if (!alreadyThere) {
+    // Rows that change slot slide to it: note where each is, move the lifted
+    // row, then start each moved row from where it was and let it glide home.
+    var was = [];
+    for (i = 0; i < rows.length; i++) was.push(rows[i].offsetTop);
+    var order = Array.prototype.slice.call(rows);
+    if (before) {
+      taskList.insertBefore(dragged, before);
+    } else {
+      taskList.appendChild(dragged);
+    }
+    for (i = 0; i < order.length; i++) {
+      if (order[i] === dragged) continue;
+      var shifted = was[i] - order[i].offsetTop;
+      if (shifted !== 0) {
+        setTaskRowShift(order[i], shifted, false, false);
+        order[i].offsetHeight; // commit the starting point before the slide
+        setTaskRowShift(order[i], 0, true, false);
+      }
+    }
   }
+
+  setTaskRowShift(dragged, wantTop - getTaskRowSlotTop(dragged, listRect.top), false, true);
 }
 
+// The page scrolls (the list has no scroller of its own): held near the top
+// of the window it scrolls up, near the top of the dock it scrolls down.
 function taskDragAutoScroll() {
   if (!_taskDrag) return;
-  var container = closestParent(taskList, '.task-list-container');
-  if (!container) return;
 
-  var rect = container.getBoundingClientRect();
+  var dock = document.getElementById('footer-container');
+  var bottom = dock ? dock.getBoundingClientRect().top : (window.innerHeight || document.documentElement.clientHeight);
   var y = _taskDrag.lastY;
   var step = 0;
 
-  if (y < rect.top + TASK_DRAG_EDGE) {
-    step = -Math.ceil((rect.top + TASK_DRAG_EDGE - y) / 4);
-  } else if (y > rect.bottom - TASK_DRAG_EDGE) {
-    step = Math.ceil((y - (rect.bottom - TASK_DRAG_EDGE)) / 4);
+  // With the header pinned, the top of the list is where the header's blue ends.
+  var top = 0;
+  var header = document.querySelector('.lite-top');
+  if (header && window.getComputedStyle && window.getComputedStyle(header, null).position === 'fixed') {
+    top = header.getBoundingClientRect().bottom - 40;
   }
 
-  if (step !== 0) {
-    container.scrollTop += step;
-    reorderDraggedTask(y);
+  if (y < top + TASK_DRAG_EDGE) {
+    step = -Math.ceil((top + TASK_DRAG_EDGE - y) / 4);
+  } else if (y > bottom - TASK_DRAG_EDGE) {
+    step = Math.ceil((y - (bottom - TASK_DRAG_EDGE)) / 4);
+  }
+  if (step === 0) return;
+  if (step > 14) step = 14;
+  if (step < -14) step = -14;
+
+  var scrolledFrom = window.pageYOffset || document.documentElement.scrollTop || 0;
+  window.scrollBy(0, step);
+  var scrolledTo = window.pageYOffset || document.documentElement.scrollTop || 0;
+  if (scrolledTo !== scrolledFrom) {
+    positionDraggedTask();
   }
 }
 
@@ -2258,12 +2801,23 @@ function endTaskDrag() {
   if (!_taskDrag) return;
 
   var drag = _taskDrag;
+  var item = drag.item;
   _taskDrag = null;
   clearInterval(drag.scrollTimer);
-  removeClass(drag.item, 'task-dragging');
-  removeClass(document.body, 'task-drag-active');
 
-  if (getTaskIndex(drag.item) !== drag.startIndex) {
+  // The row glides into its slot and flashes once, so the eye lands on where it went.
+  removeClass(item, 'task-dragging');
+  removeClass(document.body, 'task-drag-active');
+  addClass(item, 'task-dropped');
+  setTaskRowShift(item, 0, true, false);
+  setTimeout(function() {
+    if (_taskDrag) return; // Another drag has started: it owns the rows now
+    var rows = taskList ? taskList.children : [];
+    for (var i = 0; i < rows.length; i++) clearTaskRowShift(rows[i]);
+    removeClass(item, 'task-dropped');
+  }, 450);
+
+  if (getTaskIndex(item) !== drag.startIndex) {
     saveUndoState('move', drag.startTasks);
     autoSave();
     updateMoveButtonsVisibility();
@@ -2274,11 +2828,23 @@ function endTaskDrag() {
   setTimeout(function() { _taskDragActive = false; }, 0);
 }
 
+function clearTaskHoldCue() {
+  if (_taskDragHoldCueTimer) {
+    clearTimeout(_taskDragHoldCueTimer);
+    _taskDragHoldCueTimer = null;
+  }
+  if (_taskDragHoldItem) {
+    removeClass(_taskDragHoldItem, 'task-holding');
+    _taskDragHoldItem = null;
+  }
+}
+
 function cancelTaskDragHold() {
   if (_taskDragHoldTimer) {
     clearTimeout(_taskDragHoldTimer);
     _taskDragHoldTimer = null;
   }
+  clearTaskHoldCue();
 }
 
 // ✅ Per-row: touch long-press + mouse press
@@ -2289,9 +2855,18 @@ function attachTaskDrag(taskItem) {
   taskItem.addEventListener('touchstart', function(e) {
     if (!e.touches || e.touches.length !== 1) return;
     if (closestParent(e.target, '.task-options')) return;
+
     holdX = e.touches[0].clientX;
     holdY = e.touches[0].clientY;
     cancelTaskDragHold();
+    // A tap is over before this fires; a hold sees the row respond.
+    _taskDragHoldCueTimer = setTimeout(function() {
+      _taskDragHoldCueTimer = null;
+      if (taskList && taskList.children.length > 1) {
+        _taskDragHoldItem = taskItem;
+        addClass(taskItem, 'task-holding');
+      }
+    }, TASK_DRAG_HOLD_CUE_MS);
     _taskDragHoldTimer = setTimeout(function() {
       _taskDragHoldTimer = null;
       startTaskDrag(taskItem, holdY);
@@ -2352,8 +2927,11 @@ function setupTaskDragAndDrop() {
     var dy = Math.abs(e.clientY - _taskDragPending.y);
     if (dy > TASK_DRAG_START_DISTANCE && dy > dx) {
       var item = _taskDragPending.item;
+      var pressedAt = _taskDragPending.y;
       _taskDragPending = null;
-      startTaskDrag(item, e.clientY);
+      // Lift from where the press began, so the row does not jump to the pointer.
+      startTaskDrag(item, pressedAt);
+      moveTaskDrag(e.clientY);
     } else if (dx > TASK_DRAG_START_DISTANCE) {
       _taskDragPending = null; // Sideways: leave it to the swipe handler
     }
@@ -2381,6 +2959,8 @@ function showTaskView() {
     addClass(statsPanel, 'hide');
     removeClass(taskView, 'hide');
     addClass(taskView, 'show');
+    removeClass(document.body, 'stats-view');
+    syncTopSpace();
 
     updateNavigationState();
     forceNavigationUpdate();
@@ -2445,7 +3025,6 @@ function removeTaskConfirmed(taskItem) {
     setTimeout(showEmptyState, 100); // Small delay to ensure DOM is updated
   }
 
-  showNotification("Task deleted", "info");
 }
 
 function editTask(taskItem) {
@@ -2465,6 +3044,57 @@ function editTask(taskItem) {
 
 var _confirmModalCallback = null;
 var _confirmModalPreviousFocus = null;
+
+// ==========================================
+// 👋 NEW-LOOK NOTICE (once, for people who knew the old layout)
+// ==========================================
+// Someone who already had a list saved when the Dec 2026 redesign reached them
+// is told, once, where the controls went. A first-time visitor is marked as
+// having seen it, so adding tasks and coming back never triggers it. If the
+// mark cannot be saved (storage that rejects writes), the notice is skipped:
+// better never than on every visit.
+var NEW_LOOK_KEY = 'miniCycleLiteSeenLook';
+var NEW_LOOK_VERSION = '2';
+
+function setupNewLookNotice() {
+  var modal = document.getElementById('new-look-dialog');
+  if (!modal) return;
+  if (safeGetItem(NEW_LOOK_KEY) === NEW_LOOK_VERSION) return;
+
+  var hadSavedList = safeGetItem('miniCycleLite') !== null;
+  if (!safeSetItem(NEW_LOOK_KEY, NEW_LOOK_VERSION) || !hadSavedList) return;
+
+  var okBtn = document.getElementById('new-look-ok');
+  var closeBtn = document.getElementById('close-new-look');
+  var overlay = modal.querySelector('.add-task-modal-overlay');
+
+  function close() {
+    modal.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+  if (okBtn) okBtn.addEventListener('click', close);
+  if (closeBtn) closeBtn.addEventListener('click', close);
+  if (overlay) overlay.addEventListener('click', close);
+  modal.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      e.preventDefault();
+      close();
+      return;
+    }
+    // Tab stays inside: the dialog has two buttons.
+    if ((e.key === 'Tab' || e.keyCode === 9) && okBtn && closeBtn) {
+      e.preventDefault();
+      try { (document.activeElement === okBtn ? closeBtn : okBtn).focus(); } catch (err) {}
+    }
+  });
+
+  // After the loader has gone (it fades at 500ms and is removed at 1s).
+  setTimeout(function() {
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    if (okBtn) { try { okBtn.focus(); } catch (e) {} }
+  }, 1200);
+}
 
 function setupConfirmModal() {
   var modal = document.getElementById('confirm-dialog');
@@ -2689,7 +3319,6 @@ function saveEditTaskModal() {
     saveUndoState('edit');
     taskText.textContent = cleanText;
     autoSave();
-    showNotification('Task updated', 'success');
   }
 
   closeEditTaskModal();
@@ -2761,7 +3390,7 @@ function checkForAutoReset() {
       console.log('🔄 Auto-cycle mode: All tasks complete, triggering automatic reset...');
       
       // ✅ Brief celebration before reset
-      showNotification('🎉 All tasks complete! Auto-resetting...', 'success');
+      showNotification('All tasks complete! Auto-resetting...', 'success');
 
       // ✅ Auto reset after short delay for user feedback
       pendingAutoResetTimer = setTimeout(function() {
@@ -2778,7 +3407,6 @@ function checkForAutoReset() {
         resetAllTasks();
         incrementCycleCount();
         showCycleCompletionAnimation();
-        showNotification('🔄 New cycle started automatically!', 'info');
       }, 1500); // 1.5 second delay for user to see completion
     }
   }
@@ -2858,6 +3486,22 @@ function updateProgressBar() {
 
   var percentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
   progressBar.style.width = percentage + "%";
+
+  // The routine header says the same thing in words.
+  var progressLabel = document.getElementById('progress-label');
+  if (progressLabel) {
+    progressLabel.textContent = totalTasks === 0
+      ? 'No tasks yet'
+      : completedTasks + ' of ' + totalTasks + ' task' + (totalTasks === 1 ? '' : 's') + ' complete';
+  }
+  if (progressBar.parentNode && progressBar.parentNode.setAttribute) {
+    progressBar.parentNode.setAttribute('aria-valuenow', String(Math.round(percentage)));
+  }
+  // ...and the Stats view repeats it under the routine's name.
+  var statsLabel = document.getElementById('stats-progress-label');
+  if (statsLabel && progressLabel) statsLabel.textContent = progressLabel.textContent;
+  var statsBar = document.getElementById('statsProgressBar');
+  if (statsBar) statsBar.style.width = percentage + "%";
 }
 
 // ==========================================
@@ -2899,13 +3543,50 @@ function setupBasicEventListeners() {
   // Title editing
   var titleElement = document.getElementById("mini-cycle-title");
   if (titleElement) {
-    titleElement.addEventListener("blur", function() {
-      autoSave();
+    var titleAtFocus = null;   // what the name was when editing began
+    var titleLimitTold = false; // one message per edit, not one per key
+
+    // Only an edit is held to the limit: a longer name saved before the limit
+    // existed stays as it is until it is changed.
+    var enforceTitleLimit = function() {
+      if (titleElement.textContent !== titleAtFocus && limitTitleLength(titleElement) && !titleLimitTold) {
+        titleLimitTold = true;
+        showNotification('A routine name can be up to ' + TITLE_LIMIT + ' characters', 'warning');
+      }
+      syncTopSpace(); // a name that wraps makes the header taller as it is typed
+    };
+
+    titleElement.addEventListener("focus", function() {
+      titleAtFocus = titleElement.textContent;
+      titleLimitTold = false;
     });
-    
+    titleElement.addEventListener("blur", function() {
+      enforceTitleLimit();
+      autoSave();
+      syncTopSpace();
+    });
+    titleElement.addEventListener("keyup", enforceTitleLimit);
+    titleElement.addEventListener("input", enforceTitleLimit);
+    titleElement.addEventListener("paste", function() {
+      setTimeout(enforceTitleLimit, 0); // after the paste has landed
+    });
+
     titleElement.addEventListener("keypress", function(e) {
       if (e.key === "Enter" || e.keyCode === 13) {
+        e.preventDefault();
         titleElement.blur();
+        return;
+      }
+      // At the limit, a typed character is refused before it appears (unless
+      // it would replace a selection).
+      var selection = window.getSelection ? window.getSelection() : null;
+      if ((titleElement.textContent || '').length >= TITLE_LIMIT && !e.ctrlKey && !e.metaKey &&
+          (!selection || selection.isCollapsed)) {
+        e.preventDefault();
+        if (!titleLimitTold) {
+          titleLimitTold = true;
+          showNotification('A routine name can be up to ' + TITLE_LIMIT + ' characters', 'warning');
+        }
       }
     });
   }
@@ -2938,13 +3619,9 @@ function setupBasicEventListeners() {
   var helpWindow = document.getElementById('help-window');
   document.addEventListener('click', function(e) {
     if (helpToggle && helpWindow && e.target === helpToggle) {
-      if (helpWindow.style.display === "block") {
-        helpWindow.style.display = "none";
-      } else {
-        helpWindow.style.display = "block";
-      }
+      setHelpWindowOpen(helpWindow.style.display !== "block");
     } else if (helpWindow && !closestParent(e.target, '#help-window') && e.target !== helpToggle) {
-      helpWindow.style.display = "none";
+      setHelpWindowOpen(false);
     }
 });
   
@@ -2982,6 +3659,30 @@ function setupBasicEventListeners() {
     });
   }
   
+  // ✅ Left / right arrow: Tasks / Stats. What a sideways swipe does, for a
+  // keyboard — the only way to change view in full screen without a pointer.
+  // Not while typing, in a dialog or menu, or on a control with its own arrows.
+  document.addEventListener('keydown', function(e) {
+    var key = e.keyCode || e.which;
+    if (key !== 37 && key !== 39) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    var target = e.target;
+    if (target && target.nodeType === 1 && closestParent(target,
+        'input, textarea, select, [contenteditable="true"], .task-options, ' +
+        '.add-task-modal, .feedback-modal, .menu-container, .mode-menu, .mc-modal')) {
+      return;
+    }
+    var statsPanel = document.getElementById('stats-panel');
+    var statsShowing = !!statsPanel && hasClass(statsPanel, 'show');
+    if (key === 39 && !statsShowing) {
+      e.preventDefault();
+      showStatsPanel();
+    } else if (key === 37 && statsShowing) {
+      e.preventDefault();
+      showTaskView();
+    }
+  });
+
   // ✅ Global keyboard shortcuts
   document.addEventListener('keydown', function(e) {
     // Ctrl+Z for undo
@@ -3043,7 +3744,6 @@ function handleAddTask() {
     }
     
     // ✅ Success feedback
-    showNotification("Task added", "success");
     
   } else {
     showNotification("Please enter a task", "warning");
@@ -3087,7 +3787,6 @@ function handleCompleteAll() {
     if (cycleMode === 'todo' || cycleMode === 'todo-mode') {
       if (completedTasks > 0) {
         deleteCompletedTasks();
-        showNotification("Completed tasks cleared! 🗑️", "success");
       } else {
         showNotification("No completed tasks to clear", "info");
       }
@@ -3110,7 +3809,6 @@ function handleCompleteAll() {
       }
 
       if (cycleMode !== 'auto' && cycleMode !== 'auto-cycle') {
-        showNotification("All tasks completed! 🎉", "success");
       }
     }
   }
@@ -3136,7 +3834,6 @@ function handleAllTasksComplete(mode) {
       resetAllTasks();
       incrementCycleCount();
       showCycleCompletionAnimation();
-      showNotification('🔄 Cycle completed! Tasks reset automatically.', 'success');
       break;
       
     case 'manual':
@@ -3145,14 +3842,12 @@ function handleAllTasksComplete(mode) {
       resetAllTasks();
       incrementCycleCount();
       showCycleCompletionAnimation();
-      showNotification('🔄 New cycle started! All tasks have been reset.', 'success');
       break;
       
     case 'todo':
     case 'todo-mode':
       // ✅ TO-DO MODE: Delete all completed tasks
       deleteCompletedTasks();
-      showNotification('🗑️ Completed tasks cleared!', 'success');
       break;
       
     default:
@@ -3160,7 +3855,6 @@ function handleAllTasksComplete(mode) {
       // Default to manual behavior
       resetAllTasks();
       incrementCycleCount();
-      showNotification('🔄 New cycle started!', 'success');
   }
   
   // ✅ Update UI after handling completion
@@ -3202,28 +3896,17 @@ function resetAllTasks() {
 }
 
 // ✅ ADD cycle completion animation:
-function showCycleCompletionAnimation() {
+// The pop-up in the middle of the screen. A finished cycle shows a green tick;
+// kind 'cleared' (To-Do mode's Clear Completed) shows a blue broom.
+function showCycleCompletionAnimation(kind) {
+  var cleared = kind === 'cleared';
   var animation = document.createElement('div');
-  animation.className = 'cycle-complete-animation';
-  animation.innerHTML = '<br><span style="font-size: 50px;">✔</span>';
-  animation.style.cssText = [
-    'position: fixed',
-    'top: 50%',
-    'left: 50%',
-    'transform: translate(-50%, -50%)',
-    'background: rgba(76, 175, 80, 0.95)',
-    'color: black',
-    'padding: 0px 35px 35px 35px',
-    'border-radius: 10px',
-    'z-index: 2000',
-    'font-size: 24px',
-    'text-align: center',
-    'box-shadow: 0 4px 20px rgba(0,0,0,0.3)',
-    'animation: bounceIn 0.5s ease'
-  ].join(';');
-  
+  animation.className = 'cycle-complete-animation' + (cleared ? ' cleared' : '');
+  // Looks come from .cycle-complete-animation in the stylesheet.
+  animation.innerHTML = cleared ? LITE_ICONS.broom : LITE_ICONS.check;
+
   document.body.appendChild(animation);
-  
+
   // Auto remove after 2 seconds
   setTimeout(function() {
     if (animation.parentNode) {
@@ -3241,7 +3924,7 @@ function setupBasicTheme() {
   var darkToggle = document.getElementById('quick-dark-toggle');
   
   // Apply saved theme or default
-  var savedTheme = localStorage.getItem('miniCycleLiteTheme') || 'default';
+  var savedTheme = safeGetItem('miniCycleLiteTheme') || 'default';
   var isDarkMode = savedTheme === 'dark';
   
   // ✅ Apply theme class
@@ -3254,11 +3937,11 @@ function setupBasicTheme() {
   // ✅ Set correct toggle icon based on current theme
   if (darkToggle) {
     if (isDarkMode) {
-      darkToggle.textContent = '☀️'; // Sun emoji for dark mode (click to go light)
+      darkToggle.innerHTML = LITE_ICONS.sun; // Sun in dark mode (click to go light)
       darkToggle.setAttribute('aria-label', 'Switch to light mode');
       darkToggle.setAttribute('title', 'Switch to light mode');
     } else {
-      darkToggle.textContent = '🌙'; // Moon emoji for light mode (click to go dark)
+      darkToggle.innerHTML = LITE_ICONS.moon; // Moon in light mode (click to go dark)
       darkToggle.setAttribute('aria-label', 'Switch to dark mode');
       darkToggle.setAttribute('title', 'Switch to dark mode');
     }
@@ -3275,24 +3958,23 @@ function toggleTheme() {
   if (isDark) {
     // ✅ Switching to light mode
     removeClass(document.body, 'dark-mode');
-    localStorage.setItem('miniCycleLiteTheme', 'default');
+    safeSetItem('miniCycleLiteTheme', 'default');
     if (darkToggle) {
-      darkToggle.textContent = '🌙'; // Moon emoji for light mode
+      darkToggle.innerHTML = LITE_ICONS.moon;
       darkToggle.setAttribute('aria-label', 'Switch to dark mode');
       darkToggle.setAttribute('title', 'Switch to dark mode');
     }
   } else {
     // ✅ Switching to dark mode
     addClass(document.body, 'dark-mode');
-    localStorage.setItem('miniCycleLiteTheme', 'dark');
+    safeSetItem('miniCycleLiteTheme', 'dark');
     if (darkToggle) {
-      darkToggle.textContent = '☀️'; // Sun emoji for dark mode
+      darkToggle.innerHTML = LITE_ICONS.sun;
       darkToggle.setAttribute('aria-label', 'Switch to light mode');
       darkToggle.setAttribute('title', 'Switch to light mode');
     }
   }
   
-  showNotification('Theme changed to ' + (isDark ? 'light' : 'dark') + ' mode', 'info');
 }
 // ==========================================
 // 📱 MENU SYSTEM
@@ -3370,25 +4052,29 @@ function setupTryFullVersionButton() {
 function handleTryFullVersion() {
   // ✅ Confirm before switching
   showConfirmModal({
-    title: '🚀 Switch to Full Version?',
-    message: 'The full version has more features but may be slower on older devices.\n\nYour tasks will be preserved.',
+    title: 'Switch to the full version?',
+    // Lite and the full app keep separate data. Say so: "your tasks will be
+    // preserved" was true, and left people expecting this list to follow them.
+    message: 'The full version has more features, but may be slower on older devices.\n\n' +
+      'This list stays here in Lite and will not appear in the full version, which keeps its own lists. ' +
+      'It will still be here when you come back to Lite.',
     confirmText: 'Switch'
   }, switchToFullVersion);
 }
 
 function switchToFullVersion() {
-  var currentVersion = '2.098';
+  var currentVersion = '2.1';
 
   // Show confirmation
   showNotification(
-    '🚀 Switching to Full Version...',
+    'Switching to Full Version...',
     'info',
     3000
   );
 
   // Set localStorage flag to override device detection
-  localStorage.setItem('miniCycleForceFullVersion', 'true');
-  localStorage.setItem('miniCycleShouldUseLite_' + currentVersion, 'false');
+  safeSetItem('miniCycleForceFullVersion', 'true');
+  safeSetItem('miniCycleShouldUseLite_' + currentVersion, 'false');
   
   // ✅ Clear only full version files from cache
   if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
@@ -3427,7 +4113,7 @@ function switchToFullVersion() {
       window.location.replace('../miniCycle.html' + cacheBuster);
     } catch (error) {
       console.warn('⚠️ Redirect failed:', error);
-      showNotification('❌ Redirect failed - please manually visit the full version', 'error', 6000);
+      showNotification('Redirect failed - please manually visit the full version', 'error', 6000);
     }
   }, 2000);
 }
@@ -3503,7 +4189,7 @@ function setupMenuButtons() {
       }, function() {
         resetAllStats();
         closeMenu();
-        showNotification('📊 All statistics have been reset', 'success');
+        showNotification('All statistics have been reset', 'success');
       });
     });
   }
@@ -3513,24 +4199,18 @@ function setupMenuButtons() {
   var notifLabel = document.getElementById('toggle-notifications-label');
   if (notifBtn && notifLabel) {
     // Set initial label from saved preference
-    var notifPref = localStorage.getItem('miniCycleLiteNotifications');
+    var notifPref = safeGetItem('miniCycleLiteNotifications');
     var isOff = notifPref === 'off';
     notifLabel.textContent = 'Notifications: ' + (isOff ? 'Off' : 'On');
 
     notifBtn.addEventListener('click', function() {
-      var currentlyOff = localStorage.getItem('miniCycleLiteNotifications') === 'off';
+      var currentlyOff = safeGetItem('miniCycleLiteNotifications') === 'off';
       if (currentlyOff) {
-        localStorage.removeItem('miniCycleLiteNotifications');
+        safeRemoveItem('miniCycleLiteNotifications');
         notifLabel.textContent = 'Notifications: On';
-        // Briefly re-enable to show confirmation
-        showNotification('Notifications turned on', 'success');
       } else {
-        // Show message before disabling
-        showNotification('Notifications turned off', 'info');
-        setTimeout(function() {
-          localStorage.setItem('miniCycleLiteNotifications', 'off');
-          notifLabel.textContent = 'Notifications: Off';
-        }, 500);
+        safeSetItem('miniCycleLiteNotifications', 'off');
+        notifLabel.textContent = 'Notifications: Off';
       }
     });
   }
@@ -3572,7 +4252,6 @@ function deleteAllTasks() {
   updateProgressBar();
   checkCompleteAllButton();
   autoSave();
-  showNotification('All tasks deleted', 'info');
 }
 
 function updateCurrentDate() {
@@ -3622,7 +4301,6 @@ function clearCompletedTasks() {
   autoSave();
 
   if (uncheckedCount > 0) {
-    showNotification('Unchecked ' + uncheckedCount + ' completed task' + (uncheckedCount === 1 ? '' : 's'), 'success');
   } else {
     showNotification('No completed tasks to uncheck', 'info');
   }
@@ -3667,15 +4345,9 @@ function setupFocusToggle() {
       removeClass(document.body, 'focus-mode');
     }
     btn.setAttribute('aria-pressed', enable ? 'true' : 'false');
+    syncTopSpace();
     try { localStorage.setItem(FOCUS_MODE_KEY, enable ? 'on' : 'off'); } catch (e) {}
 
-    if (typeof showNotification === 'function') {
-      showNotification(
-        enable ? '🎯 Focus view on' : '↩️ Focus view off',
-        'info',
-        1500
-      );
-    }
   });
 }
 
@@ -3686,7 +4358,7 @@ function setupFocusToggle() {
 function showCompleteAllAnimation() {
   var animation = document.createElement('div');
   animation.className = 'lite-complete-animation';
-  animation.textContent = '🎉';
+  animation.textContent = '';
   
   document.body.appendChild(animation);
   
@@ -3789,30 +4461,36 @@ function getCurrentTasksState() {
 function updateUndoRedoButtons() {
   var undoBtn = document.getElementById('undo-btn');
   var redoBtn = document.getElementById('redo-btn');
-  
+  var hasUndo = undoStack.length > 0;
+  var hasRedo = redoStack.length > 0;
+  var anyStep = hasUndo || hasRedo;
+
+  // The two share one card: it shows while there is a step either way, and
+  // the button with no step stays in place, greyed, so the card keeps its shape.
   if (undoBtn) {
-    if (undoStack.length > 0) {
-      undoBtn.style.display = 'block'; // ✅ Show button
-      undoBtn.disabled = false;
-      undoBtn.textContent = 'Undo (' + undoStack.length + ')';
-    } else {
-      undoBtn.style.display = 'none'; // ✅ Hide when no actions
-      undoBtn.disabled = true;
+    undoBtn.style.display = anyStep ? 'block' : 'none';
+    undoBtn.disabled = !hasUndo;
+    // Arrow, word, count. On a phone the stylesheet hides the word: the card
+    // sits beside the routine's name and has to stay narrow.
+    undoBtn.innerHTML = LITE_ICONS.undo + '<span class="undo-redo-word">Undo</span>' +
+      (hasUndo ? '<span class="undo-redo-count">' + undoStack.length + '</span>' : '');
+    undoBtn.setAttribute('aria-label', hasUndo ? 'Undo last action (' + countOf(undoStack.length, 'step') + ')' : 'Nothing to undo');
+    if (undoBtn.parentNode) {
+      if (anyStep) {
+        addClass(undoBtn.parentNode, 'has-steps');
+      } else {
+        removeClass(undoBtn.parentNode, 'has-steps');
+      }
     }
   }
-  
+
   if (redoBtn) {
-    if (redoStack.length > 0) {
-      redoBtn.style.display = 'block'; // ✅ Show button
-      redoBtn.disabled = false;
-      redoBtn.textContent = 'Redo (' + redoStack.length + ')';
-    } else {
-      redoBtn.style.display = 'none'; // ✅ Hide when no actions
-      redoBtn.disabled = true;
-    }
+    redoBtn.style.display = anyStep ? 'block' : 'none';
+    redoBtn.disabled = !hasRedo;
+    redoBtn.innerHTML = LITE_ICONS.redo + '<span class="undo-redo-word">Redo</span>' +
+      (hasRedo ? '<span class="undo-redo-count">' + redoStack.length + '</span>' : '');
+    redoBtn.setAttribute('aria-label', hasRedo ? 'Redo last undone action (' + countOf(redoStack.length, 'step') + ')' : 'Nothing to redo');
   }
-  
-  console.log('🔄 Undo/Redo buttons updated - Undo:', undoStack.length, 'Redo:', redoStack.length);
 }
 
 
@@ -3850,7 +4528,6 @@ function performUndo() {
   checkCompleteAllButton();
   autoSave();
   
-  showNotification('Undid: ' + previousState.action, 'success');
   console.log('↩️ Undo performed:', previousState.action);
 }
 
@@ -3884,7 +4561,6 @@ function performRedo() {
   checkCompleteAllButton();
   autoSave();
   
-  showNotification('Redid action', 'success');
   console.log('↪️ Redo performed');
 }
 
@@ -4092,8 +4768,6 @@ function handleFeedbackSubmission(e) {
           var emailInput = document.querySelector('input[name="email"]');
           if (emailInput) emailInput.value = '';
 
-          // ✅ Show success notification
-          showNotification('Feedback sent successfully! Thank you!', 'success');
 
           // ✅ Auto-close modal after 3 seconds
           setTimeout(function() {
@@ -4176,8 +4850,7 @@ function handleFeedbackError() {
   var thankYouMessage = document.getElementById('thank-you-message');
 
   // Hide the form so the error block has its own space (mirrors success path).
-  // Same handler as the Chrome Edition; the .feedback-error-block styles were
-  // already in miniCycle-lite-polish.css but nothing on the web side used them.
+  // Same handler as the Chrome Edition.
   if (feedbackForm) feedbackForm.style.display = 'none';
 
   if (thankYouMessage) {
@@ -4185,7 +4858,7 @@ function handleFeedbackError() {
     thankYouMessage.style.display = 'block';
     thankYouMessage.style.color = ''; // clear any prior inline color
     thankYouMessage.innerHTML =
-      '<div class="feedback-error-icon">⚠️</div>' +
+      '<div class="feedback-error-icon">' + LITE_ICONS.warning + '</div>' +
       '<div class="feedback-error-title">Failed to send feedback</div>' +
       '<div class="feedback-error-body">Please try again later or contact support.</div>';
   }
@@ -4420,10 +5093,6 @@ function updateNavigationState() {
       dot.setAttribute('aria-label', view + ' view - currently active');
       
       // ✅ MOBILE: Force visual update
-      if (window.innerWidth <= 768) {
-        dot.style.backgroundColor = '#424242';
-        dot.style.transform = 'scale(1.3)';
-      }
     } else {
       // ✅ Inactive dot
       addClass(dot, 'inactive');
@@ -4432,10 +5101,6 @@ function updateNavigationState() {
       dot.setAttribute('aria-label', view + ' view - click to activate');
       
       // ✅ MOBILE: Force visual reset
-      if (window.innerWidth <= 768) {
-        dot.style.backgroundColor = 'rgba(255, 255, 255, 0.5)';
-        dot.style.transform = 'scale(1)';
-      }
     }
   }
   
@@ -4481,13 +5146,9 @@ function forceNavigationUpdate() {
         if (shouldBeActive) {
           addClass(dot, 'active');
           // ✅ FORCE the visual update
-          dot.style.backgroundColor = '#424242';
-          dot.style.transform = 'scale(1.3)';
         } else {
           addClass(dot, 'inactive');
           // ✅ FORCE the visual reset
-          dot.style.backgroundColor = 'rgba(255, 255, 255, 0.5)';
-          dot.style.transform = 'scale(1)';
         }
       }
       
@@ -4511,6 +5172,15 @@ function showStatsPanel() {
     addClass(statsPanel, 'show');
     removeClass(taskView, 'show');
     addClass(taskView, 'hide');
+    addClass(document.body, 'stats-view');
+    closeModeMenu(false);
+    syncTopSpace();
+    window.scrollTo(0, 0); // each view starts at its top
+    var statsRoutineTitle = document.getElementById('stats-routine-title');
+    var routineTitle = document.getElementById('mini-cycle-title');
+    if (statsRoutineTitle && routineTitle) {
+      statsRoutineTitle.textContent = routineTitle.textContent || 'My Tasks';
+    }
     
     updateStats();
     
@@ -4606,48 +5276,18 @@ function showEmptyState() {
   
   emptyState.innerHTML = [
     '<div class="empty-state-content">',
-      '<div class="empty-state-icon">📱</div>',
-      '<h3 class="empty-state-title">Welcome to miniCycle Lite!</h3>',
-      '<p class="empty-state-subtitle">The lightweight version optimized for your device</p>',
-      
-      '<div class="empty-state-features">',
-        '<div class="feature-item">',
-          '<span class="feature-icon">⚡</span>',
-          '<span class="feature-text">Fast & Lightweight</span>',
-        '</div>',
-        '<div class="feature-item">',
-          '<span class="feature-icon">🔄</span>',
-          '<span class="feature-text">Three Cycle Modes</span>',
-        '</div>',
-        '<div class="feature-item">',
-          '<span class="feature-icon">🏅</span>',
-          '<span class="feature-text">Achievement Badges</span>',
-        '</div>',
-        '<div class="feature-item">',
-          '<span class="feature-icon">📊</span>',
-          '<span class="feature-text">Progress Tracking</span>',
-        '</div>',
-      '</div>',
-      
-      '<div class="lite-version-info">',
-        '<p class="lite-info-text">',
-          '<span class="info-icon">ℹ️</span>',
-          'You may have been automatically redirected here if the full version couldn\'t load on your device. ',
-          'This Lite version includes all core features and is optimized for speed and compatibility.',
-        '</p>',
-      '</div>',
-
-      '<div class="quick-tips">',
-        '<h4>💡 Quick Tips:</h4>',
-        '<ul class="tips-list">',
-          '<li>Swipe left/right to navigate between tasks and stats</li>',
-          '<li>Press and hold a task, then drag it to reorder</li>',
-          '<li>Tap the three dots (⋯) on tasks for more options</li>',
-          '<li>Use the Menu button to access settings and send feedback</li>',
-          '<li>Toggle dark mode with the 🌙 button</li>',
-        '</ul>',
-      '</div>',
-      
+      '<h3 class="empty-state-title">No tasks yet</h3>',
+      '<p class="empty-state-subtitle">Add the steps of a routine you repeat. Check them off, and the list resets for next time.</p>',
+      '<ul class="tips-list">',
+        '<li>Press <strong>Add task</strong> below to start your list</li>',
+        '<li>Press and hold a task, then drag it to reorder</li>',
+        '<li>Use the three dots on a task to edit, flag or delete it</li>',
+        '<li>Swipe sideways, or press <strong>Stats</strong>, to see your progress</li>',
+      '</ul>',
+      '<p class="lite-info-text">',
+        'This is the Lite version: one list, built for speed on any device. ',
+        'You may have been sent here because the full version could not load.',
+      '</p>',
     '</div>'
   ].join('');
   
@@ -4889,15 +5529,11 @@ function closeAddTaskModal(addTasks) {
     // ✅ Save after all tasks added
     autoSave();
 
-    // ✅ Show success notification
-    var count = pendingModalTasks.length;
-    var message = count === 1 ? 'Task added!' : count + ' tasks added!';
-    showNotification(message, 'success');
-
     // ✅ Hide empty state if it was showing
     hideEmptyState();
 
-    console.log('✅ Added ' + count + ' tasks from modal');
+    // Added from the Stats page: go to the list, where the new tasks are.
+    if (hasClass(document.body, 'stats-view')) showTaskView();
   }
 
   // ✅ Reset state
@@ -4968,7 +5604,7 @@ function addTaskToModalList() {
 
     var removeBtn = document.createElement('button');
     removeBtn.className = 'modal-task-remove';
-    removeBtn.innerHTML = '&times;';
+    removeBtn.innerHTML = LITE_ICONS.close;
     removeBtn.setAttribute('aria-label', 'Remove task');
     removeBtn.setAttribute('data-index', pendingModalTasks.length - 1);
 

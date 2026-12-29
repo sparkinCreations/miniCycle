@@ -64,38 +64,48 @@ To pick up code changes, click the reload arrow on the extension card at `chrome
 
 ```text
 chrome/lite/
-├── manifest.json                   # MV3 manifest, v1.0, popup action
-├── miniCycle-lite.html             # Popup HTML (CSP-clean, inline scripts extracted)
-├── miniCycle-lite-scripts.js       # Main app logic (ES5, ~4,300 lines)
-├── miniCycle-lite-styles.css       # Shared lite stylesheet
-├── popup.css                       # Popup-specific overrides (size, focus mode, etc.)
-├── popup-notifications.js          # Toast helper (extracted from the inline script)
-├── icons/                          # Extension toolbar/store icons
-└── assets/                         # Logo files used by the popup
+├── manifest.json                   # MV3 manifest: version + "Chrome Edition vX.Y" (kept by hand)
+├── popup.css                       # The popup's own size (kept by hand)
+├── icons/                          # Extension toolbar/store icons (kept by hand)
+├── assets/                         # Logo files used by the popup (kept by hand)
+├── miniCycle-lite.html             # GENERATED: popup HTML, no inline scripts
+├── miniCycle-lite-scripts.js       # GENERATED: app logic (ES5)
+├── miniCycle-lite-styles.css       # GENERATED: the web Lite stylesheet, unchanged
+└── popup-notifications.js          # GENERATED: the toast script web Lite carries inline
 ```
 
-## What's Different from `web/lite/`
+## How it is built from `web/lite/`
 
-The `lite/` folder is a **port** of `web/lite/`, not a copy. Specifically:
+The four generated files come from `web/lite/`. Do not edit them: change `web/lite/`
+(or the script) and rebuild.
 
-- All inline `<script>` blocks removed (MV3 CSP forbids them)
-- All inline event handlers (`onerror=`, etc.) removed
-- Font Awesome CDN removed (CSP would block it; replaced with inline SVG icons in the menu and on the priority indicator)
-- PWA service-worker registration deleted (extensions don't use page SWs)
+```bash
+cd web
+npm run build:chrome-lite              # write chrome/lite/
+npm run build:chrome-lite -- --check   # exit 1 if chrome/lite/ is out of date
+```
+
+`npm run test:lite` runs the same check, so a change to web Lite that was not followed by a
+rebuild fails CI. Until Dec 2026 this folder was a hand-maintained port; when web Lite was
+redesigned the popup was left a whole design behind, which is why it is generated now.
+
+The popup is web Lite with these differences, each one step in
+`web/scripts/build-chrome-lite.cjs` (a step that no longer finds its place in the web source
+stops the build):
+
+- No inline `<script>` blocks (MV3 CSP forbids them): the toast script becomes
+  `popup-notifications.js`; the service-worker and update-prompt scripts are dropped
+  (extensions don't use page service workers)
+- No web-app manifest or install metadata
 - Asset paths flattened from `../assets/images/logo/...` to `assets/...`
-- "Try Full Version" rewritten to open `https://minicycleapp.com` in a new tab via `window.open`
-- Empty state copy reframed for the extension context (no auto-redirect language)
-- Help window header simplified
-- Footer link points to `https://minicycleapp.com`
-- Version display: "Chrome Edition v1.0" in the footer; manifest `version: "1.0"` plus `version_name: "Chrome Edition v1.0"`
+- `popup.css` loaded after the shared stylesheet (it only sets the popup's 400×600 size)
+- The footer shows the edition (`version_name` from `manifest.json`) and links to
+  `https://minicycleapp.com`
+- "Try Full Version" opens `https://minicycleapp.com` in a new tab via `window.open`
+- The empty state points to the full version instead of explaining a redirect
 
-`popup.css` adds extension-specific styling on top of the shared lite stylesheet:
-
-- Fixed popup dimensions (400×600) with `zoom: 0.85` for compactness
-- Custom Tasks/Stats segmented pill (replaces round nav dots)
-- z-index fixes so the bottom-bar buttons (Tasks/Stats, Undo, help, dark toggle) actually receive clicks (the lite app's `#task-view` overlay was eating them)
-- A **focus mode** that hides the chrome (header, mode selector, corner toggles, Add Tasks button, Tasks/Stats pill, Undo) and lets the task list span the full popup. Toggled via a corner button; state persists to `localStorage`.
-- Stats panel polish (no scrollbars when not needed, tighter spacing)
+To release: bump `version` and `version_name` in `manifest.json`, rebuild, then zip the folder.
+`chrome/lite.zip` is not rebuilt by the script.
 
 ## Manifest Permissions
 
@@ -134,4 +144,4 @@ Future `full/` edition (separate folder when started):
 
 - Don't import from `web/modules/` - the extension's CSP and execution context differ from the PWA
 - Don't reintroduce inline `<script>` blocks or remote stylesheets - MV3 CSP will block them
-- Don't keep the lite popup in sync with `web/lite/` automatically - the lite app is intentionally frozen; cherry-pick only what's needed
+- Don't edit the generated files in `lite/` - change `web/lite/` and run `npm run build:chrome-lite`

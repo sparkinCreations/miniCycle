@@ -1,3 +1,45 @@
+## [2.736] - 2026-12-29
+- Service worker: Lite is served from this release's cache, not the previous one
+
+
+## [2.735] - 2026-12-29
+- Lite: badge rows of four that move on, heading icons, and 'View all earned badges'
+- Lite: badges that keep going, and a dialog of the ones earned
+- Lite: Stats fits a phone screen, an empty bar reads as empty, and Done from Stats goes to the list
+- Lite: 50-character routine names, a pressed help button, and an honest Try Full Version dialog
+- Lite: a short slide-and-fade when changing between Tasks and Stats
+- Lite: the Undo | Redo card stays one row tall when a long routine name wraps
+- Lite: a dragged task can be dropped at the very top
+
+
+## [2.734] - 2026-12-29
+- Release tooling: the release script rebuilds the Chrome Edition when Lite's version changes
+- Lite: To-Do mode's Clear Completed wears the full app's broom
+- Chrome Edition of Lite: generated from web/lite/, so it has the new design; mode icons, an eraser, no Exit
+- Lite: tasks fade out under the pinned header and above the dock
+- Lite: the header is pinned and the list scrolls behind it
+- Lite: left / right arrow keys switch Tasks and Stats; a smaller pressed state for full screen
+- Lite: full screen drops Undo / Redo, and its button shows as pressed
+- Lite: its own mode menu, a rewritten help popup, and a full screen that is only the list
+- Lite: reordering you can feel (row follows the pointer, others slide, the page scrolls, a hold shows)
+- Lite: the logo glows green again when a task is checked
+- Lite: a slightly darker header blue so the logo reads; no chip behind the logo in dark mode
+- Lite: the cycle count at the end of the progress line
+- Lite: shorter header (cycle count lives on Stats only; Undo | Redo in one row)
+- Lite: Undo / Redo as one card level with the routine card; earned badges get a green tick
+- Lite: the progress bar fills green, like the checks it counts
+- Lite: a checked task fills green
+- Lite: fewer notifications, and they rest on the dock instead of covering the header
+- Lite: 'miniCycle lite' in lowercase everywhere it is shown, icons in the new-look notice
+- Lite: one-time notice for returning users that the look changed and where things moved
+- Lite: one design scheme (one blue, two tints, fixed corners and text sizes, 44px buttons, line icons)
+- Lite: plain fallbacks for calc/vh, and a standards test for the old-browser floor
+- Lite: Stats view to the mockup (totals in the header, routine block, ribbon badges)
+- Lite: mode switch in the dock, Undo/Redo beside the routine name, green Complete All
+- Lite: new design for the web version (flat list, routine header, bottom dock)
+- Lite: precache every file it loads, and survive storage that rejects writes
+
+
 ## [2.733] - 2026-12-28
 - Fix the due-date prompt from the Task card, the reminder unit word, the recurring dialog's fit
 
