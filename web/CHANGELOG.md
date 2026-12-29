@@ -1,3 +1,7 @@
+## [2.736] - 2026-12-29
+- Service worker: Lite is served from this release's cache, not the previous one
+
+
 ## [2.735] - 2026-12-29
 - Lite: badge rows of four that move on, heading icons, and 'View all earned badges'
 - Lite: badges that keep going, and a dialog of the ones earned
