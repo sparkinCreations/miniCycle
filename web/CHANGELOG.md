@@ -1,3 +1,7 @@
+## [2.744] - 2026-12-29
+- Lite: the full app's two sounds, with a switch in the menu
+
+
 ## [2.743] - 2026-12-29
 - Number lists: ▾ only opens the list; a tap picks on its click
 
