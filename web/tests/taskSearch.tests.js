@@ -741,6 +741,22 @@ export async function runTaskSearchTests(resultsDiv) {
         } finally { n.cleanup(); }
     });
 
+    await test('Clear search shows only while the search bar is closed: open, its own \u00d7 does the same', () => {
+        const n = buildNoMatch([{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }, { id: 'c', text: 'three' }]);
+        try {
+            const searchBtn = document.getElementById('task-search-btn');
+            searchBtn.click();                       // open the bar
+            n.type('zzzz');
+            if (n.box.hidden) throw new Error('the message is missing with the bar open');
+            if (!n.button().hidden) throw new Error('Clear search shown beside the bar\u2019s own \u00d7');
+            searchBtn.click();                       // close it: the search stays on
+            if (n.box.hidden) throw new Error('closing the bar took the message away');
+            if (n.button().hidden) throw new Error('Clear search missing with the bar closed, the one way back on screen');
+            searchBtn.click();                       // and open again
+            if (!n.button().hidden) throw new Error('Clear search came back with the bar open');
+        } finally { n.cleanup(); }
+    });
+
     await test('a filter alone with no match says so, and Show all goes back to All', () => {
         const n = buildNoMatch([{ id: 'a', text: 'one' }]);
         try {

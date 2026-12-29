@@ -610,7 +610,15 @@ const searchNoMatch = async () => {
     input.value = 'zzzq no such task';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     await new Promise(r => setTimeout(r, 300));
-    document.getElementById('task-search-empty').scrollIntoView({ block: 'center' });
+    // Clear search shows only with the bar closed (taskSearch.js
+    // syncNoMatchClear), so close it: the search stays on. Missing words
+    // would otherwise pass unmeasured.
+    document.getElementById('task-search-btn').click();
+    await new Promise(r => setTimeout(r, 300));
+    const box = document.getElementById('task-search-empty');
+    const clear = box.querySelector('.task-search-empty-clear');
+    if (box.hidden || !clear || clear.hidden) throw new Error('no-match message or its Clear search words not shown with the search bar closed');
+    box.scrollIntoView({ block: 'center' });
 };
 const clearTaskSearch = () => {
     const input = document.getElementById('task-search-input');

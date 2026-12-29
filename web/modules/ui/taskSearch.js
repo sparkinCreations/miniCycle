@@ -157,7 +157,7 @@ export function initTaskSearch() {
         }
     });
 
-    // The "No tasks match" message's button (syncNoMatch)
+    // The "No tasks match" message's Clear search words (syncNoMatch)
     const noMatchClear = deps.getElementById(DOM_IDS.TASK_SEARCH_EMPTY)
         ?.querySelector(`.${DOM_CLASSES.TASK_SEARCH_EMPTY_CLEAR}`);
     safeAdd(noMatchClear, 'click', clearNarrowing);
@@ -317,6 +317,7 @@ function openSearchBar() {
     searchBtn.classList.add(DOM_CLASSES.ACTIVE);
     searchBtn.setAttribute('aria-expanded', 'true');
     isSearchExpanded = true;
+    syncNoMatchClear();
     return true;
 }
 
@@ -426,6 +427,7 @@ function collapseSearch() {
         }
         scheduleViewSave();
     }
+    syncNoMatchClear();
     syncSearchIndicator();
 }
 
@@ -838,7 +840,8 @@ function applyFiltersAndSort(query) {
  * routine is empty, or all done with the matches under Completed), so this
  * shows only while #taskList has rows and every one is hidden:
  *  - search text: 'No tasks match "…"', and Clear search;
- *  - a filter alone: 'No tasks match this filter', and Show all tasks;
+ *  - a filter alone: 'No tasks match this filter', and Show all tasks
+ *    (those two words only while the search bar is closed: syncNoMatchClear);
  *  - every match checked off and in the Completed list (the dropdown on):
  *    it says so, except under the Completed filter, which asked for them.
  * The words follow the routine's theme ({taskWord}). The query is the
@@ -868,15 +871,28 @@ function syncNoMatch({ query, rows, activeShown, completedShown }) {
     const button = box.querySelector(`.${DOM_CLASSES.TASK_SEARCH_EMPTY_CLEAR}`);
     const buttonText = getLabel(by === 'search' ? 'empty.searchNoMatchClear' : 'empty.filterNoMatchClear');
     if (button && button.textContent !== buttonText) button.textContent = buttonText;
+    syncNoMatchClear();
     if (key !== _noMatchKey) announce(message, { getElementById: deps.getElementById });
     _noMatchKey = key;
 }
 
 /**
- * The "No tasks match" message's button: the search text and the filter go
- * (the sort stays, and so does an open search bar). The pressed button goes
- * with its message, so focus moves to the search button, which is on screen
- * whenever there is a search.
+ * The message's Clear search / Show all words show only while the search bar
+ * is closed. Open, the bar's own × and the filter chips sit right above and
+ * do the same, so the words would only repeat them; closed (a search and a
+ * filter stay on, and each routine keeps its own), they are the one way back
+ * on screen.
+ */
+function syncNoMatchClear() {
+    const button = di.resolve().getElementById(DOM_IDS.TASK_SEARCH_EMPTY)
+        ?.querySelector(`.${DOM_CLASSES.TASK_SEARCH_EMPTY_CLEAR}`);
+    if (button) button.hidden = isSearchExpanded;
+}
+
+/**
+ * The "No tasks match" message's words: the search text and the filter go
+ * (the sort stays). The pressed words go with their message, so focus moves
+ * to the search button, which is on screen whenever there is a search.
  */
 function clearNarrowing() {
     const deps = di.resolve();

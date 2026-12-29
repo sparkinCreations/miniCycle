@@ -273,12 +273,12 @@ body.dark-mode .empty-state-alldone-hint {
    #task-search-empty (ui/taskSearch.js syncNoMatch): every row hidden by a
    search or a filter. Same surface as #empty-state, so the same inks: the
    readable colour for the list's frost, white in Focus View and on a photo,
-   the white family in dark mode. The button is a .btn.btn-primary.btn-sm
-   that this only places: primary, not secondary, because a secondary's dark
-   tint sits under the text and the ink is picked for the surface without it.
-   Golden in Focus View gets black ink at 4.58:1, the best any ink reaches
-   there, and the tint took the label to 4.48:1 (Dec 2026). A primary paints
-   its own surface, so its label never depends on the page. */
+   the white family in dark mode. Clear search / Show all are words, like the
+   recurring line and "+ Actions": the routine box has no buttons of its own,
+   so they take the recurring line's colours (RECURRING INFO LINK, below,
+   lists them in its rules) and show only while the search bar is closed
+   (taskSearch.js syncNoMatchClear). Until Dec 2026 they were a
+   .btn.btn-primary. */
 .task-search-empty {
     display: flex;
     flex-direction: column;
@@ -314,6 +314,27 @@ body.has-bg-image:not(.dark-mode) .task-search-empty-text {
 
 body.dark-mode .task-search-empty {
     color: var(--color-white-a90);
+}
+
+.task-search-empty-clear {
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    border: none;
+    background: none;
+    font: inherit;
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    text-underline-offset: 3px;
+}
+
+.task-search-empty-clear[hidden] {
+    display: none;
+}
+
+.task-search-empty-clear:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
 }
 
 /* "+ Actions" names the header button as it looks. When the header shows the
@@ -355,21 +376,29 @@ body.dark-mode .task-search-empty {
 /* An underline, not a brighter colour: the ink is already the readable one.
    Pointer devices only, so a tap on a phone does not leave it underlined. */
 @media (hover: hover) {
-    .recurring-info-link:hover {
+    .recurring-info-link:hover,
+    .task-search-empty-clear:hover {
         text-decoration: underline;
     }
 }
 
-body.focus-mode .recurring-info-link {
+.task-search-empty-clear {
+    color: var(--empty-state-ink, var(--color-navy-deep));
+}
+
+body.focus-mode .recurring-info-link,
+body.focus-mode .task-search-empty-clear {
     color: var(--empty-state-ink-focus, var(--color-white));
 }
 
-body.has-bg-image:not(.dark-mode) .recurring-info-link {
+body.has-bg-image:not(.dark-mode) .recurring-info-link,
+body.has-bg-image:not(.dark-mode) .task-search-empty-clear {
     color: var(--color-white);
     text-shadow: var(--text-shadow-photo);
 }
 
-body.dark-mode .recurring-info-link {
+body.dark-mode .recurring-info-link,
+body.dark-mode .task-search-empty-clear {
     color: var(--color-white-a70);
 }
 
