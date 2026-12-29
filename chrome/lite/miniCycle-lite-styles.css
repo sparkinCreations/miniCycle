@@ -311,6 +311,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 }
 
 .brand-name {
+  margin: 0; /* an h1: the page's one top heading */
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.3px;
@@ -1181,7 +1182,7 @@ body.stats-view .dock-inner:before {
   pointer-events: auto;
 }
 
-.help-window h4 {
+.help-window h2 {
   margin: 0 0 8px;
   font-size: 16px;
   font-weight: 800;
@@ -1798,8 +1799,9 @@ svg.icon.heading-icon {
   padding: 12px 10px 4px 18px;
 }
 
-.add-task-modal-header h3,
-.feedback-modal-header h3 {
+/* A window's title is an h2: the next level under the page's h1. */
+.add-task-modal-header h2,
+.feedback-modal-header h2 {
   margin: 0;
   font-size: 20px;
   font-weight: 800;
