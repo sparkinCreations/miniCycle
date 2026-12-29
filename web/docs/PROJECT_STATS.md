@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.736 |
+| **App Version** | 2.737 |
 | **Lite Version** | 2.1 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 200 |
-| **Total Tests** | 4800 |
+| **Total Modules** | 205 |
+| **Total Tests** | 4864 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 2115 |
+| **JSDoc Blocks** | 2209 |
 | **Documentation Files** | 263 |
 
 ---
@@ -40,16 +40,16 @@
 | `task/` | 15 | Task CRUD, DOM, events, drag-drop, validation |
 | `routine/` | 15 | Routine management, switching, migration |
 | `recurring/` | 18 | Recurring task scheduling, panel, activation |
-| `ui/` | 55 | Modals, menus, settings, onboarding, gestures |
+| `ui/` | 58 | Modals, menus, settings, onboarding, gestures |
 | `features/` | 14 | Themes, stats, achievements, history, reminders |
-| `utils/` | 40 | Notifications, device detection, utilities |
+| `utils/` | 42 | Notifications, device detection, utilities |
 | `labels/` | 4 | Default labels + label resolver |
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
 | `progress/` | 1 | Cycle completion tracking |
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 10 | Test infrastructure |
 | `other/` | 7 | Plugins, experimental |
-| **Total** | **200** | |
+| **Total** | **205** | |
 
 ---
 
@@ -70,8 +70,8 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4800 |
-| Test Files | 158 |
+| Total Tests | 4864 |
+| Test Files | 159 |
 | Platforms Tested | Mac, iPad, iPhone |
 
 > **Note:** Test file count is `.tests.js` files only. The `tests/` directory also contains a few helper/utility files (testHelpers.js, testContext.js, performance.benchmark.js, etc.).

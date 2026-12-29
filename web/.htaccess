@@ -34,7 +34,7 @@
             'sha256-TJvKNGd2juQ/x1tfGoDak7F4WXI6XRM55SvnV6tddE4=' \
             'sha256-M2/opFBOapjIMvP41bHLGFCxoB5txNpCe7XKRsuVQwI=' \
             'sha256-uBbZdAMjIXaxLcKVki0KqSqvoOQ8DW/A0BLOQofTcqQ=' \
-            'sha256-4+Try4BCJl5RqrE2z8ON18rf30QjL9aCI3JCAtsTyvQ=' \
+            'sha256-H2mvCoRXKv0iGIWU6n2MzYmDlkmHHNWL5V7KaNiKPwE=' \
             'sha256-PzgJaYLeF4A9j+AFBhh8oj5DWKuBYgo3HKR7XV0u/0A=' \
             'sha256-d7xsjr7CW8VtMpj4/pVn/NMPWx0DP5J72ZvQOXEFIFo=' \
             'sha256-LTYY6KPr23DATWI4jgxSAgcvURRhVdBmhdfbH20OpMo=' \
@@ -44,7 +44,7 @@
             'sha256-CgNIsiah/9XIprbU7896yyLl9dIiOR5o1Udiiq99eYY=' \
             'sha256-dNZXvRE15nyDDVyigE5Xhv6ux+6/AAQy+W/JARvbcaM=' \
             'sha256-QpkPeUhcvkEgamsLQnX7k8hY+gb4DX1E+xrcb23bhJo=' \
-            'sha256-zoWrami+CSVc4kq2FnGRDmsLCb8IJNeOLlfI15CEk64=' \
+            'sha256-xMS4Fy36qpmap5CobO1R+RQvBFzaK9dY9r5UeDo0zWE=' \
             'sha256-640meEnOenpColBQdyAuD707TeH3jPOOM4rKJiXun9k='; \
         style-src 'self' 'unsafe-inline'; \
         font-src 'self'; \

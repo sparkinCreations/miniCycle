@@ -1,3 +1,21 @@
+## [2.737] - 2026-12-29
+- No-match Clear search: words in the recurring line's colours, only with the search bar closed
+- No-match Clear button: primary, so its label never sits on a dark tint
+- Timer notifications follow the System Notifications switch
+- Search: say "No tasks match" when a search or filter hides every task
+- Contrast: Task Timer pass follows the new box; measures the Timer
+- Task Timer step 5: introduction, the one-time Stopwatch notice, manual, docs, journey
+- Task Timer step 4: the Timer at 0:00 — ding, notice, system notification
+- Task card: Reset under its countdown; sounds and a scheduled notice for plugins
+- Task Timer step 3: the Timer, a countdown per task (Set / Reset)
+- A task's plugin section (task.plugins), carried wherever the task goes
+- Task Timer step 1: the Stopwatch, chosen per routine in Customize Task Buttons
+- Time Format in Settings: a dropdown that shows the current choice, like Font Size
+- Time Format: Automatic, 12-hour or 24-hour, for every time the app shows or takes
+- Task Timer: Start the Next Task Automatically, a switch in Settings
+- Modal panel padding: spacing tokens instead of raw 25px / 15px
+
+
 ## [2.736] - 2026-12-29
 - Service worker: Lite is served from this release's cache, not the previous one
 
