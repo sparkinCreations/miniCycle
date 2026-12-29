@@ -173,6 +173,11 @@ test('menu confirms: Delete All, Reset Stats (Escape keeps), Try Full Version (c
     assertEqual((await getState(page)).cycles, 0, 'confirm resets stats');
 
     await menuAction(page, 'try-full-version');
+    // The dialog used to say only "Your tasks will be preserved", and people
+    // expected the list to appear in the full app. It says where the list stays.
+    const handoff = await page.locator('#confirm-dialog-message').textContent();
+    assert(/stays here in Lite/.test(handoff) && /will not appear in the full version/.test(handoff),
+        `Try Full Version says the list stays in Lite (got "${handoff}")`);
     await page.locator('#confirm-dialog-cancel').click();
     assertEqual(await page.evaluate(() => localStorage.getItem('miniCycleForceFullVersion')), null,
         'cancel does not switch to the full version');
@@ -879,6 +884,58 @@ test('To-Do: Clear Completed wears a broom, and clearing pops a broom where a cy
     const tick = page.locator('.cycle-complete-animation');
     await tick.waitFor({ state: 'visible' });
     assertEqual(await tick.evaluate((el) => /(^|\s)cleared(\s|$)/.test(el.className)), false, 'a finished cycle still pops the tick');
+});
+
+test('help: the ? button shows as pressed while the help is open', async ({ open }) => {
+    const { page } = await open();
+    const button = page.locator('#quick-help-toggle');
+    const look = () => button.evaluate((el) => ({ expanded: el.getAttribute('aria-expanded'), filled: getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)' }));
+    assertEqual(await look(), { expanded: 'false', filled: false }, 'closed');
+    await button.click();
+    assert(await page.locator('#help-window').isVisible(), 'help opens');
+    assertEqual(await look(), { expanded: 'true', filled: true }, 'open');
+    await page.locator('#taskList').click({ position: { x: 300, y: 5 } });   // a click elsewhere closes it
+    assertEqual(await look(), { expanded: 'false', filled: false }, 'closed by a click elsewhere');
+    await button.click();
+    await page.locator('#mode-button').click();                              // the mode menu takes its place
+    assertEqual(await look(), { expanded: 'false', filled: false }, 'closed by the mode menu opening');
+});
+
+test('routine name: 50 characters when edited; a longer saved name is left alone until then', async ({ open }) => {
+    const { page } = await open({ notifications: true });
+    const title = page.locator('#mini-cycle-title');
+    const text = () => title.evaluate((el) => el.textContent);
+    await title.click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('1234567890'.repeat(6));   // 60 characters
+    assertEqual((await text()).length, 50, 'typing stops at 50');
+    assert(await page.locator('.mc-toast').isVisible(), 'and says why');
+    await page.keyboard.press('Enter');
+    assertEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleLite')).title.length), 50, 'saved at 50');
+
+    // Text put in all at once (a paste) is cut back too.
+    await title.click();
+    await title.evaluate((el) => {
+        el.textContent = 'x'.repeat(200);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assertEqual((await text()).length, 50, 'a long paste is cut to 50');
+
+    // A name saved before the limit existed stays until it is edited.
+    const long = 'A long routine name that was saved before any limit was added to Lite';
+    const old = await open();
+    await old.page.evaluate((name) => {
+        const data = JSON.parse(localStorage.getItem('miniCycleLite'));
+        data.title = name;
+        localStorage.setItem('miniCycleLite', JSON.stringify(data));
+    }, long);
+    await old.page.reload();
+    await waitForReady(old.page);
+    const oldTitle = old.page.locator('#mini-cycle-title');
+    assertEqual(await oldTitle.evaluate((el) => el.textContent), long, 'shown in full');
+    await oldTitle.click();
+    await old.page.locator('#taskList').click({ position: { x: 300, y: 5 } });
+    assertEqual(await oldTitle.evaluate((el) => el.textContent), long, 'still in full after a focus and blur with no edit');
 });
 
 // ─── New-look notice ────────────────────────────────────────────────────────

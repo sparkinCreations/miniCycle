@@ -126,6 +126,38 @@ function syncTopSpace() {
   main.style.paddingTop = pinned ? top.offsetHeight + 'px' : '';
 }
 
+// Open or close the help window, and tell its button: the ? shows as pressed
+// while the help is open (aria-expanded, which the stylesheet reads).
+function setHelpWindowOpen(open) {
+  var helpWindow = document.getElementById('help-window');
+  var helpToggle = document.getElementById('quick-help-toggle');
+  if (helpWindow) helpWindow.style.display = open ? 'block' : 'none';
+  if (helpToggle) helpToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+// A routine's name: 50 characters. Without a limit the name's card, and the
+// pinned header with it, grows until the list has no room. A name that was
+// already longer is left alone until someone edits it.
+var TITLE_LIMIT = 50;
+
+// Cut an over-long title back to the limit, leaving the caret at its end.
+// Returns true if anything was cut. (Setting textContent also drops any
+// formatting a paste brought with it.)
+function limitTitleLength(titleElement) {
+  var text = titleElement.textContent || '';
+  if (text.length <= TITLE_LIMIT) return false;
+  titleElement.textContent = text.substring(0, TITLE_LIMIT);
+  try {
+    var range = document.createRange();
+    range.selectNodeContents(titleElement);
+    range.collapse(false);
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  } catch (e) { /* no selection API: the text is still cut */ }
+  return true;
+}
+
 // "1 cycle", "3 cycles": the first badge is at 1.
 function countOf(count, word) {
   return count + ' ' + word + (count === 1 ? '' : 's');
@@ -766,7 +798,7 @@ function openModeMenu() {
   menuEl.style.display = 'block';
   button.setAttribute('aria-expanded', 'true');
   var helpWindow = document.getElementById('help-window');
-  if (helpWindow) helpWindow.style.display = 'none'; // the two open in the same place
+  if (helpWindow) setHelpWindowOpen(false); // the two open in the same place
   var current = menuEl.querySelector('.mode-option-current') || menuEl.querySelector('.mode-option');
   if (current) { try { current.focus(); } catch (e) {} }
 }
@@ -3295,16 +3327,50 @@ function setupBasicEventListeners() {
   // Title editing
   var titleElement = document.getElementById("mini-cycle-title");
   if (titleElement) {
+    var titleAtFocus = null;   // what the name was when editing began
+    var titleLimitTold = false; // one message per edit, not one per key
+
+    // Only an edit is held to the limit: a longer name saved before the limit
+    // existed stays as it is until it is changed.
+    var enforceTitleLimit = function() {
+      if (titleElement.textContent !== titleAtFocus && limitTitleLength(titleElement) && !titleLimitTold) {
+        titleLimitTold = true;
+        showNotification('A routine name can be up to ' + TITLE_LIMIT + ' characters', 'warning');
+      }
+      syncTopSpace(); // a name that wraps makes the header taller as it is typed
+    };
+
+    titleElement.addEventListener("focus", function() {
+      titleAtFocus = titleElement.textContent;
+      titleLimitTold = false;
+    });
     titleElement.addEventListener("blur", function() {
+      enforceTitleLimit();
       autoSave();
       syncTopSpace();
     });
-    // A title that wraps makes the header taller as it is typed.
-    titleElement.addEventListener("keyup", syncTopSpace);
-    
+    titleElement.addEventListener("keyup", enforceTitleLimit);
+    titleElement.addEventListener("input", enforceTitleLimit);
+    titleElement.addEventListener("paste", function() {
+      setTimeout(enforceTitleLimit, 0); // after the paste has landed
+    });
+
     titleElement.addEventListener("keypress", function(e) {
       if (e.key === "Enter" || e.keyCode === 13) {
+        e.preventDefault();
         titleElement.blur();
+        return;
+      }
+      // At the limit, a typed character is refused before it appears (unless
+      // it would replace a selection).
+      var selection = window.getSelection ? window.getSelection() : null;
+      if ((titleElement.textContent || '').length >= TITLE_LIMIT && !e.ctrlKey && !e.metaKey &&
+          (!selection || selection.isCollapsed)) {
+        e.preventDefault();
+        if (!titleLimitTold) {
+          titleLimitTold = true;
+          showNotification('A routine name can be up to ' + TITLE_LIMIT + ' characters', 'warning');
+        }
       }
     });
   }
@@ -3337,13 +3403,9 @@ function setupBasicEventListeners() {
   var helpWindow = document.getElementById('help-window');
   document.addEventListener('click', function(e) {
     if (helpToggle && helpWindow && e.target === helpToggle) {
-      if (helpWindow.style.display === "block") {
-        helpWindow.style.display = "none";
-      } else {
-        helpWindow.style.display = "block";
-      }
+      setHelpWindowOpen(helpWindow.style.display !== "block");
     } else if (helpWindow && !closestParent(e.target, '#help-window') && e.target !== helpToggle) {
-      helpWindow.style.display = "none";
+      setHelpWindowOpen(false);
     }
 });
   

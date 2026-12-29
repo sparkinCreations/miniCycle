@@ -1045,6 +1045,16 @@ body.stats-view .dock-inner:before {
   line-height: 1;
 }
 
+/* While the help is open its button is filled, as the full-screen button is:
+   a 36px circle inside the 44px button. */
+.dock-help[aria-expanded="true"] {
+  padding: 4px;
+  background: #8ec9f7;
+  -webkit-background-clip: content-box;
+  background-clip: content-box;
+  color: #0b1f5c;
+}
+
 .navigation-dots {
   -webkit-box-flex: 1;
   -webkit-flex: 1 1 auto;
@@ -1836,6 +1846,7 @@ body.stats-view .stats-head {
 
 .confirm-dialog-message {
   margin: 0;
+  white-space: pre-line; /* a blank line in the message is a new paragraph */
   font-size: 16px;
   line-height: 1.45;
 }
@@ -2483,6 +2494,11 @@ body.dark-mode .mc-toast.error {
 
 body.dark-mode .footer-nav-row {
   border-top: 1px solid #2f4f8a;
+}
+
+body.dark-mode .dock-help[aria-expanded="true"] {
+  background-color: #2b5fb0;
+  color: #ffffff;
 }
 
 body.dark-mode .dot.active {
