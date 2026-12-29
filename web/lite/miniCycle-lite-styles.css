@@ -14,7 +14,7 @@
      - `npm run test:lite` checks these rules (the "standards" test).
 
    THE SCHEME (keep to it; the same test counts the values)
-     Blue      #0b6bd3 action    #b9e0fb strong tint    #e6f3fd soft tint
+     Blue      #0b6bd3 action    #8ec9f7 strong tint    #e6f3fd soft tint
                #3b9cf0 dividers  #0b1f5c navy (text, dock)
      Other     #1a7f37 done      #b3261e delete / priority
                #33456e muted text  #55678d outlines  #d5dfef disabled
@@ -155,7 +155,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   -webkit-box-pack: center;
   -webkit-justify-content: center;
   justify-content: center;
-  background: #b9e0fb;
+  background: #8ec9f7;
   color: #0b1f5c;
   -webkit-transition: opacity 0.4s ease;
   transition: opacity 0.4s ease;
@@ -232,7 +232,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 }
 
 .top-shape-fill {
-  fill: #b9e0fb;
+  fill: #8ec9f7;
 }
 
 .lite-header {
@@ -433,7 +433,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   bottom: 10px;
   left: 0;
   width: 2px;
-  background: #b9e0fb;
+  background: #8ec9f7;
 }
 
 /* Phones: arrows and counts only. */
@@ -729,7 +729,7 @@ body.task-drag-active {
 .lite-info-text {
   margin: 0;
   padding-top: 12px;
-  border-top: 2px solid #b9e0fb;
+  border-top: 2px solid #8ec9f7;
   color: #33456e;
   font-size: 14px;
 }
@@ -783,7 +783,7 @@ body.task-drag-active {
 .mode-selector {
   padding: 0 32px 0 14px;
   border-top-left-radius: 0;
-  background-color: #b9e0fb;
+  background-color: #8ec9f7;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1f5c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: 92% 50%; /* not `right 11px center`: old Android drops the 4-value form */
@@ -871,7 +871,7 @@ body.task-drag-active {
 }
 
 .dot.active {
-  background: #b9e0fb;
+  background: #8ec9f7;
   color: #0b1f5c;
 }
 
@@ -1047,7 +1047,7 @@ body.stats-view .stats-head {
 .stats-routine .progress-container {
   height: 14px;
   border-radius: 999px;
-  background: #b9e0fb;
+  background: #8ec9f7;
 }
 
 .stats-routine .progress-bar {
@@ -1131,7 +1131,7 @@ body.stats-view .stats-head {
 /* Earned: the medal stays blue and its tick is green, like a checked task. */
 .badge.unlocked {
   border-color: #0b6bd3;
-  background-color: #b9e0fb;
+  background-color: #8ec9f7;
   color: #0b1f5c;
 }
 
@@ -1192,7 +1192,7 @@ body.stats-view .stats-head {
   padding: 12px 8px 12px 16px;
   padding-top: calc(12px + constant(safe-area-inset-top));
   padding-top: calc(12px + env(safe-area-inset-top));
-  background: #b9e0fb;
+  background: #8ec9f7;
 }
 
 .main-menu-header-logo {
@@ -1249,7 +1249,7 @@ body.stats-view .stats-head {
   min-height: 54px;
   padding: 0 18px;
   border: 0;
-  border-bottom: 1px solid #b9e0fb;
+  border-bottom: 1px solid #8ec9f7;
   background: transparent;
   color: #0b1f5c;
   font-size: 16px;
@@ -1432,7 +1432,7 @@ body.stats-view .stats-head {
   -webkit-box-pack: justify;
   -webkit-justify-content: space-between;
   justify-content: space-between;
-  border-bottom: 1px solid #b9e0fb;
+  border-bottom: 1px solid #8ec9f7;
 }
 
 .modal-task-text {
@@ -1643,7 +1643,7 @@ body.focus-mode .mc-toast-wrap {
   max-width: 704px;
   margin: 0 auto;
   padding: 0 0 0 12px;
-  border: 2px solid #b9e0fb;
+  border: 2px solid #8ec9f7;
   border-radius: 12px;
   background: #e6f3fd;
   color: #0b1f5c;
@@ -1738,7 +1738,7 @@ body.focus-mode .mc-toast-wrap {
   display: inline-block;
   padding: 2px 10px;
   border-radius: 12px;
-  background: #b9e0fb;
+  background: #8ec9f7;
   font-size: 14px;
   font-weight: 700;
 }
@@ -1887,12 +1887,7 @@ body.dark-mode .main-menu-row button:hover {
   background: #24365c;
 }
 
-/* The logo is black line art: give it a light chip to sit on. */
-body.dark-mode .header-logo,
-body.dark-mode .main-menu-header-logo img {
-  border-radius: 6px;
-  background: #e6efff;
-}
+/* No chip behind the logo here: its white tick and swoosh carry it on the dark header. */
 
 body.dark-mode .title-card,
 body.dark-mode .undo-redo-slot {

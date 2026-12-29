@@ -621,7 +621,7 @@ test('standards: web Lite stylesheet keeps to its scheme (colours, corners, text
     const light = css.slice(0, css.indexOf('body.dark-mode'));
     const stray = (found, allowed) => Array.from(new Set(found)).filter((v) => allowed.indexOf(v) === -1).sort();
 
-    const COLOURS = ['#ffffff', '#0b1f5c', '#0b6bd3', '#b9e0fb', '#e6f3fd', '#3b9cf0', '#1a7f37', '#b3261e', '#33456e', '#55678d', '#d5dfef'];
+    const COLOURS = ['#ffffff', '#0b1f5c', '#0b6bd3', '#8ec9f7', '#e6f3fd', '#3b9cf0', '#1a7f37', '#b3261e', '#33456e', '#55678d', '#d5dfef'];
     const colours = (light.match(/(#|%23)[0-9a-fA-F]{6}\b/g) || []).map((c) => c.replace('%23', '#').toLowerCase());
     assertEqual(stray(colours, COLOURS), [], 'colours outside the scheme (light theme)');
 
