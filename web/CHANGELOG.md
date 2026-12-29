@@ -1,3 +1,7 @@
+## [2.743] - 2026-12-29
+- Number lists: ▾ only opens the list; a tap picks on its click
+
+
 ## [2.742] - 2026-12-29
 - Lite: switching to Auto Cycle resets a list that is already finished
 - Lite: the full app's logo marks for a finished cycle and for clearing
