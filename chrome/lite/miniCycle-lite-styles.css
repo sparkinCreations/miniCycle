@@ -17,6 +17,9 @@
    THE SCHEME (keep to it; the same test counts the values)
      Blue      #0b6bd3 action    #8ec9f7 strong tint    #e6f3fd soft tint
                #3b9cf0 dividers  #0b1f5c navy (text, dock)
+     Page      #f1f8fe: the page and the task rows, a blue so pale it is nearly
+               white. Cards, menus, dialogs and fields on it are #ffffff. The
+               fades over the list end in the page colour, so keep them in step.
      Other     #1a7f37 done      #b3261e delete / priority
                #33456e muted text  #55678d outlines  #d5dfef disabled
      Corners   20px cards   12px controls   6px small   999px pills   50% circles
@@ -35,7 +38,7 @@
      6. Dock (bottom bar)        12. Wider screens
                                  13. Dark mode
 
-   Last meaningful update: v2.1 (intentionally static thereafter)
+   Last meaningful update: v2.102 (intentionally static thereafter)
    © 2026 sparkinCreations - https://sparkincreations.com
    ================================================================================ */
 
@@ -53,7 +56,7 @@ html {
 
 body {
   margin: 0;
-  background: #ffffff;
+  background: #f1f8fe;
   color: #0b1f5c;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 16px;
@@ -132,7 +135,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   position: relative;
   min-height: 100%;
   min-height: 100vh;
-  background: #ffffff;
+  background: #f1f8fe;
 }
 
 /* ── 2. Loader ─────────────────────────────────────────────────────────────── */
@@ -261,8 +264,8 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   right: 0;
   bottom: 0;
   left: 0;
-  background: -webkit-linear-gradient(bottom, rgba(255, 255, 255, 0) 0, #ffffff 36px);
-  background: linear-gradient(to top, rgba(255, 255, 255, 0) 0, #ffffff 36px);
+  background: -webkit-linear-gradient(bottom, rgba(241, 248, 254, 0) 0, #f1f8fe 36px);
+  background: linear-gradient(to top, rgba(241, 248, 254, 0) 0, #f1f8fe 36px);
   pointer-events: auto; /* a task that has faded out is not there to be tapped */
 }
 
@@ -308,6 +311,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 }
 
 .brand-name {
+  margin: 0; /* an h1: the page's one top heading */
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.3px;
@@ -605,42 +609,54 @@ body.stats-view .lite-top {
   display: block;
 }
 
-/* Changing view: the one coming in slides a short way from its own side and
-   fades up (Stats from the right, Tasks from the left), and its header fades
-   in. A fifth of a second; a browser without CSS animations just switches. */
-#stats-panel.show {
-  -webkit-animation: liteViewFromRight 0.2s ease;
-  animation: liteViewFromRight 0.2s ease;
+/* Changing view: the one coming in slides in from its own side (Stats from the
+   right, Tasks from the left) over a third of its width, fading up as it
+   comes, and its header fades in. A third of a second; a browser without CSS
+   animations just switches. (The first version moved 18px in a fifth of a
+   second: on a phone it could barely be seen.) */
+/* Stats slides inside its own box, which clips it: a page that slid in from
+   beyond the right edge would let the whole screen scroll sideways. */
+#stats-panel {
+  overflow-x: hidden;
+}
+
+#stats-panel.show > * {
+  -webkit-animation: liteViewFromRight 0.32s ease-out;
+  animation: liteViewFromRight 0.32s ease-out;
 }
 
 #task-view.show {
-  -webkit-animation: liteViewFromLeft 0.2s ease;
-  animation: liteViewFromLeft 0.2s ease;
+  -webkit-animation: liteViewFromLeft 0.32s ease-out;
+  animation: liteViewFromLeft 0.32s ease-out;
 }
 
 .routine-head,
 body.stats-view .stats-head {
-  -webkit-animation: liteFadeIn 0.2s ease;
-  animation: liteFadeIn 0.2s ease;
+  -webkit-animation: liteFadeIn 0.32s ease-out;
+  animation: liteFadeIn 0.32s ease-out;
 }
 
 @-webkit-keyframes liteViewFromRight {
-  0% { opacity: 0; -webkit-transform: translate(18px, 0); }
+  0% { opacity: 0; -webkit-transform: translate(35%, 0); }
+  60% { opacity: 1; }
   100% { opacity: 1; -webkit-transform: translate(0, 0); }
 }
 
 @keyframes liteViewFromRight {
-  0% { opacity: 0; transform: translate(18px, 0); }
+  0% { opacity: 0; transform: translate(35%, 0); }
+  60% { opacity: 1; }
   100% { opacity: 1; transform: translate(0, 0); }
 }
 
 @-webkit-keyframes liteViewFromLeft {
-  0% { opacity: 0; -webkit-transform: translate(-18px, 0); }
+  0% { opacity: 0; -webkit-transform: translate(-35%, 0); }
+  60% { opacity: 1; }
   100% { opacity: 1; -webkit-transform: translate(0, 0); }
 }
 
 @keyframes liteViewFromLeft {
-  0% { opacity: 0; transform: translate(-18px, 0); }
+  0% { opacity: 0; transform: translate(-35%, 0); }
+  60% { opacity: 1; }
   100% { opacity: 1; transform: translate(0, 0); }
 }
 
@@ -674,7 +690,7 @@ body.stats-view .stats-head {
   align-items: center;
   min-height: 62px;
   border-bottom: 2px solid #3b9cf0;
-  background: #ffffff;
+  background: #f1f8fe;
 }
 
 .task:last-child {
@@ -707,7 +723,7 @@ body.stats-view .stats-head {
   margin: 0 16px 0 2px;
   border: 3px solid #0b1f5c;
   border-radius: 50%;
-  background-color: #ffffff;
+  background-color: #f1f8fe; /* the page's colour: the whole row is the control, not the circle */
   cursor: pointer;
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -856,12 +872,12 @@ body.stats-view .stats-head {
 
 @-webkit-keyframes liteDropFlash {
   0% { background-color: #8ec9f7; }
-  100% { background-color: #ffffff; }
+  100% { background-color: #f1f8fe; }
 }
 
 @keyframes liteDropFlash {
   0% { background-color: #8ec9f7; }
-  100% { background-color: #ffffff; }
+  100% { background-color: #f1f8fe; }
 }
 
 body.task-drag-active {
@@ -933,15 +949,15 @@ body.task-drag-active {
   right: 0;
   left: 0;
   height: 72px;
-  background: -webkit-linear-gradient(top, rgba(255, 255, 255, 0) 0, #ffffff 64px);
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0, #ffffff 64px);
+  background: -webkit-linear-gradient(top, rgba(241, 248, 254, 0) 0, #f1f8fe 64px);
+  background: linear-gradient(to bottom, rgba(241, 248, 254, 0) 0, #f1f8fe 64px);
   pointer-events: none;
 }
 
 body.stats-view .dock-inner:before {
   height: 28px; /* no tab row on the Stats view */
-  background: -webkit-linear-gradient(top, rgba(255, 255, 255, 0) 0, #ffffff 28px);
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0, #ffffff 28px);
+  background: -webkit-linear-gradient(top, rgba(241, 248, 254, 0) 0, #f1f8fe 28px);
+  background: linear-gradient(to bottom, rgba(241, 248, 254, 0) 0, #f1f8fe 28px);
 }
 
 .dock-tabs {
@@ -1133,7 +1149,7 @@ body.stats-view .dock-inner:before {
   padding: 6px 8px;
   padding-bottom: calc(6px + constant(safe-area-inset-bottom));
   padding-bottom: calc(6px + env(safe-area-inset-bottom));
-  background: #ffffff;
+  background: #f1f8fe;
   color: #33456e;
   font-size: 12px;
   line-height: 1.4;
@@ -1166,7 +1182,7 @@ body.stats-view .dock-inner:before {
   pointer-events: auto;
 }
 
-.help-window h4 {
+.help-window h2 {
   margin: 0 0 8px;
   font-size: 16px;
   font-weight: 800;
@@ -1525,7 +1541,7 @@ svg.icon.heading-icon {
   bottom: -8px;
   width: 20px;
   height: 20px;
-  border: 2px solid #ffffff;
+  border: 2px solid #f1f8fe;
   border-radius: 50%;
   background: #55678d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2' fill='%23ffffff'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") no-repeat center;
   background-size: 11px 11px;
@@ -1783,8 +1799,9 @@ svg.icon.heading-icon {
   padding: 12px 10px 4px 18px;
 }
 
-.add-task-modal-header h3,
-.feedback-modal-header h3 {
+/* A window's title is an h2: the next level under the page's h1. */
+.add-task-modal-header h2,
+.feedback-modal-header h2 {
   margin: 0;
   font-size: 20px;
   font-weight: 800;

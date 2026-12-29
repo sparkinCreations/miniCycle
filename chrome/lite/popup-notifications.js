@@ -11,6 +11,10 @@
       el = document.createElement('div');
       el.id = wrapId;
       el.className = 'mc-toast-wrap';
+      // A live region: a screen reader speaks each message as it appears.
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.setAttribute('aria-atomic', 'true');
       document.body.appendChild(el);
     }
     return el;

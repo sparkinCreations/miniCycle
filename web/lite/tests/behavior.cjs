@@ -830,6 +830,153 @@ test('badges: earning the next one celebrates it and moves the row on', async ({
     assertEqual(row, ['25*', '50*', '100*', '250'], 'the row moved on: 100 earned, 250 next');
 });
 
+// ─── Accessibility ───────────────────────────────────────────────────────────
+
+// Reported: a screen reader said "checkbox, not checked" for every task, with
+// no name, until the user moved on to the text.
+test('a11y: a task\'s checkbox and options button carry its name, and follow edits and priority', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const names = () => page.evaluate(() => {
+        const row = document.querySelectorAll('#taskList .task')[1];
+        return {
+            checkbox: row.querySelector('input[type="checkbox"]').getAttribute('aria-label'),
+            options: row.querySelector('.three-dots-btn').getAttribute('aria-label'),
+            expanded: row.querySelector('.three-dots-btn').getAttribute('aria-expanded'),
+            priority: row.querySelector('.priority-btn').getAttribute('aria-pressed'),
+        };
+    });
+    assertEqual(await names(), { checkbox: 'Drink water', options: 'Options for Drink water', expanded: 'false', priority: 'false' }, 'named from the task');
+    const row = page.locator('#taskList .task').nth(1);
+    await row.locator('.three-dots-btn').click();
+    assertEqual((await names()).expanded, 'true', 'options button says its options are showing');
+    await row.locator('.priority-btn').click();
+    assertEqual((await names()).checkbox, 'Drink water, high priority', 'priority is in the checkbox name');
+    assertEqual((await names()).priority, 'true', 'priority button is pressed');
+    await row.locator('.edit-btn').click();
+    await page.locator('#editTaskInput').fill('Drink tea');
+    await page.keyboard.press('Enter');
+    assertEqual((await names()).checkbox, 'Drink tea, high priority', 'the name follows an edit');
+    assertEqual((await names()).options, 'Options for Drink tea', 'and so does the options button');
+    assertEqual(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Options for Drink tea', 'focus returns to the row after the edit window closes');
+    // Tab reaches the task before its options, as on screen.
+    const order = await page.evaluate(() => {
+        const row = document.querySelectorAll('#taskList .task')[0];
+        const all = Array.prototype.slice.call(row.querySelectorAll('input, button'));
+        return all.indexOf(row.querySelector('input[type="checkbox"]')) < all.indexOf(row.querySelector('.three-dots-btn'));
+    });
+    assert(order, 'checkbox comes before the options button in the page');
+});
+
+test('a11y: messages are spoken, the progress bar reads in words, and buttons say what they show', async ({ open }) => {
+    const { page } = await open({ notifications: true });
+    await page.evaluate(() => window.showNotification('A routine name can be up to 50 characters', 'warning', 5000));
+    const live = await page.evaluate(() => {
+        const wrap = document.querySelector('.mc-toast-wrap');
+        return { role: wrap.getAttribute('role'), live: wrap.getAttribute('aria-live'), text: wrap.textContent.trim() };
+    });
+    assertEqual(live, { role: 'status', live: 'polite', text: 'A routine name can be up to 50 characters' }, 'the message sits in a live region');
+    assertEqual(await page.evaluate(() => document.querySelector('[role="progressbar"]').getAttribute('aria-valuetext')), '0 of 4 tasks complete', 'progress in words');
+    await checkTask(page, 0);
+    assertEqual(await page.evaluate(() => document.querySelector('[role="progressbar"]').getAttribute('aria-valuetext')), '1 of 4 tasks complete', 'and it keeps up');
+    // A spoken name contains the words on the button (so voice control can press it).
+    const mismatched = await page.evaluate(() => Array.prototype.filter.call(document.querySelectorAll('button[aria-label]'), (el) => {
+        const shown = (el.textContent || '').replace(/[+?0-9]/g, '').replace(/\(.*\)/, '').replace(/\s+/g, ' ').trim().toLowerCase();
+        return shown.length > 1 && el.getBoundingClientRect().width > 0 && el.getAttribute('aria-label').toLowerCase().indexOf(shown) === -1;
+    }).map((el) => `${el.id || el.className}: says "${el.getAttribute('aria-label')}", shows "${el.textContent.trim()}"`));
+    assertEqual(mismatched, [], 'buttons whose spoken name leaves out their visible words');
+    assertEqual(await page.locator('h1').count(), 1, 'one top heading');
+});
+
+test('a11y: the menu, feedback and help windows take focus, keep Tab inside, and give focus back', async ({ open }) => {
+    const { page } = await open();
+    const inside = (sel) => page.evaluate((s) => document.querySelector(s).contains(document.activeElement), sel);
+    const active = () => page.evaluate(() => document.activeElement.id || document.activeElement.className);
+
+    await page.locator('#menu-button').focus();
+    await page.keyboard.press('Enter');
+    assert(await inside('.menu-container'), 'focus moves into the menu');
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); assert(await inside('.menu-container'), `Tab ${i + 1} stays in the menu (went to ${await active()})`); }
+    await page.keyboard.press('Shift+Tab');
+    assert(await inside('.menu-container'), 'Shift+Tab stays in the menu');
+    await page.keyboard.press('Escape');
+    assertEqual(await active(), 'menu-button', 'Escape returns focus to the menu button');
+
+    await page.locator('#menu-button').click();
+    await page.locator('#open-feedback-modal').click();
+    await page.waitForTimeout(250);
+    assert(await inside('#feedback-modal'), 'focus moves into the feedback window');
+    for (let i = 0; i < 10; i++) { await page.keyboard.press('Tab'); assert(await inside('#feedback-modal'), `Tab ${i + 1} stays in the feedback window (went to ${await active()})`); }
+    await page.keyboard.press('Escape');
+    assert(!(await page.locator('#feedback-modal').isVisible()), 'Escape closes it');
+    assert((await active()) !== '' && await page.evaluate(() => document.activeElement !== document.body), 'focus is not dropped');
+
+    await page.keyboard.press('Escape');   // the menu, if still open
+    await page.locator('#quick-help-toggle').focus();
+    await page.keyboard.press('Enter');
+    assert(await page.locator('#help-window').isVisible(), 'help opens from the keyboard');
+    await page.keyboard.press('Escape');
+    assert(!(await page.locator('#help-window').isVisible()), 'Escape closes the help');
+    assertEqual(await active(), 'quick-help-toggle', 'focus stays on the help button');
+});
+
+// axe-core over the main screens and windows, light and dark: gated at zero.
+// One test per theme and group of screens, so each stays well inside its time.
+const AXE_STATES = {
+    'tasks and its options': {
+        tasks: async () => {},
+        'task options': async (p) => { await p.locator('#taskList .task').nth(1).locator('.three-dots-btn').click(); },
+        'mode menu': async (p) => { await p.locator('#mode-button').click(); },
+        help: async (p) => { await p.locator('#quick-help-toggle').click(); },
+    },
+    'stats, menu and messages': {
+        stats: async (p) => { await p.locator('.dot[data-view="stats"]').click(); await p.waitForTimeout(450); },
+        menu: async (p) => { await p.locator('#menu-button').click(); },
+        toast: async (p) => { await p.evaluate(() => window.showNotification('Example message', 'warning', 8000)); },
+        empty: async (p) => { await p.evaluate(() => { localStorage.setItem('miniCycleLite', JSON.stringify({ title: 'My Tasks', tasks: [] })); }); await p.reload(); await waitForReady(p); },
+    },
+    'the windows': {
+        'add tasks': async (p) => { await p.locator('#open-add-task-modal').click(); await p.locator('#modalTaskInput').fill('One more'); await p.locator('#modalAddTask').click(); },
+        'edit task': async (p) => { await p.locator('#taskList .task').nth(1).locator('.three-dots-btn').click(); await p.locator('#taskList .task').nth(1).locator('.edit-btn').click(); },
+        confirm: async (p) => { await p.locator('#menu-button').click(); await p.locator('#delete-all-mini-cycle-tasks').click(); },
+        feedback: async (p) => { await p.locator('#menu-button').click(); await p.locator('#open-feedback-modal').click(); },
+        'earned badges': async (p) => {
+            await p.evaluate(() => { localStorage.setItem('miniCycleLiteCycles', '30'); localStorage.setItem('miniCycleLite_celebratedBadges', '[1,10,25]'); });
+            await p.reload(); await waitForReady(p);
+            await p.locator('.dot[data-view="stats"]').click(); await p.locator('#see-all-badges').click();
+        },
+    },
+};
+for (const dark of [false, true]) {
+    for (const group of Object.keys(AXE_STATES)) {
+        test(`a11y: axe finds nothing on ${group}, ${dark ? 'dark' : 'light'} theme`, async ({ open }) => {
+            const axeSource = require('fs').readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
+            const found = [];
+            for (const name of Object.keys(AXE_STATES[group])) {
+                const { page } = await open({ dark, notifications: name === 'toast' });
+                await AXE_STATES[group][name](page);
+                await page.waitForTimeout(300);
+                await page.addScriptTag({ content: axeSource });
+                const violations = await page.evaluate(async () => {
+                    const result = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } });
+                    return result.violations.map((v) => `${v.id} (${v.impact}): ${v.nodes[0].target.join(' ')}`);
+                });
+                for (const v of violations) found.push(`${name}: ${v}`);
+            }
+            assertEqual(found, [], 'axe violations');
+        });
+    }
+}
+
+test('empty list: what it says follows the mode', async ({ open }) => {
+    const { page } = await open({ tasks: [] });
+    const says = () => page.locator('#empty-state-subtitle').textContent();
+    assert(/resets by itself/.test(await says()), `Auto Cycle (got "${await says()}")`);
+    await setMode(page, 'manual-cycle');
+    assert(/press Start New Cycle/.test(await says()), `Manual Cycle (got "${await says()}")`);
+    await setMode(page, 'todo-mode');
+    assert(/press Clear Completed to remove them/.test(await says()) && !/routine/.test(await says()), `To-Do (got "${await says()}")`);
+});
+
 test('changing view: the incoming view animates in from its own side and settles in place', async ({ open }) => {
     const { page } = await open();
     const playing = (sel) => page.evaluate((s) => {
@@ -837,10 +984,17 @@ test('changing view: the incoming view animates in from its own side and settles
         return { name: style.animationName, seconds: parseFloat(style.animationDuration) };
     }, sel);
     await page.locator('.dot[data-view="stats"]').click();
-    assertEqual(await playing('#stats-panel'), { name: 'liteViewFromRight', seconds: 0.2 }, 'Stats comes in from the right');
+    assertEqual(await playing('#stats-panel .stats-routine'), { name: 'liteViewFromRight', seconds: 0.32 }, 'Stats comes in from the right');
+    // It travels far enough to see (a third of its width), and the page never scrolls sideways for it.
+    const start = await page.evaluate(() => ({
+        offset: Math.round(document.querySelector('#stats-panel .stats-routine').getBoundingClientRect().left),
+        sideways: document.documentElement.scrollWidth > window.innerWidth
+    }));
+    assert(start.offset > 60, `the slide starts well to the right (was ${start.offset}px)`);
+    assert(!start.sideways, 'no sideways scroll while it slides');
     await page.locator('.dot[data-view="tasks"]').click();
-    assertEqual(await playing('#task-view'), { name: 'liteViewFromLeft', seconds: 0.2 }, 'Tasks comes in from the left');
-    await page.waitForTimeout(350);
+    assertEqual(await playing('#task-view'), { name: 'liteViewFromLeft', seconds: 0.32 }, 'Tasks comes in from the left');
+    await page.waitForTimeout(450);
     const settled = await page.evaluate(() => {
         const view = document.getElementById('task-view');
         const style = getComputedStyle(view);
@@ -942,8 +1096,10 @@ test('long list: tasks fade out under the header and above the dock, in both the
             const fade = (sel) => getComputedStyle(document.querySelector(sel), ':before').backgroundImage;
             return { top: fade('.lite-top'), bottom: fade('.dock-inner') };
         });
-        const solid = dark ? 'rgb(15, 22, 38)' : 'rgb(255, 255, 255)';
-        const clear = dark ? 'rgba(15, 22, 38, 0)' : 'rgba(255, 255, 255, 0)';
+        // The fades end in the page's own colour, whatever it is.
+        const solid = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+        const clear = solid.replace('rgb(', 'rgba(').replace(')', ', 0)');
+        assertEqual(solid, dark ? 'rgb(15, 22, 38)' : 'rgb(241, 248, 254)', 'page colour');
         for (const end of ['top', 'bottom']) {
             assert(/gradient/.test(fades[end]) && fades[end].indexOf(solid) !== -1 && fades[end].indexOf(clear) !== -1,
                 `${dark ? 'dark' : 'light'} ${end} fade runs from the page colour to clear (got ${fades[end]})`);
@@ -1164,7 +1320,7 @@ test('standards: web Lite stylesheet keeps to its scheme (colours, corners, text
     const light = css.slice(0, css.indexOf('body.dark-mode'));
     const stray = (found, allowed) => Array.from(new Set(found)).filter((v) => allowed.indexOf(v) === -1).sort();
 
-    const COLOURS = ['#ffffff', '#0b1f5c', '#0b6bd3', '#8ec9f7', '#e6f3fd', '#3b9cf0', '#1a7f37', '#b3261e', '#33456e', '#55678d', '#d5dfef'];
+    const COLOURS = ['#ffffff', '#f1f8fe', '#0b1f5c', '#0b6bd3', '#8ec9f7', '#e6f3fd', '#3b9cf0', '#1a7f37', '#b3261e', '#33456e', '#55678d', '#d5dfef'];
     const colours = (light.match(/(#|%23)[0-9a-fA-F]{6}\b/g) || []).map((c) => c.replace('%23', '#').toLowerCase());
     assertEqual(stray(colours, COLOURS), [], 'colours outside the scheme (light theme)');
 

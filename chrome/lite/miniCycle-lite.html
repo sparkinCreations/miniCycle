@@ -51,7 +51,7 @@ FEATURES NOT INCLUDED (full app only):
   • Import/export
   • Advanced settings
 
-Last meaningful update: v2.1 (intentionally static thereafter)
+Last meaningful update: v2.102 (intentionally static thereafter)
 © 2026 sparkinCreations - https://sparkincreations.com
 ================================================================================
 -->
@@ -97,25 +97,26 @@ Last meaningful update: v2.1 (intentionally static thereafter)
 <!-- ✅ Top: the header row and the routine's own header share one coloured
      shape. The <svg> is that shape, stretched to the block, so the curve
      follows its height. -->
-<div class="lite-top">
+<!-- The whole top is the banner: the bar, and the routine (or Stats) under it. -->
+<div class="lite-top" role="banner">
   <svg class="top-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <path class="top-shape-fill" d="M0,0 H100 V64 C88,80 70,93 52,92 C42,91.5 36,86 26,86 C12,86 4,93 0,100 Z"/>
   </svg>
 
-  <header class="lite-header">
+  <div class="lite-header">
     <div class="header-branding">
-      <span class="brand-name">miniCycle lite</span>
+      <h1 class="brand-name">miniCycle lite</h1>
       <img src="assets/logo.png" alt="" class="header-logo" width="26" height="26" data-hide-on-error>
     </div>
     <div class="header-actions">
       <button id="quick-dark-toggle" class="header-btn" aria-label="Toggle dark mode" title="Toggle dark mode" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></button>
-      <button id="focus-toggle" class="header-btn" aria-label="Toggle focus mode" title="Toggle focus mode" tabindex="0" aria-pressed="false">
+      <button id="focus-toggle" class="header-btn" aria-label="Full screen" title="Full screen" tabindex="0" aria-pressed="false">
         <svg class="icon focus-icon-expand" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
         <svg class="icon focus-icon-collapse" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>
       </button>
       <button id="menu-button" class="header-btn menu-button" aria-label="Open menu" title="Menu" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
-  </header>
+  </div>
 
   <!-- ✅ The routine: its name, Undo / Redo, and progress with the cycle count -->
   <div class="routine-head">
@@ -125,7 +126,7 @@ Last meaningful update: v2.1 (intentionally static thereafter)
              class="mini-cycle-title"
              contenteditable="true"
              role="textbox"
-             aria-label="Task list title - editable"
+             aria-label="Routine name"
              aria-multiline="false"
              spellcheck="true"
              tabindex="0">My Tasks</div>
@@ -196,7 +197,7 @@ Last meaningful update: v2.1 (intentionally static thereafter)
   <!-- ✅ Tasks: a plain list, one divider between rows -->
   <div id="task-view" role="tabpanel" aria-label="Task management">
     <div class="task-list-container" role="region" aria-label="Task list">
-      <ul id="taskList" class="task-list" role="list" aria-live="polite"></ul>
+      <ul id="taskList" class="task-list" role="list" aria-live="polite" tabindex="-1"></ul>
     </div>
   </div>
 
@@ -242,7 +243,7 @@ Last meaningful update: v2.1 (intentionally static thereafter)
 <footer id="footer-container" role="contentinfo">
   <div class="dock-inner">
     <div id="help-window" class="help-window" role="complementary" aria-label="Help information">
-      <h4>How miniCycle lite works</h4>
+      <h2>How miniCycle lite works</h2>
       <!-- data-help-mode matches the mode values; updateHelpForMode() marks
            the mode in use. Button names must match the Complete All
            button's text (getCompleteButtonText). -->
@@ -306,7 +307,7 @@ Last meaningful update: v2.1 (intentionally static thereafter)
         <button class="dot active" data-view="tasks" role="tab" aria-selected="true" aria-controls="task-view" aria-label="Tasks view" tabindex="0">Tasks</button>
         <button class="dot" data-view="stats" role="tab" aria-selected="false" aria-controls="stats-panel" aria-label="Statistics view" tabindex="0">Stats</button>
       </div>
-      <button id="open-add-task-modal" class="add-task-btn" aria-label="Add new tasks" tabindex="0">
+      <button id="open-add-task-modal" class="add-task-btn" aria-label="Add tasks" tabindex="0">
         <span class="add-task-icon" aria-hidden="true">+</span>
         <span class="add-task-text">Add task</span>
       </button>
@@ -324,7 +325,7 @@ Last meaningful update: v2.1 (intentionally static thereafter)
   <div class="add-task-modal-overlay"></div>
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
-      <h3 id="add-task-modal-title">Add Tasks</h3>
+      <h2 id="add-task-modal-title">Add Tasks</h2>
       <button id="close-add-task-modal" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
@@ -356,7 +357,7 @@ Last meaningful update: v2.1 (intentionally static thereafter)
   <div class="add-task-modal-overlay"></div>
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
-      <h3 id="edit-task-dialog-title">Edit Task</h3>
+      <h2 id="edit-task-dialog-title">Edit Task</h2>
       <button id="close-edit-task-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
@@ -384,7 +385,7 @@ Last meaningful update: v2.1 (intentionally static thereafter)
   <div class="add-task-modal-overlay"></div>
   <div class="add-task-modal-content confirm-dialog-content">
     <div class="add-task-modal-header">
-      <h3 id="confirm-dialog-title">Are you sure?</h3>
+      <h2 id="confirm-dialog-title">Are you sure?</h2>
       <button id="close-confirm-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
@@ -403,14 +404,14 @@ Last meaningful update: v2.1 (intentionally static thereafter)
   <div class="add-task-modal-overlay"></div>
   <div class="add-task-modal-content badges-dialog-content">
     <div class="add-task-modal-header">
-      <h3 id="badges-dialog-title">Earned badges</h3>
+      <h2 id="badges-dialog-title">Earned badges</h2>
       <button id="close-badges-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
-      <h4 class="all-badges-heading"><svg class="icon heading-icon" viewBox="0 0 64 64" width="18" height="18" fill="currentColor" aria-hidden="true"><g transform="rotate(100 32 32)"><path d="M38.8 13.2A20 20 0 1 1 19.1 16.7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M14.6 11.6L23.4 22L26.3 10.9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></g></svg>Cycles completed badges <span id="all-cycle-badges-count" class="all-badges-count"></span></h4>
+      <h3 class="all-badges-heading"><svg class="icon heading-icon" viewBox="0 0 64 64" width="18" height="18" fill="currentColor" aria-hidden="true"><g transform="rotate(100 32 32)"><path d="M38.8 13.2A20 20 0 1 1 19.1 16.7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M14.6 11.6L23.4 22L26.3 10.9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></g></svg>Cycles completed badges <span id="all-cycle-badges-count" class="all-badges-count"></span></h3>
       <div id="all-cycle-badges" class="all-badges" role="list"></div>
       <p id="next-cycle-badge" class="next-badge"></p>
-      <h4 class="all-badges-heading"><svg class="icon heading-icon" viewBox="0 0 64 64" width="18" height="18" fill="currentColor" aria-hidden="true"><g transform="rotate(35 32 32)"><path d="M32 4v29" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="23" y="31" width="18" height="7" rx="2"/><path d="M23 40h18l8 19-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3-3-3z"/></g></svg>Cleared tasks badges <span id="all-cleared-badges-count" class="all-badges-count"></span></h4>
+      <h3 class="all-badges-heading"><svg class="icon heading-icon" viewBox="0 0 64 64" width="18" height="18" fill="currentColor" aria-hidden="true"><g transform="rotate(35 32 32)"><path d="M32 4v29" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="23" y="31" width="18" height="7" rx="2"/><path d="M23 40h18l8 19-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3-3-3z"/></g></svg>Cleared tasks badges <span id="all-cleared-badges-count" class="all-badges-count"></span></h3>
       <div id="all-cleared-badges" class="all-badges" role="list"></div>
       <p id="next-cleared-badge" class="next-badge"></p>
     </div>
@@ -426,7 +427,7 @@ Last meaningful update: v2.1 (intentionally static thereafter)
   <div class="add-task-modal-overlay"></div>
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
-      <h3 id="new-look-title">miniCycle lite has a new look</h3>
+      <h2 id="new-look-title">miniCycle lite has a new look</h2>
       <button id="close-new-look" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
@@ -450,7 +451,7 @@ Last meaningful update: v2.1 (intentionally static thereafter)
   <div class="feedback-modal-overlay close-feedback-modal"></div>
   <div class="feedback-modal-content">
     <div class="feedback-modal-header">
-      <h3 id="feedback-modal-title">Send Feedback</h3>
+      <h2 id="feedback-modal-title">Send Feedback</h2>
       <button class="close-feedback-modal feedback-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <form id="feedback-form" action="https://api.web3forms.com/submit" method="POST">

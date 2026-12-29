@@ -38,7 +38,7 @@
 //   • Multiple cycles, Recurring tasks, Due dates, Reminders
 //   • Theme unlocks, Gamification, Import/export, Advanced settings
 //
-// Last meaningful update: v2.1 (intentionally static thereafter)
+// Last meaningful update: v2.102 (intentionally static thereafter)
 // © 2026 sparkinCreations - https://sparkincreations.com
 // ================================================================================
 
@@ -126,6 +126,75 @@ function syncTopSpace() {
   main.style.paddingTop = pinned ? top.offsetHeight + 'px' : '';
 }
 
+// ─── Accessibility helpers ───────────────────────────────────────────────────
+
+// True if an element can be seen and so can take focus (not display:none, not
+// inside something hidden such as the closed menu).
+function isShown(el) {
+  if (!el || !(el.offsetWidth || el.offsetHeight)) return false;
+  try {
+    return !window.getComputedStyle || window.getComputedStyle(el, null).visibility !== 'hidden';
+  } catch (e) { return true; }
+}
+
+// Put focus back where it was when a window closes. If that control has gone
+// (a menu that closed behind the window, a row's hidden options), use the
+// fallback, so focus is never dropped to the top of the page.
+function restoreFocusTo(el, fallback) {
+  var target = isShown(el) ? el : (isShown(fallback) ? fallback : null);
+  if (target && target.focus) {
+    try { target.focus(); } catch (e) {}
+  }
+}
+
+// Keep Tab inside an open window: from its last control Tab goes to its first,
+// and Shift+Tab from the first goes to the last.
+function keepTabInside(container, e) {
+  if (!(e.key === 'Tab' || e.keyCode === 9)) return;
+  var all = container.querySelectorAll('a[href], button, input, textarea, select, [tabindex]');
+  var list = [];
+  for (var i = 0; i < all.length; i++) {
+    if (all[i].disabled || all[i].getAttribute('tabindex') === '-1' || all[i].type === 'hidden' || !isShown(all[i])) continue;
+    list.push(all[i]);
+  }
+  if (list.length === 0) return;
+  var first = list[0];
+  var last = list[list.length - 1];
+  var active = document.activeElement;
+  var inside = container.contains(active);
+  if (e.shiftKey && (active === first || !inside)) {
+    e.preventDefault();
+    try { last.focus(); } catch (err) {}
+  } else if (!e.shiftKey && (active === last || !inside)) {
+    e.preventDefault();
+    try { first.focus(); } catch (err2) {}
+  }
+}
+
+// What a screen reader says for a task's controls. The checkbox carries the
+// task's name (it had none: "checkbox, not checked" for every row) and says if
+// the task is high priority; the options button says whose options they are.
+// Call after anything that changes the task's text or priority.
+function updateTaskNames(taskItem) {
+  if (!taskItem) return;
+  var text = taskItem.querySelector('.task-text');
+  var name = text ? text.textContent : '';
+  var high = hasClass(taskItem, 'high-priority');
+  var checkbox = taskItem.querySelector('input[type="checkbox"]');
+  var dots = taskItem.querySelector('.three-dots-btn');
+  var priorityBtn = taskItem.querySelector('.priority-btn');
+  if (checkbox) checkbox.setAttribute('aria-label', name + (high ? ', high priority' : ''));
+  if (dots) dots.setAttribute('aria-label', 'Options for ' + name);
+  if (priorityBtn) priorityBtn.setAttribute('aria-pressed', high ? 'true' : 'false');
+}
+
+// Tell a row's options button whether its options are showing.
+function syncTaskOptionsExpanded(taskItem) {
+  var dots = taskItem.querySelector('.three-dots-btn');
+  var optionsMenu = taskItem.querySelector('.options-menu');
+  if (dots && optionsMenu) dots.setAttribute('aria-expanded', hasClass(optionsMenu, 'hidden') ? 'false' : 'true');
+}
+
 // Open or close the help window, and tell its button: the ? shows as pressed
 // while the help is open (aria-expanded, which the stylesheet reads).
 function setHelpWindowOpen(open) {
@@ -177,7 +246,7 @@ console.log('📱 miniCycle Lite Mode Activated for maximum compatibility!');
 
 
 
-var currentVersion = '2.1'; 
+var currentVersion = '2.102'; 
 var editionLabel = "Chrome Edition v1.4";
 
 // ✅ ADD version display function
@@ -686,6 +755,7 @@ function setupModeSelector() {
     checkCompleteAllButton();
     updateHelpForMode(newMode);
     updateModeMenu(newMode);
+    updateEmptyStateForMode();
     
     // ✅ Show feedback
     
@@ -779,6 +849,9 @@ function updateModeMenu(mode) {
     if (current) {
       addClass(options[i], 'mode-option-current');
       if (label) label.textContent = options[i].getAttribute('data-label');
+      // The spoken name carries the words on the button.
+      var modeBtn = document.getElementById('mode-button');
+      if (modeBtn) modeBtn.setAttribute('aria-label', 'Task completion mode: ' + options[i].getAttribute('data-label'));
       // The tab wears the current mode's icon: the one drawn on its row.
       var rowIcon = options[i].querySelector('.mode-option-icon');
       if (tabIcon && rowIcon) tabIcon.innerHTML = rowIcon.innerHTML;
@@ -1192,8 +1265,10 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   taskContent.appendChild(priorityIndicator);
   taskContent.appendChild(taskLabel);
 
-  taskItem.appendChild(buttonContainer);
+  // The checkbox and text come first, as they do on screen, so Tab reaches a
+  // task before its options. (The stylesheet places the two by `order`.)
   taskItem.appendChild(taskContent);
+  taskItem.appendChild(buttonContainer);
 
   // ✅ MOVED: Set priority AFTER all elements are created
   if (highPriority) {
@@ -1207,6 +1282,8 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   }
 
   addKeyboardNavigationToTaskButtons(taskItem);
+  updateTaskNames(taskItem);
+  syncTaskOptionsExpanded(taskItem);
 
   // ✅ Add to list
   taskList.appendChild(taskItem);
@@ -1301,6 +1378,7 @@ function setupEnhancedTaskInteraction(taskItem) {
       if (optionsMenu) {
         toggleClass(optionsMenu, 'hidden');
         updateMoveButtonsVisibility();
+        syncTaskOptionsExpanded(taskItem);
       }
     });
   }
@@ -1489,6 +1567,7 @@ function toggleTaskPriority(taskItem) {
     }
     console.log('⚠️ Task marked as high priority');
   }
+  updateTaskNames(taskItem);
 
   // ✅ Save changes
   autoSave();
@@ -1500,12 +1579,16 @@ function hideTaskOptions(taskItem) {
   if (optionsMenu) {
     addClass(optionsMenu, 'hidden');
   }
+  syncTaskOptionsExpanded(taskItem);
 }
 
 function hideAllTaskOptions() {
   var allOptionsMenus = document.querySelectorAll('.options-menu');
   for (var i = 0; i < allOptionsMenus.length; i++) {
     addClass(allOptionsMenus[i], 'hidden');
+    if (allOptionsMenus[i].parentNode && allOptionsMenus[i].parentNode.parentNode) {
+      syncTaskOptionsExpanded(allOptionsMenus[i].parentNode.parentNode);
+    }
   }
 }
 
@@ -3187,9 +3270,7 @@ function closeConfirmModal(confirmed) {
   modal.style.display = 'none';
   document.body.style.overflow = '';
 
-  if (_confirmModalPreviousFocus && _confirmModalPreviousFocus.focus) {
-    try { _confirmModalPreviousFocus.focus(); } catch (e) {}
-  }
+  restoreFocusTo(_confirmModalPreviousFocus, document.getElementById('menu-button'));
   _confirmModalPreviousFocus = null;
 
   // ✅ Run after the modal is gone, so the action's own UI (notifications,
@@ -3288,14 +3369,14 @@ function closeEditTaskModal() {
   var modal = document.getElementById('edit-task-dialog');
   if (!modal) return;
 
+  var editedRow = _editingTaskItem;
   modal.style.display = 'none';
   document.body.style.overflow = '';
   _editingTaskItem = null;
 
-  // ✅ Restore focus to whatever opened the modal
-  if (_editTaskModalPreviousFocus && _editTaskModalPreviousFocus.focus) {
-    try { _editTaskModalPreviousFocus.focus(); } catch (e) {}
-  }
+  // ✅ Restore focus to whatever opened the modal; if the row's options have
+  // closed behind it, to the row's options button.
+  restoreFocusTo(_editTaskModalPreviousFocus, editedRow ? editedRow.querySelector('.three-dots-btn') : null);
   _editTaskModalPreviousFocus = null;
 }
 
@@ -3320,6 +3401,7 @@ function saveEditTaskModal() {
   if (taskText && cleanText !== taskText.textContent) {
     saveUndoState('edit');
     taskText.textContent = cleanText;
+    updateTaskNames(taskItem);
     autoSave();
   }
 
@@ -3498,6 +3580,7 @@ function updateProgressBar() {
   }
   if (progressBar.parentNode && progressBar.parentNode.setAttribute) {
     progressBar.parentNode.setAttribute('aria-valuenow', String(Math.round(percentage)));
+    if (progressLabel) progressBar.parentNode.setAttribute('aria-valuetext', progressLabel.textContent);
   }
   // ...and the Stats view repeats it under the routine's name.
   var statsLabel = document.getElementById('stats-progress-label');
@@ -4018,7 +4101,29 @@ function setupMenuSystem() {
   document.addEventListener("keydown", function(e) {
     if (e.key === "Escape" || e.keyCode === 27) {
       closeMenu();
+      // The help window too: it had no way to be closed from the keyboard.
+      var helpWindow = document.getElementById('help-window');
+      var helpToggle = document.getElementById('quick-help-toggle');
+      if (helpWindow && helpWindow.style.display === 'block') {
+        var focusInHelp = helpWindow.contains(document.activeElement) || document.activeElement === helpToggle;
+        setHelpWindowOpen(false);
+        if (focusInHelp && helpToggle) { try { helpToggle.focus(); } catch (err) {} }
+      }
+      return;
     }
+    // Tab stays inside the feedback window, or the menu, while one is open.
+    // (The other windows keep Tab in themselves.)
+    if (e.defaultPrevented) return;
+    var feedback = document.getElementById('feedback-modal');
+    if (feedback && feedback.style.display === 'flex') {
+      keepTabInside(feedback, e);
+      return;
+    }
+    var dialogs = document.querySelectorAll('.add-task-modal');
+    for (var i = 0; i < dialogs.length; i++) {
+      if (dialogs[i].style.display && dialogs[i].style.display !== 'none') return;
+    }
+    if (hasClass(menu, 'visible')) keepTabInside(menu, e);
   });
   
   // Setup menu button handlers
@@ -4076,17 +4181,28 @@ function toggleMenu() {
   }
 }
 
+var _menuPreviousFocus = null;
+
 function openMenu() {
   if (!menu) return;
 
+  _menuPreviousFocus = document.activeElement;
   addClass(menu, 'visible');
   updateCurrentDate();
+  // Focus goes into the menu, so a keyboard or screen reader is in it at once.
+  var closeBtn = document.getElementById('close-main-menu');
+  if (closeBtn) { try { closeBtn.focus(); } catch (e) {} }
 }
 
 function closeMenu() {
   if (!menu) return;
 
+  var wasOpen = hasClass(menu, 'visible');
+  var focusWasInside = wasOpen && menu.contains(document.activeElement);
   removeClass(menu, 'visible');
+  // ...and comes back out to the button that opened it.
+  if (focusWasInside) restoreFocusTo(_menuPreviousFocus, document.getElementById('menu-button'));
+  if (wasOpen) _menuPreviousFocus = null;
 }
 
 function setupMenuButtons() {
@@ -4602,6 +4718,7 @@ function openFeedbackModal() {
     if (feedbackForm) feedbackForm.style.display = 'block';
     
     // ✅ Show modal
+    _feedbackPreviousFocus = document.activeElement;
     feedbackModal.style.display = 'flex';
     
     // ✅ Focus on textarea for better UX
@@ -4619,12 +4736,17 @@ function openFeedbackModal() {
   }
 }
 
+var _feedbackPreviousFocus = null;
+
 // ✅ Close feedback modal function
 function closeFeedbackModal() {
   var feedbackModal = document.getElementById('feedback-modal');
   
   if (feedbackModal) {
+    var wasOpen = feedbackModal.style.display === 'flex';
     feedbackModal.style.display = 'none';
+    if (wasOpen) restoreFocusTo(_feedbackPreviousFocus, document.getElementById('menu-button'));
+    _feedbackPreviousFocus = null;
     console.log('💬 Feedback modal closed');
   }
 }
@@ -5200,6 +5322,22 @@ window.addEventListener('error', function(e) {
 
 
 // ✅ ADD this function to show enhanced empty state
+// What the empty list says depends on the mode: only Auto Cycle resets by
+// itself, and a To-Do list is not a routine at all.
+var EMPTY_STATE_TEXT = {
+  'auto-cycle': 'Add the steps of a routine you repeat. Check them all off, and the list resets by itself for next time.',
+  'manual-cycle': 'Add the steps of a routine you repeat. Check them off, then press Start New Cycle to reset the list.',
+  'todo-mode': 'Add the things you need to do. Check them off, then press Clear Completed to remove them.'
+};
+
+function updateEmptyStateForMode() {
+  var subtitle = document.getElementById('empty-state-subtitle');
+  if (!subtitle) return;
+  var selector = document.getElementById('mode-selector');
+  var mode = selector ? selector.value : 'auto-cycle';
+  subtitle.textContent = EMPTY_STATE_TEXT[mode] || EMPTY_STATE_TEXT['auto-cycle'];
+}
+
 function showEmptyState() {
   if (!taskList) return;
 
@@ -5220,8 +5358,8 @@ function showEmptyState() {
   
   emptyState.innerHTML = [
     '<div class="empty-state-content">',
-      '<h3 class="empty-state-title">No tasks yet</h3>',
-      '<p class="empty-state-subtitle">Add the steps of a routine you repeat. Check them off, and the list resets for next time.</p>',
+      '<h2 class="empty-state-title">No tasks yet</h2>',
+      '<p id="empty-state-subtitle" class="empty-state-subtitle"></p>',
       '<ul class="tips-list">',
         '<li>Press <strong>Add task</strong> below to start your list</li>',
         '<li>Press and hold a task, then drag it to reorder</li>',
@@ -5238,6 +5376,7 @@ function showEmptyState() {
   // ✅ Insert empty state before the task list
   if (!taskList.parentNode) return;
   taskList.parentNode.insertBefore(emptyState, taskList);
+  updateEmptyStateForMode();
   
   console.log('🎨 Empty state shown for lite version');
 }
