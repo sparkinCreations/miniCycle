@@ -464,6 +464,69 @@ async function contrastWalk(page, { emptyState }) {
     });
 });
 
+// ─── Standards: what Lite's oldest browsers can run ─────────────────────────
+// Static, no page: web Lite's script and stylesheet must stay inside the floor
+// set in CLEANUP_PLAN.md ("Ground rules") and at the top of the stylesheet.
+// A modern token in the script stops the whole file on an old browser; an
+// unknown CSS value silently drops its declaration.
+
+test('standards: web Lite script is ES5 and the stylesheet stays inside the old-browser floor', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const acorn = require('acorn');
+    const dir = path.join(__dirname, '..');
+    const problems = [];
+
+    const sources = [['miniCycle-lite-scripts.js', fs.readFileSync(path.join(dir, 'miniCycle-lite-scripts.js'), 'utf8')]];
+    const html = fs.readFileSync(path.join(dir, 'miniCycle-lite.html'), 'utf8');
+    const inline = /<script>([\s\S]*?)<\/script>/g;
+    let m;
+    let n = 0;
+    while ((m = inline.exec(html))) sources.push([`miniCycle-lite.html inline script ${++n}`, m[1]]);
+    sources.forEach(([name, code]) => {
+        try { acorn.parse(code, { ecmaVersion: 5 }); } catch (e) { problems.push(`${name}: not ES5 (${e.message})`); }
+    });
+    // ES5 syntax can still call what an old browser lacks: these need a guard or a helper.
+    const js = sources[0][1].replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    [/\.forEach\(/, /Object\.(keys|assign|entries|values)\b/, /\.(includes|startsWith|endsWith|padStart|repeat|find|findIndex)\(/,
+        /Array\.(from|of)\b/, /\bPromise\b/, /\bfetch\(/, /\.dataset\b/, /\.remove\(\)/, /requestAnimationFrame/]
+        .forEach((re) => { if (re.test(js)) problems.push(`script uses ${re.source}`); });
+
+    const css = fs.readFileSync(path.join(dir, 'miniCycle-lite-styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    [[/var\(--/, 'a CSS custom property'], [/display:\s*(inline-)?grid/, 'grid'], [/(^|[\s;{])gap:/, 'flex gap'],
+        [/(^|[\s;{])inset:/, 'inset'], [/\b(clamp|min|max)\(/, 'clamp()/min()/max()'], [/:(is|where|has)\(/, ':is/:where/:has'],
+        [/position:\s*sticky/, 'position: sticky'], [/aspect-ratio/, 'aspect-ratio'],
+        [/background-position:\s*(right|left|top|bottom)\s+[\d.]/, 'a 4-value background-position']]
+        .forEach(([re, what]) => { if (re.test(css)) problems.push(`stylesheet uses ${what}`); });
+
+    const NEWER = /calc\(|\d(vh|vw)\b|env\(|constant\(/;
+    const PREFIXED = ['transform', 'transition', 'animation', 'box-shadow', 'box-sizing', 'user-select', 'appearance', 'flex', 'order',
+        'align-items', 'justify-content', 'flex-direction'];
+    const rule = /([^{}]+)\{([^{}]*)\}/g;
+    while ((m = rule.exec(css))) {
+        const selector = m[1].trim().split('\n').pop().trim();
+        const decls = m[2].split(';').map((d) => d.trim()).filter(Boolean).map((d) => {
+            const i = d.indexOf(':');
+            return [d.slice(0, i).trim(), d.slice(i + 1).trim()];
+        });
+        decls.forEach(([prop, value], i) => {
+            const before = decls.slice(0, i);
+            if (prop === 'display' && value === 'flex' &&
+                !(before.some(([p, v]) => p === 'display' && v === '-webkit-box') && before.some(([p, v]) => p === 'display' && v === '-webkit-flex'))) {
+                problems.push(`${selector}: display: flex without -webkit-box and -webkit-flex before it`);
+            }
+            // A keyframe step ("50%") is exempt: each @keyframes has an @-webkit-keyframes twin.
+            if (PREFIXED.indexOf(prop) !== -1 && !/%$/.test(selector) && !before.some(([p]) => p.indexOf('-webkit-') === 0)) {
+                problems.push(`${selector}: ${prop} without a -webkit- form before it`);
+            }
+            if (NEWER.test(value) && !before.some(([p, v]) => !NEWER.test(v) && (p === prop || prop.indexOf(p + '-') === 0))) {
+                problems.push(`${selector}: ${prop}: ${value} has no plain fallback before it`);
+            }
+        });
+    }
+    assertEqual(problems, [], 'Lite standards');
+});
+
 // ─── Chrome Edition popup ───────────────────────────────────────────────
 
 test('Chrome Edition: loads, checks a task, Try Full Version opens minicycleapp.com', async ({ open }) => {

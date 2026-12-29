@@ -9,6 +9,9 @@
    RULES (Lite's audience includes old Android and iOS browsers):
      - No CSS custom properties, no grid, no flex `gap`, no `inset`, no clamp().
      - Flexbox carries its -webkit- forms (old Safari / Android 4).
+     - calc(), vh and env() are allowed only AFTER a plain fallback of the same
+       property: a browser that does not know them drops the whole declaration.
+     - `npm run test:lite` checks these rules (the "standards" test).
      - Colours are written out; the dark theme is the "DARK MODE" section at
        the end, one override per rule that has a colour.
      - Every text colour is measured by `npm run test:lite` (contrast tests).
@@ -117,6 +120,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 
 .app-shell {
   position: relative;
+  min-height: 100%;
   min-height: 100vh;
   background: #ffffff;
 }
@@ -702,7 +706,7 @@ body.task-drag-active {
   background-color: #cfe8fc;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1f5c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 11px center;
+  background-position: 92% 50%; /* not `right 11px center`: old Android drops the 4-value form */
   background-size: 14px 14px;
   color: #0b1f5c;
   -webkit-appearance: none;
@@ -848,6 +852,7 @@ body.task-drag-active {
   bottom: 100%;
   left: 10px;
   width: 300px;
+  max-width: 94%;
   max-width: calc(100% - 20px);
   margin-bottom: 8px;
   padding: 14px 16px;
@@ -1216,8 +1221,10 @@ body.stats-view .stats-head {
 .add-task-modal-content,
 .feedback-modal-content {
   position: relative;
+  width: 92%;
   width: calc(100% - 32px);
   max-width: 440px;
+  margin: 70px auto 24px;
   margin: 12vh auto 24px;
   border-radius: 20px;
   background: #ffffff;
@@ -1319,6 +1326,7 @@ body.stats-view .stats-head {
 }
 
 .added-tasks-list {
+  max-height: 200px;
   max-height: 32vh;
   margin-top: 8px;
   overflow-y: auto;
@@ -1454,6 +1462,7 @@ body.stats-view .stats-head {
   bottom: 0;
   left: 0;
   z-index: 300;
+  padding: 70px 16px 0;
   padding: 12vh 16px 0;
   background: rgba(11, 31, 92, 0.6);
 }
@@ -1543,6 +1552,7 @@ body.stats-view .stats-head {
 
 .mc-modal {
   position: fixed;
+  top: 70px;
   top: 12vh;
   right: 16px;
   left: 16px;
