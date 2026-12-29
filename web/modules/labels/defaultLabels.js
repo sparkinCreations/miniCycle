@@ -309,6 +309,11 @@ export const DEFAULT_LABELS = deepFreeze({
         // Under the boxes: when the timer goes back to this length.
         taskTimerSetHintCycle:    'The timer goes back to this length when the {cycleOne} resets, or when you press Reset.',
         taskTimerSetHintTodo:     'The timer goes back to this length when you press Reset.',
+        // At 0:00 (once): the notice in the app, and the system notification that
+        // reaches a locked phone or a closed app. The timer counts on past zero.
+        taskTimerTimesUp:         'Time\'s up for "{name}" ({time}). The timer keeps counting until you check it off or pause it.',
+        taskTimerTimesUpTitle:    'Time\'s up',
+        taskTimerTimesUpBody:     '"{name}": your {time} timer is up.',
         // The strip at the bottom of the routine card.
         taskTimerStripAria:       'Task Timer',
         taskTimerCycleTime:       '{cycleTitle} time',

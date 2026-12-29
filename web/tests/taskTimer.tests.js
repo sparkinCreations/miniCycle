@@ -23,7 +23,7 @@ import {
     closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
     restoreTodoTask, markModeNoteSeen, hasSeenModeNote, isButtonShown, setButtonShown, showsAnyButton, TIMER_BUTTON,
     countdownSecondsOf, withCountdownSeconds, isCountdownRunning, isCountdownStarted, getCountdownSpent, getCountdownRemaining,
-    armCountdown, resetCountdown,
+    armCountdown, resetCountdown, isCountdownAlerted,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
     getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
     summarizeTasks, cycleCoverage, formatDuration
@@ -227,6 +227,8 @@ export async function runTaskTimerTests(resultsDiv) {
         const confirms = [];
         const chooses = [];
         const answers = { confirm: confirmAnswer, choose: null };
+        const sounds = [];
+        const prepared = [];
         let timer = null;
         Date.now = () => clock.now;
 
@@ -261,7 +263,9 @@ export async function runTaskTimerTests(resultsDiv) {
             showNotification: (message, type, duration) => notices.push({ message, type, duration }),
             showConfirmationModal: (options) => { confirms.push(options); options.callback(answers.confirm); },
             showChoiceModal: (options) => { chooses.push(options); options.callback(answers.choose); },
-            openHistoryModal: (tabId) => history.openModal(tabId)
+            openHistoryModal: (tabId) => history.openModal(tabId),
+            playSound: (name) => sounds.push(name),
+            prepareSound: (name) => prepared.push(name)
         });
         setPluginControllerDependencies({
             AppState: appState, appInit: null,
@@ -275,7 +279,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const helpLine = () => getHelpLine(appState.get(), appState.get().appState.activeRoutineId);
 
         const world = {
-            appState, globalState, manager, controller, clock, notices, confirms, chooses, answers, card, history,
+            appState, globalState, manager, controller, clock, notices, confirms, chooses, answers, card, history, sounds, prepared,
             timer: () => timer,
             /** The timer's line in the Help window (drawn afresh, as the window does), or null. */
             line: () => { const found = helpLine(); return found ? found.element : null; },
@@ -2569,6 +2573,80 @@ export async function runTaskTimerTests(resultsDiv) {
         await world.settle();
         equal(isCountdownStarted(world.data(), R, 'task-1'), false, 'Reset by click');
         equal(world.appState.get().data.routine[R].tasks[0].completed, false, 'the task stays as it was');
+    });
+
+    // === THE TIMER AT 0:00 ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🔔 The Timer at 0:00</h4>';
+
+    await test('at 0:00: one ding and one notice that the timer counts on; not again after a pause, until Reset', async () => {
+        const world = await timerWorld();
+        const ctx = { taskId: 'task-1', routineId: R };
+        getTaskOption(TASK_TIMER_COUNTDOWN_OPTION_ID).onClick(ctx);
+        await world.settle();
+        equal(world.prepared.join(), 'timer', 'the tap readied the ding');
+        world.advance(4 * MINUTE);
+        world.timer().tick();
+        await world.settle();
+        equal(world.sounds.length, 0, 'nothing before 0:00');
+        world.advance(MINUTE + 1000);
+        world.timer().tick();
+        await world.settle();
+        equal(world.sounds.join(), 'timer', 'the ding');
+        const said = world.notices.map(n => n.message);
+        equal(said.includes('Time\'s up for "Stretch" (5:00). The timer keeps counting until you check it off or pause it.'), true, `the notice: ${JSON.stringify(said)}`);
+        equal(world.notices.find(n => n.message.startsWith('Time\'s up')).duration, UI_TIMEOUTS.TASK_TIMER_TIMES_UP, 'kept long enough to read');
+        equal(isCountdownAlerted(world.data(), R, 'task-1'), true, 'remembered');
+        world.advance(1000);
+        world.timer().tick();
+        await world.settle();
+        equal(world.sounds.length, 1, 'once');
+        await world.timer().toggleCountdown(ctx);
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        world.advance(1000);
+        world.timer().tick();
+        await world.settle();
+        equal(world.sounds.length, 1, 'not again after a pause');
+        equal(getRunningTask(world.data(), R)?.taskId, 'task-1', 'still timed: it counts on');
+        await world.timer().resetCountdown(ctx);
+        await world.settle();
+        equal(isCountdownAlerted(world.data(), R, 'task-1'), false, 'Reset starts it afresh');
+    });
+
+    await test('0:00 seen late (the app was in the background): the notice, but no ding — the system notification alerted', async () => {
+        const world = await timerWorld();
+        await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await world.settle();
+        world.advance(5 * MINUTE + LIMITS.TASK_TIMER_DING_LATE_MS + 1000);
+        world.timer().tick();
+        await world.settle();
+        equal(world.sounds.length, 0, 'no ding');
+        equal(world.notices.some(n => n.message.startsWith('Time\'s up')), true, 'the notice');
+    });
+
+    await test('the system notice is set for 0:00 while a countdown runs, and dropped when it stops', async () => {
+        const world = await timerWorld();
+        const ctx = { taskId: 'task-2', routineId: R };
+        equal(world.timer().noticeDueAt(), null, 'nothing counting: none');
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        equal(world.timer().noticeDueAt(), world.clock.now + 5 * MINUTE, 'due at 0:00');
+        world.advance(MINUTE);
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        equal(world.timer().noticeDueAt(), null, 'paused: dropped');
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        equal(world.timer().noticeDueAt(), world.clock.now + 4 * MINUTE, 'resumed: due at the new 0:00');
+        await world.play('task-3');
+        equal(world.timer().noticeDueAt(), null, 'another task: dropped');
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        await world.timer().resetCountdown(ctx);
+        await world.settle();
+        equal(world.timer().noticeDueAt(), null, 'Reset: dropped');
+        await world.play('task-2');
+        equal(world.timer().noticeDueAt(), null, 'the Stopwatch alone: none');
     });
 
     // === START THE NEXT TASK AUTOMATICALLY ===

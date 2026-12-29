@@ -55,7 +55,7 @@
  * @module other/taskTimerPlugin
  */
 
-import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS, MEDIA_QUERIES, UI_TIMEOUTS } from '../core/constants.js';
+import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS, MEDIA_QUERIES, SOUNDS, UI_TIMEOUTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine, getCycleMode } from '../utils/cycleMode.js';
@@ -71,7 +71,7 @@ import {
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
     isCycleClockRunning, hasOpenTiming, hasTodoTiming, isButtonShown, setButtonShown, TIMER_BUTTON,
     countdownSecondsOf, withCountdownSeconds, isCountdownRunning, isCountdownStarted, getCountdownRemaining,
-    armCountdown, resetCountdown,
+    armCountdown, resetCountdown, isCountdownAlerted, markCountdownAlerted,
     listCycles, listTodoDone, summarizeTasks, cycleCoverage, formatDuration
 } from './taskTimerModel.js';
 
@@ -307,6 +307,10 @@ export function createTaskTimer(host, env = {}) {
     let stoppingHiddenClock = false;
     /** True while the Set timer dialog is open (one at a time). */
     let settingCountdown = false;
+    /** True while a countdown's 0:00 is being announced (the tick runs every second). */
+    let announcing = false;
+    /** When the scheduled system notice is due, or null when none is (see syncSystemNotice). */
+    let noticeAt = null;
 
     // ------------------------------------------------------------------
     // Reading
@@ -817,6 +821,67 @@ export function createTaskTimer(host, env = {}) {
         });
     }
 
+    /**
+     * 0:00: tell the user once — a short ding (Settings → Sound effects
+     * decides) and a notice that the timer counts on. Only the page timing
+     * it does this (the tick runs only there). Seen late, after the app was in
+     * the background, the system notification already alerted: the notice
+     * still shows, the ding does not.
+     */
+    function announceTimeUp(ctx, overMs) {
+        if (announcing) return;
+        announcing = true;
+        const task = taskOf(ctx);
+        const name = task && typeof task.text === 'string' ? task.text : '';
+        const time = formatDuration(countdownSeconds(ctx) * 1000);
+        enqueue(async () => {
+            try {
+                const marked = await mutate(data => markCountdownAlerted(data, ctx), { adopt: false });
+                if (!marked) return;
+                if (overMs < LIMITS.TASK_TIMER_DING_LATE_MS) host.playSound(SOUNDS.TIMER);
+                host.notify(getLabel('plugin.taskTimerTimesUp', { vars: { name, time } }), 'info', UI_TIMEOUTS.TASK_TIMER_TIMES_UP);
+            } finally {
+                announcing = false;
+            }
+        });
+    }
+
+    /** The countdown this page is running, with how long is left; null when none is. */
+    function runningCountdown(data = read()) {
+        const run = currentRun(data);
+        if (!run || !run.task || run.startedAt !== ownedRun || awaitingResume) return null;
+        const ctx = { routineId: run.routineId, taskId: run.task.taskId };
+        if (!isCountdownRunning(data, ctx.routineId, ctx.taskId)) return null;
+        return { ctx, remaining: getCountdownRemaining(data, ctx.routineId, ctx.taskId, countdownSeconds(ctx), now()) };
+    }
+
+    /**
+     * Keep the system notice (the plugin host's: OS, extension, or a page
+     * timer while hidden) set for the moment the running countdown reaches
+     * 0:00, and gone when nothing counts down to it — paused, reset, checked
+     * off, already announced. Called after every change (refreshUI).
+     */
+    function syncSystemNotice() {
+        const data = read();
+        const counting = runningCountdown(data);
+        const due = counting && counting.remaining > 0 && !isCountdownAlerted(data, counting.ctx.routineId, counting.ctx.taskId)
+            ? now() + counting.remaining : null;
+        if (due === null) {
+            if (noticeAt !== null) host.cancelSystemNotice();
+            noticeAt = null;
+            return;
+        }
+        if (noticeAt !== null && Math.abs(noticeAt - due) < INTERVALS.TASK_TIMER_TICK) return;
+        noticeAt = due;
+        const task = taskOf(counting.ctx);
+        const name = task && typeof task.text === 'string' ? task.text : '';
+        host.scheduleSystemNotice({
+            at: due,
+            title: getLabel('plugin.taskTimerTimesUpTitle'),
+            body: getLabel('plugin.taskTimerTimesUpBody', { vars: { name, time: formatDuration(countdownSeconds(counting.ctx) * 1000) } })
+        });
+    }
+
     function tick() {
         if (unloaded || document.hidden) return;
         stopHiddenClock();
@@ -835,6 +900,10 @@ export function createTaskTimer(host, env = {}) {
         if (run && run.task) {
             host.refreshTaskNote(TASK_TIMER_NOTE_ID, run.task.taskId);
             host.refreshTaskNote(TASK_TIMER_COUNTDOWN_NOTE_ID, run.task.taskId);
+        }
+        const counting = runningCountdown(data);
+        if (counting && counting.remaining <= 0 && !isCountdownAlerted(data, counting.ctx.routineId, counting.ctx.taskId)) {
+            announceTimeUp(counting.ctx, -counting.remaining);
         }
     }
 
@@ -1534,6 +1603,7 @@ export function createTaskTimer(host, env = {}) {
         host.refreshHelpLine();
         syncTimers();
         host.refreshHistoryTab(TASK_TIMER_HISTORY_TAB_ID);
+        syncSystemNotice();
     }
 
     /**
@@ -1581,7 +1651,11 @@ export function createTaskTimer(host, env = {}) {
             labelKey: (ctx) => (isCountingDown(ctx) ? 'plugin.taskTimerCountdownPause' : 'plugin.taskTimerCountdownStart'),
             isPressed: (ctx) => isCountingDown(ctx),
             noteId: TASK_TIMER_COUNTDOWN_NOTE_ID,
-            onClick: (ctx) => pressTaskButton(ctx, { countdown: true }),
+            onClick: (ctx) => {
+                // Inside the tap: lets iPhone and iPad play the ding at 0:00 (soundEffects.prepare).
+                host.prepareSound(SOUNDS.TIMER);
+                return pressTaskButton(ctx, { countdown: true });
+            },
             choice: buttonChoice(TIMER_BUTTON.COUNTDOWN, 'plugin.taskTimerTimer', 'plugin.taskTimerTimerDescription', 'hourglass')
         });
         host.registerTaskNote({ id: TASK_TIMER_NOTE_ID, render: renderNote });
@@ -1680,6 +1754,9 @@ export function createTaskTimer(host, env = {}) {
         cycleTimePlace,
         /** Resolves when everything queued so far has run. For tests. */
         settled: () => chain,
+        /** One tick of the display clock, and when the system notice is due (null: none). For tests. */
+        tick: () => tick(),
+        noticeDueAt: () => noticeAt,
         isAwaitingResume: () => awaitingResume
     });
 }

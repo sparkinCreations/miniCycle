@@ -35,8 +35,9 @@
  *     },                         // absent = the default, Stopwatch on and Timer off
  *     countdowns: {              // optional: the Timer (countdown) of each task that has
  *       [routineId]: {           // started one; absent = at full length
- *         [taskId]: { spentMs, armedAt }   // armedAt: when it last started counting
- *       }                        // down, null while it is stopped
+ *         [taskId]: { spentMs, armedAt, alerted? }   // armedAt: when it last started
+ *       }                        // counting down, null while stopped; alerted: the user
+ *                                // was told it reached 0:00 (once, until Reset)
  *     }
  *   }
  *
@@ -278,7 +279,7 @@ export function startTask(data, { routineId, taskId, text = '', now, mode = '' }
     // A countdown left armed by a run that was lost (damaged data) does not
     // resume on its own: only Timer ▶ (armCountdown) arms it.
     const entry = countdownOf(data, routineId, taskId);
-    if (entry && armOf(entry) !== null) data.countdowns[routineId][taskId] = { spentMs: spentOf(entry), armedAt: null };
+    if (entry && armOf(entry) !== null) data.countdowns[routineId][taskId] = countdownEntry(entry, spentOf(entry), null);
     return true;
 }
 
@@ -753,6 +754,28 @@ function countdownOf(data, routineId, taskId) {
 /** A countdown's used time and arm, damaged values read as none. */
 const spentOf = (entry) => (isTime(entry.spentMs) ? entry.spentMs : 0);
 const armOf = (entry) => (isTime(entry.armedAt) ? entry.armedAt : null);
+/** A countdown's entry as written: its time, its arm, and whether 0:00 was announced. */
+const countdownEntry = (entry, spentMs, armedAt) => ({
+    spentMs, armedAt, ...(entry && entry.alerted === true ? { alerted: true } : {})
+});
+
+/** True once the user was told this countdown reached 0:00 (it stays so until Reset). */
+export function isCountdownAlerted(data, routineId, taskId) {
+    const entry = countdownOf(data, routineId, taskId);
+    return !!entry && entry.alerted === true;
+}
+
+/**
+ * Remember that the user was told the countdown reached 0:00, so the ding and
+ * the notice come once — not again after a pause, a reload, or in another tab.
+ * @returns {boolean} True when it changed
+ */
+export function markCountdownAlerted(data, { routineId, taskId }) {
+    const entry = countdownOf(data, routineId, taskId);
+    if (!entry || entry.alerted === true) return false;
+    data.countdowns[routineId][taskId] = { ...countdownEntry(entry, spentOf(entry), armOf(entry)), alerted: true };
+    return true;
+}
 
 /** True while the task's countdown is counting down: armed, and the task is the one timed. */
 export function isCountdownRunning(data, routineId, taskId) {
@@ -809,7 +832,7 @@ export function armCountdown(data, { routineId, taskId, now }) {
     if (!own(data.countdowns, routineId) || !isPlainObject(data.countdowns[routineId])) data.countdowns[routineId] = {};
     const entry = countdownOf(data, routineId, taskId);
     if (entry && armOf(entry) !== null) return false;
-    data.countdowns[routineId][taskId] = { spentMs: entry ? spentOf(entry) : 0, armedAt: now };
+    data.countdowns[routineId][taskId] = countdownEntry(entry, entry ? spentOf(entry) : 0, now);
     return true;
 }
 
@@ -821,7 +844,7 @@ export function armCountdown(data, { routineId, taskId, now }) {
 function stopCountdown(data, routineId, taskId, startedAt, endAt) {
     const entry = countdownOf(data, routineId, taskId);
     if (!entry || armOf(entry) === null) return false;
-    data.countdowns[routineId][taskId] = { spentMs: spentOf(entry) + elapsedBetween(Math.max(armOf(entry), startedAt), endAt), armedAt: null };
+    data.countdowns[routineId][taskId] = countdownEntry(entry, spentOf(entry) + elapsedBetween(Math.max(armOf(entry), startedAt), endAt), null);
     return true;
 }
 
