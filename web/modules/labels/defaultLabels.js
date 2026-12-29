@@ -1566,7 +1566,18 @@ export const DEFAULT_LABELS = deepFreeze({
         noFrequentActions:    'No frequent actions yet',
         recurringScheduled:   '{count} {taskWord} set to recurring',
         recurringScheduledOne: '1 {taskOne} set to recurring',
-        viewRecurring:        'View recurring settings'
+        viewRecurring:        'View recurring settings',
+        // In the list while a search or filter hides every row (Dec 2026):
+        // until then the list was just blank and read as an empty routine.
+        // {query} is the user's own text: set with textContent, never innerHTML.
+        searchNoMatch:        'No {taskWord} match \u201C{query}\u201D',
+        filterNoMatch:        'No {taskWord} match this filter',
+        // Every match is checked off and in the Completed list below.
+        searchOnlyCompleted:  'Only completed {taskWord} match \u2014 see Completed below',
+        // The message's button: a search clears its text and the filter with
+        // it; a filter alone goes back to All.
+        searchNoMatchClear:   'Clear search',
+        filterNoMatchClear:   'Show all {taskWord}'
     },
 
     // ========================================================================

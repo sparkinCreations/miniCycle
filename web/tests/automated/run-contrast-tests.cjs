@@ -601,6 +601,19 @@ const hideRecurringLine = () => {
     if (!was.show) { l.classList.remove('show'); l.textContent = was.text; }
     window.__recurringLine = null;
 };
+const TASK_NO_MATCH_LINES = '#task-search-empty:not([hidden]) :is(.task-search-empty-text, .task-search-empty-clear)';
+const searchNoMatch = async () => {
+    const input = document.getElementById('task-search-input');
+    if (document.getElementById('task-search-input-row').classList.contains('hidden')) document.getElementById('task-search-btn').click();
+    input.value = 'zzzq no such task';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 300));
+    document.getElementById('task-search-empty').scrollIntoView({ block: 'center' });
+};
+const clearTaskSearch = () => {
+    const input = document.getElementById('task-search-input');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+};
 const EMPTY_LIST_LINES = '#empty-state :is(.empty-state-text, .empty-state-pitch, .empty-state-hint, .empty-state-hint-visible, .empty-state-hint-focus, .empty-state-hint-focus-visible, .empty-state-alldone-text, .empty-state-alldone-hint)';
 const EMPTY_STATES = [
     { name: 'empty routine, Home', sel: EMPTY_LIST_LINES, phone: true,
@@ -665,6 +678,14 @@ const EMPTY_STATES = [
     { name: 'Recurring, none yet', sel: '#recurring-empty-state p',
       on: async (p) => { await p.evaluate(() => document.getElementById('open-recurring-panel')?.click()); await p.waitForTimeout(900); },
       off: closeAllDialogs },
+    // A task search that hides every row says so in the list (Dec 2026:
+    // until then the list was blank and read as an empty routine). Typed into
+    // the real search box; Escape clears and closes it again.
+    { name: 'task search, no match, Home', sel: TASK_NO_MATCH_LINES, phone: true,
+      on: async (p) => p.evaluate(searchNoMatch), off: async (p) => p.evaluate(clearTaskSearch) },
+    { name: 'task search, no match, Focus View', sel: TASK_NO_MATCH_LINES, phone: true,
+      on: async (p) => { await p.evaluate(searchNoMatch); await enterFocus(p); },
+      off: async (p) => { await leaveFocus(p); await p.evaluate(clearTaskSearch); } },
     { name: 'routine search, no match', sel: '.routine-search-empty',
       on: async (p) => {
           await p.evaluate(() => document.getElementById('open-mini-cycle')?.click());

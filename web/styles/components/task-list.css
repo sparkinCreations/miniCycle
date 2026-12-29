@@ -269,6 +269,49 @@ body.dark-mode .empty-state-alldone-hint {
     color: var(--color-white-a70);
 }
 
+/* ── Search / filter with no match ───────────────────────────────────────────
+   #task-search-empty (ui/taskSearch.js syncNoMatch): every row hidden by a
+   search or a filter. Same surface as #empty-state, so the same inks: the
+   readable colour for the list's frost, white in Focus View and on a photo,
+   the white family in dark mode. The button is a .btn.btn-secondary.btn-sm
+   that this only places. */
+.task-search-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-5) var(--space-4);
+    text-align: center;
+    color: var(--empty-state-ink, var(--color-navy-deep));
+}
+
+.task-search-empty[hidden] {
+    display: none;
+}
+
+.task-search-empty-text {
+    margin: 0;
+    max-width: 280px;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.4;
+    /* The query is the user's own text and can be one long word. */
+    overflow-wrap: anywhere;
+}
+
+body.focus-mode .task-search-empty {
+    color: var(--empty-state-ink-focus, var(--color-white));
+}
+
+body.has-bg-image:not(.dark-mode) .task-search-empty-text {
+    color: var(--color-white);
+    text-shadow: var(--text-shadow-photo);
+}
+
+body.dark-mode .task-search-empty {
+    color: var(--color-white-a90);
+}
+
 /* "+ Actions" names the header button as it looks. When the header shows the
    + alone (a narrow header or a large Font Size), so does the hint:
    headerLayoutManager sets .chrome-labels-hidden from the button's own label.

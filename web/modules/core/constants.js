@@ -1638,6 +1638,8 @@ export const DOM_CLASSES = Object.freeze({
     RECURRING_ITEM_ACTIONS: 'recurring-item-actions',   /* a Recurring panel row's badge and buttons, kept together (recurring.css) */
     TASK_SEARCH_BTN_FILTERING: 'task-search-btn--filtering',   /* the search button while a collapsed search, filter or sort is still on (ui/taskSearch.js) */
     TASK_SEARCH_COUNT: 'task-search-count',                    /* its "6 of 12", shown while it is a pill (task-list.css) */
+    TASK_SEARCH_EMPTY_TEXT: 'task-search-empty-text',          /* the list's "No tasks match" line (DOM_IDS.TASK_SEARCH_EMPTY) */
+    TASK_SEARCH_EMPTY_CLEAR: 'task-search-empty-clear',        /* …and its Clear search / Show all button */
     TASK_TIMER_STRIP: 'task-timer-strip',          /* Task Timer plugin: its strip in the routine footer */
     TASK_TIMER_STRIP_RUNNING: 'task-timer-strip--running',
     TASK_TIMER_STRIP_ASKING: 'task-timer-strip--asking',   /* …while it asks what to do with an interrupted run */
@@ -1835,6 +1837,7 @@ export const DOM_IDS = Object.freeze({
     TASK_SEARCH_CLEAR: 'task-search-clear',
     TASK_SEARCH_INPUT_ROW: 'task-search-input-row',
     TASK_FILTER_SORT_ROW: 'task-filter-sort-row',
+    TASK_SEARCH_EMPTY: 'task-search-empty',          // the list's "No tasks match" message while a search or filter hides every row
 
     // ---- Menu ----
     MENU_BUTTON: 'menu-button',   // the ☰ in the header (also class .menu-button — DOM_SELECTORS.MENU_BUTTON)

@@ -632,6 +632,156 @@ export async function runTaskSearchTests(resultsDiv) {
         if (f.AppState.listenerCount() !== 0) throw new Error('the subscription outlived destroyTaskSearch');
     });
 
+    // ============================================
+    // 🔍 No tasks match
+    //
+    // Dec 2026 report: a search for a word no task has left the list blank,
+    // which read as an empty routine (#empty-state shows only for a list with
+    // no rows, and hidden rows are still rows). The list now says so, with a
+    // button that takes the search or filter away.
+    // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">🔍 No tasks match</h4>';
+
+    /** buildFilterable's chrome plus the "No tasks match" message and, optionally, the Completed list. */
+    function buildNoMatch(tasks, completed = []) {
+        document.getElementById('nomatch-probe-root')?.remove();
+        const row = (t) => `<li class="task" data-task-id="${t.id}"><span class="task-text">${t.text}</span></li>`;
+        const root = document.createElement('div');
+        root.id = 'nomatch-probe-root';
+        root.innerHTML = `
+            <div id="task-search-container">
+              <button id="task-search-btn"></button>
+              <div id="task-search-input-row">
+                <input id="task-search-input" type="text" />
+                <button id="task-search-clear"></button>
+              </div>
+              <div id="task-filter-sort-row">
+                <div class="filter-chip-group collapsed">
+                  <button class="filter-chip active" data-filter="all" aria-pressed="true">All</button>
+                  <button class="filter-chip" data-filter="completed" aria-pressed="false">Completed</button>
+                  <button class="filter-chip" data-filter="recurring" aria-pressed="false">Recurring</button>
+                </div>
+                <div class="sort-chip-group">
+                  <button class="sort-chip active" data-sort="default" aria-pressed="true">Default</button>
+                </div>
+              </div>
+            </div>
+            <ul id="taskList">${tasks.map(row).join('')}</ul>
+            <div id="task-search-empty" hidden>
+              <p class="task-search-empty-text"></p>
+              <button type="button" class="task-search-empty-clear"></button>
+            </div>
+            ${completed.length ? `<ul id="completedTaskList">${completed.map(row).join('')}</ul>` : ''}`;
+        document.body.appendChild(root);
+        const AppState = stateWith([...tasks, ...completed.map(t => ({ ...t, completed: true }))]);
+        mod.setTaskSearchDependencies({
+            AppState,
+            getElementById: (id) => document.getElementById(id),
+            querySelectorAll: (sel) => document.querySelectorAll(sel),
+            getBody: () => document.body,
+            safeAddEventListener: (el, e, fn) => el?.addEventListener(e, fn)
+        });
+        mod.resetSearch();
+        mod.destroyTaskSearch();
+        mod.initTaskSearch();
+        const box = root.querySelector('#task-search-empty');
+        const input = root.querySelector('#task-search-input');
+        return {
+            box,
+            input,
+            text: () => box.querySelector('.task-search-empty-text').textContent,
+            button: () => box.querySelector('.task-search-empty-clear'),
+            type: (v) => { input.value = v; input.dispatchEvent(new Event('input')); },
+            choose: (filter) => {
+                root.querySelector('.filter-chip.active').click();
+                root.querySelector(`.filter-chip[data-filter="${filter}"]`).click();
+            },
+            activeFilter: () => root.querySelector('.filter-chip.active')?.dataset.filter,
+            shown: () => [...root.querySelectorAll('#taskList .task')].filter(el => el.style.display !== 'none').length,
+            cleanup: () => { mod.resetSearch(); mod.destroyTaskSearch(); root.remove(); }
+        };
+    }
+
+    await test('a search no task matches says so, with Clear search; a match takes it away', () => {
+        const n = buildNoMatch([{ id: 'a', text: 'water plants' }, { id: 'b', text: 'feed cat' }]);
+        try {
+            if (!n.box.hidden) throw new Error('shown before any search');
+            n.type('zzzz');
+            if (n.box.hidden) throw new Error('a search that hides every task left the list blank');
+            const expected = getLabel('empty.searchNoMatch', { vars: { query: 'zzzz' } });
+            if (n.text() !== expected) throw new Error(`reads "${n.text()}", expected "${expected}"`);
+            if (n.button().textContent !== getLabel('empty.searchNoMatchClear')) throw new Error(`button reads "${n.button().textContent}"`);
+            n.type('cat');
+            if (!n.box.hidden) throw new Error('still shown with a task on screen');
+        } finally { n.cleanup(); }
+    });
+
+    await test('the query is shown as text, never as markup', () => {
+        const n = buildNoMatch([{ id: 'a', text: 'one' }]);
+        try {
+            n.type('<img src=x onerror=1>');
+            if (n.box.querySelector('img')) throw new Error('the query became an element');
+            if (!n.text().includes('<img src=x onerror=1>')) throw new Error(`the query is missing: "${n.text()}"`);
+        } finally { n.cleanup(); }
+    });
+
+    await test('Clear search takes the text and the filter away, shows every task, and moves focus to the search button', () => {
+        // Three tasks: with fewer the search button is hidden (updateSearchVisibility).
+        const n = buildNoMatch([{ id: 'a', text: 'one' }, { id: 'b', text: 'two' }, { id: 'c', text: 'three' }]);
+        try {
+            n.choose('recurring');
+            n.type('zzzz');
+            n.button().focus();
+            n.button().click();
+            if (n.input.value !== '') throw new Error(`text left: "${n.input.value}"`);
+            if (n.activeFilter() !== 'all') throw new Error(`filter left: ${n.activeFilter()}`);
+            if (n.shown() !== 3) throw new Error(`${n.shown()} of 3 tasks on screen`);
+            if (!n.box.hidden) throw new Error('the message stayed');
+            if (document.activeElement?.id !== 'task-search-btn') throw new Error(`focus went to ${document.activeElement?.outerHTML.slice(0, 120)}`);
+        } finally { n.cleanup(); }
+    });
+
+    await test('a filter alone with no match says so, and Show all goes back to All', () => {
+        const n = buildNoMatch([{ id: 'a', text: 'one' }]);
+        try {
+            n.choose('recurring');
+            if (n.text() !== getLabel('empty.filterNoMatch')) throw new Error(`reads "${n.text()}"`);
+            if (n.button().textContent !== getLabel('empty.filterNoMatchClear')) throw new Error(`button reads "${n.button().textContent}"`);
+            n.button().click();
+            if (n.activeFilter() !== 'all' || n.shown() !== 1 || !n.box.hidden) throw new Error(`filter ${n.activeFilter()}, ${n.shown()} shown, message hidden ${n.box.hidden}`);
+        } finally { n.cleanup(); }
+    });
+
+    await test('matches only under Completed say where they are; the Completed filter, which asked for them, says nothing', () => {
+        const n = buildNoMatch([{ id: 'a', text: 'one' }], [{ id: 'b', text: 'feed cat' }]);
+        try {
+            n.type('cat');
+            if (n.text() !== getLabel('empty.searchOnlyCompleted')) throw new Error(`reads "${n.text()}"`);
+            n.choose('completed');
+            if (!n.box.hidden) throw new Error('the Completed filter was told only completed tasks match');
+        } finally { n.cleanup(); }
+    });
+
+    await test('a list with no rows keeps #empty-state: the message never doubles it', () => {
+        const n = buildNoMatch([], [{ id: 'b', text: 'feed cat' }]);
+        try {
+            n.type('zzzz');
+            if (!n.box.hidden) throw new Error('shown over an empty list');
+        } finally { n.cleanup(); }
+    });
+
+    await test('resetSearch takes a shown message away, and a pass with nothing narrowing shows none', () => {
+        const n = buildNoMatch([{ id: 'a', text: 'one' }]);
+        try {
+            n.type('zzzz');
+            if (n.box.hidden) throw new Error('precondition: shown');
+            mod.resetSearch();
+            if (!n.box.hidden) throw new Error('resetSearch left it');
+            mod.reapplyActiveFilter();
+            if (!n.box.hidden) throw new Error('shown with nothing narrowing');
+        } finally { n.cleanup(); }
+    });
+
     await test('an empty query still re-filters while a category filter is active', () => {
         const list = buildList();
         try {

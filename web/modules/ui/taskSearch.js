@@ -22,6 +22,7 @@ import { getLabel } from '../labels/labelResolver.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { taskMatchesView } from '../utils/routineView.js';
+import { announce } from '../utils/announce.js';
 
 // ============================================================================
 // CONSTANTS
@@ -80,6 +81,7 @@ let _listeners = [];               // [element, event, handler] for every listen
 let _viewRoutineId = null;         // the routine whose view the search controls hold (syncRoutineView)
 let _viewSaveTimer = null;         // a change to that view waiting to be saved (scheduleViewSave)
 let _showingView = false;          // the controls are being set from a saved view: not a change to save
+let _noMatchKey = '';              // the label of the "No tasks match" message on screen ('' = none)
 
 /** AppState subscription key: a task change re-runs an active search, filter or sort. */
 const SUBSCRIBER_KEY = 'taskSearch';
@@ -154,6 +156,11 @@ export function initTaskSearch() {
             clearSearch();
         }
     });
+
+    // The "No tasks match" message's button (syncNoMatch)
+    const noMatchClear = deps.getElementById(DOM_IDS.TASK_SEARCH_EMPTY)
+        ?.querySelector(`.${DOM_CLASSES.TASK_SEARCH_EMPTY_CLEAR}`);
+    safeAdd(noMatchClear, 'click', clearNarrowing);
 
     // Clear search on Escape key
     safeAdd(searchInput, 'keydown', (e) => {
@@ -810,13 +817,81 @@ function applyFiltersAndSort(query) {
         const shown = taskMatchesView(dataFor(task), view);
         if (shown) lastShownCount++;
         task.style.display = shown ? '' : 'none';
+        return shown;
     };
-    [...taskList.querySelectorAll(DOM_SELECTORS.TASK)].forEach(applyTo);
+    const rows = [...taskList.querySelectorAll(DOM_SELECTORS.TASK)];
+    const activeShown = rows.filter(applyTo).length;
 
     const completedList = deps.getElementById(DOM_IDS.COMPLETED_TASK_LIST);
-    if (completedList) {
-        [...completedList.querySelectorAll(DOM_SELECTORS.TASK)].forEach(applyTo);
+    const completedShown = completedList
+        ? [...completedList.querySelectorAll(DOM_SELECTORS.TASK)].filter(applyTo).length : 0;
+
+    syncNoMatch({ query, rows: rows.length, activeShown, completedShown });
+}
+
+/**
+ * The list's "No tasks match" message (DOM_IDS.TASK_SEARCH_EMPTY), from the
+ * filter pass's own counts. Until Dec 2026 a search or filter that hid every
+ * row left the list blank, which read as an empty routine: #empty-state only
+ * shows for a list with no rows at all (.task-list:empty), and hidden rows
+ * are still rows. A list with no rows keeps #empty-state (it says the
+ * routine is empty, or all done with the matches under Completed), so this
+ * shows only while #taskList has rows and every one is hidden:
+ *  - search text: 'No tasks match "…"', and Clear search;
+ *  - a filter alone: 'No tasks match this filter', and Show all tasks;
+ *  - every match checked off and in the Completed list (the dropdown on):
+ *    it says so, except under the Completed filter, which asked for them.
+ * The words follow the routine's theme ({taskWord}). The query is the
+ * user's own text: textContent only. Spoken when it appears or changes kind,
+ * not on every key typed.
+ * @param {{query: string, rows: number, activeShown: number, completedShown: number}} pass
+ */
+function syncNoMatch({ query, rows, activeShown, completedShown }) {
+    const deps = di.resolve();
+    const box = deps.getElementById(DOM_IDS.TASK_SEARCH_EMPTY);
+    if (!box) return;
+    const text = String(query || '').trim();
+    const by = text ? 'search' : (currentFilter !== 'all' ? 'filter' : '');
+    let key = '';
+    if (by && rows > 0 && activeShown === 0) {
+        if (completedShown > 0) key = currentFilter === 'completed' ? '' : 'empty.searchOnlyCompleted';
+        else key = by === 'search' ? 'empty.searchNoMatch' : 'empty.filterNoMatch';
     }
+    box.hidden = !key;
+    if (!key) {
+        _noMatchKey = '';
+        return;
+    }
+    const message = getLabel(key, { vars: { query: text } });
+    const line = box.querySelector(`.${DOM_CLASSES.TASK_SEARCH_EMPTY_TEXT}`);
+    if (line && line.textContent !== message) line.textContent = message;
+    const button = box.querySelector(`.${DOM_CLASSES.TASK_SEARCH_EMPTY_CLEAR}`);
+    const buttonText = getLabel(by === 'search' ? 'empty.searchNoMatchClear' : 'empty.filterNoMatchClear');
+    if (button && button.textContent !== buttonText) button.textContent = buttonText;
+    if (key !== _noMatchKey) announce(message, { getElementById: deps.getElementById });
+    _noMatchKey = key;
+}
+
+/**
+ * The "No tasks match" message's button: the search text and the filter go
+ * (the sort stays, and so does an open search bar). The pressed button goes
+ * with its message, so focus moves to the search button, which is on screen
+ * whenever there is a search.
+ */
+function clearNarrowing() {
+    const deps = di.resolve();
+    const input = deps.getElementById(DOM_IDS.TASK_SEARCH_INPUT);
+    currentFilter = 'all';
+    const filterRow = deps.getElementById(DOM_IDS.TASK_FILTER_SORT_ROW);
+    filterRow?.querySelectorAll(DOM_SELECTORS.FILTER_CHIP).forEach(b => {
+        const isAll = b.dataset.filter === 'all';
+        b.classList.toggle(DOM_CLASSES.ACTIVE, isAll);
+        b.setAttribute('aria-pressed', String(isAll));
+    });
+    if (input) input.value = '';
+    applyFiltersAndSort('');
+    scheduleViewSave();
+    deps.getElementById(DOM_IDS.TASK_SEARCH_BTN)?.focus({ preventScroll: true });
 }
 
 /**
@@ -890,8 +965,10 @@ export function reapplyActiveFilter() {
     // running a full DOM pass on every render. Sort is checked too: a
     // non-default sort is lost by the same mechanism.
     if (!query && currentFilter === 'all' && currentSort === 'default') {
-        // Nothing narrows the list: the search button's dot must not linger.
+        // Nothing narrows the list: the search button's dot must not linger,
+        // nor a "No tasks match" message.
         syncSearchIndicator();
+        syncNoMatch({ query: '', rows: 0, activeShown: 0, completedShown: 0 });
         return;
     }
 

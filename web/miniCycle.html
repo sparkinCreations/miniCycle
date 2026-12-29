@@ -2273,6 +2273,15 @@
             <div class="empty-state-alldone-hint">Use the cycle button to start again</div>
         </div>
 
+        <!-- Search / filter with no match (Dec 2026): shown by ui/taskSearch.js
+             while a search or filter hides every row of #taskList. After
+             #empty-state, never between it and the list: its show rule is
+             .task-list:empty + .empty-state. Text is set at runtime. -->
+        <div id="task-search-empty" class="task-search-empty" hidden>
+            <p class="task-search-empty-text"></p>
+            <button type="button" class="btn btn-secondary btn-sm task-search-empty-clear">Clear search</button>
+        </div>
+
         <!-- Recurring Info Link - shown when recurring templates exist -->
         <div id="recurring-info-link" class="recurring-info-link" role="button" tabindex="0" aria-label="View recurring settings" data-label-aria-key="empty.viewRecurring"></div>
 
