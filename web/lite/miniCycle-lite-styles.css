@@ -223,6 +223,32 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   padding-bottom: 56px; /* room for the curve at the foot of the shape */
 }
 
+/* Pinned: the header stays and the list scrolls up behind it, showing under
+   the curve before the blue covers it. The script gives the page the matching
+   space at the top (syncTopSpace). Only on a screen tall enough to spare the
+   room: on a short phone the header scrolls away with the page, as before.
+   Clicks pass through the clear part under the curve to the tasks there; the
+   blue itself takes them, so a task hidden behind it cannot be tapped. */
+@media (min-height: 620px) {
+  .lite-top {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 40;
+    pointer-events: none;
+  }
+
+  .top-shape-fill,
+  .lite-header,
+  .title-card,
+  .undo-redo-slot,
+  .progress-block,
+  .stats-totals {
+    pointer-events: auto;
+  }
+}
+
 .top-shape {
   position: absolute;
   top: 0;
@@ -2035,7 +2061,8 @@ body.focus-mode .header-btn .focus-icon-collapse {
   }
 
   .app-shell,
-  .dock-inner {
+  .dock-inner,
+  .lite-top {
     max-width: 720px;
     margin: 0 auto;
   }

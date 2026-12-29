@@ -706,6 +706,62 @@ test('keyboard: right and left arrows switch Tasks and Stats, but not while typi
     assert(!(await stats()), 'arrows in the mode menu do not change view');
 });
 
+// The header is pinned (Dec 2026): on a long list it used to scroll away, taking
+// the menu, dark mode and full-screen buttons with it.
+test('pinned header: stays while a long list scrolls behind it; hidden tasks cannot be tapped through it', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 25; i++) tasks.push('Task ' + i);
+    const { page } = await open({ mode: 'manual-cycle', tasks, viewport: { width: 375, height: 812 } });
+    const headerBox = () => page.locator('.lite-top').boundingBox();
+    const start = await headerBox();
+    const first = await page.locator('#taskList .task').nth(0).boundingBox();
+    assert(first.y >= start.y + start.height - 60, `at the top, the first task starts below the header (task ${first.y}, header ends ${start.y + start.height})`);
+
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.waitForTimeout(150);
+    const after = await headerBox();
+    assertEqual([Math.round(after.y), Math.round(after.height)], [0, Math.round(start.height)], 'header is still at the top, the same size');
+    assert(await page.locator('#menu-button').isVisible(), 'menu button still reachable');
+
+    // A tap on the routine's name area lands on the header, not on the task scrolled behind it.
+    const before = checkedPattern(await getState(page));
+    await page.mouse.click(300, 150);
+    await page.mouse.click(120, 120);
+    assertEqual(checkedPattern(await getState(page)), before, 'no task was toggled through the header');
+
+    // ...and a task below the header still works.
+    const visible = await page.evaluate((limit) => {
+        const rows = document.querySelectorAll('#taskList .task');
+        for (let i = 0; i < rows.length; i++) if (rows[i].getBoundingClientRect().top > limit) return i;
+        return -1;
+    }, after.height + 10);
+    await page.locator('#taskList .task').nth(visible).locator('.task-text').click();
+    assertEqual((await getState(page)).tasks[visible].checked, true, 'a task below the header can be checked');
+
+    // Switching view and full screen keep the page's top space in step with the header.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (const step of [() => page.locator('#focus-toggle').click(), () => page.locator('#focus-toggle').click()]) {
+        await step();
+        const gap = await page.evaluate(() => {
+            const top = document.querySelector('.lite-top').getBoundingClientRect();
+            const row = document.querySelector('#taskList .task').getBoundingClientRect();
+            return Math.round(row.top - top.bottom);
+        });
+        assert(gap >= -60 && gap <= 8, `first task sits just under the header after a full-screen toggle (gap ${gap}px)`);
+    }
+});
+
+test('short screens: the header is not pinned, so the list keeps its room', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 25; i++) tasks.push('Task ' + i);
+    const { page } = await open({ tasks, viewport: { width: 320, height: 568 } });
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await page.waitForTimeout(150);
+    const header = await page.locator('.lite-top').boundingBox();
+    assert(header.y + header.height <= 0, 'header has scrolled away');
+    assertEqual(await page.evaluate(() => document.getElementById('app-container').style.paddingTop), '', 'no extra space at the top of the page');
+});
+
 // ─── New-look notice ────────────────────────────────────────────────────────
 
 test('new-look notice: once for someone with a saved list, never for a first visit', async ({ open }) => {

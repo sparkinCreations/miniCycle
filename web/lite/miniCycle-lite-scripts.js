@@ -107,6 +107,21 @@ var LITE_ICONS = {
 // happened, and here is why". An action whose result is on screen (a task
 // added, moved, flagged, a mode or theme changed, an undo) gets none.
 
+// The header is pinned on a tall enough screen (a media query decides), and a
+// pinned header takes no room in the page: give the page that room, measured,
+// because the header's height changes with the view, full screen and a title
+// that wraps. Where it is not pinned, the space is taken back.
+function syncTopSpace() {
+  var top = document.querySelector('.lite-top');
+  var main = document.getElementById('app-container');
+  if (!top || !main) return;
+  var pinned = false;
+  try {
+    pinned = !!window.getComputedStyle && window.getComputedStyle(top, null).position === 'fixed';
+  } catch (e) {}
+  main.style.paddingTop = pinned ? top.offsetHeight + 'px' : '';
+}
+
 // "1 cycle", "3 cycles": the first badge is at 1.
 function countOf(count, word) {
   return count + ' ' + word + (count === 1 ? '' : 's');
@@ -286,6 +301,12 @@ console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
 
   // ✅ Notify users redirected from full version boot failure
   checkFullVersionRedirect();
+
+  syncTopSpace();
+  setTimeout(syncTopSpace, 400); // again once the first layout has settled
+  window.addEventListener('resize', syncTopSpace, false);
+  window.addEventListener('orientationchange', syncTopSpace, false);
+  window.addEventListener('load', syncTopSpace, false);
 
   console.log('✅ miniCycle Lite v' + currentVersion + ' initialized successfully');
 });
@@ -2480,8 +2501,15 @@ function taskDragAutoScroll() {
   var y = _taskDrag.lastY;
   var step = 0;
 
-  if (y < TASK_DRAG_EDGE) {
-    step = -Math.ceil((TASK_DRAG_EDGE - y) / 4);
+  // With the header pinned, the top of the list is where the header's blue ends.
+  var top = 0;
+  var header = document.querySelector('.lite-top');
+  if (header && window.getComputedStyle && window.getComputedStyle(header, null).position === 'fixed') {
+    top = header.getBoundingClientRect().bottom - 40;
+  }
+
+  if (y < top + TASK_DRAG_EDGE) {
+    step = -Math.ceil((top + TASK_DRAG_EDGE - y) / 4);
   } else if (y > bottom - TASK_DRAG_EDGE) {
     step = Math.ceil((y - (bottom - TASK_DRAG_EDGE)) / 4);
   }
@@ -2660,6 +2688,7 @@ function showTaskView() {
     removeClass(taskView, 'hide');
     addClass(taskView, 'show');
     removeClass(document.body, 'stats-view');
+    syncTopSpace();
 
     updateNavigationState();
     forceNavigationUpdate();
@@ -3244,7 +3273,10 @@ function setupBasicEventListeners() {
   if (titleElement) {
     titleElement.addEventListener("blur", function() {
       autoSave();
+      syncTopSpace();
     });
+    // A title that wraps makes the header taller as it is typed.
+    titleElement.addEventListener("keyup", syncTopSpace);
     
     titleElement.addEventListener("keypress", function(e) {
       if (e.key === "Enter" || e.keyCode === 13) {
@@ -4004,6 +4036,7 @@ function setupFocusToggle() {
       removeClass(document.body, 'focus-mode');
     }
     btn.setAttribute('aria-pressed', enable ? 'true' : 'false');
+    syncTopSpace();
     try { localStorage.setItem(FOCUS_MODE_KEY, enable ? 'on' : 'off'); } catch (e) {}
 
   });
@@ -4832,6 +4865,8 @@ function showStatsPanel() {
     addClass(taskView, 'hide');
     addClass(document.body, 'stats-view');
     closeModeMenu(false);
+    syncTopSpace();
+    window.scrollTo(0, 0); // each view starts at its top
     var statsRoutineTitle = document.getElementById('stats-routine-title');
     var routineTitle = document.getElementById('mini-cycle-title');
     if (statsRoutineTitle && routineTitle) {
