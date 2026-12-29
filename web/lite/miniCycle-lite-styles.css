@@ -604,42 +604,54 @@ body.stats-view .lite-top {
   display: block;
 }
 
-/* Changing view: the one coming in slides a short way from its own side and
-   fades up (Stats from the right, Tasks from the left), and its header fades
-   in. A fifth of a second; a browser without CSS animations just switches. */
-#stats-panel.show {
-  -webkit-animation: liteViewFromRight 0.2s ease;
-  animation: liteViewFromRight 0.2s ease;
+/* Changing view: the one coming in slides in from its own side (Stats from the
+   right, Tasks from the left) over a third of its width, fading up as it
+   comes, and its header fades in. A third of a second; a browser without CSS
+   animations just switches. (The first version moved 18px in a fifth of a
+   second: on a phone it could barely be seen.) */
+/* Stats slides inside its own box, which clips it: a page that slid in from
+   beyond the right edge would let the whole screen scroll sideways. */
+#stats-panel {
+  overflow-x: hidden;
+}
+
+#stats-panel.show > * {
+  -webkit-animation: liteViewFromRight 0.32s ease-out;
+  animation: liteViewFromRight 0.32s ease-out;
 }
 
 #task-view.show {
-  -webkit-animation: liteViewFromLeft 0.2s ease;
-  animation: liteViewFromLeft 0.2s ease;
+  -webkit-animation: liteViewFromLeft 0.32s ease-out;
+  animation: liteViewFromLeft 0.32s ease-out;
 }
 
 .routine-head,
 body.stats-view .stats-head {
-  -webkit-animation: liteFadeIn 0.2s ease;
-  animation: liteFadeIn 0.2s ease;
+  -webkit-animation: liteFadeIn 0.32s ease-out;
+  animation: liteFadeIn 0.32s ease-out;
 }
 
 @-webkit-keyframes liteViewFromRight {
-  0% { opacity: 0; -webkit-transform: translate(18px, 0); }
+  0% { opacity: 0; -webkit-transform: translate(35%, 0); }
+  60% { opacity: 1; }
   100% { opacity: 1; -webkit-transform: translate(0, 0); }
 }
 
 @keyframes liteViewFromRight {
-  0% { opacity: 0; transform: translate(18px, 0); }
+  0% { opacity: 0; transform: translate(35%, 0); }
+  60% { opacity: 1; }
   100% { opacity: 1; transform: translate(0, 0); }
 }
 
 @-webkit-keyframes liteViewFromLeft {
-  0% { opacity: 0; -webkit-transform: translate(-18px, 0); }
+  0% { opacity: 0; -webkit-transform: translate(-35%, 0); }
+  60% { opacity: 1; }
   100% { opacity: 1; -webkit-transform: translate(0, 0); }
 }
 
 @keyframes liteViewFromLeft {
-  0% { opacity: 0; transform: translate(-18px, 0); }
+  0% { opacity: 0; transform: translate(-35%, 0); }
+  60% { opacity: 1; }
   100% { opacity: 1; transform: translate(0, 0); }
 }
 

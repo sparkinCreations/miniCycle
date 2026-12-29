@@ -837,10 +837,17 @@ test('changing view: the incoming view animates in from its own side and settles
         return { name: style.animationName, seconds: parseFloat(style.animationDuration) };
     }, sel);
     await page.locator('.dot[data-view="stats"]').click();
-    assertEqual(await playing('#stats-panel'), { name: 'liteViewFromRight', seconds: 0.2 }, 'Stats comes in from the right');
+    assertEqual(await playing('#stats-panel .stats-routine'), { name: 'liteViewFromRight', seconds: 0.32 }, 'Stats comes in from the right');
+    // It travels far enough to see (a third of its width), and the page never scrolls sideways for it.
+    const start = await page.evaluate(() => ({
+        offset: Math.round(document.querySelector('#stats-panel .stats-routine').getBoundingClientRect().left),
+        sideways: document.documentElement.scrollWidth > window.innerWidth
+    }));
+    assert(start.offset > 60, `the slide starts well to the right (was ${start.offset}px)`);
+    assert(!start.sideways, 'no sideways scroll while it slides');
     await page.locator('.dot[data-view="tasks"]').click();
-    assertEqual(await playing('#task-view'), { name: 'liteViewFromLeft', seconds: 0.2 }, 'Tasks comes in from the left');
-    await page.waitForTimeout(350);
+    assertEqual(await playing('#task-view'), { name: 'liteViewFromLeft', seconds: 0.32 }, 'Tasks comes in from the left');
+    await page.waitForTimeout(450);
     const settled = await page.evaluate(() => {
         const view = document.getElementById('task-view');
         const style = getComputedStyle(view);
