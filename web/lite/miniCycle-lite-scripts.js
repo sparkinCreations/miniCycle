@@ -729,9 +729,15 @@ function setupModeSelector() {
   updateHelpForMode(savedMode);
   updateModeMenu(savedMode);
   
+  var activeMode = savedMode;
+
   // ✅ Create a unified change handler
   function handleModeChange(newMode, sourceSelector) {
     console.log('🎛️ Mode changing to:', newMode, 'from:', sourceSelector ? sourceSelector.id : 'unknown');
+    // A select fires both `input` and `change` for one choice: only the first
+    // is a change of mode.
+    var modeChanged = newMode !== activeMode;
+    activeMode = newMode;
     
     // ✅ Save to localStorage
     safeSetItem('miniCycleLiteMode', newMode);
@@ -754,6 +760,15 @@ function setupModeSelector() {
     updateHelpForMode(newMode);
     updateModeMenu(newMode);
     updateEmptyStateForMode();
+
+    // Auto Cycle resets a finished list by itself. A list finished in Manual
+    // Cycle or To-Do and then switched to Auto Cycle is a finished list in
+    // Auto Cycle: it resets and counts its cycle, as the full app does. One
+    // undo step puts the checks back.
+    if (allTasksCompleteInAutoMode()) {
+      if (modeChanged) saveUndoState('autoReset');
+      checkForAutoReset();
+    }
     
     // ✅ Show feedback
     

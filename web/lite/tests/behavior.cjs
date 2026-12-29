@@ -895,6 +895,33 @@ test('logo: a finished cycle turns it once, and clearing completed tasks scans i
     assertEqual(await todo.page.locator('.logo-scan-line').count(), 0, 'the line is removed afterwards');
 });
 
+// A list finished in Manual Cycle or To-Do, then switched to Auto Cycle, is a
+// finished list in Auto Cycle: it resets and counts, as the full app does.
+test('switching to Auto Cycle with every task checked resets the list and counts the cycle', async ({ open }) => {
+    for (const from of ['manual-cycle', 'todo-mode']) {
+        const { page } = await open({ mode: from });
+        for (let i = 0; i < 4; i++) await checkTask(page, i);
+        const before = (await getState(page)).cycles;
+        assertEqual(checkedPattern(await getState(page)), '1111', `${from}: all checked, not yet reset`);
+        await setMode(page, 'auto-cycle');
+        await page.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
+        const after = await getState(page);
+        assertEqual(texts(after).length, 4, `${from}: the tasks are kept`);
+        assertEqual(after.cycles, before + 1, `${from}: one cycle counted`);
+        // One undo step puts the checks back and takes the cycle away.
+        await page.locator('#undo-btn').click();
+        const undone = await getState(page);
+        assertEqual([checkedPattern(undone), undone.cycles], ['1111', before], `${from}: undo restores the checks and the count`);
+    }
+
+    // Not when something is still unchecked.
+    const { page } = await open({ mode: 'manual-cycle' });
+    await checkTask(page, 0);
+    await setMode(page, 'auto-cycle');
+    await page.waitForTimeout(2000);
+    assertEqual(checkedPattern(await getState(page)), '1000', 'a part-done list is left alone');
+});
+
 // ─── Accessibility ───────────────────────────────────────────────────────────
 
 // Reported: a screen reader said "checkbox, not checked" for every task, with
