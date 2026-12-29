@@ -71,8 +71,8 @@ function assertPrecacheCoversCss() {
 // Same guard for Lite. It is the page the worker serves when the full app cannot
 // boot offline (the emergency shell), so a user can land on it without ever
 // having loaded it online: whatever its HTML loads must be precached, not left
-// to the runtime cache. Dec 2026: miniCycle-lite-polish.css (the second
-// stylesheet, with every contrast fix) and the header wordmark were not.
+// to the runtime cache. Dec 2026: its second stylesheet of the time (every
+// contrast fix) and the header wordmark were not.
 function assertPrecacheCoversLite() {
     const html = fs.readFileSync(path.join(WEB_ROOT, 'lite', 'miniCycle-lite.html'), 'utf8');
     const sw = fs.readFileSync(path.join(WEB_ROOT, 'service-worker.js'), 'utf8');
@@ -413,7 +413,7 @@ async function run() {
     // ── Test 4b: Lite offline, never visited online ──────────────────────────
     // The worker serves Lite when the full app cannot boot offline, so its files
     // must come from the precache: this user only ever opened the full app.
-    console.log(`\n${colors.cyan}▸ Lite offline, never opened online: both stylesheets and the wordmark${colors.reset}`);
+    console.log(`\n${colors.cyan}▸ Lite offline, never opened online: script, stylesheet and logo${colors.reset}`);
     let srvL;
     const ctxL = await browser.newContext();
     try {
@@ -435,19 +435,20 @@ async function run() {
                 const sheet = Array.prototype.filter.call(document.styleSheets, (s) => (s.href || '').indexOf(name) !== -1)[0];
                 try { return sheet ? sheet.cssRules.length : 0; } catch (_) { return 0; }
             };
-            const mark = document.querySelector('img.app-name');
+            const sheets = Array.prototype.map.call(document.querySelectorAll('link[rel="stylesheet"]'), (l) => l.getAttribute('href').split('?')[0]);
+            const imgs = Array.prototype.slice.call(document.querySelectorAll('img'));
             return {
                 page: !!document.getElementById('mode-selector'),
                 script: typeof window.showNotification === 'function' && typeof window.autoSave === 'function',
-                base: rules('miniCycle-lite-styles.css'),
-                polish: rules('miniCycle-lite-polish.css'),
-                wordmark: !!mark && mark.naturalWidth > 0
+                sheets: sheets.length,
+                unstyled: sheets.filter((href) => rules(href) === 0),
+                images: imgs.length,
+                broken: imgs.filter((i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.getAttribute('src'))
             };
         }).catch(() => ({}));
         record('Lite opens offline with its script', !!(lite.page && lite.script), lite.page ? (lite.script ? '' : 'the script did not load') : 'the Lite page did not load');
-        record('…its base stylesheet', lite.base > 0, `${lite.base || 0} rule(s)`);
-        record('…its second stylesheet (contrast fixes)', lite.polish > 0, `${lite.polish || 0} rule(s)`);
-        record('…and the header wordmark', lite.wordmark === true, lite.wordmark ? '' : 'the image did not load');
+        record('…every stylesheet it links', lite.sheets > 0 && lite.unstyled.length === 0, lite.sheets ? (lite.unstyled.join(', ') || `${lite.sheets} loaded`) : 'no stylesheet found');
+        record('…and every image', lite.images > 0 && lite.broken.length === 0, lite.images ? (lite.broken.join(', ') || `${lite.images} loaded`) : 'no image found');
     } catch (e) {
         console.error(`\n${colors.red}❌ Test 4b errored: ${e.message}${colors.reset}`);
         failures.push(`Lite offline run error: ${e.message}`);

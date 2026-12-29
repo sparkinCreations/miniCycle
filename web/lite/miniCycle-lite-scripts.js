@@ -77,6 +77,24 @@ var deviceCapabilities = detectDeviceCapabilities();
 // Storage can be present and still throw: old Safari in private mode rejects
 // every setItem, and a browser with site data blocked throws on the read too.
 // A preference that cannot be saved must not stop the action that set it.
+// Inline SVG icons (no icon font, no emoji: emoji ignore the theme colour and
+// render as empty boxes on the oldest Android this page is for).
+function liteIcon(paths, filled) {
+  return '<svg class="icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" ' +
+    (filled ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') +
+    '>' + paths + '</svg>';
+}
+var LITE_ICONS = {
+  dots: liteIcon('<circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/>', true),
+  up: liteIcon('<path d="M12 19V5M6 11l6-6 6 6"/>'),
+  down: liteIcon('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+  flag: liteIcon('<path d="M5 21V4h12l-2.5 4 2.5 4H5"/>'),
+  edit: liteIcon('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),
+  trash: liteIcon('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
+  moon: liteIcon('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>'),
+  sun: liteIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
+};
+
 function safeGetItem(key) {
   try { return localStorage.getItem(key); } catch (e) { return null; }
 }
@@ -205,6 +223,7 @@ console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
  
   // Initialize features
   loadMiniCycle();
+  updateCyclesCompleted();
   initializeDefaultViewState();
   updateProgressBar();
   setupBasicEventListeners();
@@ -739,10 +758,10 @@ function getEmptyButtonText(mode) {
       return 'Complete All (Auto Reset)';
     case 'manual':
     case 'manual-cycle':
-      return 'Complete All (Manual)';
+      return 'Complete All';
     case 'todo':
     case 'todo-mode':
-      return 'Clear Completed Tasks';
+      return 'Clear Completed';
     default:
       return 'Complete All';
   }
@@ -758,7 +777,7 @@ function getCompleteButtonText(mode) {
       return 'Start New Cycle';
     case 'todo':
     case 'todo-mode':
-      return 'Clear Completed Tasks 🗑️';
+      return 'Clear Completed';
     default:
       return 'All Complete!';
   }
@@ -771,7 +790,7 @@ function getIncompleteButtonText(mode, remaining) {
       return 'Complete All (' + remaining + ' left, auto-reset)';
     case 'manual':
     case 'manual-cycle':
-      return 'Complete All (' + remaining + ' left, manual)';
+      return 'Complete All (' + remaining + ' left)';
     case 'todo':
     case 'todo-mode':
       return 'Clear Completed (' + (taskList.children.length - remaining) + ' checked)';
@@ -881,7 +900,8 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Move up button
   var moveUpBtn = document.createElement("button");
   moveUpBtn.className = "task-btn move-btn move-up-btn";
-  moveUpBtn.innerHTML = "↑";
+  moveUpBtn.innerHTML = LITE_ICONS.up;
+  moveUpBtn.setAttribute('aria-label', 'Move up');
   moveUpBtn.title = "Move up";
   moveUpBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   moveUpBtn.addEventListener("click", function(e) {
@@ -892,7 +912,8 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Move down button  
   var moveDownBtn = document.createElement("button");
   moveDownBtn.className = "task-btn move-btn move-down-btn";
-  moveDownBtn.innerHTML = "↓";
+  moveDownBtn.innerHTML = LITE_ICONS.down;
+  moveDownBtn.setAttribute('aria-label', 'Move down');
   moveDownBtn.title = "Move down";
   moveDownBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   moveDownBtn.addEventListener("click", function(e) {
@@ -903,8 +924,9 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Priority button
   var priorityBtn = document.createElement("button");
   priorityBtn.className = "task-btn priority-btn";
-  priorityBtn.innerHTML = "⚠️";
+  priorityBtn.innerHTML = LITE_ICONS.flag;
   priorityBtn.title = "Toggle high priority";
+  priorityBtn.setAttribute('aria-label', 'Toggle high priority');
   priorityBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   priorityBtn.addEventListener("click", function(e) {
     e.stopPropagation();
@@ -914,7 +936,8 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Edit button
   var editBtn = document.createElement("button");
   editBtn.className = "task-btn edit-btn";
-  editBtn.innerHTML = "✏️";
+  editBtn.innerHTML = LITE_ICONS.edit;
+  editBtn.setAttribute('aria-label', 'Edit task');
   editBtn.title = "Edit task";
   editBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   editBtn.addEventListener("click", function(e) {
@@ -926,7 +949,8 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Delete button
   var deleteBtn = document.createElement("button");
   deleteBtn.className = "task-btn delete-btn";
-  deleteBtn.innerHTML = "🗑️";
+  deleteBtn.innerHTML = LITE_ICONS.trash;
+  deleteBtn.setAttribute('aria-label', 'Delete task');
   deleteBtn.title = "Delete task";
   deleteBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
   deleteBtn.addEventListener("click", function(e) {
@@ -937,7 +961,7 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   // Three dots trigger
   var threeDots = document.createElement("button");
   threeDots.className = "task-btn three-dots-btn";
-  threeDots.innerHTML = "⋯";
+  threeDots.innerHTML = LITE_ICONS.dots;
   threeDots.title = "Task options";
   threeDots.setAttribute('aria-label', 'Task options');
   threeDots.setAttribute('tabindex', '0'); // ✅ ADD THIS
@@ -956,7 +980,7 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
   var priorityIndicator = document.createElement("span");
   priorityIndicator.className = "priority-indicator";
   // Use Font Awesome with emoji fallback for older browsers
-  priorityIndicator.innerHTML = '<i class="fas fa-exclamation-circle" aria-hidden="true"></i><span class="priority-fallback">❗</span>';
+  priorityIndicator.innerHTML = '<span class="priority-mark" aria-hidden="true">!</span>';
   priorityIndicator.title = "High Priority";
 
   // ✅ Task content assembly
@@ -975,7 +999,6 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
     addClass(priorityIndicator, 'visible');
     var priorityButton = taskItem.querySelector('.priority-btn');
     if (priorityButton) {
-      priorityButton.innerHTML = "⚠️";
       priorityButton.title = "Remove high priority";
       addClass(priorityButton, 'active');
     }
@@ -1250,7 +1273,6 @@ function toggleTaskPriority(taskItem) {
       removeClass(priorityIndicator, 'visible');
     }
     if (priorityBtn) {
-      priorityBtn.innerHTML = "⚠️";
       priorityBtn.title = "Mark as high priority";
       removeClass(priorityBtn, 'active');
     }
@@ -1263,7 +1285,6 @@ function toggleTaskPriority(taskItem) {
       addClass(priorityIndicator, 'visible');
     }
     if (priorityBtn) {
-      priorityBtn.innerHTML = "⚠️";
       priorityBtn.title = "Remove high priority";
       addClass(priorityBtn, 'active');
     }
@@ -1977,7 +1998,12 @@ function updateCyclesCompleted(stats) {
   // which every reset path calls. This function used to ALSO count a cycle whenever
   // it saw every task checked, so each completed cycle was counted twice
   // (measured: one auto cycle took the count from 7 to 9).
-  updateStatElement('mini-cycle-count', getCyclesCompletedFromStorage());
+  var cycles = getCyclesCompletedFromStorage();
+  updateStatElement('mini-cycle-count', cycles);
+  // The routine header shows the same count ("12 cycles completed").
+  updateStatElement('header-cycle-count', cycles);
+  var cycleWord = document.getElementById('header-cycle-word');
+  if (cycleWord) cycleWord.textContent = cycles === 1 ? 'cycle' : 'cycles';
 }
 
 // ✅ ENHANCED storage functions with better error handling
@@ -2394,6 +2420,7 @@ function showTaskView() {
     addClass(statsPanel, 'hide');
     removeClass(taskView, 'hide');
     addClass(taskView, 'show');
+    removeClass(document.body, 'stats-view');
 
     updateNavigationState();
     forceNavigationUpdate();
@@ -2871,6 +2898,17 @@ function updateProgressBar() {
 
   var percentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
   progressBar.style.width = percentage + "%";
+
+  // The routine header says the same thing in words.
+  var progressLabel = document.getElementById('progress-label');
+  if (progressLabel) {
+    progressLabel.textContent = totalTasks === 0
+      ? 'No tasks yet'
+      : completedTasks + ' of ' + totalTasks + ' task' + (totalTasks === 1 ? '' : 's') + ' complete';
+  }
+  if (progressBar.parentNode && progressBar.parentNode.setAttribute) {
+    progressBar.parentNode.setAttribute('aria-valuenow', String(Math.round(percentage)));
+  }
 }
 
 // ==========================================
@@ -3267,11 +3305,11 @@ function setupBasicTheme() {
   // ✅ Set correct toggle icon based on current theme
   if (darkToggle) {
     if (isDarkMode) {
-      darkToggle.textContent = '☀️'; // Sun emoji for dark mode (click to go light)
+      darkToggle.innerHTML = LITE_ICONS.sun; // Sun in dark mode (click to go light)
       darkToggle.setAttribute('aria-label', 'Switch to light mode');
       darkToggle.setAttribute('title', 'Switch to light mode');
     } else {
-      darkToggle.textContent = '🌙'; // Moon emoji for light mode (click to go dark)
+      darkToggle.innerHTML = LITE_ICONS.moon; // Moon in light mode (click to go dark)
       darkToggle.setAttribute('aria-label', 'Switch to dark mode');
       darkToggle.setAttribute('title', 'Switch to dark mode');
     }
@@ -3290,7 +3328,7 @@ function toggleTheme() {
     removeClass(document.body, 'dark-mode');
     safeSetItem('miniCycleLiteTheme', 'default');
     if (darkToggle) {
-      darkToggle.textContent = '🌙'; // Moon emoji for light mode
+      darkToggle.innerHTML = LITE_ICONS.moon;
       darkToggle.setAttribute('aria-label', 'Switch to dark mode');
       darkToggle.setAttribute('title', 'Switch to dark mode');
     }
@@ -3299,7 +3337,7 @@ function toggleTheme() {
     addClass(document.body, 'dark-mode');
     safeSetItem('miniCycleLiteTheme', 'dark');
     if (darkToggle) {
-      darkToggle.textContent = '☀️'; // Sun emoji for dark mode
+      darkToggle.innerHTML = LITE_ICONS.sun;
       darkToggle.setAttribute('aria-label', 'Switch to light mode');
       darkToggle.setAttribute('title', 'Switch to light mode');
     }
@@ -4189,8 +4227,7 @@ function handleFeedbackError() {
   var thankYouMessage = document.getElementById('thank-you-message');
 
   // Hide the form so the error block has its own space (mirrors success path).
-  // Same handler as the Chrome Edition; the .feedback-error-block styles were
-  // already in miniCycle-lite-polish.css but nothing on the web side used them.
+  // Same handler as the Chrome Edition.
   if (feedbackForm) feedbackForm.style.display = 'none';
 
   if (thankYouMessage) {
@@ -4433,10 +4470,6 @@ function updateNavigationState() {
       dot.setAttribute('aria-label', view + ' view - currently active');
       
       // ✅ MOBILE: Force visual update
-      if (window.innerWidth <= 768) {
-        dot.style.backgroundColor = '#424242';
-        dot.style.transform = 'scale(1.3)';
-      }
     } else {
       // ✅ Inactive dot
       addClass(dot, 'inactive');
@@ -4445,10 +4478,6 @@ function updateNavigationState() {
       dot.setAttribute('aria-label', view + ' view - click to activate');
       
       // ✅ MOBILE: Force visual reset
-      if (window.innerWidth <= 768) {
-        dot.style.backgroundColor = 'rgba(255, 255, 255, 0.5)';
-        dot.style.transform = 'scale(1)';
-      }
     }
   }
   
@@ -4494,13 +4523,9 @@ function forceNavigationUpdate() {
         if (shouldBeActive) {
           addClass(dot, 'active');
           // ✅ FORCE the visual update
-          dot.style.backgroundColor = '#424242';
-          dot.style.transform = 'scale(1.3)';
         } else {
           addClass(dot, 'inactive');
           // ✅ FORCE the visual reset
-          dot.style.backgroundColor = 'rgba(255, 255, 255, 0.5)';
-          dot.style.transform = 'scale(1)';
         }
       }
       
@@ -4524,6 +4549,7 @@ function showStatsPanel() {
     addClass(statsPanel, 'show');
     removeClass(taskView, 'show');
     addClass(taskView, 'hide');
+    addClass(document.body, 'stats-view');
     
     updateStats();
     
@@ -4619,48 +4645,18 @@ function showEmptyState() {
   
   emptyState.innerHTML = [
     '<div class="empty-state-content">',
-      '<div class="empty-state-icon">📱</div>',
-      '<h3 class="empty-state-title">Welcome to miniCycle Lite!</h3>',
-      '<p class="empty-state-subtitle">The lightweight version optimized for your device</p>',
-      
-      '<div class="empty-state-features">',
-        '<div class="feature-item">',
-          '<span class="feature-icon">⚡</span>',
-          '<span class="feature-text">Fast & Lightweight</span>',
-        '</div>',
-        '<div class="feature-item">',
-          '<span class="feature-icon">🔄</span>',
-          '<span class="feature-text">Three Cycle Modes</span>',
-        '</div>',
-        '<div class="feature-item">',
-          '<span class="feature-icon">🏅</span>',
-          '<span class="feature-text">Achievement Badges</span>',
-        '</div>',
-        '<div class="feature-item">',
-          '<span class="feature-icon">📊</span>',
-          '<span class="feature-text">Progress Tracking</span>',
-        '</div>',
-      '</div>',
-      
-      '<div class="lite-version-info">',
-        '<p class="lite-info-text">',
-          '<span class="info-icon">ℹ️</span>',
-          'You may have been automatically redirected here if the full version couldn\'t load on your device. ',
-          'This Lite version includes all core features and is optimized for speed and compatibility.',
-        '</p>',
-      '</div>',
-
-      '<div class="quick-tips">',
-        '<h4>💡 Quick Tips:</h4>',
-        '<ul class="tips-list">',
-          '<li>Swipe left/right to navigate between tasks and stats</li>',
-          '<li>Press and hold a task, then drag it to reorder</li>',
-          '<li>Tap the three dots (⋯) on tasks for more options</li>',
-          '<li>Use the Menu button to access settings and send feedback</li>',
-          '<li>Toggle dark mode with the 🌙 button</li>',
-        '</ul>',
-      '</div>',
-      
+      '<h3 class="empty-state-title">No tasks yet</h3>',
+      '<p class="empty-state-subtitle">Add the steps of a routine you repeat. Check them off, and the list resets for next time.</p>',
+      '<ul class="tips-list">',
+        '<li>Press <strong>Add task</strong> below to start your list</li>',
+        '<li>Press and hold a task, then drag it to reorder</li>',
+        '<li>Use the three dots on a task to edit, flag or delete it</li>',
+        '<li>Swipe sideways, or press <strong>Stats</strong>, to see your progress</li>',
+      '</ul>',
+      '<p class="lite-info-text">',
+        'This is the Lite version: one list, built for speed on any device. ',
+        'You may have been sent here because the full version could not load.',
+      '</p>',
     '</div>'
   ].join('');
   

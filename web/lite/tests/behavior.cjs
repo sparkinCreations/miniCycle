@@ -252,7 +252,9 @@ test('touch long-press drag reorders; sideways motion during it is not a swipe',
                 changedTouches: [t],
             }));
         };
-        const x = b.left + 120, y = b.top + b.height / 2, step = b.height + 8;
+        // One row's pitch, measured: the rows have no gap between them now.
+        const next = document.querySelectorAll('#taskList .task')[1].getBoundingClientRect();
+        const x = b.left + 120, y = b.top + b.height / 2, step = next.top - b.top;
         fire('touchstart', x, y);
         await sleep(450);
         const lifted = /task-dragging/.test(row.className);
@@ -339,14 +341,16 @@ test('high-priority icon sits after the text; task names stay aligned', async ({
     assertEqual(Math.round(text.x), Math.round(otherText.x), 'task name aligned with other rows');
 });
 
-test('toast appears just below the mode selector (phone)', async ({ open }) => {
+test('toast appears just below the header row, clear of the dock (phone)', async ({ open }) => {
     const { page } = await open({ viewport: { width: 375, height: 812 }, notifications: true });
     await page.evaluate(() => window.showNotification('Test toast', 'info', 0));
     await page.waitForTimeout(400);
-    const bar = await page.locator('.mobile-mode-selector-wrapper').boundingBox();
+    const bar = await page.locator('.lite-header').boundingBox();
     const toast = await page.locator('.mc-toast').boundingBox();
+    const dock = await page.locator('.footer-nav-row').boundingBox();
     const gap = toast.y - (bar.y + bar.height);
-    assert(gap >= 0 && gap <= 16, `toast should sit 0–16px under the selector bar (gap ${gap.toFixed(1)}px)`);
+    assert(gap >= 0 && gap <= 16, `toast should sit 0–16px under the header row (gap ${gap.toFixed(1)}px)`);
+    assert(toast.y + toast.height < dock.y, 'toast does not reach the dock');
 });
 
 // ─── Image fallback & contrast (Dec 2026) ───────────────────────────────────────

@@ -21,8 +21,7 @@ miniCycle Lite is a frozen, static version of the app that provides core routine
 lite/
 ├── miniCycle-lite.html          # Single HTML entry point (inline scripts)
 ├── miniCycle-lite-scripts.js    # All JS logic (~4,400 lines, ES5)
-├── miniCycle-lite-styles.css    # All styles (~5,800 lines)
-└── miniCycle-lite-polish.css    # Visual polish layer (loaded after main styles)
+└── miniCycle-lite-styles.css    # All styles, one file (Dec 2026 redesign; Lite has its own look)
 
 web/
 ├── manifest-lite.json           # PWA manifest for lite version

@@ -418,9 +418,7 @@ var CSS_FILES = [
 var LITE_SHELL = [
   './lite/miniCycle-lite.html',
   './lite/miniCycle-lite-styles.css',
-  './lite/miniCycle-lite-polish.css',
   './lite/miniCycle-lite-scripts.js',
-  './assets/images/logo/miniCycle_lite_top_half.png',
   './assets/images/logo/taskcycle_logo_blackandwhite_transparent.png'
 ];
 

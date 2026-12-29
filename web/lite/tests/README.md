@@ -68,8 +68,10 @@ on translucent layers. A failure names the element, the ratio it has and the
 ratio it needs. They run in CI (`--no-visual` keeps them: they compare colours,
 not font rendering).
 
-The fixes live in one block at the end of `miniCycle-lite-polish.css` ("Contrast"),
-mirrored at the end of `chrome/lite/popup.css`. Change both.
+Web Lite has one stylesheet since the Dec 2026 redesign (`miniCycle-lite-styles.css`;
+the old `miniCycle-lite-polish.css` is gone), so a web fix goes in the rule that
+sets the colour. The Chrome Edition still has the old design and its own copies:
+its fixes are the "Contrast" block at the end of `chrome/lite/popup.css`.
 
 Run only these: `npm run test:lite -- --no-visual --only=contrast`
 

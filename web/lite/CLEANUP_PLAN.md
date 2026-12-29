@@ -3,6 +3,11 @@
 _Written Oct 12, 2026, against Lite 2.096 / Chrome Edition 1.3. Not published:
 `build-web.cjs` skips `lite/*.md` and `lite/tests/`._
 
+> **Dec 2026:** web Lite was redesigned (flat list, routine header, bottom dock) with a
+> new single stylesheet, which replaces Phases 1–2 below for the CSS: the polish file,
+> the dead CSS and the Font Awesome scaffolding are gone. Still open: the dead JS and
+> `console.log`s (Phase 1), Phase 3, and Phase 4 — `chrome/lite/` still has the old design.
+
 ## Why
 
 Oct 11 added a lot to Lite quickly. The code now works but is layered and duplicated, and it has **no tests**,
