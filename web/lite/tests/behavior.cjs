@@ -949,8 +949,10 @@ test('long list: tasks fade out under the header and above the dock, in both the
             const fade = (sel) => getComputedStyle(document.querySelector(sel), ':before').backgroundImage;
             return { top: fade('.lite-top'), bottom: fade('.dock-inner') };
         });
-        const solid = dark ? 'rgb(15, 22, 38)' : 'rgb(255, 255, 255)';
-        const clear = dark ? 'rgba(15, 22, 38, 0)' : 'rgba(255, 255, 255, 0)';
+        // The fades end in the page's own colour, whatever it is.
+        const solid = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+        const clear = solid.replace('rgb(', 'rgba(').replace(')', ', 0)');
+        assertEqual(solid, dark ? 'rgb(15, 22, 38)' : 'rgb(241, 248, 254)', 'page colour');
         for (const end of ['top', 'bottom']) {
             assert(/gradient/.test(fades[end]) && fades[end].indexOf(solid) !== -1 && fades[end].indexOf(clear) !== -1,
                 `${dark ? 'dark' : 'light'} ${end} fade runs from the page colour to clear (got ${fades[end]})`);
@@ -1171,7 +1173,7 @@ test('standards: web Lite stylesheet keeps to its scheme (colours, corners, text
     const light = css.slice(0, css.indexOf('body.dark-mode'));
     const stray = (found, allowed) => Array.from(new Set(found)).filter((v) => allowed.indexOf(v) === -1).sort();
 
-    const COLOURS = ['#ffffff', '#0b1f5c', '#0b6bd3', '#8ec9f7', '#e6f3fd', '#3b9cf0', '#1a7f37', '#b3261e', '#33456e', '#55678d', '#d5dfef'];
+    const COLOURS = ['#ffffff', '#f1f8fe', '#0b1f5c', '#0b6bd3', '#8ec9f7', '#e6f3fd', '#3b9cf0', '#1a7f37', '#b3261e', '#33456e', '#55678d', '#d5dfef'];
     const colours = (light.match(/(#|%23)[0-9a-fA-F]{6}\b/g) || []).map((c) => c.replace('%23', '#').toLowerCase());
     assertEqual(stray(colours, COLOURS), [], 'colours outside the scheme (light theme)');
 
