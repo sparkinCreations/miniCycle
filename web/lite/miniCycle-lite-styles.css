@@ -409,7 +409,9 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   transition: width 0.3s ease;
 }
 
-body.stats-view .routine-head {
+/* The routine's header, and the mode's two tabs, belong to the Tasks view. */
+body.stats-view .routine-head,
+body.stats-view .dock-tabs {
   display: none;
 }
 
@@ -887,108 +889,183 @@ body.task-drag-active {
 
 /* ── 7. Stats ──────────────────────────────────────────────────────────────── */
 
-.stats-panel {
-  padding: 0 16px;
+/* The header half: shown in place of the routine's header. */
+.stats-head {
+  display: none;
+  position: relative;
+  padding-top: 6px;
 }
 
-.stats-panel h2 {
-  margin: 0 0 12px;
-  font-size: 26px;
+body.stats-view .stats-head {
+  display: block;
+}
+
+.stats-title {
+  margin: 0;
+  font-size: 30px;
   font-weight: 800;
+  line-height: 1.15;
   letter-spacing: -0.4px;
 }
 
-.stats-grid {
+.stats-totals {
   display: -webkit-box;
   display: -webkit-flex;
   display: flex;
-  padding-bottom: 14px;
+  padding: 14px 16px 0;
 }
 
-.stats-grid p {
+.stats-total {
   -webkit-box-flex: 1;
   -webkit-flex: 1 1 0;
   flex: 1 1 0;
-  margin: 0;
+  min-width: 0;
 }
 
-.stats-grid strong,
-.stats-count strong {
-  display: block;
-  color: #33456e;
-  font-size: 13px;
+.stats-total-second {
+  padding-left: 14px;
+  border-left: 2px solid #5fb0f2;
+}
+
+.stats-total-label {
+  font-size: 14px;
   font-weight: 700;
 }
 
-.stats-grid span,
-.stats-count span {
-  display: block;
-  font-size: 28px;
+.stats-total-value {
+  font-size: 44px;
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.1;
 }
 
 .stat-updating {
   color: #0b6bd3;
 }
 
+.stats-panel {
+  padding: 0 16px;
+}
+
+.stats-routine {
+  padding-bottom: 18px;
+}
+
+.stats-routine-title {
+  margin: 0 0 4px;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.stats-routine .progress-container {
+  height: 14px;
+  border-radius: 7px;
+  background: #cfe8fc;
+}
+
+.stats-routine .progress-bar {
+  border-radius: 7px;
+}
+
 .stats-section {
-  padding: 14px 0 16px;
+  padding: 14px 0 18px;
   border-top: 2px solid #3b9cf0;
 }
 
-.stats-section-header {
-  display: -webkit-box;
-  display: -webkit-flex;
-  display: flex;
-  -webkit-box-align: start;
-  -webkit-align-items: flex-start;
-  align-items: flex-start;
-  -webkit-box-pack: justify;
-  -webkit-justify-content: space-between;
-  justify-content: space-between;
-}
-
-.stats-section h3 {
-  margin: 0;
-  font-size: 19px;
+.stats-heading {
+  margin: 0 0 6px;
+  font-size: 30px;
   font-weight: 800;
+  letter-spacing: -0.4px;
 }
 
-.stats-count {
-  text-align: right;
+.stats-section h4 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
 }
 
 .badges {
   display: -webkit-box;
   display: -webkit-flex;
   display: flex;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
-.badge {
-  width: 56px;
-  height: 56px;
-  margin-right: 12px;
-  border: 3px solid #55678d;
-  border-radius: 50%;
-  background: #ffffff;
-  color: #33456e;
-  font-size: 17px;
-  font-weight: 800;
-  line-height: 50px;
+.badge-item {
+  position: relative;
+  z-index: 0; /* keeps the ribbon behind its own medal and nothing else */
+  -webkit-box-flex: 1;
+  -webkit-flex: 1 1 0;
+  flex: 1 1 0;
   text-align: center;
 }
 
+/* A medal: a ring with its number, two ribbon tails, and a tick or a lock. */
+.badge {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 22px;
+  border: 5px solid #55678d;
+  border-radius: 50%;
+  background-color: #eef1f6;
+  color: #33456e;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 50px;
+}
+
+.badge:before {
+  content: "";
+  position: absolute;
+  top: 40px;
+  left: -5px;
+  z-index: -1;
+  width: 60px;
+  height: 30px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath fill='%238a97b3' d='M14 0L5 26l11-6 7 9 7-22zM46 0l9 26-11-6-7 9-7-22z'/%3E%3C/svg%3E") no-repeat center;
+  background-size: 60px 30px;
+}
+
+.badge:after {
+  content: "";
+  position: absolute;
+  right: -11px;
+  bottom: -9px;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #55678d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2' fill='%23ffffff'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") no-repeat center;
+  background-size: 14px 14px;
+}
+
 .badge.unlocked {
-  border-color: #0b6bd3;
-  background: #0b6bd3;
-  color: #ffffff;
+  border-color: #0b78e3;
+  background-color: #cfe8fc;
+  color: #0b1f5c;
+}
+
+.badge.unlocked:before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath fill='%230b78e3' d='M14 0L5 26l11-6 7 9 7-22zM46 0l9 26-11-6-7 9-7-22z'/%3E%3C/svg%3E");
+}
+
+.badge.unlocked:after {
+  background-color: #0b78e3;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 }
 
 .badge.celebrating {
   -webkit-animation: liteLogoPop 0.6s ease 2;
   animation: liteLogoPop 0.6s ease 2;
+}
+
+.badge-label {
+  font-size: 15px;
+  font-weight: 700;
 }
 
 /* ── 8. Menu ───────────────────────────────────────────────────────────────── */
@@ -1678,8 +1755,6 @@ body.dark-mode .footer-links,
 body.dark-mode .help-mode,
 body.dark-mode .help-extra,
 body.dark-mode .help-tips,
-body.dark-mode .stats-grid strong,
-body.dark-mode .stats-count strong,
 body.dark-mode .tasks-added-count {
   color: #a9bbdf;
 }
@@ -1726,8 +1801,7 @@ body.dark-mode .add-task-btn,
 body.dark-mode .done-adding-btn,
 body.dark-mode .modal-add-btn,
 body.dark-mode .feedback-submit-btn,
-body.dark-mode .mc-btn,
-body.dark-mode .badge.unlocked {
+body.dark-mode .mc-btn {
   border-color: #5aa9ff;
   background: #5aa9ff;
   color: #0a1530;
@@ -1778,8 +1852,30 @@ body.dark-mode .stat-updating {
 
 body.dark-mode .badge {
   border-color: #a9bbdf;
-  background: #0f1626;
+  background-color: #1a2540;
   color: #c3d1ee;
+}
+
+body.dark-mode .badge:after {
+  border-color: #0f1626;
+}
+
+body.dark-mode .badge.unlocked {
+  border-color: #5aa9ff;
+  background-color: #24365c;
+  color: #e6efff;
+}
+
+body.dark-mode .badge.unlocked:before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath fill='%235aa9ff' d='M14 0L5 26l11-6 7 9 7-22zM46 0l9 26-11-6-7 9-7-22z'/%3E%3C/svg%3E");
+}
+
+body.dark-mode .stats-total-second {
+  border-left-color: #4a78c4;
+}
+
+body.dark-mode .stats-routine .progress-container {
+  background: #24365c;
 }
 
 body.dark-mode .main-menu-row button,

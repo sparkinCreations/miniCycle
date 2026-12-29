@@ -399,6 +399,23 @@ window.addEventListener('appinstalled', function () {
       </div>
     </div>
   </div>
+
+  <!-- ✅ The Stats view's header: same card, the two running totals -->
+  <div class="stats-head">
+    <div class="routine-head-row">
+      <div class="title-card"><h2 class="stats-title">Stats</h2></div>
+    </div>
+    <div class="stats-totals">
+      <div class="stats-total">
+        <div class="stats-total-label">Total cycles completed</div>
+        <div id="mini-cycle-count" class="stats-total-value" aria-live="polite">0</div>
+      </div>
+      <div class="stats-total stats-total-second">
+        <div class="stats-total-label">Total tasks cleared</div>
+        <div id="todo-deleted-tasks" class="stats-total-value" aria-live="polite">0</div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- ✅ Menu -->
@@ -438,43 +455,60 @@ window.addEventListener('appinstalled', function () {
 
   <!-- ✅ Stats -->
   <section id="stats-panel" class="stats-panel" role="tabpanel" aria-label="Statistics">
-    <h2>Stats</h2>
-
-    <div class="stats-grid" role="list">
-      <p role="listitem"><strong>Total Tasks</strong> <span id="total-tasks" aria-live="polite">0</span></p>
-      <p role="listitem"><strong>Completed</strong> <span id="completed-tasks" aria-live="polite">0</span></p>
-      <p role="listitem"><strong>Completion Rate</strong> <span id="completion-rate" aria-live="polite">0%</span></p>
-    </div>
-
-    <div class="stats-section" role="region" aria-label="Cycle progress achievements">
-      <div class="stats-section-header">
-        <h3>Cycle Progress</h3>
-        <div class="stats-count">
-          <strong>Cycles Completed</strong>
-          <span id="mini-cycle-count" aria-live="polite">0</span>
-        </div>
-      </div>
-      <div class="badges" role="list">
-        <div class="badge" data-milestone="5" role="listitem" aria-label="5 cycles milestone">5</div>
-        <div class="badge" data-milestone="10" role="listitem" aria-label="10 cycles milestone">10</div>
-        <div class="badge" data-milestone="25" role="listitem" aria-label="25 cycles milestone">25</div>
-        <div class="badge" data-milestone="50" role="listitem" aria-label="50 cycles milestone">50</div>
+    <!-- The routine these numbers belong to, and where it stands right now -->
+    <div class="stats-routine">
+      <h3 id="stats-routine-title" class="stats-routine-title">My Tasks</h3>
+      <div id="stats-progress-label" class="progress-label">No tasks yet</div>
+      <div class="progress-container" aria-hidden="true">
+        <div id="statsProgressBar" class="progress-bar"></div>
       </div>
     </div>
 
-    <div class="stats-section" role="region" aria-label="Tasks cleared achievements">
-      <div class="stats-section-header">
-        <h3>Tasks Cleared</h3>
-        <div class="stats-count">
-          <strong>Total Cleared</strong>
-          <span id="todo-deleted-tasks" aria-live="polite">0</span>
+    <div class="stats-section">
+      <h3 class="stats-heading">Achievements</h3>
+
+      <div role="region" aria-label="Cycle badges">
+        <h4>Cycle badges</h4>
+        <div class="badges" role="list">
+        <div class="badge-item" role="listitem">
+          <div class="badge" data-milestone="1" role="img" aria-label="1 cycles milestone">1</div>
+          <div class="badge-label" aria-hidden="true">1 cycle</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge" data-milestone="10" role="img" aria-label="10 cycles milestone">10</div>
+          <div class="badge-label" aria-hidden="true">10 cycles</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge" data-milestone="25" role="img" aria-label="25 cycles milestone">25</div>
+          <div class="badge-label" aria-hidden="true">25 cycles</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge" data-milestone="50" role="img" aria-label="50 cycles milestone">50</div>
+          <div class="badge-label" aria-hidden="true">50 cycles</div>
+        </div>
         </div>
       </div>
+    </div>
+
+    <div class="stats-section" role="region" aria-label="Cleared badges">
+      <h4>Cleared badges</h4>
       <div class="badges cleared-badges" role="list">
-        <div class="badge cleared-badge" data-cleared-milestone="10" role="listitem" aria-label="10 tasks cleared milestone">10</div>
-        <div class="badge cleared-badge" data-cleared-milestone="25" role="listitem" aria-label="25 tasks cleared milestone">25</div>
-        <div class="badge cleared-badge" data-cleared-milestone="50" role="listitem" aria-label="50 tasks cleared milestone">50</div>
-        <div class="badge cleared-badge" data-cleared-milestone="100" role="listitem" aria-label="100 tasks cleared milestone">100</div>
+        <div class="badge-item" role="listitem">
+          <div class="badge cleared-badge" data-cleared-milestone="1" role="img" aria-label="1 tasks cleared milestone">1</div>
+          <div class="badge-label" aria-hidden="true">1 cleared</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge cleared-badge" data-cleared-milestone="10" role="img" aria-label="10 tasks cleared milestone">10</div>
+          <div class="badge-label" aria-hidden="true">10 cleared</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge cleared-badge" data-cleared-milestone="25" role="img" aria-label="25 tasks cleared milestone">25</div>
+          <div class="badge-label" aria-hidden="true">25 cleared</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge cleared-badge" data-cleared-milestone="50" role="img" aria-label="50 tasks cleared milestone">50</div>
+          <div class="badge-label" aria-hidden="true">50 cleared</div>
+        </div>
       </div>
     </div>
   </section>

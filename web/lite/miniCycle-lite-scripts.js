@@ -95,6 +95,11 @@ var LITE_ICONS = {
   sun: liteIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
 };
 
+// "1 cycle", "3 cycles": the first badge is at 1.
+function countOf(count, word) {
+  return count + ' ' + word + (count === 1 ? '' : 's');
+}
+
 function safeGetItem(key) {
   try { return localStorage.getItem(key); } catch (e) { return null; }
 }
@@ -1619,8 +1624,8 @@ function updateProgressBadges(stats) {
       // ✅ Achievement unlocked
       removeClass(badge, 'locked');
       addClass(badge, 'unlocked');
-      badge.setAttribute('aria-label', milestone + ' cycles milestone - ACHIEVED!');
-      badge.title = 'Achievement unlocked: ' + milestone + ' cycles completed!';
+      badge.setAttribute('aria-label', countOf(milestone, 'cycle') + ' milestone - ACHIEVED!');
+      badge.title = 'Achievement unlocked: ' + countOf(milestone, 'cycle') + ' completed!';
 
       // ✅ Only show notification if not already celebrated
       if (!alreadyCelebrated) {
@@ -1629,7 +1634,7 @@ function updateProgressBadges(stats) {
         // ✅ Show celebration notification
         setTimeout(function(milestoneValue) {
           return function() {
-            showNotification('🏅 Achievement unlocked: ' + milestoneValue + ' cycles completed!', 'success');
+            showNotification('🏅 Achievement unlocked: ' + countOf(milestoneValue, 'cycle') + ' completed!', 'success');
           };
         }(milestone), 300);
 
@@ -1653,8 +1658,8 @@ function updateProgressBadges(stats) {
       removeClass(badge, 'celebrating');
       removeClass(badge, 'celebrated');
       addClass(badge, 'locked');
-      badge.setAttribute('aria-label', milestone + ' cycles milestone - ' + (milestone - cyclesCompleted) + ' cycles remaining');
-      badge.title = 'Complete ' + (milestone - cyclesCompleted) + ' more cycles to unlock this achievement';
+      badge.setAttribute('aria-label', countOf(milestone, 'cycle') + ' milestone - ' + countOf(milestone - cyclesCompleted, 'cycle') + ' remaining');
+      badge.title = 'Complete ' + countOf(milestone - cyclesCompleted, 'more cycle') + ' to unlock this achievement';
     }
   }
 }
@@ -1683,8 +1688,8 @@ function updateClearedBadges() {
       // ✅ Achievement unlocked
       removeClass(badge, 'locked');
       addClass(badge, 'unlocked');
-      badge.setAttribute('aria-label', milestone + ' tasks cleared milestone - ACHIEVED!');
-      badge.title = 'Achievement unlocked: ' + milestone + ' tasks cleared!';
+      badge.setAttribute('aria-label', countOf(milestone, 'task') + ' cleared milestone - ACHIEVED!');
+      badge.title = 'Achievement unlocked: ' + countOf(milestone, 'task') + ' cleared!';
 
       // ✅ Only show notification if not already celebrated
       if (!alreadyCelebrated) {
@@ -1693,7 +1698,7 @@ function updateClearedBadges() {
         // ✅ Show celebration notification
         setTimeout(function(milestoneValue) {
           return function() {
-            showNotification('🗑️ Achievement unlocked: ' + milestoneValue + ' tasks cleared!', 'success');
+            showNotification('🗑️ Achievement unlocked: ' + countOf(milestoneValue, 'task') + ' cleared!', 'success');
           };
         }(milestone), 300);
 
@@ -1717,8 +1722,8 @@ function updateClearedBadges() {
       removeClass(badge, 'celebrating');
       removeClass(badge, 'celebrated');
       addClass(badge, 'locked');
-      badge.setAttribute('aria-label', milestone + ' tasks cleared milestone - ' + (milestone - tasksCleared) + ' tasks remaining');
-      badge.title = 'Clear ' + (milestone - tasksCleared) + ' more tasks to unlock this achievement';
+      badge.setAttribute('aria-label', countOf(milestone, 'task') + ' cleared milestone - ' + countOf(milestone - tasksCleared, 'task') + ' remaining');
+      badge.title = 'Clear ' + countOf(milestone - tasksCleared, 'more task') + ' to unlock this achievement';
     }
   }
 }
@@ -2915,6 +2920,11 @@ function updateProgressBar() {
   if (progressBar.parentNode && progressBar.parentNode.setAttribute) {
     progressBar.parentNode.setAttribute('aria-valuenow', String(Math.round(percentage)));
   }
+  // ...and the Stats view repeats it under the routine's name.
+  var statsLabel = document.getElementById('stats-progress-label');
+  if (statsLabel && progressLabel) statsLabel.textContent = progressLabel.textContent;
+  var statsBar = document.getElementById('statsProgressBar');
+  if (statsBar) statsBar.style.width = percentage + "%";
 }
 
 // ==========================================
@@ -4556,6 +4566,11 @@ function showStatsPanel() {
     removeClass(taskView, 'show');
     addClass(taskView, 'hide');
     addClass(document.body, 'stats-view');
+    var statsRoutineTitle = document.getElementById('stats-routine-title');
+    var routineTitle = document.getElementById('mini-cycle-title');
+    if (statsRoutineTitle && routineTitle) {
+      statsRoutineTitle.textContent = routineTitle.textContent || 'My Tasks';
+    }
     
     updateStats();
     
