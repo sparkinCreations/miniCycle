@@ -1420,6 +1420,39 @@ body.stats-view .stats-head {
   letter-spacing: -0.4px;
 }
 
+/* "Achievements" and its View all badges button share a line. The button is 44px tall
+   and pulled in above and below, so the line stays the height of the heading. */
+.stats-heading-row {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: justify;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+}
+
+.see-all-btn {
+  -webkit-flex: none;
+  flex: none;
+  height: 44px;
+  margin: -10px -8px -10px 8px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: #0b6bd3;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.see-all-btn:hover {
+  text-decoration: underline;
+}
+
 .stats-section h4 {
   margin: 0;
   font-size: 16px;
@@ -1433,12 +1466,14 @@ body.stats-view .stats-head {
   margin: 6px 0 8px;
 }
 
+/* A quarter of the row each, from the left: a row holds one to four. */
 .badge-item {
   position: relative;
   z-index: 0; /* keeps the ribbon behind its own medal and nothing else */
-  -webkit-box-flex: 1;
-  -webkit-flex: 1 1 0;
-  flex: 1 1 0;
+  -webkit-box-flex: 0;
+  -webkit-flex: none;
+  flex: none;
+  width: 25%;
   text-align: center;
 }
 
@@ -1506,6 +1541,58 @@ body.stats-view .stats-head {
 .badge-label {
   font-size: 12px;
   font-weight: 700;
+}
+
+/* A milestone of a thousand or more is written short in its medal (1k, 2.5k,
+   250k, 1M). */
+.badge-small-number {
+  font-size: 14px;
+}
+
+/* The All badges dialog: every milestone, four to a line. Inline blocks, not
+   a wrapping flex row: the old flexbox cannot wrap. */
+.badges-dialog-content {
+  margin-top: 24px;
+}
+
+/* A long run of medals is taller than a phone: the list scrolls inside the
+   box, and the title and Close stay in view. */
+.badges-dialog-content .add-task-modal-body {
+  max-height: 320px;
+  max-height: calc(100vh - 270px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.all-badges-heading {
+  margin: 6px 0 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.all-badges-count {
+  margin-left: 6px;
+  color: #55678d;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.all-badges {
+  margin: 8px 0 0;
+}
+
+.next-badge {
+  margin: 0 0 12px;
+  color: #55678d;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.all-badges .badge-item {
+  display: inline-block;
+  width: 25%;
+  margin-bottom: 10px;
+  vertical-align: top;
 }
 
 /* ── 8. Menu ───────────────────────────────────────────────────────────────── */
@@ -2360,6 +2447,15 @@ body.dark-mode .progress-bar {
 body.dark-mode .task,
 body.dark-mode .stats-section {
   border-color: #2f4f8a;
+}
+
+body.dark-mode .see-all-btn {
+  color: #8ec9f7;
+}
+
+body.dark-mode .all-badges-count,
+body.dark-mode .next-badge {
+  color: #b7c6e6;
 }
 
 body.dark-mode .task:last-child {

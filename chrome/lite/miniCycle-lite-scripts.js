@@ -292,6 +292,8 @@ console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
  
   // Initialize features
   setupNewLookNotice(); // before loadMiniCycle: it asks whether data was already saved
+  settleEarlierBadges(); // before the first badge update
+  setupBadgesDialog();
   loadMiniCycle();
   updateCyclesCompleted();
   initializeDefaultViewState();
@@ -1741,6 +1743,214 @@ function updateStatElement(elementId, value) {
   }
 }
 
+// ─── Badges ──────────────────────────────────────────────────────────────────
+// Badges are not a fixed set: the next one appears when the one before it is
+// earned. A row (cycles completed, tasks cleared) shows the last three earned
+// and the one to earn next, so there is always a badge to work towards and
+// never a wall of locked ones. Earned badges are all in the dialog.
+//
+// The milestones follow one rule: 1, then 10, 25, 50 and the same three steps
+// ten times larger each time, up to a million.
+var BADGE_LIMIT = 1000000;
+var BADGE_MILESTONES = (function() {
+  var list = [1];
+  for (var base = 10; base <= BADGE_LIMIT; base *= 10) {
+    list.push(base);
+    if (base * 2.5 <= BADGE_LIMIT) list.push(base * 2.5);
+    if (base * 5 <= BADGE_LIMIT) list.push(base * 5);
+  }
+  return list;
+}());
+var BADGE_ROW_SIZE = 4;
+
+// 1000 -> "1,000"
+function withCommas(n) {
+  var text = String(n);
+  var out = '';
+  while (text.length > 3) {
+    out = ',' + text.substring(text.length - 3) + out;
+    text = text.substring(0, text.length - 3);
+  }
+  return text + out;
+}
+
+// The number inside a medal: 250 -> "250", 2500 -> "2.5k", 1000000 -> "1M".
+function badgeNumber(milestone) {
+  if (milestone >= 1000000) return (milestone / 1000000) + 'M';
+  return milestone >= 1000 ? (milestone / 1000) + 'k' : String(milestone);
+}
+
+// The words under a medal: "1 cycle", "1,000 cycles", "25 cleared".
+function badgeCaption(kind, milestone) {
+  if (kind === 'cleared') return withCommas(milestone) + ' cleared';
+  return withCommas(milestone) + ' cycle' + (milestone === 1 ? '' : 's');
+}
+
+function countEarnedBadges(count) {
+  var earned = 0;
+  for (var i = 0; i < BADGE_MILESTONES.length; i++) {
+    if (count >= BADGE_MILESTONES[i]) earned++;
+  }
+  return earned;
+}
+
+// Which milestones a row shows, as [first, last] positions in the list: the
+// last three earned and the next to earn. With nothing earned that is the
+// first badge alone; with every badge earned, the last four.
+function getBadgeRowRange(count) {
+  var earned = countEarnedBadges(count);
+  var last = earned < BADGE_MILESTONES.length ? earned : BADGE_MILESTONES.length - 1;
+  var first = last - (BADGE_ROW_SIZE - 1);
+  return [first < 0 ? 0 : first, last];
+}
+
+// One medal with its caption. `attribute`, when given, is the data attribute
+// the update functions find a row's medals by; the dialog's medals have none
+// and are drawn in their final state.
+function makeBadgeItem(kind, milestone, count, attribute) {
+  var item = document.createElement('div');
+  item.className = 'badge-item';
+  item.setAttribute('role', 'listitem');
+
+  var badge = document.createElement('div');
+  var earned = count >= milestone;
+  badge.className = 'badge' + (kind === 'cleared' ? ' cleared-badge' : '') +
+    (milestone >= 1000 ? ' badge-small-number' : '') +
+    (attribute ? '' : (earned ? ' unlocked' : ' locked'));
+  if (attribute) badge.setAttribute(attribute, String(milestone));
+  badge.setAttribute('role', 'img');
+  badge.setAttribute('aria-label', badgeCaption(kind, milestone) + (earned ? ', earned' : ', not earned yet'));
+  badge.appendChild(document.createTextNode(badgeNumber(milestone)));
+
+  var caption = document.createElement('div');
+  caption.className = 'badge-label';
+  caption.setAttribute('aria-hidden', 'true');
+  caption.appendChild(document.createTextNode(badgeCaption(kind, milestone)));
+
+  item.appendChild(badge);
+  item.appendChild(caption);
+  return item;
+}
+
+// Draw a row's medals. Redrawn only when the set changes, so a medal that is
+// mid-celebration is not replaced under its own animation.
+function renderBadgeRow(kind, count) {
+  var row = document.getElementById(kind === 'cleared' ? 'cleared-badges' : 'cycle-badges');
+  if (!row) return;
+  var range = getBadgeRowRange(count);
+  var shown = range[0] + '-' + range[1];
+  if (row.getAttribute('data-shown') === shown && row.firstChild) return;
+  while (row.firstChild) row.removeChild(row.firstChild);
+  var attribute = kind === 'cleared' ? 'data-cleared-milestone' : 'data-milestone';
+  for (var i = range[0]; i <= range[1]; i++) {
+    row.appendChild(makeBadgeItem(kind, BADGE_MILESTONES[i], count, attribute));
+  }
+  row.setAttribute('data-shown', shown);
+}
+
+// The View all badges button says how many are earned across both rows.
+function updateSeeAllBadges() {
+  var button = document.getElementById('see-all-badges');
+  if (!button) return;
+  var earned = countEarnedBadges(getCyclesCompletedFromStorage()) + countEarnedBadges(getToDoDeletedTasks());
+  button.innerHTML = '';
+  button.appendChild(document.createTextNode(earned > 0 ? earned + ' earned \u00b7 View all badges' : 'View all badges'));
+  button.removeAttribute('aria-label');
+}
+
+// Milestones past 50 arrived after people had already passed them. Mark the
+// ones already earned as celebrated, once, so opening the page does not
+// announce a run of old achievements.
+function settleEarlierBadges() {
+  if (safeGetItem('miniCycleLiteBadgeSet') === '2') return;
+  var lists = [
+    { key: 'miniCycleLite_celebratedBadges', count: getCyclesCompletedFromStorage() },
+    { key: 'miniCycleLite_celebratedClearedBadges', count: getToDoDeletedTasks() }
+  ];
+  for (var i = 0; i < lists.length; i++) {
+    var celebrated = [];
+    try { celebrated = JSON.parse(safeGetItem(lists[i].key) || '[]') || []; } catch (e) { celebrated = []; }
+    for (var j = 0; j < BADGE_MILESTONES.length; j++) {
+      if (BADGE_MILESTONES[j] > 50 && lists[i].count >= BADGE_MILESTONES[j] && celebrated.indexOf(BADGE_MILESTONES[j]) === -1) {
+        celebrated.push(BADGE_MILESTONES[j]);
+      }
+    }
+    safeSetItem(lists[i].key, JSON.stringify(celebrated));
+  }
+  safeSetItem('miniCycleLiteBadgeSet', '2');
+}
+
+var _badgesDialogPreviousFocus = null;
+
+function openBadgesDialog() {
+  var modal = document.getElementById('badges-dialog');
+  if (!modal) return;
+  var kinds = [
+    { kind: 'cycle', list: 'all-cycle-badges', total: 'all-cycle-badges-count', next: 'next-cycle-badge', count: getCyclesCompletedFromStorage() },
+    { kind: 'cleared', list: 'all-cleared-badges', total: 'all-cleared-badges-count', next: 'next-cleared-badge', count: getToDoDeletedTasks() }
+  ];
+  for (var i = 0; i < kinds.length; i++) {
+    var list = document.getElementById(kinds[i].list);
+    var total = document.getElementById(kinds[i].total);
+    if (!list) continue;
+    // Earned badges only: one that is not earned yet does not exist yet.
+    while (list.firstChild) list.removeChild(list.firstChild);
+    var earned = countEarnedBadges(kinds[i].count);
+    for (var j = 0; j < earned; j++) {
+      list.appendChild(makeBadgeItem(kinds[i].kind, BADGE_MILESTONES[j], kinds[i].count, null));
+    }
+    var next = document.getElementById(kinds[i].next);
+    if (next) {
+      next.textContent = earned < BADGE_MILESTONES.length ?
+        (earned === 0 ? 'None yet. First badge: ' : 'Next badge: ') + badgeCaption(kinds[i].kind, BADGE_MILESTONES[earned]) :
+        'Every badge earned';
+    }
+    if (total) total.textContent = earned > 0 ? earned + ' earned' : '';
+  }
+  _badgesDialogPreviousFocus = document.activeElement;
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+  var okBtn = document.getElementById('badges-dialog-ok');
+  if (okBtn) { try { okBtn.focus(); } catch (e) {} }
+}
+
+function closeBadgesDialog() {
+  var modal = document.getElementById('badges-dialog');
+  if (!modal) return;
+  modal.style.display = 'none';
+  document.body.style.overflow = '';
+  if (_badgesDialogPreviousFocus && _badgesDialogPreviousFocus.focus) {
+    try { _badgesDialogPreviousFocus.focus(); } catch (e) {}
+  }
+  _badgesDialogPreviousFocus = null;
+}
+
+function setupBadgesDialog() {
+  var modal = document.getElementById('badges-dialog');
+  var opener = document.getElementById('see-all-badges');
+  if (!modal || !opener) return;
+  var okBtn = document.getElementById('badges-dialog-ok');
+  var closeBtn = document.getElementById('close-badges-dialog');
+  var overlay = modal.querySelector('.add-task-modal-overlay');
+
+  opener.addEventListener('click', openBadgesDialog);
+  if (okBtn) okBtn.addEventListener('click', closeBadgesDialog);
+  if (closeBtn) closeBtn.addEventListener('click', closeBadgesDialog);
+  if (overlay) overlay.addEventListener('click', closeBadgesDialog);
+  modal.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      e.preventDefault();
+      closeBadgesDialog();
+      return;
+    }
+    // Tab stays inside: the dialog has two buttons.
+    if ((e.key === 'Tab' || e.keyCode === 9) && okBtn && closeBtn) {
+      e.preventDefault();
+      try { (document.activeElement === okBtn ? closeBtn : okBtn).focus(); } catch (err) {}
+    }
+  });
+}
+
 // ✅ Helper to get/set celebrated badges from localStorage
 function getCelebratedBadges() {
   try {
@@ -1787,6 +1997,8 @@ function setCelebratedClearedBadge(milestone) {
 
 // ✅ CORRECTED updateProgressBadges function - tracks CYCLES completed, not individual tasks
 function updateProgressBadges(stats) {
+  renderBadgeRow('cycle', getCyclesCompletedFromStorage());
+  updateSeeAllBadges();
   var badges = document.querySelectorAll('.badge[data-milestone]');
 
   if (badges.length === 0) {
@@ -1809,7 +2021,7 @@ function updateProgressBadges(stats) {
       // ✅ Achievement unlocked
       removeClass(badge, 'locked');
       addClass(badge, 'unlocked');
-      badge.setAttribute('aria-label', countOf(milestone, 'cycle') + ' milestone - ACHIEVED!');
+      badge.setAttribute('aria-label', badgeCaption('cycle', milestone) + ', earned');
       badge.title = 'Achievement unlocked: ' + countOf(milestone, 'cycle') + ' completed!';
 
       // ✅ Only show notification if not already celebrated
@@ -1851,6 +2063,8 @@ function updateProgressBadges(stats) {
 
 // ✅ NEW updateClearedBadges function - tracks tasks cleared in To-Do mode
 function updateClearedBadges() {
+  renderBadgeRow('cleared', getToDoDeletedTasks());
+  updateSeeAllBadges();
   var badges = document.querySelectorAll('.badge[data-cleared-milestone]');
 
   if (badges.length === 0) {
@@ -1873,7 +2087,7 @@ function updateClearedBadges() {
       // ✅ Achievement unlocked
       removeClass(badge, 'locked');
       addClass(badge, 'unlocked');
-      badge.setAttribute('aria-label', countOf(milestone, 'task') + ' cleared milestone - ACHIEVED!');
+      badge.setAttribute('aria-label', badgeCaption('cleared', milestone) + ', earned');
       badge.title = 'Achievement unlocked: ' + countOf(milestone, 'task') + ' cleared!';
 
       // ✅ Only show notification if not already celebrated

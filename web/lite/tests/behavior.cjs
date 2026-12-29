@@ -751,6 +751,88 @@ test('add tasks from Stats: Done goes to the task list; closing without adding s
     assert(texts(await getState(page)).indexOf('Added from Stats') !== -1, 'with the new task in it');
 });
 
+// Badges used to be a fixed four that stopped at 50. A badge now appears when
+// the one before it is earned: a row shows the last three earned and the next,
+// and the dialog lists the earned ones.
+test('badges: a row shows the last three earned and the next one only; View all badges lists the earned ones', async ({ open }) => {
+    const rowOf = (page, id) => page.evaluate((rowId) => Array.prototype.map.call(
+        document.querySelectorAll('#' + rowId + ' .badge'),
+        (b) => b.textContent + (b.classList.contains('unlocked') ? '*' : '')), id);
+
+    // Nothing earned: the first badge alone, and an empty dialog that says what is first.
+    const fresh = await open();
+    await fresh.page.locator('.dot[data-view="stats"]').click();
+    assertEqual(await rowOf(fresh.page, 'cycle-badges'), ['1'], 'no cycles: only the first badge, not earned');
+    assertEqual(await fresh.page.locator('#see-all-badges').textContent(), 'View all badges', 'button with nothing earned');
+    await fresh.page.locator('#see-all-badges').click();
+    assertEqual(await fresh.page.locator('#badges-dialog .badge').count(), 0, 'no badge in the dialog before one is earned');
+    assertEqual(await fresh.page.locator('#next-cycle-badge').textContent(), 'None yet. First badge: 1 cycle', 'says what comes first');
+
+    // 300 cycles and 12 cleared, as someone arriving from the old four badges.
+    const { page } = await open();
+    await page.evaluate(() => {
+        localStorage.setItem('miniCycleLiteCycles', '300');
+        localStorage.setItem('miniCycleLiteToDoDeleted', '12');
+        localStorage.setItem('miniCycleLite_celebratedBadges', '[1,10,25,50]');       // what the old four had announced
+        localStorage.setItem('miniCycleLite_celebratedClearedBadges', '[1,10]');
+        localStorage.removeItem('miniCycleLiteBadgeSet');
+        localStorage.setItem('miniCycleLiteNotifications', 'on');
+    });
+    await page.reload();
+    await waitForReady(page);
+    await page.waitForTimeout(700);
+    assertEqual((await page.locator('.mc-toast').allTextContents()).filter((t) => /Achievement/.test(t)), [], 'badges passed before they existed are not announced on arrival');
+    await page.locator('.dot[data-view="stats"]').click();
+    assertEqual(await rowOf(page, 'cycle-badges'), ['50*', '100*', '250*', '500'], '300 cycles: three earned and the next');
+    assertEqual(await rowOf(page, 'cleared-badges'), ['1*', '10*', '25'], '12 cleared: two earned and the next, nothing beyond it');
+    assertEqual(await page.locator('#see-all-badges').textContent(), '8 earned \u00b7 View all badges', 'button counts both rows');
+
+    await page.locator('#see-all-badges').click();
+    assert(await page.locator('#badges-dialog').isVisible(), 'dialog opens');
+    assertEqual(await rowOf(page, 'all-cycle-badges'), ['1*', '10*', '25*', '50*', '100*', '250*'], 'the earned cycle badges, and no others');
+    assertEqual(await rowOf(page, 'all-cleared-badges'), ['1*', '10*'], 'the earned cleared badges');
+    assertEqual(await page.locator('#all-cycle-badges-count').textContent(), '6 earned', 'cycle total');
+    assertEqual(await page.locator('#next-cycle-badge').textContent(), 'Next badge: 500 cycles', 'what comes next');
+    const box = await page.evaluate(() => {
+        const r = document.querySelector('.badges-dialog-content').getBoundingClientRect();
+        return { top: r.top >= 0, bottom: r.bottom <= window.innerHeight };
+    });
+    assertEqual(box, { top: true, bottom: true }, 'the dialog fits the screen');
+    await page.keyboard.press('Escape');
+    assert(!(await page.locator('#badges-dialog').isVisible()), 'Escape closes it');
+    assertEqual(await page.evaluate(() => document.activeElement.id), 'see-all-badges', 'focus returns to the button');
+
+    // Far along: short numbers in the medal, commas under it, and a dialog that still fits.
+    await page.evaluate(() => { localStorage.setItem('miniCycleLiteCycles', '1000000'); localStorage.removeItem('miniCycleLiteBadgeSet'); });
+    await page.reload();
+    await waitForReady(page);
+    await page.locator('.dot[data-view="stats"]').click();
+    assertEqual(await rowOf(page, 'cycle-badges'), ['100k*', '250k*', '500k*', '1M*'], 'every badge earned: the last four');
+    assertEqual(await page.locator('#cycle-badges .badge-label').nth(0).textContent(), '100,000 cycles', 'caption with commas');
+    await page.locator('#see-all-badges').click();
+    assertEqual(await page.locator('#all-cycle-badges .badge').count(), 17, 'seventeen badges up to a million');
+    assertEqual(await page.locator('#next-cycle-badge').textContent(), 'Every badge earned', 'nothing left');
+    const tall = await page.evaluate(() => {
+        const r = document.querySelector('.badges-dialog-content').getBoundingClientRect();
+        return { top: r.top >= 0, bottom: r.bottom <= window.innerHeight };
+    });
+    assertEqual(tall, { top: true, bottom: true }, 'a full dialog still fits: its list scrolls inside');
+});
+
+test('badges: earning the next one celebrates it and moves the row on', async ({ open }) => {
+    const { page } = await open({ mode: 'auto-cycle', notifications: true });
+    await page.evaluate(() => { localStorage.setItem('miniCycleLiteCycles', '99'); });
+    await page.reload();
+    await waitForReady(page);
+    for (let i = 0; i < 4; i++) await checkTask(page, i);   // completes the 100th cycle
+    await page.waitForTimeout(3000);
+    assertEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleLite_celebratedBadges')).indexOf(100) !== -1), true, 'the 100 badge is celebrated');
+    await page.locator('.dot[data-view="stats"]').click();
+    const row = await page.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#cycle-badges .badge'),
+        (b) => b.textContent + (b.classList.contains('unlocked') ? '*' : '')));
+    assertEqual(row, ['25*', '50*', '100*', '250'], 'the row moved on: 100 earned, 250 next');
+});
+
 test('changing view: the incoming view animates in from its own side and settles in place', async ({ open }) => {
     const { page } = await open();
     const playing = (sel) => page.evaluate((s) => {

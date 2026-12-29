@@ -466,52 +466,25 @@ window.addEventListener('appinstalled', function () {
       </div>
     </div>
 
+    <!-- Badges. Each row shows the last three earned and the one to earn next;
+         a badge appears only once the one before it is earned. The rows are
+         drawn by the script (renderBadgeRow); "View all badges" opens every
+         earned badge in a dialog. -->
     <div class="stats-section">
-      <h3 class="stats-heading">Achievements</h3>
+      <div class="stats-heading-row">
+        <h3 class="stats-heading">Achievements</h3>
+        <button type="button" id="see-all-badges" class="see-all-btn" aria-haspopup="dialog">View all badges</button>
+      </div>
 
-      <div role="region" aria-label="Cycle badges">
-        <h4>Cycle badges</h4>
-        <div class="badges" role="list">
-        <div class="badge-item" role="listitem">
-          <div class="badge" data-milestone="1" role="img" aria-label="1 cycles milestone">1</div>
-          <div class="badge-label" aria-hidden="true">1 cycle</div>
-        </div>
-        <div class="badge-item" role="listitem">
-          <div class="badge" data-milestone="10" role="img" aria-label="10 cycles milestone">10</div>
-          <div class="badge-label" aria-hidden="true">10 cycles</div>
-        </div>
-        <div class="badge-item" role="listitem">
-          <div class="badge" data-milestone="25" role="img" aria-label="25 cycles milestone">25</div>
-          <div class="badge-label" aria-hidden="true">25 cycles</div>
-        </div>
-        <div class="badge-item" role="listitem">
-          <div class="badge" data-milestone="50" role="img" aria-label="50 cycles milestone">50</div>
-          <div class="badge-label" aria-hidden="true">50 cycles</div>
-        </div>
-        </div>
+      <div role="region" aria-label="Cycles completed badges">
+        <h4>Cycles completed badges</h4>
+        <div id="cycle-badges" class="badges" role="list"></div>
       </div>
     </div>
 
-    <div class="stats-section" role="region" aria-label="Cleared badges">
-      <h4>Cleared badges</h4>
-      <div class="badges cleared-badges" role="list">
-        <div class="badge-item" role="listitem">
-          <div class="badge cleared-badge" data-cleared-milestone="1" role="img" aria-label="1 tasks cleared milestone">1</div>
-          <div class="badge-label" aria-hidden="true">1 cleared</div>
-        </div>
-        <div class="badge-item" role="listitem">
-          <div class="badge cleared-badge" data-cleared-milestone="10" role="img" aria-label="10 tasks cleared milestone">10</div>
-          <div class="badge-label" aria-hidden="true">10 cleared</div>
-        </div>
-        <div class="badge-item" role="listitem">
-          <div class="badge cleared-badge" data-cleared-milestone="25" role="img" aria-label="25 tasks cleared milestone">25</div>
-          <div class="badge-label" aria-hidden="true">25 cleared</div>
-        </div>
-        <div class="badge-item" role="listitem">
-          <div class="badge cleared-badge" data-cleared-milestone="50" role="img" aria-label="50 tasks cleared milestone">50</div>
-          <div class="badge-label" aria-hidden="true">50 cleared</div>
-        </div>
-      </div>
+    <div class="stats-section" role="region" aria-label="Cleared tasks badges">
+      <h4>Cleared tasks badges</h4>
+      <div id="cleared-badges" class="badges cleared-badges" role="list"></div>
     </div>
   </section>
 </main>
@@ -675,6 +648,29 @@ window.addEventListener('appinstalled', function () {
     <div class="add-task-modal-footer confirm-dialog-footer">
       <button id="confirm-dialog-cancel" class="modal-cancel-btn">Cancel</button>
       <button id="confirm-dialog-ok" class="done-adding-btn">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ✅ All badges: every badge earned so far, for both rows on the Stats page,
+     and which one comes next. Filled each time it opens (openBadgesDialog). -->
+<div id="badges-dialog" class="add-task-modal" role="dialog" aria-modal="true" aria-labelledby="badges-dialog-title" style="display: none;">
+  <div class="add-task-modal-overlay"></div>
+  <div class="add-task-modal-content badges-dialog-content">
+    <div class="add-task-modal-header">
+      <h3 id="badges-dialog-title">All badges</h3>
+      <button id="close-badges-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="add-task-modal-body">
+      <h4 class="all-badges-heading">Cycles completed badges <span id="all-cycle-badges-count" class="all-badges-count"></span></h4>
+      <div id="all-cycle-badges" class="all-badges" role="list"></div>
+      <p id="next-cycle-badge" class="next-badge"></p>
+      <h4 class="all-badges-heading">Cleared tasks badges <span id="all-cleared-badges-count" class="all-badges-count"></span></h4>
+      <div id="all-cleared-badges" class="all-badges" role="list"></div>
+      <p id="next-cleared-badge" class="next-badge"></p>
+    </div>
+    <div class="add-task-modal-footer">
+      <button id="badges-dialog-ok" class="done-adding-btn">Close</button>
     </div>
   </div>
 </div>
