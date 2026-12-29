@@ -69,9 +69,10 @@ ratio it needs. They run in CI (`--no-visual` keeps them: they compare colours,
 not font rendering).
 
 Web Lite has one stylesheet since the Dec 2026 redesign (`miniCycle-lite-styles.css`;
-the old `miniCycle-lite-polish.css` is gone), so a web fix goes in the rule that
-sets the colour. The Chrome Edition still has the old design and its own copies:
-its fixes are the "Contrast" block at the end of `chrome/lite/popup.css`.
+the old `miniCycle-lite-polish.css` is gone), so a fix goes in the rule that
+sets the colour. The Chrome Edition is generated from web Lite
+(`npm run build:chrome-lite`), so it gets the fix when it is rebuilt; this suite
+fails if it was not.
 
 Run only these: `npm run test:lite -- --no-visual --only=contrast`
 

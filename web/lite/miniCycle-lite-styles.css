@@ -1133,7 +1133,13 @@ body.stats-view .dock-inner:before {
   vertical-align: middle;
 }
 
-.mode-button[aria-expanded="true"] .icon {
+.mode-button-icon .icon {
+  width: 20px;
+  height: 20px;
+  margin: 0 6px 0 0;
+}
+
+.mode-button[aria-expanded="true"] .mode-button-arrow {
   -webkit-transform: rotate(180deg);
   transform: rotate(180deg);
 }
@@ -1178,11 +1184,20 @@ body.stats-view .dock-inner:before {
   background: #e6f3fd;
 }
 
-/* The tick's place is kept on every row, so the names line up. */
+/* The mode's own icon leads the row. */
+.mode-option-icon {
+  -webkit-flex: none;
+  flex: none;
+  width: 26px;
+  margin: 0 12px 0 4px;
+}
+
+/* The tick's place is kept on every row, so the rows are the same width. */
 .mode-option-tick {
   -webkit-flex: none;
   flex: none;
-  width: 28px;
+  width: 20px;
+  margin-left: 8px;
   color: #1a7f37;
   visibility: hidden;
 }

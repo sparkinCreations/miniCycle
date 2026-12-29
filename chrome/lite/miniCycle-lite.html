@@ -1,8 +1,17 @@
 <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- GENERATED from web/lite/ by web/scripts/build-chrome-lite.cjs. Do not edit: change web/lite/ (or the script) and rebuild. -->
 <!--
 ================================================================================
 📱 miniCycle LITE - Static Fallback Version
 ================================================================================
+
+NOTE: this charter comment sits *after* <meta charset> on purpose. The HTML spec
+only guarantees encoding detection within the first 1024 bytes of the document,
+and the comment is long enough to push the charset past that window. Keep the
+charset as the first thing inside <head>.
 
 PURPOSE:
 This is a STATIC, FROZEN version of miniCycle designed for:
@@ -46,25 +55,22 @@ Last meaningful update: v2.098 (intentionally static thereafter)
 © 2026 sparkinCreations - https://sparkincreations.com
 ================================================================================
 -->
-<html lang="en">
-<head>
-<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
-<!-- ✅ Cache prevention for development -->
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
 
 <title>miniCycle lite - Checklist for Your Repeatable Routine</title>
 
-<!-- Icon -->
+<!-- Favicon (local). Icons are inline SVG: no icon font is loaded, so the
+     Lite version contacts no third party and matches the privacy policy
+     ("the only external service is the feedback form"). -->
 <link rel="icon" type="image/png" href="assets/taskcycle_logo_blackandwhite_transparent.png" />
 
-<!-- Main stylesheet -->
+<!-- ✅ Main stylesheet -->
 <link rel="stylesheet" href="miniCycle-lite-styles.css">
 <link rel="stylesheet" href="popup.css">
-<meta name="theme-color" content="black" id="theme-color-meta">
+
+<meta name="theme-color" content="#8ec9f7" id="theme-color-meta">
+
 
 
 </head>
@@ -74,8 +80,8 @@ Last meaningful update: v2.098 (intentionally static thereafter)
 
 <!-- Initial App Loader -->
 <div id="app-loader">
-  <img src="assets/minicycle_logo_icon.png" alt="Loading..." class="loader-logo">
-  <div class="loader-text">Loading miniCycle Lite...</div>
+  <img src="assets/minicycle_logo_icon.png" alt="Loading..." class="loader-logo" data-hide-on-error>
+  <div class="loader-text">Loading miniCycle lite...</div>
 </div>
 
 <!-- Loading Overlay for Operations -->
@@ -86,232 +92,257 @@ Last meaningful update: v2.098 (intentionally static thereafter)
   </div>
 </div>
 
-<!-- ✅ Header with tooltips -->
-<header class="mini-cycle-header-row">
-  <div class="mode-selector-container">
-    <label for="mode-selector" class="sr-only">Task completion mode</label>
-    <select id="mode-selector" class="mode-selector" data-tooltip="Choose how tasks behave when completed" aria-describedby="mode-selector-desc">
-      <option value="auto-cycle">Auto Cycle ↻</option>
-      <option value="manual-cycle">Manual Cycle ✔︎↻</option>
-      <option value="todo-mode">To-Do Mode ✓</option>
-    </select>
-    <span id="mode-selector-desc" class="sr-only">Auto Cycle resets tasks automatically when all are checked. Manual Cycle resets them when you press Start New Cycle. To-Do Mode removes checked tasks when you press Clear Completed.</span>
-  </div>
-  <div class="header-branding">
-    <img src="assets/logo.png" alt="miniCycle Logo" class="header-logo">
-    <img src="assets/miniCycle_lite_top_half.png" alt="miniCycle lite" class="app-name">
-  </div>
-  <button id="menu-button" class="menu-button" aria-label="Open menu" tabindex="0" data-tooltip="Open main menu">Menu</button>
-</header>
+<div class="app-shell">
 
-<!-- ✅ Mobile Mode Selector with tooltip -->
-<div class="mobile-mode-selector-wrapper">
-  <label for="mobile-mode-selector" class="sr-only">Task completion mode</label>
-  <select id="mobile-mode-selector" class="mode-selector" data-tooltip="Choose your task completion mode">
-    <option value="auto-cycle">Auto Cycle ↻</option>
-    <option value="manual-cycle">Manual Cycle ✔︎↻</option>
-    <option value="todo-mode">To-Do Mode ✓</option>
-  </select>
+<!-- ✅ Top: the header row and the routine's own header share one coloured
+     shape. The <svg> is that shape, stretched to the block, so the curve
+     follows its height. -->
+<div class="lite-top">
+  <svg class="top-shape" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+    <path class="top-shape-fill" d="M0,0 H100 V64 C88,80 70,93 52,92 C42,91.5 36,86 26,86 C12,86 4,93 0,100 Z"/>
+  </svg>
+
+  <header class="lite-header">
+    <div class="header-branding">
+      <span class="brand-name">miniCycle lite</span>
+      <img src="assets/logo.png" alt="" class="header-logo" width="26" height="26" data-hide-on-error>
+    </div>
+    <div class="header-actions">
+      <button id="quick-dark-toggle" class="header-btn" aria-label="Toggle dark mode" title="Toggle dark mode" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></button>
+      <button id="focus-toggle" class="header-btn" aria-label="Toggle focus mode" title="Toggle focus mode" tabindex="0" aria-pressed="false">
+        <svg class="icon focus-icon-expand" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+        <svg class="icon focus-icon-collapse" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>
+      </button>
+      <button id="menu-button" class="header-btn menu-button" aria-label="Open menu" title="Menu" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </header>
+
+  <!-- ✅ The routine: its name, Undo / Redo, and progress with the cycle count -->
+  <div class="routine-head">
+    <div class="routine-head-row">
+      <div class="title-card">
+        <div id="mini-cycle-title"
+             class="mini-cycle-title"
+             contenteditable="true"
+             role="textbox"
+             aria-label="Task list title - editable"
+             aria-multiline="false"
+             spellcheck="true"
+             tabindex="0">My Tasks</div>
+      </div>
+      <!-- Undo / Redo: each shows only while it has a step to take -->
+      <div class="undo-redo-slot">
+        <button id="undo-btn" class="undo-redo-btn" style="display: none;" aria-label="Undo last action" tabindex="0">Undo</button>
+        <button id="redo-btn" class="undo-redo-btn" style="display: none;" aria-label="Redo last undone action" tabindex="0">Redo</button>
+      </div>
+    </div>
+    <div class="progress-block">
+      <!-- One line: where this cycle stands, and how many are behind it -->
+      <div class="progress-line">
+        <div id="progress-label" class="progress-label">No tasks yet</div>
+        <div class="cycle-count"><span id="header-cycle-count">0</span> <span id="header-cycle-word">cycles</span></div>
+      </div>
+      <div class="progress-container" role="progressbar" aria-label="Task completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ✅ The Stats view's header: same card, the two running totals -->
+  <div class="stats-head">
+    <div class="routine-head-row">
+      <div class="title-card"><h2 class="stats-title">Stats</h2></div>
+    </div>
+    <div class="stats-totals">
+      <div class="stats-total">
+        <div class="stats-total-label">Total cycles completed</div>
+        <div id="mini-cycle-count" class="stats-total-value" aria-live="polite">0</div>
+      </div>
+      <div class="stats-total stats-total-second">
+        <div class="stats-total-label">Total tasks cleared</div>
+        <div id="todo-deleted-tasks" class="stats-total-value" aria-live="polite">0</div>
+      </div>
+    </div>
+  </div>
 </div>
 
-
-<!-- ✅ Menu with tooltips and full version option -->
+<!-- ✅ Menu -->
 <nav class="menu-container" data-modal data-menu role="navigation">
   <div id="main-menu-header-row" class="main-menu-header-row">
     <div class="main-menu-header-logo">
-      <img src="assets/logo.png" alt="miniCycle Logo" width="22" height="22">
+      <img src="assets/logo.png" alt="" width="22" height="22" data-hide-on-error>
     </div>
-    <div class="main-menu-header">miniCycle Lite</div>
+    <div class="main-menu-header">miniCycle lite</div>
     <div id="current-date" class="current-date"></div>
-    <button id="close-main-menu" class="close-btn menu-close-btn" aria-label="Close menu" tabindex="0" data-tooltip="Close this menu">✕</button>
+    <button id="close-main-menu" class="close-btn menu-close-btn" aria-label="Close menu" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
-  
+
   <div class="main-menu-row">
     <ul role="list">
-      <li>
-        <button id="clear-mini-cycle-tasks" tabindex="0" data-tooltip="Uncheck all tasks without deleting them">
-          <svg class="menu-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.008 4.008 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84L13.4 3.56c.79-.78 2.05-.78 2.84 0M4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53l-4.95-4.95l-4.95 4.95Z"/></svg>
-          <span>Uncheck All</span>
-        </button>
-      </li>
-      <li>
-        <button id="delete-all-mini-cycle-tasks" tabindex="0" data-tooltip="Permanently delete all tasks">
-          <svg class="menu-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M9 3v1H4v2h1v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6h1V4h-5V3H9m0 5h2v9H9V8m4 0h2v9h-2V8z"/></svg>
-          <span>Delete All</span>
-        </button>
-      </li>
-      <li>
-        <button id="open-feedback-modal" tabindex="0" data-tooltip="Send feedback to improve miniCycle">
-          <svg class="menu-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M9 22a1 1 0 0 1-1-1v-3H4a2 2 0 0 1-2-2V4c0-1.1.9-2 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6.1l-3.7 3.71c-.2.18-.45.29-.7.29H9z"/></svg>
-          <span>Feedback</span>
-        </button>
-      </li>
-      <li>
-        <button id="reset-all-stats" tabindex="0" data-tooltip="Reset all statistics and badges to zero">
-          <svg class="menu-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M11 2v20a10 10 0 0 1-1-19.95V2h1m2 0v9h9a10 10 0 0 0-9-9m9.95 11H13l6.74 6.74A10 10 0 0 0 22.95 13z"/></svg>
-          <span>Reset Stats</span>
-        </button>
-      </li>
-      <li>
-        <button id="toggle-notifications" tabindex="0" data-tooltip="Turn notifications on or off">
-          <svg class="menu-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2m6-6V11c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
-          <span id="toggle-notifications-label">Notifications: On</span>
-        </button>
-      </li>
-      <!-- ✅ NEW: Try Full Version button -->
-      <li>
-        <button id="try-full-version" tabindex="0" data-tooltip="Switch to the full-featured miniCycle version (may be slower on older devices)">
-          <img src="assets/minicycle_logo_icon.png" alt="" aria-hidden="true" class="menu-icon-logo menu-icon-app">
-          <span>Try Full Version</span>
-        </button>
-      </li>
+      <li><button id="clear-mini-cycle-tasks" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20l-4-4.2a1.4 1.4 0 0 1 0-1.9l9.3-9.4a1.5 1.5 0 0 1 2.1 0l4.6 4.5a1.5 1.5 0 0 1 0 2.1L12 20zM8.7 9.2l6.5 6.6M12 20h8.5"/></svg><span>Uncheck All</span></button></li>
+      <li><button id="delete-all-mini-cycle-tasks" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Delete All</span></button></li>
+      <li><button id="open-feedback-modal" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Feedback</span></button></li>
+      <li><button id="reset-all-stats" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Reset Stats</span></button></li>
+      <li><button id="toggle-notifications" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17v-6a6 6 0 1 1 12 0v6l2 2H4zM10 21h4"/></svg><span id="toggle-notifications-label">Notifications: On</span></button></li>
+      <li><button id="try-full-version" tabindex="0">
+        <img src="assets/minicycle_logo_icon.png" alt="" aria-hidden="true" class="menu-icon-logo menu-icon-app">
+        <span>Try Full Version</span>
+      </button></li>
     </ul>
   </div>
-  
-  <button id="exit-mini-cycle" tabindex="0" data-tooltip="Exit to the main TaskCycle website">
-    <svg class="menu-icon" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M16 17v-3H9v-4h7V7l5 5l-5 5M14 2a2 2 0 0 1 2 2v2h-2V4H5v16h9v-2h2v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9z"/></svg>
-    <span>Exit miniCycle</span>
-  </button>
 </nav>
-<!-- ✅ Task management section with tooltips -->
+
 <main id="app-container" role="main">
-  <div id="task-view" role="region" aria-label="Task management">
-    <!-- ✅ Add Task Button (opens modal) -->
-    <div class="add-task-button-container">
-      <button id="open-add-task-modal" class="add-task-btn" aria-label="Add new tasks" tabindex="0" data-tooltip="Open the add tasks dialog">
-        <span class="add-task-icon">+</span>
-        <span class="add-task-text">Add Tasks</span>
-      </button>
-    </div>
-    
-    <div id="mini-cycle-title"
-         class="mini-cycle-title"
-         contenteditable="true"
-         role="textbox"
-         aria-label="Task list title - editable"
-         aria-multiline="false"
-         spellcheck="true"
-         tabindex="0"
-         data-tooltip="Click to edit the title of your task list">My Tasks</div>
-    
+  <!-- ✅ Tasks: a plain list, one divider between rows -->
+  <div id="task-view" role="tabpanel" aria-label="Task management">
     <div class="task-list-container" role="region" aria-label="Task list">
       <ul id="taskList" class="task-list" role="list" aria-live="polite"></ul>
     </div>
-    
-    <div class="progress-row">
-      <div class="progress-container" role="progressbar" aria-label="Task completion progress" data-tooltip="Shows your progress completing all tasks">
-        <div id="progressBar" class="progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-      </div>
-      <button id="focus-toggle" aria-label="Toggle focus mode" title="Toggle focus mode" tabindex="0" aria-pressed="false" data-tooltip="Toggle focus mode">
-        <svg class="focus-icon-expand" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
-        <svg class="focus-icon-collapse" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/></svg>
-      </button>
-    </div>
-    
-    <div class="complete-all-and-help-window-container">
-      <button id="completeAll" 
-              class="complete-all-btn" 
-              style="display: none;"
-              aria-label="Complete all tasks"
-              tabindex="0"
-              data-tooltip="Complete all tasks and start a new cycle">Complete All</button>
-
-      <div id="help-window" class="help-window" role="complementary" aria-label="Help information">
-        <h4>📱 miniCycle Lite</h4>
-        <p>The lightweight version, right in your toolbar.</p>
-        <!-- data-help-mode matches the mode selector values; updateHelpForMode()
-             dims the modes not in use. Button names must match the Complete
-             All button's text (getCompleteButtonText). -->
-        <p class="help-mode" data-help-mode="auto-cycle"><strong>Auto Cycle:</strong> Tasks reset when all are checked</p>
-        <p class="help-mode" data-help-mode="manual-cycle"><strong>Manual Cycle:</strong> Tasks reset with Start New Cycle</p>
-        <p class="help-mode" data-help-mode="todo-mode"><strong>To-Do:</strong> Clear Completed removes checked tasks</p>
-        <p class="help-extra">Completed cycles and cleared tasks earn Stats badges.</p>
-        <p class="help-tips">Hold a task to drag it into place</p>
-      </div>
-    </div>
   </div>
-  <!-- ✅ Quick action buttons with tooltips -->
-  <button id="quick-dark-toggle" aria-label="Toggle dark mode" title="Toggle dark mode" tabindex="0" data-tooltip="Switch between light and dark themes">🌓</button>
-  <button id="quick-help-toggle" aria-label="Toggle help window" title="Toggle help window" tabindex="0" data-tooltip="Show or hide help information">❓</button>
 
-  <!-- ✅ Stats panel with tooltips -->
-  <section id="stats-panel" class="stats-panel" role="region" aria-label="Statistics">
-    <h2>📊 Stats</h2>
-
-    <!-- ✅ Overview Stats Card -->
-    <div class="stats-grid" role="list">
-      <p role="listitem" data-tooltip="Total number of tasks you've created"><strong>Total Tasks</strong> <span id="total-tasks" aria-live="polite">0</span></p>
-      <p role="listitem" data-tooltip="Number of tasks you've completed"><strong>Completed</strong> <span id="completed-tasks" aria-live="polite">0</span></p>
-      <p role="listitem" data-tooltip="Percentage of tasks completed"><strong>Completion Rate</strong> <span id="completion-rate" aria-live="polite">0%</span></p>
-    </div>
-
-    <!-- ✅ Cycle Progress Section -->
-    <div class="stats-section" role="region" aria-label="Cycle progress achievements">
-      <div class="stats-section-header">
-        <h3>🏅 Cycle Progress</h3>
-      </div>
-      <div class="badges" role="list">
-        <div class="badge" data-milestone="5" role="listitem" aria-label="5 cycles milestone" data-tooltip="Complete 5 cycles to earn this badge">5</div>
-        <div class="badge" data-milestone="10" role="listitem" aria-label="10 cycles milestone" data-tooltip="Complete 10 cycles to earn this badge">10</div>
-        <div class="badge" data-milestone="25" role="listitem" aria-label="25 cycles milestone" data-tooltip="Complete 25 cycles to earn this badge">25</div>
-        <div class="badge" data-milestone="50" role="listitem" aria-label="50 cycles milestone" data-tooltip="Complete 50 cycles to earn this badge">50</div>
-      </div>
-      <div class="stats-count" data-tooltip="Number of complete cycles you've finished">
-        <strong>Cycles Completed</strong>
-        <span id="mini-cycle-count" aria-live="polite">0</span>
+  <!-- ✅ Stats -->
+  <section id="stats-panel" class="stats-panel" role="tabpanel" aria-label="Statistics">
+    <!-- The routine these numbers belong to, and where it stands right now -->
+    <div class="stats-routine">
+      <h3 id="stats-routine-title" class="stats-routine-title">My Tasks</h3>
+      <div id="stats-progress-label" class="progress-label">No tasks yet</div>
+      <div class="progress-container" aria-hidden="true">
+        <div id="statsProgressBar" class="progress-bar"></div>
       </div>
     </div>
 
-    <!-- ✅ Tasks Cleared Section -->
-    <div class="stats-section" role="region" aria-label="Tasks cleared achievements">
-      <div class="stats-section-header">
-        <h3>🗑️ Tasks Cleared</h3>
+    <div class="stats-section">
+      <h3 class="stats-heading">Achievements</h3>
+
+      <div role="region" aria-label="Cycle badges">
+        <h4>Cycle badges</h4>
+        <div class="badges" role="list">
+        <div class="badge-item" role="listitem">
+          <div class="badge" data-milestone="1" role="img" aria-label="1 cycles milestone">1</div>
+          <div class="badge-label" aria-hidden="true">1 cycle</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge" data-milestone="10" role="img" aria-label="10 cycles milestone">10</div>
+          <div class="badge-label" aria-hidden="true">10 cycles</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge" data-milestone="25" role="img" aria-label="25 cycles milestone">25</div>
+          <div class="badge-label" aria-hidden="true">25 cycles</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge" data-milestone="50" role="img" aria-label="50 cycles milestone">50</div>
+          <div class="badge-label" aria-hidden="true">50 cycles</div>
+        </div>
+        </div>
       </div>
+    </div>
+
+    <div class="stats-section" role="region" aria-label="Cleared badges">
+      <h4>Cleared badges</h4>
       <div class="badges cleared-badges" role="list">
-        <div class="badge cleared-badge" data-cleared-milestone="10" role="listitem" aria-label="10 tasks cleared milestone" data-tooltip="Clear 10 tasks in To-Do mode to earn this badge">10</div>
-        <div class="badge cleared-badge" data-cleared-milestone="25" role="listitem" aria-label="25 tasks cleared milestone" data-tooltip="Clear 25 tasks in To-Do mode to earn this badge">25</div>
-        <div class="badge cleared-badge" data-cleared-milestone="50" role="listitem" aria-label="50 tasks cleared milestone" data-tooltip="Clear 50 tasks in To-Do mode to earn this badge">50</div>
-        <div class="badge cleared-badge" data-cleared-milestone="100" role="listitem" aria-label="100 tasks cleared milestone" data-tooltip="Clear 100 tasks in To-Do mode to earn this badge">100</div>
-      </div>
-      <div class="stats-count" data-tooltip="Tasks cleared via Clear Completed in To-Do mode">
-        <strong>Total Cleared</strong>
-        <span id="todo-deleted-tasks" aria-live="polite">0</span>
+        <div class="badge-item" role="listitem">
+          <div class="badge cleared-badge" data-cleared-milestone="1" role="img" aria-label="1 tasks cleared milestone">1</div>
+          <div class="badge-label" aria-hidden="true">1 cleared</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge cleared-badge" data-cleared-milestone="10" role="img" aria-label="10 tasks cleared milestone">10</div>
+          <div class="badge-label" aria-hidden="true">10 cleared</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge cleared-badge" data-cleared-milestone="25" role="img" aria-label="25 tasks cleared milestone">25</div>
+          <div class="badge-label" aria-hidden="true">25 cleared</div>
+        </div>
+        <div class="badge-item" role="listitem">
+          <div class="badge cleared-badge" data-cleared-milestone="50" role="img" aria-label="50 tasks cleared milestone">50</div>
+          <div class="badge-label" aria-hidden="true">50 cleared</div>
+        </div>
       </div>
     </div>
-
   </section>
-
-  <!-- ✅ Navigation arrows with tooltips -->
-  <button class="slide-arrow" id="slide-right" aria-label="View statistics" title="Click to view stats" tabindex="0" data-tooltip="Click to view your statistics">←</button>
-  <button class="slide-arrow" id="slide-left" aria-label="View tasks" title="Click to view tasks" tabindex="0" data-tooltip="Click to view your tasks">→</button>
-
-
 </main>
 
+</div><!-- /.app-shell -->
 
-
-<!-- ✅ Undo/Redo buttons with tooltips -->
+<!-- ✅ Dock: one bar at the bottom (help, Tasks | Stats, Add task). Above it,
+     two tabs: the mode on the left, and on the right the mode's own button
+     (Complete All, Start New Cycle, Clear Completed), which Auto Cycle hides. -->
 <footer id="footer-container" role="contentinfo">
-  <!-- ✅ One footer row: [Undo] [Tasks|Stats] [Redo]
-       The two side slots are equal flex:1 columns, so the pill stays centered
-       whether or not undo/redo are showing (the JS toggles their display). -->
-  <div class="footer-nav-row">
-    <div class="undo-slot">
-      <button id="undo-btn" class="undo-redo-btn" style="display: none;" aria-label="Undo last action" tabindex="0" data-tooltip="Undo your last action">Undo</button>
+  <div class="dock-inner">
+    <div id="help-window" class="help-window" role="complementary" aria-label="Help information">
+      <h4>How miniCycle lite works</h4>
+      <!-- data-help-mode matches the mode values; updateHelpForMode() marks
+           the mode in use. Button names must match the Complete All
+           button's text (getCompleteButtonText). -->
+      <p class="help-mode" data-help-mode="auto-cycle"><strong>Auto Cycle:</strong> Tasks reset by themselves when all are checked</p>
+      <p class="help-mode" data-help-mode="manual-cycle"><strong>Manual Cycle:</strong> Tasks reset when you press Start New Cycle</p>
+      <p class="help-mode" data-help-mode="todo-mode"><strong>To-Do:</strong> Clear Completed removes the checked tasks</p>
+      <ul class="help-list">
+        <li>Tap a task to check it</li>
+        <li>Press and hold a task, then drag it, to move it</li>
+        <li>The three dots edit, flag or delete a task</li>
+        <li>Swipe sideways for Stats and badges (on a keyboard, the left and right arrow keys)</li>
+        <li>The tab at the bottom left changes the mode</li>
+        <li>The square icon at the top is full screen</li>
+      </ul>
     </div>
-    <!-- ✅ Navigation dots with tooltips -->
-    <div class="navigation-dots" role="tablist" aria-label="View navigation">
-      <button class="dot active" data-view="tasks" role="tab" aria-selected="true" aria-controls="task-view" aria-label="Tasks view" tabindex="0" data-tooltip="Switch to tasks view"></button>
-      <button class="dot" data-view="stats" role="tab" aria-selected="false" aria-controls="stats-panel" aria-label="Statistics view" tabindex="0" data-tooltip="Switch to statistics view"></button>
+
+    <!-- ✅ Mode menu: opens upward from the mode tab. Each mode wears the icon
+         the full app gives it (web/modules/utils/icons.js: mode-auto,
+         mode-manual, mode-todo). The <select> below stays
+         the control the script reads; the menu sets it. A browser where the
+         menu's script did not run keeps the plain <select> as its tab. -->
+    <div id="mode-menu" class="mode-menu" role="menu" aria-label="Task completion mode" style="display: none;">
+      <button class="mode-option" role="menuitemradio" aria-checked="false" data-mode="auto-cycle" data-label="Auto Cycle">
+        <span class="mode-option-icon"><svg class="icon" viewBox="0 0 64 64" width="26" height="26" fill="currentColor" aria-hidden="true"><g transform="rotate(100 32 32)"><path d="M38.8 13.2A20 20 0 1 1 19.1 16.7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M14.6 11.6L23.4 22L26.3 10.9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></g></svg></span>
+        <span class="mode-option-text"><strong>Auto Cycle</strong><span class="mode-option-note">Tasks reset by themselves when all are checked</span></span>
+        <span class="mode-option-tick"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      </button>
+      <button class="mode-option" role="menuitemradio" aria-checked="false" data-mode="manual-cycle" data-label="Manual Cycle">
+        <span class="mode-option-icon"><svg class="icon" viewBox="0 0 64 64" width="26" height="26" fill="currentColor" aria-hidden="true"><path transform="translate(-9 -1) scale(1.21875)" d="M20.4 36.4V23.3a2.3 2.3 0 0 1 4.6 0v7.2q.45.7.9 0V19.8a2.3 2.3 0 0 1 4.6 0v10.7q.45.7.9 0v-9.2a2.3 2.3 0 0 1 4.6 0v9.2q.45.7.9 0v-5.2a2.3 2.3 0 0 1 4.6 0v14.2c0 6-4.5 10.5-10 10.5h-1.5c-5 0-9.4-3-10.4-5.7l-7.5-10.6a2.3 2.3 0 0 1 3.8-2.6l3.9 5.6q.6.8.6-.1z"/><path d="M44.7 9.3A10 10 0 1 1 41.6 19" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M37.6 20.4L44.4 21.8L42.3 15Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+        <span class="mode-option-text"><strong>Manual Cycle</strong><span class="mode-option-note">Tasks reset when you press Start New Cycle</span></span>
+        <span class="mode-option-tick"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      </button>
+      <button class="mode-option" role="menuitemradio" aria-checked="false" data-mode="todo-mode" data-label="To-Do">
+        <span class="mode-option-icon"><svg class="icon" viewBox="0 0 64 64" width="26" height="26" fill="currentColor" aria-hidden="true"><rect x="14" y="11" width="36" height="47" rx="5" fill="none" stroke="currentColor" stroke-width="4.5"/><rect x="23" y="6" width="18" height="11" rx="3"/><path d="M20.5 28l3 3 5-5.5M20.5 39l3 3 5-5.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 28.5h11M33 39.5h11M21.5 49.5h22.5" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg></span>
+        <span class="mode-option-text"><strong>To-Do</strong><span class="mode-option-note">Clear Completed removes the checked tasks</span></span>
+        <span class="mode-option-tick"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      </button>
     </div>
-    <div class="redo-slot">
-      <button id="redo-btn" class="undo-redo-btn" style="display: none;" aria-label="Redo last action" tabindex="0" data-tooltip="Redo your last undone action">Redo</button>
+    <div class="dock-tabs">
+      <div class="dock-tabs-left">
+        <button id="mode-button" class="mode-button dock-tab" aria-haspopup="true" aria-expanded="false" aria-controls="mode-menu" aria-label="Task completion mode">
+          <span id="mode-button-icon" class="mode-button-icon"><svg class="icon" viewBox="0 0 64 64" width="26" height="26" fill="currentColor" aria-hidden="true"><g transform="rotate(100 32 32)"><path d="M38.8 13.2A20 20 0 1 1 19.1 16.7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M14.6 11.6L23.4 22L26.3 10.9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></g></svg></span>
+          <span id="mode-button-label">Auto Cycle</span><svg class="icon mode-button-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+        </button>
+        <label for="mode-selector" class="sr-only">Task completion mode</label>
+        <select id="mode-selector" class="mode-selector dock-tab">
+          <option value="auto-cycle">Auto Cycle</option>
+          <option value="manual-cycle">Manual Cycle</option>
+          <option value="todo-mode">To-Do</option>
+        </select>
+      </div>
+      <button id="completeAll"
+              class="complete-all-btn dock-tab"
+              style="display: none;"
+              aria-label="Complete all tasks"
+              tabindex="0">Complete All</button>
     </div>
+    <div class="footer-nav-row">
+      <button id="quick-help-toggle" class="dock-help" aria-label="Toggle help window" title="Help" tabindex="0">?</button>
+      <div class="navigation-dots" role="tablist" aria-label="View navigation">
+        <button class="dot active" data-view="tasks" role="tab" aria-selected="true" aria-controls="task-view" aria-label="Tasks view" tabindex="0">Tasks</button>
+        <button class="dot" data-view="stats" role="tab" aria-selected="false" aria-controls="stats-panel" aria-label="Statistics view" tabindex="0">Stats</button>
+      </div>
+      <button id="open-add-task-modal" class="add-task-btn" aria-label="Add new tasks" tabindex="0">
+        <span class="add-task-icon" aria-hidden="true">+</span>
+        <span class="add-task-text">Add task</span>
+      </button>
+    </div>
+    <ul class="footer-links">
+      <li>&copy; 2026 <a href="https://sparkincreations.com" target="_blank" rel="noopener">sparkinCreations</a></li>
+      <li>• <a href="https://minicycleapp.com" target="_blank" rel="noopener" class="footer-product-link">miniCycle lite</a> •</li>
+    </ul>
   </div>
-  <ul class="footer-links">
-    <li>&copy; 2026 <a href="https://sparkincreations.com" target="_blank" rel="noopener">sparkinCreations</a></li>
-    <li>• <a href="https://minicycleapp.com" target="_blank" rel="noopener" class="footer-product-link">miniCycle Lite</a> •</li>
-  </ul>
 </footer>
 
 <!-- ✅ Screen reader only styles -->
@@ -321,7 +352,7 @@ Last meaningful update: v2.098 (intentionally static thereafter)
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
       <h3 id="add-task-modal-title">Add Tasks</h3>
-      <button id="close-add-task-modal" class="add-task-modal-close" aria-label="Close">&times;</button>
+      <button id="close-add-task-modal" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <div class="add-task-input-row">
@@ -353,7 +384,7 @@ Last meaningful update: v2.098 (intentionally static thereafter)
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
       <h3 id="edit-task-dialog-title">Edit Task</h3>
-      <button id="close-edit-task-dialog" class="add-task-modal-close" aria-label="Close">&times;</button>
+      <button id="close-edit-task-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <label for="editTaskInput" class="sr-only">Task name</label>
@@ -381,7 +412,7 @@ Last meaningful update: v2.098 (intentionally static thereafter)
   <div class="add-task-modal-content confirm-dialog-content">
     <div class="add-task-modal-header">
       <h3 id="confirm-dialog-title">Are you sure?</h3>
-      <button id="close-confirm-dialog" class="add-task-modal-close" aria-label="Close">&times;</button>
+      <button id="close-confirm-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <p id="confirm-dialog-message" class="confirm-dialog-message"></p>
@@ -393,13 +424,38 @@ Last meaningful update: v2.098 (intentionally static thereafter)
   </div>
 </div>
 
+<!-- ✅ New-look notice: shown once to someone who used Lite before the Dec 2026
+     redesign (setupNewLookNotice() decides). Says where the controls went. -->
+<div id="new-look-dialog" class="add-task-modal" role="dialog" aria-modal="true" aria-labelledby="new-look-title" style="display: none;">
+  <div class="add-task-modal-overlay"></div>
+  <div class="add-task-modal-content">
+    <div class="add-task-modal-header">
+      <h3 id="new-look-title">miniCycle lite has a new look</h3>
+      <button id="close-new-look" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="add-task-modal-body">
+      <p class="new-look-intro">Your tasks and stats are just as you left them. A few things have moved:</p>
+      <!-- Each line carries the icon the control itself wears. -->
+      <ul class="new-look-list">
+        <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span><strong>Add task</strong>, <strong>Stats</strong> and help are in the bar at the bottom</span></li>
+        <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></span><span>The mode (Auto Cycle, Manual Cycle, To-Do) is the tab at the bottom left</span></li>
+        <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3"/></svg></span><span><strong>Undo</strong> and <strong>Redo</strong> appear beside your routine's name</span></li>
+        <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></span><span>Dark mode, focus view and the menu are the three icons at the top right</span></li>
+      </ul>
+    </div>
+    <div class="add-task-modal-footer confirm-dialog-footer">
+      <button id="new-look-ok" class="done-adding-btn">Got it</button>
+    </div>
+  </div>
+</div>
+
 <!-- ✅ Feedback Modal -->
 <div id="feedback-modal" class="feedback-modal" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" style="display: none;">
   <div class="feedback-modal-overlay close-feedback-modal"></div>
   <div class="feedback-modal-content">
     <div class="feedback-modal-header">
-      <h3 id="feedback-modal-title">💬 Send Feedback</h3>
-      <button class="close-feedback-modal feedback-modal-close" aria-label="Close">&times;</button>
+      <h3 id="feedback-modal-title">Send Feedback</h3>
+      <button class="close-feedback-modal feedback-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <form id="feedback-form" action="https://api.web3forms.com/submit" method="POST">
       <!-- Web3Forms Access Key -->
@@ -407,9 +463,9 @@ Last meaningful update: v2.098 (intentionally static thereafter)
       <!-- Subject line for email identification -->
       <input type="hidden" name="subject" value="miniCycle Lite Feedback">
       <!-- Honeypot Spam Protection -->
-      <input type="checkbox" name="botcheck" style="display: none;" tabindex="-1" autocomplete="off">
+      <input type="checkbox" name="botcheck" style="display: none;" tabindex="-1">
       <div class="feedback-modal-body">
-        <p>Help us improve miniCycle Lite! Share your thoughts, report bugs, or suggest features.</p>
+        <p>Help us improve miniCycle lite! Share your thoughts, report bugs, or suggest features.</p>
         <label for="feedback-text" class="sr-only">Your feedback</label>
         <textarea id="feedback-text" name="message" placeholder="Your feedback..." rows="4" required></textarea>
         <label for="feedback-email" class="sr-only">Email (optional)</label>
@@ -421,7 +477,7 @@ Last meaningful update: v2.098 (intentionally static thereafter)
       </div>
     </form>
     <div id="thank-you-message" style="display: none; text-align: center; padding: 20px;">
-      ✅ Thank you for your feedback!
+       Thank you for your feedback!
     </div>
   </div>
 </div>
@@ -430,9 +486,9 @@ Last meaningful update: v2.098 (intentionally static thereafter)
 <input type="hidden" id="taskInput" value="">
 
 <!-- ✅ Load JavaScript last -->
-<!-- Load JavaScript last -->
 <script src="miniCycle-lite-scripts.js"></script>
 <script src="popup-notifications.js"></script>
+
 
 <!-- ✅ Enhanced fallback for very old browsers -->
 <noscript>

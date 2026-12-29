@@ -947,6 +947,36 @@ test('standards: web Lite stylesheet keeps to its scheme (colours, corners, text
 
 // ─── Chrome Edition popup ───────────────────────────────────────────────
 
+// The popup is generated from web/lite/ (web/scripts/build-chrome-lite.cjs).
+// Until Dec 2026 it was ported by hand and fell a whole design behind.
+test('Chrome Edition: chrome/lite/ is what the build makes from web/lite/ today', async () => {
+    const { outOfDate } = require('../../scripts/build-chrome-lite.cjs');
+    assertEqual(outOfDate(), [], 'generated files that differ from a fresh build (run: npm run build:chrome-lite)');
+});
+
+test('Chrome Edition: the new design in a 400x600 popup, with no inline script', async ({ open }) => {
+    const { page, errors } = await open({ chrome: true, viewport: { width: 400, height: 600 }, mode: 'manual-cycle' });
+    const seen = await page.evaluate(() => ({
+        inlineScripts: Array.prototype.filter.call(document.scripts, (s) => !s.src).length,
+        serviceWorkerCode: /serviceWorker\.register/.test(document.documentElement.innerHTML),
+        dock: !!document.querySelector('.footer-nav-row'),
+        modeTab: document.getElementById('mode-button').textContent.trim(),
+        footer: document.querySelector('.footer-links').textContent.replace(/\s+/g, ' ').trim(),
+        productLink: document.querySelector('.footer-product-link').getAttribute('href'),
+        brokenImages: Array.prototype.filter.call(document.images, (i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.getAttribute('src')),
+        sideways: document.documentElement.scrollWidth > 400,
+    }));
+    assert(/Chrome Edition v\d+\.\d+$/.test(seen.footer), `footer names the edition (got "${seen.footer}")`);
+    delete seen.footer;
+    assertEqual(seen, { inlineScripts: 0, serviceWorkerCode: false, dock: true, modeTab: 'Manual Cycle',
+        productLink: 'https://minicycleapp.com', brokenImages: [], sideways: false }, 'popup');
+    await setMode(page, 'todo-mode');
+    await checkTask(page, 1);
+    await page.locator('#completeAll').click();
+    assertEqual(texts(await getState(page)), ['Make bed', 'Stretch', 'Review plan'], 'Clear Completed works in the popup');
+    assertEqual(errors, [], 'page errors');
+});
+
 test('Chrome Edition: loads, checks a task, Try Full Version opens minicycleapp.com', async ({ open }) => {
     const { page } = await open({ chrome: true, viewport: { width: 400, height: 600 }, mode: 'manual-cycle' });
     await checkTask(page, 0);

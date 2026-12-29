@@ -8,8 +8,8 @@ web app (`web/`): every way it differs, why, how it's built, and how updates/rel
 > the next build wipes it (`rmrf`) and regenerates it. To change the extension, change the
 > web app (or the build script) and rebuild.
 >
-> The `lite/` extension is a *separate, hand-maintained* port of `web/lite/` and is **not**
-> covered here — see [`README.md`](./README.md).
+> The `lite/` extension is built from `web/lite/` by its own, much smaller script
+> (`web/scripts/build-chrome-lite.cjs`) and is **not** covered here — see [`README.md`](./README.md).
 
 ---
 

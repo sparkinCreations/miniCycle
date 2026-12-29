@@ -732,6 +732,7 @@ function getModeDisplayName(mode) {
 
 function updateModeMenu(mode) {
   var label = document.getElementById('mode-button-label');
+  var tabIcon = document.getElementById('mode-button-icon');
   var options = document.querySelectorAll('.mode-option');
   for (var i = 0; i < options.length; i++) {
     var current = options[i].getAttribute('data-mode') === mode;
@@ -739,6 +740,9 @@ function updateModeMenu(mode) {
     if (current) {
       addClass(options[i], 'mode-option-current');
       if (label) label.textContent = options[i].getAttribute('data-label');
+      // The tab wears the current mode's icon: the one drawn on its row.
+      var rowIcon = options[i].querySelector('.mode-option-icon');
+      if (tabIcon && rowIcon) tabIcon.innerHTML = rowIcon.innerHTML;
     } else {
       removeClass(options[i], 'mode-option-current');
     }
