@@ -3872,30 +3872,30 @@ function getCurrentTasksState() {
 function updateUndoRedoButtons() {
   var undoBtn = document.getElementById('undo-btn');
   var redoBtn = document.getElementById('redo-btn');
-  
+  var hasUndo = undoStack.length > 0;
+  var hasRedo = redoStack.length > 0;
+  var anyStep = hasUndo || hasRedo;
+
+  // The two share one card: it shows while there is a step either way, and
+  // the button with no step stays in place, greyed, so the card keeps its shape.
   if (undoBtn) {
-    if (undoStack.length > 0) {
-      undoBtn.style.display = 'block'; // ✅ Show button
-      undoBtn.disabled = false;
-      undoBtn.textContent = 'Undo (' + undoStack.length + ')';
-    } else {
-      undoBtn.style.display = 'none'; // ✅ Hide when no actions
-      undoBtn.disabled = true;
+    undoBtn.style.display = anyStep ? 'block' : 'none';
+    undoBtn.disabled = !hasUndo;
+    undoBtn.textContent = hasUndo ? 'Undo (' + undoStack.length + ')' : 'Undo';
+    if (undoBtn.parentNode) {
+      if (anyStep) {
+        addClass(undoBtn.parentNode, 'has-steps');
+      } else {
+        removeClass(undoBtn.parentNode, 'has-steps');
+      }
     }
   }
-  
+
   if (redoBtn) {
-    if (redoStack.length > 0) {
-      redoBtn.style.display = 'block'; // ✅ Show button
-      redoBtn.disabled = false;
-      redoBtn.textContent = 'Redo (' + redoStack.length + ')';
-    } else {
-      redoBtn.style.display = 'none'; // ✅ Hide when no actions
-      redoBtn.disabled = true;
-    }
+    redoBtn.style.display = anyStep ? 'block' : 'none';
+    redoBtn.disabled = !hasRedo;
+    redoBtn.textContent = hasRedo ? 'Redo (' + redoStack.length + ')' : 'Redo';
   }
-  
-  console.log('🔄 Undo/Redo buttons updated - Undo:', undoStack.length, 'Redo:', redoStack.length);
 }
 
 

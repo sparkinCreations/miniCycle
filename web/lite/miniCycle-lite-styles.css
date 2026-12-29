@@ -339,9 +339,12 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   display: -webkit-box;
   display: -webkit-flex;
   display: flex;
-  -webkit-box-align: start;
-  -webkit-align-items: flex-start;
-  align-items: flex-start;
+  -webkit-box-align: stretch;
+  -webkit-align-items: stretch;
+  align-items: stretch;
+  -webkit-box-pack: justify;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
 }
 
 /* The card runs off the left edge, as a tab does. */
@@ -351,7 +354,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 64%;
-  padding: 10px 18px 10px 16px;
+  padding: 10px 18px 0 16px;
   border-radius: 0 20px 20px 0;
   background: #ffffff;
 }
@@ -366,33 +369,67 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   border-radius: 6px;
 }
 
+/* The card's lower row: 44px with its divider, the height of Redo beside it. */
 .cycle-line {
+  height: 44px;
   margin-top: 8px;
-  padding-top: 8px;
   border-top: 2px solid #b9e0fb;
   font-size: 14px;
   font-weight: 700;
+  line-height: 42px;
 }
 
-/* Undo above Redo, beside the card: each is hidden until it has a step. */
+/* Undo / Redo: the title card's mirror on the right edge. Undo is level with
+   the routine's name, Redo with the cycle count, one divider between them.
+   The card appears once there is a step either way; the button with no step
+   stays in place, greyed. */
 .undo-redo-slot {
-  -webkit-box-flex: 1;
-  -webkit-flex: 1 0 auto;
-  flex: 1 0 auto;
-  padding: 4px 12px 0 8px;
+  display: none;
+  -webkit-flex: none;
+  flex: none;
+  -webkit-box-orient: vertical;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  margin-left: 8px;
+  padding: 0 12px 0 14px;
+  border-radius: 20px 0 0 20px;
+  background: #ffffff;
+}
+
+.undo-redo-slot.has-steps {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
 }
 
 .undo-redo-btn {
-  height: 44px;
-  margin: 0 0 6px auto;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 4px;
   border: 0;
-  border-radius: 999px;
-  background: #ffffff;
+  border-radius: 0;
+  background: transparent;
   color: #0b1f5c;
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.undo-redo-btn:disabled {
+  color: #55678d;
+  cursor: default;
+}
+
+#undo-btn {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+}
+
+#redo-btn {
+  -webkit-flex: none;
+  flex: none;
+  height: 44px;
+  border-top: 2px solid #b9e0fb;
 }
 
 .progress-block {
@@ -1058,6 +1095,7 @@ body.stats-view .stats-head {
   background-size: 14px 14px;
 }
 
+/* Earned: the medal stays blue and its tick is green, like a checked task. */
 .badge.unlocked {
   border-color: #0b6bd3;
   background-color: #b9e0fb;
@@ -1069,7 +1107,7 @@ body.stats-view .stats-head {
 }
 
 .badge.unlocked:after {
-  background-color: #0b6bd3;
+  background-color: #1a7f37;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 }
 
@@ -1819,9 +1857,20 @@ body.dark-mode .main-menu-header-logo img {
 }
 
 body.dark-mode .title-card,
-body.dark-mode .undo-redo-btn {
+body.dark-mode .undo-redo-slot {
   background-color: #0f1626;
+}
+
+body.dark-mode .undo-redo-btn {
   color: #e6efff;
+}
+
+body.dark-mode .undo-redo-btn:disabled {
+  color: #a9bbdf;
+}
+
+body.dark-mode #redo-btn {
+  border-top-color: #2f4f8a;
 }
 
 body.dark-mode .mode-selector {
