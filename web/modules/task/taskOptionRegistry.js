@@ -10,10 +10,12 @@
  *     pluginId:  'taskTimer',               // whose routine opt-in decides visibility
  *     icon:      'play' | (ctx) => 'pause', // a name from utils/icons.js
  *     markIcon:  'clock',                   // optional; drawn small before `icon` on the task
- *                                           // rows, which says which button this is when a
- *                                           // plugin has two that play and pause (Task Timer's
- *                                           // Stopwatch and Timer). Not on the Task panel,
- *                                           // where the button's label or note says it
+ *                                           // rows (a 40px tab, task-options.css
+ *                                           // .plugin-task-btn--marked), which says which button
+ *                                           // this is when a plugin has two that play and pause.
+ *                                           // Not on the Task panel, where the button's label or
+ *                                           // note says it. Kept for that, unused since Dec 2026
+ *                                           // (Task Timer's Stopwatch and Timer had one each)
  *     labelKey:  'plugin.x' | (ctx) => key, // a defaultLabels.js key: name, title, long-press hint
  *     isPressed: (ctx) => boolean,          // optional; makes it a toggle (aria-pressed)
  *     noteId:    'taskTimer.time',          // optional; the task note (taskNoteRegistry) that shows

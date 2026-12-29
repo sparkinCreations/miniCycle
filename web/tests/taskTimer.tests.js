@@ -892,7 +892,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(intro.slides[1].titleKey, 'plugin.taskTimerIntroTimerTitle', 'the second is the Timer\'s');
         const timerPicture = intro.slides[1].render();
         equal(timerPicture.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`).textContent, '4:18', 'it shows a countdown');
-        equal(timerPicture.querySelectorAll(`.${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}`).length, 1, 'the Stopwatch drawn as the rows draw it: clock + play');
+        equal(timerPicture.querySelectorAll(`.${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}`).length, 0, 'every button one icon, as the rows draw them');
         equal(!!timerPicture.querySelector(`.${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} [data-icon="hourglass"], .${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} .icon`), true, 'and the Timer\'s hourglass, pressed');
         for (const key of ['plugin.taskTimerIntroTimeBodyHover', 'plugin.taskTimerIntroTimeBodyLongPress']) {
             if (!/Start stopwatch/.test(getLabel(key)) || /Start timer/.test(getLabel(key))) throw new Error(`${key} still names the old Start timer button`);

@@ -311,6 +311,19 @@ export async function runPluginControllerTests(resultsDiv) {
         if (button.dataset.pluginIcon !== 'pause') throw new Error('icon did not follow the state');
     });
 
+    await test('registry: a markIcon draws two icons in a wider tab — the standard kept for two-icon buttons, though none uses it now', () => {
+        const def = goodOption({ icon: 'play', markIcon: 'hourglass' });
+        const button = document.createElement('button');
+        button.className = 'task-btn';
+        applyTaskOptionState(button, def, { taskId: 'task-1', routineId: 'routine-a' });
+        if (!button.classList.contains('plugin-task-btn--marked')) throw new Error('not marked');
+        if (button.querySelectorAll('svg').length !== 2 || !button.querySelector('.plugin-task-btn-mark svg')) throw new Error('not two icons, the mark first');
+        if (button.dataset.pluginIcon !== 'hourglass+play') throw new Error(`drawn as ${button.dataset.pluginIcon}`);
+        const plain = document.createElement('button');
+        applyTaskOptionState(plain, goodOption({ icon: 'play' }), { taskId: 'task-1', routineId: 'routine-a' });
+        if (plain.classList.contains('plugin-task-btn--marked') || plain.querySelectorAll('svg').length !== 1) throw new Error('a button without a mark drew two icons');
+    });
+
     await test('registry: a throwing plugin callback cannot break the task row', () => {
         const def = goodOption({ icon: () => { throw new Error('boom'); }, labelKey: () => { throw new Error('boom'); }, isPressed: () => { throw new Error('boom'); } });
         const button = document.createElement('button');

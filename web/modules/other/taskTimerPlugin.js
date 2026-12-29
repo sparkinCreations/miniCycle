@@ -185,7 +185,7 @@ export function taskTimerIntroSlides(getState) {
      */
     /**
      * A task with its buttons open: edit, repeat, delete, then the timer's
-     * Stopwatch (clock + play / pause) and Timer (the hourglass that gives the
+     * Stopwatch (play / pause) and Timer (the hourglass that gives the
      * task its countdown) as the rows draw them, the one being used pressed;
      * under the name, its time (the countdown with its own pause).
      * @param {'stopwatch'|'countdown'} using - Which of the two is running
@@ -198,11 +198,11 @@ export function taskTimerIntroSlides(getState) {
             button.appendChild(createIconElement(icon));
             bar.appendChild(button);
         }
-        // The Stopwatch: clock + play / pause. The Timer: the hourglass alone,
-        // pressed while the task has a Timer; its play is on the countdown.
+        // The Stopwatch: play / pause. The Timer: the hourglass, pressed while
+        // the task has a Timer; its play is on the countdown.
         const counting = using === TIMER_BUTTON.COUNTDOWN;
-        const stopwatch = el('span', `${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON} ${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}${counting ? '' : ` ${DOM_CLASSES.ACTIVE}`}`);
-        stopwatch.append(createIconElement('clock', DOM_CLASSES.PLUGIN_TASK_BTN_MARK), createIconElement(counting ? 'play' : 'pause'));
+        const stopwatch = el('span', `${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}${counting ? '' : ` ${DOM_CLASSES.ACTIVE}`}`);
+        stopwatch.appendChild(createIconElement(counting ? 'play' : 'pause'));
         const timer = el('span', `${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}${counting ? ` ${DOM_CLASSES.ACTIVE}` : ''}`);
         timer.appendChild(createIconElement('hourglass'));
         bar.append(stopwatch, timer);
@@ -1806,8 +1806,9 @@ export function createTaskTimer(host, env = {}) {
 
         host.registerTaskOption({
             id: TASK_TIMER_OPTION_ID,
+            // A plain play / pause again (Dec 2026): its clock mark told it from
+            // the Timer's play, and the Timer's play is on its countdown now.
             icon: (ctx) => (isTaskRunning(ctx) ? 'pause' : 'play'),
-            markIcon: 'clock',
             labelKey: (ctx) => (isTaskRunning(ctx) ? 'plugin.taskTimerPause' : 'plugin.taskTimerStart'),
             isPressed: (ctx) => isTaskRunning(ctx),
             // The Task panel draws the time beside this button, which is then an icon.

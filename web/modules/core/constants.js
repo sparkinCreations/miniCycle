@@ -1699,7 +1699,7 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_INTRO_STOP: 'task-timer-intro-stop',
     TASK_TIMER_INTRO_TIMES: 'task-timer-intro-times',   /* a finished cycle in the Times tab */
     PLUGIN_TASK_BTN: 'plugin-task-btn',   /* a task option drawn from a plugin's definition (task/taskOptionRegistry.js) */
-    PLUGIN_TASK_BTN_MARKED: 'plugin-task-btn--marked',   /* …that draws its markIcon before its icon (clock + play) */
+    PLUGIN_TASK_BTN_MARKED: 'plugin-task-btn--marked',   /* …that draws its markIcon before its icon (the two-icon standard; unused since Dec 2026) */
     PLUGIN_TASK_BTN_MARK: 'plugin-task-btn-mark',        /* that small icon */
     PRIORITY_ACTIVE: 'priority-active',
 
