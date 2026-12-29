@@ -272,6 +272,62 @@ export async function runPluginDataTests(resultsDiv, isPartOfSuite = false) {
         if (buildFactoryResetMessage(sampleDocument(choicesOnly)) !== plain) throw new Error('a plugin with nothing saved changed the question');
     });
 
+    // === A TASK'S PLUGIN SECTION (task.plugins, Dec 2026) ===
+    await test('task.plugins: kept only as plain JSON under valid plugin ids, within the size cap', async () => {
+        const { normalizeTaskPlugins, taskPluginFields, getTaskPluginData, setTaskPluginData } = await import('../modules/utils/pluginData.js');
+        const good = normalizeTaskPlugins({ taskTimer: { countdownSeconds: 1500 }, 'bad id!': { x: 1 }, __proto__x: 1, other: null });
+        if (JSON.stringify(good) !== JSON.stringify({ taskTimer: { countdownSeconds: 1500 } })) throw new Error(`kept ${JSON.stringify(good)}`);
+        if (normalizeTaskPlugins(null) !== null || normalizeTaskPlugins([1]) !== null || normalizeTaskPlugins({}) !== null) throw new Error('nothing to keep should be null');
+        if (normalizeTaskPlugins({ taskTimer: { f: () => 1 } }) !== null) throw new Error('a function was kept');
+        if (normalizeTaskPlugins({ taskTimer: { big: 'x'.repeat(PLUGIN_STORAGE.MAX_TASK_BYTES) } }) !== null) throw new Error('over the cap was kept');
+        if (Object.keys(taskPluginFields({})).length !== 0) throw new Error('an empty key was added');
+        const task = { id: 't', text: 'x' };
+        if (!setTaskPluginData(task, 'taskTimer', { countdownSeconds: 90 })) throw new Error('not set');
+        if (getTaskPluginData(task, 'taskTimer').countdownSeconds !== 90) throw new Error('not read back');
+        if (getTaskPluginData(task, 'constructor') !== null) throw new Error('a prototype key read as a plugin');
+        if (setTaskPluginData(task, 'taskTimer', { f: () => 1 })) throw new Error('refused value reported as set');
+        setTaskPluginData(task, 'taskTimer', null);
+        if ('plugins' in task) throw new Error('removing the last value left an empty section');
+    });
+
+    await test('task.plugins: a .mcyc file carries it, and an import keeps it — checked; a file without it imports as before', async () => {
+        const { buildMcycPayload } = await import('../modules/utils/mcycPayload.js');
+        const routine = { title: 'R', tasks: [
+            { id: 't1', text: 'Read', completed: false, plugins: { taskTimer: { countdownSeconds: 1500 } } },
+            { id: 't2', text: 'Plain', completed: false }
+        ] };
+        const payload = buildMcycPayload('r', routine, { includeHistory: false });
+        if (JSON.stringify(payload.tasks[0].plugins) !== JSON.stringify({ taskTimer: { countdownSeconds: 1500 } })) throw new Error('not exported');
+        if ('plugins' in payload.tasks[1]) throw new Error('an empty key was exported');
+    });
+
+    await test('task.plugins: a recurring template carries it, follows the task, and heals from it', async () => {
+        const { buildRecurringTemplate, syncTemplateFromTask, healTemplatesFromTasks } = await import('../modules/recurring/recurringTemplate.js');
+        const template = buildRecurringTemplate({ id: 't1', text: 'Read', recurringSettings: {}, nextScheduledOccurrence: 1, plugins: { taskTimer: { countdownSeconds: 300 } } });
+        if (template.plugins.taskTimer.countdownSeconds !== 300) throw new Error('not built in');
+        const routine = { tasks: [{ id: 't1', text: 'Read', plugins: { taskTimer: { countdownSeconds: 1500 } } }], recurringTemplates: { t1: template } };
+        if (!syncTemplateFromTask(routine, 't1', { plugins: routine.tasks[0].plugins })) throw new Error('a change was not reported');
+        if (routine.recurringTemplates.t1.plugins.taskTimer.countdownSeconds !== 1500) throw new Error('not followed');
+        if (syncTemplateFromTask(routine, 't1', { plugins: routine.tasks[0].plugins })) throw new Error('the same value counted as a change');
+        delete routine.tasks[0].plugins;
+        if (healTemplatesFromTasks(routine) !== 1 || 'plugins' in routine.recurringTemplates.t1) throw new Error('heal did not follow the task');
+        const bare = buildRecurringTemplate({ id: 't2', text: 'x', recurringSettings: {}, nextScheduledOccurrence: 1 });
+        if ('plugins' in bare) throw new Error('an empty key on a template');
+    });
+
+    await test('task.plugins: the data sanitizer keeps a valid section and drops a broken one', async () => {
+        const { sanitizeImportedData, setDataSanitizerDependencies } = await import('../modules/utils/dataSanitizer.js');
+        setDataSanitizerDependencies({ sanitizeInput: (t) => t });
+        const doc = { schemaVersion: '2.6', data: { routine: { r: { id: 'r', title: 'R', tasks: [
+            { id: 'a', text: 'A', plugins: { taskTimer: { countdownSeconds: 60 } } },
+            { id: 'b', text: 'B', plugins: 'nonsense' }
+        ] } } } };
+        const result = sanitizeImportedData({ schemaVersion: '2.6', miniCycleData: JSON.stringify(doc) });
+        const tasks = JSON.parse(result.miniCycleData).data.routine.r.tasks;
+        if (tasks[0].plugins?.taskTimer?.countdownSeconds !== 60) throw new Error('a valid section was dropped');
+        if ('plugins' in tasks[1]) throw new Error('a broken section was kept');
+    });
+
     // === SUMMARY ===
     const percentage = Math.round((passed / total) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed}/${total} tests passed (${percentage}%)</h3>`;

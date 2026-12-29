@@ -1005,7 +1005,8 @@ export const PLUGIN_STORAGE = Object.freeze({
     MAX_NAMESPACES: 50,            // Plugin ids accepted in one document
     MAX_DEPTH: 32,                 // Nesting depth allowed inside one plugin's data
     MAX_SETTINGS: 20,              // On/off settings kept for one plugin (its `settings` map; pluginCatalog.js lists the ones a plugin offers)
-    MAX_BYTES: 1024 * 1024         // Serialized size of the whole section. Every AppState save rewrites the document, so this bounds what plugins add to each save; also keeps it well inside the ~5 MB localStorage quota
+    MAX_BYTES: 1024 * 1024,        // Serialized size of the whole section. Every AppState save rewrites the document, so this bounds what plugins add to each save; also keeps it well inside the ~5 MB localStorage quota
+    MAX_TASK_BYTES: 2048           // Serialized size of one task's `plugins` section (every plugin's per-task values together; Task Timer's countdown length). A task is copied into templates, .mcyc files and undo snapshots, so this stays small
 });
 
 /**

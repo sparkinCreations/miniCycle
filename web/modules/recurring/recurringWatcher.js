@@ -29,6 +29,7 @@ import { autoClearFields, getActiveRoutineId, getAutoClearSettings, getRoutine }
 import { priorityFields } from '../utils/priorityLevel.js';
 import { announce } from '../utils/announce.js';
 import { createHistoryEvent, appendHistoryEvent } from '../utils/historyEvents.js';
+import { taskPluginFields } from '../utils/pluginData.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -327,6 +328,8 @@ function buildRecurringInstance(template) {
         dueTime: template.dueDate ? (template.dueTime || null) : null,
         ...priorityFields(template),
         remindersEnabled: template.remindersEnabled === true,
+        // Plugins' per-task values come back with the task (Task Timer's countdown length).
+        ...taskPluginFields(template),
         recurring: true,
         id: template.id,
         recurringSettings: template.recurringSettings || {},

@@ -32,6 +32,7 @@
 import { DEFAULT_RECURRING_DELETE_SETTINGS } from '../core/constants.js';
 import { isPriorityLevel, getPriorityLevel } from '../utils/priorityLevel.js';
 import { autoClearFields, getAutoClear } from '../utils/cycleMode.js';
+import { normalizeTaskPlugins, taskPluginFields } from '../utils/pluginData.js';
 
 /** Schema stamp for template records. Bump only alongside a migration. */
 export const RECURRING_TEMPLATE_SCHEMA_VERSION = 2;
@@ -101,6 +102,7 @@ export function getRecurringPauseState(routine, template) {
  * @param {string|null} [fields.dueTime=null] - "HH:MM"; only kept beside a dueDate
  * @param {'high'|'medium'|'low'|null} [fields.priority=null] - Priority level
  * @param {boolean} [fields.remindersEnabled=false]
+ * @param {Object|null} [fields.plugins=null] - Plugins' per-task values (task.plugins), carried to the tasks it brings back
  * @param {Object|null} [fields.autoClear=null] - Per-mode clear map; defaults to the recurring preset
  * @param {number} [fields.occurrenceCount=0]
  * @param {number|null} [fields.lastTriggeredTimestamp=null]
@@ -117,6 +119,7 @@ export function buildRecurringTemplate({
     dueTime = null,
     priority = null,
     remindersEnabled = false,
+    plugins = null,
     autoClear = null,
     occurrenceCount = 0,
     lastTriggeredTimestamp = null,
@@ -144,6 +147,7 @@ export function buildRecurringTemplate({
         dueTime: dueDate ? (dueTime || null) : null,
         priority: isPriorityLevel(priority) ? priority : null,
         remindersEnabled,
+        ...taskPluginFields({ plugins }),
         ...autoClearFields({ settings: autoClear, defaults: DEFAULT_RECURRING_DELETE_SETTINGS }),
         occurrenceCount,
         lastTriggeredTimestamp,
@@ -167,7 +171,7 @@ export function buildRecurringTemplate({
  * Pure: mutates the draft routine inside an AppState.update producer.
  * @param {Object|null|undefined} routine - draft routine
  * @param {string} taskId
- * @param {{text?: string, dueDate?: string|null, dueTime?: string|null, priority?: string|null, remindersEnabled?: boolean}} fields
+ * @param {{text?: string, dueDate?: string|null, dueTime?: string|null, priority?: string|null, remindersEnabled?: boolean, plugins?: Object|null}} fields
  * @param {{dryRun?: boolean}} [options] - dryRun only reports whether anything differs
  * @returns {boolean} true when a template exists and at least one field differed
  */
@@ -190,6 +194,18 @@ export function syncTemplateFromTask(routine, taskId, fields, { dryRun = false }
     }
     if ('priority' in fields) put('priority', isPriorityLevel(fields.priority) ? fields.priority : null);
     if ('remindersEnabled' in fields) put('remindersEnabled', fields.remindersEnabled === true);
+    // Plugins' per-task values (Dec 2026, Task Timer's countdown length):
+    // compared as data, written as the checked section or removed.
+    if ('plugins' in fields) {
+        const next = normalizeTaskPlugins(fields.plugins);
+        if (JSON.stringify(normalizeTaskPlugins(template.plugins)) !== JSON.stringify(next)) {
+            if (!dryRun) {
+                if (next) template.plugins = next;
+                else delete template.plugins;
+            }
+            changed = true;
+        }
+    }
     return changed;
 }
 
@@ -213,7 +229,8 @@ export function healTemplatesFromTasks(routine, { dryRun = false } = {}) {
             dueDate: task.dueDate,
             dueTime: task.dueTime,
             priority: getPriorityLevel(task),
-            remindersEnabled: task.remindersEnabled === true
+            remindersEnabled: task.remindersEnabled === true,
+            plugins: task.plugins || null
         }, { dryRun });
         if (differed) healed++;
     }

@@ -145,6 +145,7 @@ export async function applyRecurringSettings(panel, buildSettingsFromPanel) {
                         dueTime: task?.dueDate ? (task.dueTime || null) : (existingTemplate?.dueTime || null),
                         priority: getPriorityLevel(task) ?? getPriorityLevel(existingTemplate),
                         remindersEnabled: task?.remindersEnabled || existingTemplate?.remindersEnabled || false,
+                        plugins: task?.plugins || existingTemplate?.plugins || null,
                         autoClear: getAutoClearSettings(task)
                             || getAutoClearSettings(existingTemplate)
                             || null,

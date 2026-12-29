@@ -105,6 +105,7 @@ export function activateTaskRecurringState(cycle, taskId, normalizedSettings, ca
         dueDate: task?.dueDate || null,
         dueTime: task?.dueTime || null,
         remindersEnabled: task?.remindersEnabled || false,
+        plugins: task?.plugins || cycle.recurringTemplates[taskId]?.plugins || null,
         nextScheduledOccurrence: calculateNextOccurrenceFn(normalizedSettings, Date.now())
     });
 }

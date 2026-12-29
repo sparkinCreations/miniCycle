@@ -11,7 +11,8 @@
 
 import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
-import { getPluginNamespace, getPluginSetting, isValidPluginId, setPluginNamespace } from '../utils/pluginData.js';
+import { getPluginNamespace, getPluginSetting, isValidPluginId, setPluginNamespace, getTaskPluginData, setTaskPluginData } from '../utils/pluginData.js';
+import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
 import { registerTaskOption, refreshTaskOption } from '../task/taskOptionRegistry.js';
 import { registerRoutineFooter, renderRoutineFooters } from '../ui/routineFooterRegistry.js';
 import { registerHistoryTab, refreshHistoryTab, getHistoryTab } from '../features/historyTabRegistry.js';
@@ -461,6 +462,57 @@ class PluginManager {
                     });
                     if (!written) console.warn(`Plugin ${pluginId}: data was not saved (invalid or over the size limit)`);
                 }, immediate, PLUGIN_WRITE);
+                return written;
+            },
+
+            /**
+             * This plugin's value ON A TASK (task.plugins[pluginId], utils/pluginData.js):
+             * part of how the routine is set up, so it travels with the task —
+             * templates, .mcyc files, duplicates. Task Timer's countdown length.
+             * @param {string} routineId
+             * @param {string} taskId
+             * @returns {*} The value, or null when the task has none (or is gone)
+             */
+            getTaskData: (routineId, taskId) => {
+                const routine = getRoutine(readState(), routineId);
+                const task = Array.isArray(routine?.tasks) ? routine.tasks.find(t => t && t.id === taskId) : null;
+                return getTaskPluginData(task, pluginId);
+            },
+
+            /**
+             * Change this plugin's value on one task. `producer` receives a COPY of
+             * the value (null when there is none) and returns the new one, or null
+             * to remove it. Only this plugin's own key is written, and a recurring
+             * task's template follows, so the task comes back with it. Nothing is
+             * written when the plugin is not turned on here, the task is gone, the
+             * producer throws, or the value is not plain JSON within
+             * PLUGIN_STORAGE.MAX_TASK_BYTES. Like updateData, not an Undo step.
+             * @param {string} routineId
+             * @param {string} taskId
+             * @param {Function} producer
+             * @returns {Promise<boolean>} True when the value was written
+             */
+            updateTaskData: async (routineId, taskId, producer) => {
+                const AppState = getAppState();
+                if (!AppState || typeof AppState.update !== 'function' || typeof producer !== 'function') return false;
+                let written = false;
+                await AppState.update(state => {
+                    if (!getPluginNamespace(state, pluginId)) return;
+                    const routine = getRoutine(state, routineId);
+                    const task = Array.isArray(routine?.tasks) ? routine.tasks.find(t => t && t.id === taskId) : null;
+                    if (!task) return;
+                    let next;
+                    try {
+                        const current = getTaskPluginData(task, pluginId);
+                        next = producer(current === null ? null : JSON.parse(JSON.stringify(current)));
+                    } catch (error) {
+                        console.error(`Plugin ${pluginId}: task data update failed`, error);
+                        return;
+                    }
+                    written = setTaskPluginData(task, pluginId, next === undefined ? null : next);
+                    if (written) syncTemplateFromTask(routine, taskId, { plugins: task.plugins || null });
+                    else console.warn(`Plugin ${pluginId}: task data was not saved (invalid or over the size limit)`);
+                }, true, PLUGIN_WRITE);
                 return written;
             },
 

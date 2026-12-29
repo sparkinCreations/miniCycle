@@ -156,6 +156,81 @@ export function getPluginSetting(state, pluginId, settingId, fallback = false) {
 }
 
 /**
+ * A task's plugin section (`task.plugins`, Dec 2026): what a plugin keeps ON A
+ * TASK, as part of how the routine is set up — Task Timer's countdown length:
+ *
+ *   task.plugins = { <pluginId>: <plain JSON> }
+ *
+ * Unlike a plugin's namespace (its running data: times, history), this travels
+ * with the task wherever the task goes: recurring templates and the tasks they
+ * bring back, .mcyc files, duplicates, imports, backups. It is optional and
+ * additive: a task without it is complete, an older version (or a device
+ * without the plugin) carries it untouched or skips it, and nothing core reads
+ * it. A plugin writes only its own key, through host.updateTaskData().
+ *
+ * @param {*} value
+ * @returns {Object|null} The section kept (valid plugin ids, plain JSON, within
+ *   PLUGIN_STORAGE.MAX_TASK_BYTES), or null when there is nothing to keep
+ */
+export function normalizeTaskPlugins(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const out = {};
+    let kept = 0;
+    for (const id of Object.keys(value)) {
+        if (kept >= PLUGIN_STORAGE.MAX_NAMESPACES || !isValidPluginId(id)) continue;
+        const data = value[id];
+        if (data === undefined || data === null || !isJsonSafe(data)) continue;
+        out[id] = JSON.parse(JSON.stringify(data));
+        kept++;
+    }
+    if (kept === 0) return null;
+    return JSON.stringify(out).length <= PLUGIN_STORAGE.MAX_TASK_BYTES ? out : null;
+}
+
+/**
+ * `{ plugins }` to spread into a task (or template) built from `source`, or
+ * nothing when `source` has no section to carry — so a task never gains an
+ * empty key.
+ * @param {Object|null|undefined} source - a task or template
+ * @returns {Object}
+ */
+export function taskPluginFields(source) {
+    const plugins = normalizeTaskPlugins(source && source.plugins);
+    return plugins ? { plugins } : {};
+}
+
+/**
+ * @param {Object|null|undefined} task
+ * @param {string} pluginId
+ * @returns {*} That plugin's value on the task, or null
+ */
+export function getTaskPluginData(task, pluginId) {
+    const plugins = task && task.plugins && typeof task.plugins === 'object' ? task.plugins : null;
+    return plugins && isValidPluginId(pluginId) && Object.prototype.hasOwnProperty.call(plugins, pluginId)
+        ? plugins[pluginId] : null;
+}
+
+/**
+ * Set (or with null, remove) one plugin's value on a task, in place.
+ * @param {Object} task
+ * @param {string} pluginId
+ * @param {*} data - plain JSON, or null to remove it
+ * @returns {boolean} False when it could not be kept (not plain JSON, over the size)
+ */
+export function setTaskPluginData(task, pluginId, data) {
+    if (!task || typeof task !== 'object' || !isValidPluginId(pluginId)) return false;
+    const next = { ...(normalizeTaskPlugins(task.plugins) || {}) };
+    if (data === null || data === undefined) delete next[pluginId];
+    else if (isJsonSafe(data)) next[pluginId] = JSON.parse(JSON.stringify(data));
+    else return false;
+    const kept = normalizeTaskPlugins(next);
+    if (data !== null && data !== undefined && (!kept || !Object.prototype.hasOwnProperty.call(kept, pluginId))) return false;
+    if (kept) task.plugins = kept;
+    else delete task.plugins;
+    return true;
+}
+
+/**
  * Validate a whole `plugins` section (as found in a document or a backup).
  * @param {*} section
  * @returns {{section: Object|null, rejected: string[]}} section is null when

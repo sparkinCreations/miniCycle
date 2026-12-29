@@ -29,6 +29,7 @@
  * @property {number} [schemaVersion=2] - Per-task shape version (the code writes the number `2`; routineLoader repairs missing/invalid stamps to `2`). Distinct from the document's `schemaVersion` string `"2.5"`.
  * @property {string} [createdAt] - ISO timestamp of creation
  * @property {string|null} [completedAt=null] - ISO timestamp of completion or null
+ * @property {Object<string, *>} [plugins] - Plugins' per-task values, each plugin its own key (utils/pluginData.js normalizeTaskPlugins; Task Timer: { countdownSeconds }); travels with the task (templates, .mcyc, duplicates); absent = none
  * @property {Object.<string, boolean>} [autoClear] - Clear on Reset / Marked for Clearing per mode: `{ cycle, todo, ...any later mode }`. One OPEN map; there is no derived mirror (utils/cycleMode.js)
  * @example
  * const task = {

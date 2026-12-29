@@ -163,6 +163,17 @@ export async function runRecurringWatcherTests(resultsDiv) {
         eq((as.get().data.routine.c1.history?.events || []).length, 0, 'no entry');
     });
 
+    await test('a recreated instance comes back with the plugins\' per-task values (Task Timer\'s countdown length)', async () => {
+        const as = cycleState({ t1: dueTemplate('t1', { plugins: { taskTimer: { countdownSeconds: 1500 } } }) }, []);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: as }));
+        await mod.catchUpMissedRecurringTasks();
+        eq(JSON.stringify(as.get().data.routine.c1.tasks[0].plugins), JSON.stringify({ taskTimer: { countdownSeconds: 1500 } }), 'carried');
+        const bare = cycleState({ t2: dueTemplate('t2') }, []);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: bare }));
+        await mod.catchUpMissedRecurringTasks();
+        eq('plugins' in bare.get().data.routine.c1.tasks[0], false, 'a template without them adds no empty key');
+    });
+
     await test('a recreated instance clears in EVERY mode, whatever the template map says', async () => {
         // A recurring pin is one choice for all modes, so a single false key
         // would spawn the task already pinned — and paused (Oct 2026).

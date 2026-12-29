@@ -28,6 +28,7 @@ import { getRoutines, setActiveRoutineId } from '../utils/cycleMode.js';
 import { GlobalUtils } from '../utils/globalUtils.js';
 import { isPriorityLevel, getLegacyPriorityLevel, getLevelForColor, collectSwatchSets } from '../utils/priorityLevel.js';
 import { THEME_DEFINITIONS } from '../labels/themes.js';
+import { taskPluginFields } from '../utils/pluginData.js';
 
 // Every theme's swatches, so a 2.5 file's colour — picked under any theme — maps
 // to its level (utils/priorityLevel.js).
@@ -841,7 +842,9 @@ export async function processImportedData(fileContent) {
                  typeof autoClearMap.todo === 'boolean')
                     ? autoClearMap
                     : (task.recurring === true ? { cycle: true, todo: true } : { cycle: false, todo: true }),
-            schemaVersion: 2
+            schemaVersion: 2,
+            // Plugins' per-task values, checked (plain JSON, known-shaped ids, size-capped).
+            ...taskPluginFields(task)
         };
 
         // Validate task structure (DataValidator provides additional validation if available)
@@ -878,6 +881,7 @@ export async function processImportedData(fileContent) {
                     dueTime: task.dueTime || null,
                     priority: task.priority,
                     remindersEnabled: task.remindersEnabled || false,
+                    plugins: task.plugins || null,
                     recurringSettings: structuredClone(task.recurringSettings),
                     nextScheduledOccurrence: nextOccurrence
                 });
@@ -1057,6 +1061,7 @@ export async function processImportedData(fileContent) {
             dueTime: validateImportedTime(imported.dueTime, importedDueDate(imported.dueDate)),
             ...orphanPriority,
             remindersEnabled: imported.remindersEnabled === true,
+            plugins: imported.plugins || null,
             recurringSettings: orphanSettings,
             nextScheduledOccurrence: orphanNextOccurrence
         });
