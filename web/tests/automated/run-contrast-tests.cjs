@@ -1256,6 +1256,8 @@ async function runTaskTimerPass(page, serious) {
     const STRIP = '.task-timer-strip';
     const LINE = '#help-window .task-timer-line';
     const NOTE = '#taskList .task-timer-note';
+    const COUNTDOWN = '#taskList .task-timer-countdown';
+    const SET_DIALOG = 'dialog.countdown-dialog[open]';
     const HISTORY = '#history-modal-dialog[open]';
     const TIMES = `${HISTORY} .task-timer-history`;
     const startTimer = () => page.evaluate(() => document.querySelector('#taskList .task .plugin-task-btn').click());
@@ -1296,7 +1298,9 @@ async function runTaskTimerPass(page, serious) {
     };
     const measure = async (label, sel, minLines) => {
         try {
-            const lines = sel === HISTORY ? await historyLines(sel, minLines) : await stripLines(sel, minLines);
+            const lines = sel === HISTORY ? await historyLines(sel, minLines)
+                : sel === SET_DIALOG ? await measureDialogText(page, sel)
+                : await stripLines(sel, minLines);
             if (lines.length < minLines) throw new Error(`only ${lines.length} lines found`);
             const failing = lines.filter(l => l.ratio < l.min);
             const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
@@ -1315,10 +1319,20 @@ async function runTaskTimerPass(page, serious) {
         await closeAllDialogs(page);
         if (await page.evaluate(() => document.body.classList.contains('focus-mode'))) await leaveFocus(page);
         await page.evaluate(() => document.querySelector('#taskList .customize-btn').click());
-        await page.waitForSelector('[data-plugin-add="taskTimer"], [data-plugin-toggle="taskTimer"]', { timeout: 10000 });
+        // Added, Task Timer's box has Remove and a checkbox for each of its two
+        // buttons (Stopwatch, on by default, and Timer), not one plugin-wide
+        // checkbox (Dec 2026). The Timer is checked as well, so its countdown
+        // and its Set timer / Reset button on the row are measured with the
+        // stopwatch time (both are .task-timer-note). The Stopwatch stays the
+        // row's first plugin button, the one startTimer presses.
+        await page.waitForSelector('[data-plugin-add="taskTimer"], [data-plugin-remove="taskTimer"]', { timeout: 10000 });
         await page.evaluate(() => document.querySelector('[data-plugin-add="taskTimer"]')?.click());
-        await page.waitForSelector('[data-plugin-toggle="taskTimer"]', { timeout: 15000 });
+        await page.waitForSelector('[data-plugin-remove="taskTimer"]', { timeout: 15000 });
+        await page.waitForSelector('[data-plugin-choice-toggle="taskTimer.countdown"]', { timeout: 10000 });
+        await page.evaluate(() => { const box = document.querySelector('[data-plugin-choice-toggle="taskTimer.countdown"]'); if (!box.checked) box.click(); });
+        await page.waitForFunction(() => document.querySelector('[data-plugin-choice-toggle="taskTimer.countdown"]')?.checked, null, { timeout: 10000 });
         await closeAllDialogs(page);
+        await page.waitForSelector('#taskList .task-timer-countdown', { timeout: 10000 });
         await startTimer();
         // The customizer's tip (10s) may be next in the Help window's queue.
         await page.waitForSelector(LINE, { timeout: 25000 });
@@ -1358,11 +1372,25 @@ async function runTaskTimerPass(page, serious) {
             // The timed task's row: the page may be scrolled down to the Help window.
             await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), NOTE);
             await measure(`${theme.name} / task time`, NOTE, 1);
+            // The Timer's countdown on the same row: its time and its Set timer /
+            // Reset button (Dec 2026). A second .task-timer-note, so NOTE never reaches it.
+            await measure(`${theme.name} / countdown`, COUNTDOWN, 2);
             await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), LINE);
             await enterFocus(page);
             await lineBack();
             await measure(`${theme.name} / timer line (Focus View)`, LINE, 3);
             await leaveFocus(page);
+        }
+        // The Set timer dialog (Dec 2026), opened with the row's own Set timer
+        // button, in light and dark like every other dialog.
+        for (const theme of THEMES.slice(0, 2)) {
+            await useTheme(theme);
+            await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), COUNTDOWN);
+            await page.evaluate(s => document.querySelector(`${s} .task-timer-countdown-btn`).click(), COUNTDOWN);
+            await page.waitForSelector(SET_DIALOG, { timeout: 10000 });
+            await page.waitForTimeout(400);
+            await measure(`${theme.name} / Set timer dialog`, SET_DIALOG, 8);
+            await closeAllDialogs(page);
         }
         // Strip on: switched on where the user does it, Personalization → Layout
         // (under Task Timer in Customize Task Buttons until Dec 2026).
