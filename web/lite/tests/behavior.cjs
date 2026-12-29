@@ -178,6 +178,28 @@ test('menu confirms: Delete All, Reset Stats (Escape keeps), Try Full Version (c
         'cancel does not switch to the full version');
 });
 
+// Old Safari in private mode has localStorage but rejects every write. Until
+// Dec 2026 the theme toggle, the mode selector and Try Full Version wrote
+// unguarded, so the throw stopped each of them part-way (no redirect at all).
+test('storage that rejects writes: theme, mode and Try Full Version still work', async ({ open }) => {
+    const { page } = await open();
+    await page.route('**/miniCycle.html?*', (route) => route.fulfill({ contentType: 'text/html', body: '<title>full</title>' }));
+    await page.evaluate(() => {
+        Storage.prototype.setItem = function () { throw new Error('QuotaExceededError'); };
+    });
+
+    await page.locator('#quick-dark-toggle').click();
+    assert(await page.evaluate(() => document.body.className.indexOf('dark-mode') !== -1), 'dark mode applied');
+    assertEqual(await page.locator('#quick-dark-toggle').getAttribute('aria-label'), 'Switch to light mode', 'toggle label follows');
+
+    await setMode(page, 'manual-cycle');
+    await page.locator('#completeAll').waitFor({ state: 'visible' });
+
+    await menuAction(page, 'try-full-version');
+    await page.locator('#confirm-dialog-ok').click();
+    await page.waitForURL(/miniCycle\.html\?.*source=lite/, { timeout: 8000 });
+});
+
 test('feedback modal: Cancel sits in the footer, below the fields (overlap regression)', async ({ open }) => {
     const { page } = await open();
     await menuAction(page, 'open-feedback-modal');

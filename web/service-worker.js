@@ -412,11 +412,16 @@ var CSS_FILES = [
 ];
 // __BUILD_CSS_PRECACHE_END__
 
-// Lite version shell (smaller precache)
+// Lite version shell (smaller precache). Everything the Lite page loads that
+// CORE does not already hold: Lite is the offline emergency shell, so a user
+// can land on it without ever having opened it online (test:sw pins the list).
 var LITE_SHELL = [
   './lite/miniCycle-lite.html',
   './lite/miniCycle-lite-styles.css',
-  './lite/miniCycle-lite-scripts.js'
+  './lite/miniCycle-lite-polish.css',
+  './lite/miniCycle-lite-scripts.js',
+  './assets/images/logo/miniCycle_lite_top_half.png',
+  './assets/images/logo/taskcycle_logo_blackandwhite_transparent.png'
 ];
 
 // (A LAZY_CACHE_ON_USE list lived here until v2.312 — it was documentation

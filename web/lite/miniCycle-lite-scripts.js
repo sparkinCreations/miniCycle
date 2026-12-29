@@ -73,6 +73,19 @@ function detectDeviceCapabilities() {
 }
 
 var deviceCapabilities = detectDeviceCapabilities();
+
+// Storage can be present and still throw: old Safari in private mode rejects
+// every setItem, and a browser with site data blocked throws on the read too.
+// A preference that cannot be saved must not stop the action that set it.
+function safeGetItem(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function safeSetItem(key, value) {
+  try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
+}
+function safeRemoveItem(key) {
+  try { localStorage.removeItem(key); return true; } catch (e) { return false; }
+}
 console.log('📱 miniCycle Lite Mode Activated for maximum compatibility!');
 
 
@@ -250,7 +263,7 @@ function initializeBadgeSystem() {
   }, 1000);
   
   // ✅ If no lifetime stats exist, initialize to 0
-  if (getLifetimeCompletedTasks() === 0 && localStorage.getItem('miniCycleLiteLifetimeCompleted') === null) {
+  if (getLifetimeCompletedTasks() === 0 && safeGetItem('miniCycleLiteLifetimeCompleted') === null) {
     try {
       localStorage.setItem('miniCycleLiteLifetimeCompleted', '0');
       console.log('🏅 Initialized lifetime completed tasks counter');
@@ -556,7 +569,7 @@ function setupModeSelector() {
     console.log('🎛️ Mode changing to:', newMode, 'from:', sourceSelector ? sourceSelector.id : 'unknown');
     
     // ✅ Save to localStorage
-    localStorage.setItem('miniCycleLiteMode', newMode);
+    safeSetItem('miniCycleLiteMode', newMode);
 
     // ✅ Leaving Auto Cycle (or re-selecting it) during the completion
     // celebration must not let the queued reset run.
@@ -776,7 +789,7 @@ function getCurrentCycleMode() {
   }
   
   // ✅ Fallback: check localStorage for saved preference
-  var savedMode = localStorage.getItem('miniCycleLiteMode');
+  var savedMode = safeGetItem('miniCycleLiteMode');
   return savedMode || 'auto-cycle'; // ✅ CHANGE from 'manual-cycle' to 'auto-cycle'
 }
 
@@ -1311,7 +1324,7 @@ function autoSave() {
       title: (titleElement ? titleElement.textContent : null) || "My Tasks",
       tasks: tasks,
       autoReset: true,
-      cycleCount: parseInt(localStorage.getItem("miniCycleLiteCount"), 10) || 0,
+      cycleCount: parseInt(safeGetItem("miniCycleLiteCount"), 10) || 0,
       lastSaved: new Date().getTime()
     };
 
@@ -1330,7 +1343,7 @@ function loadMiniCycle() {
     return;
   }
 
-  var savedData = localStorage.getItem("miniCycleLite");
+  var savedData = safeGetItem("miniCycleLite");
   
   if (!savedData) {
     console.log('📱 No saved data found - starting fresh');
@@ -3241,7 +3254,7 @@ function setupBasicTheme() {
   var darkToggle = document.getElementById('quick-dark-toggle');
   
   // Apply saved theme or default
-  var savedTheme = localStorage.getItem('miniCycleLiteTheme') || 'default';
+  var savedTheme = safeGetItem('miniCycleLiteTheme') || 'default';
   var isDarkMode = savedTheme === 'dark';
   
   // ✅ Apply theme class
@@ -3275,7 +3288,7 @@ function toggleTheme() {
   if (isDark) {
     // ✅ Switching to light mode
     removeClass(document.body, 'dark-mode');
-    localStorage.setItem('miniCycleLiteTheme', 'default');
+    safeSetItem('miniCycleLiteTheme', 'default');
     if (darkToggle) {
       darkToggle.textContent = '🌙'; // Moon emoji for light mode
       darkToggle.setAttribute('aria-label', 'Switch to dark mode');
@@ -3284,7 +3297,7 @@ function toggleTheme() {
   } else {
     // ✅ Switching to dark mode
     addClass(document.body, 'dark-mode');
-    localStorage.setItem('miniCycleLiteTheme', 'dark');
+    safeSetItem('miniCycleLiteTheme', 'dark');
     if (darkToggle) {
       darkToggle.textContent = '☀️'; // Sun emoji for dark mode
       darkToggle.setAttribute('aria-label', 'Switch to light mode');
@@ -3387,8 +3400,8 @@ function switchToFullVersion() {
   );
 
   // Set localStorage flag to override device detection
-  localStorage.setItem('miniCycleForceFullVersion', 'true');
-  localStorage.setItem('miniCycleShouldUseLite_' + currentVersion, 'false');
+  safeSetItem('miniCycleForceFullVersion', 'true');
+  safeSetItem('miniCycleShouldUseLite_' + currentVersion, 'false');
   
   // ✅ Clear only full version files from cache
   if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
@@ -3513,14 +3526,14 @@ function setupMenuButtons() {
   var notifLabel = document.getElementById('toggle-notifications-label');
   if (notifBtn && notifLabel) {
     // Set initial label from saved preference
-    var notifPref = localStorage.getItem('miniCycleLiteNotifications');
+    var notifPref = safeGetItem('miniCycleLiteNotifications');
     var isOff = notifPref === 'off';
     notifLabel.textContent = 'Notifications: ' + (isOff ? 'Off' : 'On');
 
     notifBtn.addEventListener('click', function() {
-      var currentlyOff = localStorage.getItem('miniCycleLiteNotifications') === 'off';
+      var currentlyOff = safeGetItem('miniCycleLiteNotifications') === 'off';
       if (currentlyOff) {
-        localStorage.removeItem('miniCycleLiteNotifications');
+        safeRemoveItem('miniCycleLiteNotifications');
         notifLabel.textContent = 'Notifications: On';
         // Briefly re-enable to show confirmation
         showNotification('Notifications turned on', 'success');
@@ -3528,7 +3541,7 @@ function setupMenuButtons() {
         // Show message before disabling
         showNotification('Notifications turned off', 'info');
         setTimeout(function() {
-          localStorage.setItem('miniCycleLiteNotifications', 'off');
+          safeSetItem('miniCycleLiteNotifications', 'off');
           notifLabel.textContent = 'Notifications: Off';
         }, 500);
       }
