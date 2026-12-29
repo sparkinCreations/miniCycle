@@ -1,3 +1,7 @@
+## [2.739] - 2026-12-29
+- Lite: accessibility audit, and an empty state that follows the mode
+
+
 ## [2.738] - 2026-12-29
 - Lite: the page is a blue so pale it is nearly white
 - Lite: a view change that can be seen
