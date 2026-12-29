@@ -246,6 +246,7 @@ console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
   updateProgressBar();
   setupBasicEventListeners();
   setupModeSelector();
+  setupModeMenu();
   setupMenuSystem();
   setupBasicTheme();
   setupBasicSwipe();
@@ -599,6 +600,7 @@ function setupModeSelector() {
   if (desktopSelect) desktopSelect.value = savedMode;
   if (mobileSelect) mobileSelect.value = savedMode;
   updateHelpForMode(savedMode);
+  updateModeMenu(savedMode);
   
   // ✅ Create a unified change handler
   function handleModeChange(newMode, sourceSelector) {
@@ -623,6 +625,7 @@ function setupModeSelector() {
     updateCompleteAllButtonText();
     checkCompleteAllButton();
     updateHelpForMode(newMode);
+    updateModeMenu(newMode);
     
     // ✅ Show feedback
     
@@ -697,6 +700,119 @@ function getModeDisplayName(mode) {
 }
 
 // ✅ Highlight the help popup's description of the mode in use
+// ==========================================
+// 🔽 MODE MENU
+// ==========================================
+// Lite's own menu for the mode, in place of the system's picker: three rows,
+// each with what the mode does, opening upward from the mode tab. The
+// <select> stays in the page as the value the rest of the script reads, and
+// choosing a row sets it and fires its change event, so there is one code
+// path for a mode change. If this setup never runs, the <select> is the tab.
+
+function updateModeMenu(mode) {
+  var label = document.getElementById('mode-button-label');
+  var options = document.querySelectorAll('.mode-option');
+  for (var i = 0; i < options.length; i++) {
+    var current = options[i].getAttribute('data-mode') === mode;
+    options[i].setAttribute('aria-checked', current ? 'true' : 'false');
+    if (current) {
+      addClass(options[i], 'mode-option-current');
+      if (label) label.textContent = options[i].getAttribute('data-label');
+    } else {
+      removeClass(options[i], 'mode-option-current');
+    }
+  }
+}
+
+function isModeMenuOpen() {
+  var menuEl = document.getElementById('mode-menu');
+  return !!menuEl && menuEl.style.display !== 'none';
+}
+
+function openModeMenu() {
+  var menuEl = document.getElementById('mode-menu');
+  var button = document.getElementById('mode-button');
+  if (!menuEl || !button) return;
+  menuEl.style.display = 'block';
+  button.setAttribute('aria-expanded', 'true');
+  var helpWindow = document.getElementById('help-window');
+  if (helpWindow) helpWindow.style.display = 'none'; // the two open in the same place
+  var current = menuEl.querySelector('.mode-option-current') || menuEl.querySelector('.mode-option');
+  if (current) { try { current.focus(); } catch (e) {} }
+}
+
+function closeModeMenu(returnFocus) {
+  var menuEl = document.getElementById('mode-menu');
+  var button = document.getElementById('mode-button');
+  if (!menuEl || menuEl.style.display === 'none') return;
+  menuEl.style.display = 'none';
+  if (button) {
+    button.setAttribute('aria-expanded', 'false');
+    if (returnFocus) { try { button.focus(); } catch (e) {} }
+  }
+}
+
+function setupModeMenu() {
+  var menuEl = document.getElementById('mode-menu');
+  var button = document.getElementById('mode-button');
+  var select = document.getElementById('mode-selector');
+  if (!menuEl || !button || !select) return;
+  var options = menuEl.querySelectorAll('.mode-option');
+
+  button.addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (isModeMenuOpen()) {
+      closeModeMenu(false);
+    } else {
+      openModeMenu();
+    }
+  });
+  button.addEventListener('keydown', function(e) {
+    var key = e.keyCode || e.which;
+    if (key === 38 || key === 40) { // Arrow up / down opens it, as a menu button does
+      e.preventDefault();
+      openModeMenu();
+    }
+  });
+
+  for (var i = 0; i < options.length; i++) {
+    (function(option, index) {
+      option.addEventListener('click', function(e) {
+        e.stopPropagation();
+        var mode = option.getAttribute('data-mode');
+        closeModeMenu(true);
+        if (select.value !== mode) {
+          select.value = mode;
+          triggerEvent(select, 'change');
+        }
+      });
+      option.addEventListener('keydown', function(e) {
+        var key = e.keyCode || e.which;
+        if (key === 40 || key === 38) { // Arrow down / up moves through the rows
+          e.preventDefault();
+          var next = options[(index + (key === 40 ? 1 : options.length - 1)) % options.length];
+          try { next.focus(); } catch (err) {}
+        } else if (key === 27) { // Escape
+          e.preventDefault();
+          e.stopPropagation();
+          closeModeMenu(true);
+        } else if (key === 9) { // Tab leaves the menu, so it closes
+          closeModeMenu(false);
+        }
+      });
+    })(options[i], i);
+  }
+
+  document.addEventListener('click', function(e) {
+    if (isModeMenuOpen() && !closestParent(e.target, '#mode-menu')) {
+      closeModeMenu(false);
+    }
+  });
+
+  // From here the menu is the tab; the stylesheet hides the <select>.
+  addClass(document.body, 'has-mode-menu');
+}
+
 function updateHelpForMode(mode) {
   var helpWindow = document.getElementById('help-window');
   if (!helpWindow) return;
@@ -4691,6 +4807,7 @@ function showStatsPanel() {
     removeClass(taskView, 'show');
     addClass(taskView, 'hide');
     addClass(document.body, 'stats-view');
+    closeModeMenu(false);
     var statsRoutineTitle = document.getElementById('stats-routine-title');
     var routineTitle = document.getElementById('mini-cycle-title');
     if (statsRoutineTitle && routineTitle) {

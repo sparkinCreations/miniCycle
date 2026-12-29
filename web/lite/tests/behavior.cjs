@@ -427,7 +427,7 @@ test('toast rests on the dock: clear of the routine header, the tabs and the bar
         const below = await page.locator(selector).boundingBox();
         return { gap: below.y - (toast.y + toast.height), toast };
     };
-    const tasks = await gapAbove('#mode-selector');
+    const tasks = await gapAbove('#mode-button');
     assert(tasks.gap >= 0 && tasks.gap <= 16, `toast should sit 0–16px above the dock tabs (gap ${tasks.gap.toFixed(1)}px)`);
     const head = await page.locator('.routine-head').boundingBox();
     assert(tasks.toast.y > head.y + head.height, 'toast does not cover the routine header');
@@ -438,7 +438,7 @@ test('toast rests on the dock: clear of the routine header, the tabs and the bar
 
     await page.locator('.dot[data-view="tasks"]').click();
     await page.locator('#focus-toggle').click();
-    const focus = await gapAbove('#mode-selector');
+    const focus = await gapAbove('#mode-button');
     assert(focus.gap >= 0 && focus.gap <= 16, `in focus view the toast sits 0–16px above the dock tabs (gap ${focus.gap.toFixed(1)}px)`);
 });
 
@@ -459,6 +459,7 @@ test('no toast for an action whose result is on screen (add, check, flag, move, 
     await setMode(page, 'todo-mode');
     await page.locator('#quick-dark-toggle').click();
     await page.locator('#focus-toggle').click();
+    await page.locator('#focus-toggle').click(); // back out: full screen has no Add task
     await page.locator('#open-add-task-modal').click();
     await page.locator('#modalTaskInput').fill('Walk dog');
     await page.keyboard.press('Enter');
@@ -580,6 +581,87 @@ async function contrastWalk(page, { emptyState }) {
             assert(failures.length === 0, `${failures.length} of ${measured} below minimum:\n      ` + failures.join('\n      '));
         });
     });
+});
+
+// ─── Mode menu and full screen ──────────────────────────────────────────────
+
+test('mode menu: opens from the tab, says what each mode does, ticks the current one, and sets the mode', async ({ open }) => {
+    const { page } = await open();
+    const menu = page.locator('#mode-menu');
+    const button = page.locator('#mode-button');
+    assert(!(await menu.isVisible()), 'menu starts closed');
+    assert(!(await page.locator('#mode-selector').isVisible()), 'the system dropdown is not shown once the menu is set up');
+    assertEqual((await button.textContent()).trim(), 'Auto Cycle', 'tab names the current mode');
+
+    await button.click();
+    assert(await menu.isVisible(), 'menu opens');
+    assertEqual(await button.getAttribute('aria-expanded'), 'true', 'tab says it is expanded');
+    const rows = await page.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#mode-menu .mode-option'), (o) => ({
+        name: o.querySelector('strong').textContent,
+        note: o.querySelector('.mode-option-note').textContent.length > 15,
+        checked: o.getAttribute('aria-checked'),
+        focused: document.activeElement === o,
+    })));
+    assertEqual(rows, [
+        { name: 'Auto Cycle', note: true, checked: 'true', focused: true },
+        { name: 'Manual Cycle', note: true, checked: 'false', focused: false },
+        { name: 'To-Do', note: true, checked: 'false', focused: false },
+    ], 'rows');
+
+    // Keyboard: down to Manual Cycle, Enter chooses it, focus returns to the tab.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    assert(!(await menu.isVisible()), 'choosing closes the menu');
+    assertEqual((await button.textContent()).trim(), 'Manual Cycle', 'tab follows');
+    assertEqual(await page.evaluate(() => [document.getElementById('mode-selector').value, localStorage.getItem('miniCycleLiteMode'), document.activeElement.id]),
+        ['manual-cycle', 'manual-cycle', 'mode-button'], 'mode set, saved, focus back on the tab');
+    await page.locator('#completeAll').waitFor({ state: 'visible' });
+
+    // Escape and a click elsewhere both close it without changing anything.
+    await button.click();
+    await page.keyboard.press('Escape');
+    assert(!(await menu.isVisible()), 'Escape closes');
+    await button.click();
+    await page.locator('#taskList').click({ position: { x: 300, y: 5 } });
+    assert(!(await menu.isVisible()), 'a click outside closes');
+    assertEqual((await button.textContent()).trim(), 'Manual Cycle', 'mode unchanged');
+});
+
+test('full screen: progress and cycles stay, the bar goes, and a swipe still reaches Stats', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle', viewport: { width: 375, height: 812 } });
+    await page.evaluate(() => localStorage.setItem('miniCycleLiteCycles', '7'));
+    await page.reload();
+    await waitForReady(page);
+    await checkTask(page, 0);
+    await page.locator('#focus-toggle').click();
+    const seen = await page.evaluate(() => {
+        const shown = (sel) => { const e = document.querySelector(sel); return !!e && e.getBoundingClientRect().height > 0; };
+        return {
+            progress: document.getElementById('progress-label').textContent,
+            progressShown: shown('#progress-label'),
+            cycles: document.querySelector('.cycle-count').textContent.replace(/\s+/g, ' ').trim(),
+            cyclesShown: shown('.cycle-count'),
+            bar: shown('.footer-nav-row'),
+            modeTab: shown('#mode-button'),
+            completeAll: shown('#completeAll'),
+        };
+    });
+    assertEqual(seen, { progress: '1 of 4 tasks complete', progressShown: true, cycles: '7 cycles', cyclesShown: true,
+        bar: false, modeTab: true, completeAll: true }, 'full screen');
+
+    const row = await page.locator('#taskList .task').nth(2).boundingBox();
+    const y = row.y + row.height / 2;
+    await page.mouse.move(row.x + 280, y);
+    await page.mouse.down();
+    await page.mouse.move(row.x + 60, y, { steps: 8 });
+    await page.mouse.up();
+    assert((await getState(page)).statsShowing, 'a sideways drag opens Stats with no bar');
+    const box = await page.locator('#stats-panel').boundingBox();
+    await page.mouse.move(box.x + 60, box.y + 200);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 280, box.y + 200, { steps: 8 });
+    await page.mouse.up();
+    assert(!(await getState(page)).statsShowing, '...and the other way comes back');
 });
 
 // ─── New-look notice ────────────────────────────────────────────────────────

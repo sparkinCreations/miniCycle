@@ -525,25 +525,51 @@ window.addEventListener('appinstalled', function () {
 <footer id="footer-container" role="contentinfo">
   <div class="dock-inner">
     <div id="help-window" class="help-window" role="complementary" aria-label="Help information">
-      <h4>miniCycle lite</h4>
-      <!-- data-help-mode matches the mode selector values; updateHelpForMode()
-           dims the modes not in use. Button names must match the Complete
-           All button's text (getCompleteButtonText). -->
-      <p class="help-mode" data-help-mode="auto-cycle"><strong>Auto Cycle:</strong> Tasks reset when all are checked</p>
-      <p class="help-mode" data-help-mode="manual-cycle"><strong>Manual Cycle:</strong> Tasks reset with Start New Cycle</p>
-      <p class="help-mode" data-help-mode="todo-mode"><strong>To-Do:</strong> Clear Completed removes checked tasks</p>
-      <p class="help-extra">Completed cycles and cleared tasks earn Stats badges.</p>
-      <p class="help-tips">Hold a task to drag it into place</p>
+      <h4>How miniCycle lite works</h4>
+      <!-- data-help-mode matches the mode values; updateHelpForMode() marks
+           the mode in use. Button names must match the Complete All
+           button's text (getCompleteButtonText). -->
+      <p class="help-mode" data-help-mode="auto-cycle"><strong>Auto Cycle:</strong> Tasks reset by themselves when all are checked</p>
+      <p class="help-mode" data-help-mode="manual-cycle"><strong>Manual Cycle:</strong> Tasks reset when you press Start New Cycle</p>
+      <p class="help-mode" data-help-mode="todo-mode"><strong>To-Do:</strong> Clear Completed removes the checked tasks</p>
+      <ul class="help-list">
+        <li>Tap a task to check it</li>
+        <li>Press and hold a task, then drag it, to move it</li>
+        <li>The three dots edit, flag or delete a task</li>
+        <li>Swipe sideways for Stats and badges</li>
+        <li>The tab at the bottom left changes the mode</li>
+        <li>The square icon at the top is full screen</li>
+      </ul>
+    </div>
+
+    <!-- ✅ Mode menu: opens upward from the mode tab. The <select> below stays
+         the control the script reads; the menu sets it. A browser where the
+         menu's script did not run keeps the plain <select> as its tab. -->
+    <div id="mode-menu" class="mode-menu" role="menu" aria-label="Task completion mode" style="display: none;">
+      <button class="mode-option" role="menuitemradio" aria-checked="false" data-mode="auto-cycle" data-label="Auto Cycle">
+        <span class="mode-option-tick"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="mode-option-text"><strong>Auto Cycle</strong><span class="mode-option-note">Tasks reset by themselves when all are checked</span></span>
+      </button>
+      <button class="mode-option" role="menuitemradio" aria-checked="false" data-mode="manual-cycle" data-label="Manual Cycle">
+        <span class="mode-option-tick"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="mode-option-text"><strong>Manual Cycle</strong><span class="mode-option-note">Tasks reset when you press Start New Cycle</span></span>
+      </button>
+      <button class="mode-option" role="menuitemradio" aria-checked="false" data-mode="todo-mode" data-label="To-Do">
+        <span class="mode-option-tick"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <span class="mode-option-text"><strong>To-Do</strong><span class="mode-option-note">Clear Completed removes the checked tasks</span></span>
+      </button>
     </div>
     <div class="dock-tabs">
       <div class="dock-tabs-left">
+        <button id="mode-button" class="mode-button dock-tab" aria-haspopup="true" aria-expanded="false" aria-controls="mode-menu" aria-label="Task completion mode">
+          <span id="mode-button-label">Auto Cycle</span><svg class="icon mode-button-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+        </button>
         <label for="mode-selector" class="sr-only">Task completion mode</label>
-        <select id="mode-selector" class="mode-selector dock-tab" aria-describedby="mode-selector-desc">
+        <select id="mode-selector" class="mode-selector dock-tab">
           <option value="auto-cycle">Auto Cycle</option>
           <option value="manual-cycle">Manual Cycle</option>
           <option value="todo-mode">To-Do</option>
         </select>
-        <span id="mode-selector-desc" class="sr-only">Auto Cycle resets tasks automatically when all are checked. Manual Cycle resets them when you press Start New Cycle. To-Do Mode removes checked tasks when you press Clear Completed.</span>
       </div>
       <button id="completeAll"
               class="complete-all-btn dock-tab"

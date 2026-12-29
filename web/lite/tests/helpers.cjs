@@ -134,10 +134,18 @@ async function taskOption(page, index, buttonClass) {
     await row.locator('.' + buttonClass).click();
 }
 
-/** Select a mode through the visible selector for the current layout. */
+/**
+ * Choose a mode the way a person does: web Lite through its mode menu (tab,
+ * then a row), the Chrome Edition through whichever <select> its layout shows.
+ */
 async function setMode(page, mode) {
-    const desktop = await page.locator('#mode-selector').isVisible();
-    await page.selectOption(desktop ? '#mode-selector' : '#mobile-mode-selector', mode);
+    if (await page.locator('#mode-button').count()) {
+        await page.locator('#mode-button').click();
+        await page.locator(`#mode-menu .mode-option[data-mode="${mode}"]`).click();
+    } else {
+        const desktop = await page.locator('#mode-selector').isVisible();
+        await page.selectOption(desktop ? '#mode-selector' : '#mobile-mode-selector', mode);
+    }
     await page.waitForTimeout(150);
 }
 
