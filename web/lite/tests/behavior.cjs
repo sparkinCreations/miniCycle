@@ -713,6 +713,27 @@ test('full screen: progress and cycles stay, the bar goes, and a swipe still rea
     assert(!(await getState(page)).statsShowing, '...and the other way comes back');
 });
 
+test('changing view: the incoming view animates in from its own side and settles in place', async ({ open }) => {
+    const { page } = await open();
+    const playing = (sel) => page.evaluate((s) => {
+        const style = getComputedStyle(document.querySelector(s));
+        return { name: style.animationName, seconds: parseFloat(style.animationDuration) };
+    }, sel);
+    await page.locator('.dot[data-view="stats"]').click();
+    assertEqual(await playing('#stats-panel'), { name: 'liteViewFromRight', seconds: 0.2 }, 'Stats comes in from the right');
+    await page.locator('.dot[data-view="tasks"]').click();
+    assertEqual(await playing('#task-view'), { name: 'liteViewFromLeft', seconds: 0.2 }, 'Tasks comes in from the left');
+    await page.waitForTimeout(350);
+    const settled = await page.evaluate(() => {
+        const view = document.getElementById('task-view');
+        const style = getComputedStyle(view);
+        return { opacity: style.opacity, left: Math.round(view.getBoundingClientRect().left - document.querySelector('.app-shell').getBoundingClientRect().left) };
+    });
+    assertEqual(settled, { opacity: '1', left: 0 }, 'the view ends fully visible and in place');
+    await checkTask(page, 0);
+    assertEqual(checkedPattern(await getState(page)), '1000', 'and works');
+});
+
 test('keyboard: right and left arrows switch Tasks and Stats, but not while typing or in a menu', async ({ open }) => {
     const { page } = await open();
     const stats = async () => (await getState(page)).statsShowing;

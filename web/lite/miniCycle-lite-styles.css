@@ -593,6 +593,55 @@ body.stats-view .dock-tabs {
   display: block;
 }
 
+/* Changing view: the one coming in slides a short way from its own side and
+   fades up (Stats from the right, Tasks from the left), and its header fades
+   in. A fifth of a second; a browser without CSS animations just switches. */
+#stats-panel.show {
+  -webkit-animation: liteViewFromRight 0.2s ease;
+  animation: liteViewFromRight 0.2s ease;
+}
+
+#task-view.show {
+  -webkit-animation: liteViewFromLeft 0.2s ease;
+  animation: liteViewFromLeft 0.2s ease;
+}
+
+.routine-head,
+body.stats-view .stats-head {
+  -webkit-animation: liteFadeIn 0.2s ease;
+  animation: liteFadeIn 0.2s ease;
+}
+
+@-webkit-keyframes liteViewFromRight {
+  0% { opacity: 0; -webkit-transform: translate(18px, 0); }
+  100% { opacity: 1; -webkit-transform: translate(0, 0); }
+}
+
+@keyframes liteViewFromRight {
+  0% { opacity: 0; transform: translate(18px, 0); }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
+
+@-webkit-keyframes liteViewFromLeft {
+  0% { opacity: 0; -webkit-transform: translate(-18px, 0); }
+  100% { opacity: 1; -webkit-transform: translate(0, 0); }
+}
+
+@keyframes liteViewFromLeft {
+  0% { opacity: 0; transform: translate(-18px, 0); }
+  100% { opacity: 1; transform: translate(0, 0); }
+}
+
+@-webkit-keyframes liteFadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes liteFadeIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
 .task-list-container {
   padding: 0 16px;
 }
