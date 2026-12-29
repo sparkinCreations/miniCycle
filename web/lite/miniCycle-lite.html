@@ -109,7 +109,7 @@ if ('serviceWorker' in navigator) {
     deferredPrompt = e;
     setTimeout(function () {
       if (typeof showNotification === 'function') {
-        showNotification('Install miniCycle Lite for offline access and faster loading!', 'info', 6000);
+        showNotification('Install miniCycle lite for offline access and faster loading!', 'info', 6000);
       }
     }, 30000);
   });
@@ -199,7 +199,7 @@ function showUpdateAvailableLite(registration) {
         });
       } else {
         // Fallback for very old devices
-        if (window.confirm('New miniCycle Lite version available!\n\nUpdate now to get the latest features and improvements?')) {
+        if (window.confirm('New miniCycle lite version available!\n\nUpdate now to get the latest features and improvements?')) {
           updateServiceWorkerLite(registration);
         } else {
           setTimeout(function () {
@@ -214,7 +214,7 @@ function showUpdateAvailableLite(registration) {
 
   function showAppCachedNotificationLite() {
     if (typeof showNotification === 'function') {
-      showNotification('miniCycle Lite is now available offline!', 'success', 4000);
+      showNotification('miniCycle lite is now available offline!', 'success', 4000);
     }
     setTimeout(function () { checkCacheStatus(); }, 1000);
   }
@@ -300,7 +300,7 @@ window.installApp = function() {
       deferredPrompt.prompt();
       deferredPrompt.userChoice.then(function(result) {
         if (result.outcome === 'accepted' && typeof showNotification === 'function') {
-          showNotification('miniCycle Lite installed successfully!', 'success', 4000);
+          showNotification('miniCycle lite installed successfully!', 'success', 4000);
         }
         deferredPrompt = null;
       });
@@ -336,7 +336,7 @@ window.addEventListener('appinstalled', function () {
 <!-- Initial App Loader -->
 <div id="app-loader">
   <img src="../assets/images/logo/minicycle_logo_icon.png" alt="Loading..." class="loader-logo" data-hide-on-error>
-  <div class="loader-text">Loading miniCycle Lite...</div>
+  <div class="loader-text">Loading miniCycle lite...</div>
 </div>
 
 <!-- Loading Overlay for Operations -->
@@ -424,7 +424,7 @@ window.addEventListener('appinstalled', function () {
     <div class="main-menu-header-logo">
       <img src="../assets/images/logo/logo.png" alt="" width="22" height="22" data-hide-on-error>
     </div>
-    <div class="main-menu-header">miniCycle Lite</div>
+    <div class="main-menu-header">miniCycle lite</div>
     <div id="current-date" class="current-date"></div>
     <button id="close-main-menu" class="close-btn menu-close-btn" aria-label="Close menu" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
@@ -522,7 +522,7 @@ window.addEventListener('appinstalled', function () {
 <footer id="footer-container" role="contentinfo">
   <div class="dock-inner">
     <div id="help-window" class="help-window" role="complementary" aria-label="Help information">
-      <h4>miniCycle Lite</h4>
+      <h4>miniCycle lite</h4>
       <!-- data-help-mode matches the mode selector values; updateHelpForMode()
            dims the modes not in use. Button names must match the Complete
            All button's text (getCompleteButtonText). -->
@@ -561,7 +561,7 @@ window.addEventListener('appinstalled', function () {
     </div>
     <ul class="footer-links">
       <li>&copy; 2026 <a href="https://sparkincreations.com" target="_blank" rel="noopener">sparkinCreations</a></li>
-      <li>• <a href="../pages/product.html" class="footer-product-link">miniCycle Lite</a> •</li>
+      <li>• <a href="../pages/product.html" class="footer-product-link">miniCycle lite</a> •</li>
     </ul>
   </div>
 </footer>
@@ -651,16 +651,17 @@ window.addEventListener('appinstalled', function () {
   <div class="add-task-modal-overlay"></div>
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
-      <h3 id="new-look-title">miniCycle Lite has a new look</h3>
+      <h3 id="new-look-title">miniCycle lite has a new look</h3>
       <button id="close-new-look" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <p class="new-look-intro">Your tasks and stats are just as you left them. A few things have moved:</p>
-      <ul class="tips-list">
-        <li><strong>Add task</strong>, <strong>Stats</strong> and help are in the bar at the bottom</li>
-        <li>The mode (Auto Cycle, Manual Cycle, To-Do) is the tab at the bottom left</li>
-        <li><strong>Undo</strong> and <strong>Redo</strong> appear beside your routine's name</li>
-        <li>Dark mode, focus view and the menu are the three icons at the top right</li>
+      <!-- Each line carries the icon the control itself wears. -->
+      <ul class="new-look-list">
+        <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span><strong>Add task</strong>, <strong>Stats</strong> and help are in the bar at the bottom</span></li>
+        <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></span><span>The mode (Auto Cycle, Manual Cycle, To-Do) is the tab at the bottom left</span></li>
+        <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3"/></svg></span><span><strong>Undo</strong> and <strong>Redo</strong> appear beside your routine's name</span></li>
+        <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></span><span>Dark mode, focus view and the menu are the three icons at the top right</span></li>
       </ul>
     </div>
     <div class="add-task-modal-footer confirm-dialog-footer">
@@ -685,7 +686,7 @@ window.addEventListener('appinstalled', function () {
       <!-- Honeypot Spam Protection -->
       <input type="checkbox" name="botcheck" style="display: none;" tabindex="-1">
       <div class="feedback-modal-body">
-        <p>Help us improve miniCycle Lite! Share your thoughts, report bugs, or suggest features.</p>
+        <p>Help us improve miniCycle lite! Share your thoughts, report bugs, or suggest features.</p>
         <label for="feedback-text" class="sr-only">Your feedback</label>
         <textarea id="feedback-text" name="message" placeholder="Your feedback..." rows="4" required></textarea>
         <label for="feedback-email" class="sr-only">Email (optional)</label>
@@ -813,7 +814,7 @@ window.addEventListener('appinstalled', function () {
     var hd = el('div','mc-modal-hd','App Update Available');
     var bd = el('div','mc-modal-bd');
     bd.innerHTML =
-      '<div class="mc-pill">miniCycle Lite</div>' +
+      '<div class="mc-pill">miniCycle lite</div>' +
       '<p>A new version is ready to install.</p>' +
       '<ul style="margin:8px 0 0 18px;line-height:1.4;">' +
         '<li>New features & improvements</li>' +
