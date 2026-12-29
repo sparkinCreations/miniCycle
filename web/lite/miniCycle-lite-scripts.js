@@ -100,6 +100,11 @@ var LITE_ICONS = {
   sun: liteIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
 };
 
+// NOTIFICATIONS: only for what the page does not already show. A message is
+// for a refusal ("Please enter a task"), a failure, an achievement, or a "nothing
+// happened, and here is why". An action whose result is on screen (a task
+// added, moved, flagged, a mode or theme changed, an undo) gets none.
+
 // "1 cycle", "3 cycles": the first badge is at 1.
 function countOf(count, word) {
   return count + ' ' + word + (count === 1 ? '' : 's');
@@ -561,7 +566,6 @@ function setupMobileInputOverlay() {
     addTask(cleanText, false, true);
     
     // ✅ Success feedback
-    showNotification('Task added successfully!', 'success');
     
     // ✅ Hide overlay
     hideMobileInputOverlay();
@@ -619,7 +623,6 @@ function setupModeSelector() {
     updateHelpForMode(newMode);
     
     // ✅ Show feedback
-    showNotification('Mode changed to: ' + getModeDisplayName(newMode), 'info');
     
     console.log('✅ Mode successfully changed to:', newMode);
   }
@@ -1212,7 +1215,6 @@ function moveTaskUp(taskItem) {
     taskList.insertBefore(taskItem, previousSibling);
     autoSave();
     updateMoveButtonsVisibility();
-    showNotification("Task moved up", "info");
   }
 }
 
@@ -1225,7 +1227,6 @@ function moveTaskDown(taskItem) {
     taskList.insertBefore(nextSibling, taskItem);
     autoSave();
     updateMoveButtonsVisibility();
-    showNotification("Task moved down", "info");
   }
 }
 
@@ -1294,7 +1295,6 @@ function toggleTaskPriority(taskItem) {
       removeClass(priorityBtn, 'active');
     }
     console.log('📝 Task priority removed');
-    showNotification('Priority removed', 'info');
   } else {
     // ✅ Add high priority
     addClass(taskItem, 'high-priority');
@@ -1306,7 +1306,6 @@ function toggleTaskPriority(taskItem) {
       addClass(priorityBtn, 'active');
     }
     console.log('⚠️ Task marked as high priority');
-    showNotification('Marked as high priority', 'warning');
   }
 
   // ✅ Save changes
@@ -2502,7 +2501,6 @@ function removeTaskConfirmed(taskItem) {
     setTimeout(showEmptyState, 100); // Small delay to ensure DOM is updated
   }
 
-  showNotification("Task deleted", "info");
 }
 
 function editTask(taskItem) {
@@ -2797,7 +2795,6 @@ function saveEditTaskModal() {
     saveUndoState('edit');
     taskText.textContent = cleanText;
     autoSave();
-    showNotification('Task updated', 'success');
   }
 
   closeEditTaskModal();
@@ -2886,7 +2883,6 @@ function checkForAutoReset() {
         resetAllTasks();
         incrementCycleCount();
         showCycleCompletionAnimation();
-        showNotification('New cycle started automatically!', 'info');
       }, 1500); // 1.5 second delay for user to see completion
     }
   }
@@ -3167,7 +3163,6 @@ function handleAddTask() {
     }
     
     // ✅ Success feedback
-    showNotification("Task added", "success");
     
   } else {
     showNotification("Please enter a task", "warning");
@@ -3211,7 +3206,6 @@ function handleCompleteAll() {
     if (cycleMode === 'todo' || cycleMode === 'todo-mode') {
       if (completedTasks > 0) {
         deleteCompletedTasks();
-        showNotification("Completed tasks cleared!", "success");
       } else {
         showNotification("No completed tasks to clear", "info");
       }
@@ -3234,7 +3228,6 @@ function handleCompleteAll() {
       }
 
       if (cycleMode !== 'auto' && cycleMode !== 'auto-cycle') {
-        showNotification("All tasks completed!", "success");
       }
     }
   }
@@ -3260,7 +3253,6 @@ function handleAllTasksComplete(mode) {
       resetAllTasks();
       incrementCycleCount();
       showCycleCompletionAnimation();
-      showNotification('Cycle completed! Tasks reset automatically.', 'success');
       break;
       
     case 'manual':
@@ -3269,14 +3261,12 @@ function handleAllTasksComplete(mode) {
       resetAllTasks();
       incrementCycleCount();
       showCycleCompletionAnimation();
-      showNotification('New cycle started! All tasks have been reset.', 'success');
       break;
       
     case 'todo':
     case 'todo-mode':
       // ✅ TO-DO MODE: Delete all completed tasks
       deleteCompletedTasks();
-      showNotification('Completed tasks cleared!', 'success');
       break;
       
     default:
@@ -3284,7 +3274,6 @@ function handleAllTasksComplete(mode) {
       // Default to manual behavior
       resetAllTasks();
       incrementCycleCount();
-      showNotification('New cycle started!', 'success');
   }
   
   // ✅ Update UI after handling completion
@@ -3402,7 +3391,6 @@ function toggleTheme() {
     }
   }
   
-  showNotification('Theme changed to ' + (isDark ? 'light' : 'dark') + ' mode', 'info');
 }
 // ==========================================
 // 📱 MENU SYSTEM
@@ -3632,15 +3620,9 @@ function setupMenuButtons() {
       if (currentlyOff) {
         safeRemoveItem('miniCycleLiteNotifications');
         notifLabel.textContent = 'Notifications: On';
-        // Briefly re-enable to show confirmation
-        showNotification('Notifications turned on', 'success');
       } else {
-        // Show message before disabling
-        showNotification('Notifications turned off', 'info');
-        setTimeout(function() {
-          safeSetItem('miniCycleLiteNotifications', 'off');
-          notifLabel.textContent = 'Notifications: Off';
-        }, 500);
+        safeSetItem('miniCycleLiteNotifications', 'off');
+        notifLabel.textContent = 'Notifications: Off';
       }
     });
   }
@@ -3682,7 +3664,6 @@ function deleteAllTasks() {
   updateProgressBar();
   checkCompleteAllButton();
   autoSave();
-  showNotification('All tasks deleted', 'info');
 }
 
 function updateCurrentDate() {
@@ -3732,7 +3713,6 @@ function clearCompletedTasks() {
   autoSave();
 
   if (uncheckedCount > 0) {
-    showNotification('Unchecked ' + uncheckedCount + ' completed task' + (uncheckedCount === 1 ? '' : 's'), 'success');
   } else {
     showNotification('No completed tasks to uncheck', 'info');
   }
@@ -3779,13 +3759,6 @@ function setupFocusToggle() {
     btn.setAttribute('aria-pressed', enable ? 'true' : 'false');
     try { localStorage.setItem(FOCUS_MODE_KEY, enable ? 'on' : 'off'); } catch (e) {}
 
-    if (typeof showNotification === 'function') {
-      showNotification(
-        enable ? 'Focus view on' : 'Focus view off',
-        'info',
-        1500
-      );
-    }
   });
 }
 
@@ -3960,7 +3933,6 @@ function performUndo() {
   checkCompleteAllButton();
   autoSave();
   
-  showNotification('Undid: ' + previousState.action, 'success');
   console.log('↩️ Undo performed:', previousState.action);
 }
 
@@ -3994,7 +3966,6 @@ function performRedo() {
   checkCompleteAllButton();
   autoSave();
   
-  showNotification('Redid action', 'success');
   console.log('↪️ Redo performed');
 }
 
@@ -4202,8 +4173,6 @@ function handleFeedbackSubmission(e) {
           var emailInput = document.querySelector('input[name="email"]');
           if (emailInput) emailInput.value = '';
 
-          // ✅ Show success notification
-          showNotification('Feedback sent successfully! Thank you!', 'success');
 
           // ✅ Auto-close modal after 3 seconds
           setTimeout(function() {
@@ -4962,15 +4931,8 @@ function closeAddTaskModal(addTasks) {
     // ✅ Save after all tasks added
     autoSave();
 
-    // ✅ Show success notification
-    var count = pendingModalTasks.length;
-    var message = count === 1 ? 'Task added!' : count + ' tasks added!';
-    showNotification(message, 'success');
-
     // ✅ Hide empty state if it was showing
     hideEmptyState();
-
-    console.log('✅ Added ' + count + ' tasks from modal');
   }
 
   // ✅ Reset state

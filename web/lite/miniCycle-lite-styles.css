@@ -1539,16 +1539,26 @@ body.stats-view .stats-head {
 
 /* ── 10. Toasts and update prompt ──────────────────────────────────────────── */
 
-/* Just under the header row, so a toast never covers the dock. */
+/* A message is a strip resting on the dock: it reads as the dock's own status
+   line and covers neither the routine's header nor the controls. `bottom` is
+   the dock's height in each state (links 29 + bar 62 + tabs 44, plus a gap);
+   it is fixed to the window, not placed in the dock, so that it stays above a
+   dialog's dimming when a dialog is what it is talking about. */
 .mc-toast-wrap {
   position: fixed;
-  top: 64px;
-  top: calc(64px + constant(safe-area-inset-top));
-  top: calc(64px + env(safe-area-inset-top));
-  right: 12px;
-  left: 12px;
+  right: 8px;
+  bottom: 143px;
+  left: 8px;
   z-index: 400;
   pointer-events: none;
+}
+
+body.stats-view .mc-toast-wrap {
+  bottom: 99px; /* no tabs on the Stats view */
+}
+
+body.focus-mode .mc-toast-wrap {
+  bottom: 114px; /* no footer line in focus view */
 }
 
 .mc-toast {
@@ -1558,21 +1568,35 @@ body.stats-view .stats-head {
   -webkit-box-align: center;
   -webkit-align-items: center;
   align-items: center;
-  max-width: 440px;
+  max-width: 704px;
   margin: 0 auto;
-  padding: 6px 6px 6px 14px;
-  border-radius: 20px;
-  background: #0b1f5c;
-  color: #ffffff;
-  -webkit-box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+  padding: 0 0 0 12px;
+  border: 2px solid #b9e0fb;
+  border-radius: 12px;
+  background: #e6f3fd;
+  color: #0b1f5c;
   pointer-events: auto;
 }
 
+/* The icon carries the kind of message. */
 .mc-toast-icon {
   -webkit-flex: none;
   flex: none;
   margin-right: 10px;
+  color: #0b6bd3;
+}
+
+.mc-toast.success .mc-toast-icon {
+  color: #1a7f37;
+}
+
+.mc-toast.warning .mc-toast-icon,
+.mc-toast.error .mc-toast-icon {
+  color: #b3261e;
+}
+
+.mc-toast.error {
+  border-color: #b3261e;
 }
 
 .mc-toast-body {
@@ -1580,6 +1604,7 @@ body.stats-view .stats-head {
   -webkit-flex: 1 1 auto;
   flex: 1 1 auto;
   min-width: 0;
+  padding: 8px 0;
   font-size: 14px;
   font-weight: 700;
 }
@@ -1593,7 +1618,7 @@ body.stats-view .stats-head {
   border: 0;
   border-radius: 20px;
   background: transparent;
-  color: #ffffff;
+  color: #0b1f5c;
   font-size: 24px;
   line-height: 1;
 }
@@ -1736,10 +1761,6 @@ body.focus-mode .header-btn .focus-icon-collapse {
   .dock-inner {
     max-width: 720px;
     margin: 0 auto;
-  }
-
-  .mc-toast-wrap {
-    top: 68px;
   }
 }
 
@@ -1922,9 +1943,35 @@ body.dark-mode .modal-danger-btn {
   color: #3b0b07;
 }
 
-body.dark-mode .footer-nav-row,
-body.dark-mode .mc-toast {
+body.dark-mode .footer-nav-row {
   background: #060b18;
+}
+
+body.dark-mode .mc-toast {
+  border-color: #2f4f8a;
+  background: #1a2540;
+  color: #e6efff;
+}
+
+body.dark-mode .mc-toast-close {
+  color: #e6efff;
+}
+
+body.dark-mode .mc-toast-icon {
+  color: #5aa9ff;
+}
+
+body.dark-mode .mc-toast.success .mc-toast-icon {
+  color: #5fd08a;
+}
+
+body.dark-mode .mc-toast.warning .mc-toast-icon,
+body.dark-mode .mc-toast.error .mc-toast-icon {
+  color: #ff9d94;
+}
+
+body.dark-mode .mc-toast.error {
+  border-color: #ff9d94;
 }
 
 body.dark-mode .footer-nav-row {

@@ -341,16 +341,59 @@ test('high-priority icon sits after the text; task names stay aligned', async ({
     assertEqual(Math.round(text.x), Math.round(otherText.x), 'task name aligned with other rows');
 });
 
-test('toast appears just below the header row, clear of the dock (phone)', async ({ open }) => {
-    const { page } = await open({ viewport: { width: 375, height: 812 }, notifications: true });
-    await page.evaluate(() => window.showNotification('Test toast', 'info', 0));
-    await page.waitForTimeout(400);
-    const bar = await page.locator('.lite-header').boundingBox();
-    const toast = await page.locator('.mc-toast').boundingBox();
-    const dock = await page.locator('.footer-nav-row').boundingBox();
-    const gap = toast.y - (bar.y + bar.height);
-    assert(gap >= 0 && gap <= 16, `toast should sit 0–16px under the header row (gap ${gap.toFixed(1)}px)`);
-    assert(toast.y + toast.height < dock.y, 'toast does not reach the dock');
+// A message rests on the dock. Before Dec 2026 it floated over the routine's
+// name and progress, the first thing a person reads.
+test('toast rests on the dock: clear of the routine header, the tabs and the bar (phone)', async ({ open }) => {
+    const { page } = await open({ viewport: { width: 375, height: 812 }, notifications: true, mode: 'manual-cycle' });
+    const gapAbove = async (selector) => {
+        await page.evaluate(() => window.showNotification('Test toast', 'info', 0));
+        await page.waitForTimeout(300);
+        const toast = await page.locator('.mc-toast').boundingBox();
+        const below = await page.locator(selector).boundingBox();
+        return { gap: below.y - (toast.y + toast.height), toast };
+    };
+    const tasks = await gapAbove('#mode-selector');
+    assert(tasks.gap >= 0 && tasks.gap <= 16, `toast should sit 0–16px above the dock tabs (gap ${tasks.gap.toFixed(1)}px)`);
+    const head = await page.locator('.routine-head').boundingBox();
+    assert(tasks.toast.y > head.y + head.height, 'toast does not cover the routine header');
+
+    await page.locator('.dot[data-view="stats"]').click();
+    const stats = await gapAbove('.footer-nav-row');
+    assert(stats.gap >= 0 && stats.gap <= 16, `on Stats the toast sits 0–16px above the bar (gap ${stats.gap.toFixed(1)}px)`);
+
+    await page.locator('.dot[data-view="tasks"]').click();
+    await page.locator('#focus-toggle').click();
+    const focus = await gapAbove('#mode-selector');
+    assert(focus.gap >= 0 && focus.gap <= 16, `in focus view the toast sits 0–16px above the dock tabs (gap ${focus.gap.toFixed(1)}px)`);
+});
+
+// One message per action was the old habit. A message is for what the page
+// does not already show.
+test('no toast for an action whose result is on screen (add, check, flag, move, mode, theme, undo)', async ({ open }) => {
+    const { page } = await open({ notifications: true, mode: 'manual-cycle' });
+    await page.evaluate(() => {
+        window.__toasts = [];
+        const original = window.showNotification;
+        window.showNotification = function (message) { window.__toasts.push(message); return original.apply(this, arguments); };
+    });
+    await checkTask(page, 0);
+    await taskOption(page, 1, 'priority-btn');
+    await taskOption(page, 1, 'move-down-btn');
+    await page.locator('#undo-btn').click();
+    await page.locator('#redo-btn').click();
+    await setMode(page, 'todo-mode');
+    await page.locator('#quick-dark-toggle').click();
+    await page.locator('#focus-toggle').click();
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Walk dog');
+    await page.keyboard.press('Enter');
+    await page.locator('#done-adding-tasks').click();
+    assertEqual(await page.evaluate(() => window.__toasts), [], 'toasts shown');
+
+    // A refusal still speaks.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalAddTask').click();
+    assertEqual(await page.evaluate(() => window.__toasts), ['Please enter a task'], 'an empty task is still refused out loud');
 });
 
 // ─── Image fallback & contrast (Dec 2026) ───────────────────────────────────────
@@ -517,6 +560,17 @@ test('standards: web Lite script is ES5 and the stylesheet stays inside the old-
     sources.forEach(([name, code]) => {
         try { acorn.parse(code, { ecmaVersion: 5 }); } catch (e) { problems.push(`${name}: not ES5 (${e.message})`); }
     });
+    // A name nothing defines parses fine and throws when its line runs. Dec 2026:
+    // a removed `var count` left one reader behind, and Done in Add Tasks threw.
+    const { Linter } = require('eslint');
+    const browser = ['window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'console', 'setTimeout', 'clearTimeout',
+        'setInterval', 'clearInterval', 'MutationObserver', 'XMLHttpRequest', 'FormData', 'MessageChannel', 'Storage', 'confirm',
+        'caches', 'history', 'location', 'showNotification'];
+    const globals = {};
+    browser.forEach((name) => { globals[name] = 'writable'; });
+    new Linter().verify(sources[0][1], { languageOptions: { ecmaVersion: 5, sourceType: 'script', globals }, rules: { 'no-undef': 'error' } })
+        .forEach((msg) => problems.push(`script line ${msg.line}: ${msg.message}`));
+
     // ES5 syntax can still call what an old browser lacks: these need a guard or a helper.
     const js = sources[0][1].replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     [/\.forEach\(/, /Object\.(keys|assign|entries|values)\b/, /\.(includes|startsWith|endsWith|padStart|repeat|find|findIndex)\(/,
