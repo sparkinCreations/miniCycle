@@ -3984,8 +3984,52 @@ function resetAllTasks() {
 // ✅ ADD cycle completion animation:
 // The pop-up in the middle of the screen. A finished cycle shows a green tick;
 // kind 'cleared' (To-Do mode's Clear Completed) shows a blue broom.
+function prefersReducedMotion() {
+  try {
+    return !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) { return false; }
+}
+
+// A finished cycle: the logo turns once, like a coin (the full app's mark).
+function triggerLogoSpin() {
+  var headerLogo = document.querySelector('.header-logo');
+  if (!headerLogo) return;
+  removeClass(headerLogo, 'task-completed-glow'); // the turn has its own glow
+  removeClass(headerLogo, 'logo-spin');
+  headerLogo.offsetHeight; // restart the animation if it is already playing
+  addClass(headerLogo, 'logo-spin');
+  setTimeout(function() {
+    removeClass(headerLogo, 'logo-spin');
+  }, 700); // just past the turn in the stylesheet
+}
+
+// Clearing completed tasks: a blue line passes down the logo and back up (the
+// full app's mark for clearing). The line is laid over the logo where it is on
+// screen; nothing is drawn if the logo is out of sight or motion is reduced.
+function triggerLogoScan() {
+  var headerLogo = document.querySelector('.header-logo');
+  if (!headerLogo || !headerLogo.getBoundingClientRect || prefersReducedMotion()) return;
+  var rect = headerLogo.getBoundingClientRect();
+  if (!rect.width || rect.bottom <= 0) return;
+  var line = document.createElement('div');
+  line.className = 'logo-scan-line';
+  line.setAttribute('aria-hidden', 'true');
+  line.style.left = (rect.left - 2) + 'px';
+  line.style.top = (rect.top - 1) + 'px';
+  line.style.width = (rect.width + 4) + 'px';
+  document.body.appendChild(line);
+  setTimeout(function() {
+    if (line.parentNode) line.parentNode.removeChild(line);
+  }, 900); // just past the pass in the stylesheet
+}
+
 function showCycleCompletionAnimation(kind) {
   var cleared = kind === 'cleared';
+  if (cleared) {
+    triggerLogoScan();
+  } else {
+    triggerLogoSpin();
+  }
   var animation = document.createElement('div');
   animation.className = 'cycle-complete-animation' + (cleared ? ' cleared' : '');
   // Looks come from .cycle-complete-animation in the stylesheet.

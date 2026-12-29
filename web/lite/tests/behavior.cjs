@@ -870,6 +870,31 @@ test('add tasks: Done adds what is still in the box, and a task keeps its quotes
     await page.locator('#confirm-dialog-cancel').click();
 });
 
+// The full app's marks, on Lite's logo: a finished cycle turns it like a coin,
+// and clearing completed tasks passes a blue line down it and back.
+test('logo: a finished cycle turns it once, and clearing completed tasks scans it', async ({ open }) => {
+    const { page } = await open({ mode: 'auto-cycle' });
+    for (let i = 0; i < 4; i++) await checkTask(page, i);
+    await page.waitForFunction(() => document.querySelector('.header-logo').classList.contains('logo-spin'), null, { timeout: 4000 });
+    assertEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.header-logo')).animationName), 'liteLogoFlip', 'the logo turns');
+    await page.waitForTimeout(900);
+    assert(!(await page.evaluate(() => document.querySelector('.header-logo').classList.contains('logo-spin'))), 'and comes to rest');
+
+    const todo = await open({ mode: 'todo-mode' });
+    await checkTask(todo.page, 0);
+    await todo.page.locator('#completeAll').click();
+    const line = await todo.page.evaluate(() => {
+        const el = document.querySelector('.logo-scan-line');
+        if (!el) return null;
+        const a = el.getBoundingClientRect();
+        const b = document.querySelector('.header-logo').getBoundingClientRect();
+        return { overLogo: a.left <= b.left && a.right >= b.right && a.top >= b.top - 2 && a.bottom <= b.bottom + 2, animation: getComputedStyle(el).animationName };
+    });
+    assertEqual(line, { overLogo: true, animation: 'liteLogoScan' }, 'a line is laid over the logo and scans it');
+    await todo.page.waitForTimeout(1100);
+    assertEqual(await todo.page.locator('.logo-scan-line').count(), 0, 'the line is removed afterwards');
+});
+
 // ─── Accessibility ───────────────────────────────────────────────────────────
 
 // Reported: a screen reader said "checkbox, not checked" for every task, with
