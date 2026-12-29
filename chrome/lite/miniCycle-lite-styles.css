@@ -446,10 +446,15 @@ body.dark-mode .header-logo.task-completed-glow {
 /* Undo | Redo: the title card's mirror on the right edge, the same height,
    one divider between the two. The card appears once there is a step either
    way; the button with no step stays in place, greyed. */
+/* One row tall, always: when a long routine name wraps and its card grows,
+   this card stays the height of a single line, at the top. */
 .undo-redo-slot {
   display: none;
   -webkit-flex: none;
   flex: none;
+  -webkit-align-self: flex-start;
+  align-self: flex-start;
+  height: 48px;
   margin-left: 8px;
   padding: 0 6px 0 8px;
   border-radius: 20px 0 0 20px;
