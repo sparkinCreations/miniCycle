@@ -1253,7 +1253,8 @@ export async function runRecurringPanelTests(resultsDiv) {
             }
         });
 
-        if (!summary.includes('14:30')) {
+        // Written on the Time Format setting's clock: 14:30 or 2:30 PM.
+        if (!summary.includes('14:30') && !summary.replace(/[\u00a0\u202f]/g, ' ').includes('2:30 PM')) {
             throw new Error('Summary should include time');
         }
     });

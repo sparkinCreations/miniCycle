@@ -252,6 +252,7 @@
  * @property {boolean} [threeDotsAtStart] - showThreeDots as the document was first made; Default in Customize Task Buttons returns to it. Absent in documents made before Dec 2026: Default then asks the device (isTouchCapable)
  * @property {boolean} [showTaskInput=true] - Show task input bar
  * @property {'list'|'browse'} [routineOpenView] - What opening routines shows: the Open Routine list or Browse Routines; absent = list
+ * @property {'12h'|'24h'} [timeFormat] - Settings → Display → Time Format: how every time is shown and typed (utils/timeFormat.js); absent = Automatic, the device's own clock
  * @property {boolean} [singleKeyShortcuts] - Opt-in single-key shortcuts (M, S, [, ], ?) besides the Alt+Shift ones; absent = off
  * @property {number} [customizerOpenCount] - Times the customizer was opened from a task's +/- button; the Help window's customizer tip stops at LIMITS.HELP_CUSTOMIZER_TIP_RETIRE_USES, and counting stops there too
  * @property {Object<string, number>} [helpTipShows] - Rotating Help-window tips: times each (by id) has been shown; a tip stops at LIMITS.HELP_ROTATING_TIP_MAX_SHOWS

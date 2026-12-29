@@ -29,7 +29,7 @@ export async function runDailyResetManagerTests(resultsDiv) {
         __test__
     } = await import(`../modules/task/dailyResetManager.js${cacheBuster}`);
 
-    const { todayLocal, localTimeToday, formatTime12, formatTimeInput, readSettings } = __test__;
+    const { todayLocal, localTimeToday, formatDisplayTime, formatTimeInput, readSettings } = __test__;
 
     const { getLabel } = await import(`../modules/labels/labelResolver.js${cacheBuster}`);
 
@@ -243,17 +243,30 @@ export async function runDailyResetManagerTests(resultsDiv) {
         if (ts !== midnight) throw new Error(`Expected ${midnight}, got ${ts}`);
     });
 
-    await test('formatTime12 handles midnight as 12:00 AM', () => {
-        if (formatTime12(0, 0) !== '12:00 AM') throw new Error(formatTime12(0, 0));
-    });
+    // Time Format is read from <html data-time-format> (utils/timeFormat.js):
+    // set it for one test, put the page back after.
+    const withTimeFormat = (format, fn) => {
+        const root = document.documentElement;
+        const before = root.dataset.timeFormat;
+        root.dataset.timeFormat = format;
+        try { return fn(); } finally {
+            if (before === undefined) delete root.dataset.timeFormat; else root.dataset.timeFormat = before;
+        }
+    };
+    // Intl joins the time and AM/PM with a (narrow) no-break space.
+    const plain = (text) => String(text).replace(/[\u00a0\u202f]/g, ' ');
 
-    await test('formatTime12 handles noon as 12:00 PM', () => {
-        if (formatTime12(12, 0) !== '12:00 PM') throw new Error(formatTime12(12, 0));
-    });
+    await test('formatDisplayTime, 12-hour: midnight 12:00 AM, noon 12:00 PM, 6:30 PM', () => withTimeFormat('12h', () => {
+        for (const [h, m, want] of [[0, 0, '12:00 AM'], [12, 0, '12:00 PM'], [18, 30, '6:30 PM']]) {
+            if (plain(formatDisplayTime(h, m)) !== want) throw new Error(`${h}:${m} → ${formatDisplayTime(h, m)}`);
+        }
+    }));
 
-    await test('formatTime12 handles 6:30 PM', () => {
-        if (formatTime12(18, 30) !== '6:30 PM') throw new Error(formatTime12(18, 30));
-    });
+    await test('formatDisplayTime, 24-hour (Time Format): 00:00, 12:00, 18:30 — it always said AM/PM until Dec 2026', () => withTimeFormat('24h', () => {
+        for (const [h, m, want] of [[0, 0, '00:00'], [12, 0, '12:00'], [18, 30, '18:30']]) {
+            if (formatDisplayTime(h, m) !== want) throw new Error(`${h}:${m} → ${formatDisplayTime(h, m)}`);
+        }
+    }));
 
     await test('formatTimeInput pads to HH:MM', () => {
         if (formatTimeInput(6, 5) !== '06:05') throw new Error(formatTimeInput(6, 5));
@@ -340,7 +353,7 @@ export async function runDailyResetManagerTests(resultsDiv) {
             const events = (id) => getState().data.routine[id].history?.events || [];
             const [a] = events('a');
             if (!a || a.type !== 'tasks_auto_unchecked' || a.details.uncheckedCount !== 2) throw new Error(`open routine: ${JSON.stringify(events('a'))}`);
-            if (a.details.time !== __test__.formatTime12(0, 0)) throw new Error(`time: ${a.details.time}`);
+            if (a.details.time !== __test__.formatDisplayTime(0, 0)) throw new Error(`time: ${a.details.time}`);
             if (a.details._eventLabel !== getLabel('history.tasksAutoUnchecked')) throw new Error('no title snapshotted');
             const [b] = events('b');
             if (!b || b.details.uncheckedCount !== 1) throw new Error(`a routine that is not open got no entry: ${JSON.stringify(events('b'))}`);

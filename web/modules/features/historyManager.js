@@ -22,6 +22,7 @@ import { getActiveRoutineId, getAutoClearSettings, getRoutine } from '../utils/c
 import { landOnTasks } from '../utils/landOnTasks.js';
 import { createHistoryEvent, appendHistoryEvent } from '../utils/historyEvents.js';
 import { getHistoryTabsForRoutine, showHistoryTab, refreshHistoryTab, hideHistoryTab } from './historyTabRegistry.js';
+import { formatTimeOfDay } from '../utils/timeFormat.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION
@@ -849,7 +850,7 @@ export class HistoryManager {
         const isSelected = this.selectedTasks.has(entry.id);
         const date = new Date(entry.clearedAt);
         const dateStr = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-        const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const timeStr = formatTimeOfDay(date, { hour: '2-digit', minute: '2-digit' });
 
         return `
             <div class="cleared-entry ${isSelected ? 'selected' : ''} ${this.isRecreateMode ? 'selectable' : ''}"
@@ -1067,7 +1068,7 @@ export class HistoryManager {
 
         const eventDate = new Date(event.timestamp);
         const dateStr = eventDate.toLocaleDateString([], { month: 'short', day: 'numeric' });
-        const timeStr = eventDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const timeStr = formatTimeOfDay(eventDate, { hour: '2-digit', minute: '2-digit' });
         const time = `${dateStr} ${timeStr}`;
 
         let detailText = '';

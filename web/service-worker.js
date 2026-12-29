@@ -195,6 +195,9 @@ var BOOT_CRITICAL = [
   './modules/utils/priorityLevel.js',
   './modules/utils/taskSort.js',
   './modules/utils/routineView.js',      // search view rules: taskSearch, focusTaskPanel, Task Timer's next task
+  './modules/utils/timeFormat.js',       // Time Format: every shown time (due dates, recurring, history, reminders…)
+  './modules/ui/timeField.js',           // Time Format's time boxes (static import of dueDates, recurringPanel, dailyResetManager)
+  './modules/ui/numberCombo.js',         // the number boxes timeField is made of
   './modules/utils/dueDateUtils.js',
   './modules/utils/systemNotifications.js',
   './modules/utils/schemaVersion.js',

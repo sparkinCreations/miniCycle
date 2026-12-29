@@ -16,6 +16,7 @@ import {
 import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, Z_INDEX, UI_TIMEOUTS } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { formatDateTime } from '../utils/timeFormat.js';
 
 // ==========================================
 // RESULTS AREA RESIZE FUNCTIONALITY
@@ -432,7 +433,7 @@ export function openTestResultsInModal() {
     }
 
     const content = testingOutput.textContent;
-    const timestamp = new Date().toLocaleString();
+    const timestamp = formatDateTime(new Date());
 
     // Create modal overlay as <dialog> for top-layer stacking above testing modal
     const modalOverlay = document.createElement("dialog");

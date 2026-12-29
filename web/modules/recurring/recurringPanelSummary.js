@@ -12,7 +12,8 @@
  */
 
 import { getLabel } from '../labels/labelResolver.js';
-import { getDaysBetween, parseDateAsLocal } from './recurringDateUtils.js';
+import { getDaysBetween, parseDateAsLocal, convert12To24 } from './recurringDateUtils.js';
+import { formatClockTime } from '../utils/timeFormat.js';
 
 // ============================================================================
 // SUMMARY TEXT GENERATION
@@ -220,13 +221,14 @@ export function buildRecurringSummaryFromSettings(settings = {}) {
 }
 
 /**
- * Format time object to display string
+ * Format a stored recurring time for the summary, on the Time Format
+ * setting's clock (utils/timeFormat.js). Until Dec 2026 it wrote the stored
+ * shape as is, so it always said AM/PM (every time is stored 12-hour since
+ * v2.278) even where the rest of the app showed 24-hour.
  * @param {Object} time - Time object with hour, minute, meridiem, military
  * @returns {string} Formatted time string
  */
 function formatTime(time) {
     const { hour, minute, meridiem, military } = time;
-    return military
-        ? `${hour.toString().padStart(2, "0")}:${minute.toString().padStart(2, "0")}`
-        : `${hour}:${minute.toString().padStart(2, "0")} ${meridiem}`;
+    return formatClockTime(military ? hour : convert12To24(hour, meridiem), minute);
 }

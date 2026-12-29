@@ -7400,6 +7400,112 @@ async function journeyTaskCardDueDatePromptWaits(browser, baseURL) {
     return { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', failures };
 }
 
+// Settings → Display → Time Format (Dec 2026): Automatic keeps the device's
+// own time boxes; 24-hour and 12-hour write every time that way, the time
+// boxes become Hour : Minute (AM/PM) boxes you type in or pick from, a pick is
+// saved as the same "HH:MM", and the choice is there again after a reload
+// before anything renders.
+async function journeyTimeFormatEverywhere(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const plain = (t) => String(t || '').replace(/[\u00a0\u202f]/g, ' ');
+    const look = () => page.evaluate(() => {
+        const d = JSON.parse(localStorage.getItem('miniCycleData'));
+        const r = d.data.routine[d.appState.activeRoutineId];
+        const due = r.tasks.find(t => t.id === 'tf1');
+        const picker = document.getElementById('due-date-picker');
+        const native = picker && picker.querySelector('input[type="time"]');
+        return {
+            stored: d.settings.timeFormat ?? null,
+            applied: document.documentElement.dataset.timeFormat ?? null,
+            label: document.querySelector('#taskList .task[data-task-id="tf1"] .due-date-text')?.textContent || '',
+            dueTime: due?.dueTime ?? null,
+            pickerOpen: !!picker?.open,
+            nativeShown: !!native && !native.hidden,
+            boxes: picker ? [...picker.querySelectorAll('.time-field [role="combobox"]')].map(b => b.value) : []
+        };
+    });
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done', dueDatesEnabled: true });
+            delete d.settings.timeFormat;
+            const r = d.data.routine[d.appState.activeRoutineId];
+            const now = new Date();
+            const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+            r.recurringTemplates = {};
+            r.tasks = [{ id: 'tf1', text: 'Read', completed: false, priority: null, dueDate: today, dueTime: '18:30', autoClear: { cycle: false, todo: true }, schemaVersion: 2 }];
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.waitForTimeout(500);
+
+        const auto = await look();
+        const own = await page.evaluate(() => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, 18, 30)));
+        record('Automatic (the default): times are the device\'s own clock and nothing is stored',
+            auto.stored === null && plain(auto.label).includes(plain(own)), JSON.stringify({ ...auto, own }));
+        await clickEl(page, '#taskList .task[data-task-id="tf1"] .due-date');
+        await page.waitForTimeout(600);
+        const autoPicker = await look();
+        record('…and the due-date time box is the device\'s own picker', autoPicker.pickerOpen && autoPicker.nativeShown && autoPicker.boxes.length === 0, JSON.stringify(autoPicker));
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(400);
+
+        // Settings → Display → 24-hour
+        await clickEl(page, '#open-settings');
+        await page.waitForTimeout(500);
+        await clickEl(page, '#time-format-group input[value="24h"]');
+        await page.waitForTimeout(500);
+        await clickEl(page, '#close-settings');
+        await page.waitForTimeout(500);
+        const day = await look();
+        record('24-hour: stored, applied, and the task list writes 18:30', day.stored === '24h' && day.applied === '24h' && day.label.includes('18:30'), JSON.stringify(day));
+
+        await clickEl(page, '#taskList .task[data-task-id="tf1"] .due-date');
+        await page.waitForTimeout(600);
+        const boxes = await look();
+        record('…the due-date time box is Hour : Minute boxes holding 18 : 30', !boxes.nativeShown && boxes.boxes.join(':') === '18:30', JSON.stringify(boxes));
+        // Pick 20 from the Hour list by keyboard: Arrow Down opens it, typing narrows it, Enter picks.
+        await page.focus('#due-date-picker .time-field [role="combobox"]');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(200);
+        record('Escape closes the list, not the dialog', (await look()).pickerOpen, JSON.stringify(await look()));
+        await page.keyboard.press('Control+A');
+        await page.keyboard.type('20');
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(200);
+        await page.evaluate(() => [...document.querySelectorAll('#due-date-picker button')].find(b => b.type === 'submit')?.click());
+        await page.waitForTimeout(800);
+        const saved = await look();
+        record('a picked 20 : 30 is saved as "20:30" and shown as 20:30', !saved.pickerOpen && saved.dueTime === '20:30' && saved.label.includes('20:30'), JSON.stringify(saved));
+
+        // 12-hour, then a reload: applied before the list renders.
+        await clickEl(page, '#open-settings');
+        await page.waitForTimeout(500);
+        await clickEl(page, '#time-format-group input[value="12h"]');
+        await page.waitForTimeout(500);
+        await clickEl(page, '#close-settings');
+        await page.waitForTimeout(500);
+        await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
+        await bootApp(page);
+        const early = await page.evaluate(() => document.documentElement.dataset.timeFormat);
+        await page.waitForTimeout(500);
+        const twelve = await look();
+        record('12-hour survives a reload, applied by the page head, and writes 8:30 PM',
+            early === '12h' && twelve.stored === '12h' && plain(twelve.label).includes('8:30 PM'), JSON.stringify({ ...twelve, early }));
+        await clickEl(page, '#taskList .task[data-task-id="tf1"] .due-date');
+        await page.waitForTimeout(600);
+        const twelveBoxes = await look();
+        record('…and its time boxes are Hour : Minute : AM/PM (8 : 30 : PM)', twelveBoxes.boxes.join(' ') === '8 30 PM', JSON.stringify(twelveBoxes));
+        record('no starved dependencies', page.__diWarnings.length === 0, `DI warnings: ${page.__diWarnings.join(' | ')}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'Time Format: Automatic follows the device, 12- and 24-hour show and take every time that way', failures };
+}
+
 // Task Timer's Start the Next Task Automatically (Dec 2026): switched on from the
 // Plugins window's Settings button (Settings → Behavior → Plugins), a timer
 // started in the middle of the list goes on down it when its task is checked
@@ -9867,6 +9973,7 @@ const JOURNEYS = [
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },
     { name: 'the timer starts the next task when its task is checked off, and the Task card agrees', fn: journeyTimerStartsNextTask },
+    { name: 'Time Format: Automatic follows the device, 12- and 24-hour show and take every time that way', fn: journeyTimeFormatEverywhere },
     { name: 'pre-2.5 leftovers are never migrated or deleted', fn: journeyLegacyLeftoversUntouched },
     { name: 'priority levels follow the theme', fn: journeyPriorityLevelsFollowTheme },
     { name: 'data written by a newer build is never overwritten', fn: journeyNewerDataNeverOverwritten },

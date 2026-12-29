@@ -643,6 +643,21 @@ export const MEDIA_QUERIES = Object.freeze({
 // ============================================================================
 
 /**
+ * Settings → Display → Time Format. The stored values of `settings.timeFormat`
+ * (absent = Automatic). Read through utils/timeFormat.js, which every time the
+ * app shows or takes goes through: Automatic follows the phone or computer,
+ * the other two set it for the whole app (Dec 2026).
+ */
+export const TIME_FORMAT = Object.freeze({
+    AUTO: 'auto',   // the device's own 12- or 24-hour clock
+    H12:  '12h',    // 1:30 PM
+    H24:  '24h'     // 13:30
+});
+
+/** document.documentElement.dataset key that carries the applied TIME_FORMAT (pre-paint reader + settingsUIManager). */
+export const TIME_FORMAT_DATASET_KEY = 'timeFormat';
+
+/**
  * Settings → "When you open routines, show". The stored values of
  * `settings.routineOpenView`; read it through cycleMode.getRoutineOpenView(),
  * which also decides what an absent value means (the list).
@@ -1086,6 +1101,7 @@ export const EVENTS = Object.freeze({
         event; this is for state only its owner can see. */
     UI_ESCAPE_RESET: 'ui:escapeReset',
     ROUTINE_BROWSER_CLOSED: 'routines:browserClosed', // routineBrowser's dialog closed: notifications held while Browse was on screen show now
+    TIME_FORMAT_CHANGED: 'app:timeFormatChanged', // on document, by utils/timeFormat.applyTimeFormat when the applied Time Format changes (detail.format): time boxes swap and shown times redraw
     ROUTINE_OPEN_VIEW_CHANGED: 'routines:openViewChanged', // routineSwitcher when settings.routineOpenView changes (detail.view 'list' | 'browse'): Quick Actions and the Focus View menu relabel their open-routines entry
     /** Dispatched on document by the undo wrapper just before it captures the
         pre-write snapshot for a user action. A module holding coalesced writes
@@ -1430,6 +1446,16 @@ export const DOM_CLASSES = Object.freeze({
     ACHIEVEMENTS_BACK_BTN: 'achievements-back-btn',
     // Settings' full-width row layout; the look comes from .btn + a role.
     SETTINGS_BTN: 'settings-btn',
+    // A number box you type in or pick from a list (ui/numberCombo.js), and the
+    // time of day made of them (ui/timeField.js) when Time Format is 12- or 24-hour.
+    NUMBER_COMBO: 'number-combo',
+    NUMBER_COMBO_INPUT: 'number-combo-input',
+    NUMBER_COMBO_TOGGLE: 'number-combo-toggle',
+    NUMBER_COMBO_LIST: 'number-combo-list',
+    NUMBER_COMBO_LIST_UP: 'number-combo-list--up',     // opened above the box: no room below
+    NUMBER_COMBO_OPTION: 'number-combo-option',
+    TIME_FIELD: 'time-field',
+    TIME_FIELD_SEPARATOR: 'time-field-separator',
     SETTINGS_OPTION: 'settings-option',         // a setting's row: its switch, then its name and line
     SETTINGS_OPTION_TEXT: 'settings-option-text',   // …the name and the line, stacked
     SETTINGS_DESC: 'settings-desc',             // a setting's explanation line
@@ -1790,6 +1816,7 @@ export const DOM_IDS = Object.freeze({
     ROUTINE_LIST_EXPAND_BTN: 'routine-list-expand-btn', // Open Routine: the list heading's Expand / Collapse
     SWITCH_BROWSE_BTN: 'switch-browse-btn',          // Open Routine's top-right corner → Browse Routines
     ROUTINE_OPEN_VIEW_GROUP: 'routine-open-view-group', // Settings → When you open routines, show: List / Browse (radios)
+    TIME_FORMAT_GROUP: 'time-format-group',             // Settings → Display → Time Format: Automatic / 12-hour / 24-hour (radios)
     SHORTCUTS_MODAL: 'shortcuts-modal',
     SHORTCUTS_MODAL_TITLE: 'shortcuts-modal-title',
     CLOSE_SHORTCUTS_BTN: 'close-shortcuts-btn',     // the Shortcuts modal's Close bar
@@ -2450,6 +2477,8 @@ export const DOM_SELECTORS = Object.freeze({
     // themselves (a <select>'s type-to-pick, listboxes, menus, sliders).
     SINGLE_KEY_SKIP: 'select, [role="listbox"], [role="menu"], [role="menubar"], [role="combobox"], [role="slider"], [role="spinbutton"]',
     ROUTINE_OPEN_VIEW_RADIO: '#routine-open-view-group input[type="radio"]',   // Settings → When you open routines, show
+    TIME_FORMAT_RADIO: '#time-format-group input[type="radio"]',               // Settings → Display → Time Format
+    TIME_INPUT: 'input[type="time"]',                                          // a native time box (ui/timeField.js makes it follow Time Format)
     MODE_RADIO_OPTION: '.mode-radio-option',
     MODE_RADIO_LABEL: '.mode-radio-label',
     MODE_RADIO_INPUT: 'input[type="radio"]',

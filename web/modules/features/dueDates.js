@@ -39,6 +39,7 @@ import { isNativeApp, scheduleNativeDueDateNotifications, cancelNativeDueDateNot
 // the extension's background worker posts them while the side panel is closed.
 import { postSystemNotification } from '../utils/systemNotifications.js';
 import { canScheduleExtensionNotifications, scheduleExtensionNotifications, cancelExtensionNotifications, EXTENSION_NOTIFICATION_KINDS } from '../platform/extensionBridge.js';
+import { enhanceTimeInput } from '../ui/timeField.js';
 
 /** AppState subscription key for re-planning the due-day system notifications. */
 const DUE_DATE_NOTIFY_SUBSCRIBER = 'dueDates:systemNotifications';
@@ -568,9 +569,9 @@ export class MiniCycleDueDates {
         const dateInput = makeField(DOM_IDS.DUE_DATE_PICKER_DATE, 'date', 'dueDate.dateLabel');
         const timeInput = makeField(DOM_IDS.DUE_DATE_PICKER_TIME, 'time', 'dueDate.timeLabel');
 
+        // Its text is set on each open (openDueDatePicker): it names a time, and
+        // Time Format can change between opens.
         const hint = document.createElement('p');
-        const notifyHour = `${String(LIMITS.DUE_DATE_NOTIFY_HOUR).padStart(2, '0')}:00`;
-        hint.textContent = getLabel('dueDate.timeHint', { vars: { time: formatDueTime(notifyHour) } });
         form.appendChild(hint);
 
         const actions = document.createElement('div');
@@ -613,7 +614,7 @@ export class MiniCycleDueDates {
         dialog.addEventListener('close', this._pickerHandlers.close);
         installDialogTabWrap(dialog);
 
-        this._pickerParts = { form, taskName, dateInput, timeInput, clearButton, cancelButton };
+        this._pickerParts = { form, taskName, dateInput, timeInput, hint, clearButton, cancelButton };
         document.body.appendChild(dialog);
         this._picker = dialog;
         return dialog;
@@ -629,7 +630,12 @@ export class MiniCycleDueDates {
         const task = this._findActiveTask(taskId);
         if (!task) return;
         const dialog = this._ensurePicker();
-        const { taskName, dateInput, timeInput, clearButton } = this._pickerParts;
+        const { taskName, dateInput, timeInput, hint, clearButton } = this._pickerParts;
+        // The time box follows Time Format (native under Automatic), and the
+        // hint names the notification time on the same clock.
+        enhanceTimeInput(timeInput);
+        const notifyHour = `${String(LIMITS.DUE_DATE_NOTIFY_HOUR).padStart(2, '0')}:00`;
+        hint.textContent = getLabel('dueDate.timeHint', { vars: { time: formatDueTime(notifyHour) } });
 
         this._pickerTaskId = taskId;
         taskName.textContent = task.text || getLabel('notify.dueDateUnnamed');

@@ -107,13 +107,28 @@ export async function runRecurringPanelSummaryTests(resultsDiv) {
         includes(s, 'at 9:05 AM', '12h time');
     });
 
-    await test('military time zero-pads hour and minute', () => {
-        const s = build({
-            frequency: 'daily',
-            time: { hour: 8, minute: 0, meridiem: 'AM', military: true }
-        });
-        includes(s, 'at 08:00', 'military time');
-    });
+    // Time Format is read from <html data-time-format> (utils/timeFormat.js):
+    // set it for one test, put the page back after.
+    const withTimeFormat = (format, fn) => {
+        const root = document.documentElement;
+        const before = root.dataset.timeFormat;
+        root.dataset.timeFormat = format;
+        try { return fn(); } finally {
+            if (before === undefined) delete root.dataset.timeFormat; else root.dataset.timeFormat = before;
+        }
+    };
+    // Intl joins the time and AM/PM with a (narrow) no-break space.
+    const plain = (text) => String(text).replace(/[\u00a0\u202f]/g, ' ');
+
+    await test('the time follows Time Format, however it was stored (24-hour: 08:00 and 14:30)', () => withTimeFormat('24h', () => {
+        includes(build({ frequency: 'daily', time: { hour: 8, minute: 0, meridiem: 'AM', military: true } }), 'at 08:00', 'stored 24-hour');
+        includes(build({ frequency: 'daily', time: { hour: 2, minute: 30, meridiem: 'PM', military: false } }), 'at 14:30', 'stored 12-hour');
+    }));
+
+    await test('…and 12-hour writes AM/PM, including a time stored 24-hour (it kept "08:00" until Dec 2026)', () => withTimeFormat('12h', () => {
+        includes(plain(build({ frequency: 'daily', time: { hour: 8, minute: 0, meridiem: 'AM', military: true } })), 'at 8:00 AM', 'stored 24-hour');
+        includes(plain(build({ frequency: 'daily', time: { hour: 2, minute: 30, meridiem: 'PM', military: false } })), 'at 2:30 PM', 'stored 12-hour');
+    }));
 
     await test('useSpecificTime=false suppresses the time clause', () => {
         const s = build({

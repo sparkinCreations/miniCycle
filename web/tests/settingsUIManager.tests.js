@@ -414,6 +414,65 @@ export async function runSettingsUIManagerTests(resultsDiv) {
     }
 
     // ============================================
+    // 🕐 Display → Time Format
+    // ============================================
+    resultsDiv.innerHTML += '<h4 class="test-section">🕐 Time Format</h4>';
+
+    await test('Time Format: the radios show and store the choice (Automatic stores nothing), apply it, and follow a change made elsewhere', async () => {
+        const host = document.createElement('div');
+        host.innerHTML = ['auto', '12h', '24h'].map(v => `<label><input type="radio" name="time-format" value="${v}"></label>`).join('');
+        host.id = 'time-format-group';
+        document.body.appendChild(host);
+        const root = document.documentElement;
+        const before = root.dataset.timeFormat;
+        const listeners = [];
+        const state = { settings: { timeFormat: '24h' } };
+        const AppState = Object.assign(() => AppState, {
+            isReady: () => true,
+            get: () => state,
+            update: async (fn) => { const old = structuredClone(state); fn(state); listeners.forEach(cb => cb(state, old)); },
+            subscribe: (key, cb) => listeners.push(cb),
+            unsubscribe: (key, cb) => { const i = listeners.indexOf(cb); if (i >= 0) listeners.splice(i, 1); }
+        });
+        let refreshed = 0;
+        try {
+            mod._resetForTesting();
+            mod.setSettingsUIManagerDependencies({
+                AppState, showNotification: () => {}, refreshTaskListUI: () => { refreshed++; },
+                safeAddEventListener: (el, ev, fn) => el.addEventListener(ev, fn)
+            });
+            delete root.dataset.timeFormat;
+            mod.setupTimeFormatRadios();
+            const radio = (v) => host.querySelector(`input[value="${v}"]`);
+            if (!radio('24h').checked) throw new Error('the stored choice is not shown');
+            if (root.dataset.timeFormat !== '24h') throw new Error('the stored choice is not applied');
+
+            radio('12h').checked = true;
+            radio('12h').dispatchEvent(new Event('change'));
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if (state.settings.timeFormat !== '12h' || root.dataset.timeFormat !== '12h') throw new Error(`12h: stored ${state.settings.timeFormat}, applied ${root.dataset.timeFormat}`);
+            if (refreshed < 1) throw new Error('the task list was not redrawn');
+
+            radio('auto').checked = true;
+            radio('auto').dispatchEvent(new Event('change'));
+            await new Promise(resolve => setTimeout(resolve, 0));
+            if ('timeFormat' in state.settings) throw new Error('Automatic stored a value');
+            if (root.dataset.timeFormat !== 'auto') throw new Error('Automatic not applied');
+
+            // A restore / import / another tab writes it: the page follows.
+            await AppState.update(next => { next.settings.timeFormat = '24h'; });
+            if (root.dataset.timeFormat !== '24h') throw new Error('a change made elsewhere was not applied');
+
+            mod.setupTimeFormatRadios();   // a second Settings open adds no second watch
+            if (listeners.length !== 1) throw new Error(`${listeners.length} watches`);
+        } finally {
+            host.remove();
+            if (before === undefined) delete root.dataset.timeFormat; else root.dataset.timeFormat = before;
+            mod._resetForTesting();
+        }
+    });
+
+    // ============================================
     // 🔌 Behavior → Plugins: an added plugin's switches (PLUGIN_SETTING_PLACES.SETTINGS)
     // ============================================
     resultsDiv.innerHTML += '<h4 class="test-section">🔌 Plugin switches in Behavior</h4>';

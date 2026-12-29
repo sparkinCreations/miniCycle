@@ -20,7 +20,8 @@
 
 import { createDIModule, required, optional } from '../core/diBase.js';
 import { getDefaultPriorityLevel, getLevelColor } from '../utils/priorityLevel.js';
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, UI_TIMEOUTS, FONT_SIZE, DEFAULT_PRIORITY_SWATCHES, ROUTINE_OPEN_VIEW, EVENTS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, UI_TIMEOUTS, FONT_SIZE, DEFAULT_PRIORITY_SWATCHES, ROUTINE_OPEN_VIEW, TIME_FORMAT, EVENTS } from '../core/constants.js';
+import { getStoredTimeFormat, applyTimeFormat, isTimeFormat } from '../utils/timeFormat.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { isValidHex, normalizeFontSize } from '../utils/styleValidators.js';
 import { loadPanelVisibility } from './panelVisibilityHelpers.js';
@@ -272,6 +273,7 @@ export function _resetForTesting() {
     _initialized.highContrastToggle = false;
     _initialized.fontSizeSelect = false;
     _initialized.routineOpenViewRadios = false;
+    _initialized.timeFormatRadios = false;
     _initialized.singleKeyShortcutsToggle = false;
     _initialized.confirmUncheckedCycleToggle = false;
     _initialized.soundEffectsToggle = false;
@@ -302,6 +304,7 @@ const _initialized = {
     highContrastToggle: false,
     fontSizeSelect: false,
     routineOpenViewRadios: false,
+    timeFormatRadios: false,
     singleKeyShortcutsToggle: false,
     confirmUncheckedCycleToggle: false,
     soundEffectsToggle: false,
@@ -1880,6 +1883,68 @@ export function setupRoutineOpenViewRadios() {
     });
 }
 
+/** AppState subscription key: the applied Time Format follows the stored one. */
+const TIME_FORMAT_SUBSCRIBER_KEY = 'settingsUIManager.timeFormat';
+
+/**
+ * A stored Time Format that changed under the page — a restore, an import,
+ * another tab's save — is applied here too, and the task list's times redrawn.
+ * One function for the life of the module, so subscribing again is harmless.
+ * @param {Object} newState
+ */
+function followStoredTimeFormat(newState) {
+    if (applyTimeFormat(getStoredTimeFormat(newState))) _deps.refreshTaskListUI?.();
+}
+
+/**
+ * Display → "Time Format: Automatic / 12-hour / 24-hour" (Dec 2026). The
+ * choice is applied to <html> (utils/timeFormat.js), which every shown time
+ * and time box reads; the head's pre-paint reader applies it before the first
+ * render. Like the routine-view radios: wired once, the stored value re-read on
+ * every call (initAllToggles runs on each Settings open).
+ */
+export function setupTimeFormatRadios() {
+    const radios = Array.from(document.querySelectorAll(DOM_SELECTORS.TIME_FORMAT_RADIO));
+    const state = currentSettings() ? _deps.AppState().get() : null;
+    if (state) applyTimeFormat(getStoredTimeFormat(state));
+    const check = (format) => radios.forEach(radio => { radio.checked = radio.value === format; });
+    if (state) check(getStoredTimeFormat(state));
+
+    if (_initialized.timeFormatRadios || radios.length === 0) return;
+    const safeAddEventListener = _deps.safeAddEventListener;
+    if (!safeAddEventListener) {
+        console.error('SettingsUIManager: safeAddEventListener dependency not injected');
+        return;
+    }
+    _initialized.timeFormatRadios = true;
+    // Off first: subscribe() appends, and a test reset can bring this back here.
+    _deps.AppState().unsubscribe(TIME_FORMAT_SUBSCRIBER_KEY, followStoredTimeFormat);
+    _deps.AppState().subscribe(TIME_FORMAT_SUBSCRIBER_KEY, followStoredTimeFormat);
+
+    const changeHandler = async (event) => {
+        if (!event.target.checked) return;
+        const format = isTimeFormat(event.target.value) ? event.target.value : TIME_FORMAT.AUTO;
+        const AppState = _deps.AppState();
+        if (!AppState.isReady()) {
+            _deps.showNotification(getLabel('notify.settingSaveFailed'), 'error');
+            check(TIME_FORMAT.AUTO);
+            return;
+        }
+        await AppState.update(next => {
+            if (!next.settings) next.settings = {};
+            // Absent means Automatic: a user who goes back to it stores nothing.
+            if (format === TIME_FORMAT.AUTO) delete next.settings.timeFormat;
+            else next.settings.timeFormat = format;
+        }, true);
+        if (applyTimeFormat(format)) _deps.refreshTaskListUI?.();
+    };
+
+    radios.forEach(radio => {
+        radio._changeHandler = changeHandler;
+        safeAddEventListener(radio, 'change', changeHandler);
+    });
+}
+
 /**
  * Setup notifications toggle
  * When disabled, showNotification() silently skips all notifications.
@@ -1970,6 +2035,7 @@ export function initAllToggles() {
     setupHighContrastToggle();
     setupFontSizeSelect();
     setupRoutineOpenViewRadios();
+    setupTimeFormatRadios();
     setupSingleKeyShortcutsToggle();
     setupConfirmUncheckedCycleToggle();
     setupSoundEffectsToggle();

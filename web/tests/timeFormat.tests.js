@@ -1,0 +1,264 @@
+/**
+ * TimeFormat Tests
+ * Tests for Settings → Display → Time Format (Dec 2026):
+ * - modules/utils/timeFormat.js — the one formatter every shown time goes through
+ * - modules/ui/numberCombo.js — a number you type or pick from a list
+ * - modules/ui/timeField.js — a native time box that follows the setting
+ */
+import { createProtectedTest } from './testHelpers.js';
+
+export async function runTimeFormatTests(resultsDiv) {
+    const cacheBuster = window.testCacheBuster || Date.now();
+    const tf = await import(`../modules/utils/timeFormat.js?v=${cacheBuster}`);
+    const { createNumberCombo } = await import(`../modules/ui/numberCombo.js?v=${cacheBuster}`);
+    const { enhanceTimeInput } = await import(`../modules/ui/timeField.js?v=${cacheBuster}`);
+    const { TIME_FORMAT, EVENTS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+
+    resultsDiv.innerHTML = '<h2>TimeFormat Tests</h2><h3>Running tests...</h3>';
+    let passed = { count: 0 }, total = { count: 0 };
+    const test = createProtectedTest(resultsDiv, passed, total);
+
+    const root = document.documentElement;
+    const startFormat = root.dataset.timeFormat;
+    const restore = () => { if (startFormat === undefined) delete root.dataset.timeFormat; else root.dataset.timeFormat = startFormat; };
+    // Intl joins the time and AM/PM with a (narrow) no-break space.
+    const plain = (text) => String(text).replace(/[\u00a0\u202f]/g, ' ');
+    const type = (input, text) => { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); };
+    const key = (input, k) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+
+    // ── The formatter ────────────────────────────────────────────────────────
+    resultsDiv.innerHTML += '<h4 class="test-section">🕐 utils/timeFormat.js</h4>';
+
+    await test('the stored choice: 12h and 24h kept, anything else (and nothing) is Automatic', () => {
+        if (tf.getStoredTimeFormat({ settings: { timeFormat: '24h' } }) !== TIME_FORMAT.H24) throw new Error('24h');
+        if (tf.getStoredTimeFormat({ settings: { timeFormat: '12h' } }) !== TIME_FORMAT.H12) throw new Error('12h');
+        for (const value of [undefined, 'military', 24, null]) {
+            if (tf.getStoredTimeFormat({ settings: { timeFormat: value } }) !== TIME_FORMAT.AUTO) throw new Error(`${value} is not Automatic`);
+        }
+        if (tf.getStoredTimeFormat(null) !== TIME_FORMAT.AUTO) throw new Error('no state');
+    });
+
+    await test('applyTimeFormat sets <html data-time-format> and says so once, only when it changed', () => {
+        const seen = [];
+        const onChange = (e) => seen.push(e.detail.format);
+        document.addEventListener(EVENTS.TIME_FORMAT_CHANGED, onChange);
+        try {
+            delete root.dataset.timeFormat;
+            if (tf.applyTimeFormat('24h') !== true) throw new Error('first apply reported no change');
+            if (root.dataset.timeFormat !== '24h' || tf.getTimeFormat() !== '24h') throw new Error('not applied');
+            if (tf.applyTimeFormat('24h') !== false) throw new Error('the same value reported a change');
+            tf.applyTimeFormat('nonsense');
+            if (tf.getTimeFormat() !== TIME_FORMAT.AUTO) throw new Error('an unknown value is not Automatic');
+            if (seen.join() !== '24h,auto') throw new Error(`events: ${seen.join()}`);
+        } finally {
+            document.removeEventListener(EVENTS.TIME_FORMAT_CHANGED, onChange);
+            restore();
+        }
+    });
+
+    await test('12-hour and 24-hour write the same moment their own way (midnight, noon, evening)', () => {
+        try {
+            root.dataset.timeFormat = '12h';
+            const twelve = [[0, 0], [12, 0], [18, 5]].map(([h, m]) => plain(tf.formatClockTime(h, m))).join(' | ');
+            if (twelve !== '12:00 AM | 12:00 PM | 6:05 PM') throw new Error(`12h: ${twelve}`);
+            root.dataset.timeFormat = '24h';
+            const day = [[0, 0], [12, 0], [18, 5]].map(([h, m]) => tf.formatClockTime(h, m)).join(' | ');
+            if (day !== '00:00 | 12:00 | 18:05') throw new Error(`24h: ${day}`);
+            if (!tf.uses24Hour('24h') || tf.uses24Hour('12h')) throw new Error('uses24Hour');
+        } finally { restore(); }
+    });
+
+    await test('a date with its time keeps the date and follows the clock', () => {
+        try {
+            const when = new Date(2026, 11, 28, 13, 30);
+            root.dataset.timeFormat = '24h';
+            const day = tf.formatDateTime(when, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+            if (!day.includes('13:30') || !day.includes('28')) throw new Error(`24h: ${day}`);
+            root.dataset.timeFormat = '12h';
+            const twelve = plain(tf.formatDateTime(when, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }));
+            if (!twelve.includes('1:30 PM') || !twelve.includes('28')) throw new Error(`12h: ${twelve}`);
+        } finally { restore(); }
+    });
+
+    await test('Automatic is the locale\'s own clock (what Intl writes with no hour cycle)', () => {
+        try {
+            delete root.dataset.timeFormat;
+            const own = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(2026, 0, 1, 18, 5));
+            if (tf.formatClockTime(18, 5) !== own) throw new Error(`${tf.formatClockTime(18, 5)} vs ${own}`);
+        } finally { restore(); }
+    });
+
+    // ── The combo box ────────────────────────────────────────────────────────
+    resultsDiv.innerHTML += '<h4 class="test-section">🔢 ui/numberCombo.js</h4>';
+
+    const minutes = Array.from({ length: 60 }, (_, i) => ({ value: String(i), label: String(i).padStart(2, '0') }));
+    const mount = (options) => {
+        const combo = createNumberCombo(options);
+        document.body.appendChild(combo.root);
+        return combo;
+    };
+
+    await test('it is a named combobox with a ▾ that controls its list', () => {
+        const combo = mount({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 } });
+        try {
+            const { input } = combo;
+            if (input.getAttribute('role') !== 'combobox' || input.getAttribute('aria-label') !== 'Minute') throw new Error('not a named combobox');
+            if (input.value !== '15') throw new Error(`shows ${input.value}`);
+            const toggle = combo.root.querySelector('button');
+            const list = combo.root.querySelector('[role="listbox"]');
+            if (!toggle.getAttribute('aria-label') || toggle.getAttribute('aria-controls') !== list.id) throw new Error('▾ unnamed or unlinked');
+            if (!list.hidden || input.getAttribute('aria-expanded') !== 'false') throw new Error('list open at start');
+        } finally { combo.destroy(); }
+    });
+
+    await test('typing narrows the list; Arrow Down and Enter pick; the pick is reported once', () => {
+        const picks = [];
+        const combo = mount({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 }, onCommit: (v) => picks.push(v) });
+        try {
+            const { input } = combo;
+            type(input, '3');
+            const shown = [...combo.root.querySelectorAll('[role="option"]')].map(o => o.textContent);
+            if (shown.join() !== '03,30,31,32,33,34,35,36,37,38,39') throw new Error(`shown: ${shown.join()}`);
+            if (input.getAttribute('aria-expanded') !== 'true') throw new Error('not expanded');
+            key(input, 'ArrowDown');
+            key(input, 'Enter');
+            if (combo.getValue() !== '30' || input.value !== '30') throw new Error(`picked ${combo.getValue()}`);
+            if (picks.join() !== '30') throw new Error(`reported ${picks.join()}`);
+            if (!combo.root.querySelector('[role="listbox"]').hidden) throw new Error('list stayed open');
+        } finally { combo.destroy(); }
+    });
+
+    await test('a typed number left in the box is kept, clamped to the range; nonsense goes back', () => {
+        const combo = mount({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 } });
+        try {
+            const { input } = combo;
+            input.focus();
+            type(input, '75');
+            input.blur();
+            if (combo.getValue() !== '59') throw new Error(`75 → ${combo.getValue()}`);
+            input.focus();
+            type(input, 'abc');
+            input.blur();
+            if (combo.getValue() !== '59' || input.value !== '59') throw new Error(`nonsense → ${combo.getValue()} / ${input.value}`);
+        } finally { combo.destroy(); }
+    });
+
+    await test('Escape closes only the list: the dialog it sits in stays open', () => {
+        const dialog = document.createElement('dialog');
+        document.body.appendChild(dialog);
+        const combo = createNumberCombo({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 } });
+        dialog.appendChild(combo.root);
+        try {
+            dialog.showModal();
+            const { input } = combo;
+            input.focus();
+            key(input, 'ArrowDown');
+            if (combo.root.querySelector('[role="listbox"]').hidden) throw new Error('did not open');
+            const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+            input.dispatchEvent(escape);
+            if (!escape.defaultPrevented) throw new Error('Escape not kept from the dialog');
+            if (!combo.root.querySelector('[role="listbox"]').hidden) throw new Error('list still open');
+            if (!dialog.open) throw new Error('the dialog closed');
+        } finally { combo.destroy(); dialog.close(); dialog.remove(); }
+    });
+
+    await test('destroy removes it from the page', () => {
+        const combo = mount({ name: 'Minute', choices: minutes });
+        combo.destroy();
+        if (combo.root.isConnected) throw new Error('still in the page');
+    });
+
+    // ── The time field ───────────────────────────────────────────────────────
+    resultsDiv.innerHTML += '<h4 class="test-section">⌚ ui/timeField.js</h4>';
+
+    const timeBox = (value = '') => {
+        const wrap = document.createElement('div');
+        wrap.innerHTML = '<label for="tf-test-time">Time</label><input type="time" id="tf-test-time">';
+        document.body.appendChild(wrap);
+        const input = wrap.querySelector('input');
+        input.value = value;
+        return { wrap, input };
+    };
+
+    await test('Automatic: the native time box is left as it is', () => {
+        const { wrap, input } = timeBox('14:30');
+        try {
+            delete root.dataset.timeFormat;
+            const field = enhanceTimeInput(input);
+            if (input.hidden) throw new Error('native box hidden');
+            if (!wrap.querySelector('.time-field').hidden) throw new Error('boxes showing');
+            field.destroy();
+        } finally { wrap.remove(); restore(); }
+    });
+
+    await test('24-hour: Hour : Minute boxes stand in, reading and writing the same "HH:MM" value', () => {
+        const { wrap, input } = timeBox('14:30');
+        const events = [];
+        input.addEventListener('change', () => events.push(input.value));
+        try {
+            root.dataset.timeFormat = '24h';
+            const field = enhanceTimeInput(input);
+            const boxes = [...wrap.querySelectorAll('.time-field [role="combobox"]')];
+            if (!input.hidden || boxes.length !== 2) throw new Error(`hidden ${input.hidden}, ${boxes.length} boxes`);
+            if (boxes.map(b => b.value).join(':') !== '14:30') throw new Error(`boxes ${boxes.map(b => b.value).join(':')}`);
+            if (wrap.querySelector('label').htmlFor !== boxes[0].id) throw new Error('the label does not point at Hour');
+            boxes[0].focus(); type(boxes[0], '9'); boxes[0].blur();
+            if (input.value !== '09:30') throw new Error(`value ${input.value}`);
+            if (events.join() !== '09:30') throw new Error(`change events ${events.join()}`);
+            input.value = '07:05';                      // code that sets the value moves the boxes
+            if (boxes.map(b => b.value).join(':') !== '07:05') throw new Error(`after set: ${boxes.map(b => b.value).join(':')}`);
+            field.destroy();
+            if (input.hidden || wrap.querySelector('.time-field')) throw new Error('destroy left the boxes');
+            input.value = '08:00';
+            if (input.value !== '08:00') throw new Error('the native value accessor was not given back');
+        } finally { wrap.remove(); restore(); }
+    });
+
+    await test('12-hour: an AM/PM box too; 12 AM is midnight and 12 PM is noon', () => {
+        const { wrap, input } = timeBox('00:15');
+        try {
+            root.dataset.timeFormat = '12h';
+            const field = enhanceTimeInput(input);
+            const [hour, minute, period] = [...wrap.querySelectorAll('.time-field [role="combobox"]')];
+            if (!period) throw new Error('no AM/PM box');
+            if (`${hour.value}:${minute.value} ${period.value}` !== '12:15 AM') throw new Error(`shows ${hour.value}:${minute.value} ${period.value}`);
+            period.focus(); type(period, 'PM'); period.blur();
+            if (input.value !== '12:15') throw new Error(`12:15 PM → ${input.value}`);
+            hour.focus(); type(hour, '6'); hour.blur();
+            if (input.value !== '18:15') throw new Error(`6:15 PM → ${input.value}`);
+            field.destroy();
+        } finally { wrap.remove(); restore(); }
+    });
+
+    await test('changing Time Format while a box is on screen swaps it: 24-hour → 12-hour → Automatic', () => {
+        const { wrap, input } = timeBox('18:45');
+        try {
+            tf.applyTimeFormat('24h');
+            const field = enhanceTimeInput(input);
+            if (wrap.querySelectorAll('.time-field [role="combobox"]').length !== 2) throw new Error('24h boxes');
+            tf.applyTimeFormat('12h');
+            const twelve = [...wrap.querySelectorAll('.time-field [role="combobox"]')].map(b => b.value).join(' ');
+            if (twelve !== '6 45 PM') throw new Error(`12h boxes: ${twelve}`);
+            tf.applyTimeFormat('auto');
+            if (input.hidden || !wrap.querySelector('.time-field').hidden) throw new Error('Automatic did not give the native box back');
+            if (input.value !== '18:45') throw new Error(`value ${input.value}`);
+            field.destroy();
+        } finally { wrap.remove(); restore(); }
+    });
+
+    await test('a disabled time box disables its boxes', async () => {
+        const { wrap, input } = timeBox('10:00');
+        try {
+            root.dataset.timeFormat = '24h';
+            const field = enhanceTimeInput(input);
+            input.disabled = true;
+            await new Promise(resolve => setTimeout(resolve, 0));   // the MutationObserver
+            const boxes = [...wrap.querySelectorAll('.time-field [role="combobox"]')];
+            if (!boxes.every(b => b.disabled)) throw new Error('boxes still enabled');
+            field.destroy();
+        } finally { wrap.remove(); restore(); }
+    });
+
+    resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed</h3>`;
+    return { passed: passed.count, total: total.count };
+}

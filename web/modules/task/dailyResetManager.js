@@ -33,6 +33,8 @@ import { applyTaskStatusLabel } from './taskUtils.js';
 import { getActiveRoutineId, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { getIcon } from '../utils/icons.js';
 import { createHistoryEvent, appendHistoryEvent } from '../utils/historyEvents.js';
+import { formatClockTime } from '../utils/timeFormat.js';
+import { enhanceTimeInput } from '../ui/timeField.js';
 
 
 const APPSTATE_SUBSCRIBER_KEY = 'dailyResetManager';
@@ -72,14 +74,12 @@ function localTimeToday(hour, minute, now = new Date()) {
     return t.getTime();
 }
 
-/** Formats h/m as "12:00 AM" / "6:30 PM" for display.
- *  Uses U+00A0 (non-breaking space) between time and AM/PM so toast text
- *  doesn't wrap "12:00" onto one line and "AM" onto the next. */
-function formatTime12(hour, minute) {
-    const h = ((hour % 12) || 12);
-    const m = String(minute).padStart(2, '0');
-    const ampm = hour < 12 ? 'AM' : 'PM';
-    return `${h}:${m} ${ampm}`;
+/** Formats h/m for display on the Time Format setting's clock: "12:00 AM" or
+ *  "00:00" (utils/timeFormat.js; it always said AM/PM until Dec 2026). Intl
+ *  joins the time and AM/PM with a no-break space, so a toast never wraps
+ *  "12:00" onto one line and "AM" onto the next. */
+function formatDisplayTime(hour, minute) {
+    return formatClockTime(hour, minute);
 }
 
 /** Formats h/m as "HH:MM" for <input type="time"> value. */
@@ -100,7 +100,7 @@ function readSettings(cycle) {
 }
 
 // Exported for tests
-export const __test__ = { todayLocal, localTimeToday, formatTime12, formatTimeInput, readSettings };
+export const __test__ = { todayLocal, localTimeToday, formatDisplayTime, formatTimeInput, readSettings };
 
 // ============================================================================
 // MANAGER CLASS
@@ -242,7 +242,7 @@ export class DailyResetManager {
                     if (checked > 0) {
                         appendHistoryEvent(cycle, createHistoryEvent('tasks_auto_unchecked', {
                             uncheckedCount: checked,
-                            time: formatTime12(hour, minute),
+                            time: formatDisplayTime(hour, minute),
                             _taskNoun: getLabel('noun.task', { count: checked, routineId: cycleId }),
                             _eventLabel: getLabel('history.tasksAutoUnchecked', { routineId: cycleId })
                         }));
@@ -263,7 +263,7 @@ export class DailyResetManager {
             if (isActive) {
                 this._refreshActiveCycleUI();
                 this.deps.showNotification(
-                    getLabel('notify.autoUncheckPending', { vars: { name, time: formatTime12(hour, minute) } }),
+                    getLabel('notify.autoUncheckPending', { vars: { name, time: formatDisplayTime(hour, minute) } }),
                     'info',
                     UI_TIMEOUTS.NOTIFICATION_LONG
                 );
@@ -295,7 +295,7 @@ export class DailyResetManager {
         }, true);
 
         this.deps.showNotification(
-            getLabel('notify.autoUncheckPending', { vars: { name, time: formatTime12(s.hour, s.minute) } }),
+            getLabel('notify.autoUncheckPending', { vars: { name, time: formatDisplayTime(s.hour, s.minute) } }),
             'info',
             UI_TIMEOUTS.NOTIFICATION_LONG
         );
@@ -334,7 +334,7 @@ export class DailyResetManager {
         this._switchInterval();
 
         if (snapshot?.enabled) {
-            const time = formatTime12(snapshot.hour, snapshot.minute);
+            const time = formatDisplayTime(snapshot.hour, snapshot.minute);
             this.deps.showNotification(
                 getLabel('notify.autoUncheckEnabled', { vars: { name, time } }),
                 'info',
@@ -379,7 +379,7 @@ export class DailyResetManager {
 
         this._syncForActiveCycle();
         this.deps.showNotification(
-            getLabel('notify.autoUncheckTimeUpdated', { vars: { name, time: formatTime12(h, m) } }),
+            getLabel('notify.autoUncheckTimeUpdated', { vars: { name, time: formatDisplayTime(h, m) } }),
             'success',
             UI_TIMEOUTS.NOTIFICATION_SHORT
         );
@@ -426,8 +426,11 @@ export class DailyResetManager {
         const input = overlay.querySelector('.auto-uncheck-time-input');
         const cancelBtn = overlay.querySelector('.miniCycle-btn-cancel');
         const confirmBtn = overlay.querySelector('.miniCycle-btn-confirm');
+        // Follows Settings → Display → Time Format (native under Automatic);
+        // the value is still read from the input. Dropped with the dialog.
+        const timeField = enhanceTimeInput(input);
 
-        setTimeout(() => input.focus({ focusVisible: false }), UI_TIMEOUTS.FOCUS_DELAY_SHORT);
+        setTimeout(() => timeField.focus({ focusVisible: false }), UI_TIMEOUTS.FOCUS_DELAY_SHORT);
 
         const cleanup = () => {
             cancelBtn.removeEventListener('click', onCancel);
@@ -435,6 +438,7 @@ export class DailyResetManager {
             overlay.removeEventListener('cancel', onEscape);
             overlay.removeEventListener('click', onBackdrop);
             overlay.close();
+            timeField.destroy();
             overlay.remove();
         };
         const onCancel = () => cleanup();
@@ -470,7 +474,7 @@ export class DailyResetManager {
         const banner = this.deps.getElementById(DOM_IDS.AUTO_UNCHECK_BANNER);
         const bannerText = this.deps.getElementById(DOM_IDS.AUTO_UNCHECK_BANNER_TEXT);
 
-        const time = formatTime12(s.hour, s.minute);
+        const time = formatDisplayTime(s.hour, s.minute);
 
         if (toggle) toggle.checked = s.enabled;
         if (timeBtn) timeBtn.classList.toggle('hidden', !s.enabled);

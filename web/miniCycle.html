@@ -56,7 +56,7 @@
        5. boot-failure failsafe
        6. version-mismatch check + cache-clear interstitial
        7. modulepreload injection (map-aware, bare hashed URLs)
-       8. pre-paint settings reader (single parse — dark mode / a11y / app bg)
+       8. pre-paint settings reader (single parse — dark mode / a11y / time format / app bg)
        9. ES2020 syntax canary (the one post-ES5 block; alone; sets a flag)
       10. ES3 feature gate  ← must be last of the PRE-GATE sequence, alone in its block
       11. 60s load-timeout failsafe (INLINE on purpose — a load-failure net
@@ -504,7 +504,19 @@
       // Silently fail - accessibility settings will be applied later by JS
     }
 
-    // 3. Custom app background — only set when a custom color is saved, so the
+    // 3. Time Format — so the first render writes times the way the user chose
+    //    (utils/timeFormat.js reads data-time-format). Absent or unknown means
+    //    Automatic: the device's own clock. Values are TIME_FORMAT in constants.js.
+    try {
+      var timeFormat = settings && settings.timeFormat;
+      if (timeFormat === '12h' || timeFormat === '24h') {
+        root.setAttribute('data-time-format', timeFormat);
+      }
+    } catch (e) {
+      // Silently fail - settingsUIManager applies it once the app has loaded
+    }
+
+    // 4. Custom app background — only set when a custom color is saved, so the
     //    default gradient survives.
     try {
       var customAppBg = settings && settings.customColors && settings.customColors.appBg;

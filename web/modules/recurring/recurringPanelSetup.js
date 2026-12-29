@@ -270,8 +270,10 @@ export function setupAdvancedToggle(deps) {
 // TIME INPUT WRAP-AROUND
 // ============================================================================
 // Note: per-frequency time-of-day now uses a native <input type="time"> (see
-// modalTemplates.js), which handles 12/24h display, meridiem, and wrap-around
-// natively. Only the hourly "specific minute" case still uses a number input.
+// modalTemplates.js), which handles meridiem and wrap-around natively and,
+// under Time Format's Automatic, the device's 12/24h display; 12-hour and
+// 24-hour show it as Hour : Minute boxes (ui/timeField.js, Dec 2026). Only the
+// hourly "specific minute" case still uses a number input.
 
 /**
  * Setup wrap-around for the hourly-only minute input.

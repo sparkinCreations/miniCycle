@@ -61,6 +61,7 @@ import { createIconElement } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine, getCycleMode } from '../utils/cycleMode.js';
 import { PLUGIN_EVENT, PLUGIN_EVENT_SOURCE } from './pluginEvents.js';
 import { readRoutineView, nextOpenTaskInView } from '../utils/routineView.js';
+import { formatDateTime, formatTimeOfDay } from '../utils/timeFormat.js';
 import {
     TIMER_DATA_VERSION, END_REASON, TODO_MODE, RUN_MODE,
     ensureTimerData, migrateTimerData,
@@ -119,12 +120,13 @@ function el(tag, className, text) {
     return node;
 }
 
+/** "Dec 28, 1:30 PM" or "Dec 28, 13:30" — the Time Format setting's clock (utils/timeFormat.js). */
 function formatWhen(timestamp) {
-    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(timestamp));
+    return formatDateTime(timestamp, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 function formatClock(timestamp) {
-    return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(new Date(timestamp));
+    return formatTimeOfDay(timestamp);
 }
 
 // ----------------------------------------------------------------------

@@ -34,6 +34,7 @@ import {
 import { postSystemNotification } from '../utils/systemNotifications.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
+import { formatTimeOfDay } from '../utils/timeFormat.js';
 import {
     isNativeApp,
     requestNotificationPermission,
@@ -306,8 +307,8 @@ export class MiniCycleReminders {
             return getLabel('reminders.nextIn', { vars: { count, unit: getLabel('reminders.nextHourUnit', { count }) } });
         }
         const next = new Date(nextTime);
-        // The device's own 12/24-hour clock, like every other time in the app.
-        const time = next.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        // The Time Format setting's clock, like every other time in the app.
+        const time = formatTimeOfDay(next);
         const tomorrow = new Date(now);
         tomorrow.setDate(tomorrow.getDate() + 1);
         if (next.toDateString() === tomorrow.toDateString()) {

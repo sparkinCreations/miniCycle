@@ -21,6 +21,7 @@ import { DOM_CLASSES, LIMITS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { parseDateAsLocal } from '../recurring/recurringDateUtils.js';
 import { createIconElement } from './icons.js';
+import { formatClockTime } from './timeFormat.js';
 
 const DUE_TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -87,7 +88,8 @@ export function isTaskOverdue(task, now = new Date()) {
 }
 
 /**
- * "3:00 PM" (or the locale's own format) for a stored "HH:MM".
+ * "3:00 PM" or "15:00" for a stored "HH:MM" — the Time Format setting's clock
+ * (utils/timeFormat.js).
  * @param {string} time
  * @returns {string}
  */
@@ -95,7 +97,7 @@ export function formatDueTime(time) {
     const normalized = normalizeDueTime(time);
     if (!normalized) return '';
     const [h, m] = normalized.split(':').map(Number);
-    return new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return formatClockTime(h, m);
 }
 
 /**

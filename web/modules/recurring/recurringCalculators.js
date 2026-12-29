@@ -8,6 +8,7 @@
  */
 
 import { TIME_UNITS } from '../core/constants.js';
+import { formatTimeOfDay } from '../utils/timeFormat.js';
 
 // ============================================
 // INJECTED DEPENDENCIES (via setDateUtils / setNormalizer / setLabelResolver)
@@ -689,12 +690,9 @@ export function formatNextOccurrence(nextOccurrence) {
         return _getLabel('recurring.nextHours', { vars: { count, unit } });
     }
 
-    // Beyond 24 hours - show specific date/time, in the device's own 12/24-hour
+    // Beyond 24 hours - show specific date/time, on the Time Format setting's
     // clock like every other time in the app (it was forced to 12-hour).
-    const timeStr = next.toLocaleTimeString(undefined, {
-        hour: 'numeric',
-        minute: '2-digit'
-    });
+    const timeStr = formatTimeOfDay(next);
 
     // Check if it's tomorrow
     const tomorrow = new Date(now);

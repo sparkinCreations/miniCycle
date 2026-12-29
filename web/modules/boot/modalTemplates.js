@@ -8,7 +8,7 @@
 
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon } from '../utils/icons.js';
-import { DOM_IDS, DOM_CLASSES, ROUTINE_OPEN_VIEW } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, ROUTINE_OPEN_VIEW, TIME_FORMAT } from '../core/constants.js';
 
 /** @type {string} HTML template for the recurring tasks panel modal */
 export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
@@ -912,6 +912,15 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.oneSectionAtATime')}</span><span class="settings-desc" id="settings-toggle-one-section-desc">${getLabel('settings.oneSectionAtATimeDesc')}</span></span>
                         </label>
+                        <fieldset id="${DOM_IDS.TIME_FORMAT_GROUP}" class="settings-option settings-option-vertical settings-option-described settings-radio-group" aria-describedby="time-format-desc">
+                            <legend>${getLabel('settings.timeFormat')}</legend>
+                            <div class="settings-radio-row settings-radio-row--three">
+                                <label class="theme-radio-option"><input type="radio" name="time-format" value="${TIME_FORMAT.AUTO}" checked><span class="theme-radio-label">${getLabel('settings.timeFormatAuto')}</span></label>
+                                <label class="theme-radio-option"><input type="radio" name="time-format" value="${TIME_FORMAT.H12}"><span class="theme-radio-label">${getLabel('settings.timeFormat12')}</span></label>
+                                <label class="theme-radio-option"><input type="radio" name="time-format" value="${TIME_FORMAT.H24}"><span class="theme-radio-label">${getLabel('settings.timeFormat24')}</span></label>
+                            </div>
+                            <span class="settings-desc" id="time-format-desc">${getLabel('settings.timeFormatDesc')}</span>
+                        </fieldset>
                         <button aria-describedby="open-task-options-customizer-desc" id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('plus-minus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
                         <p class="settings-desc settings-btn-desc" id="open-task-options-customizer-desc">${getLabel('settings.addRemoveTaskButtonsDesc')}</p>
                     </div>

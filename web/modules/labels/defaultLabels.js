@@ -1911,6 +1911,12 @@ export const DEFAULT_LABELS = deepFreeze({
         // Which view the routine button (and every other way to open routines)
         // shows. New users get Browse when touch is their main input, the List
         // otherwise (createInitialSchemaData); everyone else keeps the List.
+        // Display → Time Format (Dec 2026): how every time in the app is written and typed.
+        timeFormat:           'Time Format',
+        timeFormatAuto:       'Automatic',
+        timeFormat12:         '12-hour',
+        timeFormat24:         '24-hour',
+        timeFormatDesc:       'How times are shown and typed everywhere in miniCycle. Automatic follows your phone or computer.',
         routineOpenView:      'When you open routines, show',
         routineOpenViewDesc:  'The list for searching and managing routines, or Browse to flip through them one at a time. The other is always one tap away.',
         routineOpenViewList:  'List',
@@ -2284,6 +2290,17 @@ export const DEFAULT_LABELS = deepFreeze({
 
     // The due-date line under a task and the picker it opens (dueDateUtils.js,
     // dueDates.js). A task stores dueDate and, separately, an optional dueTime.
+    // A time of day typed in boxes (ui/timeField.js) when Time Format is 12- or
+    // 24-hour, and the number boxes it is made of (ui/numberCombo.js). Dec 2026.
+    timeField: {
+        hour:           'Hour',
+        minute:         'Minute',
+        period:         'AM or PM',
+        am:             'AM',
+        pm:             'PM',
+        showChoices:    'Show {name} choices'
+    },
+
     dueDate: {
         today:           'Today',
         tomorrow:        'Tomorrow',

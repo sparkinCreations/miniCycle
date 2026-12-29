@@ -32,6 +32,7 @@ import { validateStatePayloadString } from '../utils/dataRecovery.js';
 // data unless the backup carries its own (pure module, no DI).
 import { describePluginsInBackup, listPluginIdsWithData, preparePluginsForRestore } from '../utils/pluginData.js';
 import { listAvailablePlugins } from '../other/pluginCatalog.js';
+import { formatDateTime } from '../utils/timeFormat.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -1228,7 +1229,7 @@ async function processRestoreData(fileContent, options = {}) {
                 try {
                     const BackupManager = _deps.BackupManager?.();
                     if (BackupManager) {
-                        await BackupManager.createManualBackup(`Pre-Restore Safety Backup ${new Date().toLocaleString()}`);
+                        await BackupManager.createManualBackup(getLabel('diagBackup.nameSafety', { vars: { date: formatDateTime(new Date()) } }));
                         safetyBackupOk = true;
                     }
                 } catch (backupErr) {
@@ -1343,7 +1344,7 @@ function autoBackupKindLabel(item) {
 
 function formatSnapshotDate(timestamp) {
     try {
-        return new Date(timestamp).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        return formatDateTime(timestamp);
     } catch {
         return new Date(timestamp).toString();
     }
@@ -1834,7 +1835,7 @@ export async function restorePreMigrationCopy() {
     try {
         const BackupManager = _deps.BackupManager?.();
         if (BackupManager) {
-            await BackupManager.createManualBackup(`Pre-Restore Safety Backup ${new Date().toLocaleString()}`);
+            await BackupManager.createManualBackup(getLabel('diagBackup.nameSafety', { vars: { date: formatDateTime(new Date()) } }));
             safetyBackupOk = true;
         }
     } catch (backupErr) {

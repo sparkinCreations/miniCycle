@@ -45,6 +45,7 @@ import { restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.j
 import { autoClearFields, getActiveRoutineId, getAutoClearMode, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { getRecurringPauseState } from './recurringTemplate.js';
 import { setTaskRecurringState } from '../task/taskUtils.js';
+import { enhanceTimeInputs } from '../ui/timeField.js';
 // Boot-time helpers — single source of truth for button-visibility + info-link so
 // recurringIntegration can run them at boot WITHOUT loading this 2k-line panel.
 import {
@@ -224,6 +225,11 @@ export class RecurringPanelManager {
             // 12/24h conversion, meridiem toggle, or hour/minute wrap-around is
             // needed. Hourly still uses a numeric minute input — keep its wrap.
             this.setupHourlyMinuteWrapping();
+
+            // ...which follow Settings → Display → Time Format: native under
+            // Automatic, Hour : Minute (AM/PM) boxes under 12- or 24-hour
+            // (ui/timeField.js). The form reads and sets them as before.
+            enhanceTimeInputs(this.deps.getElementById(DOM_IDS.RECURRING_PANEL));
 
             // Setup day/week/month grids
             this.setupWeeklyDayToggle();
