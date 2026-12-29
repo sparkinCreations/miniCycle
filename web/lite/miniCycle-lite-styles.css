@@ -505,9 +505,10 @@ body.stats-view .dock-tabs {
   appearance: none;
 }
 
+/* Green, like Complete All and the cycle tick: green means done. */
 .task input[type="checkbox"]:checked {
-  border-color: #0b6bd3;
-  background-color: #0b6bd3;
+  border-color: #1a7f37;
+  background-color: #1a7f37;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: center;
@@ -1857,9 +1858,9 @@ body.dark-mode .task input[type="checkbox"] {
 }
 
 body.dark-mode .task input[type="checkbox"]:checked {
-  border-color: #5aa9ff;
-  background-color: #5aa9ff;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230a1530' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  border-color: #5fd08a;
+  background-color: #5fd08a;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2306210f' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 }
 
 body.dark-mode .task-complete .task-text,
