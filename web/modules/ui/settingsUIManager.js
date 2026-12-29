@@ -208,7 +208,7 @@ function settingText(setting, id) {
 
 /**
  * A plugin's length setting (Task Timer's Default Timer Length): in the
- * switch's place, a button that shows the length and opens the Set timer
+ * switch's place, a button that shows the length and opens the Edit timer
  * window (onPluginLengthClick); then its name and line, as a switch has.
  */
 function pluginLengthRow(plugin, setting, id) {
@@ -229,7 +229,7 @@ function pluginLengthRow(plugin, setting, id) {
 }
 
 /**
- * A length setting's button: the Set timer window, at its length now. The
+ * A length setting's button: the Edit timer window, at its length now. The
  * chosen length is stored (pluginController.setSetting) and the row redrawn;
  * focus goes back to the redrawn button.
  * @param {Event} event

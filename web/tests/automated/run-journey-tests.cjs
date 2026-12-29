@@ -7591,10 +7591,10 @@ async function journeyTimerCountdown(browser, baseURL) {
         await page.evaluate(() => document.querySelector('#taskList .task[data-task-id="ct2"] [data-plugin-option="taskTimer.countdown"]').click());
         await page.waitForSelector(row('.task-timer-countdown'), { state: 'attached', timeout: 8000 }).catch(() => {});
         const shown = await noteText();
-        record('the hourglass adds a countdown at 5:00 with Set timer, on that task only', !!shown && shown.time === '5:00' && shown.button === 'Set timer'
+        record('the hourglass adds a countdown at 5:00 with Edit timer, on that task only', !!shown && shown.time === '5:00' && shown.button === 'Edit timer'
             && !(await page.$('#taskList .task[data-task-id="ct1"] .task-timer-countdown')), JSON.stringify(shown));
         const addedNotice = await page.evaluate(() => [...document.querySelectorAll('#notification-container .notification')].map(n => n.textContent).find(t => t.includes('Timer added')) || null);
-        record('…and says so, with Change', !!addedNotice && addedNotice.includes('Change'), addedNotice);
+        record('…and says so, with Change timer settings', !!addedNotice && addedNotice.includes('Change timer settings'), addedNotice);
         await page.evaluate(() => document.querySelectorAll('#notification-container .notification').forEach(n => n.remove()));
 
         // Set timer → 25 min → Set.
@@ -7642,7 +7642,7 @@ async function journeyTimerCountdown(browser, baseURL) {
         }), JSON.stringify(await stored()));
         await page.waitForTimeout(300);
         const reset = await noteText();
-        record('…showing 25:00 and Set timer', reset?.time === '25:00' && reset?.button === 'Set timer', JSON.stringify(reset));
+        record('…showing 25:00 and Edit timer', reset?.time === '25:00' && reset?.button === 'Edit timer', JSON.stringify(reset));
 
         // A reload, and the routine as a .mcyc file.
         await page.reload();

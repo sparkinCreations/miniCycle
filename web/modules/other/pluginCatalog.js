@@ -36,7 +36,7 @@
  *   settings       optional settings the user can change, once the plugin is
  *                  added: [{ id, labelKey, descriptionKey, default, place }],
  *                  each a switch, or with `type: 'length'`, `min`, `max` and
- *                  `hintKey` a length in seconds, set in the Set timer window
+ *                  `hintKey` a length in seconds, set in the Edit timer window
  *                  (PLUGIN_SETTING_TYPES). `place` is one of PLUGIN_SETTING_PLACES: where in
  *                  the app the switch is offered, beside the app's own switches
  *                  of the same kind. Not in Customize Task Buttons: that window
@@ -71,7 +71,7 @@ export const PLUGIN_SETTING_PLACES = Object.freeze({
 /**
  * What a plugin setting holds. A switch (the default: no `type`), or a length
  * in whole seconds within `min`..`max`, drawn as the length and a Set button
- * that opens the Set timer window (Dec 2026, Task Timer's Default Timer
+ * that opens the Edit timer window (Dec 2026, Task Timer's Default Timer
  * Length). A length is offered only in Settings.
  */
 export const PLUGIN_SETTING_TYPES = Object.freeze({
@@ -119,7 +119,7 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
                 default: LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S,
                 min: 1,
                 max: LIMITS.TASK_TIMER_COUNTDOWN_MAX_S,
-                // The line under the boxes in the Set timer window it opens.
+                // The line under the boxes in the Edit timer window it opens.
                 hintKey: 'plugin.taskTimerDefaultLengthHint',
                 place: PLUGIN_SETTING_PLACES.SETTINGS
             }),

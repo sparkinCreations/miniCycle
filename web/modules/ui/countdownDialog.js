@@ -1,5 +1,5 @@
 /**
- * countdownDialog.js — Task Timer's Set timer dialog: how long a task's
+ * countdownDialog.js — Task Timer's Edit timer dialog: how long a task's
  * countdown (the Timer button) runs.
  *
  * Quick choices (TASK_TIMER_COUNTDOWN_PRESETS) above

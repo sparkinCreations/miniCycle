@@ -812,7 +812,7 @@ export function withCountdownShown(taskValue, on, seconds) {
 }
 
 /**
- * The timer's value on a task after Set timer: the length, stored as chosen
+ * The timer's value on a task after Edit timer: the length, stored as chosen
  * (whole seconds, kept in range), on a task that has its Timer.
  * @param {*} taskValue - The current value (may carry other keys, kept)
  * @param {number} seconds

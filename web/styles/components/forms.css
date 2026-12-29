@@ -239,7 +239,7 @@ input[type="time"][hidden],
     z-index: var(--z-elevated);
     min-width: 100%;
     /* Five and a half rows: the cut row says there are more below. At 220px
-       the Set timer's Hours list ended exactly after "4", and a phone shows
+       the Edit timer's Hours list ended exactly after "4", and a phone shows
        no scrollbar until you scroll, so it read as a list of 0-4 (Dec 2026,
        on an iPhone). A row is .number-combo-option's line plus its padding,
        in the list's own em, so it holds at every Font Size. */

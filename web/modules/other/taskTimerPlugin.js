@@ -112,7 +112,7 @@ export function isOlderVersion(a, b) {
     return false;
 }
 
-/** What a button on a countdown does (its data-task-timer-countdown): its play / pause, and Set timer / Reset. */
+/** What a button on a countdown does (its data-task-timer-countdown): its play / pause, and Edit timer / Reset. */
 export const COUNTDOWN_ACTION = Object.freeze({ TOGGLE: 'toggle', SET: 'set', RESET: 'reset' });
 
 /** END_REASON → label key. */
@@ -341,7 +341,7 @@ export function createTaskTimer(host, env = {}) {
     let questionOpen = false;
     /** True while a stop under the hidden-clock rule is queued. */
     let stoppingHiddenClock = false;
-    /** True while the Set timer dialog is open (one at a time). */
+    /** True while the Edit timer dialog is open (one at a time). */
     let settingCountdown = false;
     /** True while a countdown's 0:00 is being announced (the tick runs every second). */
     let announcing = false;
@@ -600,7 +600,7 @@ export function createTaskTimer(host, env = {}) {
      * The hourglass button: give this task a Timer, or take it off. Added, it
      * starts at the length the task had before (taken off, a Timer keeps it)
      * or else at Default Timer Length, and a notice says so, with Change for
-     * Set timer. Taken off, its countdown goes back to full length; one that
+     * Edit timer. Taken off, its countdown goes back to full length; one that
      * has started is asked about first, and one counting stops as its Reset
      * would. Starting and pausing is the countdown's own play button.
      */
@@ -652,7 +652,7 @@ export function createTaskTimer(host, env = {}) {
     }
 
     /**
-     * Set timer: ask how long the task's countdown runs, and keep it on the
+     * Edit timer: ask how long the task's countdown runs, and keep it on the
      * task (task.plugins.taskTimer), where it travels with the task.
      */
     async function setCountdownOf(ctx) {
@@ -675,7 +675,7 @@ export function createTaskTimer(host, env = {}) {
         refreshUI();
     }
 
-    /** A countdown's play / pause, Set timer and Reset (one listener for every row and the Task panel). */
+    /** A countdown's play / pause, Edit timer and Reset (one listener for every row and the Task panel). */
     function onCountdownActionClick(event) {
         const button = event.target instanceof Element ? event.target.closest(DOM_SELECTORS.TASK_TIMER_COUNTDOWN_ACTION) : null;
         const noteHost = button ? button.closest(DOM_SELECTORS.TASK_NOTE_HOST) : null;
@@ -1447,7 +1447,7 @@ export function createTaskTimer(host, env = {}) {
     /**
      * A task's countdown under its name, when the routine shows the Timer:
      * the time left ("4:12"), past zero how far over ("+0:42"), and beside it
-     * Set timer at full length or Reset once it has started (running or
+     * Edit timer at full length or Reset once it has started (running or
      * paused). On the Task panel (ctx.beside, the note beside its button) Set
      * timer is "Set". A checked-off task shows it only once started, so it can
      * be reset. Updated in place, so the button keeps focus when Reset turns
@@ -1509,10 +1509,10 @@ export function createTaskTimer(host, env = {}) {
 
         const action = started ? COUNTDOWN_ACTION.RESET : COUNTDOWN_ACTION.SET;
         const label = started ? getLabel('plugin.taskTimerReset')
-            : getLabel(ctx.beside ? 'plugin.taskTimerSetShort' : 'plugin.taskTimerSetTimer');
+            : getLabel('plugin.taskTimerEditTimer');
         const aria = started
             ? getLabel('plugin.taskTimerResetAria', { vars: { time: formatDuration(seconds * 1000) } })
-            : getLabel('plugin.taskTimerSetTimer');
+            : getLabel('plugin.taskTimerEditTimer');
         if (button.dataset.taskTimerCountdown !== action) button.dataset.taskTimerCountdown = action;
         if (button.textContent !== label) button.textContent = label;
         if (button.getAttribute('aria-label') !== aria) {
@@ -1818,7 +1818,7 @@ export function createTaskTimer(host, env = {}) {
             choice: buttonChoice(TIMER_BUTTON.STOPWATCH, 'plugin.taskTimerStopwatch', 'plugin.taskTimerStopwatchDescription', 'clock')
         });
         // The Timer: the hourglass gives a task its countdown or takes it off;
-        // the countdown (its note) has its own play / pause and Set timer
+        // the countdown (its note) has its own play / pause and Edit timer
         // (taskTimerModel THE COUNTDOWN). On the Task panel the button goes
         // while the countdown shows (noteHidesButton).
         host.registerTaskOption({
@@ -1934,7 +1934,7 @@ export function createTaskTimer(host, env = {}) {
     return Object.freeze({
         load, unload, handleEvent,
         toggleTask: (ctx) => pressTaskButton(ctx),
-        /** The Timer's button, its Reset, and Set timer (the dialog). */
+        /** The Timer's button, its Reset, and Edit timer (the dialog). */
         toggleCountdown: (ctx) => pressTaskButton(ctx, { countdown: true }),
         resetCountdown: (ctx) => resetCountdownOf(ctx),
         setCountdown: (ctx) => setCountdownOf(ctx),

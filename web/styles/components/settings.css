@@ -268,7 +268,7 @@
 }
 
 /* A plugin's length setting (Task Timer's Default Timer Length): the row is
-   not a label, the button showing the length is what opens Set timer. The
+   not a label, the button showing the length is what opens Edit timer. The
    button is a .btn.btn-secondary.btn-sm; this only sizes it so 5:00 and
    1:30:00 sit in the same column. */
 .settings-option.settings-option--length {

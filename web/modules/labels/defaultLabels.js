@@ -286,7 +286,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerAddTimer:        'Add timer',
         taskTimerRemoveTimer:     'Remove timer',
         taskTimerAdded:           'Timer added to \u201C{name}\u201D: {time}',
-        taskTimerAddedChange:     'Change',
+        taskTimerAddedChange:     'Change timer settings',
         taskTimerRemoveTitle:     'Remove the timer?',
         taskTimerRemoveMessage:   'The timer on \u201C{name}\u201D has started. Remove it? Its length is kept if you add it again.',
         taskTimerRemoveConfirm:   'Remove',
@@ -299,15 +299,15 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerCountdownPause:  'Pause timer',
         taskTimerCountdownLeft:   'Time left on this {taskOne}',
         taskTimerCountdownOver:   'Over time on this {taskOne}',
-        // Beside it: Set timer at full length (Set on the Task panel, beside its
-        // buttons), Reset once it has started — running or paused.
-        taskTimerSetTimer:        'Set timer',
-        taskTimerSetShort:        'Set',
+        // Beside it: Edit timer at full length (the owner's word, Dec 2026: it
+        // was Set timer, and Set on the Task panel), Reset once it has
+        // started — running or paused.
+        taskTimerEditTimer:       'Edit timer',
         taskTimerReset:           'Reset',
         taskTimerResetAria:       'Reset the timer to {time}',
-        // The Set timer dialog. Quick choices, then Hours / Minutes / Seconds boxes
+        // The Edit timer dialog. Quick choices, then Hours / Minutes / Seconds boxes
         // (type, or pick from the list).
-        taskTimerSetTitle:        'Set timer',
+        taskTimerSetTitle:        'Edit timer',
         taskTimerSetQuick:        'Quick choices',
         taskTimerMinutesShort:    '{n} min',
         taskTimerHourShort:       '1 hr',
@@ -385,8 +385,8 @@ export const DEFAULT_LABELS = deepFreeze({
         // The Timer's slide (the countdown). Cycle modes start it again every cycle;
         // To-Do mode has no cycle, so only Reset does.
         taskTimerIntroTimerTitle: 'Count down with the Timer',
-        taskTimerIntroTimerBody:  'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a countdown: 5:00 (Default Timer Length in Settings), or the time you choose with Set timer. Press its play button to start it. It starts there again every {cycleOne}. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it. It starts the Stopwatch with it, so the time is saved; to run them separately, turn off Timer Also Starts the Stopwatch in Settings.',
-        taskTimerIntroTimerBodyTodo: 'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a countdown: 5:00 (Default Timer Length in Settings), or the time you choose with Set timer. Press its play button to start it. It starts there again when you press Reset. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it. It starts the Stopwatch with it, so the time is saved; to run them separately, turn off Timer Also Starts the Stopwatch in Settings.',
+        taskTimerIntroTimerBody:  'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a countdown: 5:00 (Default Timer Length in Settings), or the time you choose with Edit timer. Press its play button to start it. It starts there again every {cycleOne}. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it. It starts the Stopwatch with it, so the time is saved; to run them separately, turn off Timer Also Starts the Stopwatch in Settings.',
+        taskTimerIntroTimerBodyTodo: 'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a countdown: 5:00 (Default Timer Length in Settings), or the time you choose with Edit timer. Press its play button to start it. It starts there again when you press Reset. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it. It starts the Stopwatch with it, so the time is saved; to run them separately, turn off Timer Also Starts the Stopwatch in Settings.',
         // The second slide follows the open routine's mode (taskTimerPlugin introCycleKeys).
         taskTimerIntroCycleTitle: 'The {cycleOne} clock',
         taskTimerIntroCycleBody:  'Your first Start also starts the {cycleOne} clock. It keeps counting between {taskWord}, and pauses when you press Stop, check off the last {taskOne}, or switch modes. Resume continues it. It shows in the Help window; to see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',

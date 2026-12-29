@@ -555,7 +555,7 @@ export async function runSettingsUIManagerTests(resultsDiv) {
         }
     });
 
-    await test('Behavior → Plugins: a length setting is a button showing the length; it opens Set timer and stores the length chosen', async () => {
+    await test('Behavior → Plugins: a length setting is a button showing the length; it opens Edit timer and stores the length chosen', async () => {
         const { PLUGIN_SETTING_PLACES, PLUGIN_RESULT } = await import(`../modules/other/pluginCatalog.js?v=${cacheBuster}`);
         const { getLabel } = await import(`../modules/labels/labelResolver.js?v=${cacheBuster}`);
         const host = buildSettingsFixture();
@@ -589,7 +589,7 @@ export async function runSettingsUIManagerTests(resultsDiv) {
             button().click();
             await new Promise(resolve => setTimeout(resolve, 0));
             const setTimer = document.querySelector('dialog.countdown-dialog[open]');
-            if (!setTimer) throw new Error('Set timer did not open');
+            if (!setTimer) throw new Error('Edit timer did not open');
             if (!setTimer.textContent.includes(getLabel('plugin.taskTimerDefaultLengthHint'))) throw new Error('the window does not say what the length is for');
             setTimer.querySelector('[data-countdown-preset="900"]').click();
             setTimer.querySelector('.btn-primary:not([data-countdown-preset])').click();

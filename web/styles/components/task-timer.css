@@ -119,7 +119,7 @@ body.focus-mode .task-timer-strip {
 }
 
 /* The Timer's countdown, on a task the hourglass gave one: the time left, its
-   play / pause, then Set timer / Reset (a compact .btn.btn-secondary.btn-sm,
+   play / pause, then Edit timer / Reset (a compact .btn.btn-secondary.btn-sm,
    which this only places). Past zero it counts on,
    in bold: the colour stays the row's own, which every theme already reads at
    contrast. */
@@ -474,7 +474,7 @@ body.focus-mode .task-timer-strip {
 }
 
 /* -----------------------------------------------------------------------------
-   The Set timer dialog (ui/countdownDialog.js): the question-dialog frame
+   The Edit timer dialog (ui/countdownDialog.js): the question-dialog frame
    (.mini-modal-box, modals.css) with the task's name, the quick choices in
    three columns, then Hours / Minutes / Seconds boxes (ui/numberCombo.js,
    forms.css draws them). The buttons are the button system's; this only
