@@ -237,6 +237,81 @@ test('mouse drag reorders, one undo step restores the order', async ({ open }) =
     assertEqual(texts(await getState(page)), ['Make bed', 'Drink water', 'Stretch', 'Review plan'], 'after undo');
 });
 
+// The drag itself (Dec 2026): the lifted row used to stay in its slot and jump
+// from one to the next; it now moves with the pointer.
+test('mouse drag: the lifted row follows the pointer and stays inside the list', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const rows = page.locator('#taskList .task');
+    const first = await rows.nth(0).boundingBox();
+    const startY = first.y + first.height / 2;
+    await page.mouse.move(first.x + 150, startY);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 150, startY + 12, { steps: 3 });
+    await page.mouse.move(first.x + 150, startY + 40, { steps: 4 });
+    const lifted = page.locator('#taskList .task-dragging');
+    const at = await lifted.boundingBox();
+    const centre = at.y + at.height / 2;
+    assert(Math.abs(centre - (startY + 40)) <= 6, `lifted row is under the pointer (row centre ${centre.toFixed(0)}, pointer ${(startY + 40).toFixed(0)})`);
+    assertEqual(await lifted.locator('.task-text').textContent(), 'Make bed', 'the row that was pressed is the one lifted');
+
+    // Far below the list: the row stops at the list's last slot.
+    await page.mouse.move(first.x + 150, startY + 900, { steps: 6 });
+    const list = await page.locator('#taskList').boundingBox();
+    const low = await lifted.boundingBox();
+    assert(low.y + low.height <= list.y + list.height + 8, 'lifted row does not leave the list');
+    await page.mouse.up();
+    assertEqual(texts(await getState(page)), ['Drink water', 'Stretch', 'Review plan', 'Make bed'], 'dropped at the end');
+    await page.waitForTimeout(600);
+    const leftovers = await page.evaluate(() => Array.prototype.filter.call(document.querySelectorAll('#taskList .task'),
+        (row) => row.style.transform || row.style.transition || /task-(dragging|dropped|holding)/.test(row.className)).length);
+    assertEqual(leftovers, 0, 'rows left with drag styles after the drop');
+});
+
+// The list has no scroller of its own: the page scrolls. Until Dec 2026 the
+// drag still tried to scroll the list's container, so a long list could not be
+// reordered past the bottom of the screen.
+test('mouse drag: holding a task above the dock scrolls a long list', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 30; i++) tasks.push('Task ' + i);
+    const { page } = await open({ mode: 'manual-cycle', tasks, viewport: { width: 375, height: 667 } });
+    const first = await page.locator('#taskList .task').nth(0).boundingBox();
+    const dockTop = (await page.locator('#footer-container').boundingBox()).y;
+    await page.mouse.move(first.x + 150, first.y + first.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(first.x + 150, first.y + first.height / 2 + 12, { steps: 3 });
+    await page.mouse.move(first.x + 150, dockTop - 10, { steps: 8 });
+    await page.waitForTimeout(1500);
+    const scrolled = await page.evaluate(() => window.pageYOffset);
+    await page.mouse.up();
+    assert(scrolled > 200, `the page scrolled while the task was held near the dock (scrolled ${scrolled}px)`);
+    const index = texts(await getState(page)).indexOf('Task 1');
+    assert(index > 8, `Task 1 travelled past the first screen (now at position ${index + 1})`);
+});
+
+test('touch: holding a task tints it before it lifts, and a tap does not', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const seen = await page.evaluate(async () => {
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const row = document.querySelectorAll('#taskList .task')[0];
+        const txt = row.querySelector('.task-text');
+        const b = row.getBoundingClientRect();
+        const fire = (type) => {
+            const t = new Touch({ identifier: 1, target: txt, clientX: b.left + 120, clientY: b.top + b.height / 2 });
+            txt.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true,
+                touches: type === 'touchend' ? [] : [t], targetTouches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+        };
+        const state = () => (/task-holding/.test(row.className) ? 'holding' : /task-dragging/.test(row.className) ? 'lifted' : 'idle');
+        const out = {};
+        fire('touchstart'); await sleep(60); out.tapAt60 = state();
+        fire('touchend'); await sleep(50); out.afterTap = state();
+        fire('touchstart'); await sleep(220); out.holdAt220 = state();
+        await sleep(230); out.holdAt450 = state();
+        fire('touchend'); await sleep(50); out.released = state();
+        return out;
+    });
+    assertEqual(seen, { tapAt60: 'idle', afterTap: 'idle', holdAt220: 'holding', holdAt450: 'lifted', released: 'idle' }, 'row state through a tap and a hold');
+});
+
 test('touch long-press drag reorders; sideways motion during it is not a swipe', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });
     const result = await page.evaluate(async () => {

@@ -713,13 +713,47 @@ body.stats-view .dock-tabs {
   color: #b3261e;
 }
 
+/* A row is a thing you press and hold: no text selection or callout on it. */
+.task {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Reordering. Held: the row tints while the hold is counted. Lifted: it
+   rises off the list and follows the pointer (the script moves it). Dropped:
+   it flashes once where it landed. */
+.task-holding {
+  background: #e6f3fd;
+  -webkit-transition: background-color 0.2s ease;
+  transition: background-color 0.2s ease;
+}
+
 .task-dragging {
   z-index: 4;
   border-bottom-color: transparent;
   border-radius: 12px;
   background: #e6f3fd;
-  -webkit-box-shadow: 0 6px 18px rgba(11, 31, 92, 0.25);
-  box-shadow: 0 6px 18px rgba(11, 31, 92, 0.25);
+  -webkit-box-shadow: 0 8px 22px rgba(11, 31, 92, 0.3);
+  box-shadow: 0 8px 22px rgba(11, 31, 92, 0.3);
+}
+
+.task-dropped {
+  z-index: 3;
+  -webkit-animation: liteDropFlash 0.45s ease;
+  animation: liteDropFlash 0.45s ease;
+}
+
+@-webkit-keyframes liteDropFlash {
+  0% { background-color: #8ec9f7; }
+  100% { background-color: #ffffff; }
+}
+
+@keyframes liteDropFlash {
+  0% { background-color: #8ec9f7; }
+  100% { background-color: #ffffff; }
 }
 
 body.task-drag-active {
@@ -2009,10 +2043,26 @@ body.dark-mode .priority-mark {
   color: #3b0b07;
 }
 
+body.dark-mode .task-holding,
 body.dark-mode .task-dragging,
 body.dark-mode .new-look-icon {
   background: #24365c;
   color: #e6efff;
+}
+
+body.dark-mode .task-dropped {
+  -webkit-animation-name: liteDropFlashDark;
+  animation-name: liteDropFlashDark;
+}
+
+@-webkit-keyframes liteDropFlashDark {
+  0% { background-color: #2f4f8a; }
+  100% { background-color: #0f1626; }
+}
+
+@keyframes liteDropFlashDark {
+  0% { background-color: #2f4f8a; }
+  100% { background-color: #0f1626; }
 }
 
 body.dark-mode .mc-pill {

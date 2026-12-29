@@ -2222,38 +2222,74 @@ function setupBasicSwipe() {
 // Mouse: press a task and move up/down to pick it up (sideways stays a
 //        swipe to Stats).
 // Touch: long-press a task to pick it up — moving before then is a scroll
-//        or a swipe, and a quick tap still toggles it.
-// Rows reorder live as the task passes their midpoints; the list scrolls
-// itself near its top/bottom edge. One drop = one undo step.
-
+//        or a swipe, and a quick tap still toggles it. While the hold is
+//        being counted the row tints, so the press visibly "takes".
+// The lifted row follows the pointer. The other rows make room as it passes
+// their midpoints, sliding rather than jumping, and the page scrolls when the
+// row is held near the top of the window or the top of the dock.
+// One drop = one undo step.
 var TASK_DRAG_LONG_PRESS_MS = 350; // Touch hold before a task lifts
+var TASK_DRAG_HOLD_CUE_MS = 120;   // Hold before the row tints (a tap is shorter)
 var TASK_DRAG_START_DISTANCE = 6;  // Mouse movement before a press becomes a drag
-var TASK_DRAG_EDGE = 40;           // Auto-scroll zone at the list's top/bottom (px)
+var TASK_DRAG_EDGE = 56;           // Auto-scroll zone at the top and above the dock (px)
+var TASK_DRAG_SLIDE_MS = 160;      // How long a row takes to slide out of the way
 
 var _taskDragActive = false;   // Read by the swipe handler
-var _taskDrag = null;          // { item, startTasks, startIndex, lastY, scrollTimer }
+var _taskDrag = null;          // { item, startTasks, startIndex, lastY, grabOffset, height, scrollTimer }
 var _taskDragPending = null;   // Mouse press waiting to become a drag
 var _taskDragHoldTimer = null; // Touch long-press timer
+var _taskDragHoldCueTimer = null;
+var _taskDragHoldItem = null;  // Row showing the hold tint
 
 function getTaskIndex(taskItem) {
   return Array.prototype.indexOf.call(taskList.children, taskItem);
 }
 
+// Move a row from where the list puts it, by `y` pixels. Old WebKit reads the
+// -webkit- properties; everything newer reads the plain ones.
+function setTaskRowShift(row, y, slide, lifted) {
+  var transition = slide ? TASK_DRAG_SLIDE_MS + 'ms ease' : '';
+  row.style.webkitTransition = slide ? '-webkit-transform ' + transition : 'none';
+  row.style.transition = slide ? 'transform ' + transition : 'none';
+  var value = (y || lifted) ? 'translate(0, ' + Math.round(y) + 'px)' + (lifted ? ' scale(1.02)' : '') : '';
+  row.style.webkitTransform = value;
+  row.style.transform = value;
+}
+
+function clearTaskRowShift(row) {
+  row.style.webkitTransition = '';
+  row.style.transition = '';
+  row.style.webkitTransform = '';
+  row.style.transform = '';
+}
+
+// Where the list itself puts a row, in window coordinates. offsetTop ignores
+// transforms, so a row that is mid-slide still reports its real slot.
+function getTaskRowSlotTop(row, listTop) {
+  return listTop + row.offsetTop - taskList.offsetTop;
+}
+
 function startTaskDrag(taskItem, clientY) {
   if (!taskList || taskList.children.length < 2) return;
 
+  var rect = taskItem.getBoundingClientRect();
   _taskDragActive = true;
   _taskDrag = {
     item: taskItem,
     startTasks: getCurrentTasksState(), // Pre-move snapshot for undo
     startIndex: getTaskIndex(taskItem),
     lastY: clientY,
+    grabOffset: clientY - rect.top, // Where in the row it was grabbed
+    height: rect.height,
     scrollTimer: null
   };
 
+  clearTaskHoldCue();
   hideAllTaskOptions();
+  removeClass(taskItem, 'task-dropped');
   addClass(taskItem, 'task-dragging');
   addClass(document.body, 'task-drag-active');
+  setTaskRowShift(taskItem, 0, false, true);
 
   // ✅ Light haptic tick where supported (Android)
   try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
@@ -2265,49 +2301,83 @@ function startTaskDrag(taskItem, clientY) {
 function moveTaskDrag(clientY) {
   if (!_taskDrag) return;
   _taskDrag.lastY = clientY;
-  reorderDraggedTask(clientY);
+  positionDraggedTask();
 }
 
-// Place the dragged row before the first other row whose midpoint is below the pointer.
-function reorderDraggedTask(clientY) {
-  var dragged = _taskDrag.item;
+// Put the lifted row under the pointer, and give it the slot its middle is over.
+function positionDraggedTask() {
+  var drag = _taskDrag;
+  var dragged = drag.item;
+  var listRect = taskList.getBoundingClientRect();
   var rows = taskList.children;
+  var i;
 
-  for (var i = 0; i < rows.length; i++) {
-    var row = rows[i];
-    if (row === dragged) continue;
-    var rect = row.getBoundingClientRect();
-    if (clientY < rect.top + rect.height / 2) {
-      if (dragged.nextSibling !== row) {
-        taskList.insertBefore(dragged, row);
-      }
-      return;
+  // The row stays inside the list, however far the pointer goes.
+  var wantTop = drag.lastY - drag.grabOffset;
+  if (wantTop > listRect.bottom - drag.height) wantTop = listRect.bottom - drag.height;
+  if (wantTop < listRect.top) wantTop = listRect.top;
+  var middle = wantTop + drag.height / 2;
+
+  // The slot: before the first other row whose own middle is below the lifted row's.
+  var before = null;
+  for (i = 0; i < rows.length; i++) {
+    if (rows[i] === dragged) continue;
+    if (middle < getTaskRowSlotTop(rows[i], listRect.top) + rows[i].offsetHeight / 2) {
+      before = rows[i];
+      break;
     }
   }
 
-  if (taskList.lastChild !== dragged) {
-    taskList.appendChild(dragged);
+  var alreadyThere = before ? dragged.nextSibling === before : taskList.lastChild === dragged;
+  if (!alreadyThere) {
+    // Rows that change slot slide to it: note where each is, move the lifted
+    // row, then start each moved row from where it was and let it glide home.
+    var was = [];
+    for (i = 0; i < rows.length; i++) was.push(rows[i].offsetTop);
+    var order = Array.prototype.slice.call(rows);
+    if (before) {
+      taskList.insertBefore(dragged, before);
+    } else {
+      taskList.appendChild(dragged);
+    }
+    for (i = 0; i < order.length; i++) {
+      if (order[i] === dragged) continue;
+      var moved = was[i] - order[i].offsetTop;
+      if (moved !== 0) {
+        setTaskRowShift(order[i], moved, false, false);
+        order[i].offsetHeight; // commit the starting point before the slide
+        setTaskRowShift(order[i], 0, true, false);
+      }
+    }
   }
+
+  setTaskRowShift(dragged, wantTop - getTaskRowSlotTop(dragged, listRect.top), false, true);
 }
 
+// The page scrolls (the list has no scroller of its own): held near the top
+// of the window it scrolls up, near the top of the dock it scrolls down.
 function taskDragAutoScroll() {
   if (!_taskDrag) return;
-  var container = closestParent(taskList, '.task-list-container');
-  if (!container) return;
 
-  var rect = container.getBoundingClientRect();
+  var dock = document.getElementById('footer-container');
+  var bottom = dock ? dock.getBoundingClientRect().top : (window.innerHeight || document.documentElement.clientHeight);
   var y = _taskDrag.lastY;
   var step = 0;
 
-  if (y < rect.top + TASK_DRAG_EDGE) {
-    step = -Math.ceil((rect.top + TASK_DRAG_EDGE - y) / 4);
-  } else if (y > rect.bottom - TASK_DRAG_EDGE) {
-    step = Math.ceil((y - (rect.bottom - TASK_DRAG_EDGE)) / 4);
+  if (y < TASK_DRAG_EDGE) {
+    step = -Math.ceil((TASK_DRAG_EDGE - y) / 4);
+  } else if (y > bottom - TASK_DRAG_EDGE) {
+    step = Math.ceil((y - (bottom - TASK_DRAG_EDGE)) / 4);
   }
+  if (step === 0) return;
+  if (step > 14) step = 14;
+  if (step < -14) step = -14;
 
-  if (step !== 0) {
-    container.scrollTop += step;
-    reorderDraggedTask(y);
+  var scrolledFrom = window.pageYOffset || document.documentElement.scrollTop || 0;
+  window.scrollBy(0, step);
+  var scrolledTo = window.pageYOffset || document.documentElement.scrollTop || 0;
+  if (scrolledTo !== scrolledFrom) {
+    positionDraggedTask();
   }
 }
 
@@ -2315,12 +2385,23 @@ function endTaskDrag() {
   if (!_taskDrag) return;
 
   var drag = _taskDrag;
+  var item = drag.item;
   _taskDrag = null;
   clearInterval(drag.scrollTimer);
-  removeClass(drag.item, 'task-dragging');
-  removeClass(document.body, 'task-drag-active');
 
-  if (getTaskIndex(drag.item) !== drag.startIndex) {
+  // The row glides into its slot and flashes once, so the eye lands on where it went.
+  removeClass(item, 'task-dragging');
+  removeClass(document.body, 'task-drag-active');
+  addClass(item, 'task-dropped');
+  setTaskRowShift(item, 0, true, false);
+  setTimeout(function() {
+    if (_taskDrag) return; // Another drag has started: it owns the rows now
+    var rows = taskList ? taskList.children : [];
+    for (var i = 0; i < rows.length; i++) clearTaskRowShift(rows[i]);
+    removeClass(item, 'task-dropped');
+  }, 450);
+
+  if (getTaskIndex(item) !== drag.startIndex) {
     saveUndoState('move', drag.startTasks);
     autoSave();
     updateMoveButtonsVisibility();
@@ -2331,11 +2412,23 @@ function endTaskDrag() {
   setTimeout(function() { _taskDragActive = false; }, 0);
 }
 
+function clearTaskHoldCue() {
+  if (_taskDragHoldCueTimer) {
+    clearTimeout(_taskDragHoldCueTimer);
+    _taskDragHoldCueTimer = null;
+  }
+  if (_taskDragHoldItem) {
+    removeClass(_taskDragHoldItem, 'task-holding');
+    _taskDragHoldItem = null;
+  }
+}
+
 function cancelTaskDragHold() {
   if (_taskDragHoldTimer) {
     clearTimeout(_taskDragHoldTimer);
     _taskDragHoldTimer = null;
   }
+  clearTaskHoldCue();
 }
 
 // ✅ Per-row: touch long-press + mouse press
@@ -2346,9 +2439,18 @@ function attachTaskDrag(taskItem) {
   taskItem.addEventListener('touchstart', function(e) {
     if (!e.touches || e.touches.length !== 1) return;
     if (closestParent(e.target, '.task-options')) return;
+
     holdX = e.touches[0].clientX;
     holdY = e.touches[0].clientY;
     cancelTaskDragHold();
+    // A tap is over before this fires; a hold sees the row respond.
+    _taskDragHoldCueTimer = setTimeout(function() {
+      _taskDragHoldCueTimer = null;
+      if (taskList && taskList.children.length > 1) {
+        _taskDragHoldItem = taskItem;
+        addClass(taskItem, 'task-holding');
+      }
+    }, TASK_DRAG_HOLD_CUE_MS);
     _taskDragHoldTimer = setTimeout(function() {
       _taskDragHoldTimer = null;
       startTaskDrag(taskItem, holdY);
@@ -2409,8 +2511,11 @@ function setupTaskDragAndDrop() {
     var dy = Math.abs(e.clientY - _taskDragPending.y);
     if (dy > TASK_DRAG_START_DISTANCE && dy > dx) {
       var item = _taskDragPending.item;
+      var pressedAt = _taskDragPending.y;
       _taskDragPending = null;
-      startTaskDrag(item, e.clientY);
+      // Lift from where the press began, so the row does not jump to the pointer.
+      startTaskDrag(item, pressedAt);
+      moveTaskDrag(e.clientY);
     } else if (dx > TASK_DRAG_START_DISTANCE) {
       _taskDragPending = null; // Sideways: leave it to the swipe handler
     }
