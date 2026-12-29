@@ -183,21 +183,47 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     gap: var(--space-2);
 }
 
+/* The slot adds no box of its own (display: contents): its note lines up in
+   the item as if it were the item's own child, which lets the Timer's Set
+   button be ordered after the play / pause button (below). Empty, it draws
+   nothing. */
 .focus-task-plugin-note {
-    display: inline-flex;
-    align-items: center;
-}
-
-.focus-task-plugin-note:empty {
-    display: none;
+    display: contents;
 }
 
 .focus-task-plugin-note .task-note {
     font-size: var(--font-size-2xl);
 }
 
+/* Two buttons with times (the Stopwatch and the Timer): one line, so the
+   times are a size smaller and the items sit closer. */
+.focus-task-plugin-actions--several {
+    column-gap: var(--space-3);
+}
+
+.focus-task-plugin-actions--several .focus-task-plugin-note .task-note {
+    font-size: var(--font-size-lg);
+}
+
+.focus-task-plugin-actions--several .focus-task-plugin-item {
+    gap: var(--space-1);
+}
+
 .focus-task-plugin-item .btn-icon {
     --btn-icon-size: var(--btn-icon-size-small);
+}
+
+/* The Timer's item reads "⌛ 21:48 ⏸ Set": its note's Set / Reset goes after
+   the play / pause button. The note steps out of the layout like its slot
+   (display: contents; plain spans, so nothing is lost to assistive tech) and
+   the button is ordered last. */
+.focus-task-plugin-note .task-timer-countdown {
+    display: contents;
+}
+
+.focus-task-plugin-note .task-timer-countdown-btn {
+    order: 1;
+    margin-left: 0;
 }
 
 /* A plugin's routine footer (the Timer Strip) at the bottom of this card while

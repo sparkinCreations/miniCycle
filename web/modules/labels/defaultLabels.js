@@ -281,6 +281,34 @@ export const DEFAULT_LABELS = deepFreeze({
         // The timer's task buttons as Customize Task Buttons lists them, per routine.
         taskTimerStopwatch:       'Stopwatch',
         taskTimerStopwatchDescription: 'Times a {taskOne} as you do it: press play and it counts up.',
+        taskTimerTimer:           'Timer',
+        taskTimerTimerDescription: 'Counts down from a length you set for each {taskOne}, and tells you when time is up.',
+        // The Timer's task button, and its time under the task's name ("Time left on
+        // this task, 4:12"); past zero it counts on ("+0:42", "Over time on this task").
+        taskTimerCountdownStart:  'Start timer',
+        taskTimerCountdownPause:  'Pause timer',
+        taskTimerCountdownLeft:   'Time left on this {taskOne}',
+        taskTimerCountdownOver:   'Over time on this {taskOne}',
+        // Beside it: Set timer at full length (Set on the Task panel, beside its
+        // buttons), Reset once it has started — running or paused.
+        taskTimerSetTimer:        'Set timer',
+        taskTimerSetShort:        'Set',
+        taskTimerReset:           'Reset',
+        taskTimerResetAria:       'Reset the timer to {time}',
+        // The Set timer dialog. Quick choices, then Hours / Minutes / Seconds boxes
+        // (type, or pick from the list).
+        taskTimerSetTitle:        'Set timer',
+        taskTimerSetQuick:        'Quick choices',
+        taskTimerMinutesShort:    '{n} min',
+        taskTimerHourShort:       '1 hr',
+        taskTimerHours:           'Hours',
+        taskTimerMinutes:         'Minutes',
+        taskTimerSeconds:         'Seconds',
+        taskTimerSetSave:         'Set',
+        taskTimerSetTooShort:     'Choose a length longer than 0:00.',
+        // Under the boxes: when the timer goes back to this length.
+        taskTimerSetHintCycle:    'The timer goes back to this length when the {cycleOne} resets, or when you press Reset.',
+        taskTimerSetHintTodo:     'The timer goes back to this length when you press Reset.',
         // The strip at the bottom of the routine card.
         taskTimerStripAria:       'Task Timer',
         taskTimerCycleTime:       '{cycleTitle} time',

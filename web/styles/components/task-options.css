@@ -202,6 +202,22 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     color: var(--color-white);
 }
 
+/* One with a mark (markIcon): which of a plugin's buttons it is, small, then
+   what a press does — Task Timer's clock + play and hourglass + play. */
+.plugin-task-btn--marked {
+    gap: var(--space-0-5);
+}
+
+.plugin-task-btn--marked .plugin-task-btn-mark svg {
+    width: 0.85em;
+    height: 0.85em;
+}
+
+.plugin-task-btn--marked .icon:not(.plugin-task-btn-mark) svg {
+    width: 0.7em;
+    height: 0.7em;
+}
+
 .edit-btn,
 .edit-btn .icon {
     color: var(--theme-text-on-surface);

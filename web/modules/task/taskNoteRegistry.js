@@ -15,7 +15,8 @@
  *     id:       'taskTimer.time',            // unique; also the note's data attribute
  *     pluginId: 'taskTimer',                 // whose routine opt-in decides visibility
  *     render:   (ctx, existing) => HTMLElement|null
- *               // ctx = { taskId, routineId }; `existing` is the element this
+ *               // ctx = { taskId, routineId, beside } — beside: drawn in its
+ *               // button's slot on the Task panel; `existing` is the element this
  *               // definition drew on that row last time, to update in place,
  *               // or null. Return null for a task with nothing to show.
  *   }
@@ -129,7 +130,9 @@ function drawNote(row, def, routineId, shown) {
     let next = null;
     if (shown) {
         try {
-            next = def.render({ taskId: row.dataset.taskId, routineId }, existing);
+            // beside: the note sits in its button's slot (the Task panel), where it can say less.
+            const beside = !!row.querySelector(DATA_SELECTORS.taskNoteSlotFor(def.id));
+            next = def.render({ taskId: row.dataset.taskId, routineId, beside }, existing);
         } catch (error) {
             console.error(`Task note '${def.id}' failed to render`, error);
         }
@@ -147,7 +150,12 @@ function drawNote(row, def, routineId, shown) {
     }
     const line = notesLineFor(row, def.id);
     if (!line) return false;
-    line.appendChild(next);
+    // In registration order, whichever appears first (Task Timer's Stopwatch
+    // time before its Timer's countdown, which shows from the start).
+    const order = [...definitions.keys()];
+    const rank = order.indexOf(def.id);
+    const after = [...line.children].find(child => child.dataset && order.indexOf(child.dataset.taskNote) > rank);
+    line.insertBefore(next, after || null);
     return true;
 }
 

@@ -403,6 +403,9 @@ export class FocusTaskPanel {
             applyTaskOptionState(button, def, ctx);
             return item;
         });
+        // Two buttons with times (Task Timer's Stopwatch and Timer) share one
+        // line: their times are drawn a size smaller (focus-task-panel.css).
+        host.classList.toggle(DOM_CLASSES.FOCUS_TASK_PLUGIN_ACTIONS_SEVERAL, items.filter(item => item.querySelector(DOM_SELECTORS.TASK_NOTE_SLOT_FOR)).length > 1);
         const same = items.length === host.children.length && items.every((item, i) => host.children[i] === item);
         if (!same) {
             [...host.children].forEach(item => { if (!items.includes(item)) this._unwatchNoteSlot(item); });

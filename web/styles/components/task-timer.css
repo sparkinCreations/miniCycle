@@ -118,6 +118,22 @@ body.focus-mode .task-timer-strip {
     font-weight: var(--font-weight-bold);
 }
 
+/* The Timer's countdown: the time left, then Set timer / Reset (a compact
+   .btn.btn-secondary.btn-sm, which this only places). Past zero it counts on,
+   in bold: the colour stays the row's own, which every theme already reads at
+   contrast. */
+.task-timer-countdown {
+    gap: var(--space-1-5);
+}
+
+.task-timer-countdown-btn {
+    margin-left: var(--space-1);
+}
+
+.task-timer-countdown--over .task-timer-time {
+    font-weight: var(--font-weight-bold);
+}
+
 /* Digits that do not shift as they change. */
 .task-timer-time {
     font-variant-numeric: tabular-nums;
@@ -439,4 +455,64 @@ body.focus-mode .task-timer-strip {
 
 .task-timer-history-hint[hidden] {
     display: none;
+}
+
+/* -----------------------------------------------------------------------------
+   The Set timer dialog (ui/countdownDialog.js): the question-dialog frame
+   (.mini-modal-box, modals.css) with the task's name, the quick choices in
+   three columns, then Hours / Minutes / Seconds boxes (ui/numberCombo.js,
+   forms.css draws them). The buttons are the button system's; this only
+   places them.
+   ----------------------------------------------------------------------------- */
+.countdown-task {
+    margin-bottom: var(--space-4);
+    overflow-wrap: anywhere;
+}
+
+.countdown-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+}
+
+.countdown-chip {
+    width: 100%;
+    min-width: 0;
+}
+
+.countdown-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+    text-align: left;
+}
+
+.countdown-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.countdown-field-label {
+    font-weight: var(--font-weight-semibold);
+}
+
+.countdown-field .number-combo {
+    width: 100%;
+}
+
+.countdown-error {
+    min-height: 0;
+    margin-top: var(--space-2);
+    font-weight: var(--font-weight-semibold);
+}
+
+.countdown-error:empty {
+    display: none;
+}
+
+.countdown-dialog .countdown-hint {
+    margin-top: var(--space-3);
 }

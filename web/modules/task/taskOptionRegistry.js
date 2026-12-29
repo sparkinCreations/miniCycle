@@ -9,6 +9,11 @@
  *     id:        'taskTimer.playPause',     // unique; also the button's data attribute
  *     pluginId:  'taskTimer',               // whose routine opt-in decides visibility
  *     icon:      'play' | (ctx) => 'pause', // a name from utils/icons.js
+ *     markIcon:  'clock',                   // optional; drawn small before `icon` on the task
+ *                                           // rows, which says which button this is when a
+ *                                           // plugin has two that play and pause (Task Timer's
+ *                                           // Stopwatch and Timer). Not on the Task panel,
+ *                                           // where the button's label or note says it
  *     labelKey:  'plugin.x' | (ctx) => key, // a defaultLabels.js key: name, title, long-press hint
  *     isPressed: (ctx) => boolean,          // optional; makes it a toggle (aria-pressed)
  *     noteId:    'taskTimer.time',          // optional; the task note (taskNoteRegistry) that shows
@@ -61,6 +66,7 @@ function describeProblem(def) {
     if (typeof def.id !== 'string' || !OPTION_ID_PATTERN.test(def.id)) return 'invalid id';
     if (!isValidPluginId(def.pluginId)) return 'invalid pluginId';
     if (typeof def.icon !== 'string' && typeof def.icon !== 'function') return 'icon must be a name or a function';
+    if (def.markIcon !== undefined && typeof def.markIcon !== 'string') return 'markIcon must be a name';
     if (typeof def.labelKey !== 'string' && typeof def.labelKey !== 'function') return 'labelKey must be a key or a function';
     if (typeof def.onClick !== 'function') return 'onClick must be a function';
     if (def.isPressed !== undefined && typeof def.isPressed !== 'function') return 'isPressed must be a function';
@@ -218,9 +224,15 @@ export function applyTaskOptionState(button, def, ctx) {
         return;
     }
 
-    if (button.dataset.pluginIcon !== iconName) {
-        button.dataset.pluginIcon = iconName;
-        button.replaceChildren(createIconElement(iconName));
+    const drawn = def.markIcon ? `${def.markIcon}+${iconName}` : iconName;
+    if (button.dataset.pluginIcon !== drawn) {
+        button.dataset.pluginIcon = drawn;
+        if (def.markIcon) {
+            button.classList.add(DOM_CLASSES.PLUGIN_TASK_BTN_MARKED);
+            button.replaceChildren(createIconElement(def.markIcon, DOM_CLASSES.PLUGIN_TASK_BTN_MARK), createIconElement(iconName));
+        } else {
+            button.replaceChildren(createIconElement(iconName));
+        }
     }
 
     button.setAttribute('aria-label', label);

@@ -558,6 +558,8 @@ export const LIMITS = Object.freeze({
     TASK_TIMER_MAX_SEGMENT_MS: 86400000,  // 24h - Task Timer plugin: the longest time one run may record. Guards against a device clock that jumped forward; a longer run is saved as this
     TASK_TIMER_COUNT_FOLLOWS_RESET_MS: 5000,  // 5s - Task Timer plugin: how long after a reset a raised cycle count still belongs to it. The app writes the two a few milliseconds apart; this allows for a slow device and no more
     TASK_TIMER_TASK_NAME_MAX: 80,         // chars - Task Timer plugin: longest task name kept in a timing record
+    TASK_TIMER_COUNTDOWN_DEFAULT_S: 300,  // 5 min - Task Timer plugin: a task's countdown length (the Timer button) until the user sets one; not stored on the task
+    TASK_TIMER_COUNTDOWN_MAX_S: 86399,    // 23:59:59 - Task Timer plugin: the longest countdown the Set timer dialog accepts (its Hours box goes to 23)
     TASK_TIMER_TODO_HISTORY_MAX: 200,     // Task Timer plugin: To-Do times kept per routine for tasks that left the list (History → Times, To-Do section); the oldest go first
     NATIVE_REMINDER_SCHEDULE_MAX: 24      // Max future reminder occurrences pre-scheduled as native notifications (iOS caps pending local notifications at 64 app-wide)
 });
@@ -996,6 +998,14 @@ export const STORAGE_KEYS = Object.freeze({
 });
 
 /**
+ * Task Timer's Set timer dialog: the quick choices above its Hours / Minutes /
+ * Seconds boxes, in seconds (5, 10, 15, 25, 45 minutes and 1 hour).
+ * ui/countdownDialog.js. The default length is LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S.
+ * @constant {ReadonlyArray<number>}
+ */
+export const TASK_TIMER_COUNTDOWN_PRESETS = Object.freeze([300, 600, 900, 1500, 2700, 3600]);
+
+/**
  * Limits for plugin-owned data — the optional `plugins` section of the state
  * document (utils/pluginData.js, SCHEMA_2_6.md "Plugins"). Checked when a
  * plugin writes and when a backup's section is restored; never used to trim
@@ -1227,6 +1237,7 @@ export const DOM_CLASSES = Object.freeze({
     TASK_NOTE: 'task-note',   // a plugin's short note on a task row (task/taskNoteRegistry.js)
     TASK_NOTES: 'task-notes', // the line under a task's name that holds its plugin notes (task/taskNoteRegistry.js)
     FOCUS_TASK_PLUGIN_BTN: 'focus-task-plugin-btn', // a plugin's task button on the Focus View Task panel card, drawn with its label (task/taskOptionRegistry.js)
+    FOCUS_TASK_PLUGIN_ACTIONS_SEVERAL: 'focus-task-plugin-actions--several', // that row holding two buttons with times (Task Timer's Stopwatch and Timer): drawn smaller, to share one line
     FOCUS_TASK_PLUGIN_ITEM: 'focus-task-plugin-item', // one plugin button on that card, with the slot for its note when it has one (ui/focusTaskPanel.js)
     FOCUS_TASK_PLUGIN_NOTE: 'focus-task-plugin-note', // that slot: the button's note is drawn here, beside it, instead of under the task's name
     PLUGIN_OPTION_LABEL: 'plugin-option-label',   // the visible label of a labelled plugin task button (task/taskOptionRegistry.js)
@@ -1449,6 +1460,22 @@ export const DOM_CLASSES = Object.freeze({
     SETTINGS_BTN: 'settings-btn',
     // A number box you type in or pick from a list (ui/numberCombo.js), and the
     // time of day made of them (ui/timeField.js) when Time Format is 12- or 24-hour.
+    // The question-dialog frame (utils/notifications.js showChoiceModal, styles/components/modals.css)
+    MINI_MODAL_DIALOG: 'mini-modal-dialog',
+    MINI_MODAL_BOX: 'mini-modal-box',
+    MINI_MODAL_HEADER: 'mini-modal-header',
+    MINI_MODAL_BODY: 'mini-modal-body',
+    MINI_MODAL_BUTTONS: 'mini-modal-buttons',
+    // Task Timer's Set timer dialog (ui/countdownDialog.js, styles/components/task-timer.css)
+    COUNTDOWN_DIALOG: 'countdown-dialog',
+    COUNTDOWN_TASK: 'countdown-task',               // the task's name under the title
+    COUNTDOWN_CHIPS: 'countdown-chips',             // the quick choices
+    COUNTDOWN_CHIP: 'countdown-chip',
+    COUNTDOWN_FIELDS: 'countdown-fields',           // Hours / Minutes / Seconds
+    COUNTDOWN_FIELD: 'countdown-field',
+    COUNTDOWN_FIELD_LABEL: 'countdown-field-label',
+    COUNTDOWN_ERROR: 'countdown-error',             // "Choose a length longer than 0:00."
+    COUNTDOWN_HINT: 'countdown-hint',               // when the timer goes back to this length
     NUMBER_COMBO: 'number-combo',
     NUMBER_COMBO_INPUT: 'number-combo-input',
     NUMBER_COMBO_TOGGLE: 'number-combo-toggle',
@@ -1611,6 +1638,9 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_LINE_ASKING: 'task-timer-line--asking',   /* …while it asks what to do with an interrupted run */
     TASK_TIMER_NOTE: 'task-timer-note',            /* Task Timer plugin: a task's elapsed time on its row */
     TASK_TIMER_NOTE_RUNNING: 'task-timer-note--running',   /* …while that task is the one being timed */
+    TASK_TIMER_COUNTDOWN: 'task-timer-countdown',          /* …the Timer's countdown note: time left, then Set timer / Reset */
+    TASK_TIMER_COUNTDOWN_OVER: 'task-timer-countdown--over',   /* …past zero ("+0:42") */
+    TASK_TIMER_COUNTDOWN_BTN: 'task-timer-countdown-btn',  /* its Set timer / Reset button */
     // Task Timer plugin: the parts of its strip, its Help window line and its
     // Times tab in the History modal (other/taskTimerPlugin.js builds them;
     // styles/components/task-timer.css).
@@ -1655,6 +1685,8 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_INTRO_STOP: 'task-timer-intro-stop',
     TASK_TIMER_INTRO_TIMES: 'task-timer-intro-times',   /* a finished cycle in the Times tab */
     PLUGIN_TASK_BTN: 'plugin-task-btn',   /* a task option drawn from a plugin's definition (task/taskOptionRegistry.js) */
+    PLUGIN_TASK_BTN_MARKED: 'plugin-task-btn--marked',   /* …that draws its markIcon before its icon (clock + play) */
+    PLUGIN_TASK_BTN_MARK: 'plugin-task-btn-mark',        /* that small icon */
     PRIORITY_ACTIVE: 'priority-active',
 
     // ---- Mode Buttons ----
@@ -2389,6 +2421,7 @@ export const DOM_IDS = Object.freeze({
     //      these dialogs announced only as "dialog") ----
     PROMPT_TITLE: 'miniCycle-prompt-title',             // showPromptModal's <h2>
     MINI_MODAL_TITLE: 'mini-modal-title',               // prefix: showConfirmationModal / showChoiceModal add a per-dialog number
+    COUNTDOWN_DIALOG_TITLE: 'countdown-dialog-title',   // Task Timer's Set timer dialog title (ui/countdownDialog.js); one open at a time
     EDIT_TASK_TITLE: 'edit-task-title',                 // Rename Task prompt (taskCRUD)
     EDIT_TASK_INPUT: 'edit-task-input',
     RENAME_ROUTINE_TITLE: 'rename-routine-title',       // Rename Routine prompt (routineSwitcherActions)
@@ -2455,6 +2488,7 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_NOTES: '.task-notes',               // the notes line under a task's name (task/taskNoteRegistry.js)
     // Where plugin notes are drawn: every task row, and the Focus View Task panel card while it shows a task
     TASK_NOTE_HOST: '.task[data-task-id], .focus-task-card[data-task-id]',
+    TASK_TIMER_COUNTDOWN_ACTION: '[data-task-timer-countdown]',   // Task Timer: the Set timer / Reset button beside a countdown
     TASK_NOTE_SLOT: '[data-task-note-slot]',   // in a note host, the element the notes line goes INTO (the card's indicators row under the name); rows put it after .task-content
     TASK_NOTE_SLOT_FOR: '[data-task-note-slot-for]', // in a note host, a slot for ONE note (dataset.taskNoteSlotFor = its id): the note goes there on its own, not into the notes line
     FOCUS_TASK_CARD: '#focus-task-panel .focus-task-card',
