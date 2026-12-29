@@ -38,7 +38,7 @@
 //   • Multiple cycles, Recurring tasks, Due dates, Reminders
 //   • Theme unlocks, Gamification, Import/export, Advanced settings
 //
-// Last meaningful update: v2.1 (intentionally static thereafter)
+// Last meaningful update: v2.101 (intentionally static thereafter)
 // © 2026 sparkinCreations - https://sparkincreations.com
 // ================================================================================
 
@@ -177,7 +177,7 @@ console.log('📱 miniCycle Lite Mode Activated for maximum compatibility!');
 
 
 
-var currentVersion = '2.1'; 
+var currentVersion = '2.101'; 
 var editionLabel = "Chrome Edition v1.4";
 
 // ✅ ADD version display function

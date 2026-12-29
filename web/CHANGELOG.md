@@ -1,3 +1,8 @@
+## [2.738] - 2026-12-29
+- Lite: the page is a blue so pale it is nearly white
+- Lite: a view change that can be seen
+
+
 ## [2.737] - 2026-12-29
 - No-match Clear search: words in the recurring line's colours, only with the search bar closed
 - No-match Clear button: primary, so its label never sits on a dark tint
