@@ -1,3 +1,13 @@
+## [2.735] - 2026-12-29
+- Lite: badge rows of four that move on, heading icons, and 'View all earned badges'
+- Lite: badges that keep going, and a dialog of the ones earned
+- Lite: Stats fits a phone screen, an empty bar reads as empty, and Done from Stats goes to the list
+- Lite: 50-character routine names, a pressed help button, and an honest Try Full Version dialog
+- Lite: a short slide-and-fade when changing between Tasks and Stats
+- Lite: the Undo | Redo card stays one row tall when a long routine name wraps
+- Lite: a dragged task can be dropped at the very top
+
+
 ## [2.734] - 2026-12-29
 - Release tooling: the release script rebuilds the Chrome Edition when Lite's version changes
 - Lite: To-Do mode's Clear Completed wears the full app's broom
