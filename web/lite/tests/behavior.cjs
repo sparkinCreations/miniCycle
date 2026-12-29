@@ -922,6 +922,95 @@ test('switching to Auto Cycle with every task checked resets the list and counts
     assertEqual(checkedPattern(await getState(page)), '1000', 'a part-done list is left alone');
 });
 
+// ─── Sound ───────────────────────────────────────────────────────────────────
+
+// Audio is replaced with a recorder: what was asked to play, unmuted.
+const recordSounds = () => {
+    window.__played = [];
+    window.Audio = function (src) {
+        this.src = src;
+        this.muted = false;
+        this.play = function () { if (!this.muted) window.__played.push(String(this.src).split('/').pop()); };
+        this.pause = function () {};
+    };
+};
+
+test('sound: on for someone new, off for someone who already had a list; the menu switches it', async ({ open }) => {
+    const fresh = await open({ firstVisit: true });
+    assertEqual(await fresh.page.evaluate(() => localStorage.getItem('miniCycleLiteSound')), 'on', 'a first visit starts with sound on');
+
+    const { page } = await open();   // a saved list, and no choice made yet
+    assertEqual(await page.evaluate(() => localStorage.getItem('miniCycleLiteSound')), 'off', 'an existing list starts with sound off');
+    await page.evaluate(recordSounds);
+    await page.locator('#menu-button').click();
+    assertEqual(await page.locator('#toggle-sound-label').textContent(), 'Sound: Off', 'the menu says so');
+    await page.locator('#toggle-sound').click();
+    assertEqual(await page.locator('#toggle-sound-label').textContent(), 'Sound: On', 'switched on');
+    assertEqual(await page.evaluate(() => [localStorage.getItem('miniCycleLiteSound'), window.__played]), ['on', ['reset.mp3']], 'saved, and the sound plays once so you hear what it is');
+    await page.locator('#toggle-sound').click();
+    assertEqual(await page.evaluate(() => [localStorage.getItem('miniCycleLiteSound'), window.__played.length]), ['off', 1], 'switched off, in silence');
+    await page.reload();
+    await waitForReady(page);
+    await page.locator('#menu-button').click();
+    assertEqual(await page.locator('#toggle-sound-label').textContent(), 'Sound: Off', 'the choice is kept');
+});
+
+test('sound: a finished cycle plays the reset sound, clearing plays the clear sound, and off is silent', async ({ open }) => {
+    const withSound = async (opts, on) => {
+        const { page } = await open(opts);
+        await page.addInitScript(recordSounds);
+        await page.evaluate((v) => localStorage.setItem('miniCycleLiteSound', v), on ? 'on' : 'off');
+        await page.reload();
+        await waitForReady(page);
+        return page;
+    };
+
+    const auto = await withSound({ mode: 'auto-cycle' }, true);
+    for (let i = 0; i < 4; i++) await checkTask(auto, i);
+    await auto.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
+    assertEqual(await auto.evaluate(() => window.__played), ['reset.mp3'], 'Auto Cycle: one reset sound, at the reset');
+
+    const manual = await withSound({ mode: 'manual-cycle' }, true);
+    for (let i = 0; i < 4; i++) await checkTask(manual, i);
+    await manual.locator('#completeAll').click();
+    assertEqual(await manual.evaluate(() => window.__played), ['reset.mp3'], 'Manual Cycle: on Start New Cycle');
+
+    const todo = await withSound({ mode: 'todo-mode' }, true);
+    await checkTask(todo, 0);
+    await todo.locator('#completeAll').click();
+    assertEqual(await todo.evaluate(() => window.__played), ['clear.mp3'], 'To-Do: the clear sound');
+
+    const silent = await withSound({ mode: 'auto-cycle' }, false);
+    for (let i = 0; i < 4; i++) await checkTask(silent, i);
+    await silent.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
+    assertEqual(await silent.evaluate(() => window.__played), [], 'sound off: nothing is played');
+
+    // A browser with no Audio at all: the cycle still completes.
+    const { page } = await open({ mode: 'auto-cycle' });
+    await page.addInitScript(() => { delete window.Audio; window.Audio = undefined; });
+    await page.evaluate(() => localStorage.setItem('miniCycleLiteSound', 'on'));
+    await page.reload();
+    await waitForReady(page);
+    for (let i = 0; i < 4; i++) await checkTask(page, i);
+    await page.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
+    assertEqual((await getState(page)).cycles, 1, 'no Audio: the cycle is still counted');
+});
+
+test('sound: both files exist beside Lite and are saved for offline use', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const web = path.resolve(__dirname, '..', '..');
+    const script = fs.readFileSync(path.join(web, 'lite', 'miniCycle-lite-scripts.js'), 'utf8');
+    const worker = fs.readFileSync(path.join(web, 'service-worker.js'), 'utf8');
+    const files = script.match(/'\.\.\/assets\/sounds\/[a-z]+\.mp3'/g) || [];
+    assertEqual(files.length, 2, 'two sound files named in the script');
+    for (const quoted of files) {
+        const rel = quoted.slice(1, -1).replace('../', '');
+        assert(fs.existsSync(path.join(web, rel)), `${rel} exists`);
+        assert(worker.indexOf(`'./${rel}'`) !== -1, `${rel} is in the service worker's precache`);
+    }
+});
+
 // ─── Accessibility ───────────────────────────────────────────────────────────
 
 // Reported: a screen reader said "checkbox, not checked" for every task, with

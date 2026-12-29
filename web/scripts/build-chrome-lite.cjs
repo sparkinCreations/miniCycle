@@ -104,6 +104,9 @@ function buildScript(js, editionLabel) {
     out = swap(out, /^(var currentVersion = '[\d.]+'; *\n)/m, (line) => `${line}var editionLabel = ${JSON.stringify(editionLabel)};\n`, 'version variable');
     out = swap(out, "'v' + currentVersion;", 'editionLabel;', 'footer version text', 2);
 
+    // The sounds are packed beside the popup's images.
+    out = swap(out, /'\.\.\/assets\/sounds\//g, "'assets/", 'sound paths', SOUNDS.length);
+
     // The full version is a website to open, not a page to redirect this one to.
     out = swap(out, /function handleTryFullVersion\(\) \{[\s\S]*?\n(?=\/\/ ✅ MODIFY your existing DOMContentLoaded)/, [
         '// Open the full miniCycle web app in a new tab (extension popup version)',
@@ -132,6 +135,11 @@ function buildScript(js, editionLabel) {
     return out;
 }
 
+/** Sound files copied, byte for byte, from web/assets/sounds/ to chrome/lite/assets/. */
+const SOUNDS = ['reset.mp3', 'clear.mp3'];
+const soundSource = (name) => path.join(WEB_LITE, '..', 'assets', 'sounds', name);
+const soundTarget = (name) => path.join(CHROME_LITE, 'assets', name);
+
 /** Everything the build writes, as { file name: content }. */
 function generate() {
     const manifest = JSON.parse(fs.readFileSync(path.join(CHROME_LITE, 'manifest.json'), 'utf8'));
@@ -159,10 +167,16 @@ function generate() {
 /** Names of generated files whose copy on disk differs from what the build would write. */
 function outOfDate() {
     const files = generate();
-    return Object.keys(files).filter((name) => {
+    const stale = Object.keys(files).filter((name) => {
         const target = path.join(CHROME_LITE, name);
         return !fs.existsSync(target) || fs.readFileSync(target, 'utf8') !== files[name];
     });
+    SOUNDS.forEach((name) => {
+        if (!fs.existsSync(soundTarget(name)) || !fs.readFileSync(soundTarget(name)).equals(fs.readFileSync(soundSource(name)))) {
+            stale.push(`assets/${name}`);
+        }
+    });
+    return stale;
 }
 
 function main() {
@@ -180,6 +194,10 @@ function main() {
     Object.keys(files).forEach((name) => {
         fs.writeFileSync(path.join(CHROME_LITE, name), files[name]);
         console.log(`   wrote chrome/lite/${name} (${files[name].split('\n').length} lines)`);
+    });
+    SOUNDS.forEach((name) => {
+        fs.copyFileSync(soundSource(name), soundTarget(name));
+        console.log(`   copied chrome/lite/assets/${name}`);
     });
     console.log('✅ Chrome Edition built from web/lite/');
 }

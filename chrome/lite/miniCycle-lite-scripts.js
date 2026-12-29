@@ -361,6 +361,7 @@ console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
  
   // Initialize features
   setupNewLookNotice(); // before loadMiniCycle: it asks whether data was already saved
+  settleSoundDefault(); // before loadMiniCycle, for the same reason
   settleEarlierBadges(); // before the first badge update
   setupBadgesDialog();
   loadMiniCycle();
@@ -769,6 +770,7 @@ function setupModeSelector() {
     // undo step puts the checks back.
     if (allTasksCompleteInAutoMode()) {
       if (modeChanged) saveUndoState('autoReset');
+      prepareSound('reset'); // the reset follows this tap by a moment
       checkForAutoReset();
     }
     
@@ -2258,6 +2260,7 @@ function handleTaskCompletionChange(event) {
   // ✅ If task was just completed (checked), trigger logo glow
   if (checkbox && checkbox.checked) {
     triggerLogoGlow();
+    prepareSound('reset'); // this tap may be the one that completes the cycle
     
     // ✅ Also increment lifetime completed tasks
     incrementLifetimeCompletedTasks(1);
@@ -4001,6 +4004,108 @@ function resetAllTasks() {
 // ✅ ADD cycle completion animation:
 // The pop-up in the middle of the screen. A finished cycle shows a green tick;
 // kind 'cleared' (To-Do mode's Clear Completed) shows a blue broom.
+// ─── Sound ───────────────────────────────────────────────────────────────────
+// The full app's two sounds, at the same two moments: a cycle completing
+// (reset) and To-Do clearing its completed tasks (clear). They play from
+// showCycleCompletionAnimation, so sound and picture stay together.
+//
+// On or off is the person's choice (menu: Sound). Someone new to Lite starts
+// with it on; someone who already had a list when sound arrived starts with it
+// off, so nobody begins hearing sounds they never chose (the full app's rule).
+//
+// Playing is best-effort and silent on failure: a browser with no Audio, or
+// one that blocks it, simply skips the sound.
+var SOUND_KEY = 'miniCycleLiteSound';
+var SOUND_FILES = {
+  reset: 'assets/reset.mp3',
+  clear: 'assets/clear.mp3'
+};
+var _soundElements = {};
+var _soundPrepared = {};
+var _soundSessionSet = false;
+
+function isSoundOn() {
+  return safeGetItem(SOUND_KEY) === 'on';
+}
+
+// Decide the starting choice once, before the first save of the list.
+function settleSoundDefault() {
+  if (safeGetItem(SOUND_KEY) !== null) return;
+  var hadSavedList = safeGetItem('miniCycleLite') !== null;
+  safeSetItem(SOUND_KEY, hadSavedList ? 'off' : 'on');
+}
+
+// The audio element for a sound, made on first use (the file loads then, not
+// with the page).
+function getSoundElement(name) {
+  if (_soundElements[name]) return _soundElements[name];
+  if (typeof window.Audio !== 'function' || !SOUND_FILES[name]) return null;
+  try {
+    var audio = new window.Audio(SOUND_FILES[name]);
+    audio.preload = 'auto';
+    _soundElements[name] = audio;
+    return audio;
+  } catch (e) {
+    return null;
+  }
+}
+
+// iPhone and iPad: mix with music that is playing and obey the silent switch,
+// like a game's sound effects. A no-op elsewhere.
+function useAmbientAudioSession() {
+  if (_soundSessionSet) return;
+  _soundSessionSet = true;
+  try {
+    var session = typeof navigator !== 'undefined' ? navigator.audioSession : null;
+    if (session && 'type' in session) session.type = 'ambient';
+  } catch (e) { /* unsupported: the default session plays the sound */ }
+}
+
+function playSound(name) {
+  if (!isSoundOn()) return;
+  try {
+    useAmbientAudioSession();
+    var audio = getSoundElement(name);
+    if (!audio) return;
+    try { audio.currentTime = 0; } catch (e) { /* not loaded yet */ }
+    audio.muted = false;
+    var playing = audio.play();
+    if (playing && typeof playing['catch'] === 'function') {
+      playing['catch'](function() { /* blocked, or no audio device: skip it */ });
+    }
+  } catch (err) { /* never let a sound break the page */ }
+}
+
+// Ready a sound that will be played a moment after a tap, not during it. Auto
+// Cycle resets a second and a half after the last check, and iPhone and iPad
+// play a sound without a tap only if the same element was started during one.
+// Call from inside a tap: a muted start, stopped at once.
+function prepareSound(name) {
+  if (!isSoundOn() || _soundPrepared[name]) return;
+  try {
+    useAmbientAudioSession();
+    var audio = getSoundElement(name);
+    if (!audio) return;
+    audio.muted = true;
+    var settle = function() {
+      try { audio.pause(); audio.currentTime = 0; } catch (e) {}
+      audio.muted = false;
+    };
+    var started = audio.play();
+    if (started && typeof started.then === 'function') {
+      started.then(function() {
+        settle();
+        _soundPrepared[name] = true;
+      }, function() {
+        audio.muted = false; // blocked: try again on the next tap
+      });
+    } else {
+      settle();
+      _soundPrepared[name] = true;
+    }
+  } catch (err) { /* skip it */ }
+}
+
 function prefersReducedMotion() {
   try {
     return !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4044,8 +4149,10 @@ function showCycleCompletionAnimation(kind) {
   var cleared = kind === 'cleared';
   if (cleared) {
     triggerLogoScan();
+    playSound('clear');
   } else {
     triggerLogoSpin();
+    playSound('reset');
   }
   var animation = document.createElement('div');
   animation.className = 'cycle-complete-animation' + (cleared ? ' cleared' : '');
@@ -4334,6 +4441,21 @@ function setupMenuButtons() {
         safeSetItem('miniCycleLiteNotifications', 'off');
         notifLabel.textContent = 'Notifications: Off';
       }
+    });
+  }
+
+  // Sound toggle
+  var soundBtn = document.getElementById('toggle-sound');
+  var soundLabel = document.getElementById('toggle-sound-label');
+  if (soundBtn && soundLabel) {
+    soundLabel.textContent = 'Sound: ' + (isSoundOn() ? 'On' : 'Off');
+
+    soundBtn.addEventListener('click', function() {
+      var turnOn = !isSoundOn();
+      safeSetItem(SOUND_KEY, turnOn ? 'on' : 'off');
+      soundLabel.textContent = 'Sound: ' + (turnOn ? 'On' : 'Off');
+      // Turning it on plays the cycle sound once: this is what you will hear.
+      if (turnOn) playSound('reset');
     });
   }
 
