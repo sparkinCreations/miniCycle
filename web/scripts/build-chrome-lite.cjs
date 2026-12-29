@@ -100,7 +100,8 @@ function buildScript(js, editionLabel) {
     let out = `// ${BANNER}\n${js}`;
 
     // The popup names its edition where web Lite shows its version.
-    out = swap(out, "var currentVersion = '2.098'; \n", `var currentVersion = '2.098'; \nvar editionLabel = ${JSON.stringify(editionLabel)};\n`, 'version variable');
+    // (Lite's own version number changes with each Lite release: match any.)
+    out = swap(out, /^(var currentVersion = '[\d.]+'; *\n)/m, (line) => `${line}var editionLabel = ${JSON.stringify(editionLabel)};\n`, 'version variable');
     out = swap(out, "'v' + currentVersion;", 'editionLabel;', 'footer version text', 2);
 
     // The full version is a website to open, not a page to redirect this one to.

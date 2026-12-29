@@ -1139,6 +1139,28 @@ if should_update "lite/miniCycle-lite-styles.css"; then
 fi
 
 # ============================================
+# STAGE 4C: REBUILD THE CHROME EDITION OF LITE
+# ============================================
+# chrome/lite/ is generated from web/lite/ (scripts/build-chrome-lite.cjs), and
+# the stages above have just changed Lite's version in web/lite/. Rebuild, or
+# the release commit carries a Chrome copy one version behind and test:lite
+# (which compares the two) fails CI. The Chrome Edition's own version lives in
+# chrome/lite/manifest.json and is not touched here.
+
+if [ "$INCLUDE_LITE" = true ] && [ -f "scripts/build-chrome-lite.cjs" ]; then
+    echo "📝 Stage 4C: Rebuilding the Chrome Edition of Lite..."
+    if [ "$DRY_RUN" = true ]; then
+        echo "   Would run: node scripts/build-chrome-lite.cjs"
+    elif node scripts/build-chrome-lite.cjs; then
+        echo "✅ Stage 4C complete"
+    else
+        echo "❌ Stage 4C failed: chrome/lite/ could not be rebuilt from web/lite/"
+        exit 1
+    fi
+    echo ""
+fi
+
+# ============================================
 # STAGE 5: UPDATE MANIFESTS & PACKAGE
 # ============================================
 
