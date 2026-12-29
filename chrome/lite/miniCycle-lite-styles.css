@@ -1420,7 +1420,7 @@ body.stats-view .stats-head {
   letter-spacing: -0.4px;
 }
 
-/* "Achievements" and its View all badges button share a line. The button is 44px tall
+/* "Achievements" and its View all earned badges button share a line. The button is 44px tall
    and pulled in above and below, so the line stays the height of the heading. */
 .stats-heading-row {
   display: -webkit-box;
@@ -1434,10 +1434,15 @@ body.stats-view .stats-head {
   justify-content: space-between;
 }
 
+/* On a narrow phone the words wrap to two lines inside the same 44px. */
 .see-all-btn {
-  -webkit-flex: none;
-  flex: none;
+  -webkit-box-flex: 1;
+  -webkit-flex: 0 1 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   height: 44px;
+  line-height: 1.2;
+  text-align: right;
   margin: -10px -8px -10px 8px;
   padding: 0 8px;
   border: 0;
@@ -1466,7 +1471,16 @@ body.stats-view .stats-head {
   margin: 6px 0 8px;
 }
 
-/* A quarter of the row each, from the left: a row holds one to four. */
+/* Each row's heading wears its own mark: the cycle arrow, as on the Auto Cycle
+   mode, and the broom, as on Clear Completed. */
+svg.icon.heading-icon {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -3px;
+}
+
+/* A quarter of the row each, from the left: four in a row on Stats, and as
+   many as are earned in the dialog. */
 .badge-item {
   position: relative;
   z-index: 0; /* keeps the ribbon behind its own medal and nothing else */
@@ -1549,7 +1563,7 @@ body.stats-view .stats-head {
   font-size: 14px;
 }
 
-/* The All badges dialog: every milestone, four to a line. Inline blocks, not
+/* The Earned badges dialog: four medals to a line. Inline blocks, not
    a wrapping flex row: the old flexbox cannot wrap. */
 .badges-dialog-content {
   margin-top: 24px;

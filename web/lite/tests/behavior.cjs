@@ -751,22 +751,19 @@ test('add tasks from Stats: Done goes to the task list; closing without adding s
     assert(texts(await getState(page)).indexOf('Added from Stats') !== -1, 'with the new task in it');
 });
 
-// Badges used to be a fixed four that stopped at 50. A badge now appears when
-// the one before it is earned: a row shows the last three earned and the next,
-// and the dialog lists the earned ones.
-test('badges: a row shows the last three earned and the next one only; View all badges lists the earned ones', async ({ open }) => {
+// Badges used to be a fixed four that stopped at 50. A row still shows four,
+// but moves on: once three are earned its last medal is the next to earn. The
+// dialog lists the earned ones.
+test('badges: a row of four that moves on as badges are earned; View all earned badges lists them', async ({ open }) => {
     const rowOf = (page, id) => page.evaluate((rowId) => Array.prototype.map.call(
         document.querySelectorAll('#' + rowId + ' .badge'),
         (b) => b.textContent + (b.classList.contains('unlocked') ? '*' : '')), id);
 
-    // Nothing earned: the first badge alone, and an empty dialog that says what is first.
+    // Nothing earned: the first four, and no button, since there is nothing to view.
     const fresh = await open();
     await fresh.page.locator('.dot[data-view="stats"]').click();
-    assertEqual(await rowOf(fresh.page, 'cycle-badges'), ['1'], 'no cycles: only the first badge, not earned');
-    assertEqual(await fresh.page.locator('#see-all-badges').textContent(), 'View all badges', 'button with nothing earned');
-    await fresh.page.locator('#see-all-badges').click();
-    assertEqual(await fresh.page.locator('#badges-dialog .badge').count(), 0, 'no badge in the dialog before one is earned');
-    assertEqual(await fresh.page.locator('#next-cycle-badge').textContent(), 'None yet. First badge: 1 cycle', 'says what comes first');
+    assertEqual(await rowOf(fresh.page, 'cycle-badges'), ['1', '10', '25', '50'], 'no cycles: the first four, none earned');
+    assert(!(await fresh.page.locator('#see-all-badges').isVisible()), 'no View all earned badges button before a badge is earned');
 
     // 300 cycles and 12 cleared, as someone arriving from the old four badges.
     const { page } = await open();
@@ -784,8 +781,8 @@ test('badges: a row shows the last three earned and the next one only; View all 
     assertEqual((await page.locator('.mc-toast').allTextContents()).filter((t) => /Achievement/.test(t)), [], 'badges passed before they existed are not announced on arrival');
     await page.locator('.dot[data-view="stats"]').click();
     assertEqual(await rowOf(page, 'cycle-badges'), ['50*', '100*', '250*', '500'], '300 cycles: three earned and the next');
-    assertEqual(await rowOf(page, 'cleared-badges'), ['1*', '10*', '25'], '12 cleared: two earned and the next, nothing beyond it');
-    assertEqual(await page.locator('#see-all-badges').textContent(), '8 earned \u00b7 View all badges', 'button counts both rows');
+    assertEqual(await rowOf(page, 'cleared-badges'), ['1*', '10*', '25', '50'], '12 cleared: still the first four, two earned');
+    assertEqual(await page.locator('#see-all-badges').textContent(), 'View all earned badges (8)', 'button counts both rows');
 
     await page.locator('#see-all-badges').click();
     assert(await page.locator('#badges-dialog').isVisible(), 'dialog opens');

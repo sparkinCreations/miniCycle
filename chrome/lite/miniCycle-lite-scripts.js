@@ -1744,10 +1744,10 @@ function updateStatElement(elementId, value) {
 }
 
 // ─── Badges ──────────────────────────────────────────────────────────────────
-// Badges are not a fixed set: the next one appears when the one before it is
-// earned. A row (cycles completed, tasks cleared) shows the last three earned
-// and the one to earn next, so there is always a badge to work towards and
-// never a wall of locked ones. Earned badges are all in the dialog.
+// Badges are not a fixed set. A row (cycles completed, tasks cleared) always
+// shows four: the first four to begin with, and once three are earned it
+// moves on so that its last medal is the next to earn. There is always a
+// badge to work towards. Every earned badge is in the dialog.
 //
 // The milestones follow one rule: 1, then 10, 25, 50 and the same three steps
 // ten times larger each time, up to a million.
@@ -1794,14 +1794,16 @@ function countEarnedBadges(count) {
   return earned;
 }
 
-// Which milestones a row shows, as [first, last] positions in the list: the
-// last three earned and the next to earn. With nothing earned that is the
-// first badge alone; with every badge earned, the last four.
+// Which milestones a row shows, as [first, last] positions in the list. Always
+// four: the first four to begin with; once three are earned the row moves on
+// one at a time, so its last medal is the next to earn. With every badge
+// earned it is the last four.
 function getBadgeRowRange(count) {
-  var earned = countEarnedBadges(count);
-  var last = earned < BADGE_MILESTONES.length ? earned : BADGE_MILESTONES.length - 1;
-  var first = last - (BADGE_ROW_SIZE - 1);
-  return [first < 0 ? 0 : first, last];
+  var first = countEarnedBadges(count) - (BADGE_ROW_SIZE - 1);
+  var lastStart = BADGE_MILESTONES.length - BADGE_ROW_SIZE;
+  if (first > lastStart) first = lastStart;
+  if (first < 0) first = 0;
+  return [first, first + BADGE_ROW_SIZE - 1];
 }
 
 // One medal with its caption. `attribute`, when given, is the data attribute
@@ -1848,13 +1850,15 @@ function renderBadgeRow(kind, count) {
   row.setAttribute('data-shown', shown);
 }
 
-// The View all badges button says how many are earned across both rows.
+// The View all earned badges button carries the number earned across both
+// rows, and is not shown until there is one.
 function updateSeeAllBadges() {
   var button = document.getElementById('see-all-badges');
   if (!button) return;
   var earned = countEarnedBadges(getCyclesCompletedFromStorage()) + countEarnedBadges(getToDoDeletedTasks());
   button.innerHTML = '';
-  button.appendChild(document.createTextNode(earned > 0 ? earned + ' earned \u00b7 View all badges' : 'View all badges'));
+  button.appendChild(document.createTextNode('View all earned badges (' + earned + ')'));
+  button.style.display = earned > 0 ? '' : 'none'; // nothing earned: nothing to view
   button.removeAttribute('aria-label');
 }
 

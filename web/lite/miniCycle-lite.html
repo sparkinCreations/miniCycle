@@ -466,24 +466,24 @@ window.addEventListener('appinstalled', function () {
       </div>
     </div>
 
-    <!-- Badges. Each row shows the last three earned and the one to earn next;
-         a badge appears only once the one before it is earned. The rows are
-         drawn by the script (renderBadgeRow); "View all badges" opens every
+    <!-- Badges. Each row shows four: the first four to begin with, then the
+         last three earned and the one to earn next. The rows are
+         drawn by the script (renderBadgeRow); "View all earned badges" opens every
          earned badge in a dialog. -->
     <div class="stats-section">
       <div class="stats-heading-row">
         <h3 class="stats-heading">Achievements</h3>
-        <button type="button" id="see-all-badges" class="see-all-btn" aria-haspopup="dialog">View all badges</button>
+        <button type="button" id="see-all-badges" class="see-all-btn" aria-haspopup="dialog" style="display: none;">View all earned badges</button>
       </div>
 
       <div role="region" aria-label="Cycles completed badges">
-        <h4>Cycles completed badges</h4>
+        <h4><svg class="icon heading-icon" viewBox="0 0 64 64" width="18" height="18" fill="currentColor" aria-hidden="true"><g transform="rotate(100 32 32)"><path d="M38.8 13.2A20 20 0 1 1 19.1 16.7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M14.6 11.6L23.4 22L26.3 10.9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></g></svg>Cycles completed badges</h4>
         <div id="cycle-badges" class="badges" role="list"></div>
       </div>
     </div>
 
     <div class="stats-section" role="region" aria-label="Cleared tasks badges">
-      <h4>Cleared tasks badges</h4>
+      <h4><svg class="icon heading-icon" viewBox="0 0 64 64" width="18" height="18" fill="currentColor" aria-hidden="true"><g transform="rotate(35 32 32)"><path d="M32 4v29" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="23" y="31" width="18" height="7" rx="2"/><path d="M23 40h18l8 19-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3-3-3z"/></g></svg>Cleared tasks badges</h4>
       <div id="cleared-badges" class="badges cleared-badges" role="list"></div>
     </div>
   </section>
@@ -652,20 +652,20 @@ window.addEventListener('appinstalled', function () {
   </div>
 </div>
 
-<!-- ✅ All badges: every badge earned so far, for both rows on the Stats page,
+<!-- ✅ Earned badges: every badge earned so far, for both rows on the Stats page,
      and which one comes next. Filled each time it opens (openBadgesDialog). -->
 <div id="badges-dialog" class="add-task-modal" role="dialog" aria-modal="true" aria-labelledby="badges-dialog-title" style="display: none;">
   <div class="add-task-modal-overlay"></div>
   <div class="add-task-modal-content badges-dialog-content">
     <div class="add-task-modal-header">
-      <h3 id="badges-dialog-title">All badges</h3>
+      <h3 id="badges-dialog-title">Earned badges</h3>
       <button id="close-badges-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
-      <h4 class="all-badges-heading">Cycles completed badges <span id="all-cycle-badges-count" class="all-badges-count"></span></h4>
+      <h4 class="all-badges-heading"><svg class="icon heading-icon" viewBox="0 0 64 64" width="18" height="18" fill="currentColor" aria-hidden="true"><g transform="rotate(100 32 32)"><path d="M38.8 13.2A20 20 0 1 1 19.1 16.7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M14.6 11.6L23.4 22L26.3 10.9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></g></svg>Cycles completed badges <span id="all-cycle-badges-count" class="all-badges-count"></span></h4>
       <div id="all-cycle-badges" class="all-badges" role="list"></div>
       <p id="next-cycle-badge" class="next-badge"></p>
-      <h4 class="all-badges-heading">Cleared tasks badges <span id="all-cleared-badges-count" class="all-badges-count"></span></h4>
+      <h4 class="all-badges-heading"><svg class="icon heading-icon" viewBox="0 0 64 64" width="18" height="18" fill="currentColor" aria-hidden="true"><g transform="rotate(35 32 32)"><path d="M32 4v29" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="23" y="31" width="18" height="7" rx="2"/><path d="M23 40h18l8 19-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3-3-3z"/></g></svg>Cleared tasks badges <span id="all-cleared-badges-count" class="all-badges-count"></span></h4>
       <div id="all-cleared-badges" class="all-badges" role="list"></div>
       <p id="next-cleared-badge" class="next-badge"></p>
     </div>
