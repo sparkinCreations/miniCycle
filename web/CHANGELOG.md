@@ -1,3 +1,10 @@
+## [2.741] - 2026-12-29
+- Timer: Edit timer instead of Set timer; Change timer settings on the notice
+- Stopwatch back to a plain play / pause; the two-icon standard kept, unused
+- Timer per task: the hourglass adds or removes a task's countdown; Default Timer Length setting
+- Timer: its own clock, and a setting for whether it starts the Stopwatch
+
+
 ## [2.740] - 2026-12-29
 - Task option tabs hold their icons; number lists scroll on a phone
 
