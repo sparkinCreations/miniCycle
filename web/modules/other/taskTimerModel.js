@@ -31,6 +31,7 @@
  *     modeNoteSeen: true,        // optional: the user has been told that To-Do mode and the
  *                                // cycle modes keep separate times (see markModeNoteSeen)
  *     stopwatchNoteSeen: true,   // optional: told the button is now the Stopwatch (markStopwatchNoteSeen)
+ *     noticeHintSeen: true,      // optional: told how to get the Timer's notification at 0:00 (markNoticeHintSeen)
  *     buttons: {                 // optional: which of the timer's task buttons a routine
  *       [routineId]: { stopwatch?: boolean, countdown?: boolean }   // shows (TIMER_BUTTON);
  *     },                         // absent = the default, Stopwatch on and Timer off
@@ -684,6 +685,26 @@ export function markStopwatchNoteSeen(data) {
 /** @param {Object|null} data @returns {boolean} True when the Stopwatch note has been shown */
 export function hasSeenStopwatchNote(data) {
     return isPlainObject(data) && data.stopwatchNoteSeen === true;
+}
+
+/**
+ * The user who started a Timer with System Notifications off has been told,
+ * once, that turning it on in Reminders brings a notification at 0:00 with
+ * the app in the background (Dec 2026; taskTimerPlugin.js). Kept like
+ * stopwatchNoteSeen.
+ * @param {Object} data
+ * @returns {boolean} True when it was not marked before
+ */
+export function markNoticeHintSeen(data) {
+    ensureTimerData(data);
+    if (data.noticeHintSeen === true) return false;
+    data.noticeHintSeen = true;
+    return true;
+}
+
+/** @param {Object|null} data @returns {boolean} True when the notification hint has been shown */
+export function hasSeenNoticeHint(data) {
+    return isPlainObject(data) && data.noticeHintSeen === true;
 }
 
 /**

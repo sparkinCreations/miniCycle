@@ -870,6 +870,67 @@ export async function runBasicPluginSystemTests(resultsDiv, isPartOfSuite = fals
         }
     });
 
+    // A plugin's system notice carries a task name (Task Timer: "Time's up"),
+    // so it follows the user's System Notifications switch in Reminders, like
+    // reminders do. Until Dec 2026 it looked only at the permission. Web path:
+    // the page timer, watched through setTimeout / clearTimeout.
+    async function withNoticeWorld(on, fn) {
+        const state = createRoutineState();
+        state.customReminders = { browserNotifications: on };
+        const fake = createFakeAppState(state);
+        setBasicPluginSystemDependencies({ AppState: fake, AppGlobalState: {} });
+        const realSet = window.setTimeout;
+        const realClear = window.clearTimeout;
+        const DELAY = 123456;
+        const timers = { set: [], cleared: [] };
+        window.setTimeout = (cb, ms, ...rest) => {
+            const id = realSet(cb, ms, ...rest);
+            if (Math.abs(ms - DELAY) < 2000) timers.set.push(id);
+            return id;
+        };
+        window.clearTimeout = (id) => { if (timers.set.includes(id)) timers.cleared.push(id); return realClear(id); };
+        const manager = new PluginManager();
+        const plugin = new RecordingPlugin('noticer');
+        try {
+            await manager.register(plugin);
+            await manager.enable('noticer');
+            const notice = { at: Date.now() + DELAY, title: 'Time\u2019s up', body: 'One' };
+            const setSwitch = async (value) => {
+                fake.update(s => { s.customReminders.browserNotifications = value; });
+                await flushMicrotasks();
+            };
+            await fn({ host: plugin.host, notice, timers, setSwitch });
+        } finally {
+            await plugin.host?.cancelSystemNotice();
+            await manager.disable('noticer');
+            window.setTimeout = realSet;
+            window.clearTimeout = realClear;
+            restoreDeps();
+        }
+    }
+
+    await test('host: a system notice waits while System Notifications is off, and goes out when it is turned on', async () => {
+        await withNoticeWorld(false, async ({ host, notice, timers, setSwitch }) => {
+            if (host.areSystemNoticesOn() !== false) throw new Error('reads the switch as on');
+            if (await host.scheduleSystemNotice(notice) !== false) throw new Error('handed over with the switch off');
+            if (timers.set.length) throw new Error('a page timer was set with the switch off');
+            await setSwitch(true);
+            if (timers.set.length !== 1) throw new Error(`turning the switch on set ${timers.set.length} page timers`);
+            await setSwitch(false);
+            if (timers.cleared.length !== 1) throw new Error('turning the switch off left the notice due');
+        });
+    });
+
+    await test('host: with System Notifications on, a system notice is handed over at once', async () => {
+        await withNoticeWorld(true, async ({ host, notice, timers }) => {
+            if (host.areSystemNoticesOn() !== true) throw new Error('reads the switch as off');
+            if (await host.scheduleSystemNotice(notice) !== true) throw new Error('not handed over');
+            if (timers.set.length !== 1) throw new Error(`${timers.set.length} page timers`);
+            await host.cancelSystemNotice();
+            if (timers.cleared.length !== 1) throw new Error('cancel left the notice due');
+        });
+    });
+
     await test('host: an event id is delivered once', async () => {
         const manager = new PluginManager();
         const rec = new RecordingPlugin();

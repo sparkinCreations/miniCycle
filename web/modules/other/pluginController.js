@@ -115,6 +115,7 @@ export class PluginController {
                 descriptionKey: entry.descriptionKey,
                 added,
                 defaultButton: entry.defaultButton === true,
+                systemNoticeNoteKey: typeof entry.systemNoticeNoteKey === 'string' ? entry.systemNoticeNoteKey : null,
                 shownInRoutine: added && ns.enabledRoutineIds.includes(routineId),
                 newerData: !!ns && ns.dataVersion > entry.dataVersion,
                 settings: getPluginSettingDefinitions(entry).map(setting => ({

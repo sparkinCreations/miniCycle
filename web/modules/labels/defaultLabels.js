@@ -314,6 +314,14 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerTimesUp:         'Time\'s up for "{name}" ({time}). The timer keeps counting until you check it off or pause it.',
         taskTimerTimesUpTitle:    'Time\'s up',
         // Once, to someone who had the timer before it had two buttons (version 1.1.0).
+        // Once, the first time a Timer starts with System Notifications off
+        // (taskTimerPlugin.hintAtSystemNotices). The switch's name is a
+        // platform variant (reminders.browserNotifications).
+        taskTimerNoticeHint: {
+            browser:   'To get a notification when a Timer reaches 0:00 while miniCycle is in the background, turn on Browser Notifications in Reminders.',
+            app:       'To get a notification when a Timer reaches 0:00 while your phone is locked, turn on System Notifications in Reminders.',
+            desktop:   'To get a notification when a Timer reaches 0:00 while miniCycle is in the background, turn on System Notifications in Reminders.'
+        },
         taskTimerStopwatchNote:   'Task Timer\'s play button is now called the Stopwatch. There is also a Timer that counts down for each {taskOne}: turn it on in Customize Task Buttons.',
         taskTimerTimesUpBody:     '"{name}": your {time} timer is up.',
         // The strip at the bottom of the routine card.
@@ -2952,6 +2960,14 @@ export const DEFAULT_LABELS = deepFreeze({
             extension: 'With Browser Notifications on, reminders and due-date notices arrive even when the side panel is closed, as long as Chrome is running. With it off, they show only while the panel is open.'
         },
         bellNote:        'Reminders only cover tasks with the 🔔 button on.',
+        // Under the notifications switch while Task Timer is added (its catalog
+        // systemNoticeNoteKey): the Timer's notice follows the same switch.
+        timerNote:       {
+            browser:   'Also used by the Task Timer: a notification when a Timer reaches 0:00 while miniCycle is in the background. The tab must stay open.',
+            app:       'Also used by the Task Timer: a notification when a Timer reaches 0:00 while your phone is locked or miniCycle is closed.',
+            desktop:   'Also used by the Task Timer: a notification when a Timer reaches 0:00 while the miniCycle window is in the background. The window must stay open.',
+            extension: 'Also used by the Task Timer: a notification when a Timer reaches 0:00, even with the side panel closed, as long as Chrome is running.'
+        },
         // Folded under Enable Due Date Notifications. Describes dueDates.js as it
         // is: remindOverdueTasks runs once after boot (afterApp hook) and after a
         // task is added; the due-soon banner comes from the due-date picker when

@@ -364,6 +364,9 @@ export const MODULE_MANIFESTS = {
         phase: PHASES.TASK_MANAGEMENT,
         requires: ['appInit', 'AppState', 'showNotification', 'showConfirmationModal', 'getModal'],
         optionalDeps: ['hideMainMenu', 'refreshTaskListUI', 'trackAction', 'updateUndoRedoButtons', 'showRemindersTourNotification'],
+        // pluginController is Phase 7 and only read when the modal opens
+        // (the Task Timer line under the notifications switch).
+        lazyRequires: ['pluginController'],
         provides: ['startReminders', 'stopReminders', 'updateReminderButtons', 'setupReminderButtonHandler', 'loadRemindersSettings'],
         api: 'features',
         provideInstance: 'reminderManager',

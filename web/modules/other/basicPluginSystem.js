@@ -306,6 +306,8 @@ class MiniCyclePlugin {
 let pageNoticeTimer = null;
 /** The plugin whose notice is pending: a cancel from another leaves it. */
 let noticeOwner = null;
+/** That notice, kept while the switch is off so turning it on can hand it over. */
+let pendingNotice = null;
 /** Each plugin's cleanup that drops its notice when it is disabled. */
 const noticeDisposers = new WeakMap();
 
@@ -315,12 +317,61 @@ function clearPageNotice() {
 }
 
 /**
- * Hand a notice to whatever delivers it here (see host.scheduleSystemNotice).
+ * The user's System Notifications switch (Reminders window,
+ * state.customReminders.browserNotifications). One switch for everything
+ * that reaches the notification center: a plugin's notice carries a task
+ * name, which the switch's privacy notice is about. Until Dec 2026 a Timer
+ * notice looked only at the permission, so someone who had turned the
+ * switch off could still get one on their lock screen.
+ * @returns {boolean}
+ */
+function systemNoticesOn() {
+    const AppState = di.resolve().AppState;
+    const state = AppState && typeof AppState.get === 'function' ? AppState.get() : null;
+    return !!(state && state.customReminders && state.customReminders.browserNotifications === true);
+}
+
+/** Hand the pending notice to whatever delivers it here. */
+async function deliverPendingNotice() {
+    const notice = pendingNotice;
+    if (!notice) return false;
+    const { at, title, body } = notice;
+    if (isNativeApp()) return scheduleNativePluginNotice({ at, title, body });
+    if (canScheduleExtensionNotifications()) {
+        return scheduleExtensionNotifications({
+            kind: EXTENSION_NOTIFICATIONS.KINDS.PLUGIN, items: [{ at, title, body }],
+            maxCount: 1, tag: SYSTEM_NOTIFICATIONS.TAG_PLUGIN
+        });
+    }
+    clearPageNotice();
+    if (typeof Notification === 'undefined' || typeof document === 'undefined') return false;
+    pageNoticeTimer = setTimeout(() => {
+        pageNoticeTimer = null;
+        if (!document.hidden || Notification.permission !== 'granted' || !systemNoticesOn()) return;
+        postSystemNotification({ title, body, tag: SYSTEM_NOTIFICATIONS.TAG_PLUGIN })
+            .catch(error => console.warn('Plugin notice not shown:', error));
+    }, Math.max(0, at - Date.now()));
+    return true;
+}
+
+/** Take back a notice already handed over (the notice itself stays pending). */
+async function withdrawNotice() {
+    clearPageNotice();
+    if (isNativeApp()) await cancelNativePluginNotice();
+    else if (canScheduleExtensionNotifications()) await cancelExtensionNotifications(EXTENSION_NOTIFICATIONS.KINDS.PLUGIN);
+}
+
+/**
+ * Hand a notice to whatever delivers it here (see host.scheduleSystemNotice),
+ * while the System Notifications switch is on. Off, it is kept, and handed
+ * over if the switch is turned on before it is due (syncSystemNoticeSwitch).
  * Never throws: a notice that cannot be scheduled is simply not shown.
+ * @returns {Promise<boolean>} True when it was handed over
  */
 async function scheduleSystemNotice(plugin, { at, title, body } = {}) {
     if (!Number.isFinite(at) || typeof title !== 'string') return false;
     noticeOwner = plugin;
+    pendingNotice = { at, title, body: body || '' };
     const disposer = noticeDisposers.get(plugin);
     if (!disposer || !plugin._disposers.includes(disposer)) {
         const fresh = () => { cancelSystemNotice(plugin); };
@@ -328,22 +379,11 @@ async function scheduleSystemNotice(plugin, { at, title, body } = {}) {
         plugin.addDisposer(fresh);
     }
     try {
-        if (isNativeApp()) return await scheduleNativePluginNotice({ at, title, body: body || '' });
-        if (canScheduleExtensionNotifications()) {
-            return await scheduleExtensionNotifications({
-                kind: EXTENSION_NOTIFICATIONS.KINDS.PLUGIN, items: [{ at, title, body: body || '' }],
-                maxCount: 1, tag: SYSTEM_NOTIFICATIONS.TAG_PLUGIN
-            });
+        if (!systemNoticesOn()) {
+            await withdrawNotice();
+            return false;
         }
-        clearPageNotice();
-        if (typeof Notification === 'undefined' || typeof document === 'undefined') return false;
-        pageNoticeTimer = setTimeout(() => {
-            pageNoticeTimer = null;
-            if (!document.hidden || Notification.permission !== 'granted') return;
-            postSystemNotification({ title, body, tag: SYSTEM_NOTIFICATIONS.TAG_PLUGIN })
-                .catch(error => console.warn('Plugin notice not shown:', error));
-        }, Math.max(0, at - Date.now()));
-        return true;
+        return await deliverPendingNotice();
     } catch (error) {
         console.warn('Plugin notice not scheduled:', error);
         return false;
@@ -353,12 +393,26 @@ async function scheduleSystemNotice(plugin, { at, title, body } = {}) {
 async function cancelSystemNotice(plugin) {
     if (noticeOwner !== plugin) return;
     noticeOwner = null;
-    clearPageNotice();
+    pendingNotice = null;
     try {
-        if (isNativeApp()) await cancelNativePluginNotice();
-        else if (canScheduleExtensionNotifications()) await cancelExtensionNotifications(EXTENSION_NOTIFICATIONS.KINDS.PLUGIN);
+        await withdrawNotice();
     } catch (error) {
         console.warn('Plugin notice not cancelled:', error);
+    }
+}
+
+/**
+ * The switch changed: off takes back a notice already handed over, on hands
+ * over one still to come. Called by the host's state listener.
+ * @param {boolean} on
+ */
+async function syncSystemNoticeSwitch(on) {
+    if (!pendingNotice) return;
+    try {
+        if (!on) await withdrawNotice();
+        else if (pendingNotice.at > Date.now()) await deliverPendingNotice();
+    } catch (error) {
+        console.warn('Plugin notice not updated for the notifications switch:', error);
     }
 }
 
@@ -836,6 +890,9 @@ class PluginManager {
              * OS, the Chrome extension to its alarms, the web and desktop app
              * keep a page timer that posts it only if the page is hidden at
              * that moment (in front, the plugin's own notice covers it).
+             * Only while the user's System Notifications switch (Reminders)
+             * is on: off, it is kept and handed over if the switch is turned
+             * on before it is due.
              * @param {{at: number, title: string, body: string}} notice - texts through getLabel()
              * @returns {Promise<boolean>} True when it is scheduled
              */
@@ -843,6 +900,9 @@ class PluginManager {
 
             /** Drop this plugin's scheduled system notice. @returns {Promise<void>} */
             cancelSystemNotice: () => cancelSystemNotice(plugin),
+
+            /** @returns {boolean} True while the System Notifications switch (Reminders) is on */
+            areSystemNoticesOn: () => systemNoticesOn(),
 
             /**
              * Show a notification. `message` must already be through getLabel().
@@ -1006,6 +1066,9 @@ class PluginManager {
      * @private
      */
     _onStateChange(newState, oldState, meta) {
+        const noticesWere = !!(oldState && oldState.customReminders && oldState.customReminders.browserNotifications === true);
+        const noticesAre = !!(newState && newState.customReminders && newState.customReminders.browserNotifications === true);
+        if (noticesWere !== noticesAre) syncSystemNoticeSwitch(noticesAre);
         let events;
         try {
             events = derivePluginEvents(oldState, newState, {

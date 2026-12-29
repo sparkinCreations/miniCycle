@@ -2658,6 +2658,32 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.timer().noticeDueAt(), null, 'the Stopwatch alone: none');
     });
 
+    await test('a Timer started with System Notifications off says once where to turn them on; with them on, nothing', async () => {
+        const hint = getLabel('plugin.taskTimerNoticeHint');
+        equal(hint.includes('Reminders'), true, 'the hint says where');
+        const off = await timerWorld();
+        await off.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await off.settle();
+        equal(off.notices.filter(n => n.message === hint).length, 1, 'told');
+        equal(off.notices.find(n => n.message === hint).duration, UI_TIMEOUTS.TASK_TIMER_NOTICE_HINT, 'kept long enough to read');
+        equal(off.data().noticeHintSeen, true, 'remembered');
+        await off.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await off.timer().toggleCountdown({ taskId: 'task-2', routineId: R });
+        await off.settle();
+        equal(off.notices.filter(n => n.message === hint).length, 1, 'once');
+        await off.play('task-3');
+        equal(off.notices.filter(n => n.message === hint).length, 1, 'the Stopwatch says nothing');
+        await off.manager.disable(TASK_TIMER_ID);
+        await off.controller.syncWithState();
+        await off.settle();
+        const doc = createDocument();
+        doc.customReminders = { browserNotifications: true };
+        const on = await timerWorld({ document: doc });
+        await on.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await on.settle();
+        equal(on.notices.some(n => n.message === hint), false, 'switch on: not told');
+    });
+
     await test('someone who had the timer before 1.1.0 is told once that its button is now the Stopwatch; someone adding it now is not', async () => {
         const note = getLabel('plugin.taskTimerStopwatchNote');
         equal(note.includes('Stopwatch') && note.includes('Customize Task Buttons'), true, 'the note says what changed and where');

@@ -67,7 +67,7 @@ import {
     TIMER_DATA_VERSION, END_REASON, TODO_MODE, RUN_MODE,
     ensureTimerData, migrateTimerData,
     startTask, pauseTask, stopRoutine, startClock, closeInterrupted, checkpoint, deleteHistory,
-    clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote, markStopwatchNoteSeen, hasSeenStopwatchNote,
+    clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote, markStopwatchNoteSeen, hasSeenStopwatchNote, markNoticeHintSeen, hasSeenNoticeHint,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
     isCycleClockRunning, hasOpenTiming, hasTodoTiming, isButtonShown, setButtonShown, TIMER_BUTTON,
     countdownSecondsOf, withCountdownSeconds, isCountdownRunning, isCountdownStarted, getCountdownRemaining,
@@ -519,13 +519,28 @@ export function createTaskTimer(host, env = {}) {
             return;
         }
         const at = now();
+        let armed = false;
         await mutate(data => {
             const started = startTask(data, {
                 routineId, taskId, text: typeof task.text === 'string' ? task.text : '', now: at, mode: modeOf(routineId)
             });
-            const armed = countdown && armCountdown(data, { routineId, taskId, now: at });
+            armed = countdown && armCountdown(data, { routineId, taskId, now: at });
             return started || armed;
         });
+        if (armed) await hintAtSystemNotices();
+    }
+
+    /**
+     * A Timer started with System Notifications off (Reminders) reaches
+     * nobody at 0:00 with the app in the background: say once where to turn
+     * it on. Never a permission prompt here — that stays behind the switch,
+     * with its privacy notice, where the user asks for it.
+     */
+    async function hintAtSystemNotices() {
+        if (host.areSystemNoticesOn() || hasSeenNoticeHint(read())) return;
+        if (await mutate(data => markNoticeHintSeen(data), { adopt: false })) {
+            host.notify(getLabel('plugin.taskTimerNoticeHint'), 'info', UI_TIMEOUTS.TASK_TIMER_NOTICE_HINT);
+        }
     }
 
     /**

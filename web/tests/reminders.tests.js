@@ -1457,6 +1457,42 @@ export async function runRemindersTests(resultsDiv, isPartOfSuite = false) {
             }
         });
 
+        // === THE NOTIFICATIONS SWITCH NAMES WHAT ELSE IT COVERS ===
+        // A plugin that posts system notifications (Task Timer's Timer at 0:00)
+        // follows this switch, so while it is added the window says so.
+        resultsDiv.innerHTML += '<h4>🔔 The notifications switch and the Task Timer</h4>';
+
+        await test('the line under the notifications switch shows while Task Timer is added, and only then', async () => {
+            const note = document.createElement('p');
+            note.id = 'reminders-timer-note';
+            note.hidden = true;
+            document.body.appendChild(note);
+            let added = false;
+            const controller = {
+                listPlugins: () => [
+                    { id: 'taskTimer', added, systemNoticeNoteKey: 'reminders.timerNote' },
+                    { id: 'other', added: true, systemNoticeNoteKey: null }
+                ]
+            };
+            try {
+                const state = { appState: { activeRoutineId: 'r1' }, data: { routine: {} }, customReminders: {} };
+                setRemindersDependencies({
+                    AppState: { isReady: () => true, get: () => state },
+                    showNotification: () => {},
+                    pluginController: () => controller
+                });
+                const instance = new MiniCycleReminders();
+                instance.syncPluginNoticeNote();
+                if (!note.hidden) throw new Error('shown with Task Timer not added');
+                added = true;
+                instance.syncPluginNoticeNote();
+                if (note.hidden) throw new Error('hidden with Task Timer added');
+                if (note.textContent !== getLabel('reminders.timerNote')) throw new Error(`reads "${note.textContent}"`);
+            } finally {
+                note.remove();
+            }
+        });
+
         // === SUMMARY ===
         const percentage = Math.round((passed.count / total.count) * 100);
         resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;

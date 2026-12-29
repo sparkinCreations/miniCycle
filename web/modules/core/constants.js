@@ -210,6 +210,7 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTIFICATION_SLOW: 5000,       // 5000ms - Slow notification (critical errors, init failures)
     NOTIFICATION_EXTRA_LONG: 6000, // 6000ms - Extra-long notification (migration, milestones)
     NOTIFICATION_PERSISTENT: 8000, // 8000ms - Near-persistent notification (data loss warnings)
+    TASK_TIMER_NOTICE_HINT: 9000, // 9000ms - Task Timer plugin: the one-time notification when a Timer is started with System Notifications off, saying where to turn them on for a notice at 0:00. One long sentence, read once
     TASK_TIMER_STOPWATCH_NOTE: 9000, // 9000ms - Task Timer plugin: the one-time notification to someone who had the timer before 1.1.0, saying its button is now the Stopwatch and that a Timer counts down. Two sentences, read once
     TASK_TIMER_TIMES_UP: 8000,     // 8000ms - Task Timer plugin: the "Time's up" notification when a countdown reaches 0:00. It says the timer keeps counting, so it stays as long as the mode note
     TASK_TIMER_MODE_NOTE: 8000,    // 8000ms - Task Timer plugin: the one-time notification saying To-Do mode and the cycle modes keep separate times. Two sentences (three when a To-Do task was stopped by the switch), read once, so it stays longer than an ordinary notification
@@ -1989,6 +1990,7 @@ export const DOM_IDS = Object.freeze({
     REMINDERS_WEB_NOTE: 'reminders-web-note',
     REMINDERS_WEB_NOTE_TEXT: 'reminders-web-note-text',
     REMINDERS_BELL_NOTE: 'reminders-bell-note',
+    REMINDERS_TIMER_NOTE: 'reminders-timer-note',   // under the notifications switch: what else it covers (Task Timer)
     DUE_DATES_NOTE: 'due-dates-note',
     DUE_DATES_NOTE_TEXT: 'due-dates-note-text',
     REMINDERS_NEXT_SUMMARY: 'reminders-next-summary',

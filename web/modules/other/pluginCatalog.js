@@ -79,6 +79,10 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
         announce: Object.freeze({ since: Date.UTC(2026, 11, 20) }),
         // Once added, a default task button (the user's call, Dec 2026).
         defaultButton: true,
+        // It posts system notifications (the Timer's "Time's up"), so the
+        // Reminders window says so under System Notifications, the switch
+        // they follow (basicPluginSystem.scheduleSystemNotice).
+        systemNoticeNoteKey: 'reminders.timerNote',
         settings: Object.freeze([
             // Off: the cycle time shows in the Help window (when that is on).
             // On: in a strip under the task list, and the Help window is left alone.

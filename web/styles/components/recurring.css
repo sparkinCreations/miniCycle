@@ -1176,6 +1176,13 @@ dialog.reminders-modal[open] {
 .reminders-bell-note {
     margin: 0 0 var(--space-2-5) 0;
 }
+/* Under the notifications switch, indented with its text like the Privacy
+   Notice below it: what else the switch covers (the Task Timer). Two
+   classes: .settings-warning, later in this file, zeroes the padding. */
+.settings-warning.reminders-timer-note {
+    margin: -2px 0 var(--space-1-5) 0;
+    padding-left: var(--space-8-5);
+}
 .reminders-web-note {
     padding-left: 0;
     margin: var(--space-2-5) 0 var(--space-2) 0;

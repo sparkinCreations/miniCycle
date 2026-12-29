@@ -67,7 +67,11 @@ const di = createDIModule('Reminders', {
     showConfirmationModal: optional(null),
     hideMainMenu: optional(null),
     trackAction: optional(null),
-    showRemindersTourNotification: optional(null)
+    showRemindersTourNotification: optional(null),
+    // Accessor for the plugin controller (other/pluginController.js), a later
+    // phase: read only when the modal opens, for the line under the
+    // notifications switch naming an added plugin's notices (Task Timer).
+    pluginController: optional(null)
 });
 
 // Late-binding deps via Proxy
@@ -135,6 +139,8 @@ export class MiniCycleReminders {
             hideMainMenu: _deps.hideMainMenu,
             trackAction: _deps.trackAction,
             showRemindersTourNotification: _deps.showRemindersTourNotification,
+            // An accessor (call it): the controller is a later phase.
+            pluginController: _deps.pluginController,
             ...this._constructorDeps
         };
     }
@@ -665,6 +671,25 @@ export class MiniCycleReminders {
     /**
      * Load reminder settings from storage and update UI
      */
+    /**
+     * The line under the notifications switch that says what else it covers:
+     * an added plugin that posts system notifications (its catalog
+     * systemNoticeNoteKey — Task Timer's Timer at 0:00), which follow this
+     * switch (basicPluginSystem.scheduleSystemNotice). Hidden while none is
+     * added. Called when the modal opens.
+     */
+    syncPluginNoticeNote() {
+        const note = this.deps.getElementById(DOM_IDS.REMINDERS_TIMER_NOTE);
+        if (!note) return;
+        const controller = this.deps.pluginController?.();
+        const routineId = getActiveRoutineId(this._state());
+        const keys = controller
+            ? controller.listPlugins(routineId).filter(p => p.added && p.systemNoticeNoteKey).map(p => p.systemNoticeNoteKey)
+            : [];
+        note.textContent = keys.map(key => getLabel(key)).join(' ');
+        note.hidden = keys.length === 0;
+    }
+
     async loadRemindersSettings() {
 
         // Wait for core systems (DI-pure)
@@ -741,6 +766,7 @@ export class MiniCycleReminders {
             // Show/hide reminder buttons on load
             this.updateReminderButtons();
             this.renderNextReminderSummary();
+            this.syncPluginNoticeNote();
 
         } finally {
             // `toggle` on <details> is queued as a task, so it lands AFTER this
