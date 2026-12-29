@@ -1,3 +1,7 @@
+## [2.740] - 2026-12-29
+- Task option tabs hold their icons; number lists scroll on a phone
+
+
 ## [2.739] - 2026-12-29
 - Lite: accessibility audit, and an empty state that follows the mode
 
