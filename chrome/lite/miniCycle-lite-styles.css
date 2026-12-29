@@ -577,6 +577,17 @@ body.stats-view .dock-tabs {
   display: none;
 }
 
+/* Stats has no tabs on its dock, so it needs less room under the page, and its
+   header's curve can be shallower: together with the sizes in section 7 the
+   whole page fits a phone screen without scrolling. */
+body.stats-view #app-container {
+  padding-bottom: 84px; /* with the last row's 8px margin: just clear of the dock */
+}
+
+body.stats-view .lite-top {
+  padding-bottom: 44px;
+}
+
 /* ── 4. Task list ──────────────────────────────────────────────────────────── */
 
 #app-container {
@@ -1320,7 +1331,7 @@ body.stats-view .stats-head {
 
 .stats-title {
   margin: 0;
-  font-size: 30px;
+  font-size: 24px;
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.4px;
@@ -1330,7 +1341,7 @@ body.stats-view .stats-head {
   display: -webkit-box;
   display: -webkit-flex;
   display: flex;
-  padding: 14px 16px 0;
+  padding: 10px 16px 0;
 }
 
 .stats-total {
@@ -1365,43 +1376,53 @@ body.stats-view .stats-head {
 }
 
 .stats-routine {
-  padding-bottom: 18px;
+  padding-bottom: 10px;
 }
 
 .stats-routine-title {
-  margin: 0 0 4px;
-  font-size: 24px;
+  margin: 0 0 2px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.4px;
   word-wrap: break-word;
   overflow-wrap: break-word;
 }
 
+/* The empty track is grey, not blue: on a white page a blue track read as a
+   full bar. */
 .stats-routine .progress-container {
-  height: 14px;
+  height: 12px;
   border-radius: 999px;
-  background: #8ec9f7;
+  background: #d5dfef;
 }
 
 .stats-routine .progress-bar {
   border-radius: 999px;
 }
 
+/* Sized so the whole page (totals, routine, both rows of badges) fits a phone
+   screen without scrolling. */
 .stats-section {
-  padding: 14px 0 18px;
+  padding: 8px 0 0;
   border-top: 2px solid #3b9cf0;
 }
 
+/* The two rows of badges are one group: no rule between them. */
+.stats-section + .stats-section {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .stats-heading {
-  margin: 0 0 6px;
-  font-size: 30px;
+  margin: 0 0 2px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.4px;
 }
 
 .stats-section h4 {
   margin: 0;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 800;
 }
 
@@ -1409,7 +1430,7 @@ body.stats-view .stats-head {
   display: -webkit-box;
   display: -webkit-flex;
   display: flex;
-  margin-top: 12px;
+  margin: 6px 0 8px;
 }
 
 .badge-item {
@@ -1424,41 +1445,41 @@ body.stats-view .stats-head {
 /* A medal: a ring with its number, two ribbon tails, and a tick or a lock. */
 .badge {
   position: relative;
-  width: 60px;
-  height: 60px;
-  margin: 0 auto 22px;
-  border: 5px solid #55678d;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 14px;
+  border: 4px solid #55678d;
   border-radius: 50%;
   background-color: #ffffff;
   color: #33456e;
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 800;
-  line-height: 50px;
+  line-height: 38px;
 }
 
 .badge:before {
   content: "";
   position: absolute;
-  top: 40px;
-  left: -5px;
+  top: 30px;
+  left: -4px;
   z-index: -1;
-  width: 60px;
-  height: 30px;
+  width: 46px;
+  height: 23px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath fill='%2355678d' d='M14 0L5 26l11-6 7 9 7-22zM46 0l9 26-11-6-7 9-7-22z'/%3E%3C/svg%3E") no-repeat center;
-  background-size: 60px 30px;
+  background-size: 46px 23px;
 }
 
 .badge:after {
   content: "";
   position: absolute;
-  right: -11px;
-  bottom: -9px;
-  width: 26px;
-  height: 26px;
+  right: -10px;
+  bottom: -8px;
+  width: 20px;
+  height: 20px;
   border: 2px solid #ffffff;
   border-radius: 50%;
   background: #55678d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='9' rx='2' fill='%23ffffff'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") no-repeat center;
-  background-size: 14px 14px;
+  background-size: 11px 11px;
 }
 
 /* Earned: the medal stays blue and its tick is green, like a checked task. */
@@ -1483,7 +1504,7 @@ body.stats-view .stats-head {
 }
 
 .badge-label {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
 }
 

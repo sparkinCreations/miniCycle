@@ -718,6 +718,39 @@ test('full screen: progress and cycles stay, the bar goes, and a swipe still rea
     assert(!(await getState(page)).statsShowing, '...and the other way comes back');
 });
 
+// Reported from an iPhone the day the redesign shipped: Stats needed a scroll
+// to reach the second row of badges, and its empty bar looked full.
+test('stats: the whole page fits a phone screen, and an empty bar reads as empty', async ({ open }) => {
+    const { page } = await open();
+    await page.setViewportSize({ width: 393, height: 700 });   // an iPhone in Safari with both bars showing
+    await page.locator('.dot[data-view="stats"]').click();
+    await page.waitForTimeout(350);
+    const fit = await page.evaluate(() => {
+        const last = document.querySelectorAll('#stats-panel .badge-label');
+        const dock = document.querySelector('.dock-inner').getBoundingClientRect();
+        return {
+            scrolls: document.documentElement.scrollHeight > window.innerHeight,
+            lastLabelAboveDock: last[last.length - 1].getBoundingClientRect().bottom <= dock.top - 32,   // clear of the fade too
+            track: getComputedStyle(document.querySelector('.stats-routine .progress-container')).backgroundColor,
+        };
+    });
+    assertEqual(fit, { scrolls: false, lastLabelAboveDock: true, track: 'rgb(213, 223, 239)' }, 'Stats fits with no scroll; the empty track is grey');
+});
+
+test('add tasks from Stats: Done goes to the task list; closing without adding stays on Stats', async ({ open }) => {
+    const { page } = await open();
+    await page.locator('.dot[data-view="stats"]').click();
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#close-add-task-modal').click();
+    assert(await page.locator('#stats-panel').isVisible(), 'closing with nothing added stays on Stats');
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Added from Stats');
+    await page.locator('#modalTaskInput').press('Enter');
+    await page.locator('#done-adding-tasks').click();
+    assert(await page.locator('#task-view').isVisible() && !(await page.locator('#stats-panel').isVisible()), 'Done shows the task list');
+    assert(texts(await getState(page)).indexOf('Added from Stats') !== -1, 'with the new task in it');
+});
+
 test('changing view: the incoming view animates in from its own side and settles in place', async ({ open }) => {
     const { page } = await open();
     const playing = (sel) => page.evaluate((s) => {

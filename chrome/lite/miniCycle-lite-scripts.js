@@ -5257,6 +5257,9 @@ function closeAddTaskModal(addTasks) {
 
     // ✅ Hide empty state if it was showing
     hideEmptyState();
+
+    // Added from the Stats page: go to the list, where the new tasks are.
+    if (hasClass(document.body, 'stats-view')) showTaskView();
   }
 
   // ✅ Reset state
