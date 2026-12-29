@@ -29,9 +29,11 @@ const { instrumentBrowser } = require('./_di-warnings.cjs');
 const WEB_ROOT = path.resolve(__dirname, '..', '..');
 const PORT = Number(process.env.CONTRAST_PORT) || 8081;   // another port lets a CONTRAST_ONLY run beside a full one
 const GATE = process.env.CONTRAST_GATE === '1';
-// CONTRAST_ONLY=badges (or history, about, onboarding, timer) runs just that dialog pass (a whole run is long;
+// CONTRAST_ONLY=badges (or history, about, onboarding, timer, empty) runs just that dialog pass (a whole run is long;
 // this is for working on those dialogs). The gate itself always runs everything.
 const ONLY = process.env.CONTRAST_ONLY || '';
+// CONTRAST_ONLY=empty runs just the empty-state pass; CONTRAST_EMPTY narrows it to the entries whose name has that text.
+const EMPTY_FILTER = process.env.CONTRAST_EMPTY || '';
 const colors = { reset: '\x1b[0m', bold: '\x1b[1m', red: '\x1b[31m', green: '\x1b[32m', yellow: '\x1b[33m', cyan: '\x1b[36m', gray: '\x1b[90m', blue: '\x1b[34m' };
 
 // Body classes the theme manager applies — the same ones the stylesheets key on.
@@ -1256,6 +1258,45 @@ async function runOnboardingReplayPass(page, serious) {
     }
 }
 
+// The empty-state pass, on its own so CONTRAST_ONLY=empty can run it alone
+// (CONTRAST_EMPTY=<part of an entry name> narrows it to those entries).
+async function runEmptyStatePass(page, serious) {
+    // Empty-state pass (Dec 2026): every "nothing here" line, in every
+    // theme state, on the pixels actually under it (measureEmptyLines).
+    // Desktop for all of them; at phone width the ones whose surface
+    // changes there (the routine card, the menu's Quick Actions row). An
+    // empty state that does not come on screen fails: a pass that quietly
+    // measures nothing is how these went unseen.
+    await unlockVocabThemes(page);
+    for (const size of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
+        await page.setViewportSize(size);
+        await page.waitForTimeout(400);
+        for (const theme of [...THEMES, ...VOCAB_THEMES]) {
+            if (theme.vocab) await applyVocabTheme(page, theme);
+            else await applyThemeState(page, theme);
+            for (const state of EMPTY_STATES.filter(e => (size.name === 'desktop' || e.phone) && (!EMPTY_FILTER || e.name.includes(EMPTY_FILTER)))) {
+                const label = `${theme.name} / ${size.name} / ${state.name}`;
+                let lines = [];
+                try {
+                    await state.on(page);
+                    lines = await measureEmptyLines(page, state.sel, { keepToasts: !!state.toast });
+                } finally {
+                    await state.off(page);
+                }
+                if (!lines.length) { console.log(`   ${colors.red}❌ ${label}: not shown${colors.reset}`); serious.push(`${label}: not shown`); continue; }
+                for (const l of lines) {
+                    const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
+                    if (l.ratio >= l.min) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
+                    else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
+                }
+            }
+        }
+        // Back to Classic, so the next size's presets are not painted under a vocab theme.
+        await applyVocabTheme(page, { vocab: 'classic', dark: false });
+    }
+    await page.setViewportSize({ width: 1280, height: 900 });
+}
+
 // The Task Timer plugin (Dec 2026): its line in the Help window and the time on
 // the task row (where the times show by default), its strip under the task list
 // (the "Show timer strip" setting), each in Home View and Focus View, and its
@@ -1764,40 +1805,7 @@ async function run() {
             await page.evaluate(() => document.querySelectorAll('#notification-container .notification').forEach(n => n.remove()));
         }
 
-        // Empty-state pass (Dec 2026): every "nothing here" line, in every
-        // theme state, on the pixels actually under it (measureEmptyLines).
-        // Desktop for all of them; at phone width the ones whose surface
-        // changes there (the routine card, the menu's Quick Actions row). An
-        // empty state that does not come on screen fails: a pass that quietly
-        // measures nothing is how these went unseen.
-        await unlockVocabThemes(page);
-        for (const size of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 390, height: 844 }]) {
-            await page.setViewportSize(size);
-            await page.waitForTimeout(400);
-            for (const theme of [...THEMES, ...VOCAB_THEMES]) {
-                if (theme.vocab) await applyVocabTheme(page, theme);
-                else await applyThemeState(page, theme);
-                for (const state of EMPTY_STATES.filter(e => size.name === 'desktop' || e.phone)) {
-                    const label = `${theme.name} / ${size.name} / ${state.name}`;
-                    let lines = [];
-                    try {
-                        await state.on(page);
-                        lines = await measureEmptyLines(page, state.sel, { keepToasts: !!state.toast });
-                    } finally {
-                        await state.off(page);
-                    }
-                    if (!lines.length) { console.log(`   ${colors.red}❌ ${label}: not shown${colors.reset}`); serious.push(`${label}: not shown`); continue; }
-                    for (const l of lines) {
-                        const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, worst over ${l.at})`;
-                        if (l.ratio >= l.min) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
-                        else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
-                    }
-                }
-            }
-            // Back to Classic, so the next size's presets are not painted under a vocab theme.
-            await applyVocabTheme(page, { vocab: 'classic', dark: false });
-        }
-        await page.setViewportSize({ width: 1280, height: 900 });
+        await runEmptyStatePass(page, serious);
 
         // ── The Welcome Screen, on real pixels ──
         // White text on the deep blue it shares with the startup screen, with
@@ -1892,6 +1900,7 @@ async function run() {
         if (!ONLY || ONLY === 'about') await runAboutDialogPass(page, serious);
         if (!ONLY || ONLY === 'onboarding') await runOnboardingReplayPass(page, serious);
         if (!ONLY || ONLY === 'timer') await runTaskTimerPass(page, serious);
+        if (ONLY === 'empty') await runEmptyStatePass(page, serious);
     } catch (e) {
         console.error(`${colors.red}❌ contrast run errored: ${e.message}${colors.reset}`);
         serious.push(`harness error: ${e.message}`);
