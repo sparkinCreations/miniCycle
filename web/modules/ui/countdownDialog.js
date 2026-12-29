@@ -23,7 +23,7 @@
  *
  * @module ui/countdownDialog
  */
-import { DOM_CLASSES, DOM_IDS, LIMITS, TASK_TIMER_COUNTDOWN_PRESETS, UI_TIMEOUTS } from '../core/constants.js';
+import { DOM_CLASSES, DOM_IDS, LIMITS, MEDIA_QUERIES, TASK_TIMER_COUNTDOWN_PRESETS, UI_TIMEOUTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { createNumberCombo } from './numberCombo.js';
@@ -201,7 +201,11 @@ export function openCountdownDialog({ taskText = '', seconds = LIMITS.TASK_TIMER
         overlay.addEventListener('click', onBackdrop);
         box.addEventListener('keydown', onKeydownCapture, true);
         box.addEventListener('keydown', onKeydown);
-        const focusTimer = setTimeout(() => hours.input.focus({ focusVisible: false }), UI_TIMEOUTS.FOCUS_NEXT_TICK);
+        // With a mouse, the Hours box, to type in; on a touch screen the box
+        // itself (tabIndex -1), so the phone does not raise its keyboard over
+        // the quick choices before anything was tapped (Dec 2026).
+        const typeFirst = typeof window.matchMedia === 'function' && window.matchMedia(MEDIA_QUERIES.HOVER_POINTER).matches;
+        const focusTimer = setTimeout(() => (typeFirst ? hours.input : box).focus({ focusVisible: false }), UI_TIMEOUTS.FOCUS_NEXT_TICK);
 
         function settle(result) {
             if (settled) return;

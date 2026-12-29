@@ -14,12 +14,13 @@
  * static helper, not a manifest module: no DI, no state — it is handed its
  * choices and reports a pick through onCommit.
  *
- * Every listener is on the combo's own elements, and destroy() removes them
- * (CLAUDE.md "Always Clean Up Event Listeners").
+ * Every listener is on the combo's own elements, except the two on the
+ * document while the list is open (a press outside, Escape), and close() and
+ * destroy() remove them (CLAUDE.md "Always Clean Up Event Listeners").
  *
  * @module ui/numberCombo
  */
-import { DOM_CLASSES, GESTURE } from '../core/constants.js';
+import { DOM_CLASSES } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 
@@ -115,8 +116,29 @@ export function createNumberCombo({ choices, name, value = '', range = null, inp
         }
     }
 
+    // While the list is open: a press anywhere else closes it, and so does
+    // Escape when the box is not focused (▾ tapped with a finger does not
+    // focus it, so the box's own blur and keydown are not there to do it).
+    // Added on open, removed on close and destroy.
+    const onOutsidePointerDown = (e) => {
+        if (!(e.target instanceof Node) || !root.contains(e.target)) close();
+    };
+    const onOutsideKeyDown = (e) => {
+        if (e.key !== 'Escape' || document.activeElement === input) return;
+        // The list's Escape, as the box's: the dialog it sits in stays open.
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+    };
+    const listenOutside = (on) => {
+        const method = on ? 'addEventListener' : 'removeEventListener';
+        document[method]('pointerdown', onOutsidePointerDown, true);
+        document[method]('keydown', onOutsideKeyDown, true);
+    };
+
     function open(filter) {
         render(filter);
+        if (!isOpen()) listenOutside(true);
         listbox.hidden = false;
         input.setAttribute('aria-expanded', 'true');
         // Above the box when the window has no room below it for the list.
@@ -130,6 +152,7 @@ export function createNumberCombo({ choices, name, value = '', range = null, inp
 
     function close() {
         if (!isOpen()) return;
+        listenOutside(false);
         listbox.hidden = true;
         input.setAttribute('aria-expanded', 'false');
         input.removeAttribute('aria-activedescendant');
@@ -185,35 +208,38 @@ export function createNumberCombo({ choices, name, value = '', range = null, inp
         const picked = resolveTyped(input.value);
         commit(picked === null ? current : picked);
     };
-    // A pick is a TAP on a row: down and up on it without moving more than
-    // GESTURE.TAP_SLOP and without the list scrolling. It was the pointerdown
-    // alone until Dec 2026, so on a phone the first touch of a swipe picked
-    // the row under the finger and the list could never be scrolled (the
-    // routine browser's list picks on the tap the same way). A swipe the
-    // browser takes for a scroll ends in pointercancel, which drops it.
-    // The pointerdown is still cancelled, so the input keeps focus: its blur
-    // commits the typed text.
-    let press = null;   // { pointerId, x, y, scrollTop }
+    // A pick is a TAP on a row: its click. A browser sends none for a swipe
+    // the list scrolled by, so a swipe scrolls (Dec 2026: the pointerdown
+    // picked, so on a phone a swipe could never scroll), and the list stays
+    // open until the click: picked on pointerup, the list closed first and a
+    // phone's tap click, aimed a moment later at what was under the finger,
+    // landed on the dialog's backdrop and closed the dialog. A press the list
+    // scrolled under since still picks nothing. The pointerdown is cancelled,
+    // so the box keeps focus: its blur commits the typed text.
+    let press = null;   // { scrollTop } of the press in progress
     const optionAt = (target) => (target instanceof Element ? target.closest(`.${DOM_CLASSES.NUMBER_COMBO_OPTION}`) : null);
     const onListPointerDown = (e) => {
         e.preventDefault();
-        press = optionAt(e.target) ? { pointerId: e.pointerId, x: e.clientX, y: e.clientY, scrollTop: listbox.scrollTop } : null;
+        press = { scrollTop: listbox.scrollTop };
     };
-    const onListPointerUp = (e) => {
+    const onListClick = (e) => {
         const started = press;
         press = null;
-        if (!started || started.pointerId !== e.pointerId) return;
-        if (Math.abs(e.clientX - started.x) > GESTURE.TAP_SLOP || Math.abs(e.clientY - started.y) > GESTURE.TAP_SLOP) return;
-        if (listbox.scrollTop !== started.scrollTop) return;
+        if (started && listbox.scrollTop !== started.scrollTop) return;
         const option = optionAt(e.target);
         if (option) commit(option.dataset.value);
     };
     const onListPointerCancel = () => { press = null; };
+    // ▾ opens or closes the list and nothing else. With a mouse the box
+    // takes focus too, so the arrow keys work; with a finger it does not:
+    // focusing it put the cursor in the box, an iPhone then raised its
+    // keyboard over the list, and it took a second tap (Dec 2026). Typing a
+    // number is a tap on the box itself.
     const onTogglePointerDown = (e) => {
         e.preventDefault();
         if (input.disabled) return;
         if (isOpen()) close(); else open();
-        input.focus();
+        if (e.pointerType === 'mouse') input.focus();
     };
     const onToggleClick = (e) => {
         // A keyboard or assistive-technology click (no pointer): open as ▾ does.
@@ -224,7 +250,7 @@ export function createNumberCombo({ choices, name, value = '', range = null, inp
     input.addEventListener('keydown', onKeyDown);
     input.addEventListener('blur', onBlur);
     listbox.addEventListener('pointerdown', onListPointerDown);
-    listbox.addEventListener('pointerup', onListPointerUp);
+    listbox.addEventListener('click', onListClick);
     listbox.addEventListener('pointercancel', onListPointerCancel);
     toggle.addEventListener('pointerdown', onTogglePointerDown);
     toggle.addEventListener('click', onToggleClick);
@@ -254,8 +280,9 @@ export function createNumberCombo({ choices, name, value = '', range = null, inp
             input.removeEventListener('input', onInput);
             input.removeEventListener('keydown', onKeyDown);
             input.removeEventListener('blur', onBlur);
+            listenOutside(false);
             listbox.removeEventListener('pointerdown', onListPointerDown);
-            listbox.removeEventListener('pointerup', onListPointerUp);
+            listbox.removeEventListener('click', onListClick);
             listbox.removeEventListener('pointercancel', onListPointerCancel);
             toggle.removeEventListener('pointerdown', onTogglePointerDown);
             toggle.removeEventListener('click', onToggleClick);

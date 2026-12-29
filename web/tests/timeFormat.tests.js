@@ -176,16 +176,22 @@ export async function runTimeFormatTests(resultsDiv) {
     };
     const row = (combo, value) => combo.root.querySelector(`[role="option"][data-value="${value}"]`);
 
-    await test('a tap on a row picks it, on the lift and not the touch', () => {
+    // A tap is what the browser sends a click for; a swipe gets none.
+    const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+    await test('a tap on a row picks it, on its click and not the touch or the lift — the list stays open until then', () => {
         const picks = [];
         const combo = mount({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 }, onCommit: (v) => picks.push(v) });
         try {
-            openList(combo);
+            const list = openList(combo);
             const r = row(combo, '20');
             pointer(r, 'pointerdown', 50, 100);
-            if (picks.length || combo.getValue() !== '15') throw new Error(`picked on the touch: ${combo.getValue()}`);
-            pointer(r, 'pointerup', 53, 104);   // a finger's tremble is still a tap
+            pointer(r, 'pointerup', 53, 104);
+            if (picks.length || combo.getValue() !== '15') throw new Error(`picked before the click: ${combo.getValue()}`);
+            if (list.hidden) throw new Error('the list closed before the click (a phone\'s tap click then lands behind it)');
+            click(r);
             if (combo.getValue() !== '20' || picks.join() !== '20') throw new Error(`tap gave ${combo.getValue()} (${picks.join()})`);
+            if (!list.hidden) throw new Error('the list stayed open after the pick');
         } finally { combo.destroy(); }
     });
 
@@ -194,7 +200,7 @@ export async function runTimeFormatTests(resultsDiv) {
         try {
             openList(combo);
             pointer(row(combo, '20'), 'pointerdown', 50, 200);
-            pointer(row(combo, '17'), 'pointerup', 50, 120);
+            pointer(row(combo, '17'), 'pointerup', 50, 120);   // a swipe: no click follows
             if (combo.getValue() !== '15') throw new Error(`a swipe picked ${combo.getValue()}`);
             if (combo.root.querySelector('[role="listbox"]').hidden) throw new Error('a swipe closed the list');
         } finally { combo.destroy(); }
@@ -211,11 +217,10 @@ export async function runTimeFormatTests(resultsDiv) {
             pointer(row(combo, '2'), 'pointerdown', 50, 100);
             list.scrollTop = 40;
             if (list.scrollTop === 0) throw new Error('setup: the list did not scroll');
-            pointer(row(combo, '2'), 'pointerup', 50, 100);
+            click(row(combo, '2'));
             if (combo.getValue() !== '15') throw new Error(`picked ${combo.getValue()} after the list scrolled`);
             pointer(row(combo, '3'), 'pointerdown', 50, 100);
             pointer(row(combo, '3'), 'pointercancel', 50, 100);
-            pointer(row(combo, '3'), 'pointerup', 50, 100);
             if (combo.getValue() !== '15') throw new Error(`picked ${combo.getValue()} after pointercancel`);
         } finally { combo.destroy(); }
     });
@@ -228,6 +233,51 @@ export async function runTimeFormatTests(resultsDiv) {
             row(combo, '20').dispatchEvent(down);
             if (!down.defaultPrevented) throw new Error('the touch was not cancelled');
         } finally { combo.destroy(); }
+    });
+
+    await test('▾ tapped with a finger opens the list without putting the cursor in the box; with a mouse the box takes focus', () => {
+        const combo = mount({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 } });
+        try {
+            const toggle = combo.root.querySelector('button');
+            const list = combo.root.querySelector('[role="listbox"]');
+            document.body.focus();
+            pointer(toggle, 'pointerdown', 5, 5);
+            if (list.hidden) throw new Error('the tap did not open the list');
+            if (document.activeElement === combo.input) throw new Error('the tap focused the box (an iPhone raises its keyboard over the list)');
+            pointer(toggle, 'pointerdown', 5, 5);
+            if (!list.hidden) throw new Error('a second tap did not close it');
+            toggle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse' }));
+            if (list.hidden || document.activeElement !== combo.input) throw new Error('with a mouse the box should open and take focus, for the arrow keys');
+        } finally { combo.destroy(); }
+    });
+
+    await test('opened by a tap, the list closes on a press outside, and on Escape without closing its dialog', () => {
+        const dialog = document.createElement('dialog');
+        document.body.appendChild(dialog);
+        const combo = createNumberCombo({ name: 'Minute', choices: minutes, value: '15', range: { min: 0, max: 59 } });
+        dialog.appendChild(combo.root);
+        const outside = document.createElement('p');
+        dialog.appendChild(outside);
+        try {
+            dialog.showModal();
+            combo.input.blur();   // a tap on ▾ leaves the box unfocused (showModal had focused it)
+            const toggle = combo.root.querySelector('button');
+            const list = combo.root.querySelector('[role="listbox"]');
+            pointer(toggle, 'pointerdown', 5, 5);
+            pointer(row(combo, '20'), 'pointerdown', 5, 40);
+            if (list.hidden) throw new Error('a press on a row closed the list before its tap');
+            pointer(outside, 'pointerdown', 5, 300);
+            if (!list.hidden) throw new Error('a press outside left it open');
+            if (combo.getValue() !== '15') throw new Error('closing picked something');
+            pointer(toggle, 'pointerdown', 5, 5);
+            const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(escape);
+            if (!list.hidden) throw new Error('Escape left it open');
+            if (!escape.defaultPrevented || !dialog.open) throw new Error('Escape closed the dialog too');
+            const later = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+            document.body.dispatchEvent(later);
+            if (later.defaultPrevented) throw new Error('with the list closed, Escape is the dialog\'s again (the listener stayed)');
+        } finally { combo.destroy(); dialog.close(); dialog.remove(); }
     });
 
     await test('destroy removes it from the page', () => {
