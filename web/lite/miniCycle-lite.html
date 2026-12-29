@@ -372,8 +372,7 @@ window.addEventListener('appinstalled', function () {
     </div>
   </header>
 
-  <!-- ✅ The routine: its name, Undo / Redo, and progress. (The cycle count is
-       the Stats view's headline number; it is not repeated here.) -->
+  <!-- ✅ The routine: its name, Undo / Redo, and progress with the cycle count -->
   <div class="routine-head">
     <div class="routine-head-row">
       <div class="title-card">
@@ -393,7 +392,11 @@ window.addEventListener('appinstalled', function () {
       </div>
     </div>
     <div class="progress-block">
-      <div id="progress-label" class="progress-label">No tasks yet</div>
+      <!-- One line: where this cycle stands, and how many are behind it -->
+      <div class="progress-line">
+        <div id="progress-label" class="progress-label">No tasks yet</div>
+        <div class="cycle-count"><span id="header-cycle-count">0</span> <span id="header-cycle-word">cycles</span></div>
+      </div>
       <div class="progress-container" role="progressbar" aria-label="Task completion progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div id="progressBar" class="progress-bar"></div>
       </div>

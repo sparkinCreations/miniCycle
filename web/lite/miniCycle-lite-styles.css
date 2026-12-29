@@ -444,8 +444,30 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 }
 
 .progress-block {
-  width: 60%;
+  width: 70%;
   padding: 14px 0 0 16px;
+}
+
+/* "2 of 4 tasks complete" at one end, "12 cycles" at the other. */
+.progress-line {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: end;
+  -webkit-align-items: flex-end;
+  align-items: flex-end;
+  -webkit-box-pack: justify;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+}
+
+.cycle-count {
+  -webkit-flex: none;
+  flex: none;
+  margin-left: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .progress-label {
@@ -1759,7 +1781,7 @@ body.focus-mode .mc-toast-wrap {
 /* ── 11. Focus mode: the list and its progress, nothing else ───────────────── */
 
 body.focus-mode .title-card,
-body.focus-mode .progress-label,
+body.focus-mode .progress-line,
 body.focus-mode .footer-links {
   display: none;
 }
@@ -1798,6 +1820,11 @@ body.focus-mode .header-btn .focus-icon-collapse {
 
   .brand-name {
     font-size: 20px;
+  }
+
+  .progress-line .progress-label,
+  .cycle-count {
+    font-size: 12px;
   }
 }
 

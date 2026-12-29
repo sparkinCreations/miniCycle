@@ -2018,6 +2018,10 @@ function updateCyclesCompleted(stats) {
   // (measured: one auto cycle took the count from 7 to 9).
   var cycles = getCyclesCompletedFromStorage();
   updateStatElement('mini-cycle-count', cycles);
+  // The Tasks header shows it too, at the end of the progress line ("12 cycles").
+  updateStatElement('header-cycle-count', cycles);
+  var cycleWord = document.getElementById('header-cycle-word');
+  if (cycleWord) cycleWord.textContent = cycles === 1 ? 'cycle' : 'cycles';
 }
 
 // ✅ ENHANCED storage functions with better error handling
