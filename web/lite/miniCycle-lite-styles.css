@@ -12,6 +12,15 @@
      - calc(), vh and env() are allowed only AFTER a plain fallback of the same
        property: a browser that does not know them drops the whole declaration.
      - `npm run test:lite` checks these rules (the "standards" test).
+
+   THE SCHEME (keep to it; the same test counts the values)
+     Blue      #0b6bd3 action    #b9e0fb strong tint    #e6f3fd soft tint
+               #3b9cf0 dividers  #0b1f5c navy (text, dock)
+     Other     #1a7f37 done      #b3261e delete / priority
+               #33456e muted text  #55678d outlines  #d5dfef disabled
+     Corners   20px cards   12px controls   6px small   999px pills   50% circles
+     Type      12 14 16 18 20 24 30 44 px
+     Buttons   44px tall, at least
      - Colours are written out; the dark theme is the "DARK MODE" section at
        the end, one override per rule that has a colour.
      - Every text colour is measured by `npm run test:lite` (contrast tests).
@@ -108,7 +117,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   top: 8px;
   z-index: 1000;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: #0b1f5c;
   color: #ffffff;
   font-weight: 700;
@@ -163,7 +172,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 
 .loader-text {
   margin-top: 14px;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
 }
 
@@ -192,7 +201,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 
 .loading-spinner {
   padding: 20px 26px;
-  border-radius: 18px;
+  border-radius: 999px;
   background: #ffffff;
   text-align: center;
 }
@@ -256,7 +265,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 }
 
 .brand-name {
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.3px;
   white-space: nowrap;
@@ -303,7 +312,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 22px;
+  border-radius: 999px;
   background: transparent;
   color: #0b1f5c;
 }
@@ -343,7 +352,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   min-width: 0;
   max-width: 64%;
   padding: 10px 18px 10px 16px;
-  border-radius: 0 22px 22px 0;
+  border-radius: 0 20px 20px 0;
   background: #ffffff;
 }
 
@@ -361,7 +370,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   margin-top: 8px;
   padding-top: 8px;
   border-top: 2px solid #b9e0fb;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -374,11 +383,11 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 }
 
 .undo-redo-btn {
-  height: 36px;
+  height: 44px;
   margin: 0 0 6px auto;
   padding: 0 14px;
   border: 0;
-  border-radius: 18px;
+  border-radius: 999px;
   background: #ffffff;
   color: #0b1f5c;
   font-size: 14px;
@@ -399,7 +408,7 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 .progress-container {
   height: 10px;
   margin-top: 8px;
-  border-radius: 5px;
+  border-radius: 999px;
   background: #e6f3fd;
   overflow: hidden;
 }
@@ -407,8 +416,8 @@ input[type="checkbox"]:focus:not(:focus-visible) {
 .progress-bar {
   width: 0;
   height: 100%;
-  border-radius: 5px;
-  background: #0b78e3;
+  border-radius: 999px;
+  background: #0b6bd3;
   -webkit-transition: width 0.3s ease;
   transition: width 0.3s ease;
 }
@@ -497,8 +506,8 @@ body.stats-view .dock-tabs {
 }
 
 .task input[type="checkbox"]:checked {
-  border-color: #0b78e3;
-  background-color: #0b78e3;
+  border-color: #0b6bd3;
+  background-color: #0b6bd3;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: center;
@@ -507,7 +516,7 @@ body.stats-view .dock-tabs {
 
 .task-text {
   min-width: 0;
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 700;
   word-wrap: break-word;
   overflow-wrap: break-word;
@@ -536,10 +545,10 @@ body.stats-view .dock-tabs {
   display: block;
   width: 22px;
   height: 22px;
-  border-radius: 11px;
+  border-radius: 999px;
   background: #b3261e;
   color: #ffffff;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
   line-height: 22px;
   text-align: center;
@@ -564,11 +573,11 @@ body.stats-view .dock-tabs {
   -webkit-box-pack: center;
   -webkit-justify-content: center;
   justify-content: center;
-  width: 42px;
+  width: 44px;
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 22px;
+  border-radius: 999px;
   background: transparent;
   color: #0b1f5c;
 }
@@ -587,7 +596,7 @@ body.stats-view .dock-tabs {
   display: -webkit-flex;
   display: flex;
   padding: 0 4px;
-  border-radius: 22px;
+  border-radius: 999px;
   background: #ffffff;
   -webkit-box-shadow: 0 2px 12px rgba(11, 31, 92, 0.28);
   box-shadow: 0 2px 12px rgba(11, 31, 92, 0.28);
@@ -627,7 +636,7 @@ body.task-drag-active {
 
 .empty-state-title {
   margin: 0 0 6px;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
 }
 
@@ -639,7 +648,7 @@ body.task-drag-active {
 .tips-list {
   margin: 0 0 14px;
   padding: 0 0 0 20px;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .tips-list li {
@@ -689,10 +698,10 @@ body.task-drag-active {
 }
 
 .dock-tab {
-  height: 40px;
+  height: 44px;
   padding: 0 14px;
   border: 0;
-  border-radius: 14px 14px 0 0;
+  border-radius: 12px 12px 0 0;
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
@@ -703,7 +712,7 @@ body.task-drag-active {
 .mode-selector {
   padding: 0 32px 0 14px;
   border-top-left-radius: 0;
-  background-color: #cfe8fc;
+  background-color: #b9e0fb;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1f5c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 15l6-6 6 6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: 92% 50%; /* not `right 11px center`: old Android drops the 4-value form */
@@ -758,10 +767,10 @@ body.task-drag-active {
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 22px;
+  border-radius: 999px;
   background: transparent;
   color: #ffffff;
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   line-height: 1;
 }
@@ -783,7 +792,7 @@ body.task-drag-active {
   height: 44px;
   padding: 0 4px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
   color: #ffffff;
   font-size: 18px;
@@ -791,7 +800,7 @@ body.task-drag-active {
 }
 
 .dot.active {
-  background: #bfe3ff;
+  background: #b9e0fb;
   color: #0b1f5c;
 }
 
@@ -804,20 +813,20 @@ body.task-drag-active {
   -webkit-box-align: center;
   -webkit-align-items: center;
   align-items: center;
-  height: 46px;
+  height: 44px;
   padding: 0 16px;
   border: 0;
-  border-radius: 23px;
+  border-radius: 999px;
   background: #0b6bd3;
   color: #ffffff;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   white-space: nowrap;
 }
 
 .add-task-icon {
   margin-right: 6px;
-  font-size: 22px;
+  font-size: 20px;
   line-height: 1;
 }
 
@@ -856,17 +865,17 @@ body.task-drag-active {
   max-width: calc(100% - 20px);
   margin-bottom: 8px;
   padding: 14px 16px;
-  border-radius: 16px;
+  border-radius: 20px;
   background: #ffffff;
   -webkit-box-shadow: 0 4px 20px rgba(11, 31, 92, 0.3);
   box-shadow: 0 4px 20px rgba(11, 31, 92, 0.3);
-  font-size: 15px;
+  font-size: 14px;
   pointer-events: auto;
 }
 
 .help-window h4 {
   margin: 0 0 8px;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
 }
 
@@ -881,7 +890,7 @@ body.task-drag-active {
 }
 
 .help-mode-active {
-  border-left-color: #0b78e3;
+  border-left-color: #0b6bd3;
   color: #0b1f5c;
   font-weight: 700;
 }
@@ -929,7 +938,7 @@ body.stats-view .stats-head {
 
 .stats-total-second {
   padding-left: 14px;
-  border-left: 2px solid #5fb0f2;
+  border-left: 2px solid #3b9cf0;
 }
 
 .stats-total-label {
@@ -957,7 +966,7 @@ body.stats-view .stats-head {
 
 .stats-routine-title {
   margin: 0 0 4px;
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.4px;
   word-wrap: break-word;
@@ -966,12 +975,12 @@ body.stats-view .stats-head {
 
 .stats-routine .progress-container {
   height: 14px;
-  border-radius: 7px;
-  background: #cfe8fc;
+  border-radius: 999px;
+  background: #b9e0fb;
 }
 
 .stats-routine .progress-bar {
-  border-radius: 7px;
+  border-radius: 999px;
 }
 
 .stats-section {
@@ -1016,9 +1025,9 @@ body.stats-view .stats-head {
   margin: 0 auto 22px;
   border: 5px solid #55678d;
   border-radius: 50%;
-  background-color: #eef1f6;
+  background-color: #ffffff;
   color: #33456e;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
   line-height: 50px;
 }
@@ -1031,7 +1040,7 @@ body.stats-view .stats-head {
   z-index: -1;
   width: 60px;
   height: 30px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath fill='%238a97b3' d='M14 0L5 26l11-6 7 9 7-22zM46 0l9 26-11-6-7 9-7-22z'/%3E%3C/svg%3E") no-repeat center;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath fill='%2355678d' d='M14 0L5 26l11-6 7 9 7-22zM46 0l9 26-11-6-7 9-7-22z'/%3E%3C/svg%3E") no-repeat center;
   background-size: 60px 30px;
 }
 
@@ -1049,17 +1058,17 @@ body.stats-view .stats-head {
 }
 
 .badge.unlocked {
-  border-color: #0b78e3;
-  background-color: #cfe8fc;
+  border-color: #0b6bd3;
+  background-color: #b9e0fb;
   color: #0b1f5c;
 }
 
 .badge.unlocked:before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath fill='%230b78e3' d='M14 0L5 26l11-6 7 9 7-22zM46 0l9 26-11-6-7 9-7-22z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath fill='%230b6bd3' d='M14 0L5 26l11-6 7 9 7-22zM46 0l9 26-11-6-7 9-7-22z'/%3E%3C/svg%3E");
 }
 
 .badge.unlocked:after {
-  background-color: #0b78e3;
+  background-color: #0b6bd3;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
 }
 
@@ -1069,7 +1078,7 @@ body.stats-view .stats-head {
 }
 
 .badge-label {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -1144,10 +1153,10 @@ body.stats-view .stats-head {
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 22px;
+  border-radius: 999px;
   background: transparent;
   color: #0b1f5c;
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1;
 }
 
@@ -1168,10 +1177,10 @@ body.stats-view .stats-head {
   min-height: 54px;
   padding: 0 18px;
   border: 0;
-  border-bottom: 1px solid #cfe2f5;
+  border-bottom: 1px solid #b9e0fb;
   background: transparent;
   color: #0b1f5c;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   text-align: left;
 }
@@ -1250,7 +1259,7 @@ body.stats-view .stats-head {
 .add-task-modal-header h3,
 .feedback-modal-header h3 {
   margin: 0;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 800;
 }
 
@@ -1263,11 +1272,20 @@ body.stats-view .stats-head {
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 22px;
+  border-radius: 999px;
   background: transparent;
   color: #0b1f5c;
-  font-size: 28px;
+  font-size: 24px;
   line-height: 1;
+}
+
+.add-task-modal-close .icon,
+.feedback-modal-close .icon,
+.modal-task-remove .icon,
+.menu-close-btn .icon,
+.mc-toast-close .icon,
+.mobile-cancel-btn .icon {
+  margin: 0 auto;
 }
 
 .add-task-modal-body,
@@ -1295,7 +1313,7 @@ body.stats-view .stats-head {
   border-radius: 12px;
   background: #ffffff;
   color: #0b1f5c;
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .modal-task-input {
@@ -1303,7 +1321,7 @@ body.stats-view .stats-head {
   -webkit-flex: 1 1 auto;
   flex: 1 1 auto;
   min-width: 0;
-  height: 46px;
+  height: 44px;
 }
 
 #feedback-text {
@@ -1342,7 +1360,7 @@ body.stats-view .stats-head {
   -webkit-box-pack: justify;
   -webkit-justify-content: space-between;
   justify-content: space-between;
-  border-bottom: 1px solid #cfe2f5;
+  border-bottom: 1px solid #b9e0fb;
 }
 
 .modal-task-text {
@@ -1404,10 +1422,10 @@ body.stats-view .stats-head {
 .mc-btn {
   -webkit-flex: none;
   flex: none;
-  height: 46px;
+  height: 44px;
   padding: 0 20px;
   border: 2px solid #0b6bd3;
-  border-radius: 23px;
+  border-radius: 999px;
   background: #0b6bd3;
   color: #ffffff;
   font-size: 16px;
@@ -1445,6 +1463,13 @@ body.stats-view .stats-head {
 .feedback-error-block {
   padding: 24px 18px;
   text-align: center;
+}
+
+.feedback-error-icon .icon {
+  width: 40px;
+  height: 40px;
+  margin: 0 auto;
+  color: #b3261e;
 }
 
 .feedback-error-title {
@@ -1503,7 +1528,7 @@ body.stats-view .stats-head {
   max-width: 440px;
   margin: 0 auto;
   padding: 6px 6px 6px 14px;
-  border-radius: 16px;
+  border-radius: 20px;
   background: #0b1f5c;
   color: #ffffff;
   -webkit-box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
@@ -1522,15 +1547,15 @@ body.stats-view .stats-head {
   -webkit-flex: 1 1 auto;
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
 }
 
 .mc-toast-close {
   -webkit-flex: none;
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 20px;
@@ -1583,12 +1608,36 @@ body.stats-view .stats-head {
   display: inline-block;
   padding: 2px 10px;
   border-radius: 12px;
-  background: #cfe8fc;
-  font-size: 13px;
+  background: #b9e0fb;
+  font-size: 14px;
   font-weight: 700;
 }
 
 /* The centred tick the script shows when a cycle completes. */
+.cycle-complete-animation {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 600;
+  width: 96px;
+  height: 96px;
+  padding: 20px;
+  border-radius: 50%;
+  background: #1a7f37;
+  color: #ffffff;
+  -webkit-box-shadow: 0 6px 24px rgba(11, 31, 92, 0.35);
+  box-shadow: 0 6px 24px rgba(11, 31, 92, 0.35);
+  -webkit-transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%);
+  -webkit-animation: bounceIn 0.5s ease;
+  animation: bounceIn 0.5s ease;
+}
+
+.cycle-complete-animation .icon {
+  width: 56px;
+  height: 56px;
+}
+
 @-webkit-keyframes bounceIn {
   0% { opacity: 0; -webkit-transform: translate(-50%, -50%) scale(0.6); }
   100% { opacity: 1; -webkit-transform: translate(-50%, -50%) scale(1); }
@@ -1636,18 +1685,18 @@ body.focus-mode .header-btn .focus-icon-collapse {
   }
 
   .mini-cycle-title {
-    font-size: 22px;
+    font-size: 20px;
   }
 
   .brand-name {
-    font-size: 19px;
+    font-size: 20px;
   }
 }
 
 /* Tablet and desktop: the same page, as one centred column. */
 @media (min-width: 760px) {
   body {
-    background: #e3f0fb;
+    background: #e6f3fd;
   }
 
   .app-shell,

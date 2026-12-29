@@ -527,6 +527,52 @@ test('standards: web Lite script is ES5 and the stylesheet stays inside the old-
     assertEqual(problems, [], 'Lite standards');
 });
 
+// The scheme at the top of the stylesheet, counted. Before Dec 2026 the page had
+// two "same" blues, five light blues, 14 corner sizes and 16 text sizes.
+test('standards: web Lite stylesheet keeps to its scheme (colours, corners, text sizes, button height)', async ({ open }) => {
+    const fs = require('fs');
+    const path = require('path');
+    const css = fs.readFileSync(path.join(__dirname, '..', 'miniCycle-lite-styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const light = css.slice(0, css.indexOf('body.dark-mode'));
+    const stray = (found, allowed) => Array.from(new Set(found)).filter((v) => allowed.indexOf(v) === -1).sort();
+
+    const COLOURS = ['#ffffff', '#0b1f5c', '#0b6bd3', '#b9e0fb', '#e6f3fd', '#3b9cf0', '#1a7f37', '#b3261e', '#33456e', '#55678d', '#d5dfef'];
+    const colours = (light.match(/(#|%23)[0-9a-fA-F]{6}\b/g) || []).map((c) => c.replace('%23', '#').toLowerCase());
+    assertEqual(stray(colours, COLOURS), [], 'colours outside the scheme (light theme)');
+
+    const radii = (css.match(/border-radius:\s*[^;]+/g) || []).map((r) => r.replace(/border-radius:\s*/, ''))
+        .reduce((all, r) => all.concat(r.split(/\s+/)), []);
+    assertEqual(stray(radii, ['20px', '12px', '6px', '999px', '50%', '0']), [], 'corner sizes outside the scheme');
+
+    const sizes = (css.match(/font-size:\s*[^;]+/g) || []).map((f) => f.replace(/font-size:\s*/, ''));
+    assertEqual(stray(sizes, ['12px', '14px', '16px', '18px', '20px', '24px', '30px', '44px']), [], 'text sizes outside the scheme');
+
+    // Every button a person can see, on both views and in a dialog, is at least 44px tall.
+    const { page } = await open({ mode: 'manual-cycle' });
+    const short = async (label) => page.evaluate((where) => {
+        const out = [];
+        Array.prototype.forEach.call(document.querySelectorAll('button, select'), (el) => {
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 && r.height < 43.5) out.push(`${where}: ${el.id || el.className} is ${Math.round(r.height)}px tall`);
+        });
+        return out;
+    }, label);
+    await checkTask(page, 0);
+    let low = await short('tasks');
+    await page.locator('#taskList .task').nth(1).locator('.three-dots-btn').click();
+    low = low.concat(await short('task options'));
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('One more');
+    await page.locator('#modalAddTask').click();
+    low = low.concat(await short('Add Tasks dialog'));
+    await page.locator('#done-adding-tasks').click();
+    await page.locator('.dot[data-view="stats"]').click();
+    low = low.concat(await short('stats'));
+    await page.locator('#menu-button').click();
+    low = low.concat(await short('menu'));
+    assertEqual(low, [], 'buttons under 44px');
+});
+
 // ─── Chrome Edition popup ───────────────────────────────────────────────
 
 test('Chrome Edition: loads, checks a task, Try Full Version opens minicycleapp.com', async ({ open }) => {

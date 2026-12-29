@@ -92,6 +92,11 @@ var LITE_ICONS = {
   edit: liteIcon('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>'),
   trash: liteIcon('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>'),
   moon: liteIcon('<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/>'),
+  close: liteIcon('<path d="M6 6l12 12M18 6L6 18"/>'),
+  check: liteIcon('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  info: liteIcon('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
+  warning: liteIcon('<path d="M12 3l10 18H2zM12 10v5M12 18v.5"/>'),
+  error: liteIcon('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'),
   sun: liteIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
 };
 
@@ -396,7 +401,7 @@ function setupMobileInputOverlay() {
     '<div class="mobile-input-container">',
       '<div class="mobile-input-header">',
         '<span class="mobile-input-title">Add New Task</span>',
-        '<button id="mobile-input-cancel" class="mobile-cancel-btn" type="button">✕</button>',
+        '<button id="mobile-input-cancel" class="mobile-cancel-btn" type="button" aria-label="Close">' + LITE_ICONS.close + '</button>',
       '</div>',
       '<div class="mobile-input-form">',
         '<input type="text" id="mobile-task-input" placeholder="Enter your task here..." maxlength="100" autocomplete="off">',
@@ -782,7 +787,7 @@ function getCompleteButtonText(mode) {
   switch(mode) {
     case 'auto':
     case 'auto-cycle':
-      return 'Auto-Reset Active ⚡';
+      return 'Auto-Reset Active';
     case 'manual':
     case 'manual-cycle':
       return 'Start New Cycle';
@@ -1365,7 +1370,7 @@ function autoSave() {
     
   } catch (error) {
     console.error('❌ Error saving data:', error);
-    showNotification("⚠️ Failed to save data", "error");
+    showNotification("Failed to save data", "error");
   }
 }
 
@@ -1418,7 +1423,7 @@ function loadMiniCycle() {
     
   } catch (error) {
     console.error('❌ Error loading data:', error);
-    showNotification("⚠️ Error loading saved data", "error");
+    showNotification("Error loading saved data", "error");
   }
 
 
@@ -1634,7 +1639,7 @@ function updateProgressBadges(stats) {
         // ✅ Show celebration notification
         setTimeout(function(milestoneValue) {
           return function() {
-            showNotification('🏅 Achievement unlocked: ' + countOf(milestoneValue, 'cycle') + ' completed!', 'success');
+            showNotification('Achievement unlocked: ' + countOf(milestoneValue, 'cycle') + ' completed!', 'success');
           };
         }(milestone), 300);
 
@@ -1698,7 +1703,7 @@ function updateClearedBadges() {
         // ✅ Show celebration notification
         setTimeout(function(milestoneValue) {
           return function() {
-            showNotification('🗑️ Achievement unlocked: ' + countOf(milestoneValue, 'task') + ' cleared!', 'success');
+            showNotification('Achievement unlocked: ' + countOf(milestoneValue, 'task') + ' cleared!', 'success');
           };
         }(milestone), 300);
 
@@ -2812,7 +2817,7 @@ function checkForAutoReset() {
       console.log('🔄 Auto-cycle mode: All tasks complete, triggering automatic reset...');
       
       // ✅ Brief celebration before reset
-      showNotification('🎉 All tasks complete! Auto-resetting...', 'success');
+      showNotification('All tasks complete! Auto-resetting...', 'success');
 
       // ✅ Auto reset after short delay for user feedback
       pendingAutoResetTimer = setTimeout(function() {
@@ -2829,7 +2834,7 @@ function checkForAutoReset() {
         resetAllTasks();
         incrementCycleCount();
         showCycleCompletionAnimation();
-        showNotification('🔄 New cycle started automatically!', 'info');
+        showNotification('New cycle started automatically!', 'info');
       }, 1500); // 1.5 second delay for user to see completion
     }
   }
@@ -3154,7 +3159,7 @@ function handleCompleteAll() {
     if (cycleMode === 'todo' || cycleMode === 'todo-mode') {
       if (completedTasks > 0) {
         deleteCompletedTasks();
-        showNotification("Completed tasks cleared! 🗑️", "success");
+        showNotification("Completed tasks cleared!", "success");
       } else {
         showNotification("No completed tasks to clear", "info");
       }
@@ -3177,7 +3182,7 @@ function handleCompleteAll() {
       }
 
       if (cycleMode !== 'auto' && cycleMode !== 'auto-cycle') {
-        showNotification("All tasks completed! 🎉", "success");
+        showNotification("All tasks completed!", "success");
       }
     }
   }
@@ -3203,7 +3208,7 @@ function handleAllTasksComplete(mode) {
       resetAllTasks();
       incrementCycleCount();
       showCycleCompletionAnimation();
-      showNotification('🔄 Cycle completed! Tasks reset automatically.', 'success');
+      showNotification('Cycle completed! Tasks reset automatically.', 'success');
       break;
       
     case 'manual':
@@ -3212,14 +3217,14 @@ function handleAllTasksComplete(mode) {
       resetAllTasks();
       incrementCycleCount();
       showCycleCompletionAnimation();
-      showNotification('🔄 New cycle started! All tasks have been reset.', 'success');
+      showNotification('New cycle started! All tasks have been reset.', 'success');
       break;
       
     case 'todo':
     case 'todo-mode':
       // ✅ TO-DO MODE: Delete all completed tasks
       deleteCompletedTasks();
-      showNotification('🗑️ Completed tasks cleared!', 'success');
+      showNotification('Completed tasks cleared!', 'success');
       break;
       
     default:
@@ -3227,7 +3232,7 @@ function handleAllTasksComplete(mode) {
       // Default to manual behavior
       resetAllTasks();
       incrementCycleCount();
-      showNotification('🔄 New cycle started!', 'success');
+      showNotification('New cycle started!', 'success');
   }
   
   // ✅ Update UI after handling completion
@@ -3272,22 +3277,8 @@ function resetAllTasks() {
 function showCycleCompletionAnimation() {
   var animation = document.createElement('div');
   animation.className = 'cycle-complete-animation';
-  animation.innerHTML = '<br><span style="font-size: 50px;">✔</span>';
-  animation.style.cssText = [
-    'position: fixed',
-    'top: 50%',
-    'left: 50%',
-    'transform: translate(-50%, -50%)',
-    'background: rgba(76, 175, 80, 0.95)',
-    'color: black',
-    'padding: 0px 35px 35px 35px',
-    'border-radius: 10px',
-    'z-index: 2000',
-    'font-size: 24px',
-    'text-align: center',
-    'box-shadow: 0 4px 20px rgba(0,0,0,0.3)',
-    'animation: bounceIn 0.5s ease'
-  ].join(';');
+  // Looks come from .cycle-complete-animation in the stylesheet.
+  animation.innerHTML = LITE_ICONS.check;
   
   document.body.appendChild(animation);
   
@@ -3437,7 +3428,7 @@ function setupTryFullVersionButton() {
 function handleTryFullVersion() {
   // ✅ Confirm before switching
   showConfirmModal({
-    title: '🚀 Switch to Full Version?',
+    title: 'Switch to Full Version?',
     message: 'The full version has more features but may be slower on older devices.\n\nYour tasks will be preserved.',
     confirmText: 'Switch'
   }, switchToFullVersion);
@@ -3448,7 +3439,7 @@ function switchToFullVersion() {
 
   // Show confirmation
   showNotification(
-    '🚀 Switching to Full Version...',
+    'Switching to Full Version...',
     'info',
     3000
   );
@@ -3494,7 +3485,7 @@ function switchToFullVersion() {
       window.location.replace('../miniCycle.html' + cacheBuster);
     } catch (error) {
       console.warn('⚠️ Redirect failed:', error);
-      showNotification('❌ Redirect failed - please manually visit the full version', 'error', 6000);
+      showNotification('Redirect failed - please manually visit the full version', 'error', 6000);
     }
   }, 2000);
 }
@@ -3570,7 +3561,7 @@ function setupMenuButtons() {
       }, function() {
         resetAllStats();
         closeMenu();
-        showNotification('📊 All statistics have been reset', 'success');
+        showNotification('All statistics have been reset', 'success');
       });
     });
   }
@@ -3738,7 +3729,7 @@ function setupFocusToggle() {
 
     if (typeof showNotification === 'function') {
       showNotification(
-        enable ? '🎯 Focus view on' : '↩️ Focus view off',
+        enable ? 'Focus view on' : 'Focus view off',
         'info',
         1500
       );
@@ -3753,7 +3744,7 @@ function setupFocusToggle() {
 function showCompleteAllAnimation() {
   var animation = document.createElement('div');
   animation.className = 'lite-complete-animation';
-  animation.textContent = '🎉';
+  animation.textContent = '';
   
   document.body.appendChild(animation);
   
@@ -4251,7 +4242,7 @@ function handleFeedbackError() {
     thankYouMessage.style.display = 'block';
     thankYouMessage.style.color = ''; // clear any prior inline color
     thankYouMessage.innerHTML =
-      '<div class="feedback-error-icon">⚠️</div>' +
+      '<div class="feedback-error-icon">' + LITE_ICONS.warning + '</div>' +
       '<div class="feedback-error-title">Failed to send feedback</div>' +
       '<div class="feedback-error-body">Please try again later or contact support.</div>';
   }
@@ -4998,7 +4989,7 @@ function addTaskToModalList() {
 
     var removeBtn = document.createElement('button');
     removeBtn.className = 'modal-task-remove';
-    removeBtn.innerHTML = '&times;';
+    removeBtn.innerHTML = LITE_ICONS.close;
     removeBtn.setAttribute('aria-label', 'Remove task');
     removeBtn.setAttribute('data-index', pendingModalTasks.length - 1);
 

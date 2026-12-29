@@ -109,7 +109,7 @@ if ('serviceWorker' in navigator) {
     deferredPrompt = e;
     setTimeout(function () {
       if (typeof showNotification === 'function') {
-        showNotification('📱 Install miniCycle Lite for offline access and faster loading!', 'info', 6000);
+        showNotification('Install miniCycle Lite for offline access and faster loading!', 'info', 6000);
       }
     }, 30000);
   });
@@ -175,14 +175,14 @@ if ('serviceWorker' in navigator) {
       .catch(function (error) {
         console.error('❌ [LITE] SW registration failed:', error);
         if (typeof showNotification === 'function') {
-          showNotification('⚠️ Offline features may not work properly', 'warning', 4000);
+          showNotification('Offline features may not work properly', 'warning', 4000);
         }
       });
   });
 
 function showUpdateAvailableLite(registration) {
     if (typeof showNotification === 'function') {
-      showNotification('🆕 New app version available!', 'info', 5000);
+      showNotification('New app version available!', 'info', 5000);
     }
 
     setTimeout(function () {
@@ -192,19 +192,19 @@ function showUpdateAvailableLite(registration) {
           onCancel: function () {
             setTimeout(function () {
               if (typeof showNotification === 'function') {
-                showNotification('💡 Reminder: App update still available', 'info', 3000);
+                showNotification('Reminder: App update still available', 'info', 3000);
               }
             }, 300000);
           }
         });
       } else {
         // Fallback for very old devices
-        if (window.confirm('🆕 New miniCycle Lite version available!\n\nUpdate now to get the latest features and improvements?')) {
+        if (window.confirm('New miniCycle Lite version available!\n\nUpdate now to get the latest features and improvements?')) {
           updateServiceWorkerLite(registration);
         } else {
           setTimeout(function () {
             if (typeof showNotification === 'function') {
-              showNotification('💡 Reminder: App update still available', 'info', 3000);
+              showNotification('Reminder: App update still available', 'info', 3000);
             }
           }, 300000);
         }
@@ -214,7 +214,7 @@ function showUpdateAvailableLite(registration) {
 
   function showAppCachedNotificationLite() {
     if (typeof showNotification === 'function') {
-      showNotification('📱 miniCycle Lite is now available offline!', 'success', 4000);
+      showNotification('miniCycle Lite is now available offline!', 'success', 4000);
     }
     setTimeout(function () { checkCacheStatus(); }, 1000);
   }
@@ -225,7 +225,7 @@ function showUpdateAvailableLite(registration) {
       return;
     }
     if (typeof showNotification === 'function') {
-      showNotification('🔄 Updating app...', 'info', 2000);
+      showNotification('Updating app...', 'info', 2000);
     }
     try { registration.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
   }
@@ -280,7 +280,7 @@ function checkServiceWorkerStatus(registration) {
   // No SW support
   setTimeout(function () {
     if (typeof showNotification === 'function') {
-      showNotification('⚠️ Offline features unavailable in this browser', 'warning', 5000);
+      showNotification('Offline features unavailable in this browser', 'warning', 5000);
     }
   }, 2000);
 }
@@ -300,7 +300,7 @@ window.installApp = function() {
       deferredPrompt.prompt();
       deferredPrompt.userChoice.then(function(result) {
         if (result.outcome === 'accepted' && typeof showNotification === 'function') {
-          showNotification('🎉 miniCycle Lite installed successfully!', 'success', 4000);
+          showNotification('miniCycle Lite installed successfully!', 'success', 4000);
         }
         deferredPrompt = null;
       });
@@ -321,7 +321,7 @@ window.checkIfInstalled = function() {
 window.addEventListener('appinstalled', function () {
   deferredPrompt = null;
   if (typeof showNotification === 'function') {
-    showNotification('🎉 Installed! Open from your home screen anytime.', 'success', 3000);
+    showNotification('Installed! Open from your home screen anytime.', 'success', 3000);
   }
 });
 
@@ -426,7 +426,7 @@ window.addEventListener('appinstalled', function () {
     </div>
     <div class="main-menu-header">miniCycle Lite</div>
     <div id="current-date" class="current-date"></div>
-    <button id="close-main-menu" class="close-btn menu-close-btn" aria-label="Close menu" tabindex="0">&times;</button>
+    <button id="close-main-menu" class="close-btn menu-close-btn" aria-label="Close menu" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 
   <div class="main-menu-row">
@@ -573,7 +573,7 @@ window.addEventListener('appinstalled', function () {
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
       <h3 id="add-task-modal-title">Add Tasks</h3>
-      <button id="close-add-task-modal" class="add-task-modal-close" aria-label="Close">&times;</button>
+      <button id="close-add-task-modal" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <div class="add-task-input-row">
@@ -605,7 +605,7 @@ window.addEventListener('appinstalled', function () {
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
       <h3 id="edit-task-dialog-title">Edit Task</h3>
-      <button id="close-edit-task-dialog" class="add-task-modal-close" aria-label="Close">&times;</button>
+      <button id="close-edit-task-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <label for="editTaskInput" class="sr-only">Task name</label>
@@ -633,7 +633,7 @@ window.addEventListener('appinstalled', function () {
   <div class="add-task-modal-content confirm-dialog-content">
     <div class="add-task-modal-header">
       <h3 id="confirm-dialog-title">Are you sure?</h3>
-      <button id="close-confirm-dialog" class="add-task-modal-close" aria-label="Close">&times;</button>
+      <button id="close-confirm-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <p id="confirm-dialog-message" class="confirm-dialog-message"></p>
@@ -650,8 +650,8 @@ window.addEventListener('appinstalled', function () {
   <div class="feedback-modal-overlay close-feedback-modal"></div>
   <div class="feedback-modal-content">
     <div class="feedback-modal-header">
-      <h3 id="feedback-modal-title">💬 Send Feedback</h3>
-      <button class="close-feedback-modal feedback-modal-close" aria-label="Close">&times;</button>
+      <h3 id="feedback-modal-title">Send Feedback</h3>
+      <button class="close-feedback-modal feedback-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <form id="feedback-form" action="https://api.web3forms.com/submit" method="POST">
       <!-- Web3Forms Access Key -->
@@ -673,7 +673,7 @@ window.addEventListener('appinstalled', function () {
       </div>
     </form>
     <div id="thank-you-message" style="display: none; text-align: center; padding: 20px;">
-      ✅ Thank you for your feedback!
+       Thank you for your feedback!
     </div>
   </div>
 </div>
@@ -701,10 +701,12 @@ window.addEventListener('appinstalled', function () {
     return el;
   }
   function iconFor(type) {
-    if (type === 'success') return '✅';
-    if (type === 'warning') return '⚠️';
-    if (type === 'error')   return '❌';
-    return 'ℹ️';
+    // Line icons from the main script (loaded just above this block).
+    var icons = window.LITE_ICONS || {};
+    if (type === 'success') return icons.check || '';
+    if (type === 'warning') return icons.warning || '';
+    if (type === 'error')   return icons.error || '';
+    return icons.info || '';
   }
   function removeCurrentToast() {
     if (currentTimeout) {
@@ -744,7 +746,7 @@ window.addEventListener('appinstalled', function () {
       var close = document.createElement('button');
       close.className = 'mc-toast-close';
       close.setAttribute('aria-label', 'Close notification');
-      close.innerHTML = '×';
+      close.innerHTML = (window.LITE_ICONS && window.LITE_ICONS.close) || '&times;';
       close.onclick = function () {
         removeCurrentToast();
       };
@@ -784,7 +786,7 @@ window.addEventListener('appinstalled', function () {
     var veil = el('div','mc-modal-veil');
     var modal = el('div','mc-modal');
 
-    var hd = el('div','mc-modal-hd','🚀 App Update Available');
+    var hd = el('div','mc-modal-hd','App Update Available');
     var bd = el('div','mc-modal-bd');
     bd.innerHTML =
       '<div class="mc-pill">miniCycle Lite</div>' +
