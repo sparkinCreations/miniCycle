@@ -100,6 +100,9 @@ var LITE_ICONS = {
   error: liteIcon('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'),
   undo: liteIcon('<path d="M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3"/>'),
   redo: liteIcon('<path d="M15 14l5-5-5-5M20 9h-9a6 6 0 0 0 0 12h3"/>'),
+  // The full app's broom (web/modules/utils/icons.js, 'broom'): clearing, not completing.
+  broom: '<svg class="icon" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true" focusable="false" fill="currentColor">' +
+    '<g transform="rotate(35 32 32)"><path d="M32 4v29" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="23" y="31" width="18" height="7" rx="2"/><path d="M23 40h18l8 19-4 3-4-3-4 3-4-3-4 3-4-3-4 3-4-3-4 3-3-3z"/></g></svg>',
   sun: liteIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
 };
 
@@ -2052,6 +2055,7 @@ function deleteCompletedTasks() {
   // ✅ Track tasks deleted via Complete All in To-Do mode
   if (deletedCount > 0) {
     incrementToDoDeletedTasks(deletedCount);
+    showCycleCompletionAnimation('cleared'); // a broom, where a finished cycle shows a tick
   }
 
   // ✅ Show empty state if all tasks were deleted
@@ -3600,14 +3604,17 @@ function resetAllTasks() {
 }
 
 // ✅ ADD cycle completion animation:
-function showCycleCompletionAnimation() {
+// The pop-up in the middle of the screen. A finished cycle shows a green tick;
+// kind 'cleared' (To-Do mode's Clear Completed) shows a blue broom.
+function showCycleCompletionAnimation(kind) {
+  var cleared = kind === 'cleared';
   var animation = document.createElement('div');
-  animation.className = 'cycle-complete-animation';
+  animation.className = 'cycle-complete-animation' + (cleared ? ' cleared' : '');
   // Looks come from .cycle-complete-animation in the stylesheet.
-  animation.innerHTML = LITE_ICONS.check;
-  
+  animation.innerHTML = cleared ? LITE_ICONS.broom : LITE_ICONS.check;
+
   document.body.appendChild(animation);
-  
+
   // Auto remove after 2 seconds
   setTimeout(function() {
     if (animation.parentNode) {

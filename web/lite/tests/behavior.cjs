@@ -794,6 +794,29 @@ test('short screens: the header is not pinned, so the list keeps its room', asyn
     assertEqual(await page.evaluate(() => document.getElementById('app-container').style.paddingTop), '', 'no extra space at the top of the page');
 });
 
+test('To-Do: Clear Completed wears a broom, and clearing pops a broom where a cycle pops a tick', async ({ open }) => {
+    const { page } = await open({ mode: 'todo-mode' });
+    const prefix = () => page.evaluate(() => {
+        const before = getComputedStyle(document.getElementById('completeAll'), ':before');
+        return { text: before.content.replace(/["']/g, ''), image: /svg/.test(before.backgroundImage) };
+    });
+    assertEqual(await prefix(), { text: '', image: true }, 'To-Do button prefix is the broom picture');
+    await checkTask(page, 0);
+    await page.locator('#completeAll').click();
+    const pop = page.locator('.cycle-complete-animation');
+    await pop.waitFor({ state: 'visible' });
+    assertEqual(await pop.evaluate((el) => [/(^|\s)cleared(\s|$)/.test(el.className), !!el.querySelector('svg rect')]), [true, true], 'the pop-up is the broom');
+
+    await setMode(page, 'manual-cycle');
+    assertEqual(await prefix(), { text: '✓', image: false }, 'Manual Cycle button prefix is the tick');
+    await page.locator('.cycle-complete-animation').waitFor({ state: 'detached', timeout: 4000 });
+    await page.locator('#completeAll').click();   // complete all
+    await page.locator('#completeAll').click();   // start new cycle
+    const tick = page.locator('.cycle-complete-animation');
+    await tick.waitFor({ state: 'visible' });
+    assertEqual(await tick.evaluate((el) => /(^|\s)cleared(\s|$)/.test(el.className)), false, 'a finished cycle still pops the tick');
+});
+
 // ─── New-look notice ────────────────────────────────────────────────────────
 
 test('new-look notice: once for someone with a saved list, never for a first visit', async ({ open }) => {
