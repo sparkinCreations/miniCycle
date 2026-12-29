@@ -13,6 +13,10 @@ import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { getPluginNamespace, getPluginSetting, isValidPluginId, setPluginNamespace, getTaskPluginData, setTaskPluginData } from '../utils/pluginData.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
+import { EXTENSION_NOTIFICATIONS, SOUND_FILES, SYSTEM_NOTIFICATIONS } from '../core/constants.js';
+import { isNativeApp, scheduleNativePluginNotice, cancelNativePluginNotice } from '../platform/capacitorBridge.js';
+import { canScheduleExtensionNotifications, scheduleExtensionNotifications, cancelExtensionNotifications } from '../platform/extensionBridge.js';
+import { postSystemNotification } from '../utils/systemNotifications.js';
 import { registerTaskOption, refreshTaskOption } from '../task/taskOptionRegistry.js';
 import { registerRoutineFooter, renderRoutineFooters } from '../ui/routineFooterRegistry.js';
 import { registerHistoryTab, refreshHistoryTab, getHistoryTab } from '../features/historyTabRegistry.js';
@@ -36,7 +40,11 @@ const di = createDIModule('BasicPluginSystem', {
     // (Task Timer's "keep running, or stop at 1:36 PM?").
     showChoiceModal: optional(null),
     // For host.openHistoryTab(): the History modal, opened on a plugin's tab.
-    openHistoryModal: optional(null)
+    openHistoryModal: optional(null),
+    // For host.playSound() / prepareSound(): features/soundEffects (later
+    // phase; it follows Settings → Sound effects). Task Timer's ding at 0:00.
+    playSound: optional(null),
+    prepareSound: optional(null)
 });
 
 export const setBasicPluginSystemDependencies = di.setDependencies;
@@ -287,6 +295,70 @@ class MiniCyclePlugin {
             return getRoutine(state, activeCycleId) || null;
         }
         return null;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// A plugin's scheduled system notice (host.scheduleSystemNotice)
+// ---------------------------------------------------------------------------
+
+/** The page timer of the notice on the web and desktop app (one, app-wide). */
+let pageNoticeTimer = null;
+/** The plugin whose notice is pending: a cancel from another leaves it. */
+let noticeOwner = null;
+/** Each plugin's cleanup that drops its notice when it is disabled. */
+const noticeDisposers = new WeakMap();
+
+function clearPageNotice() {
+    if (pageNoticeTimer !== null) clearTimeout(pageNoticeTimer);
+    pageNoticeTimer = null;
+}
+
+/**
+ * Hand a notice to whatever delivers it here (see host.scheduleSystemNotice).
+ * Never throws: a notice that cannot be scheduled is simply not shown.
+ */
+async function scheduleSystemNotice(plugin, { at, title, body } = {}) {
+    if (!Number.isFinite(at) || typeof title !== 'string') return false;
+    noticeOwner = plugin;
+    const disposer = noticeDisposers.get(plugin);
+    if (!disposer || !plugin._disposers.includes(disposer)) {
+        const fresh = () => { cancelSystemNotice(plugin); };
+        noticeDisposers.set(plugin, fresh);
+        plugin.addDisposer(fresh);
+    }
+    try {
+        if (isNativeApp()) return await scheduleNativePluginNotice({ at, title, body: body || '' });
+        if (canScheduleExtensionNotifications()) {
+            return await scheduleExtensionNotifications({
+                kind: EXTENSION_NOTIFICATIONS.KINDS.PLUGIN, items: [{ at, title, body: body || '' }],
+                maxCount: 1, tag: SYSTEM_NOTIFICATIONS.TAG_PLUGIN
+            });
+        }
+        clearPageNotice();
+        if (typeof Notification === 'undefined' || typeof document === 'undefined') return false;
+        pageNoticeTimer = setTimeout(() => {
+            pageNoticeTimer = null;
+            if (!document.hidden || Notification.permission !== 'granted') return;
+            postSystemNotification({ title, body, tag: SYSTEM_NOTIFICATIONS.TAG_PLUGIN })
+                .catch(error => console.warn('Plugin notice not shown:', error));
+        }, Math.max(0, at - Date.now()));
+        return true;
+    } catch (error) {
+        console.warn('Plugin notice not scheduled:', error);
+        return false;
+    }
+}
+
+async function cancelSystemNotice(plugin) {
+    if (noticeOwner !== plugin) return;
+    noticeOwner = null;
+    clearPageNotice();
+    try {
+        if (isNativeApp()) await cancelNativePluginNotice();
+        else if (canScheduleExtensionNotifications()) await cancelExtensionNotifications(EXTENSION_NOTIFICATIONS.KINDS.PLUGIN);
+    } catch (error) {
+        console.warn('Plugin notice not cancelled:', error);
     }
 }
 
@@ -732,6 +804,39 @@ class PluginManager {
                 }
                 show({ ...options, callback: (value) => resolve(typeof value === 'string' ? value : null) });
             }),
+
+            /**
+             * Play one of the app's sounds (SOUNDS), when Settings → Sound
+             * effects is on. `prepareSound` readies one, from inside a tap,
+             * to be played later without one (features/soundEffects.js).
+             * @param {string} name
+             */
+            playSound: (name) => {
+                const play = di.resolve().playSound;
+                if (typeof play === 'function' && Object.prototype.hasOwnProperty.call(SOUND_FILES, name)) play(name);
+            },
+            prepareSound: (name) => {
+                const prepare = di.resolve().prepareSound;
+                if (typeof prepare === 'function' && Object.prototype.hasOwnProperty.call(SOUND_FILES, name)) prepare(name);
+            },
+
+            /**
+             * Schedule this plugin's system notice — the OS / browser
+             * notification that reaches the user with the app locked, in the
+             * background or closed (Task Timer: "Time's up"). One at a time,
+             * app-wide: a new one replaces it, and it goes when the plugin is
+             * disabled. Like reminders, it uses the permission the user
+             * already gave and asks for none: the phone apps hand it to the
+             * OS, the Chrome extension to its alarms, the web and desktop app
+             * keep a page timer that posts it only if the page is hidden at
+             * that moment (in front, the plugin's own notice covers it).
+             * @param {{at: number, title: string, body: string}} notice - texts through getLabel()
+             * @returns {Promise<boolean>} True when it is scheduled
+             */
+            scheduleSystemNotice: (notice) => scheduleSystemNotice(plugin, notice),
+
+            /** Drop this plugin's scheduled system notice. @returns {Promise<void>} */
+            cancelSystemNotice: () => cancelSystemNotice(plugin),
 
             /**
              * Show a notification. `message` must already be through getLabel().

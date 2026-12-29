@@ -841,12 +841,13 @@ export const MODULE_MANIFESTS = {
     },
 
     // Short sounds when a cycle resets and when To-Do clears (settings.soundEffects).
-    // cycleCompletion plays them from its two animations through `playSound`.
+    // cycleCompletion plays them from its two animations through `playSound`;
+    // the plugin host plays Task Timer's ding (and readies it, `prepareSound`).
     soundEffects: {
         path: '../features/soundEffects.js',
         phase: PHASES.FEATURES,
         requires: ['AppState'],
-        provides: ['playSound'],
+        provides: ['playSound', 'prepareSound'],
         api: 'features',
         optional: true
     },
@@ -997,7 +998,7 @@ export const MODULE_MANIFESTS = {
         path: '../other/basicPluginSystem.js',
         phase: PHASES.TESTING,
         requires: ['appInit', 'AppState', 'showNotification'],
-        optionalDeps: ['AppGlobalState', 'showConfirmationModal', 'showChoiceModal', 'openHistoryModal'],
+        optionalDeps: ['AppGlobalState', 'showConfirmationModal', 'showChoiceModal', 'openHistoryModal', 'playSound', 'prepareSound'],
         provides: ['pluginManager'],
         api: 'plugins',
         optional: true,

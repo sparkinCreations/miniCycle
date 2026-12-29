@@ -127,7 +127,8 @@ var CORE = [
   './assets/fonts/poppins-600.woff2',
   // Sound effects (features/soundEffects.js) — cached so they play offline
   './assets/sounds/clear.mp3',
-  './assets/sounds/reset.mp3'
+  './assets/sounds/reset.mp3',
+  './assets/sounds/timer.mp3'
 ];
 
 // Boot-critical files - MUST be precached for instant startup

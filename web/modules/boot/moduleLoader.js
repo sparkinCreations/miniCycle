@@ -1708,6 +1708,7 @@ function buildModuleDependencies(manifest, deps, coreResult) {
         checkBackupReminderOnBoot: (...args) => deps.features?.checkBackupReminderOnBoot?.(...args),
         checkBackupReminderOnCycleComplete: (...args) => deps.features?.checkBackupReminderOnCycleComplete?.(...args),
         playSound: (...args) => deps.features?.playSound?.(...args),
+        prepareSound: (...args) => deps.features?.prepareSound?.(...args),
         checkBackupReminderOnTaskClear: (...args) => deps.features?.checkBackupReminderOnTaskClear?.(...args),
 
         // Backup file download (from deps.ui via settingsManager)

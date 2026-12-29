@@ -379,6 +379,7 @@ export const SYSTEM_NOTIFICATIONS = Object.freeze({
     ICON: './assets/images/logo/taskcycle_logo_blackandwhite_transparent.png',
     TAG_REMINDER: 'minicycle-reminder',
     TAG_DUE_DATE: 'minicycle-due-date',
+    TAG_PLUGIN: 'minicycle-plugin',     // a plugin's scheduled notice (Task Timer's "Time's up")
     // A notice of the same kind posted this recently came from another open
     // tab firing for the same moment: leave it, rather than alert twice.
     SAME_MOMENT_MS: 5000
@@ -397,8 +398,9 @@ export const SYSTEM_NOTIFICATIONS = Object.freeze({
  * @constant {Object}
  */
 export const EXTENSION_NOTIFICATIONS = Object.freeze({
-    // The two sets of scheduled notifications. Each is replaced wholesale.
-    KINDS: Object.freeze({ REMINDER: 'reminder', DUE_DATE: 'dueDate' }),
+    // The sets of scheduled notifications. Each is replaced wholesale.
+    // PLUGIN (Dec 2026): a plugin's one scheduled notice (Task Timer's "Time's up").
+    KINDS: Object.freeze({ REMINDER: 'reminder', DUE_DATE: 'dueDate', PLUGIN: 'plugin' }),
     ALARM_PREFIX: 'minicycle:',
     STORAGE_PREFIX: 'minicycleNotify:',
     // How long a moment that has come due keeps its words through a re-plan by
@@ -1055,11 +1057,13 @@ export const LOCK_NAMES = Object.freeze({ RECURRING_SPAWN: 'minicycle:recurring-
  */
 export const SOUNDS = Object.freeze({
     CLEAR: 'clear',   // To-Do mode clears: the Clear button (cycleCompletion.showClearAnimation), or the last task checked (showCompletionAnimation in To-Do mode)
-    RESET: 'reset'    // a cycle completes and the routine resets (cycleCompletion.showCompletionAnimation, cycle modes)
+    RESET: 'reset',   // a cycle completes and the routine resets (cycleCompletion.showCompletionAnimation, cycle modes)
+    TIMER: 'timer'    // a Task Timer countdown reaches 0:00 (other/taskTimerPlugin.js, through the plugin host's playSound)
 });
 export const SOUND_FILES = Object.freeze({
     [SOUNDS.CLEAR]: 'assets/sounds/clear.mp3',
-    [SOUNDS.RESET]: 'assets/sounds/reset.mp3'
+    [SOUNDS.RESET]: 'assets/sounds/reset.mp3',
+    [SOUNDS.TIMER]: 'assets/sounds/timer.mp3'
 });
 
 /**
