@@ -28,8 +28,11 @@
  *     todoDone: {                // To-Do times of tasks that left the list, oldest first
  *       [routineId]: [{ taskId, text, startedAt, endedAt, closedAt, elapsedMs, endReason }]
  *     },
- *     modeNoteSeen: true         // optional: the user has been told that To-Do mode and the
+ *     modeNoteSeen: true,        // optional: the user has been told that To-Do mode and the
  *                                // cycle modes keep separate times (see markModeNoteSeen)
+ *     buttons: {                 // optional: which of the timer's task buttons a routine
+ *       [routineId]: { stopwatch?: boolean, countdown?: boolean }   // shows (TIMER_BUTTON);
+ *     }                          // absent = the default, Stopwatch on and Timer off
  *   }
  *
  *   A finished cycle's `doneTasks` ({ [taskId]: text }) is every task the cycle
@@ -38,8 +41,8 @@
  *   a version bump: a record without it says nothing about coverage.
  *
  *   running.mode is 'todo' for a task timed in To-Do mode, absent (or
- *   'cycle') otherwise. `todo`, `todoDone` and `modeNoteSeen` arrived in Dec 2026
- *   without a version bump: a document without them reads as having none.
+ *   'cycle') otherwise. `todo`, `todoDone`, `modeNoteSeen` and `buttons` arrived in
+ *   Dec 2026 without a version bump: a document without them reads as having none.
  *
  *   segment = { taskId: string|null, startedAt, elapsedMs, endReason }
  *             taskId null = a run of the routine clock itself
@@ -422,6 +425,11 @@ export function forgetRoutine(data, routineId, now) {
             changed = true;
         }
     }
+    // The routine's button choice goes with it (a replaced routine starts on the defaults).
+    if (isPlainObject(data.buttons) && own(data.buttons, routineId)) {
+        delete data.buttons[routineId];
+        changed = true;
+    }
     return changed;
 }
 
@@ -633,6 +641,52 @@ export function markModeNoteSeen(data) {
 /** @param {Object|null} data @returns {boolean} True when the mode note has been shown */
 export function hasSeenModeNote(data) {
     return isPlainObject(data) && data.modeNoteSeen === true;
+}
+
+/**
+ * The timer's task buttons, each chosen per routine in Customize Task Buttons
+ * (Dec 2026): the Stopwatch, on by default — the one button the timer had —
+ * and the Timer (a countdown), off until the user turns it on.
+ */
+export const TIMER_BUTTON = Object.freeze({ STOPWATCH: 'stopwatch', COUNTDOWN: 'countdown' });
+const TIMER_BUTTON_DEFAULTS = Object.freeze({ [TIMER_BUTTON.STOPWATCH]: true, [TIMER_BUTTON.COUNTDOWN]: false });
+
+/**
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @param {string} button - a TIMER_BUTTON value
+ * @returns {boolean} Whether the routine shows that button (its default when never chosen)
+ */
+export function isButtonShown(data, routineId, button) {
+    const fallback = own(TIMER_BUTTON_DEFAULTS, button) ? TIMER_BUTTON_DEFAULTS[button] : false;
+    const buttons = isPlainObject(data) && isPlainObject(data.buttons) ? data.buttons : null;
+    const record = buttons && typeof routineId === 'string' && own(buttons, routineId) && isPlainObject(buttons[routineId])
+        ? buttons[routineId] : null;
+    return record && typeof record[button] === 'boolean' ? record[button] : fallback;
+}
+
+/**
+ * Choose whether a routine shows one of the timer's buttons.
+ * @param {Object} data
+ * @param {string} routineId
+ * @param {string} button - a TIMER_BUTTON value
+ * @param {boolean} shown
+ * @returns {boolean} True when the choice changed
+ */
+export function setButtonShown(data, routineId, button, shown) {
+    ensureTimerData(data);
+    if (!own(TIMER_BUTTON_DEFAULTS, button) || typeof routineId !== 'string' || !routineId) return false;
+    if (isButtonShown(data, routineId, button) === (shown === true)) return false;
+    if (!isPlainObject(data.buttons)) data.buttons = {};
+    const record = own(data.buttons, routineId) && isPlainObject(data.buttons[routineId]) ? data.buttons[routineId] : {};
+    record[button] = shown === true;
+    data.buttons[routineId] = record;
+    return true;
+}
+
+/** @param {Object|null} data @param {string} routineId @returns {boolean} True when the routine shows any of the timer's buttons */
+export function showsAnyButton(data, routineId) {
+    return Object.values(TIMER_BUTTON).some(button => isButtonShown(data, routineId, button));
 }
 
 /**
@@ -850,6 +904,12 @@ const EVENT_HANDLERS = Object.freeze({
         && stopRoutine(ctx.data, { now: ctx.timeOf(event), reason: END_REASON.ROUTINE_SWITCHED }),
 
     pluginHidden: (ctx, event) => stopRunIn(ctx, event, END_REASON.PLUGIN_DISABLED),
+
+    // Shown in a routine whose buttons were all turned off (the last one
+    // unchecked hides the plugin there): the Stopwatch comes back, so showing
+    // it again is never a timer with no button.
+    pluginShown: (ctx, event) => !showsAnyButton(ctx.data, event.routineId)
+        && setButtonShown(ctx.data, event.routineId, TIMER_BUTTON.STOPWATCH, true),
 
     routineReplaced: (ctx, event) => forgetRoutine(ctx.data, event.routineId, ctx.timeOf(event))
 });

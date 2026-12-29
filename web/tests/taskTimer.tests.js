@@ -21,7 +21,7 @@ import {
     TIMER_DATA_VERSION, END_REASON, RUN_MODE,
     elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle, forgetRoutine,
     closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
-    restoreTodoTask, markModeNoteSeen, hasSeenModeNote,
+    restoreTodoTask, markModeNoteSeen, hasSeenModeNote, isButtonShown, setButtonShown, showsAnyButton, TIMER_BUTTON,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
     getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
     summarizeTasks, cycleCoverage, formatDuration
@@ -45,7 +45,8 @@ import { FIRST_PARTY_PLUGINS, getCatalogEntry, getPluginSettingDefinitions, list
 import { nextOpenTaskInView, taskMatchesView, readRoutineView } from '../modules/utils/routineView.js';
 import { PluginController, setPluginControllerDependencies } from '../modules/other/pluginController.js';
 import { PluginManager, setBasicPluginSystemDependencies } from '../modules/other/basicPluginSystem.js';
-import { getTaskOption, getTaskOptionsForRoutine, clearTaskOptions } from '../modules/task/taskOptionRegistry.js';
+import { getTaskOption, getTaskOptionsForRoutine, clearTaskOptions, getTaskOptionChoices, isTaskOptionChosen } from '../modules/task/taskOptionRegistry.js';
+import { TaskOptionsCustomizer, setTaskOptionsCustomizerDependencies } from '../modules/ui/taskOptionsCustomizer.js';
 import { MODULE_MANIFESTS } from '../modules/boot/moduleManifests.js';
 import { describePluginsInBackup, getPluginNamespace, getPluginSetting, preparePluginsForRestore } from '../modules/utils/pluginData.js';
 import { buildRestoreMessage } from '../modules/ui/backupRestoreManager.js';
@@ -2165,6 +2166,98 @@ export async function runTaskTimerTests(resultsDiv) {
         }
         equal(getPluginSettingDefinitions(getCatalogEntry('sampleButton', { devHost: true })).length, 0, 'a plugin without settings');
         equal(getPluginSettingDefinitions(null).length, 0, 'an unknown plugin');
+    });
+
+    // === STOPWATCH AND TIMER: THE BUTTONS A ROUTINE SHOWS ===
+    resultsDiv.innerHTML += '<h4 class="test-section">🔘 Stopwatch and Timer buttons</h4>';
+
+    await test('model: each routine chooses its buttons; never chosen means Stopwatch on, Timer off; stored only when it differs', () => {
+        const data = ensureTimerData({});
+        equal(isButtonShown(data, R, TIMER_BUTTON.STOPWATCH), true, 'Stopwatch on by default');
+        equal(isButtonShown(data, R, TIMER_BUTTON.COUNTDOWN), false, 'Timer off by default');
+        equal(setButtonShown(data, R, TIMER_BUTTON.STOPWATCH, true), false, 'choosing the default changes nothing');
+        equal(data.buttons, undefined, 'nothing stored for a choice that is the default');
+        equal(setButtonShown(data, R, TIMER_BUTTON.COUNTDOWN, true), true, 'Timer on');
+        equal(setButtonShown(data, R, TIMER_BUTTON.STOPWATCH, false), true, 'Stopwatch off');
+        equal(JSON.stringify(data.buttons), JSON.stringify({ [R]: { countdown: true, stopwatch: false } }), 'stored per routine');
+        equal(isButtonShown(data, 'routine-b', TIMER_BUTTON.COUNTDOWN), false, 'another routine keeps the default');
+        equal(setButtonShown(data, R, 'nonsense', true), false, 'an unknown button is refused');
+        setButtonShown(data, R, TIMER_BUTTON.COUNTDOWN, false);
+        equal(showsAnyButton(data, R), false, 'none left');
+        equal(isButtonShown({ buttons: { [R]: { stopwatch: 'yes' } } }, R, TIMER_BUTTON.STOPWATCH), true, 'a damaged choice reads as the default');
+        forgetRoutine(data, R, T0);
+        equal(data.buttons[R], undefined, 'a replaced routine starts on the defaults');
+    });
+
+    await test('model: shown again in a routine with no button left, the Stopwatch comes back', () => {
+        const data = ensureTimerData({});
+        setButtonShown(data, R, TIMER_BUTTON.STOPWATCH, false);
+        applyEvents(data, events(T0, 'user', { type: 'pluginShown' }), T0);
+        equal(isButtonShown(data, R, TIMER_BUTTON.STOPWATCH), true, 'Stopwatch back');
+        setButtonShown(data, R, TIMER_BUTTON.COUNTDOWN, true);
+        setButtonShown(data, R, TIMER_BUTTON.STOPWATCH, false);
+        applyEvents(data, events(T0, 'user', { type: 'pluginShown' }), T0);
+        equal(isButtonShown(data, R, TIMER_BUTTON.STOPWATCH), false, 'a routine with the Timer on keeps its choice');
+    });
+
+    await test('the Stopwatch is a chosen button: the task list draws it only where the routine has it on', async () => {
+        const world = await createWorld();
+        const choices = getTaskOptionChoices(TASK_TIMER_ID);
+        equal(choices.map(def => def.id).join(), TASK_TIMER_OPTION_ID, 'the Stopwatch is the timer\'s chosen button');
+        const stopwatch = choices[0];
+        equal(getLabel(stopwatch.choice.nameKey), 'Stopwatch', 'named Stopwatch');
+        equal(stopwatch.choice.defaultShown, true, 'on by default');
+        equal(isTaskOptionChosen(stopwatch, R), true, 'on in the routine');
+        equal(await stopwatch.choice.setShown(R, false), true, 'turned off');
+        equal(getTaskOptionsForRoutine(world.appState.get(), R).length, 0, 'not drawn');
+        equal(await stopwatch.choice.setShown(R, true), true, 'turned on');
+        equal(getTaskOptionsForRoutine(world.appState.get(), R).map(def => def.id).join(), TASK_TIMER_OPTION_ID, 'drawn again');
+        equal(getLabel('plugin.taskTimerStart'), 'Start stopwatch', 'its button says what it starts');
+    });
+
+    await test('Customize Task Buttons: Task Timer is a box with a Stopwatch row; unchecking the last row hides the timer in the routine, checking shows it', async () => {
+        const world = await createWorld();
+        const rendered = [];
+        setTaskOptionsCustomizerDependencies({
+            AppState: world.appState, appInit: null, showNotification: () => {},
+            renderTaskList: async () => { rendered.push(1); },
+            safeAddEventListener: (el, type, fn, opts) => el.addEventListener(type, fn, opts),
+            showTaskOptionsTourNotification: null,
+            pluginController: () => world.controller
+        });
+        const customizer = new TaskOptionsCustomizer();
+        await customizer.showCustomizationModal(R);
+        const modal = document.getElementById('task-options-customizer-modal');
+        try {
+            const host = modal.querySelector('#task-options-plugins');
+            const box = host.querySelector(`.plugin-option-box[data-plugin-id="${TASK_TIMER_ID}"]`);
+            equal(!!box, true, 'Task Timer has a box');
+            equal(!!box.querySelector(`[data-plugin-remove="${TASK_TIMER_ID}"]`), true, 'with Remove');
+            equal(!!box.querySelector('[data-plugin-toggle]'), false, 'and no plugin-wide checkbox');
+            const row = () => host.querySelector(`[data-plugin-choice-toggle="${TASK_TIMER_OPTION_ID}"]`);
+            equal(row().checked, true, 'Stopwatch row checked');
+            equal(row().closest('.task-option-item').querySelector('.option-label').textContent, 'Stopwatch', 'named Stopwatch');
+
+            row().click();
+            const deadline = Date.now() + 3000;
+            while (world.controller.listPlugins(R).find(p => p.id === TASK_TIMER_ID).shownInRoutine && Date.now() < deadline) {
+                await new Promise(resolve => setTimeout(resolve, 20));
+            }
+            equal(world.controller.listPlugins(R).find(p => p.id === TASK_TIMER_ID).shownInRoutine, false, 'the last button off hides the timer here');
+            equal(row().checked, false, 'redrawn unchecked');
+
+            row().click();
+            const back = Date.now() + 3000;
+            while (!world.controller.listPlugins(R).find(p => p.id === TASK_TIMER_ID).shownInRoutine && Date.now() < back) {
+                await new Promise(resolve => setTimeout(resolve, 20));
+            }
+            await world.settle();
+            equal(world.controller.listPlugins(R).find(p => p.id === TASK_TIMER_ID).shownInRoutine, true, 'checking it shows the timer again');
+            equal(row().checked, true, 'redrawn checked');
+            equal(getTaskOptionsForRoutine(world.appState.get(), R).map(def => def.id).join(), TASK_TIMER_OPTION_ID, 'and the Stopwatch is drawn');
+        } finally {
+            customizer.closeModal(modal);
+        }
     });
 
     // === START THE NEXT TASK AUTOMATICALLY ===

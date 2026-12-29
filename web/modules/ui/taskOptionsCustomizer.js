@@ -28,6 +28,8 @@ import { applyPluginAction, openPluginIntro, closePluginIntro } from './pluginAc
 // Whether a plugin has an introduction (registered by its running code), for
 // its "How it works" button. closeModal() closes an open one.
 import { getPluginIntro } from './pluginIntroRegistry.js';
+// A plugin's buttons that are chosen per routine (Task Timer's Stopwatch and Timer).
+import { getTaskOptionChoices, isTaskOptionChosen } from '../task/taskOptionRegistry.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -834,6 +836,63 @@ export class TaskOptionsCustomizer {
                 </div>`;
             }
 
+            const removeButton = `
+                        <button type="button" class="btn btn-secondary btn-sm btn-compact plugin-row-btn"
+                                data-plugin-remove="${plugin.id}"
+                                aria-label="${escapeAttr(getLabel('taskOptions.pluginRemoveAria', { vars: { name } }))}">${getLabel('taskOptions.pluginRemove')}</button>`;
+
+            // A plugin whose buttons are chosen one by one (Task Timer's Stopwatch
+            // and Timer, Dec 2026): its own box — name, How it works, Remove —
+            // with a checkbox row per button inside, the same row as the
+            // built-in buttons'. A button is on in this routine when the plugin
+            // is shown here and its own choice says so.
+            const choices = getTaskOptionChoices(plugin.id);
+            if (choices.length > 0) {
+                const choiceRows = choices.map(def => {
+                    const choiceId = `${baseId}-${def.id.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+                    const choiceName = getLabel(def.choice.nameKey);
+                    const choiceDescription = def.choice.descriptionKey ? getLabel(def.choice.descriptionKey) : '';
+                    const checked = plugin.shownInRoutine && isTaskOptionChosen(def, cycleId);
+                    return `
+                    <div class="task-option-item plugin-choice-item"
+                         data-plugin-choice="${escapeAttr(def.id)}"
+                         data-plugin-icon="${escapeAttr(def.choice.icon)}"
+                         data-option-label="${escapeAttr(choiceName)}"
+                         data-option-description="${escapeAttr(choiceDescription)}">
+                        <div class="option-checkbox-container">
+                            <input
+                                type="checkbox"
+                                id="${choiceId}"
+                                name="${choiceId}"
+                                data-plugin-choice-toggle="${escapeAttr(def.id)}"
+                                data-plugin-id="${plugin.id}"
+                                ${checked ? 'checked' : ''}
+                                class="option-checkbox"
+                                aria-labelledby="${choiceId}-label"
+                                aria-describedby="${choiceId}-description"
+                            >
+                            <span class="custom-checkbox"></span>
+                        </div>
+                        <div class="option-compact-content">
+                            <span class="option-icon">${getIcon(def.choice.icon)}</span>
+                            <span class="option-label" id="${choiceId}-label">${choiceName}</span>
+                            <span id="${choiceId}-description" class="sr-only">${choiceDescription}</span>
+                        </div>
+                    </div>`;
+                }).join('');
+                return `
+                <div class="task-option-item plugin-option-item ${DOM_CLASSES.PLUGIN_OPTION_BOX}"
+                     data-plugin-id="${plugin.id}"
+                     data-plugin-icon="${escapeAttr(plugin.icon)}"
+                     data-option-label="${escapeAttr(name)}"
+                     data-option-description="${escapeAttr(description)}">
+                    <div class="option-compact-content">${shared}${introButton}${removeButton}
+                    </div>
+                    <div class="plugin-choice-list">${choiceRows}
+                    </div>
+                </div>`;
+            }
+
             return `
                 <div class="task-option-item plugin-option-item"
                      data-plugin-id="${plugin.id}"
@@ -853,10 +912,7 @@ export class TaskOptionsCustomizer {
                         >
                         <span class="custom-checkbox"></span>
                     </div>
-                    <div class="option-compact-content">${shared}${introButton}
-                        <button type="button" class="btn btn-secondary btn-sm btn-compact plugin-row-btn"
-                                data-plugin-remove="${plugin.id}"
-                                aria-label="${escapeAttr(getLabel('taskOptions.pluginRemoveAria', { vars: { name } }))}">${getLabel('taskOptions.pluginRemove')}</button>
+                    <div class="option-compact-content">${shared}${introButton}${removeButton}
                     </div>
                 </div>`;
         });
@@ -884,7 +940,8 @@ export class TaskOptionsCustomizer {
         const host = modal.querySelector(`#${DOM_IDS.TASK_OPTIONS_PLUGINS}`);
         if (!host) return;
         const safeAdd = this.deps.safeAddEventListener;
-        const rowOf = (target) => target.closest?.(DOM_SELECTORS.PLUGIN_OPTION_ITEM);
+        // A button's row inside a plugin's box first, then a plugin's own row.
+        const rowOf = (target) => target.closest?.(DOM_SELECTORS.PLUGIN_CHOICE_ITEM) || target.closest?.(DOM_SELECTORS.PLUGIN_OPTION_ITEM);
 
         host._clickHandler = (e) => {
             const introBtn = e.target.closest('[data-plugin-intro]');
@@ -905,6 +962,12 @@ export class TaskOptionsCustomizer {
 
             const row = rowOf(e.target);
             if (!row || e.target.classList.contains(DOM_CLASSES.OPTION_CHECKBOX)) return;
+            // A plugin's box is not a switch: its rows are. Its name line only
+            // shows the plugin's description.
+            if (row.classList.contains(DOM_CLASSES.PLUGIN_OPTION_BOX)) {
+                modal._showPreview?.(row);
+                return;
+            }
             const checkbox = row.querySelector(DOM_SELECTORS.OPTION_CHECKBOX);
             if (checkbox && !e.target.closest(DOM_SELECTORS.OPTION_LABEL)) {
                 // Left zone (checkbox + icon area) toggles, like the built-in rows
@@ -920,13 +983,18 @@ export class TaskOptionsCustomizer {
         safeAdd(host, 'click', host._clickHandler);
 
         host._changeHandler = (e) => {
+            const choice = e.target.dataset?.pluginChoiceToggle;
+            if (choice) {
+                this.changePluginChoice(modal, cycleId, e.target.dataset.pluginId, choice, e.target.checked);
+                return;
+            }
             const pluginId = e.target.dataset?.pluginToggle;
             if (pluginId) this.changePlugin(modal, cycleId, pluginId, e.target.checked ? 'show' : 'hide');
         };
         safeAdd(host, 'change', host._changeHandler);
 
         host._keydownHandler = (e) => {
-            if (e.target.dataset?.pluginToggle) this.handleOptionCheckboxKeydown(e, e.target, modal);
+            if (e.target.dataset?.pluginToggle || e.target.dataset?.pluginChoiceToggle) this.handleOptionCheckboxKeydown(e, e.target, modal);
         };
         safeAdd(host, 'keydown', host._keydownHandler);
 
@@ -986,6 +1054,50 @@ export class TaskOptionsCustomizer {
         if (action === 'add' && result === PLUGIN_RESULT.OK) {
             await this.showPluginIntro(cycleId, pluginId, { firstTimeOnly: true });
         }
+    }
+
+    /**
+     * Turn one of a plugin's chosen buttons on or off in this routine (Task
+     * Timer's Stopwatch / Timer). The choice is the plugin's own record; the
+     * plugin itself is shown here as soon as one of its buttons is on, and
+     * hidden when the last one goes off. The choice is written before the
+     * plugin is shown, so showing it does not bring back the Stopwatch the
+     * user did not ask for (the timer does that only when none is on).
+     * The task list is redrawn, then the section, from stored state.
+     * @param {HTMLElement} modal
+     * @param {string} cycleId
+     * @param {string} pluginId
+     * @param {string} optionId - the button (task option id)
+     * @param {boolean} on
+     * @returns {Promise<void>}
+     */
+    async changePluginChoice(modal, cycleId, pluginId, optionId, on) {
+        const controller = this.deps.pluginController?.();
+        if (!controller || modal._pluginChangeInFlight) return;
+        const def = getTaskOptionChoices(pluginId).find(choice => choice.id === optionId);
+        if (!def) return;
+        modal._pluginChangeInFlight = true;
+        try {
+            const shownHere = controller.listPlugins(cycleId).some(plugin => plugin.id === pluginId && plugin.shownInRoutine);
+            const saved = await def.choice.setShown(cycleId, on);
+            if (!saved) {
+                this.deps.showNotification?.(getLabel('notify.pluginNotSaved'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
+            } else if (on && !shownHere) {
+                await applyPluginAction({ controller, routineId: cycleId, pluginId, action: 'show', notify: this.deps.showNotification });
+            } else if (!on && !getTaskOptionChoices(pluginId).some(choice => isTaskOptionChosen(choice, cycleId))) {
+                await applyPluginAction({ controller, routineId: cycleId, pluginId, action: 'hide', notify: this.deps.showNotification });
+            } else {
+                await this.deps.renderTaskList?.();
+            }
+        } catch (error) {
+            console.error('Task options: could not change a plugin button', error);
+        } finally {
+            modal._pluginChangeInFlight = false;
+        }
+        const host = modal.isConnected ? modal.querySelector(`#${DOM_IDS.TASK_OPTIONS_PLUGINS}`) : null;
+        if (!host) return;
+        host.innerHTML = this.buildPluginsSection(cycleId);
+        host.querySelector(`[data-plugin-choice-toggle="${optionId}"]`)?.focus({ focusVisible: false });
     }
 
     /**
@@ -1182,7 +1294,8 @@ export class TaskOptionsCustomizer {
     /**
      * Default for the plugin rows: an added plugin that is one of the default
      * task buttons (its catalog entry's `defaultButton`, Task Timer) is shown
-     * in this routine again, any other added plugin is hidden. A plugin that
+     * in this routine again, any other added plugin is hidden, and a plugin's
+     * chosen buttons take their defaults (Stopwatch on, Timer off). A plugin that
      * is not added stays out — removing it ends it being a default. The
      * section is then redrawn from stored state, as changePlugin does.
      * @param {HTMLElement} modal
@@ -1196,6 +1309,16 @@ export class TaskOptionsCustomizer {
         let changed = false;
         try {
             changed = await controller.applyDefaultButtons(cycleId);
+            // A plugin's chosen buttons go back to theirs too (Task Timer:
+            // Stopwatch on, Timer off).
+            for (const plugin of controller.listPlugins(cycleId)) {
+                if (!plugin.added) continue;
+                for (const def of getTaskOptionChoices(plugin.id)) {
+                    const wanted = def.choice.defaultShown === true;
+                    if (isTaskOptionChosen(def, cycleId) !== wanted && await def.choice.setShown(cycleId, wanted)) changed = true;
+                }
+            }
+            if (changed) await this.deps.renderTaskList?.();
         } catch (error) {
             console.error('Task options: could not restore the plugin buttons\' defaults', error);
         } finally {

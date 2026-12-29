@@ -274,8 +274,13 @@ export const DEFAULT_LABELS = deepFreeze({
         // History, the Timer Strip setting) keep the plain words (Dec 2026).
         taskTimerDescription:     'Track elapsed time for your routine and individual {taskWord}.',
         // The task button.
-        taskTimerStart:           'Start timer',
-        taskTimerPause:           'Pause timer',
+        // The Stopwatch (Dec 2026: the timer's one button until the countdown
+        // Timer came; it said "Start timer").
+        taskTimerStart:           'Start stopwatch',
+        taskTimerPause:           'Pause stopwatch',
+        // The timer's task buttons as Customize Task Buttons lists them, per routine.
+        taskTimerStopwatch:       'Stopwatch',
+        taskTimerStopwatchDescription: 'Times a {taskOne} as you do it: press play and it counts up.',
         // The strip at the bottom of the routine card.
         taskTimerStripAria:       'Task Timer',
         taskTimerCycleTime:       '{cycleTitle} time',

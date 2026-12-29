@@ -1456,6 +1456,7 @@ export const DOM_CLASSES = Object.freeze({
     NUMBER_COMBO_OPTION: 'number-combo-option',
     TIME_FIELD: 'time-field',
     TIME_FIELD_SEPARATOR: 'time-field-separator',
+    PLUGIN_OPTION_BOX: 'plugin-option-box',     // Customize Task Buttons: a plugin's box holding a row per button it offers
     SETTINGS_OPTION: 'settings-option',         // a setting's row: its switch, then its name and line
     SETTINGS_OPTION_TEXT: 'settings-option-text',   // …the name and the line, stacked
     SETTINGS_DESC: 'settings-desc',             // a setting's explanation line
@@ -2755,6 +2756,7 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_OPTION_ITEM: '.task-option-item',
     TASK_OPTION_ITEM_SELECTED: '.task-option-item.selected',
     PLUGIN_OPTION_ITEM: '.task-option-item.plugin-option-item',   /* a plugin's row in the customizer */
+    PLUGIN_CHOICE_ITEM: '.task-option-item.plugin-choice-item',   /* one of a plugin's buttons, a row in its box (Task Timer's Stopwatch / Timer) */
     PLUGIN_WINDOW_ACTION: '[data-plugin-action]',   /* a button on a Plugins window card (ui/pluginsWindow.js) */
     PLUGIN_WINDOW_TOGGLE: '[data-plugin-toggle]',   /* a card's "Show in this routine" switch */
     PLUGIN_WINDOW_CONTROL: 'button, input',         /* a card's first control, for focus after a redraw */

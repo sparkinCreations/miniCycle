@@ -14,6 +14,12 @@
  *     noteId:    'taskTimer.time',          // optional; the task note (taskNoteRegistry) that shows
  *                                           // what this button does to the task
  *     onClick:   (ctx) => void | Promise    // ctx = { taskId, routineId }
+ *     choice:    {                          // optional; the button is one the user chooses
+ *       nameKey, descriptionKey, icon,      //   per routine in Customize Task Buttons, a
+ *       isShown:  (routineId) => boolean,   //   checkbox row in the plugin's box like the
+ *       setShown: (routineId, shown) => Promise<boolean>   // built-in buttons' (Dec 2026,
+ *       defaultShown: boolean               //   Task Timer's Stopwatch and Timer)
+ *     }
  *   }
  *
  * `noteId` matters only on the Focus View Task panel, whose buttons are drawn
@@ -23,7 +29,9 @@
  * ("Start timer"). The task rows are unchanged.
  *
  * A definition is drawn only in routines the user turned the plugin on for:
- * state.plugins[pluginId].requestedEnabled and enabledRoutineIds (pluginData.js).
+ * state.plugins[pluginId].requestedEnabled and enabledRoutineIds (pluginData.js),
+ * and — one with a `choice` — where its choice.isShown(routineId) says so; the
+ * plugin keeps that choice in its own data.
  * Nothing registered means nothing drawn — an install with no plugin is
  * unchanged.
  *
@@ -57,7 +65,24 @@ function describeProblem(def) {
     if (typeof def.onClick !== 'function') return 'onClick must be a function';
     if (def.isPressed !== undefined && typeof def.isPressed !== 'function') return 'isPressed must be a function';
     if (def.noteId !== undefined && (typeof def.noteId !== 'string' || !OPTION_ID_PATTERN.test(def.noteId))) return 'invalid noteId';
+    if (def.choice !== undefined) {
+        const c = def.choice;
+        if (!c || typeof c !== 'object') return 'choice must be an object';
+        if (typeof c.nameKey !== 'string' || typeof c.icon !== 'string') return 'choice needs a nameKey and an icon';
+        if (typeof c.isShown !== 'function' || typeof c.setShown !== 'function') return 'choice needs isShown and setShown';
+    }
     return null;
+}
+
+/** True when a definition is drawn in this routine as far as its own choice goes. */
+function isChosen(def, routineId) {
+    if (!def.choice) return true;
+    try {
+        return def.choice.isShown(routineId) === true;
+    } catch (error) {
+        console.error(`Task option '${def.id}': isShown failed`, error);
+        return false;
+    }
 }
 
 /**
@@ -97,11 +122,33 @@ export function getTaskOptionsForRoutine(state, routineId) {
     const visible = [];
     for (const def of definitions.values()) {
         const ns = getPluginNamespace(state, def.pluginId);
-        if (ns && ns.requestedEnabled === true && Array.isArray(ns.enabledRoutineIds) && ns.enabledRoutineIds.includes(routineId)) {
+        if (ns && ns.requestedEnabled === true && Array.isArray(ns.enabledRoutineIds) && ns.enabledRoutineIds.includes(routineId)
+            && isChosen(def, routineId)) {
             visible.push(def);
         }
     }
     return visible;
+}
+
+/**
+ * A plugin's buttons that the user chooses per routine (definitions with a
+ * `choice`), in registration order — Customize Task Buttons draws one
+ * checkbox row each in the plugin's box.
+ * @param {string} pluginId
+ * @returns {Object[]}
+ */
+export function getTaskOptionChoices(pluginId) {
+    return [...definitions.values()].filter(def => def.pluginId === pluginId && def.choice);
+}
+
+/**
+ * Whether a chosen button is on in a routine (its plugin's own record).
+ * @param {Object} def - A definition with a `choice`
+ * @param {string} routineId
+ * @returns {boolean}
+ */
+export function isTaskOptionChosen(def, routineId) {
+    return !!def && isChosen(def, routineId);
 }
 
 /**

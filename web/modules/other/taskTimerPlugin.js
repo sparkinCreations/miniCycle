@@ -68,7 +68,7 @@ import {
     startTask, pauseTask, stopRoutine, startClock, closeInterrupted, checkpoint, deleteHistory,
     clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
-    isCycleClockRunning, hasOpenTiming, hasTodoTiming,
+    isCycleClockRunning, hasOpenTiming, hasTodoTiming, isButtonShown, setButtonShown, TIMER_BUTTON,
     listCycles, listTodoDone, summarizeTasks, cycleCoverage, formatDuration
 } from './taskTimerModel.js';
 
@@ -1371,6 +1371,25 @@ export function createTaskTimer(host, env = {}) {
         host.refreshHistoryTab(TASK_TIMER_HISTORY_TAB_ID);
     }
 
+    /**
+     * A task button's per-routine choice (Customize Task Buttons): read from
+     * the timer's own data, written through the same queue as everything else.
+     * @returns {Object} the registry's `choice`
+     */
+    function buttonChoice(button, nameKey, descriptionKey, icon) {
+        return {
+            nameKey,
+            descriptionKey,
+            icon,
+            defaultShown: isButtonShown(null, '', button),
+            isShown: (routineId) => isButtonShown(read(), routineId, button),
+            setShown: (routineId, shown) => enqueue(async () => {
+                await mutate(data => setButtonShown(data, routineId, button, shown), { adopt: false });
+                return isButtonShown(read(), routineId, button) === (shown === true);
+            })
+        };
+    }
+
     async function load() {
         const stored = host.getDataVersion();
         if (stored !== null && stored < TIMER_DATA_VERSION) {
@@ -1384,7 +1403,9 @@ export function createTaskTimer(host, env = {}) {
             isPressed: (ctx) => isTaskRunning(ctx),
             // The Task panel draws the time beside this button, which is then an icon.
             noteId: TASK_TIMER_NOTE_ID,
-            onClick: (ctx) => pressTaskButton(ctx)
+            onClick: (ctx) => pressTaskButton(ctx),
+            // The Stopwatch: one of the timer's buttons, chosen per routine.
+            choice: buttonChoice(TIMER_BUTTON.STOPWATCH, 'plugin.taskTimerStopwatch', 'plugin.taskTimerStopwatchDescription', 'clock')
         });
         host.registerTaskNote({ id: TASK_TIMER_NOTE_ID, render: renderNote });
         host.registerRoutineFooter({ id: TASK_TIMER_FOOTER_ID, render: renderStrip, celebrationLine: describeCompletedCycle });
