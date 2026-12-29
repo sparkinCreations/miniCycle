@@ -31,9 +31,9 @@
 // §1 VERSION IDENTITY (update-version.sh rewrites the three vars below — keep
 //    their exact `var NAME = …` shapes) + the build-injected module map.
 // ═══════════════════════════════════════════════════════════════════════════
-var APP_VERSION = '2.733';
-var CACHE_VERSION = 'v1576';
-var CACHE_VERSION_NUMBER = 1576; // Numeric version matching version.js (for synthetic fallback)
+var APP_VERSION = '2.734';
+var CACHE_VERSION = 'v1577';
+var CACHE_VERSION_NUMBER = 1577; // Numeric version matching version.js (for synthetic fallback)
 var STATIC_CACHE = 'miniCycle-static-' + CACHE_VERSION;
 var DYNAMIC_CACHE = 'miniCycle-dynamic-' + CACHE_VERSION;
 // Unlocked mini-games, filled only on the page's CACHE_UNLOCKED_GAMES message
