@@ -249,6 +249,22 @@ input[type="checkbox"]:focus:not(:focus-visible) {
   }
 }
 
+/* Behind the shape: the page's own colour, fading out over the last 36px.
+   A task scrolling up under the pinned header thins out here before it meets
+   the curve, instead of being cut off by it. Where a browser has no
+   gradients there is simply no fade. */
+.lite-top:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: -webkit-linear-gradient(bottom, rgba(255, 255, 255, 0) 0, #ffffff 36px);
+  background: linear-gradient(to top, rgba(255, 255, 255, 0) 0, #ffffff 36px);
+  pointer-events: auto; /* a task that has faded out is not there to be tapped */
+}
+
 .top-shape {
   position: absolute;
   top: 0;
@@ -841,7 +857,30 @@ body.task-drag-active {
   position: relative;
 }
 
+/* The same fade at the other end: over the 28px above the dock and on through
+   the row of tabs, so a task thins out as it reaches them. (It still shows,
+   faintly, between the two tabs.) */
+.dock-inner:before {
+  content: "";
+  position: absolute;
+  top: -28px;
+  right: 0;
+  left: 0;
+  height: 72px;
+  background: -webkit-linear-gradient(top, rgba(255, 255, 255, 0) 0, #ffffff 64px);
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0, #ffffff 64px);
+  pointer-events: none;
+}
+
+body.stats-view .dock-inner:before {
+  height: 28px; /* no tab row on the Stats view */
+  background: -webkit-linear-gradient(top, rgba(255, 255, 255, 0) 0, #ffffff 28px);
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0, #ffffff 28px);
+}
+
 .dock-tabs {
+  position: relative; /* above the fade */
+  z-index: 1;
   display: -webkit-box;
   display: -webkit-flex;
   display: flex;
@@ -1018,6 +1057,7 @@ body.task-drag-active {
 
 /* Help opens above the dock, from the ? that toggles it. */
 .help-window {
+  z-index: 2;
   display: none;
   position: absolute;
   bottom: 100%;
@@ -1100,6 +1140,7 @@ body.task-drag-active {
 
 /* Opens upward from the tab, like the help popup beside it. */
 .mode-menu {
+  z-index: 2;
   position: absolute;
   bottom: 100%;
   left: 8px;
@@ -2085,6 +2126,21 @@ body.dark-mode .task,
 body.dark-mode .footer-links {
   background: #0f1626;
   color: #e6efff;
+}
+
+body.dark-mode .lite-top:before {
+  background: -webkit-linear-gradient(bottom, rgba(15, 22, 38, 0) 0, #0f1626 36px);
+  background: linear-gradient(to top, rgba(15, 22, 38, 0) 0, #0f1626 36px);
+}
+
+body.dark-mode .dock-inner:before {
+  background: -webkit-linear-gradient(top, rgba(15, 22, 38, 0) 0, #0f1626 64px);
+  background: linear-gradient(to bottom, rgba(15, 22, 38, 0) 0, #0f1626 64px);
+}
+
+body.dark-mode.stats-view .dock-inner:before {
+  background: -webkit-linear-gradient(top, rgba(15, 22, 38, 0) 0, #0f1626 28px);
+  background: linear-gradient(to bottom, rgba(15, 22, 38, 0) 0, #0f1626 28px);
 }
 
 body.dark-mode .top-shape-fill {

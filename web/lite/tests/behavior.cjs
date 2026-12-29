@@ -751,6 +751,38 @@ test('pinned header: stays while a long list scrolls behind it; hidden tasks can
     }
 });
 
+test('long list: tasks fade out under the header and above the dock, in both themes', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 25; i++) tasks.push('Task ' + i);
+    for (const dark of [false, true]) {
+        const { page } = await open({ tasks, dark, viewport: { width: 375, height: 812 } });
+        await page.evaluate(() => window.scrollTo(0, 400));
+        const fades = await page.evaluate(() => {
+            const fade = (sel) => getComputedStyle(document.querySelector(sel), ':before').backgroundImage;
+            return { top: fade('.lite-top'), bottom: fade('.dock-inner') };
+        });
+        const solid = dark ? 'rgb(15, 22, 38)' : 'rgb(255, 255, 255)';
+        const clear = dark ? 'rgba(15, 22, 38, 0)' : 'rgba(255, 255, 255, 0)';
+        for (const end of ['top', 'bottom']) {
+            assert(/gradient/.test(fades[end]) && fades[end].indexOf(solid) !== -1 && fades[end].indexOf(clear) !== -1,
+                `${dark ? 'dark' : 'light'} ${end} fade runs from the page colour to clear (got ${fades[end]})`);
+        }
+        // The fade is paint only at the bottom: a task under it can still be checked.
+        const dockTop = (await page.locator('.dock-inner').boundingBox()).y;
+        const index = await page.evaluate((limit) => {
+            const rows = document.querySelectorAll('#taskList .task');
+            for (let i = rows.length - 1; i >= 0; i--) {
+                const r = rows[i].getBoundingClientRect();
+                if (r.top + r.height / 2 < limit) return i;
+            }
+            return -1;
+        }, dockTop - 4);
+        const row = await page.locator('#taskList .task').nth(index).boundingBox();
+        await page.mouse.click(row.x + 150, Math.min(row.y + row.height / 2, dockTop - 6));
+        assertEqual((await getState(page)).tasks[index].checked, true, 'a task under the bottom fade can be checked');
+    }
+});
+
 test('short screens: the header is not pinned, so the list keeps its room', async ({ open }) => {
     const tasks = [];
     for (let i = 1; i <= 25; i++) tasks.push('Task ' + i);
