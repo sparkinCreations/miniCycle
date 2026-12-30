@@ -1305,6 +1305,12 @@ body.stats-view .dock-inner:before {
   -webkit-overflow-scrolling: touch;
 }
 
+.help-mode-note {
+  margin: 0;
+  color: #33456e;
+  font-size: 14px;
+}
+
 /* Help's pages: a title, a few lines, and the arrows that turn them. */
 .help-page-title {
   margin: 0 0 6px;
@@ -1376,17 +1382,15 @@ body.stats-view .dock-inner:before {
   margin: 0 0 6px;
 }
 
-/* Help shows the mode in use. The other two are described in the mode menu,
-   one press away, and three here made Help too long for a phone. */
+/* Help's second page describes all three modes and marks the one in use. */
 .help-mode {
-  display: none;
+  margin: 0 0 8px;
   padding-left: 10px;
   border-left: 4px solid transparent;
   color: #33456e;
 }
 
 .help-mode-active {
-  display: block;
   border-left-color: #0b6bd3;
   color: #0b1f5c;
   font-weight: 700;
@@ -2638,7 +2642,8 @@ body.dark-mode .help-page-title {
   color: #8ec9f7;
 }
 
-body.dark-mode .help-page-count {
+body.dark-mode .help-page-count,
+body.dark-mode .help-mode-note {
   color: #b7c6e6;
 }
 

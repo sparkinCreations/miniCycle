@@ -443,13 +443,14 @@ test('a quick touch flick across a row does not toggle it', async ({ open }) => 
 test('help popup highlights the current mode and follows mode changes', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });
     await page.locator('#quick-help-toggle').click();
+    await page.locator('#help-next').click();   // the modes are Help's second page
     const active = () => page.evaluate(() => {
         const el = document.querySelector('#help-window .help-mode-active');
         return el && el.getAttribute('data-help-mode');
     });
     const shown = () => page.evaluate(() => Array.prototype.filter.call(document.querySelectorAll('#help-window .help-mode'), (el) => el.offsetHeight > 0).length);
     assertEqual(await active(), 'manual-cycle', 'initial highlight');
-    assertEqual(await shown(), 1, 'only the mode in use is described');
+    assertEqual(await shown(), 3, 'all three modes are described');
     await setMode(page, 'todo-mode');
     assertEqual(await active(), 'todo-mode', 'after switching mode');
 });
@@ -1376,7 +1377,7 @@ test('undo: Reset Stats can be undone and redone, the questions say how long Und
     assertEqual(undone, 20, 'twenty steps can be undone');
 });
 
-test('help: three pages turned with arrows; it says the name can be changed, where the list is kept, and that a refresh clears Undo', async ({ open }) => {
+test('help: four pages turned with arrows; it says the name can be changed, describes the three modes, where the list is kept, and that a refresh clears Undo', async ({ open }) => {
     const { page } = await open({ viewport: { width: 320, height: 568 } });
     await page.locator('#quick-help-toggle').click();
     const view = () => page.evaluate(() => {
@@ -1391,26 +1392,30 @@ test('help: three pages turned with arrows; it says the name can be changed, whe
         };
     });
     let v = await view();
-    assertEqual([v.pages, v.title, v.count, v.prevOff, v.nextOff, v.fits], [1, 'The basics', '1 of 3', true, false, true], 'page 1, on a small screen, with nothing to scroll');
+    assertEqual([v.pages, v.title, v.count, v.prevOff, v.nextOff, v.fits], [1, 'The basics', '1 of 4', true, false, true], 'page 1, on a small screen, with nothing to scroll');
     assert(/Tap the routine's name at the top to change it/.test(v.text), 'the routine name line');
     await page.locator('#help-next').click();
     v = await view();
-    assertEqual([v.title, v.count, v.prevOff, v.nextOff, v.fits], ['Getting around', '2 of 3', false, false, true], 'page 2');
+    assertEqual([v.title, v.count, v.prevOff, v.nextOff, v.fits], ['The three modes', '2 of 4', false, false, true], 'page 2');
+    assert(/Auto Cycle: Tasks reset by themselves/.test(v.text) && /Manual Cycle: Tasks reset when you press Start New Cycle/.test(v.text) && /To-Do: Clear Completed removes the checked tasks/.test(v.text), 'all three modes');
+    await page.locator('#help-next').click();
+    v = await view();
+    assertEqual([v.title, v.count, v.fits], ['Getting around', '3 of 4', true], 'page 3');
     assert(/speaker at the top, or Sound in the menu, turns sound on or off/.test(v.text), 'where the sound switch is');
     await page.locator('#help-next').click();
     v = await view();
-    assertEqual([v.title, v.count, v.prevOff, v.nextOff, v.fits], ['Your list', '3 of 3', false, true, true], 'page 3');
+    assertEqual([v.title, v.count, v.prevOff, v.nextOff, v.fits], ['Your list', '4 of 4', false, true, true], 'page 4');
     assert(/Where it is kept: in this browser, on this device only\. It is not sent anywhere/.test(v.text), 'where the list is kept');
     assert(/Undo and Redo appear beside the name\. Refreshing the page clears them/.test(v.text), 'a refresh clears Undo');
     assertEqual(await page.evaluate(() => document.activeElement.id), 'help-prev', 'focus moves off the arrow that has just gone grey');
 
     // From the keyboard: the arrow keys turn Help's pages and leave the view alone.
     await page.keyboard.press('ArrowLeft');
-    assertEqual([(await view()).count, await page.locator('#task-view').isVisible()], ['2 of 3', true], 'Left turns back a page; still on Tasks');
+    assertEqual([(await view()).count, await page.locator('#task-view').isVisible()], ['3 of 4', true], 'Left turns back a page; still on Tasks');
     // It opens at the first page each time, and the name really is editable.
     await page.keyboard.press('Escape');
     await page.locator('#quick-help-toggle').click();
-    assertEqual((await view()).count, '1 of 3', 'reopened at the start');
+    assertEqual((await view()).count, '1 of 4', 'reopened at the start');
     await page.keyboard.press('Escape');
     assertEqual(await page.evaluate(() => document.getElementById('mini-cycle-title').getAttribute('contenteditable')), 'true', 'the routine name is editable');
 });

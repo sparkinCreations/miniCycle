@@ -209,7 +209,7 @@ function setHelpWindowOpen(open) {
   if (helpToggle) helpToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
 }
 
-// Help is three short pages, turned with the arrows at its foot.
+// Help is four short pages, turned with the arrows at its foot.
 var _helpPage = 1;
 
 function showHelpPage(page) {

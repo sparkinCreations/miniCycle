@@ -248,17 +248,11 @@ Last meaningful update: v2.109 (intentionally static thereafter)
   <div class="dock-inner">
     <div id="help-window" class="help-window" role="complementary" aria-label="Help information" tabindex="0">
       <h2>How miniCycle lite works</h2>
-      <!-- Three short pages, turned with the arrows at the foot (showHelpPage):
+      <!-- Four short pages, turned with the arrows at the foot (showHelpPage):
            one long list did not fit a phone. -->
 
       <div class="help-page" data-help-page="1">
         <h3 class="help-page-title">The basics</h3>
-        <!-- data-help-mode matches the mode values; updateHelpForMode() marks
-             the mode in use. Button names must match the Complete All
-             button's text (getCompleteButtonText). -->
-        <p class="help-mode" data-help-mode="auto-cycle"><strong>Auto Cycle:</strong> Tasks reset by themselves when all are checked</p>
-        <p class="help-mode" data-help-mode="manual-cycle"><strong>Manual Cycle:</strong> Tasks reset when you press Start New Cycle</p>
-        <p class="help-mode" data-help-mode="todo-mode"><strong>To-Do:</strong> Clear Completed removes the checked tasks</p>
         <ul class="help-list">
           <li>Tap a task to check it</li>
           <li>Tap the routine's name at the top to change it</li>
@@ -268,16 +262,26 @@ Last meaningful update: v2.109 (intentionally static thereafter)
       </div>
 
       <div class="help-page" data-help-page="2" style="display: none;">
+        <h3 class="help-page-title">The three modes</h3>
+        <!-- data-help-mode matches the mode values; updateHelpForMode() marks
+             the mode in use. Button names must match the Complete All
+             button's text (getCompleteButtonText). -->
+        <p class="help-mode" data-help-mode="auto-cycle"><strong>Auto Cycle:</strong> Tasks reset by themselves when all are checked</p>
+        <p class="help-mode" data-help-mode="manual-cycle"><strong>Manual Cycle:</strong> Tasks reset when you press Start New Cycle</p>
+        <p class="help-mode" data-help-mode="todo-mode"><strong>To-Do:</strong> Clear Completed removes the checked tasks</p>
+        <p class="help-mode-note">The marked one is in use. The tab at the bottom left changes it.</p>
+      </div>
+
+      <div class="help-page" data-help-page="3" style="display: none;">
         <h3 class="help-page-title">Getting around</h3>
         <ul class="help-list">
           <li>Swipe sideways for Stats and badges, or use the arrow keys</li>
-          <li>The tab at the bottom left changes the mode</li>
           <li>The square icon at the top is full screen</li>
           <li>The speaker at the top, or Sound in the menu, turns sound on or off</li>
         </ul>
       </div>
 
-      <div class="help-page" data-help-page="3" style="display: none;">
+      <div class="help-page" data-help-page="4" style="display: none;">
         <h3 class="help-page-title">Your list</h3>
         <ul class="help-list">
           <li><strong>Where it is kept:</strong> in this browser, on this device only. It is not sent anywhere</li>
@@ -288,7 +292,7 @@ Last meaningful update: v2.109 (intentionally static thereafter)
 
       <div class="help-pager">
         <button type="button" id="help-prev" class="help-pager-btn" aria-label="Previous help page"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-        <span id="help-page-count" class="help-page-count" aria-live="polite">1 of 3</span>
+        <span id="help-page-count" class="help-page-count" aria-live="polite">1 of 4</span>
         <button type="button" id="help-next" class="help-pager-btn" aria-label="Next help page"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
     </div>
