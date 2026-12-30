@@ -1,3 +1,21 @@
+## [2.752] - 2026-12-30
+- Journey: the Plugins window's Settings lands on the Plugins section
+- Sample chooser: wrapped names stay left-aligned; the list fades at its edge while it scrolls
+- First run: one Focus View notice for every way in; the Help window's Task tab tip waits for it
+- Docs: recurring watcher item 1 has close to no user-visible effect
+- Docs: drag-and-drop item 1 does not apply on iPhone (the owner's test)
+- Docs: the language plan brought up to date (December 2026)
+- Settings sections by constant: SETTINGS_SECTIONS lists all seven
+- Manual: the Task panel is Focus View only, said where it is introduced
+- Manual: the routine list is the Routine list, not "Task View"
+- Settings → Plugins: the three Timer descriptions condensed (about half)
+- Settings: plugins get their own section, after Behavior
+- Timer link note: the owner's wording; manual line
+- Timer tests: the link note in three tests; the notices hint tested with the link off
+- Timer: a one-time notice the first time a Timer starts its Stopwatch, with Settings
+- Task Timer intro: the Timer slide trimmed to its essentials; Times says how each Timer went
+
+
 ## [2.751] - 2026-12-30
 - Lite: Help describes all three modes, on a page of their own
 - Lite: Help is three short pages, turned with arrows
