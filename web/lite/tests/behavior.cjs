@@ -1293,7 +1293,7 @@ test('add tasks: a line under the box explains the two steps, and is easy to rea
             };
         });
         assertEqual([hint.text, hint.shown, hint.underBox, hint.size, hint.described],
-            ['Press Add or Enter after each task. The button below saves them all.', true, true, '14px', 'add-task-hint'],
+            ['Press Add or Enter after each task. The button below adds them all to your list.', true, true, '14px', 'add-task-hint'],
             `${dark ? 'dark' : 'light'}: the line is there before anything is typed, under the box, and tied to it for screen readers`);
         const a = luminance(hint.colour);
         const b = luminance(hint.on);
