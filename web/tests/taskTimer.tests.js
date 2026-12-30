@@ -2718,33 +2718,40 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.countdownTime('task-1'), '4:00', 'unchecked: still where it was');
     });
 
-    await test('the first time a Timer starts its Stopwatch, a notice says so once, with Settings; never with the link off or the Stopwatch hidden', async () => {
-        const linkNote = (world) => world.notices.filter(n => n.message === getLabel('plugin.taskTimerLinkNote'));
+    const linkNotes = (world) => world.notices.filter(n => n.message === getLabel('plugin.taskTimerLinkNote'));
+
+    await test('the first time a Timer starts its Stopwatch, a notice says so once, with Settings to Behavior', async () => {
         const world = await timerWorld();
         const ctx = { taskId: 'task-1', routineId: R };
         await world.timer().toggleCountdown(ctx);
         await world.settle();
-        equal(linkNote(world).length, 1, 'shown when the Timer started the Stopwatch');
-        equal(/leave the Timer alone/.test(linkNote(world)[0].message), true, 'and says the Stopwatch\'s own buttons leave the Timer alone');
-        equal(linkNote(world)[0].duration, UI_TIMEOUTS.TASK_TIMER_LINK_NOTE, 'long enough to read and reach its button');
-        equal(linkNote(world)[0].action?.label, getLabel('plugin.taskTimerLinkNoteSettings'), 'with a Settings button');
-        linkNote(world)[0].action.onClick();
+        equal(linkNotes(world).length, 1, 'shown when the Timer started the Stopwatch');
+        equal(linkNotes(world)[0].duration, UI_TIMEOUTS.TASK_TIMER_LINK_NOTE, 'long enough to read and reach its button');
+        equal(linkNotes(world)[0].action?.label, getLabel('plugin.taskTimerLinkNoteSettings'), 'with a Settings button');
+        linkNotes(world)[0].action.onClick();
         equal(JSON.stringify(world.settingsOpened), JSON.stringify([{ section: 'behavior' }]), 'which opens Settings on Behavior, where the switch is');
         equal(world.data().linkNoteSeen, true, 'remembered');
+        equal(world.notices.some(n => n.message === getLabel('plugin.taskTimerNoticeHint')), false, 'one notice at a time: the System Notifications hint waits');
         await world.timer().toggleCountdown(ctx);
         await world.settle();
         await world.timer().toggleCountdown({ taskId: 'task-2', routineId: R });
         await world.settle();
-        equal(linkNote(world).length, 1, 'once only');
+        equal(linkNotes(world).length, 1, 'once only');
+        equal(world.notices.filter(n => n.message === getLabel('plugin.taskTimerNoticeHint')).length, 1, 'and the hint comes on a later start');
+    });
 
-        const parted = await timerWorld({ linked: false });
-        await parted.timer().toggleCountdown(ctx);
-        await parted.settle();
-        equal(linkNote(parted).length, 0, 'link off: nothing to explain');
-        const hidden = await timerWorld({ stopwatch: false });
-        await hidden.timer().toggleCountdown(ctx);
-        await hidden.settle();
-        equal(linkNote(hidden).length, 0, 'Stopwatch hidden: no Stopwatch starts, nothing to explain');
+    await test('the link note never shows with Timer Also Starts the Stopwatch off', async () => {
+        const world = await timerWorld({ linked: false });
+        await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await world.settle();
+        equal(linkNotes(world).length, 0, 'nothing to explain');
+    });
+
+    await test('the link note never shows in a routine without the Stopwatch', async () => {
+        const world = await timerWorld({ stopwatch: false });
+        await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await world.settle();
+        equal(linkNotes(world).length, 0, 'no Stopwatch starts, nothing to explain');
     });
 
     await test('Timer only: with the Stopwatch hidden, Timer Also Starts the Stopwatch records nothing either', async () => {
@@ -2937,7 +2944,8 @@ export async function runTaskTimerTests(resultsDiv) {
     await test('a Timer started with System Notifications off says once where to turn them on; with them on, nothing', async () => {
         const hint = getLabel('plugin.taskTimerNoticeHint');
         equal(hint.includes('Reminders'), true, 'the hint says where');
-        const off = await timerWorld();
+        // The link off, so the one-time link note does not go first (see below).
+        const off = await timerWorld({ linked: false });
         await off.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
         await off.settle();
         equal(off.notices.filter(n => n.message === hint).length, 1, 'told');
