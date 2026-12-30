@@ -167,8 +167,38 @@ function renderPluginSettings() {
     const group = document.getElementById(DOM_IDS.SETTINGS_PLUGIN_GROUP);
     const host = document.getElementById(DOM_IDS.SETTINGS_PLUGIN_SETTINGS);
     if (!group || !host) return;
-    const rows = getSettingsPluginSettings().map(({ plugin, setting }) => {
-        const id = `settings-plugin-${plugin.id}-${setting.id}`.replace(/[^A-Za-z0-9_-]/g, '-');
+    const rows = [];
+    let lastGroup = null;
+    getSettingsPluginSettings().forEach(({ plugin, setting }) => {
+        // A plugin's settings of one part (Task Timer's Timer, or both parts)
+        // under a small heading of that part's name (catalog `groupKey`).
+        const group = setting.groupKey ? `${plugin.id}:${setting.groupKey}` : null;
+        if (group && group !== lastGroup) rows.push(pluginGroupHeading(setting));
+        lastGroup = group;
+        rows.push(pluginSettingRow(plugin, setting));
+    });
+    host.replaceChildren(...rows);
+    group.hidden = rows.length === 0;
+}
+
+/** The small heading over a plugin's settings of one part: its icon, if any, and name. */
+function pluginGroupHeading(setting) {
+    const heading = document.createElement('h4');
+    heading.className = DOM_CLASSES.SETTINGS_PLUGIN_SUBHEADING;
+    if (setting.groupIcon) {
+        const icon = document.createElement('span');
+        icon.className = DOM_CLASSES.ICON;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = getIcon(setting.groupIcon);
+        heading.appendChild(icon);
+    }
+    heading.appendChild(document.createTextNode(getLabel(setting.groupKey)));
+    return heading;
+}
+
+/** One plugin setting's row: a switch, or for a length a button showing it. */
+function pluginSettingRow(plugin, setting) {
+    const id = `settings-plugin-${plugin.id}-${setting.id}`.replace(/[^A-Za-z0-9_-]/g, '-');
         if (setting.type === PLUGIN_SETTING_TYPES.LENGTH) return pluginLengthRow(plugin, setting, id);
         const row = document.createElement('label');
         row.className = DOM_CLASSES.SETTINGS_OPTION;
@@ -187,9 +217,6 @@ function renderPluginSettings() {
         toggle.append(input, slider);
         row.append(toggle, settingText(setting, id));
         return row;
-    });
-    host.replaceChildren(...rows);
-    group.hidden = rows.length === 0;
 }
 
 /** A setting's name and the line under it, stacked (.settings-option-text). */

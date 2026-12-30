@@ -1257,10 +1257,15 @@ const EVENT_HANDLERS = Object.freeze({
             if (next) startNextTask(ctx, event, next);
             else endRunningTask(ctx, event, END_REASON.TASK_COMPLETED);
         }
-        // Where the routine shows the Timer button (next.countdown, from the
-        // plugin); with Timer Also Starts the Stopwatch (next.linked), the next
-        // task's Timer brings its Stopwatch, as a press of it would.
-        if (counting && next && next.countdown === true) {
+        // The next task's Timer starts too when it has one, where the routine
+        // shows the Timer button (next.countdown, from the plugin), whichever
+        // clock was timing this task (the owner's call, Dec 2026: Start the
+        // Next Task moves on what you were timing, and the next task's Timer
+        // is part of it). With Timer Also Starts the Stopwatch (next.linked),
+        // the Timer brings its Stopwatch, as a press of it would. A Timer
+        // counting on another task is left alone: one counts at a time, and
+        // starting this one would pause it.
+        if (next && next.countdown === true && (counting || getRunningCountdown(data) === null)) {
             armCountdown(data, { routineId: event.routineId, taskId: next.taskId, now: at, seconds: next.seconds, text: next.text });
             if (next.linked === true && !timed) {
                 startTask(data, { routineId: event.routineId, taskId: next.taskId, text: next.text, now: at, mode: event.mode });

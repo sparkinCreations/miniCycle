@@ -372,10 +372,13 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerShowStrip:            'Timer Strip',
         taskTimerShowStripDescription: 'Show the cycle time in a strip under your tasks instead of in the Help window.',
         // Settings → Behavior → Plugins (Dec 2026). Off by default.
+        // Settings → Plugins: headings over Task Timer's settings by part.
+        taskTimerGroupTimer:               'Timer',
+        taskTimerGroupBoth:                'Stopwatch and Timer',
         taskTimerLinkStopwatch:            'Timer Also Starts the Stopwatch',
-        taskTimerLinkStopwatchDescription: 'Starting a task\'s Timer starts its Stopwatch too, so the time is saved in History. Pausing or resetting the Timer pauses the Stopwatch; pausing the Stopwatch leaves the Timer counting. Turn this off to run them separately.',
+        taskTimerLinkStopwatchDescription: 'Where a routine shows the Stopwatch, starting a task\'s Timer starts its Stopwatch too, so the time is saved in History. Pausing or resetting the Timer pauses the Stopwatch; pausing the Stopwatch leaves the Timer counting. Turn this off to run them separately.',
         taskTimerStartNext:            'Start the Next Task Automatically',
-        taskTimerStartNextDescription: 'When you check off the task being timed, the timer starts on the next unchecked task in your list, then comes back for any you skipped above. Tasks your search hides are skipped.',
+        taskTimerStartNextDescription: 'When you check off the task being timed, the Stopwatch moves to the next unchecked task in your list, and that task\'s Timer starts if it has one. It then comes back for any you skipped above. Tasks your search hides are skipped.',
         // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
         // from its How it works button. The diagrams' sample tasks are illustrations.
         taskTimerIntroTimeTitle:  'Time a step',
@@ -439,16 +442,16 @@ export const DEFAULT_LABELS = deepFreeze({
         // Why a timing ended (taskTimerModel.js END_REASON).
         // A task row's reason is what the TIMER did, not the task: a checked
         // task beside a bare "Paused" read as unfinished (Dec 2026 feedback).
-        taskTimerReasonManualPause:     'Timer paused',
+        taskTimerReasonManualPause:     'Stopwatch paused',
         taskTimerReasonTaskCompleted:   'Completed',
-        taskTimerReasonSwitchedTask:    'Timer moved to another {taskOne}',
+        taskTimerReasonSwitchedTask:    'Stopwatch moved to another {taskOne}',
         taskTimerReasonTaskDeleted:     '{taskTitle} deleted',
-        taskTimerReasonRoutineStopped:  'Timer stopped',
+        taskTimerReasonRoutineStopped:  'Stopwatch stopped',
         taskTimerReasonRoutineSwitched: 'Switched routine',
         taskTimerReasonRoutineReset:    'Reset',
         taskTimerReasonRoutineDeleted:  'Routine deleted',
         taskTimerReasonCycleCompleted:  '{cycleTitle} completed',
-        taskTimerReasonPluginDisabled:  'Timer turned off',
+        taskTimerReasonPluginDisabled:  'Task Timer turned off',
         taskTimerReasonInterrupted:     'App closed',
         taskTimerReasonAllTasksCompleted: 'All {taskWord} done',
         taskTimerReasonModeChanged:     'Mode changed',

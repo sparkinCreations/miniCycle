@@ -1552,8 +1552,30 @@ export function createTaskTimer(host, env = {}) {
         if (!result || !Number.isFinite(result.lengthS) || !Number.isFinite(result.spentMs)) return null;
         const leftMs = result.lengthS * 1000 - result.spentMs;
         const vars = { length: formatDuration(result.lengthS * 1000), time: formatDuration(Math.abs(leftMs)) };
-        return el('span', DOM_CLASSES.TASK_TIMER_TASK_COUNTDOWN,
+        const line = el('span', DOM_CLASSES.TASK_TIMER_TASK_COUNTDOWN);
+        line.append(historyIcon('hourglass'),
             getLabel(leftMs < 0 ? 'plugin.taskTimerResultOver' : 'plugin.taskTimerResultLeft', { vars }));
+        return line;
+    }
+
+    /**
+     * Which clock a History time is from (Dec 2026, the owner's call: the
+     * two must read apart): the row's own icons, a clock for the Stopwatch,
+     * an hourglass for the Timer. Decoration only: the words beside them
+     * already name the part ("Stopwatch paused", "Timer 5:00 · …").
+     */
+    function historyIcon(name) {
+        const icon = el('span', `${DOM_CLASSES.ICON} ${DOM_CLASSES.TASK_TIMER_HISTORY_ICON}`);
+        icon.setAttribute('aria-hidden', 'true');
+        icon.appendChild(createIconElement(name));
+        return icon;
+    }
+
+    /** A Stopwatch time in History: the clock icon, then the time. */
+    function stopwatchTime(ms) {
+        const time = el('span', DOM_CLASSES.TASK_TIMER_HISTORY_TIME);
+        time.append(historyIcon('clock'), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(ms)));
+        return time;
     }
 
     /**
@@ -1567,7 +1589,7 @@ export function createTaskTimer(host, env = {}) {
         const result = timerResult(timer);
         if (result) name.appendChild(result);
         item.append(name, el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, reason));
-        if (elapsedMs !== null) item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(elapsedMs)));
+        if (elapsedMs !== null) item.appendChild(stopwatchTime(elapsedMs));
         return item;
     }
 
@@ -1617,8 +1639,8 @@ export function createTaskTimer(host, env = {}) {
             if (when) name.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_WHEN, when));
             const result = timerResult(timer);
             if (result) name.appendChild(result);
-            item.append(name, el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, note),
-                el('span', DOM_CLASSES.TASK_TIMER_TIME, elapsedMs === null ? '' : formatDuration(elapsedMs)));
+            item.append(name, el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, note));
+            if (elapsedMs !== null) item.appendChild(stopwatchTime(elapsedMs));
             list.appendChild(item);
         };
         const live = countdownResults(data, routineId, at);
@@ -1663,7 +1685,7 @@ export function createTaskTimer(host, env = {}) {
         const total = el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TOTAL);
         // A cycle of Timers only has no time of its own (record.timersOnly).
         if (record.timersOnly === true) total.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_NOTE, getLabel('plugin.taskTimerTimersOnly')));
-        else total.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(elapsedMs)));
+        else total.appendChild(stopwatchTime(elapsedMs));
         if (note) total.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_NOTE, note));
         summary.appendChild(total);
         details.appendChild(summary);

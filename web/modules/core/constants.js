@@ -1672,6 +1672,9 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_HISTORY_EMPTY: 'task-timer-history-empty',
     TASK_TIMER_HISTORY_TOOLS: 'task-timer-history-tools',   /* Show older and Delete history */
     TASK_TIMER_HISTORY_NOTE: 'task-timer-history-note',
+    TASK_TIMER_HISTORY_ICON: 'task-timer-history-icon',   /* History: the clock (Stopwatch) or hourglass (Timer) beside a time */
+    TASK_TIMER_HISTORY_TIME: 'task-timer-history-time',   /* History: a Stopwatch time with its clock icon */
+    SETTINGS_PLUGIN_SUBHEADING: 'settings-plugin-subheading',   /* Settings → Plugins: the heading over one part's settings (Task Timer's Timer) */
     TASK_TIMER_TASK_COUNTDOWN: 'task-timer-task-countdown',   /* History: under a task's name, how its Timer went ("Timer 5:00 · 1:12 left") */   /* under the To-Do section's title: what Time on your list counts */
     TASK_TIMER_HISTORY_HINT: 'task-timer-history-hint',   /* "Tap a cycle to see each task's time", over the list */
     TASK_TIMER_HISTORY_SECTION: 'task-timer-history-section',   /* "Cycles" / "To-Do tasks", once the tab has both kinds of time */

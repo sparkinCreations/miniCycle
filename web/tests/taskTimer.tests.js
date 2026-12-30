@@ -2375,7 +2375,7 @@ export async function runTaskTimerTests(resultsDiv) {
             { nextTask: { routineId: R, afterTaskId: 'task-1', taskId: 'task-2', text: 'Drink water', countdown: true } });
         equal(other.running.task.taskId, 'task-2', 'the Stopwatch goes on to the next task');
         equal(isCountdownRunning(other, R, 'task-3'), true, 'and a Timer on another task is left alone');
-        equal(isCountdownRunning(other, R, 'task-2'), false, 'the next task\'s Timer is not started by the Stopwatch');
+        equal(isCountdownRunning(other, R, 'task-2'), false, 'the next task\'s Timer waits: starting it would pause the one counting');
         const linked = ensureTimerData({});
         armCountdown(linked, { routineId: R, taskId: 'task-1', now: T0 });
         applyEvents(linked, events(T0 + MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1', mode: 'auto' }), T0 + MINUTE,
@@ -2478,7 +2478,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal('countdowns' in data, false, 'Clear Timer History');
     });
 
-    await test('model: start-next: timed with the Timer, the next task starts its Timer too (where the routine shows it)', () => {
+    await test('model: start-next: the next task\'s Timer starts too when it has one, whichever clock timed this task', () => {
         for (const countdown of [true, false]) {
             const data = ensureTimerData({});
             startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
@@ -2491,8 +2491,14 @@ export async function runTaskTimerTests(resultsDiv) {
         const data = ensureTimerData({});
         startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
         applyEvents(data, events(T0 + MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1', mode: 'auto' }), T0 + MINUTE,
+            { nextTask: { routineId: R, afterTaskId: 'task-1', taskId: 'task-2', text: 'Drink water', countdown: true, seconds: 120 } });
+        equal(data.running.task.taskId, 'task-2', 'timed with the Stopwatch: the Stopwatch moves on');
+        equal(isCountdownRunning(data, R, 'task-2'), true, 'and the next task\'s Timer starts with it (the owner\'s call, Dec 2026)');
+        equal(countdownResults(data, R, T0 + 2 * MINUTE)['task-2'].lengthS, 120, 'at its own length, kept for History');
+        const idle = ensureTimerData({});
+        applyEvents(idle, events(T0 + MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1', mode: 'auto' }), T0 + MINUTE,
             { nextTask: { routineId: R, afterTaskId: 'task-1', taskId: 'task-2', text: 'Drink water', countdown: true } });
-        equal(isCountdownRunning(data, R, 'task-2'), false, 'timed with the Stopwatch: the next task\'s Timer stays');
+        equal(isCountdownRunning(idle, R, 'task-2'), false, 'a task checked off with neither clock running starts nothing');
     });
 
     // === THE TIMER ON THE PAGE ===
