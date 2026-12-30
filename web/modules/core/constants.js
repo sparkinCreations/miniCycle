@@ -1394,6 +1394,7 @@ export const DOM_CLASSES = Object.freeze({
     FIRST_RUN_WELCOME: 'first-run-welcome',
     FIRST_RUN_WELCOME_VISIBLE: 'first-run-welcome--visible',
     FIRST_RUN_WELCOME_ACTIVE: 'first-run-welcome-active',
+    FOCUS_FIRST_RUN_NOTICE: 'focus-first-run-notice',   // the one Focus View notice every first run shows (onboardingManager); the Help window's Task tab tip waits while it is up
     FIRST_RUN_WELCOME_MESSAGE: 'first-run-welcome__message',
     FIRST_RUN_WELCOME_MESSAGE_FADING: 'first-run-welcome__message--fading',
     FIRST_RUN_WELCOME_TITLE_FADING: 'first-run-welcome__title--fading',
@@ -2503,6 +2504,7 @@ export const DOM_SELECTORS = Object.freeze({
     // shown alongside whichever hint CSS picks; blacked out in all-tasks-complete.
     EMPTY_STATE_PITCH: '.empty-state-pitch',
     EMPTY_STATE_HINT: '.empty-state-hint',
+    FOCUS_FIRST_RUN_NOTICE: '.notification.focus-first-run-notice',   // that notice on screen (helpWindowManager._maybeIntroduceTaskTab)
     FOCUS_TASK_DOT: '.focus-task-dot',   // Focus View's Task tab in the Task | Routine | Stats switcher (the Help window's Task tab tips open it)
     EMPTY_STATE_HINT_VISIBLE: '.empty-state-hint-visible',
     // Shown INSTEAD of the text/hint pair above when body carries

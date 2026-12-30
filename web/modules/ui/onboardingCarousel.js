@@ -519,15 +519,16 @@ export class OnboardingCarousel {
     }
 
     /**
-     * The tip that ends the walkthrough in Focus View: where you are, the exit
-     * button's icon and the drag tip (the Create / Sample landing's hints).
-     * Shown by Done and by "Create your own routine" on the last slide.
+     * The notice that ends the walkthrough in Focus View: the Create / Sample
+     * landing's own (where you are, the exit button's icon, the drag tip), so
+     * every first run says it the same way (Dec 2026, the owner's call: three
+     * wordings had grown up, and "shows just your tasks" was not true).
+     * Shown by Done, by "Create your own routine" on the last slide, and by a
+     * Skip before the slide that explains Focus View.
      * @private
      */
     _showFocusViewDoneTip() {
-        this.m._showFocusViewFirstRunNotice(getLabel('notify.focusViewTourDone', {
-            vars: { focusName: getLabel('focusMode.enter') }
-        }));
+        this.m._showFocusViewFirstRunNotice(getLabel('notify.focusViewFirstRun'));
     }
 
     /**
@@ -565,15 +566,9 @@ export class OnboardingCarousel {
             return;
         }
 
-        if (missedExplainer) {
-            this.m.deps.showNotification(
-                getLabel('firstRunWelcome.skippedInFocusView', {
-                    vars: { focusName: getLabel('focusMode.enter'), homeName: getLabel('homeView.name') }
-                }),
-                'info',
-                UI_TIMEOUTS.NOTIFICATION_PERSISTENT
-            );
-        }
+        // The same notice as Done (it also goes when Focus View is left,
+        // which Skip's own plain notice never did).
+        if (missedExplainer) this._showFocusViewDoneTip();
     }
 
     /**

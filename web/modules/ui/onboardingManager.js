@@ -411,10 +411,15 @@ export class OnboardingManager {
             message,
             'info',
             UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
-            { hint: [
-                { message: getLabel('notify.focusViewExitHint'), icon: 'compress', iconLabel: getLabel('focusMode.exitAria') },
-                { message: getLabel('notify.focusViewDragHint'), icon: 'drag-handle' }
-            ] }
+            {
+                // Marked so the Help window's Task tab tip waits until it is
+                // gone: one thing talking at a time (Dec 2026, the owner's call).
+                className: DOM_CLASSES.FOCUS_FIRST_RUN_NOTICE,
+                hint: [
+                    { message: getLabel('notify.focusViewExitHint'), icon: 'compress', iconLabel: getLabel('focusMode.exitAria') },
+                    { message: getLabel('notify.focusViewDragHint'), icon: 'drag-handle' }
+                ]
+            }
         );
     }
 

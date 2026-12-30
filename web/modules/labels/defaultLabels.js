@@ -731,7 +731,6 @@ export const DEFAULT_LABELS = deepFreeze({
         focusViewFirstRun:      'We\'ve started you in Focus View, a simpler screen with fewer distractions.',
         // The same tip on Done at the end of Show How Cycles Work, whose slides
         // already said why the app opened here: just where they are.
-        focusViewTourDone:      'You\'re in {focusName}, which shows just your tasks.',
         // The second half of that tip, shown under a divider with the drag-handle
         // icon (onboardingManager passes it as the notification's `hint`): toasts
         // are draggable and the position persists. It was one sentence of the
@@ -2659,7 +2658,6 @@ export const DEFAULT_LABELS = deepFreeze({
         // Shown once, after Skip, to a user who skipped before the slide that
         // explains Focus View. The button described is the exit control under
         // the routine list (same description as focusMode.exitMovedNotice).
-        skippedInFocusView: 'You\'re in {focusName}, which shows just your tasks. To open {homeName}, use the button with inward-pointing brackets just under your list.',
         pauseAria:         'Pause welcome slides',
         playAria:          'Resume welcome slides',
         replayAria:        'Replay welcome slides',

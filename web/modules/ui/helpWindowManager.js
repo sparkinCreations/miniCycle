@@ -1735,6 +1735,10 @@ export class HelpWindowManager {
         const body = document.body.classList;
         if (!body.contains(DOM_CLASSES.FOCUS_MODE)) return false;
         if (body.contains(DOM_CLASSES.FIRST_RUN_WELCOME_ACTIVE) || body.contains(DOM_CLASSES.ONBOARDING_ACTIVE)) return false;
+        // The first run's Focus View notice is still up: one thing talking at a
+        // time (Dec 2026, the owner's call). Not settled — the periodic check
+        // offers it again once the notice has gone.
+        if (document.querySelector(DOM_SELECTORS.FOCUS_FIRST_RUN_NOTICE)) return false;
         if (!document.querySelector(DOM_SELECTORS.FOCUS_TASK_DOT)) return false;
 
         this._taskTabIntroState = 'queued';

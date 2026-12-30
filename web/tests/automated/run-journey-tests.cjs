@@ -8295,7 +8295,8 @@ async function journeyDiagnosticsWiredOnce(browser, baseURL) {
 
 async function journeyIntroDoneAndFocusNotice(browser, baseURL) {
     const { failures, record } = makeRecorder();
-    const NOTICE = /which shows just your tasks/;
+    // Every first run's Focus View notice is the Create / Sample landing's (Dec 2026).
+    const NOTICE = /started you in Focus View/;
 
     const openIntro = async () => {
         const { context, page } = await openFresh(browser, baseURL, { noNavigate: true });
@@ -8337,17 +8338,17 @@ async function journeyIntroDoneAndFocusNotice(browser, baseURL) {
         record('Done from "Try it yourself" on, including the slides finishing the routine adds',
             seen.slice(3).every(c => c.text === 'Done'), labels);
 
-        // Leaving with Done after seeing everything: the Focus View tip the
+        // Leaving with Done after seeing everything: the Focus View notice the
         // Create / Sample landing shows — the exit button's own icon and the
-        // drag tip (the user's call, Nov 2026; until then Done showed nothing) —
-        // not Skip's notice, which describes the button in words.
+        // drag tip (the user's call, Nov 2026; until then Done showed nothing).
+        // Skip shows the same one since Dec 2026.
         await clickEl(page, '#first-run-welcome-dismiss');
         await page.waitForTimeout(1200);
         const tip = await page.evaluate(() => {
-            const n = [...document.querySelectorAll('.notification')].find(x => /which shows just your tasks/.test(x.textContent));
+            const n = [...document.querySelectorAll('.notification')].find(x => /started you in Focus View/.test(x.textContent));
             return n ? { icons: n.querySelectorAll('.notification-hint-icon svg').length, text: n.textContent.replace(/\s+/g, ' ') } : null;
         });
-        record('Done shows the Focus View tip with the exit icon and the drag hint, not Skip\'s notice',
+        record('Done shows the Focus View notice with the exit icon and the drag hint',
             !!tip && tip.icons === 2 && /this button to go back to Home View/.test(tip.text) && !/inward-pointing/.test(tip.text),
             JSON.stringify(tip));
     } catch (e) {
@@ -8367,6 +8368,10 @@ async function journeyIntroDoneAndFocusNotice(browser, baseURL) {
         await page.waitForTimeout(1200);
         record('Skip on the first slide explains Focus View and how to leave it', await noticeShown(page),
             'no notice after skipping before the Focus View slide');
+        record('…with the same exit icon and drag hint as Done', await page.evaluate(() => {
+            const n = [...document.querySelectorAll('.notification')].find(x => /started you in Focus View/.test(x.textContent));
+            return !!n && n.querySelectorAll('.notification-hint-icon svg').length === 2;
+        }), 'Skip\'s notice has no hint rows');
     } catch (e) {
         console.log(`   ${colors.red}❌ errored: ${e.message}${colors.reset}`);
         failures.push(`harness error: ${e.message}`);
@@ -8391,7 +8396,7 @@ async function journeyIntroDoneAndFocusNotice(browser, baseURL) {
         await clickEl(page, '.first-run-welcome__cta');
         await page.waitForTimeout(1200);
         const tip = await page.evaluate(() => {
-            const n = [...document.querySelectorAll('.notification')].find(x => /which shows just your tasks/.test(x.textContent));
+            const n = [...document.querySelectorAll('.notification')].find(x => /started you in Focus View/.test(x.textContent));
             return n ? n.querySelectorAll('.notification-hint-icon svg').length : -1;
         });
         record('"Create your own routine" leaves the same Focus View tip as Done', tip === 2, `hint icons ${tip}`);

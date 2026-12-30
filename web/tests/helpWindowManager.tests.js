@@ -1766,6 +1766,21 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         });
     });
 
+    await test('the Task tab introduction waits while the first run\'s Focus View notice is up, then comes', async () => {
+        await withTaskDot(async () => {
+            const notice = document.createElement('div');
+            notice.className = `notification ${DOM_CLASSES.FOCUS_FIRST_RUN_NOTICE}`;
+            document.body.appendChild(notice);
+            try {
+                const { manager } = makeManager();
+                assert(manager._maybeIntroduceTaskTab() === false, 'introduced while the Focus View notice was up');
+                assert(manager.activeMessageKind !== 'notice', 'the Help window spoke over the notice');
+                notice.remove();
+                assert(manager._maybeIntroduceTaskTab() === true, 'not introduced once the notice had gone');
+            } finally { notice.remove(); }
+        });
+    });
+
     await test('opening the Task tab first drops the introduction; none in Home View or during the first-run introduction', async () => {
         await withTaskDot(async () => {
             const { manager, state } = makeManager();
