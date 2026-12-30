@@ -1642,17 +1642,17 @@ export function createTaskTimer(host, env = {}) {
     }
 
     /**
-     * One task in an opened cycle: its name (with how its Timer went, if it
-     * had one), why its timing ended, and its time — none for a task the
+     * One task in an opened cycle: its name, why its timing ended, its
+     * time, and on a line of its own how its Timer went, if it had one — none for a task the
      * Stopwatch did not time (`elapsedMs` null), drawn as untimed.
      */
     function taskRow(text, reason, elapsedMs, timer) {
         const item = el('li', elapsedMs === null ? `${DOM_CLASSES.TASK_TIMER_TASK_ROW} ${DOM_CLASSES.TASK_TIMER_TASK_UNTIMED}` : DOM_CLASSES.TASK_TIMER_TASK_ROW);
         const name = el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, text || getLabel('plugin.taskTimerUnnamedTask'));
-        const result = timerResult(timer);
-        if (result) name.appendChild(result);
         item.append(name, el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, reason));
         if (elapsedMs !== null) item.appendChild(stopwatchTime(elapsedMs));
+        const result = timerResult(timer);
+        if (result) item.appendChild(result);
         return item;
     }
 
@@ -1700,10 +1700,10 @@ export function createTaskTimer(host, env = {}) {
             const item = el('li', DOM_CLASSES.TASK_TIMER_TASK_ROW);
             const name = el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, text || getLabel('plugin.taskTimerUnnamedTask'));
             if (when) name.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_WHEN, when));
-            const result = timerResult(timer);
-            if (result) name.appendChild(result);
             item.append(name, el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, note));
             if (elapsedMs !== null) item.appendChild(stopwatchTime(elapsedMs));
+            const result = timerResult(timer);
+            if (result) item.appendChild(result);
             list.appendChild(item);
         };
         const live = countdownResults(data, routineId, at);

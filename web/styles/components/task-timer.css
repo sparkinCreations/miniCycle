@@ -266,10 +266,11 @@ body.focus-mode .task-timer-strip {
     color: var(--modal-text-muted-effective);
 }
 
-/* How a task's Timer went ("Timer 5:00 · 1:12 left"), on its own line
-   under the task's name (Dec 2026). */
-.task-timer-task-countdown {
+/* How a task's Timer went ("Timer 5:00 · 1:12 left"): the row's last line. */
+.task-timer-task-row .task-timer-task-countdown {
     display: block;
+    order: 3;
+    flex: 1 0 100%;
 }
 
 /* Which clock a History time is from: a clock beside a Stopwatch time, an
@@ -310,16 +311,30 @@ body.focus-mode .task-timer-strip {
 
 .task-timer-task-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2);
 }
 
+/* A History row in up to three lines (Dec 2026): the name with its
+   Stopwatch time on the right; under it, why the timing ended ("Stopwatch
+   paused"); then how its Timer went. Kept on one line, the longer reasons
+   squeezed the name to "Make …" and cut the Timer line on a phone. The DOM
+   order stays name, reason, time, Timer. */
 .task-timer-task-row .task-timer-task-name {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.task-timer-task-row .task-timer-history-time {
+    order: 1;
 }
 
 .task-timer-task-row .task-timer-task-reason {
-    flex: 0 0 auto;
+    order: 2;
+    flex: 1 0 100%;
 }
 
 .task-timer-cycle-empty {
