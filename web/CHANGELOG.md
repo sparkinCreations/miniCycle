@@ -1,3 +1,10 @@
+## [2.751] - 2026-12-30
+- Lite: Help describes all three modes, on a page of their own
+- Lite: Help is three short pages, turned with arrows
+- Lite: two tabs no longer overwrite each other's list
+- Lite: Help says the routine name can be changed, where the list is kept, and that a refresh clears Undo
+
+
 ## [2.750] - 2026-12-30
 - Lite: Start New Cycle stands out when it is ready, and Add Tasks gives one count
 

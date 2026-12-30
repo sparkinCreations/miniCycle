@@ -37,7 +37,7 @@
      6. Dock (bottom bar)        12. Wider screens
                                  13. Dark mode
 
-   Last meaningful update: v2.109 (intentionally static thereafter)
+   Last meaningful update: v2.11 (intentionally static thereafter)
    © 2026 sparkinCreations - https://sparkincreations.com
    ================================================================================ */
 
@@ -1287,7 +1287,7 @@ body.stats-view .dock-inner:before {
   position: absolute;
   bottom: 100%;
   left: 10px;
-  width: 300px;
+  width: 340px;
   max-width: 94%;
   max-width: calc(100% - 20px);
   margin-bottom: 8px;
@@ -1298,6 +1298,78 @@ body.stats-view .dock-inner:before {
   box-shadow: 0 4px 20px rgba(11, 31, 92, 0.3);
   font-size: 14px;
   pointer-events: auto;
+  /* Never taller than the screen has room for above the dock: it scrolls. */
+  max-height: 380px;
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.help-mode-note {
+  margin: 0;
+  color: #33456e;
+  font-size: 14px;
+}
+
+/* Help's pages: a title, a few lines, and the arrows that turn them. */
+.help-page-title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #0b6bd3;
+}
+
+.help-pager {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: justify;
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  margin: 8px -6px -8px;
+  padding-top: 4px;
+  border-top: 2px solid #8ec9f7;
+}
+
+.help-pager-btn {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #0b1f5c;
+  cursor: pointer;
+}
+
+.help-pager-btn:hover {
+  background: #e6f3fd;
+}
+
+.help-pager-btn:disabled,
+.help-pager-btn:disabled:hover {
+  background: transparent;
+  color: #55678d;
+  opacity: 0.45;
+  cursor: default;
+}
+
+.help-page-count {
+  color: #33456e;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .help-window h2 {
@@ -1310,7 +1382,9 @@ body.stats-view .dock-inner:before {
   margin: 0 0 6px;
 }
 
+/* Help's second page describes all three modes and marks the one in use. */
 .help-mode {
+  margin: 0 0 8px;
   padding-left: 10px;
   border-left: 4px solid transparent;
   color: #33456e;
@@ -1323,9 +1397,8 @@ body.stats-view .dock-inner:before {
 }
 
 .help-list {
-  margin: 10px 0 0;
-  padding: 10px 0 0 18px;
-  border-top: 2px solid #8ec9f7;
+  margin: 8px 0 0;
+  padding: 0 0 0 18px;
   color: #33456e;
   font-size: 14px;
 }
@@ -2560,8 +2633,34 @@ body.dark-mode .undo-redo-btn {
 }
 
 body.dark-mode .undo-redo-btn:disabled,
-body.dark-mode .main-menu-row button:disabled {
+body.dark-mode .main-menu-row button:disabled,
+body.dark-mode .help-pager-btn:disabled {
   color: #a9bbdf;
+}
+
+body.dark-mode .help-page-title {
+  color: #8ec9f7;
+}
+
+body.dark-mode .help-page-count,
+body.dark-mode .help-mode-note {
+  color: #b7c6e6;
+}
+
+body.dark-mode .help-pager-btn {
+  color: #e6efff;
+}
+
+body.dark-mode .help-pager-btn:hover {
+  background: #24365c;
+}
+
+body.dark-mode .help-pager-btn:disabled:hover {
+  background: transparent;
+}
+
+body.dark-mode .help-pager {
+  border-top-color: #2f4f8a;
 }
 
 body.dark-mode #redo-btn:before {

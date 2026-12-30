@@ -443,11 +443,14 @@ test('a quick touch flick across a row does not toggle it', async ({ open }) => 
 test('help popup highlights the current mode and follows mode changes', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });
     await page.locator('#quick-help-toggle').click();
+    await page.locator('#help-next').click();   // the modes are Help's second page
     const active = () => page.evaluate(() => {
         const el = document.querySelector('#help-window .help-mode-active');
         return el && el.getAttribute('data-help-mode');
     });
+    const shown = () => page.evaluate(() => Array.prototype.filter.call(document.querySelectorAll('#help-window .help-mode'), (el) => el.offsetHeight > 0).length);
     assertEqual(await active(), 'manual-cycle', 'initial highlight');
+    assertEqual(await shown(), 3, 'all three modes are described');
     await setMode(page, 'todo-mode');
     assertEqual(await active(), 'todo-mode', 'after switching mode');
 });
@@ -1133,7 +1136,8 @@ test('a11y: messages are spoken, the progress bar reads in words, and buttons sa
     assertEqual(mismatched, [], 'buttons whose spoken name leaves out their visible words');
     assertEqual(await page.locator('h1').count(), 1, 'one top heading');
     await page.locator('#quick-help-toggle').click();
-    assert(/speaker at the top turns sound on or off/.test(await page.locator('#help-window').textContent()), 'Help says where the sound switch is');
+    assert(/speaker at the top, or Sound in the menu, turns sound on or off/.test(await page.locator('#help-window').textContent()), 'Help says where the sound switch is');
+    await page.keyboard.press('Escape');
 });
 
 test('a11y: the menu, feedback and help windows take focus, keep Tab inside, and give focus back', async ({ open }) => {
@@ -1373,6 +1377,102 @@ test('undo: Reset Stats can be undone and redone, the questions say how long Und
     assertEqual(undone, 20, 'twenty steps can be undone');
 });
 
+test('help: four pages turned with arrows; it says the name can be changed, describes the three modes, where the list is kept, and that a refresh clears Undo', async ({ open }) => {
+    const { page } = await open({ viewport: { width: 320, height: 568 } });
+    await page.locator('#quick-help-toggle').click();
+    const view = () => page.evaluate(() => {
+        const el = document.getElementById('help-window');
+        const shown = Array.prototype.filter.call(el.querySelectorAll('.help-page'), (p) => p.offsetHeight > 0);
+        const r = el.getBoundingClientRect();
+        return {
+            pages: shown.length, title: shown[0] ? shown[0].querySelector('.help-page-title').textContent : '',
+            text: shown[0] ? shown[0].textContent.replace(/\s+/g, ' ') : '', count: document.getElementById('help-page-count').textContent,
+            prevOff: document.getElementById('help-prev').disabled, nextOff: document.getElementById('help-next').disabled,
+            fits: r.top >= 0 && el.scrollHeight <= el.clientHeight + 1,
+        };
+    });
+    let v = await view();
+    assertEqual([v.pages, v.title, v.count, v.prevOff, v.nextOff, v.fits], [1, 'The basics', '1 of 4', true, false, true], 'page 1, on a small screen, with nothing to scroll');
+    assert(/Tap the routine's name at the top to change it/.test(v.text), 'the routine name line');
+    await page.locator('#help-next').click();
+    v = await view();
+    assertEqual([v.title, v.count, v.prevOff, v.nextOff, v.fits], ['The three modes', '2 of 4', false, false, true], 'page 2');
+    assert(/Auto Cycle: Tasks reset by themselves/.test(v.text) && /Manual Cycle: Tasks reset when you press Start New Cycle/.test(v.text) && /To-Do: Clear Completed removes the checked tasks/.test(v.text), 'all three modes');
+    await page.locator('#help-next').click();
+    v = await view();
+    assertEqual([v.title, v.count, v.fits], ['Getting around', '3 of 4', true], 'page 3');
+    assert(/speaker at the top, or Sound in the menu, turns sound on or off/.test(v.text), 'where the sound switch is');
+    await page.locator('#help-next').click();
+    v = await view();
+    assertEqual([v.title, v.count, v.prevOff, v.nextOff, v.fits], ['Your list', '4 of 4', false, true, true], 'page 4');
+    assert(/Where it is kept: in this browser, on this device only\. It is not sent anywhere/.test(v.text), 'where the list is kept');
+    assert(/Undo and Redo appear beside the name\. Refreshing the page clears them/.test(v.text), 'a refresh clears Undo');
+    assertEqual(await page.evaluate(() => document.activeElement.id), 'help-prev', 'focus moves off the arrow that has just gone grey');
+
+    // From the keyboard: the arrow keys turn Help's pages and leave the view alone.
+    await page.keyboard.press('ArrowLeft');
+    assertEqual([(await view()).count, await page.locator('#task-view').isVisible()], ['3 of 4', true], 'Left turns back a page; still on Tasks');
+    // It opens at the first page each time, and the name really is editable.
+    await page.keyboard.press('Escape');
+    await page.locator('#quick-help-toggle').click();
+    assertEqual((await view()).count, '1 of 4', 'reopened at the start');
+    await page.keyboard.press('Escape');
+    assertEqual(await page.evaluate(() => document.getElementById('mini-cycle-title').getAttribute('contenteditable')), 'true', 'the routine name is editable');
+});
+
+// Reported: the same list open in two tabs. Step one checked in the first tab,
+// step two in the second, and after a reload only step two was checked: each
+// tab saved its own copy of the whole list over the other's.
+test('two tabs: each takes in what the other saved, so neither overwrites it', async ({ open }) => {
+    const { page: first } = await open({ mode: 'manual-cycle' });
+    const second = await first.context().newPage();
+    await second.goto(first.url(), { waitUntil: 'load' });
+    await waitForReady(second);
+    const settle = (p) => p.waitForTimeout(350);
+    const stored = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('miniCycleLite')).tasks.map((t) => (t.completed ? '1' : '0')).join(''));
+    await settle(first);
+
+    await checkTask(first, 0);                    // step one, in the first tab
+    await settle(second);
+    assertEqual(checkedPattern(await getState(second)), '1000', 'the second tab shows the first tab\'s check');
+    await checkTask(second, 1);                   // step two, in the second tab
+    await settle(first);
+    assertEqual(await stored(first), '1100', 'both checks are saved');
+    assertEqual(checkedPattern(await getState(first)), '1100', 'and the first tab shows the second tab\'s check');
+
+    // After a reload, as in the report.
+    await first.reload();
+    await waitForReady(first);
+    assertEqual(checkedPattern(await getState(first)), '1100', 'both survive a reload');
+
+    // A task added in one tab appears in the other, and a cycle finished in one is counted in both.
+    await first.locator('#open-add-task-modal').click();
+    await first.locator('#modalTaskInput').fill('Added in the first tab');
+    await first.locator('#done-adding-tasks').click();
+    await settle(second);
+    assertEqual(texts(await getState(second)).length, 5, 'the new task is in the second tab');
+    for (let i = 2; i < 5; i++) await checkTask(second, i);
+    await second.locator('#completeAll').click();   // Start New Cycle
+    await settle(first);
+    const firstNow = await getState(first);
+    assertEqual([checkedPattern(firstNow), firstNow.cycles, await first.locator('#header-cycle-count').textContent()], ['00000', 1, '1'], 'the first tab shows the reset and the cycle');
+
+    // An open window here is not disturbed: the other tab's change waits for it.
+    await first.locator('#taskList .task').first().locator('.three-dots-btn').click();
+    await first.locator('#taskList .task').first().locator('.edit-btn').click();
+    await checkTask(second, 3);
+    await settle(first);
+    assert(await first.locator('#edit-task-dialog').isVisible(), 'the edit window stays open');
+    await first.locator('#editTaskInput').fill('Renamed while the other tab changed');
+    await first.keyboard.press('Enter');
+    await first.waitForTimeout(700);
+    const afterEdit = await getState(first);
+    assertEqual([checkedPattern(afterEdit), texts(afterEdit)[0]], ['00010', 'Renamed while the other tab changed'], 'the edit lands on the other tab\'s list: its check and this rename are both kept');
+    await settle(second);
+    assertEqual(texts(await getState(second))[0], 'Renamed while the other tab changed', 'and the rename reaches the other tab');
+    await second.close();
+});
+
 test('empty list: what it says follows the mode', async ({ open }) => {
     const { page } = await open({ tasks: [] });
     const says = () => page.locator('#empty-state-subtitle').textContent();
@@ -1568,7 +1668,9 @@ test('help: the ? button shows as pressed while the help is open', async ({ open
     await button.click();
     assert(await page.locator('#help-window').isVisible(), 'help opens');
     assertEqual(await look(), { expanded: 'true', filled: true }, 'open');
-    await page.locator('#taskList').click({ position: { x: 300, y: 5 } });   // a click elsewhere closes it
+    // A click elsewhere closes it (to the right of the Help window, which is now wider).
+    const list = await page.locator('#taskList').boundingBox();
+    await page.mouse.click(list.x + list.width - 60, list.y + 5);
     assertEqual(await look(), { expanded: 'false', filled: false }, 'closed by a click elsewhere');
     await button.click();
     await page.locator('#mode-button').click();                              // the mode menu takes its place
