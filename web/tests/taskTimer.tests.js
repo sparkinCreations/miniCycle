@@ -22,7 +22,7 @@ import {
     elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle, forgetRoutine,
     closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
     restoreTodoTask, markModeNoteSeen, hasSeenModeNote, isButtonShown, setButtonShown, showsAnyButton, TIMER_BUTTON,
-    countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownRunning, isCountdownStarted, getCountdownSpent, getCountdownRemaining,
+    countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownRunning, countdownResults, isTimedCycle, isCountdownStarted, getCountdownSpent, getCountdownRemaining,
     armCountdown, pauseCountdown, resetCountdown, getRunningCountdown, isCountdownAlerted,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
     getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
@@ -2412,6 +2412,48 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(isCountdownStarted(todo, R, 'task-1'), true, 'To-Do mode has no cycle: only Reset resets');
     });
 
+    await test('model: how each Timer went is filed with its cycle; a cycle of Timers only is filed too, and is not a timed cycle', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
+        armCountdown(data, { routineId: R, taskId: 'task-1', now: T0, seconds: 300, text: 'Stretch' });
+        equal(JSON.stringify(countdownResults(data, R, T0 + 2 * MINUTE)['task-1']), JSON.stringify({ lengthS: 300, spentMs: 2 * MINUTE, text: 'Stretch' }), 'counted to now while it counts');
+        armCountdown(data, { routineId: R, taskId: 'task-2', now: T0 + 3 * MINUTE, seconds: 60, text: 'Drink water' });   // pauses task-1 at 3:00
+        equal(finishCycle(data, { routineId: R, now: T0 + 5 * MINUTE, reason: END_REASON.ROUTINE_RESET }), true, 'filed');
+        const record = data.cycles[R][0];
+        equal(record.timers['task-1'].spentMs, 3 * MINUTE, 'task-1: 3:00 of its 5:00');
+        equal(record.timers['task-2'].spentMs, 2 * MINUTE, 'task-2: two minutes of a one-minute Timer: over');
+        equal(isTimedCycle(record), true, 'a Stopwatch time of its own');
+
+        const only = ensureTimerData({});
+        armCountdown(only, { routineId: R, taskId: 'task-1', now: T0, seconds: 300, text: 'Stretch' });
+        equal(finishCycle(only, { routineId: R, now: T0 + MINUTE, reason: END_REASON.ROUTINE_RESET }), true, 'a cycle of Timers only is filed');
+        equal(only.cycles[R][0].timersOnly, true, 'marked');
+        equal(only.cycles[R][0].timers['task-1'].text, 'Stretch', 'with the task\'s name');
+        equal(isTimedCycle(only.cycles[R][0]), false, '"Last timed cycle took" skips it');
+        const none = ensureTimerData({});
+        equal(finishCycle(none, { routineId: R, now: T0, reason: END_REASON.ROUTINE_RESET }), false, 'no Timer, no Stopwatch: nothing filed');
+    });
+
+    await test('model: a To-Do task cleared files its Timer, even alone; a cycle\'s reset taking a task off keeps its Timer for the cycle', () => {
+        const todo = ensureTimerData({});
+        armCountdown(todo, { routineId: R, taskId: 'task-1', now: T0, seconds: 300, text: 'Stretch' });
+        applyEvents(todo, events(T0 + MINUTE, 'user', { type: 'taskRemoved', taskId: 'task-1', mode: 'todo', wasCompleted: true, text: 'Stretch' }), T0 + MINUTE);
+        const filed = listTodoDone(todo, R)[0];
+        equal(filed && filed.timersOnly, true, 'filed with no Stopwatch time');
+        equal(filed.timer.spentMs, MINUTE, 'with how its Timer went');
+        equal(isCountdownStarted(todo, R, 'task-1'), false, 'and back to full length');
+
+        const deleted = ensureTimerData({});
+        armCountdown(deleted, { routineId: R, taskId: 'task-1', now: T0, seconds: 300 });
+        applyEvents(deleted, events(T0 + MINUTE, 'user', { type: 'taskRemoved', taskId: 'task-1', mode: 'auto', wasCompleted: false }), T0 + MINUTE);
+        equal(listTodoDone(deleted, R).length, 0, 'in a cycle mode a deleted task files no To-Do row');
+
+        const cycle = ensureTimerData({});
+        armCountdown(cycle, { routineId: R, taskId: 'task-1', now: T0, seconds: 300 });
+        applyEvents(cycle, events(T0 + MINUTE, 'reset', { type: 'taskRemoved', taskId: 'task-1', mode: 'auto', wasCompleted: true }), T0 + MINUTE);
+        equal(isCountdownStarted(cycle, R, 'task-1'), true, 'taken off by the cycle\'s reset: kept for the cycle to file');
+    });
+
     await test('model: a countdown armed in the stored data counts on from its start; damaged values read as none', () => {
         const data = ensureTimerData({ countdowns: { [R]: { 'task-1': { spentMs: MINUTE, armedAt: T0 } } } });
         equal(isCountdownRunning(data, R, 'task-1'), true, 'its own clock: no run needed');
@@ -2659,14 +2701,31 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.countdownTime('task-1'), '4:00', 'unchecked: still where it was');
     });
 
-    await test('Timer only, linked: no Stopwatch on the row, but the time is recorded', async () => {
+    await test('Timer only: with the Stopwatch hidden, Timer Also Starts the Stopwatch records nothing either', async () => {
         const world = await timerWorld({ stopwatch: false });
         await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
         await world.settle();
         world.advance(MINUTE);
         renderTaskNotes(world.appState.get());
+        equal(isCountdownRunning(world.data(), R, 'task-1'), true, 'the Timer counts down');
         equal(world.note('task-1'), null, 'no Stopwatch time on the row');
-        equal(getTaskElapsed(world.data(), R, 'task-1', world.clock.now), MINUTE, 'recorded');
+        equal(getRunningTask(world.data(), R), null, 'no hidden Stopwatch started');
+        equal(getTaskElapsed(world.data(), R, 'task-1', world.clock.now), 0, 'nothing recorded (the owner\'s call: no time a Stopwatch nobody sees kept)');
+    });
+
+    await test('History: a Timer shows how it went beside its task ("Timer 5:00 · 4:00 left")', async () => {
+        const world = await timerWorld();
+        const ctx = { taskId: 'task-1', routineId: R };
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        world.advance(MINUTE);
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        world.history.openModal(TASK_TIMER_HISTORY_TAB_ID);
+        await world.settle();
+        const results = [...world.times().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_TASK_COUNTDOWN}`)].map(n => n.textContent);
+        equal(results.join('|'), 'Timer 5:00 \u00B7 4:00 left', `this cycle's Timer: ${results.join('|')}`);
+        await world.closeHistory();
     });
 
     await test('Timer only, parted: no Stopwatch on the row, and no time recorded', async () => {

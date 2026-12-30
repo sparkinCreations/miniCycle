@@ -259,10 +259,17 @@ body.focus-mode .task-timer-strip {
 .task-timer-cycle-coverage,
 .task-timer-cycle-note,
 .task-timer-task-reason,
+.task-timer-task-countdown,
 .task-timer-cycle-empty,
 .task-timer-history-empty {
     font-size: var(--font-size-sm);
     color: var(--modal-text-muted-effective);
+}
+
+/* How a task's Timer went ("Timer 5:00 · 1:12 left"), on its own line
+   under the task's name (Dec 2026). */
+.task-timer-task-countdown {
+    display: block;
 }
 
 .task-timer-task-list {
@@ -470,6 +477,18 @@ body.focus-mode .task-timer-strip {
     display: flex;
     width: fit-content;
     margin: var(--space-2) 0 0 auto;
+}
+
+/* Under the To-Do section's title, opened by its ⓘ (the shared .info-btn):
+   what Time on your list counts (Dec 2026). */
+.task-timer-history-note {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-sm);
+    color: var(--modal-text-muted-effective);
+}
+
+.task-timer-history-note[hidden] {
+    display: none;
 }
 
 /* "Tap a cycle to see each task's time", over the list (Dec 2026). */

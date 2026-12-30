@@ -349,7 +349,10 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerResume:          'Resume',
         taskTimerResumeAria:      'Resume the {cycleOne} time',
         // To-Do mode has no cycle clock: the time on the tasks still in the list.
-        taskTimerTotal:           'Total',
+        // To-Do mode's running time (Help window, Timer Strip): the {taskWord}
+        // in the list. It was "Total" until Dec 2026; the owner found that did
+        // not say what it counts (taskTimerTodoExplain says it in History).
+        taskTimerTotal:           'Time on your list',
         taskTimerHistory:         'History',
         taskTimerHistoryAria:     'Open timer history',
         taskTimerInterrupted:     'The timer was still running when miniCycle closed.',
@@ -391,7 +394,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerIntroCycleTitle: 'The {cycleOne} clock',
         taskTimerIntroCycleBody:  'Your first Start also starts the {cycleOne} clock. It keeps counting between {taskWord}, and pauses when you press Stop, check off the last {taskOne}, or switch modes. Resume continues it. It shows in the Help window; to see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
         taskTimerIntroTodoTitle:  '{taskTitle} times in To-Do',
-        taskTimerIntroTodoBody:   'To-Do mode has no {cycleOne} clock. Each {taskOne} keeps its own time, and the Help window shows the Total for the {taskWord} in your list. Clearing a {taskOne} moves its time to History. Your {cycleOne} time waits, paused, until you switch back to a cycle mode.',
+        taskTimerIntroTodoBody:   'To-Do mode has no {cycleOne} clock. Each {taskOne} keeps its own time, and the Help window shows Time on your list: the time of the {taskWord} still in it. Clearing a {taskOne} moves its time to History. Your {cycleOne} time waits, paused, until you switch back to a cycle mode.',
         taskTimerIntroTimesTitle: 'Your times',
         taskTimerIntroTimesBody:  'Each finished {cycleOne} is saved with its total and every {taskOne}\'s time. Open History and choose the Times tab.',
         taskTimerIntroTimesBodyTodo: 'Your To-Do {taskOne} times are kept in History, in the Times tab: the {taskWord} still in your list, then the ones you cleared.',
@@ -415,6 +418,12 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerDeleteMessage:   'This deletes the saved {cycleOne} times, and the times of To-Do {taskWord} that were cleared, for this routine. It cannot be undone.',
         taskTimerCyclesSection:   '{cycles}',
         taskTimerTodoSection:     'To-Do {taskWord}',
+        // History: how a task's Timer went ({length} its length, {time} left or over).
+        taskTimerResultLeft:      'Timer {length} \u00B7 {time} left',
+        taskTimerResultOver:      'Timer {length} \u00B7 {time} over',
+        taskTimerTimersOnly:      'Timers only',
+        taskTimerTodoInfoAria:    'What Time on your list counts',
+        taskTimerTodoExplain:     'Time on your list adds up the time of the {taskWord} still in your list, timed by the Stopwatch or by a Timer that starts it. A {taskOne} you clear or delete stays here with its time, but no longer counts toward it.',
         taskTimerClearCycle:      'Clear this {cycleOne}\'s time',
         taskTimerClearCycleTitle: 'Clear this {cycleOne}\'s time?',
         taskTimerClearCycleMessage: 'This sets this {cycleOne}\'s time and its {taskOne} times back to zero. Finished {cycleWord} and To-Do times are kept. It cannot be undone.',

@@ -1671,6 +1671,8 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_HISTORY_LIST: 'task-timer-history-list',   /* the list of cycle timings */
     TASK_TIMER_HISTORY_EMPTY: 'task-timer-history-empty',
     TASK_TIMER_HISTORY_TOOLS: 'task-timer-history-tools',   /* Show older and Delete history */
+    TASK_TIMER_HISTORY_NOTE: 'task-timer-history-note',
+    TASK_TIMER_TASK_COUNTDOWN: 'task-timer-task-countdown',   /* History: under a task's name, how its Timer went ("Timer 5:00 · 1:12 left") */   /* under the To-Do section's title: what Time on your list counts */
     TASK_TIMER_HISTORY_HINT: 'task-timer-history-hint',   /* "Tap a cycle to see each task's time", over the list */
     TASK_TIMER_HISTORY_SECTION: 'task-timer-history-section',   /* "Cycles" / "To-Do tasks", once the tab has both kinds of time */
     TASK_TIMER_TODO_LIST: 'task-timer-todo-list',   /* the To-Do section's task times */
@@ -2438,6 +2440,7 @@ export const DOM_IDS = Object.freeze({
     PROMPT_TITLE: 'miniCycle-prompt-title',             // showPromptModal's <h2>
     MINI_MODAL_TITLE: 'mini-modal-title',               // prefix: showConfirmationModal / showChoiceModal add a per-dialog number
     COUNTDOWN_DIALOG_TITLE: 'countdown-dialog-title',   // Task Timer's Edit timer dialog title (ui/countdownDialog.js); one open at a time
+    TASK_TIMER_TODO_INFO: 'task-timer-todo-info',   // History → Times: the To-Do section's ⓘ note (what Time on your list counts)
     EDIT_TASK_TITLE: 'edit-task-title',                 // Rename Task prompt (taskCRUD)
     EDIT_TASK_INPUT: 'edit-task-input',
     RENAME_ROUTINE_TITLE: 'rename-routine-title',       // Rename Routine prompt (routineSwitcherActions)
