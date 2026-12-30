@@ -212,11 +212,15 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     column-gap: var(--space-1);
 }
 
+/* The play / pause buttons (the Stopwatch's and the Timer's) at the task
+   rows' size, --btn-row-control-size (Dec 2026, the owner's call: the
+   panel's 36px read too large beside the rows' 28px). The tap area stays
+   --btn-touch-target. */
 .focus-task-plugin-item .btn-icon {
-    --btn-icon-size: var(--btn-icon-size-small);
+    --btn-icon-size: var(--btn-row-control-size);
 }
 
-/* The Timer's item: "⌛ 21:48 ⏸", and under it, centred, Set / Reset — so
+/* The Timer's item: "⌛ 21:48 ⏸", and under it, centred, Edit timer / Reset — so
    the line of times stays centred under the task, and Reset sits with the
    countdown it resets. The note steps out of the layout like its slot
    (display: contents; plain spans, so nothing is lost to assistive tech), so
@@ -228,6 +232,8 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
 }
 
 .focus-task-plugin-note .task-timer-countdown-btn {
+    /* As tall as the rows' Edit timer / Reset. */
+    --btn-compact-height: var(--btn-row-control-size);
     grid-row: 2;
     grid-column: 1 / span 3;
     justify-self: center;

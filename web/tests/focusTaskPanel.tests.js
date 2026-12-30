@@ -883,6 +883,38 @@ export async function runFocusTaskPanelTests(resultsDiv) {
         } finally { panel?.destroy(); unregisterOption(); unregisterNote(); host.remove(); }
     });
 
+    await test('a note drawn before its button\'s slot existed moves beside the button once the slot is made (reload into the Task panel)', async () => {
+        const host = buildPanelFixture();
+        const unregisterNote = registerTaskNote({
+            id: 'demo.time', pluginId: 'demo',
+            render: (ctx, existing) => {
+                const note = existing || document.createElement('span');
+                note.textContent = '0:07';
+                return note;
+            }
+        });
+        let unregisterOption = () => {};
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+        let panel = null;
+        try {
+            // The card is drawn while the plugin's note is known but its button is not yet:
+            // the note has nowhere but the line under the name.
+            const made = await makeManager(withDemoPlugin(makeState([T('a')])));
+            panel = made.panel;
+            if (!host.querySelector('.focus-task-indicators .task-note')) throw new Error('setup: the note was not drawn under the name first');
+            unregisterOption = registerTaskOption({
+                id: 'demo.play', pluginId: 'demo', noteId: 'demo.time',
+                icon: 'play', labelKey: 'plugin.taskTimerStart', onClick: () => {}
+            });
+            made.AppState._emit(made.AppState.get(), made.AppState.get());   // the next redraw makes the slot
+            await settle();
+            const slot = host.querySelector('#focus-task-plugin-actions [data-task-note-slot-for="demo.time"]');
+            if (!slot || slot.textContent !== '0:07') throw new Error('the note did not move beside its button');
+            if (host.querySelector('.focus-task-indicators .task-note')) throw new Error('the note stayed above Complete task');
+            if (host.querySelector('.focus-task-indicators .task-notes')) throw new Error('its empty line was left under the name');
+        } finally { panel?.destroy(); unregisterOption(); unregisterNote(); host.remove(); }
+    });
+
     await test('the plugin footer (Timer Strip) moves to this card while the Task panel is showing in Focus View, and back', async () => {
         const host = buildPanelFixture();
         const routineCard = document.createElement('div');

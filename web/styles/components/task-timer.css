@@ -138,7 +138,7 @@ body.focus-mode .task-timer-strip {
     --btn-icon-size: var(--btn-icon-size-small);
 }
 
-/* On a task row (not the Task panel, which draws its own larger): both
+/* On a task row (the Task panel sets the same size in focus-task-panel.css): both
    drawn at --btn-row-control-size, the circle and Edit timer alike. */
 .task .task-timer-countdown-play {
     --btn-icon-size: var(--btn-row-control-size);
