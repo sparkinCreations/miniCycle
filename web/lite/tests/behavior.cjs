@@ -1136,6 +1136,7 @@ test('a11y: messages are spoken, the progress bar reads in words, and buttons sa
     assertEqual(await page.locator('h1').count(), 1, 'one top heading');
     await page.locator('#quick-help-toggle').click();
     assert(/speaker at the top, or Sound in the menu, turns sound on or off/.test(await page.locator('#help-window').textContent()), 'Help says where the sound switch is');
+    await page.keyboard.press('Escape');
 });
 
 test('a11y: the menu, feedback and help windows take focus, keep Tab inside, and give focus back', async ({ open }) => {
@@ -1375,27 +1376,41 @@ test('undo: Reset Stats can be undone and redone, the questions say how long Und
     assertEqual(undone, 20, 'twenty steps can be undone');
 });
 
-test('help: says the routine name can be changed and where the list is kept, and fits a small screen', async ({ open }) => {
+test('help: three pages turned with arrows; it says the name can be changed, where the list is kept, and that a refresh clears Undo', async ({ open }) => {
     const { page } = await open({ viewport: { width: 320, height: 568 } });
     await page.locator('#quick-help-toggle').click();
-    const help = await page.evaluate(() => {
+    const view = () => page.evaluate(() => {
         const el = document.getElementById('help-window');
+        const shown = Array.prototype.filter.call(el.querySelectorAll('.help-page'), (p) => p.offsetHeight > 0);
         const r = el.getBoundingClientRect();
-        return { text: el.textContent.replace(/\s+/g, ' '), top: Math.round(r.top), bottom: Math.round(r.bottom), dock: Math.round(document.querySelector('.footer-nav-row').getBoundingClientRect().top) };
+        return {
+            pages: shown.length, title: shown[0] ? shown[0].querySelector('.help-page-title').textContent : '',
+            text: shown[0] ? shown[0].textContent.replace(/\s+/g, ' ') : '', count: document.getElementById('help-page-count').textContent,
+            prevOff: document.getElementById('help-prev').disabled, nextOff: document.getElementById('help-next').disabled,
+            fits: r.top >= 0 && el.scrollHeight <= el.clientHeight + 1,
+        };
     });
-    assert(/Tap the routine's name at the top to change it/.test(help.text), 'the routine name line');
-    assert(/Where your list is kept: in this browser, on this device only\. It is not sent anywhere\./.test(help.text), 'where the list is kept');
-    assert(/Undo and Redo appear beside the name\. Refreshing the page clears them/.test(help.text), 'undo is cleared by a refresh');
-    assert(help.top >= 0 && help.bottom <= help.dock + 60, `the window is on the screen (top ${help.top}, bottom ${help.bottom})`);
-    // On an ordinary phone the whole of it shows without scrolling.
-    const phone = await open({ viewport: { width: 393, height: 700 } });
-    await phone.page.locator('#quick-help-toggle').click();
-    assertEqual(await phone.page.evaluate(() => { const el = document.getElementById('help-window'); return el.scrollHeight <= el.clientHeight + 1; }), true, 'all of Help is visible at 393x700');
-    // Its last line can be reached: the window scrolls inside itself.
-    await page.evaluate(() => { const el = document.getElementById('help-window'); el.scrollTop = el.scrollHeight; });
-    const last = await page.evaluate(() => { const r = document.querySelector('.help-saved').getBoundingClientRect(); const w = document.getElementById('help-window').getBoundingClientRect(); return r.bottom <= w.bottom + 1 && r.top >= w.top; });
-    assert(last, 'the last line can be scrolled into view');
-    // And it is true: the name is editable.
+    let v = await view();
+    assertEqual([v.pages, v.title, v.count, v.prevOff, v.nextOff, v.fits], [1, 'The basics', '1 of 3', true, false, true], 'page 1, on a small screen, with nothing to scroll');
+    assert(/Tap the routine's name at the top to change it/.test(v.text), 'the routine name line');
+    await page.locator('#help-next').click();
+    v = await view();
+    assertEqual([v.title, v.count, v.prevOff, v.nextOff, v.fits], ['Getting around', '2 of 3', false, false, true], 'page 2');
+    assert(/speaker at the top, or Sound in the menu, turns sound on or off/.test(v.text), 'where the sound switch is');
+    await page.locator('#help-next').click();
+    v = await view();
+    assertEqual([v.title, v.count, v.prevOff, v.nextOff, v.fits], ['Your list', '3 of 3', false, true, true], 'page 3');
+    assert(/Where it is kept: in this browser, on this device only\. It is not sent anywhere/.test(v.text), 'where the list is kept');
+    assert(/Undo and Redo appear beside the name\. Refreshing the page clears them/.test(v.text), 'a refresh clears Undo');
+    assertEqual(await page.evaluate(() => document.activeElement.id), 'help-prev', 'focus moves off the arrow that has just gone grey');
+
+    // From the keyboard: the arrow keys turn Help's pages and leave the view alone.
+    await page.keyboard.press('ArrowLeft');
+    assertEqual([(await view()).count, await page.locator('#task-view').isVisible()], ['2 of 3', true], 'Left turns back a page; still on Tasks');
+    // It opens at the first page each time, and the name really is editable.
+    await page.keyboard.press('Escape');
+    await page.locator('#quick-help-toggle').click();
+    assertEqual((await view()).count, '1 of 3', 'reopened at the start');
     await page.keyboard.press('Escape');
     assertEqual(await page.evaluate(() => document.getElementById('mini-cycle-title').getAttribute('contenteditable')), 'true', 'the routine name is editable');
 });

@@ -204,8 +204,46 @@ function syncTaskOptionsExpanded(taskItem) {
 function setHelpWindowOpen(open) {
   var helpWindow = document.getElementById('help-window');
   var helpToggle = document.getElementById('quick-help-toggle');
+  if (open) showHelpPage(1); // it opens at the start each time
   if (helpWindow) helpWindow.style.display = open ? 'block' : 'none';
   if (helpToggle) helpToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+}
+
+// Help is three short pages, turned with the arrows at its foot.
+var _helpPage = 1;
+
+function showHelpPage(page) {
+  var helpWindow = document.getElementById('help-window');
+  if (!helpWindow) return;
+  var pages = helpWindow.querySelectorAll('.help-page');
+  if (pages.length === 0) return;
+  if (page < 1) page = 1;
+  if (page > pages.length) page = pages.length;
+  _helpPage = page;
+  for (var i = 0; i < pages.length; i++) {
+    pages[i].style.display = (i + 1 === page) ? 'block' : 'none';
+  }
+  var prev = document.getElementById('help-prev');
+  var next = document.getElementById('help-next');
+  var count = document.getElementById('help-page-count');
+  if (prev) prev.disabled = page === 1;
+  if (next) next.disabled = page === pages.length;
+  if (count) count.textContent = page + ' of ' + pages.length;
+}
+
+function setupHelpPages() {
+  var prev = document.getElementById('help-prev');
+  var next = document.getElementById('help-next');
+  if (prev) prev.addEventListener('click', function() {
+    showHelpPage(_helpPage - 1);
+    // The arrow just pressed may now be off: keep focus on one that works.
+    if (prev.disabled && next) { try { next.focus(); } catch (e) {} }
+  });
+  if (next) next.addEventListener('click', function() {
+    showHelpPage(_helpPage + 1);
+    if (next.disabled && prev) { try { prev.focus(); } catch (e) {} }
+  });
+  showHelpPage(1);
 }
 
 // A routine's name: 50 characters. Without a limit the name's card, and the
@@ -361,6 +399,7 @@ document.addEventListener('DOMContentLoaded', function() {
  
   // Initialize features
   setupNewLookNotice(); // before loadMiniCycle: it asks whether data was already saved
+  setupHelpPages();
   settleSoundDefault(); // before loadMiniCycle, for the same reason
   settleEarlierBadges(); // before the first badge update
   setupBadgesDialog();
@@ -3838,6 +3877,12 @@ function setupBasicEventListeners() {
     if (target && target.nodeType === 1 && closestParent(target,
         'input, textarea, select, [contenteditable="true"], .task-options, ' +
         '.add-task-modal, .feedback-modal, .menu-container, .mode-menu, .mc-modal')) {
+      return;
+    }
+    // In Help, the arrows turn its pages.
+    if (target && target.nodeType === 1 && closestParent(target, '#help-window')) {
+      e.preventDefault();
+      showHelpPage(_helpPage + (key === 39 ? 1 : -1));
       return;
     }
     var statsPanel = document.getElementById('stats-panel');
