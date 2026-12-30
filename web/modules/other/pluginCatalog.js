@@ -37,7 +37,11 @@
  *                  added: [{ id, labelKey, descriptionKey, default, place }],
  *                  each a switch, or with `type: 'length'`, `min`, `max` and
  *                  `hintKey` a length in seconds, set in the Edit timer window
- *                  (PLUGIN_SETTING_TYPES). `place` is one of PLUGIN_SETTING_PLACES: where in
+ *                  (PLUGIN_SETTING_TYPES). Optional `groupKey` (and `groupIcon`,
+ *                  an ICONS name): settings that share one are drawn under a
+ *                  small heading of that name, so a plugin with two parts says
+ *                  which a setting is for (Task Timer's Timer and Stopwatch).
+ *                  Settings of one group sit next to each other in the list. `place` is one of PLUGIN_SETTING_PLACES: where in
  *                  the app the switch is offered, beside the app's own switches
  *                  of the same kind. Not in Customize Task Buttons: that window
  *                  chooses which buttons a task has, and a plugin's settings are
@@ -121,7 +125,9 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
                 max: LIMITS.TASK_TIMER_COUNTDOWN_MAX_S,
                 // The line under the boxes in the Edit timer window it opens.
                 hintKey: 'plugin.taskTimerDefaultLengthHint',
-                place: PLUGIN_SETTING_PLACES.SETTINGS
+                place: PLUGIN_SETTING_PLACES.SETTINGS,
+                groupKey: 'plugin.taskTimerGroupTimer',
+                groupIcon: 'hourglass'
             }),
             // On (the default): Timer ▶ starts the task's Stopwatch too, and
             // the Timer's pause (or Reset) pauses it; the Stopwatch's pause
@@ -132,17 +138,22 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
                 labelKey: 'plugin.taskTimerLinkStopwatch',
                 descriptionKey: 'plugin.taskTimerLinkStopwatchDescription',
                 default: true,
-                place: PLUGIN_SETTING_PLACES.SETTINGS
+                place: PLUGIN_SETTING_PLACES.SETTINGS,
+                groupKey: 'plugin.taskTimerGroupTimer',
+                groupIcon: 'hourglass'
             }),
-            // On: checking off the task being timed starts the next one
-            // (taskTimerPlugin.js nextTaskFor). Off: the timer stops with it.
+            // On: checking off the task being timed starts the next one: its
+            // Stopwatch, and its Timer if it has one; a Timer moving on alone
+            // skips to the next task that has a Timer (taskTimerPlugin.js
+            // nextTaskFor, taskTimerModel taskCompleted). Off: both stop with it.
             Object.freeze({
                 id: 'startNextTask',
                 labelKey: 'plugin.taskTimerStartNext',
                 descriptionKey: 'plugin.taskTimerStartNextDescription',
                 default: false,
                 // What the timer does, so with the app's own behaviour switches.
-                place: PLUGIN_SETTING_PLACES.SETTINGS
+                place: PLUGIN_SETTING_PLACES.SETTINGS,
+                groupKey: 'plugin.taskTimerGroupBoth'
             })
         ])
     }),

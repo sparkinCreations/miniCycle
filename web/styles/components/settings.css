@@ -321,6 +321,28 @@
     margin-top: var(--space-1);
 }
 
+/* Settings → Plugins: the heading over one part of a plugin's settings
+   (Task Timer's "Timer", "Stopwatch and Timer"), under the group's own. */
+.settings-plugin-subheading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin: var(--space-3) 0 var(--space-1);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+    color: var(--pref-modal-text, var(--theme-modal-text, var(--color-gray-600)));
+}
+
+.settings-plugin-subheading:first-child {
+    margin-top: var(--space-1);
+}
+
+.settings-plugin-subheading .icon {
+    display: inline-flex;
+    width: 1em;
+    height: 1em;
+}
+
 /* One setting with a switch per view (Open the Add Task Bar on New Routines):
    the two switches side by side under its name, as the radio pair above it. */
 .settings-switch-row {

@@ -321,7 +321,7 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     cursor: pointer;
     padding: 0;
     transition: background var(--transition-fast) ease;
-    width: 44px;
+    width: var(--task-three-dots-width);
     display: flex;
     align-items: center;
     justify-content: center;

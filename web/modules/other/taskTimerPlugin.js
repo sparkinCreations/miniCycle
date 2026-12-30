@@ -55,7 +55,7 @@
  * @module other/taskTimerPlugin
  */
 
-import { DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS, MEDIA_QUERIES, SOUNDS, UI_TIMEOUTS } from '../core/constants.js';
+import { DOM_CLASSES, DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, INTERVALS, LIMITS, MEDIA_QUERIES, SOUNDS, UI_TIMEOUTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine, getCycleMode } from '../utils/cycleMode.js';
@@ -70,8 +70,8 @@ import {
     clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote, markStopwatchNoteSeen, hasSeenStopwatchNote, markNoticeHintSeen, hasSeenNoticeHint,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
     isCycleClockRunning, hasOpenTiming, hasTodoTiming, isButtonShown, setButtonShown, TIMER_BUTTON,
-    countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownLength, isCountdownRunning, isCountdownStarted, getCountdownRemaining,
-    armCountdown, pauseCountdown, resetCountdown, getRunningCountdown, isCountdownAlerted, markCountdownAlerted,
+    countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownLength, isCountdownRunning, isTimedCycle, isCountdownStarted, getCountdownRemaining,
+    armCountdown, pauseCountdown, resetCountdown, getRunningCountdown, countdownResults, isCountdownAlerted, markCountdownAlerted,
     listCycles, listTodoDone, summarizeTasks, cycleCoverage, formatDuration
 } from './taskTimerModel.js';
 
@@ -333,6 +333,8 @@ export function createTaskTimer(host, env = {}) {
     let historyRoot = null;
     let historyParts = null;
     let historyShown = LIMITS.TASK_TIMER_HISTORY_PAGE;
+    /** The To-Do section's ⓘ note is open: kept across refills of the Times tab. */
+    let todoInfoOpen = false;
     /** The Help window line; one element for the life of the plugin, redrawn in place. */
     let line = null;
     /** What the tick rewrites in the line: { routineId, cycle, elapsed }. */
@@ -505,8 +507,14 @@ export function createTaskTimer(host, env = {}) {
      */
     const pressPauses = (ctx, countdown) => (countdown ? isCountingDown(ctx) : isTaskRunning(ctx));
 
-    /** Timer Also Starts the Stopwatch (Settings): on unless the user turned it off. */
-    const timerStartsStopwatch = () => host.getSetting(TASK_TIMER_LINK_SETTING, true) !== false;
+    /**
+     * Timer Also Starts the Stopwatch (Settings, on unless turned off), in a
+     * routine that shows the Stopwatch: where it is hidden, a Timer only
+     * counts down and records nothing (the owner's call, Dec 2026: time
+     * quietly recorded by a Stopwatch nobody can see surprised).
+     */
+    const timerStartsStopwatch = (routineId) => host.getSetting(TASK_TIMER_LINK_SETTING, true) !== false
+        && isButtonShown(read(), routineId, TIMER_BUTTON.STOPWATCH);
     /** True when the Stopwatch is timing this task (in `data`, inside a mutate). */
     const stopwatchOn = (data, { routineId, taskId }) => getRunningTask(data, routineId)?.taskId === taskId;
 
@@ -523,7 +531,7 @@ export function createTaskTimer(host, env = {}) {
      */
     async function toggleCountdown(ctx) {
         if (unloaded) return;
-        const linked = timerStartsStopwatch();
+        const linked = timerStartsStopwatch(ctx.routineId);
         if (isCountingDown(ctx)) {
             await mutate(data => {
                 const at = now();
@@ -548,7 +556,7 @@ export function createTaskTimer(host, env = {}) {
             const started = linked && startTask(data, {
                 ...ctx, text: typeof task.text === 'string' ? task.text : '', now: at, mode: modeOf(ctx.routineId)
             });
-            armed = armCountdown(data, { ...ctx, now: at });
+            armed = armCountdown(data, { ...ctx, now: at, seconds: countdownSeconds(ctx), text: typeof task.text === 'string' ? task.text : '' });
             return armed || started;
         });
         if (armed) await hintAtSystemNotices();
@@ -643,7 +651,7 @@ export function createTaskTimer(host, env = {}) {
      */
     async function resetCountdownOf(ctx) {
         if (unloaded) return;
-        const linked = timerStartsStopwatch();
+        const linked = timerStartsStopwatch(ctx.routineId);
         await enqueue(() => mutate(data => {
             const stopped = linked && isCountdownRunning(data, ctx.routineId, ctx.taskId) && stopwatchOn(data, ctx)
                 && pauseTask(data, { now: now(), clockFollowsTask: clockFollowsTask() });
@@ -786,7 +794,7 @@ export function createTaskTimer(host, env = {}) {
         const countdown = options.countdown === true;
         const toggle = () => (countdown ? toggleCountdown(ctx) : toggleTask(ctx));
         // A Timer that starts no Stopwatch has nothing to do with an interrupted run: no question.
-        if (!awaitingResume || (countdown && !timerStartsStopwatch())) {
+        if (!awaitingResume || (countdown && !timerStartsStopwatch(ctx.routineId))) {
             await enqueue(toggle);
             return;
         }
@@ -905,16 +913,24 @@ export function createTaskTimer(host, env = {}) {
         if (!done || !host.isShownInRoutine(done.routineId)) return null;
         const state = host.getState();
         const routine = getRoutine(state, done.routineId);
+        const timersShown = isButtonShown(read(), done.routineId, TIMER_BUTTON.COUNTDOWN);
+        const hasTimerOn = (task) => timersShown && hasCountdown(host.getTaskData(done.routineId, task.id));
+        // The Stopwatch timing the task checked off goes to the very next
+        // task, which it can time whatever it is. A Timer moving on alone
+        // (the Stopwatch hidden or not started) skips to the next task that
+        // has a Timer: one without has nothing to start (the owner's call,
+        // Dec 2026). None further on: timing stops, as at the list's end.
+        const stopwatchOnDone = !!timed && timed.routineId === done.routineId && timed.taskId === done.taskId;
         const next = nextOpenTaskInView(routine && Array.isArray(routine.tasks) ? routine.tasks : [],
-            readRoutineView(state, done.routineId), done.taskId);
+            readRoutineView(state, done.routineId), done.taskId, stopwatchOnDone ? null : hasTimerOn);
         return next ? {
             routineId: done.routineId, afterTaskId: done.taskId, taskId: next.id, text: String(next.text || ''),
-            // A Timer counting goes on to the next task's Timer — where the routine shows that button
-            // and that task has one —
-            // and, with Timer Also Starts the Stopwatch, starts the next task's Stopwatch as it would by hand.
-            countdown: isButtonShown(read(), done.routineId, TIMER_BUTTON.COUNTDOWN)
-                && hasCountdown(host.getTaskData(done.routineId, next.id)),
-            linked: timerStartsStopwatch()
+            // The next task's Timer starts too where the routine shows that
+            // button and that task has one; with Timer Also Starts the
+            // Stopwatch, it starts the next task's Stopwatch as it would by hand.
+            countdown: hasTimerOn(next),
+            seconds: countdownSeconds({ routineId: done.routineId, taskId: next.id }),
+            linked: timerStartsStopwatch(done.routineId)
         } : null;
     }
 
@@ -1212,7 +1228,8 @@ export function createTaskTimer(host, env = {}) {
         const asking = awaitingResume && !!run && run.routineId === routineId;
         const todoMode = inTodoMode(routineId);
         const open = todoMode ? hasTodoTiming(data, routineId) : hasOpenTiming(data, routineId);
-        const last = open || todoMode ? null : listCycles(data, routineId)[0];
+        // A cycle of Timers only has no time to say "took" about.
+        const last = open || todoMode ? null : listCycles(data, routineId).find(isTimedCycle) || null;
         if (!asking && !open && !last) {
             display = null;
             return null;
@@ -1267,7 +1284,7 @@ export function createTaskTimer(host, env = {}) {
     function describeCompletedCycle({ routineId, cycleNumber }) {
         if (unloaded || inTodoMode(routineId)) return null;
         const last = listCycles(read(), routineId)[0];
-        if (!last || last.endReason !== END_REASON.CYCLE_COMPLETED || last.cycleNumber !== cycleNumber) return null;
+        if (!last || !isTimedCycle(last) || last.endReason !== END_REASON.CYCLE_COMPLETED || last.cycleNumber !== cycleNumber) return null;
         return getLabel('plugin.taskTimerCelebrationTime', { vars: { time: formatDuration(last.elapsedMs) } });
     }
 
@@ -1500,28 +1517,65 @@ export function createTaskTimer(host, env = {}) {
             play.setAttribute('title', playLabel);
         }
         play.setAttribute('aria-pressed', String(counting));
-        const name = getLabel(over ? 'plugin.taskTimerCountdownOver' : 'plugin.taskTimerCountdownLeft');
-        if (time.getAttribute('aria-label') !== name) time.setAttribute('aria-label', name);
         // Counting down, a part second shows as the whole one still to go, so
         // 0:00 comes exactly at zero; past it, the whole seconds over.
         const text = over ? `+${formatDuration(-remaining)}` : formatDuration(Math.ceil(remaining / 1000) * 1000);
+        time = countdownTime(time, !started);
+        const name = started
+            ? getLabel(over ? 'plugin.taskTimerCountdownOver' : 'plugin.taskTimerCountdownLeft')
+            : getLabel('plugin.taskTimerEditTimerAria', { vars: { time: text } });
+        if (time.getAttribute('aria-label') !== name) time.setAttribute('aria-label', name);
         if (time.textContent !== text) time.textContent = text;
 
-        const action = started ? COUNTDOWN_ACTION.RESET : COUNTDOWN_ACTION.SET;
-        const label = started ? getLabel('plugin.taskTimerReset')
-            : getLabel('plugin.taskTimerEditTimer');
-        const aria = started
-            ? getLabel('plugin.taskTimerResetAria', { vars: { time: formatDuration(seconds * 1000) } })
-            : getLabel('plugin.taskTimerEditTimer');
-        if (button.dataset.taskTimerCountdown !== action) button.dataset.taskTimerCountdown = action;
+        resetButtonState(button, play, started, seconds);
+        note.classList.toggle(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING, counting);
+        note.classList.toggle(DOM_CLASSES.TASK_TIMER_COUNTDOWN_OVER, over);
+        return note;
+    }
+
+    /**
+     * The countdown's time. Before the Timer starts it is the control that
+     * edits it (the owner's call, Dec 2026: tap the 5:00 rather than an
+     * Edit timer button), a button with the Set action and a dotted
+     * underline (task-timer.css); once started, plain text again, a timer
+     * (its length cannot change mid-run: History keeps the length it started
+     * at). Swapped in place when that changes.
+     * @param {HTMLElement} time - The element drawn now
+     * @param {boolean} editable
+     * @returns {HTMLElement} The element to draw into
+     */
+    function countdownTime(time, editable) {
+        if ((time.tagName === 'BUTTON') === editable) return time;
+        let next;
+        if (editable) {
+            next = el('button', `${DOM_CLASSES.TASK_TIMER_TIME} ${DOM_CLASSES.TASK_TIMER_COUNTDOWN_EDIT}`);
+            next.type = 'button';
+            next.dataset.taskTimerCountdown = COUNTDOWN_ACTION.SET;
+            next.setAttribute('title', getLabel('plugin.taskTimerEditTimer'));
+        } else {
+            next = timeElement('', '');
+        }
+        time.replaceWith(next);
+        return next;
+    }
+
+    /**
+     * The note's second button, Reset: shown only once the Timer has started
+     * (before then the time itself edits it). When a reset hides it while it
+     * holds the keyboard focus, the focus goes to the play button beside it.
+     */
+    function resetButtonState(button, play, started, seconds) {
+        const hadFocus = typeof document !== 'undefined' && document.activeElement === button;
+        if (button.dataset.taskTimerCountdown !== COUNTDOWN_ACTION.RESET) button.dataset.taskTimerCountdown = COUNTDOWN_ACTION.RESET;
+        const label = getLabel('plugin.taskTimerReset');
         if (button.textContent !== label) button.textContent = label;
+        const aria = getLabel('plugin.taskTimerResetAria', { vars: { time: formatDuration(seconds * 1000) } });
         if (button.getAttribute('aria-label') !== aria) {
             button.setAttribute('aria-label', aria);
             button.setAttribute('title', aria);
         }
-        note.classList.toggle(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING, counting);
-        note.classList.toggle(DOM_CLASSES.TASK_TIMER_COUNTDOWN_OVER, over);
-        return note;
+        button.classList.toggle(DOM_CLASSES.HIDDEN, !started);
+        if (!started && hadFocus) play.focus({ preventScroll: true });
     }
 
     // ------------------------------------------------------------------
@@ -1533,18 +1587,107 @@ export function createTaskTimer(host, env = {}) {
     }
 
     /**
+     * How a Timer went, for History: "Timer 5:00 · 1:12 left", or past its
+     * length "Timer 5:00 · 0:42 over" (taskTimerModel countdownResults).
+     * @param {{lengthS: number, spentMs: number}|null} result
+     * @returns {HTMLElement|null}
+     */
+    function timerResult(result) {
+        if (!result || !Number.isFinite(result.lengthS) || !Number.isFinite(result.spentMs)) return null;
+        const leftMs = result.lengthS * 1000 - result.spentMs;
+        const vars = { length: formatDuration(result.lengthS * 1000), time: formatDuration(Math.abs(leftMs)) };
+        const line = el('span', DOM_CLASSES.TASK_TIMER_TASK_COUNTDOWN);
+        line.append(historyIcon('hourglass'),
+            getLabel(leftMs < 0 ? 'plugin.taskTimerResultOver' : 'plugin.taskTimerResultLeft', { vars }));
+        return line;
+    }
+
+    /**
+     * Which clock a History time is from (Dec 2026, the owner's call: the
+     * two must read apart): the row's own icons, a clock for the Stopwatch,
+     * an hourglass for the Timer. Decoration only: the words beside them
+     * already name the part ("Stopwatch paused", "Timer 5:00 · …").
+     */
+    function historyIcon(name) {
+        const icon = el('span', `${DOM_CLASSES.ICON} ${DOM_CLASSES.TASK_TIMER_HISTORY_ICON}`);
+        icon.setAttribute('aria-hidden', 'true');
+        icon.appendChild(createIconElement(name));
+        return icon;
+    }
+
+    /** A Stopwatch time in History: the clock icon, then the time. */
+    function stopwatchTime(ms) {
+        const time = el('span', DOM_CLASSES.TASK_TIMER_HISTORY_TIME);
+        time.append(historyIcon('clock'), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(ms)));
+        return time;
+    }
+
+    /**
+     * One task in an opened cycle: its name, why its timing ended, its
+     * time, and on a line of its own how its Timer went, if it had one — none for a task the
+     * Stopwatch did not time (`elapsedMs` null), drawn as untimed.
+     */
+    function taskRow(text, reason, elapsedMs, timer) {
+        const item = el('li', elapsedMs === null ? `${DOM_CLASSES.TASK_TIMER_TASK_ROW} ${DOM_CLASSES.TASK_TIMER_TASK_UNTIMED}` : DOM_CLASSES.TASK_TIMER_TASK_ROW);
+        const name = el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, text || getLabel('plugin.taskTimerUnnamedTask'));
+        item.append(name, el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, reason));
+        if (elapsedMs !== null) item.appendChild(stopwatchTime(elapsedMs));
+        const result = timerResult(timer);
+        if (result) item.appendChild(result);
+        return item;
+    }
+
+    /** A record's Timer results ({ [taskId]: result }), or none. */
+    const timersOf = (record) => (record && record.timers && typeof record.timers === 'object' ? record.timers : {});
+    const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+    /**
+     * The To-Do section's title with an ⓘ (the shared .info-btn, as Stats'
+     * "what counts toward badges"): a tap shows, under the title, what Time
+     * on your list (the Help window's and the strip's To-Do time) counts and
+     * what clearing does to it. A hint the user opens, not a paragraph always
+     * there (the owner's call, Dec 2026).
+     * @returns {HTMLElement[]} The title, then the note
+     */
+    function todoSectionHead() {
+        const title = sectionTitle('plugin.taskTimerTodoSection');
+        const label = getLabel('plugin.taskTimerTodoInfoAria');
+        const info = el('button', DOM_CLASSES.INFO_BTN);
+        info.type = 'button';
+        info.dataset.timerAction = 'todo-info';
+        info.setAttribute('aria-label', label);
+        info.title = label;
+        info.setAttribute('aria-expanded', String(todoInfoOpen));
+        info.setAttribute('aria-controls', DOM_IDS.TASK_TIMER_TODO_INFO);
+        const icon = el('span', DOM_CLASSES.ICON);
+        icon.setAttribute('aria-hidden', 'true');
+        icon.appendChild(createIconElement('info-circle'));
+        info.appendChild(icon);
+        title.appendChild(info);
+        const note = el('p', DOM_CLASSES.TASK_TIMER_HISTORY_NOTE, getLabel('plugin.taskTimerTodoExplain'));
+        note.id = DOM_IDS.TASK_TIMER_TODO_INFO;
+        note.hidden = !todoInfoOpen;
+        return [title, note];
+    }
+
+    /**
      * The To-Do section: the tasks still in the list that have a time, then
      * the tasks that left it, newest first.
      */
     function todoList(data, routineId, at, shown) {
         const list = el('ul', `${DOM_CLASSES.TASK_TIMER_TASK_LIST} ${DOM_CLASSES.TASK_TIMER_TODO_LIST}`);
-        const row = (text, when, note, elapsedMs) => {
+        // elapsedMs null: no Stopwatch time (a Timer filed alone), so no time.
+        const row = (text, when, note, elapsedMs, timer = null) => {
             const item = el('li', DOM_CLASSES.TASK_TIMER_TASK_ROW);
             const name = el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, text || getLabel('plugin.taskTimerUnnamedTask'));
             if (when) name.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_WHEN, when));
-            item.append(name, el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, note), el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(elapsedMs)));
+            item.append(name, el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, note));
+            if (elapsedMs !== null) item.appendChild(stopwatchTime(elapsedMs));
+            const result = timerResult(timer);
+            if (result) item.appendChild(result);
             list.appendChild(item);
         };
+        const live = countdownResults(data, routineId, at);
         const todo = data && data.todo && typeof data.todo === 'object'
             && Object.prototype.hasOwnProperty.call(data.todo, routineId) ? data.todo[routineId] : null;
         const inList = summarizeTasks(todo || {});
@@ -1553,10 +1696,12 @@ export function createTaskTimer(host, env = {}) {
             inList.push({ taskId: runningTask.taskId, text: runningTask.text, elapsedMs: 0 });
         }
         for (const entry of inList) {
-            row(entry.text, '', getLabel('plugin.taskTimerInList'), getTodoTaskElapsed(data, routineId, entry.taskId, at));
+            row(entry.text, '', getLabel('plugin.taskTimerInList'), getTodoTaskElapsed(data, routineId, entry.taskId, at),
+                own(live, entry.taskId) ? live[entry.taskId] : null);
         }
         for (const record of listTodoDone(data, routineId).slice(0, shown)) {
-            row(record.text, formatWhen(record.closedAt), reasonLabel(record.endReason), record.elapsedMs);
+            row(record.text, formatWhen(record.closedAt), reasonLabel(record.endReason),
+                record.timersOnly === true ? null : record.elapsedMs, record.timer || null);
         }
         return list;
     }
@@ -1582,30 +1727,34 @@ export function createTaskTimer(host, env = {}) {
         }
         summary.appendChild(heading);
         const total = el('span', DOM_CLASSES.TASK_TIMER_CYCLE_TOTAL);
-        total.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(elapsedMs)));
+        // A cycle of Timers only has no time of its own (record.timersOnly).
+        if (record.timersOnly === true) total.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_NOTE, getLabel('plugin.taskTimerTimersOnly')));
+        else total.appendChild(stopwatchTime(elapsedMs));
         if (note) total.appendChild(el('span', DOM_CLASSES.TASK_TIMER_CYCLE_NOTE, note));
         summary.appendChild(total);
         details.appendChild(summary);
 
         const rows = summarizeTasks(record);
         const untimed = coverage ? coverage.untimed : [];
-        if (rows.length === 0 && untimed.length === 0) {
+        const timers = timersOf(record);
+        // Timers on tasks the Stopwatch did not time and the cycle's list does
+        // not name: their own rows, so every Timer's result is shown.
+        const shownIds = new Set([...rows.map(r => r.taskId), ...untimed.map(t => t.taskId)]);
+        const timerOnly = Object.keys(timers).filter(id => !shownIds.has(id));
+        if (rows.length === 0 && untimed.length === 0 && timerOnly.length === 0) {
             details.appendChild(el('p', DOM_CLASSES.TASK_TIMER_CYCLE_EMPTY, getLabel('plugin.taskTimerNoTaskTimes')));
         } else {
             const list = el('ul', DOM_CLASSES.TASK_TIMER_TASK_LIST);
+            const timerOf = (taskId) => (own(timers, taskId) ? timers[taskId] : null);
             for (const row of rows) {
-                const item = el('li', DOM_CLASSES.TASK_TIMER_TASK_ROW);
-                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, row.text || getLabel('plugin.taskTimerUnnamedTask')));
-                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, reasonLabel(row.endReason)));
-                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TIME, formatDuration(row.elapsedMs)));
-                list.appendChild(item);
+                list.appendChild(taskRow(row.text, reasonLabel(row.endReason), row.elapsedMs, timerOf(row.taskId)));
             }
-            // The tasks the cycle did without a timer: named, with no time.
+            // The tasks the cycle did without the Stopwatch: named, with no time.
             for (const task of untimed) {
-                const item = el('li', `${DOM_CLASSES.TASK_TIMER_TASK_ROW} ${DOM_CLASSES.TASK_TIMER_TASK_UNTIMED}`);
-                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_NAME, task.text || getLabel('plugin.taskTimerUnnamedTask')));
-                item.appendChild(el('span', DOM_CLASSES.TASK_TIMER_TASK_REASON, getLabel('plugin.taskTimerNotTimed')));
-                list.appendChild(item);
+                list.appendChild(taskRow(task.text, getLabel('plugin.taskTimerNotTimed'), null, timerOf(task.taskId)));
+            }
+            for (const taskId of timerOnly) {
+                list.appendChild(taskRow(timers[taskId].text, getLabel('plugin.taskTimerNotTimed'), null, timers[taskId]));
             }
             details.appendChild(list);
         }
@@ -1634,7 +1783,7 @@ export function createTaskTimer(host, env = {}) {
             tasks[task.taskId] = task.text || '';
         }
         const run = currentRun(data);
-        return { startedAt: open ? open.startedAt : (run ? run.startedAt : at), segments, tasks };
+        return { startedAt: open ? open.startedAt : (run ? run.startedAt : at), segments, tasks, timers: countdownResults(data, routineId, at) };
     }
 
     /** True when a routine has anything for the Times tab: a cycle being timed, a finished one, or To-Do times. */
@@ -1693,7 +1842,7 @@ export function createTaskTimer(host, env = {}) {
         const hasTodo = hasTodoTiming(data, routineId) || todoDone.length > 0;
         const entries = [];
         if (hasTodo) {
-            const todoSection = [sectionTitle('plugin.taskTimerTodoSection'), todoList(data, routineId, at, historyShown)];
+            const todoSection = [...todoSectionHead(), todoList(data, routineId, at, historyShown)];
             const cycleSection = cycleEntries.length > 0 ? [sectionTitle('plugin.taskTimerCyclesSection'), ...cycleEntries] : [];
             if (inTodoMode(routineId)) entries.push(...todoSection, ...cycleSection);
             else entries.push(...cycleSection, ...todoSection);
@@ -1719,6 +1868,13 @@ export function createTaskTimer(host, env = {}) {
                 break;
             case 'delete': removeHistory(historyRoot.dataset.routineId); break;
             case 'clear-cycle': clearCycle(historyRoot.dataset.routineId); break;
+            case 'todo-info': {
+                todoInfoOpen = !todoInfoOpen;
+                const note = historyRoot.querySelector(`#${DOM_IDS.TASK_TIMER_TODO_INFO}`);
+                if (note) note.hidden = !todoInfoOpen;
+                button.setAttribute('aria-expanded', String(todoInfoOpen));
+                break;
+            }
             default: break;
         }
     }
@@ -1808,6 +1964,11 @@ export function createTaskTimer(host, env = {}) {
             id: TASK_TIMER_OPTION_ID,
             // A plain play / pause again (Dec 2026): its clock mark told it from
             // the Timer's play, and the Timer's play is on its countdown now.
+            // The Task panel draws it as its icons: a clock, then a smaller
+            // play (the two-icon standard), not "Start stopwatch" (the
+            // owner's call, Dec 2026); running, the time and a round pause.
+            panelIconOnly: true,
+            panelMarkIcon: 'clock',
             icon: (ctx) => (isTaskRunning(ctx) ? 'pause' : 'play'),
             labelKey: (ctx) => (isTaskRunning(ctx) ? 'plugin.taskTimerPause' : 'plugin.taskTimerStart'),
             isPressed: (ctx) => isTaskRunning(ctx),
@@ -1828,6 +1989,8 @@ export function createTaskTimer(host, env = {}) {
             isPressed: (ctx) => hasTimer(ctx),
             noteId: TASK_TIMER_COUNTDOWN_NOTE_ID,
             noteHidesButton: true,
+            // On the Task panel a round hourglass, not "Add timer".
+            panelIconOnly: true,
             // Not through the queue itself: it asks (a dialog the queue must not
             // wait on) and its Reset is queued (resetCountdownOf).
             onClick: (ctx) => toggleTimerOnTask(ctx),

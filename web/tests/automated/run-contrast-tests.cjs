@@ -1445,21 +1445,22 @@ async function runTaskTimerPass(page, serious) {
             // The timed task's row: the page may be scrolled down to the Help window.
             await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), NOTE);
             await measure(`${theme.name} / task time`, NOTE, 1);
-            // The Timer's countdown on the same row: its time and its Set timer /
-            // Reset button (Dec 2026). A second .task-timer-note, so NOTE never reaches it.
-            await measure(`${theme.name} / countdown`, COUNTDOWN, 2);
+            // The Timer's countdown on the same row, not started: its time, which
+            // is the Edit timer control (dotted underline; Reset shows only once
+            // it starts, Dec 2026). A second .task-timer-note, so NOTE never reaches it.
+            await measure(`${theme.name} / countdown`, COUNTDOWN, 1);
             await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), LINE);
             await enterFocus(page);
             await lineBack();
             await measure(`${theme.name} / timer line (Focus View)`, LINE, 3);
             await leaveFocus(page);
         }
-        // The Set timer dialog (Dec 2026), opened with the row's own Set timer
-        // button, in light and dark like every other dialog.
+        // The Edit timer dialog (Dec 2026), opened by pressing the row's
+        // countdown time, in light and dark like every other dialog.
         for (const theme of THEMES.slice(0, 2)) {
             await useTheme(theme);
             await page.evaluate(s => document.querySelector(s)?.scrollIntoView({ block: 'center' }), COUNTDOWN);
-            await page.evaluate(s => document.querySelector(`${s} .task-timer-countdown-btn`).click(), COUNTDOWN);
+            await page.evaluate(s => document.querySelector(`${s} button.task-timer-countdown-edit`).click(), COUNTDOWN);
             await page.waitForSelector(SET_DIALOG, { timeout: 10000 });
             await page.waitForTimeout(400);
             await measure(`${theme.name} / Set timer dialog`, SET_DIALOG, 8);

@@ -883,6 +883,105 @@ export async function runFocusTaskPanelTests(resultsDiv) {
         } finally { panel?.destroy(); unregisterOption(); unregisterNote(); host.remove(); }
     });
 
+    await test('panelIconOnly / panelMarkIcon: a definition with bad values is refused', async () => {
+        const base = { pluginId: 'demo', icon: 'play', labelKey: 'plugin.taskTimerStart', onClick: () => {} };
+        const bad = [
+            { id: 'demo.bad1', panelIconOnly: 'yes' },
+            { id: 'demo.bad2', panelMarkIcon: 'clock' },                       // a mark needs panelIconOnly
+            { id: 'demo.bad3', panelIconOnly: true, panelMarkIcon: 7 }
+        ];
+        for (const fields of bad) {
+            let refused = false;
+            let unregister = null;
+            try { unregister = registerTaskOption({ ...base, ...fields }); } catch { refused = true; }
+            if (unregister) unregister();
+            if (!refused) throw new Error(`accepted ${JSON.stringify(fields)}`);
+        }
+        const unregister = registerTaskOption({ ...base, id: 'demo.good', panelIconOnly: true, panelMarkIcon: 'clock' });
+        unregister();
+    });
+
+    await test('panelIconOnly: icons without the label, named by aria-label; a mark makes a pill that becomes a round icon beside its note; one icon is round', async () => {
+        const host = buildPanelFixture();
+        const times = { a: 0 };
+        const unregisterNote = registerTaskNote({
+            id: 'demo.time', pluginId: 'demo',
+            render: ({ taskId }, existing) => {
+                if (!times[taskId]) return null;
+                const note = existing || document.createElement('span');
+                note.textContent = '0:03';
+                return note;
+            }
+        });
+        const unregisterPlay = registerTaskOption({
+            id: 'demo.play', pluginId: 'demo', noteId: 'demo.time', panelIconOnly: true, panelMarkIcon: 'clock',
+            icon: 'play', labelKey: 'plugin.taskTimerStart', onClick: (ctx) => { times[ctx.taskId] = 3; }
+        });
+        const unregisterAdd = registerTaskOption({
+            id: 'demo.add', pluginId: 'demo', panelIconOnly: true,
+            icon: 'hourglass', labelKey: 'plugin.taskTimerAddTimer', onClick: () => {}
+        });
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+        let panel = null;
+        try {
+            const made = await makeManager(withDemoPlugin(makeState([T('a')])));
+            panel = made.panel;
+            await settle();
+            const play = () => host.querySelector('#focus-task-plugin-actions [data-plugin-option="demo.play"]');
+            const add = host.querySelector('#focus-task-plugin-actions [data-plugin-option="demo.add"]');
+            if (play().textContent.trim() !== '') throw new Error('the label is drawn');
+            if (play().getAttribute('aria-label') !== getLabel('plugin.taskTimerStart') || play().title !== getLabel('plugin.taskTimerStart')) throw new Error('not named');
+            if (play().querySelectorAll('.icon').length !== 2 || !play().querySelector('.plugin-task-btn-mark')) throw new Error('the clock mark and the play are not both drawn');
+            if (play().classList.contains('btn-icon')) throw new Error('with a mark, before its note, it is a pill, not round');
+            if (!add.classList.contains('btn-icon') || add.getAttribute('aria-label') !== getLabel('plugin.taskTimerAddTimer')) throw new Error('one icon alone: round and named');
+            play().click();
+            await settle();
+            made.AppState._emit(made.AppState.get(), made.AppState.get());
+            await settle();
+            if (!play().classList.contains('btn-icon')) throw new Error('beside its time it is the round icon');
+            // The mark's hiding is the panel's CSS: load it for this check.
+            const css = document.createElement('link');
+            css.rel = 'stylesheet';
+            css.href = '../styles/components/focus-task-panel.css';
+            await new Promise((resolve, reject) => { css.onload = resolve; css.onerror = reject; document.head.appendChild(css); });
+            try {
+                if (getComputedStyle(play().querySelector('.plugin-task-btn-mark')).display !== 'none') throw new Error('the mark shows beside the time');
+            } finally { css.remove(); }
+        } finally { panel?.destroy(); unregisterAdd(); unregisterPlay(); unregisterNote(); host.remove(); }
+    });
+
+    await test('a note drawn before its button\'s slot existed moves beside the button once the slot is made (reload into the Task panel)', async () => {
+        const host = buildPanelFixture();
+        const unregisterNote = registerTaskNote({
+            id: 'demo.time', pluginId: 'demo',
+            render: (ctx, existing) => {
+                const note = existing || document.createElement('span');
+                note.textContent = '0:07';
+                return note;
+            }
+        });
+        let unregisterOption = () => {};
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+        let panel = null;
+        try {
+            // The card is drawn while the plugin's note is known but its button is not yet:
+            // the note has nowhere but the line under the name.
+            const made = await makeManager(withDemoPlugin(makeState([T('a')])));
+            panel = made.panel;
+            if (!host.querySelector('.focus-task-indicators .task-note')) throw new Error('setup: the note was not drawn under the name first');
+            unregisterOption = registerTaskOption({
+                id: 'demo.play', pluginId: 'demo', noteId: 'demo.time',
+                icon: 'play', labelKey: 'plugin.taskTimerStart', onClick: () => {}
+            });
+            made.AppState._emit(made.AppState.get(), made.AppState.get());   // the next redraw makes the slot
+            await settle();
+            const slot = host.querySelector('#focus-task-plugin-actions [data-task-note-slot-for="demo.time"]');
+            if (!slot || slot.textContent !== '0:07') throw new Error('the note did not move beside its button');
+            if (host.querySelector('.focus-task-indicators .task-note')) throw new Error('the note stayed above Complete task');
+            if (host.querySelector('.focus-task-indicators .task-notes')) throw new Error('its empty line was left under the name');
+        } finally { panel?.destroy(); unregisterOption(); unregisterNote(); host.remove(); }
+    });
+
     await test('the plugin footer (Timer Strip) moves to this card while the Task panel is showing in Focus View, and back', async () => {
         const host = buildPanelFixture();
         const routineCard = document.createElement('div');

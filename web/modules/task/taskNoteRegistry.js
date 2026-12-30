@@ -143,11 +143,19 @@ function drawNote(row, def, routineId, shown) {
     }
     next.classList.add(DOM_CLASSES.TASK_NOTE);
     next.dataset.taskNote = def.id;
-    if (next === existing) return true;
-    if (existing) {
+    // A note drawn before its own slot existed sits in the notes line. On a
+    // reload into Focus View's Task panel the card is drawn before the plugin
+    // loads, the plugin's notes land in the line under the name, above
+    // Complete task, and the panel makes the slots beside its buttons after
+    // (Dec 2026). Once the slot is there, the note moves into it.
+    const own = row.querySelector(DATA_SELECTORS.taskNoteSlotFor(def.id));
+    const placed = !existing || !own || own.contains(existing);
+    if (next === existing && placed) return true;
+    if (existing && placed) {
         existing.replaceWith(next);
         return true;
     }
+    if (existing) removeNote(existing);
     const line = notesLineFor(row, def.id);
     if (!line) return false;
     // In registration order, whichever appears first (Task Timer's Stopwatch

@@ -555,6 +555,41 @@ export async function runSettingsUIManagerTests(resultsDiv) {
         }
     });
 
+    await test('Behavior → Plugins: settings of one part sit under that part\'s heading (Timer, Stopwatch and Timer)', async () => {
+        const { PLUGIN_SETTING_PLACES } = await import(`../modules/other/pluginCatalog.js?v=${cacheBuster}`);
+        const { getLabel } = await import(`../modules/labels/labelResolver.js?v=${cacheBuster}`);
+        const host = buildSettingsFixture();
+        const dialog = host.querySelector('dialog');
+        const setting = (id, groupKey, groupIcon = null) => ({ id, place: PLUGIN_SETTING_PLACES.SETTINGS, value: false, defaultValue: false,
+            labelKey: 'plugin.taskTimerStartNext', descriptionKey: 'plugin.taskTimerStartNextDescription', groupKey, groupIcon });
+        const controller = {
+            listPlugins: () => [{ id: 'taskTimer', added: true, settings: [
+                setting('a', 'plugin.taskTimerGroupTimer', 'hourglass'), setting('b', 'plugin.taskTimerGroupTimer', 'hourglass'),
+                setting('c', 'plugin.taskTimerGroupBoth')] }],
+            setSetting: async () => 'ok'
+        };
+        try {
+            mod._resetForTesting();
+            mod.setSettingsUIManagerDependencies({
+                AppState: Object.assign(appStateWith({ settings: {}, appState: { activeRoutineId: 'r1' } }),
+                    appStateWith({ settings: {}, appState: { activeRoutineId: 'r1' } })()),
+                safeAddEventListener: (el, ev, fn) => el.addEventListener(ev, fn),
+                showNotification: () => {},
+                pluginController: () => controller
+            });
+            mod.setupSettingsMenu();
+            mod.openSettingsModal({ section: 'behavior' });
+            const parts = [...document.getElementById('settings-plugin-settings').children].map(node =>
+                (node.tagName === 'H4' ? `#${node.textContent}${node.querySelector('svg') ? '+icon' : ''}` : node.querySelector('input').dataset.pluginSetting));
+            const want = [`#${getLabel('plugin.taskTimerGroupTimer')}+icon`, 'a', 'b', `#${getLabel('plugin.taskTimerGroupBoth')}`, 'c'];
+            if (parts.join('|') !== want.join('|')) throw new Error(`drawn: ${parts.join('|')}`);
+        } finally {
+            if (dialog.open) dialog.close();
+            host.remove();
+            mod._resetForTesting();
+        }
+    });
+
     await test('Behavior → Plugins: a length setting is a button showing the length; it opens Edit timer and stores the length chosen', async () => {
         const { PLUGIN_SETTING_PLACES, PLUGIN_RESULT } = await import(`../modules/other/pluginCatalog.js?v=${cacheBuster}`);
         const { getLabel } = await import(`../modules/labels/labelResolver.js?v=${cacheBuster}`);

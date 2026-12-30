@@ -544,6 +544,12 @@
      sized with --btn-icon-size); the tap area stays --btn-touch-target. The
      Task panel's play / pause beside the time (Dec 2026). */
   --btn-icon-size-small: 36px;
+  /* A control on a task ROW's notes line, under the task's name (Task
+     Timer's play / pause and Edit timer): drawn about the height of the
+     line's text, so the line does not outweigh the name above it (the
+     owner's call, Dec 2026: 36px and 32px read too big). The tap area stays
+     --btn-touch-target. */
+  --btn-row-control-size: 28px;
 
   /* A task row's checkbox (task-list.css) and where the task's text starts
      after it: the lines under the text (the due date, plugin notes) are set in
@@ -555,6 +561,9 @@
   --task-checkbox-margin-left: var(--space-1);
   --task-checkbox-margin-right: var(--space-2-5);
   --task-content-gap: var(--space-2-5);
+  /* The ⋯ button's column at a task's right edge (task-options.css), which
+     the notes line under the name keeps clear of (task-list.css). */
+  --task-three-dots-width: 44px;
   --task-text-indent: calc(var(--task-checkbox-margin-left) + var(--task-checkbox-size) + var(--task-checkbox-margin-right) + var(--task-content-gap));
 
   /* ═══════════════════════════════════════════════════════════════════════════
@@ -579,6 +588,10 @@
   --task-option-icon: 14px;               /* every option's icon, and the +/- */
   --task-option-mark-icon: 13px;          /* a two-icon tab's first: the Task Timer's clock / hourglass */
   --task-option-mark-action-icon: 10px;   /* …and its second: play / pause */
+  /* The Focus View Task panel's plugin buttons, 28px tall (--btn-row-control-size): */
+  --focus-task-mark-icon: 16px;           /* the Stopwatch pill's clock */
+  --focus-task-mark-action-icon: 12px;    /* …and its play */
+  --focus-task-round-icon: 16px;          /* a lone icon in its circle (Add timer's hourglass), with room around it */
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;

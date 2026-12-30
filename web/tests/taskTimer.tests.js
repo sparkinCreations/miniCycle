@@ -22,7 +22,7 @@ import {
     elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle, forgetRoutine,
     closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
     restoreTodoTask, markModeNoteSeen, hasSeenModeNote, isButtonShown, setButtonShown, showsAnyButton, TIMER_BUTTON,
-    countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownRunning, isCountdownStarted, getCountdownSpent, getCountdownRemaining,
+    countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownRunning, countdownResults, isTimedCycle, isCountdownStarted, getCountdownSpent, getCountdownRemaining,
     armCountdown, pauseCountdown, resetCountdown, getRunningCountdown, isCountdownAlerted,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, isRoutineRunning, isCycleClockRunning,
     getRunningTask, hasOpenTiming, hasTodoTiming, listCycles, listTodoDone,
@@ -290,6 +290,8 @@ export async function runTaskTimerTests(resultsDiv) {
             countdown: (taskId) => card.querySelector(`.${DOM_CLASSES.TASK}[data-task-id="${taskId}"] .${DOM_CLASSES.TASK_TIMER_COUNTDOWN}`),
             countdownTime: (taskId) => world.countdown(taskId)?.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`).textContent ?? null,
             countdownButton: (taskId) => world.countdown(taskId)?.querySelector(`.${DOM_CLASSES.TASK_TIMER_COUNTDOWN_BTN}`) ?? null,
+            /** The countdown's time while it edits the Timer (before it starts), or null. */
+            countdownEdit: (taskId) => world.countdown(taskId)?.querySelector(`button.${DOM_CLASSES.TASK_TIMER_COUNTDOWN_EDIT}`) ?? null,
             /** The countdown's own play / pause button. */
             countdownPlay: (taskId) => world.countdown(taskId)?.querySelector(`.${DOM_CLASSES.TASK_TIMER_COUNTDOWN_PLAY}`) ?? null,
             noteTime: (taskId) => {
@@ -895,7 +897,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(timerPicture.querySelectorAll(`.${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}`).length, 0, 'every button one icon, as the rows draw them');
         equal(!!timerPicture.querySelector(`.${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} [data-icon="hourglass"], .${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} .icon`), true, 'and the Timer\'s hourglass, pressed');
         for (const key of ['plugin.taskTimerIntroTimeBodyHover', 'plugin.taskTimerIntroTimeBodyLongPress']) {
-            if (!/Start stopwatch/.test(getLabel(key)) || /Start timer/.test(getLabel(key))) throw new Error(`${key} still names the old Start timer button`);
+            if (!/clock-and-play button/.test(getLabel(key)) || /Start (timer|stopwatch) button/.test(getLabel(key))) throw new Error(`${key} does not name the Task panel's clock-and-play button`);
         }
         const firstKey = () => intro.slides[0].bodyKey();
         await world.change(state => { state.settings = { ...state.settings, showThreeDots: true }; });
@@ -2375,7 +2377,7 @@ export async function runTaskTimerTests(resultsDiv) {
             { nextTask: { routineId: R, afterTaskId: 'task-1', taskId: 'task-2', text: 'Drink water', countdown: true } });
         equal(other.running.task.taskId, 'task-2', 'the Stopwatch goes on to the next task');
         equal(isCountdownRunning(other, R, 'task-3'), true, 'and a Timer on another task is left alone');
-        equal(isCountdownRunning(other, R, 'task-2'), false, 'the next task\'s Timer is not started by the Stopwatch');
+        equal(isCountdownRunning(other, R, 'task-2'), false, 'the next task\'s Timer waits: starting it would pause the one counting');
         const linked = ensureTimerData({});
         armCountdown(linked, { routineId: R, taskId: 'task-1', now: T0 });
         applyEvents(linked, events(T0 + MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1', mode: 'auto' }), T0 + MINUTE,
@@ -2412,6 +2414,48 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(isCountdownStarted(todo, R, 'task-1'), true, 'To-Do mode has no cycle: only Reset resets');
     });
 
+    await test('model: how each Timer went is filed with its cycle; a cycle of Timers only is filed too, and is not a timed cycle', () => {
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
+        armCountdown(data, { routineId: R, taskId: 'task-1', now: T0, seconds: 300, text: 'Stretch' });
+        equal(JSON.stringify(countdownResults(data, R, T0 + 2 * MINUTE)['task-1']), JSON.stringify({ lengthS: 300, spentMs: 2 * MINUTE, text: 'Stretch' }), 'counted to now while it counts');
+        armCountdown(data, { routineId: R, taskId: 'task-2', now: T0 + 3 * MINUTE, seconds: 60, text: 'Drink water' });   // pauses task-1 at 3:00
+        equal(finishCycle(data, { routineId: R, now: T0 + 5 * MINUTE, reason: END_REASON.ROUTINE_RESET }), true, 'filed');
+        const record = data.cycles[R][0];
+        equal(record.timers['task-1'].spentMs, 3 * MINUTE, 'task-1: 3:00 of its 5:00');
+        equal(record.timers['task-2'].spentMs, 2 * MINUTE, 'task-2: two minutes of a one-minute Timer: over');
+        equal(isTimedCycle(record), true, 'a Stopwatch time of its own');
+
+        const only = ensureTimerData({});
+        armCountdown(only, { routineId: R, taskId: 'task-1', now: T0, seconds: 300, text: 'Stretch' });
+        equal(finishCycle(only, { routineId: R, now: T0 + MINUTE, reason: END_REASON.ROUTINE_RESET }), true, 'a cycle of Timers only is filed');
+        equal(only.cycles[R][0].timersOnly, true, 'marked');
+        equal(only.cycles[R][0].timers['task-1'].text, 'Stretch', 'with the task\'s name');
+        equal(isTimedCycle(only.cycles[R][0]), false, '"Last timed cycle took" skips it');
+        const none = ensureTimerData({});
+        equal(finishCycle(none, { routineId: R, now: T0, reason: END_REASON.ROUTINE_RESET }), false, 'no Timer, no Stopwatch: nothing filed');
+    });
+
+    await test('model: a To-Do task cleared files its Timer, even alone; a cycle\'s reset taking a task off keeps its Timer for the cycle', () => {
+        const todo = ensureTimerData({});
+        armCountdown(todo, { routineId: R, taskId: 'task-1', now: T0, seconds: 300, text: 'Stretch' });
+        applyEvents(todo, events(T0 + MINUTE, 'user', { type: 'taskRemoved', taskId: 'task-1', mode: 'todo', wasCompleted: true, text: 'Stretch' }), T0 + MINUTE);
+        const filed = listTodoDone(todo, R)[0];
+        equal(filed && filed.timersOnly, true, 'filed with no Stopwatch time');
+        equal(filed.timer.spentMs, MINUTE, 'with how its Timer went');
+        equal(isCountdownStarted(todo, R, 'task-1'), false, 'and back to full length');
+
+        const deleted = ensureTimerData({});
+        armCountdown(deleted, { routineId: R, taskId: 'task-1', now: T0, seconds: 300 });
+        applyEvents(deleted, events(T0 + MINUTE, 'user', { type: 'taskRemoved', taskId: 'task-1', mode: 'auto', wasCompleted: false }), T0 + MINUTE);
+        equal(listTodoDone(deleted, R).length, 0, 'in a cycle mode a deleted task files no To-Do row');
+
+        const cycle = ensureTimerData({});
+        armCountdown(cycle, { routineId: R, taskId: 'task-1', now: T0, seconds: 300 });
+        applyEvents(cycle, events(T0 + MINUTE, 'reset', { type: 'taskRemoved', taskId: 'task-1', mode: 'auto', wasCompleted: true }), T0 + MINUTE);
+        equal(isCountdownStarted(cycle, R, 'task-1'), true, 'taken off by the cycle\'s reset: kept for the cycle to file');
+    });
+
     await test('model: a countdown armed in the stored data counts on from its start; damaged values read as none', () => {
         const data = ensureTimerData({ countdowns: { [R]: { 'task-1': { spentMs: MINUTE, armedAt: T0 } } } });
         equal(isCountdownRunning(data, R, 'task-1'), true, 'its own clock: no run needed');
@@ -2436,7 +2480,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal('countdowns' in data, false, 'Clear Timer History');
     });
 
-    await test('model: start-next: timed with the Timer, the next task starts its Timer too (where the routine shows it)', () => {
+    await test('model: start-next: the next task\'s Timer starts too when it has one, whichever clock timed this task', () => {
         for (const countdown of [true, false]) {
             const data = ensureTimerData({});
             startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
@@ -2449,8 +2493,14 @@ export async function runTaskTimerTests(resultsDiv) {
         const data = ensureTimerData({});
         startTask(data, { routineId: R, taskId: 'task-1', text: 'Stretch', now: T0 });
         applyEvents(data, events(T0 + MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1', mode: 'auto' }), T0 + MINUTE,
+            { nextTask: { routineId: R, afterTaskId: 'task-1', taskId: 'task-2', text: 'Drink water', countdown: true, seconds: 120 } });
+        equal(data.running.task.taskId, 'task-2', 'timed with the Stopwatch: the Stopwatch moves on');
+        equal(isCountdownRunning(data, R, 'task-2'), true, 'and the next task\'s Timer starts with it (the owner\'s call, Dec 2026)');
+        equal(countdownResults(data, R, T0 + 2 * MINUTE)['task-2'].lengthS, 120, 'at its own length, kept for History');
+        const idle = ensureTimerData({});
+        applyEvents(idle, events(T0 + MINUTE, 'user', { type: 'taskCompleted', taskId: 'task-1', mode: 'auto' }), T0 + MINUTE,
             { nextTask: { routineId: R, afterTaskId: 'task-1', taskId: 'task-2', text: 'Drink water', countdown: true } });
-        equal(isCountdownRunning(data, R, 'task-2'), false, 'timed with the Stopwatch: the next task\'s Timer stays');
+        equal(isCountdownRunning(idle, R, 'task-2'), false, 'a task checked off with neither clock running starts nothing');
     });
 
     // === THE TIMER ON THE PAGE ===
@@ -2486,7 +2536,8 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(hourglass.isPressed(ctx), true, 'pressed');
         equal(!!world.countdownPlay('task-1'), true, 'with its own play button');
         const added = world.notices.find(n => n.message.startsWith('Timer added'));
-        equal(added?.message, 'Timer added to \u201CStretch\u201D: 10:00', 'the notice says so');
+        equal(added?.message, getLabel('plugin.taskTimerAdded', { vars: { name: 'Stretch', time: '10:00' } }), 'the notice says so');
+        equal(/the time to change it\.$/.test(added.message), true, 'and how to change it later: the time itself');
         equal(added?.duration, UI_TIMEOUTS.TASK_TIMER_ADDED, 'long enough to reach its button');
         equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_DEFAULT_LENGTH_SETTING, 900), 'ok', 'the default changed later');
         renderTaskNotes(world.appState.get());
@@ -2518,19 +2569,21 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(getRunningTask(world.data(), R), null, 'and, linked, its Stopwatch paused as a Reset would');
     });
 
-    await test('a task given its Timer shows it at full length with play and Edit timer', async () => {
+    await test('a task given its Timer shows it at full length: its time edits it, then play; no Reset until it starts', async () => {
         const plain = await createWorld();
         equal(plain.countdown('task-1'), null, 'not chosen: no countdown');
         await plain.controller.removePlugin?.(TASK_TIMER_ID);
         const world = await timerWorld();
         for (const id of ['task-1', 'task-2', 'task-3']) {
             equal(world.countdownTime(id), '5:00', `${id}: 5 minutes`);
-            equal(world.countdownButton(id).textContent, 'Edit timer', `${id}: Edit timer`);
-            equal(world.countdownButton(id).dataset.taskTimerCountdown, COUNTDOWN_ACTION.SET, 'its action');
+            equal(world.countdownEdit(id)?.dataset.taskTimerCountdown, COUNTDOWN_ACTION.SET, `${id}: the time edits it`);
+            equal(world.countdownEdit(id).getAttribute('aria-label'), 'Edit timer: 5:00', 'named for what a press does');
+            equal(world.countdownEdit(id).title, 'Edit timer', 'its tooltip');
+            equal(world.countdownButton(id).classList.contains(DOM_CLASSES.HIDDEN), true, 'Reset waits until it starts');
             equal(world.countdownPlay(id).dataset.taskTimerCountdown, COUNTDOWN_ACTION.TOGGLE, 'and play');
             equal(world.countdownPlay(id).getAttribute('aria-label'), 'Start timer', 'named');
         }
-        equal(world.countdown('task-1').querySelector('[role="timer"]').getAttribute('aria-label'), 'Time left on this task', 'named for a screen reader');
+        equal(world.countdown('task-1').querySelector('[role="timer"]'), null, 'not a timer for a screen reader until it counts: the Edit timer button');
         equal(getTaskOptionsForRoutine(world.appState.get(), R).map(def => def.id).join(), `${TASK_TIMER_OPTION_ID},${TASK_TIMER_COUNTDOWN_OPTION_ID}`, 'both buttons drawn');
     });
 
@@ -2581,7 +2634,10 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.countdownTime('task-1'), '3:59', 'counting down');
         equal(world.note('task-1'), null, 'no Stopwatch time appears');
         equal(world.countdownButton('task-1').textContent, 'Reset', 'started: Reset');
+        equal(world.countdownButton('task-1').classList.contains(DOM_CLASSES.HIDDEN), false, 'shown once started');
         equal(world.countdownButton('task-1').getAttribute('aria-label'), 'Reset the timer to 5:00', 'says what Reset does');
+        equal(world.countdownEdit('task-1'), null, 'started: the time no longer edits it (its length stays)');
+        equal(world.countdown('task-1').querySelector('[role="timer"]').getAttribute('aria-label'), 'Time left on this task', 'a timer, named for a screen reader');
         equal(world.countdown('task-1').classList.contains(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING), true, 'drawn as running');
 
         await world.timer().toggleCountdown(ctx);
@@ -2603,8 +2659,9 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(isCountdownRunning(world.data(), R, 'task-1'), false, 'and stopped');
         equal(world.countdownTime('task-1'), '5:00', 'shows 5:00');
         equal(world.countdownButton('task-1'), button, 'the same button, redrawn in place');
-        equal(world.countdownButton('task-1').textContent, 'Edit timer', 'Edit timer again');
-        equal(document.activeElement, button, 'keeps focus');
+        equal(button.classList.contains(DOM_CLASSES.HIDDEN), true, 'Reset goes again');
+        equal(world.countdownEdit('task-1')?.dataset.taskTimerCountdown, COUNTDOWN_ACTION.SET, 'and the time edits it again');
+        equal(document.activeElement, world.countdownPlay('task-1'), 'the focus Reset held goes to play beside it');
         equal(getTaskElapsed(world.data(), R, 'task-1', world.clock.now), 0, 'no task time was recorded');
     });
 
@@ -2659,14 +2716,31 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.countdownTime('task-1'), '4:00', 'unchecked: still where it was');
     });
 
-    await test('Timer only, linked: no Stopwatch on the row, but the time is recorded', async () => {
+    await test('Timer only: with the Stopwatch hidden, Timer Also Starts the Stopwatch records nothing either', async () => {
         const world = await timerWorld({ stopwatch: false });
         await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
         await world.settle();
         world.advance(MINUTE);
         renderTaskNotes(world.appState.get());
+        equal(isCountdownRunning(world.data(), R, 'task-1'), true, 'the Timer counts down');
         equal(world.note('task-1'), null, 'no Stopwatch time on the row');
-        equal(getTaskElapsed(world.data(), R, 'task-1', world.clock.now), MINUTE, 'recorded');
+        equal(getRunningTask(world.data(), R), null, 'no hidden Stopwatch started');
+        equal(getTaskElapsed(world.data(), R, 'task-1', world.clock.now), 0, 'nothing recorded (the owner\'s call: no time a Stopwatch nobody sees kept)');
+    });
+
+    await test('History: a Timer shows how it went beside its task ("Timer 5:00 · 4:00 left")', async () => {
+        const world = await timerWorld();
+        const ctx = { taskId: 'task-1', routineId: R };
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        world.advance(MINUTE);
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        world.history.openModal(TASK_TIMER_HISTORY_TAB_ID);
+        await world.settle();
+        const results = [...world.times().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_TASK_COUNTDOWN}`)].map(n => n.textContent);
+        equal(results.join('|'), 'Timer 5:00 \u00B7 4:00 left', `this cycle's Timer: ${results.join('|')}`);
+        await world.closeHistory();
     });
 
     await test('Timer only, parted: no Stopwatch on the row, and no time recorded', async () => {
@@ -2733,12 +2807,12 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.appState.get().data.routine[R].tasks[2].plugins.taskTimer.countdownSeconds, 300, 'back to 5 minutes, kept on the task');
     });
 
-    await test('the Edit timer / Reset button on a row works by click, and a click there never checks the task off', async () => {
+    await test('the time (edit) and Reset on a row work by click, and a click there never checks the task off', async () => {
         const world = await timerWorld();
-        world.countdownButton('task-1').click();
+        world.countdownEdit('task-1').click();
         await tick();
         const dialog = document.querySelector(`.${DOM_CLASSES.COUNTDOWN_DIALOG}`);
-        equal(!!dialog, true, 'Edit timer opens the dialog');
+        equal(!!dialog, true, 'the time opens Edit timer');
         dialog.dispatchEvent(new Event('cancel'));
         await world.settle();
         await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
@@ -2987,6 +3061,35 @@ export async function runTaskTimerTests(resultsDiv) {
         await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
         world.globalState.isPerformingUndoRedo = false;
         equal(getRunningTask(world.data(), R), null, 'checked off by Redo: its timer stops, no next task');
+    });
+
+    await test('on, Stopwatch hidden, Timers on some tasks: a Timer skips ahead to the next task with a Timer', async () => {
+        const world = await timerWorld({ stopwatch: false, timers: false });
+        await world.change(state => [0, 2].forEach(i => { state.data.routine[R].tasks[i].plugins = { taskTimer: { countdownOn: true } }; }));
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_START_NEXT_SETTING, true), 'ok', 'switching it on');
+        await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await world.settle();
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        await world.settle();
+        equal(isCountdownRunning(world.data(), R, 'task-3'), true, '"Drink water" has no Timer: "Read" is next with one');
+        equal(isCountdownStarted(world.data(), R, 'task-2'), false, 'the task without a Timer is passed');
+        equal(getRunningTask(world.data(), R), null, 'no Stopwatch started');
+        await world.change(state => { state.data.routine[R].tasks[2].completed = true; });
+        await world.settle();
+        equal(getRunningCountdown(world.data()), null, 'no task further on has a Timer: timing stops');
+    });
+
+    await test('on, the Stopwatch timing: it goes to the very next task, Timer or not', async () => {
+        const world = await timerWorld({ timers: false });
+        await world.change(state => [0, 2].forEach(i => { state.data.routine[R].tasks[i].plugins = { taskTimer: { countdownOn: true } }; }));
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_START_NEXT_SETTING, true), 'ok', 'switching it on');
+        await world.play('task-1');
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        await world.settle();
+        equal(getRunningTask(world.data(), R)?.taskId, 'task-2', 'the Stopwatch times "Drink water", which has no Timer');
+        equal(getRunningCountdown(world.data()), null, 'and no Timer starts');
     });
 
     // === BACKUP AND RESTORE ===

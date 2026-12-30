@@ -300,9 +300,15 @@ export async function runHelpWindowManagerTests(resultsDiv, isPartOfSuite = fals
         assert(helpWindowEl.classList.contains(DOM_CLASSES.SHOW), 'init() should add the show class');
     });
 
-    await test('the window opens on the welcome line', () => {
+    await test('the window opens on the welcome line: "Welcome back" for a returning user', () => {
         const { manager } = makeManager({ settle: false });
         assert(manager.activeMessageKind === 'welcome', `expected the welcome line, got ${manager.activeMessageKind}`);
+        assert(shownText() === getLabel('help.welcomeBack'), `window shows "${shownText()}"`);
+    });
+
+    await test('a first run (no saved data yet: AppState not ready) is greeted "Welcome to miniCycle"', () => {
+        const appState = Object.assign(createMockAppState({}), { isReady: () => false });
+        makeManager({ settle: false, appState });
         assert(shownText() === getLabel('help.welcome'), `window shows "${shownText()}"`);
     });
 

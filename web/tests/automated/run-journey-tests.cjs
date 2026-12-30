@@ -7547,7 +7547,10 @@ async function journeyTimerCountdown(browser, baseURL) {
     const row = (sel) => `#taskList .task[data-task-id="ct2"] ${sel}`;
     const noteText = () => page.evaluate(() => {
         const note = document.querySelector('#taskList .task[data-task-id="ct2"] .task-timer-countdown');
-        return note ? { time: note.querySelector('.task-timer-time').textContent, button: note.querySelector('.task-timer-countdown-btn').textContent } : null;
+        const edit = note && note.querySelector('button.task-timer-countdown-edit');
+        const reset = note && note.querySelector('.task-timer-countdown-btn');
+        return note ? { time: note.querySelector('.task-timer-time').textContent, edit: edit ? edit.getAttribute('aria-label') : null,
+            resetShown: !!reset && !reset.classList.contains('hidden') } : null;
     });
     try {
         const doc = await page.evaluate(() => {
@@ -7591,14 +7594,14 @@ async function journeyTimerCountdown(browser, baseURL) {
         await page.evaluate(() => document.querySelector('#taskList .task[data-task-id="ct2"] [data-plugin-option="taskTimer.countdown"]').click());
         await page.waitForSelector(row('.task-timer-countdown'), { state: 'attached', timeout: 8000 }).catch(() => {});
         const shown = await noteText();
-        record('the hourglass adds a countdown at 5:00 with Edit timer, on that task only', !!shown && shown.time === '5:00' && shown.button === 'Edit timer'
+        record('the hourglass adds a countdown at 5:00 whose time edits it, no Reset yet, on that task only', !!shown && shown.time === '5:00' && shown.edit === 'Edit timer: 5:00' && !shown.resetShown
             && !(await page.$('#taskList .task[data-task-id="ct1"] .task-timer-countdown')), JSON.stringify(shown));
         const addedNotice = await page.evaluate(() => [...document.querySelectorAll('#notification-container .notification')].map(n => n.textContent).find(t => t.includes('Timer added')) || null);
         record('…and says so, with Change timer settings', !!addedNotice && addedNotice.includes('Change timer settings'), addedNotice);
         await page.evaluate(() => document.querySelectorAll('#notification-container .notification').forEach(n => n.remove()));
 
-        // Set timer → 25 min → Set.
-        await clickEl(page, row('.task-timer-countdown-btn'));
+        // The time → 25 min → Set.
+        await clickEl(page, row('button.task-timer-countdown-edit'));
         await page.waitForSelector('dialog.countdown-dialog[open]', { timeout: 8000 });
         await clickEl(page, 'dialog.countdown-dialog [data-countdown-preset="1500"]');
         await clickEl(page, 'dialog.countdown-dialog .mini-modal-buttons .btn-primary');
@@ -7619,7 +7622,7 @@ async function journeyTimerCountdown(browser, baseURL) {
         }), JSON.stringify(await stored()));
         await page.waitForTimeout(1300);
         const running = await noteText();
-        record('it counts down, and Set timer is now Reset', !!running && running.time !== '25:00' && running.time.startsWith('24:') && running.button === 'Reset', JSON.stringify(running));
+        record('it counts down, Reset shows, and its time no longer edits it', !!running && running.time !== '25:00' && running.time.startsWith('24:') && running.resetShown && running.edit === null, JSON.stringify(running));
 
         // Checked off: stopped where it was, not reset.
         await clickEl(page, row('input[type="checkbox"]'));
@@ -7642,7 +7645,7 @@ async function journeyTimerCountdown(browser, baseURL) {
         }), JSON.stringify(await stored()));
         await page.waitForTimeout(300);
         const reset = await noteText();
-        record('…showing 25:00 and Edit timer', reset?.time === '25:00' && reset?.button === 'Edit timer', JSON.stringify(reset));
+        record('…showing 25:00, its time editing it again and Reset gone', reset?.time === '25:00' && reset?.edit === 'Edit timer: 25:00' && !reset?.resetShown, JSON.stringify(reset));
 
         // A reload, and the routine as a .mcyc file.
         await page.reload();

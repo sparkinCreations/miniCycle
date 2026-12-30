@@ -128,6 +128,8 @@ export class PluginController {
                         labelKey: setting.labelKey,
                         descriptionKey: setting.descriptionKey,
                         place: setting.place,
+                        groupKey: setting.groupKey || null,
+                        groupIcon: setting.groupIcon || null,
                         defaultValue,
                         // A stored value the setting cannot hold reads as its default.
                         value: isPluginSettingValue(setting, stored) ? stored : defaultValue,
