@@ -394,16 +394,16 @@ export const DEFAULT_LABELS = deepFreeze({
         // The Timer's slide (the countdown). Cycle modes start it again every cycle;
         // To-Do mode has no cycle, so only Reset does.
         taskTimerIntroTimerTitle: 'Count down with the Timer',
-        taskTimerIntroTimerBody:  'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a countdown: 5:00 (Default Timer Length in Settings), or press its time to choose another. Press its play button to start it. It starts there again every {cycleOne}. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it. It starts the Stopwatch with it, so the time is saved; to run them separately, turn off Timer Also Starts the Stopwatch in Settings.',
-        taskTimerIntroTimerBodyTodo: 'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a countdown: 5:00 (Default Timer Length in Settings), or press its time to choose another. Press its play button to start it. It starts there again when you press Reset. At zero it plays a ding (with Sound effects on) and tells you, then counts on past zero until you check the {taskOne} off or pause it. It starts the Stopwatch with it, so the time is saved; to run them separately, turn off Timer Also Starts the Stopwatch in Settings.',
+        taskTimerIntroTimerBody:  'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a 5:00 countdown; press its time to change it. Press play to start. At zero it dings and tells you, then keeps counting until you check the {taskOne} off. It starts again every {cycleOne}, and times the {taskOne} with the Stopwatch too.',
+        taskTimerIntroTimerBodyTodo: 'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a 5:00 countdown; press its time to change it. Press play to start. At zero it dings and tells you, then keeps counting until you check the {taskOne} off. Reset starts it again, and it times the {taskOne} with the Stopwatch too.',
         // The second slide follows the open routine's mode (taskTimerPlugin introCycleKeys).
         taskTimerIntroCycleTitle: 'The {cycleOne} clock',
         taskTimerIntroCycleBody:  'Your first Start also starts the {cycleOne} clock. It keeps counting between {taskWord}, and pauses when you press Stop, check off the last {taskOne}, or switch modes. Resume continues it. It shows in the Help window; to see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
         taskTimerIntroTodoTitle:  '{taskTitle} times in To-Do',
         taskTimerIntroTodoBody:   'To-Do mode has no {cycleOne} clock. Each {taskOne} keeps its own time, and the Help window shows Time on your list: the time of the {taskWord} still in it. Clearing a {taskOne} moves its time to History. Your {cycleOne} time waits, paused, until you switch back to a cycle mode.',
         taskTimerIntroTimesTitle: 'Your times',
-        taskTimerIntroTimesBody:  'Each finished {cycleOne} is saved with its total and every {taskOne}\'s time. Open History and choose the Times tab.',
-        taskTimerIntroTimesBodyTodo: 'Your To-Do {taskOne} times are kept in History, in the Times tab: the {taskWord} still in your list, then the ones you cleared.',
+        taskTimerIntroTimesBody:  'Each finished {cycleOne} is saved with its total, every {taskOne}\'s time, and how each Timer went. Open History and choose the Times tab.',
+        taskTimerIntroTimesBodyTodo: 'Your To-Do {taskOne} times are kept in History, in the Times tab, with how each Timer went: the {taskWord} still in your list, then the ones you cleared.',
         taskTimerIntroSampleTask:  'Morning stretch',
         taskTimerIntroSampleTask2: 'Make coffee',
         taskTimerIntroSampleCycle: '{cycleTitle} 3',
