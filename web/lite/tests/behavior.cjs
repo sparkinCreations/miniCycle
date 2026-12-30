@@ -1300,6 +1300,46 @@ test('menu: Delete All is off with no tasks, Uncheck All with nothing checked; D
     assertEqual(await off('delete-all-mini-cycle-tasks'), false, 'and Delete All is on again');
 });
 
+// Reset Stats said "This can't be undone", yet undoing an earlier action
+// brought the stats back, because every undo step remembers them. It is
+// undoable on purpose now, and the three questions say how long Undo lasts.
+test('undo: Reset Stats can be undone and redone, the questions say how long Undo lasts, and there are twenty steps', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    await page.evaluate(() => { localStorage.setItem('miniCycleLiteCycles', '12'); localStorage.setItem('miniCycleLite_celebratedBadges', '[1,10]'); });
+    await page.reload();
+    await waitForReady(page);
+    const cycles = async () => (await getState(page)).cycles;
+    const LASTS = /You can undo this until you close or reload the page\./;
+
+    await page.locator('#menu-button').click();
+    await page.locator('#reset-all-stats').click();
+    assert(LASTS.test(await page.locator('#confirm-dialog-message').textContent()), 'Reset Stats says it can be undone, and for how long');
+    await page.locator('#confirm-dialog-ok').click();
+    assertEqual(await cycles(), 0, 'stats reset');
+    await page.keyboard.press('Escape');
+    await page.locator('#undo-btn').click();
+    assertEqual(await cycles(), 12, 'Undo brings the stats back');
+    await page.locator('#redo-btn').click();
+    assertEqual(await cycles(), 0, 'Redo resets them again');
+    await page.locator('#undo-btn').click();
+
+    await page.locator('#menu-button').click();
+    await page.locator('#delete-all-mini-cycle-tasks').click();
+    assert(LASTS.test(await page.locator('#confirm-dialog-message').textContent()), 'Delete All says the same');
+    await page.locator('#confirm-dialog-cancel').click();
+    await page.keyboard.press('Escape');
+    await page.locator('#taskList .task').first().locator('.three-dots-btn').click();
+    await page.locator('#taskList .task').first().locator('.delete-btn').click();
+    assert(LASTS.test(await page.locator('#confirm-dialog-message').textContent()), 'and so does deleting one task');
+    await page.locator('#confirm-dialog-cancel').click();
+
+    // Twenty steps are kept: 22 changes, then Undo until it runs out.
+    for (let i = 0; i < 22; i++) await page.locator('#taskList .task input').first().click();
+    let undone = 0;
+    while (!(await page.evaluate(() => document.getElementById('undo-btn').disabled)) && undone < 40) { await page.locator('#undo-btn').click(); undone++; }
+    assertEqual(undone, 20, 'twenty steps can be undone');
+});
+
 test('empty list: what it says follows the mode', async ({ open }) => {
     const { page } = await open({ tasks: [] });
     const says = () => page.locator('#empty-state-subtitle').textContent();

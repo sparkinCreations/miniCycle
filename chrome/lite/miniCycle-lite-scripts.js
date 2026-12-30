@@ -46,7 +46,10 @@
 var hasInteracted = false;
 var undoStack = [];
 var redoStack = [];
-var UNDO_LIMIT = 4;
+// Twenty steps back. It was four, which a few checks used up: too few now that
+// Delete All, Reset Stats and an automatic reset are all things to undo. A step
+// is the list and five stat values, so twenty of them are small.
+var UNDO_LIMIT = 20;
 var TASK_LIMIT = 100;
 var isBulkOperation = false; // Flag to prevent duplicate undo states during bulk actions
 
@@ -2276,6 +2279,10 @@ function incrementToDoDeletedTasks(count) {
 
 // ✅ NEW function to reset all statistics
 function resetAllStats() {
+  // Its own undo step. Every step remembers the stats, so undoing an EARLIER
+  // action used to bring them back by accident while the question said "This
+  // can't be undone". It can be, on purpose.
+  saveUndoState('resetStats');
   try {
     // Cycles completed, lifetime completed tasks, tasks cleared in To-Do mode,
     // and the celebrated badges (so they can be earned again).
@@ -2999,7 +3006,7 @@ function deleteTask(taskItem) {
   // ✅ Confirm before deleting
   showConfirmModal({
     title: 'Delete task?',
-    message: taskText ? '\u201C' + taskText.textContent + '\u201D will be removed. You can undo this.' : '',
+    message: taskText ? '\u201C' + taskText.textContent + '\u201D will be removed. You can undo this until you close or reload the page.' : '',
     confirmText: 'Delete',
     danger: true
   }, function() {
@@ -4303,7 +4310,7 @@ function setupMenuButtons() {
     deleteAllBtn.addEventListener('click', function() {
       showConfirmModal({
         title: 'Delete all tasks?',
-        message: 'Every task in this list will be removed. You can undo this.',
+        message: 'Every task in this list will be removed. You can undo this until you close or reload the page.',
         confirmText: 'Delete All',
         danger: true
       }, function() {
@@ -4334,7 +4341,7 @@ function setupMenuButtons() {
     resetStatsBtn.addEventListener('click', function() {
       showConfirmModal({
         title: 'Reset all statistics?',
-        message: 'This clears cycles completed, tasks completed, tasks cleared, and all badge progress. This can\'t be undone.',
+        message: 'This clears cycles completed, tasks completed, tasks cleared, and all badge progress. You can undo this until you close or reload the page.',
         confirmText: 'Reset Stats',
         danger: true
       }, function() {
