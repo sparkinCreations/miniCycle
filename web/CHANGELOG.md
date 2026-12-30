@@ -1,3 +1,7 @@
+## [2.750] - 2026-12-30
+- Lite: Start New Cycle stands out when it is ready, and Add Tasks gives one count
+
+
 ## [2.749] - 2026-12-30
 - Lite: Reset Stats can be undone, twenty undo steps, and questions that say how long Undo lasts
 - Lite: Delete All and Uncheck All are off when there is nothing to act on
