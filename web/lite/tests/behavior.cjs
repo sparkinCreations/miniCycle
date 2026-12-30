@@ -1506,6 +1506,16 @@ test('standards: web Lite script is ES5 and the stylesheet stays inside the old-
     sources.forEach(([name, code]) => {
         try { acorn.parse(code, { ecmaVersion: 5 }); } catch (e) { problems.push(`${name}: not ES5 (${e.message})`); }
     });
+    // No debug logging ships (console.warn and console.error, for real failures, stay),
+    // and storage is reached only through the three guarded helpers: a browser that
+    // refuses storage (private mode, a full disk) must never throw into the page.
+    sources.forEach(([name, code]) => {
+        const logs = (code.replace(/\/\/.*$/gm, '').match(/console\.log\(/g) || []).length;
+        if (logs) problems.push(`${name}: ${logs} console.log call(s)`);
+    });
+    const direct = sources[0][1].split('\n').filter((line) => /localStorage\./.test(line) && !/^\s*try \{ (return )?localStorage\./.test(line));
+    if (direct.length) problems.push(`script reaches localStorage outside the helpers: ${direct[0].trim()}`);
+
     // A name nothing defines parses fine and throws when its line runs. Dec 2026:
     // a removed `var count` left one reader behind, and Done in Add Tasks threw.
     const { Linter } = require('eslint');

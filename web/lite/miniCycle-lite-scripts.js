@@ -68,7 +68,6 @@ function detectDeviceCapabilities() {
     userAgent: navigator.userAgent
   };
 
-  console.log('📱 Lite Mode - Device Capabilities:', capabilities);
   return capabilities;
 }
 
@@ -242,7 +241,6 @@ function safeSetItem(key, value) {
 function safeRemoveItem(key) {
   try { localStorage.removeItem(key); return true; } catch (e) { return false; }
 }
-console.log('📱 miniCycle Lite Mode Activated for maximum compatibility!');
 
 
 
@@ -251,7 +249,6 @@ var currentVersion = '2.106';
 
 // ✅ ADD version display function
 function showVersionInfo() {
-  console.log('📱 miniCycle Lite v' + currentVersion + ' - Optimized for maximum compatibility');
   
   // Add to footer or menu if you want to display it
   var footerLinks = document.querySelector('.footer-links');
@@ -342,12 +339,10 @@ function hideBrokenImages() {
 // ✅ MODIFY your DOMContentLoaded to include mobile overlay
 document.addEventListener('DOMContentLoaded', function() {
   hideBrokenImages();
-console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
 
   // ✅ Detect iPhone for safe-area handling (notch/dynamic island)
   if (/iPhone/.test(navigator.userAgent)) {
     document.body.className += ' is-iphone';
-    console.log('📱 iPhone detected - applying safe-area adjustments');
   }
 
   // ✅ Initialize element references with null checks
@@ -417,7 +412,6 @@ console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
   window.addEventListener('orientationchange', syncTopSpace, false);
   window.addEventListener('load', syncTopSpace, false);
 
-  console.log('✅ miniCycle Lite v' + currentVersion + ' initialized successfully');
 });
 
 
@@ -432,21 +426,13 @@ function initializeBadgeSystem() {
   
   // ✅ If no lifetime stats exist, initialize to 0
   if (getLifetimeCompletedTasks() === 0 && safeGetItem('miniCycleLiteLifetimeCompleted') === null) {
-    try {
-      localStorage.setItem('miniCycleLiteLifetimeCompleted', '0');
-      console.log('🏅 Initialized lifetime completed tasks counter');
-    } catch (e) {
-      console.warn('⚠️ Could not initialize lifetime stats:', e);
-    }
+    safeSetItem('miniCycleLiteLifetimeCompleted', '0');
   }
   
   // ✅ Drop the key the old double-counting cycle check left behind
   // (updateCyclesCompleted no longer reads or writes it).
-  try {
-    localStorage.removeItem('lastCompletionCheck');
-  } catch (e) { /* storage unavailable — nothing to clean */ }
+  safeRemoveItem('lastCompletionCheck');
 
-  console.log('🏅 Badge system initialized - Lifetime completed:', getLifetimeCompletedTasks());
 }
 
 
@@ -461,15 +447,6 @@ function initializeElements() {
     menuButton = document.getElementById("menu-button"); // ✅ Changed from querySelector
     menu = document.querySelector(".menu-container");
     
-    console.log('📋 Elements initialized:', {
-      taskInput: !!taskInput,
-      addTaskButton: !!addTaskButton,
-      taskList: !!taskList,
-      progressBar: !!progressBar,
-      completeAllButton: !!completeAllButton,
-      menuButton: !!menuButton,
-      menu: !!menu
-    });
     
   } catch (error) {
     console.error('❌ Error initializing elements:', error);
@@ -502,7 +479,6 @@ function initializeDefaultViewState() {
       }
     }, 50);
     
-    console.log('🎯 Default view state initialized - Task view active, navigation updated');
   } else {
     console.warn('⚠️ Stats panel or task view not found during initialization');
   }
@@ -518,7 +494,6 @@ function setupMobileInputOverlay() {
   var addTaskButton = document.getElementById('addTask');
   
   if (!taskInput) {
-    console.log('⚠️ Task input not found - mobile overlay disabled');
     return;
   }
   
@@ -527,7 +502,6 @@ function setupMobileInputOverlay() {
   var isSmallScreen = window.innerWidth < 768;
   
   if (!isMobile && !isSmallScreen) {
-    console.log('📱 Desktop detected - mobile input overlay disabled');
     return;
   }
   
@@ -605,7 +579,6 @@ function setupMobileInputOverlay() {
     }
   });
   
-  console.log('📱 Mobile input overlay system initialized');
   
   // ✅ Helper functions
   function showMobileInputOverlay() {
@@ -636,12 +609,9 @@ function setupMobileInputOverlay() {
       try {
         mobileTaskInput.focus();
         mobileTaskInput.setSelectionRange(0, mobileTaskInput.value.length);
-      } catch (e) {
-        console.log('Mobile input focus failed - continuing anyway');
-      }
+      } catch (e) { /* focus refused: carry on */ }
     }, 300);
     
-    console.log('📱 Mobile input overlay shown');
   }
   
   function hideMobileInputOverlay() {
@@ -670,7 +640,6 @@ function setupMobileInputOverlay() {
       taskInput.blur();
     }
     
-    console.log('📱 Mobile input overlay hidden');
   }
   
   function addTaskFromMobileOverlay() {
@@ -698,12 +667,10 @@ function setupMobileInputOverlay() {
     saveUndoState('add');
     addTask(cleanText, false, true);
     
-    // ✅ Success feedback
     
     // ✅ Hide overlay
     hideMobileInputOverlay();
     
-    console.log('📱 Task added from mobile overlay:', cleanText);
   }
 }
 
@@ -714,17 +681,11 @@ function setupModeSelector() {
   var mobileSelect = document.getElementById('mobile-mode-selector');
   
   if (!desktopSelect && !mobileSelect) {
-    console.log('⚠️ No mode selectors found - using manual mode');
     return;
   }
   
   // ✅ Load saved mode preference
-  var savedMode = 'auto-cycle';
-  try {
-    savedMode = localStorage.getItem('miniCycleLiteMode') || 'auto-cycle';
-  } catch (e) {
-    console.warn('⚠️ Could not read mode preference:', e);
-  }
+  var savedMode = safeGetItem('miniCycleLiteMode') || 'auto-cycle';
   
   // ✅ Set initial values
   if (desktopSelect) desktopSelect.value = savedMode;
@@ -736,7 +697,6 @@ function setupModeSelector() {
 
   // ✅ Create a unified change handler
   function handleModeChange(newMode, sourceSelector) {
-    console.log('🎛️ Mode changing to:', newMode, 'from:', sourceSelector ? sourceSelector.id : 'unknown');
     // A select fires both `input` and `change` for one choice: only the first
     // is a change of mode.
     var modeChanged = newMode !== activeMode;
@@ -774,9 +734,7 @@ function setupModeSelector() {
       checkForAutoReset();
     }
     
-    // ✅ Show feedback
     
-    console.log('✅ Mode successfully changed to:', newMode);
   }
   
   // ✅ Enhanced event listeners with better mobile support
@@ -825,7 +783,6 @@ function setupModeSelector() {
   updateCompleteAllButtonText();
   checkCompleteAllButton();
   
-  console.log('✅ Mode selector initialized with enhanced mobile support:', savedMode);
 }
 
 
@@ -1125,7 +1082,6 @@ function triggerLogoGlow() {
       removeClass(headerLogo, 'task-completed-glow');
     }, 900); // the length of the glow in the stylesheet
     
-    console.log('✨ Logo glow triggered for task completion');
   }
 }
 
@@ -1317,7 +1273,6 @@ function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoadi
 
 hideEmptyState();
 
-  console.log('✅ Task added:', cleanText);
   return taskItem;
 }
 
@@ -1571,7 +1526,6 @@ function toggleTaskPriority(taskItem) {
       priorityBtn.title = "Mark as high priority";
       removeClass(priorityBtn, 'active');
     }
-    console.log('📝 Task priority removed');
   } else {
     // ✅ Add high priority
     addClass(taskItem, 'high-priority');
@@ -1582,7 +1536,6 @@ function toggleTaskPriority(taskItem) {
       priorityBtn.title = "Remove high priority";
       addClass(priorityBtn, 'active');
     }
-    console.log('⚠️ Task marked as high priority');
   }
   updateTaskNames(taskItem);
 
@@ -1647,8 +1600,10 @@ function autoSave() {
       lastSaved: new Date().getTime()
     };
 
-    localStorage.setItem("miniCycleLite", JSON.stringify(miniCycleData));
-    console.log('💾 Data saved:', tasks.length + ' tasks');
+    // A refused write is reported like any other failure to save.
+    if (!safeSetItem("miniCycleLite", JSON.stringify(miniCycleData))) {
+      throw new Error('Storage refused the write');
+    }
     
   } catch (error) {
     console.error('❌ Error saving data:', error);
@@ -1665,7 +1620,6 @@ function loadMiniCycle() {
   var savedData = safeGetItem("miniCycleLite");
   
   if (!savedData) {
-    console.log('📱 No saved data found - starting fresh');
     return;
   }
 
@@ -1701,7 +1655,6 @@ function loadMiniCycle() {
       }
     }
 
-    console.log('✅ Loaded ' + (data.tasks ? data.tasks.length : 0) + ' tasks');
     
   } catch (error) {
     console.error('❌ Error loading data:', error);
@@ -1739,13 +1692,11 @@ function setupStatsUpdating() {
         attributeFilter: ['checked']
       });
       
-      console.log('✅ MutationObserver active for stats updating');
     } catch (error) {
       console.warn('⚠ MutationObserver failed, using fallback methods');
       setupEventBasedStatsUpdate();
     }
   } else {
-    console.log('📊 Using event-based stats updates (legacy compatibility)');
     setupEventBasedStatsUpdate();
   }
   
@@ -1761,7 +1712,6 @@ function setupStatsUpdating() {
   // ✅ Initial stats update
   setTimeout(updateStats, 500);
   
-  console.log('✅ Stats updating system initialized');
 }
 
 function setupEventBasedStatsUpdate() {
@@ -1821,7 +1771,6 @@ function updateStats() {
   // ✅ Update cycles completed
   updateCyclesCompleted(stats);
 
-  console.log('📊 Stats updated:', stats);
 }
 
 // ✅ CORRECTED updateStatElement with IE compatibility
@@ -2058,7 +2007,7 @@ function setupBadgesDialog() {
 // ✅ Helper to get/set celebrated badges from localStorage
 function getCelebratedBadges() {
   try {
-    var stored = localStorage.getItem('miniCycleLite_celebratedBadges');
+    var stored = safeGetItem('miniCycleLite_celebratedBadges');
     return stored ? JSON.parse(stored) : [];
   } catch (e) {
     return [];
@@ -2070,7 +2019,7 @@ function setCelebratedBadge(milestone) {
     var celebrated = getCelebratedBadges();
     if (celebrated.indexOf(milestone) === -1) {
       celebrated.push(milestone);
-      localStorage.setItem('miniCycleLite_celebratedBadges', JSON.stringify(celebrated));
+      safeSetItem('miniCycleLite_celebratedBadges', JSON.stringify(celebrated));
     }
   } catch (e) {
     console.warn('Could not save celebrated badge:', e);
@@ -2080,7 +2029,7 @@ function setCelebratedBadge(milestone) {
 // ✅ Helper to get/set celebrated CLEARED badges from localStorage
 function getCelebratedClearedBadges() {
   try {
-    var stored = localStorage.getItem('miniCycleLite_celebratedClearedBadges');
+    var stored = safeGetItem('miniCycleLite_celebratedClearedBadges');
     return stored ? JSON.parse(stored) : [];
   } catch (e) {
     return [];
@@ -2092,7 +2041,7 @@ function setCelebratedClearedBadge(milestone) {
     var celebrated = getCelebratedClearedBadges();
     if (celebrated.indexOf(milestone) === -1) {
       celebrated.push(milestone);
-      localStorage.setItem('miniCycleLite_celebratedClearedBadges', JSON.stringify(celebrated));
+      safeSetItem('miniCycleLite_celebratedClearedBadges', JSON.stringify(celebrated));
     }
   } catch (e) {
     console.warn('Could not save celebrated cleared badge:', e);
@@ -2106,7 +2055,6 @@ function updateProgressBadges(stats) {
   var badges = document.querySelectorAll('.badge[data-milestone]');
 
   if (badges.length === 0) {
-    console.log('📅 No badges found in DOM');
     return;
   }
 
@@ -2114,7 +2062,6 @@ function updateProgressBadges(stats) {
   var cyclesCompleted = getCyclesCompletedFromStorage();
   var celebratedBadges = getCelebratedBadges();
 
-  console.log('🏅 Updating badges - Cycles completed:', cyclesCompleted);
 
   for (var i = 0; i < badges.length; i++) {
     var badge = badges[i];
@@ -2148,7 +2095,6 @@ function updateProgressBadges(stats) {
           };
         }(badge, milestone), 1000);
 
-        console.log('🎉 Badge unlocked:', milestone, 'cycles');
       } else {
         // Already celebrated, just mark as such
         addClass(badge, 'celebrated');
@@ -2172,7 +2118,6 @@ function updateClearedBadges() {
   var badges = document.querySelectorAll('.badge[data-cleared-milestone]');
 
   if (badges.length === 0) {
-    console.log('🗑️ No cleared badges found in DOM');
     return;
   }
 
@@ -2180,7 +2125,6 @@ function updateClearedBadges() {
   var tasksCleared = getToDoDeletedTasks();
   var celebratedClearedBadges = getCelebratedClearedBadges();
 
-  console.log('🗑️ Updating cleared badges - Tasks cleared:', tasksCleared);
 
   for (var i = 0; i < badges.length; i++) {
     var badge = badges[i];
@@ -2214,7 +2158,6 @@ function updateClearedBadges() {
           };
         }(badge, milestone), 1000);
 
-        console.log('🎉 Cleared badge unlocked:', milestone, 'tasks');
       } else {
         // Already celebrated, just mark as such
         addClass(badge, 'celebrated');
@@ -2281,7 +2224,6 @@ function handleTaskCompletionChange(event) {
     }, 100);
   }
   
-  console.log('✅ Task completion changed');
 }
 
 
@@ -2299,80 +2241,52 @@ function incrementCycleCount() {
     updateStats();
   }, 100);
   
-  console.log('🎯 Cycle count incremented to:', newCycleCount);
   
   return newCycleCount;
 }
 
 // ✅ NEW function to track lifetime completed tasks across cycles
 function getLifetimeCompletedTasks() {
-  try {
-    var lifetimeCount = localStorage.getItem('miniCycleLiteLifetimeCompleted');
-    return lifetimeCount ? parseInt(lifetimeCount, 10) : 0;
-  } catch (e) {
-    console.warn('⚠️ Could not read lifetime completed tasks:', e);
-    return 0;
-  }
+  var lifetimeCount = safeGetItem('miniCycleLiteLifetimeCompleted');
+  return lifetimeCount ? parseInt(lifetimeCount, 10) : 0;
 }
 
 // ✅ NEW function to increment lifetime completed tasks
 function incrementLifetimeCompletedTasks(count) {
   if (typeof count !== 'number') count = 1;
-  try {
-    var currentLifetime = getLifetimeCompletedTasks();
-    var newLifetime = Math.max(0, currentLifetime + count); // count may be -1 (uncheck)
-    localStorage.setItem('miniCycleLiteLifetimeCompleted', newLifetime.toString());
-    console.log('📈 Lifetime completed tasks updated:', newLifetime);
-    return newLifetime;
-  } catch (e) {
-    console.warn('⚠️ Could not save lifetime completed tasks:', e);
-    return getLifetimeCompletedTasks();
-  }
+  var newLifetime = Math.max(0, getLifetimeCompletedTasks() + count); // count may be -1 (uncheck)
+  safeSetItem('miniCycleLiteLifetimeCompleted', newLifetime.toString());
+  return getLifetimeCompletedTasks(); // what was kept, if the write was refused
 }
 
 // ✅ NEW function to get tasks deleted via Complete All in To-Do mode
 function getToDoDeletedTasks() {
-  try {
-    var deletedCount = localStorage.getItem('miniCycleLiteToDoDeleted');
-    return deletedCount ? parseInt(deletedCount, 10) : 0;
-  } catch (e) {
-    console.warn('⚠️ Could not read to-do deleted tasks:', e);
-    return 0;
-  }
+  var deletedCount = safeGetItem('miniCycleLiteToDoDeleted');
+  return deletedCount ? parseInt(deletedCount, 10) : 0;
 }
 
 // ✅ NEW function to increment tasks deleted via Complete All in To-Do mode
 function incrementToDoDeletedTasks(count) {
   count = count || 1;
-  try {
-    var currentDeleted = getToDoDeletedTasks();
-    var newDeleted = currentDeleted + count;
-    localStorage.setItem('miniCycleLiteToDoDeleted', newDeleted.toString());
-    console.log('🗑️ To-Do deleted tasks updated:', newDeleted);
-    return newDeleted;
-  } catch (e) {
-    console.warn('⚠️ Could not save to-do deleted tasks:', e);
-    return getToDoDeletedTasks();
-  }
+  safeSetItem('miniCycleLiteToDoDeleted', (getToDoDeletedTasks() + count).toString());
+  return getToDoDeletedTasks(); // what was kept, if the write was refused
 }
 
 // ✅ NEW function to reset all statistics
 function resetAllStats() {
   try {
-    // Reset cycles completed
-    localStorage.setItem('miniCycleLiteCycles', '0');
-
-    // Reset lifetime completed tasks
-    localStorage.setItem('miniCycleLiteLifetimeCompleted', '0');
-
-    // Reset tasks cleared in To-Do mode
-    localStorage.setItem('miniCycleLiteToDoDeleted', '0');
-
-    // Reset celebrated badges (so they can be earned again)
-    localStorage.setItem('miniCycleLite_celebratedBadges', '[]');
-    localStorage.setItem('miniCycleLite_celebratedClearedBadges', '[]');
-
-    console.log('📊 All statistics have been reset');
+    // Cycles completed, lifetime completed tasks, tasks cleared in To-Do mode,
+    // and the celebrated badges (so they can be earned again).
+    var resetKeys = [
+      ['miniCycleLiteCycles', '0'],
+      ['miniCycleLiteLifetimeCompleted', '0'],
+      ['miniCycleLiteToDoDeleted', '0'],
+      ['miniCycleLite_celebratedBadges', '[]'],
+      ['miniCycleLite_celebratedClearedBadges', '[]']
+    ];
+    for (var r = 0; r < resetKeys.length; r++) {
+      if (!safeSetItem(resetKeys[r][0], resetKeys[r][1])) throw new Error('Storage refused the write');
+    }
 
     // Update the UI
     updateStats();
@@ -2401,7 +2315,6 @@ function deleteCompletedTasks() {
     }
   }
 
-  console.log('🗑️ Deleted ' + deletedCount + ' completed tasks');
 
   // ✅ Track tasks deleted via Complete All in To-Do mode
   if (deletedCount > 0) {
@@ -2439,12 +2352,7 @@ function recalculateLifetimeStats() {
   // Estimate based on cycles (rough calculation)
   var estimatedLifetime = Math.max(getLifetimeCompletedTasks(), cyclesCompleted * 5 + currentCompleted);
   
-  try {
-    localStorage.setItem('miniCycleLiteLifetimeCompleted', estimatedLifetime.toString());
-    console.log('🔄 Recalculated lifetime stats:', estimatedLifetime);
-  } catch (e) {
-    console.warn('⚠️ Could not save recalculated stats:', e);
-  }
+  safeSetItem('miniCycleLiteLifetimeCompleted', estimatedLifetime.toString());
   
   return estimatedLifetime;
 }
@@ -2529,14 +2437,9 @@ function getCyclesCompletedFromStorage() {
     return 0;
   }
   
-  try {
-    var stored = localStorage.getItem('miniCycleLiteCycles');
-    var parsed = stored ? parseInt(stored, 10) : 0;
-    return isNaN(parsed) ? 0 : parsed;
-  } catch (e) {
-    console.warn('⚠️ Could not read cycles from storage:', e);
-    return 0;
-  }
+  var stored = safeGetItem('miniCycleLiteCycles');
+  var parsed = stored ? parseInt(stored, 10) : 0;
+  return isNaN(parsed) ? 0 : parsed;
 }
 
 function saveCyclesCompletedToStorage(cycles) {
@@ -2545,11 +2448,7 @@ function saveCyclesCompletedToStorage(cycles) {
     return;
   }
   
-  try {
-    localStorage.setItem('miniCycleLiteCycles', cycles.toString());
-  } catch (e) {
-    console.warn('⚠️ Could not save cycles to storage:', e);
-  }
+  safeSetItem('miniCycleLiteCycles', cycles.toString());
 }
 
 // ✅ Add stats menu button functionality (unchanged but with error handling)
@@ -2564,8 +2463,6 @@ function setupStatsMenuButton() {
         console.error('⚠️ Error showing stats panel:', e);
       }
     });
-  } else {
-    console.log('📊 Stats button not found - menu integration disabled');
   }
 }
 
@@ -2598,7 +2495,6 @@ function setupBasicSwipe() {
   var taskView = document.getElementById("task-view");
 
   if (!statsPanel || !taskView) {
-    console.log('📱 Swipe disabled - required elements not found');
     return;
   }
 
@@ -2711,7 +2607,6 @@ function setupBasicSwipe() {
     isMouseDragging = false;
   }, false);
 
-  console.log('✅ Swipe support initialized (touch + mouse drag)');
 }
 
 // ==========================================
@@ -3068,7 +2963,6 @@ function showTaskView() {
     updateNavigationState();
     forceNavigationUpdate();
 
-    console.log('📝 Task view shown');
   }
 }
 
@@ -3217,7 +3111,6 @@ function setupNewLookNotice() {
 function setupConfirmModal() {
   var modal = document.getElementById('confirm-dialog');
   if (!modal) {
-    console.log('⚠️ Confirm modal not found');
     return;
   }
 
@@ -3324,7 +3217,6 @@ var EDIT_TASK_MAX_LENGTH = 100; // Matches the input's maxlength and the Add Tas
 function setupEditTaskModal() {
   var modal = document.getElementById('edit-task-dialog');
   if (!modal) {
-    console.log('⚠️ Edit task modal not found');
     return;
   }
 
@@ -3504,7 +3396,6 @@ function checkForAutoReset() {
       // so without this guard a fast double event could queue two resets.
       if (pendingAutoResetTimer) return;
 
-      console.log('🔄 Auto-cycle mode: All tasks complete, triggering automatic reset...');
       
       // ✅ Brief celebration before reset
       showNotification('All tasks complete! Auto-resetting...', 'success');
@@ -3518,7 +3409,6 @@ function checkForAutoReset() {
         // direct uncheck and a mode change also cancel this timer, but the
         // timer is the last line of defence.
         if (!allTasksCompleteInAutoMode()) {
-          console.log('⏭️ Auto-reset skipped: list no longer complete in Auto Cycle mode');
           return;
         }
         resetAllTasks();
@@ -3533,7 +3423,6 @@ function checkForAutoReset() {
 
 function checkCompleteAllButton() {
   if (!completeAllButton || !taskList) {
-    console.log('⚠️ Complete all button or task list not found');
     return;
   }
   
@@ -3542,7 +3431,6 @@ function checkCompleteAllButton() {
   // ✅ Hide button completely in auto-cycle mode
   if (cycleMode === 'auto' || cycleMode === 'auto-cycle') {
     completeAllButton.style.display = 'none';
-    console.log('🔄 Auto-cycle mode: Complete All button hidden');
     return;
   }
   
@@ -3556,7 +3444,6 @@ function checkCompleteAllButton() {
     }
   }
   
-  console.log('📊 Tasks:', totalTasks, 'Completed:', completedTasks);
   
   // ✅ Show the button for manual and to-do modes
   completeAllButton.style.display = 'block';
@@ -3743,7 +3630,6 @@ function setupBasicEventListeners() {
     }
 });
   
-  console.log('✅ Basic event listeners setup complete');
 
   // ✅ ADD: Undo/Redo button handlers
   var undoBtn = document.getElementById('undo-btn');
@@ -3816,7 +3702,6 @@ function setupBasicEventListeners() {
     }
   });
   
-  console.log('✅ Undo/Redo event listeners setup complete');
 }
 
 // ✅ CORRECTED handleAddTask function (remove nested function):
@@ -3857,21 +3742,14 @@ function handleAddTask() {
     // ✅ IE-compatible focus with error handling
     try {
       taskInput.focus();
-    } catch (e) {
-      console.log('Focus failed - continuing anyway');
-    }
-    
-    // ✅ Success feedback
-    
+    } catch (e) { /* focus refused: carry on */ }
   } else {
     showNotification("Please enter a task", "warning");
     
     // ✅ Focus input even when empty (better UX)
     try {
       taskInput.focus();
-    } catch (e) {
-      console.log('Focus failed - continuing anyway');
-    }
+    } catch (e) { /* focus refused: carry on */ }
   }
 }
 
@@ -4004,7 +3882,6 @@ function resetAllTasks() {
     }
   }
   
-  console.log('🔄 Reset ' + resetCount + ' tasks for new cycle');
   
   updateProgressBar();
   checkCompleteAllButton();
@@ -4235,7 +4112,6 @@ function setupBasicTheme() {
     }
   }
   
-  console.log('🎨 Theme applied:', savedTheme, 'Toggle icon set for:', isDarkMode ? 'dark mode' : 'light mode');
 }
 
 // ✅ UPDATED toggleTheme function with proper ARIA labels
@@ -4271,8 +4147,6 @@ function toggleTheme() {
 // ✅ CORRECTED setupMenuSystem function:
 function setupMenuSystem() {
   if (!menuButton || !menu) {
-    console.log('📱 Menu system disabled - elements not found');
-    console.log('MenuButton:', !!menuButton, 'Menu:', !!menu);
     return;
   }
   
@@ -4332,7 +4206,6 @@ function setupMenuSystem() {
   // Setup menu button handlers
   setupMenuButtons();
   
-  console.log('✅ Menu system initialized successfully');
 }
 
 
@@ -4354,7 +4227,6 @@ function setupTryFullVersionButton() {
       }
     });
     
-    console.log('✅ Try Full Version button initialized');
   }
 }
 
@@ -4389,13 +4261,8 @@ function switchToFullVersion() {
   // ✅ Clear only full version files from cache
   if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
     try {
+      // The worker answers on this channel; nothing is done with the answer.
       var messageChannel = new MessageChannel();
-      messageChannel.port1.onmessage = function(event) {
-        console.log('📦 Cache clear response:', event.data);
-        if (event.data && event.data.success) {
-          console.log('✅ Full version cache cleared successfully');
-        }
-      };
 
       navigator.serviceWorker.controller.postMessage(
         {type: 'CLEAR_FULL_VERSION_CACHE'},
@@ -4406,8 +4273,6 @@ function switchToFullVersion() {
     }
   }
   
-  // Log the switch for debugging
-  console.log('🚀 User chose to try full version - clearing full version cache only');
   
   // Close menu if open
   var menuContainer = document.querySelector('.menu-container');
@@ -4419,7 +4284,6 @@ function switchToFullVersion() {
   setTimeout(function() {
     try {
       var cacheBuster = '?cb=' + Date.now() + '&v=' + currentVersion + '&source=lite&force=1';
-      console.log('🚀 Redirecting to full miniCycle version');
       window.location.replace('../miniCycle.html' + cacheBuster);
     } catch (error) {
       console.warn('⚠️ Redirect failed:', error);
@@ -4634,7 +4498,6 @@ function clearCompletedTasks() {
     showNotification('No completed tasks to uncheck', 'info');
   }
 
-  console.log('🔄 Unchecked ' + uncheckedCount + ' completed tasks');
 }
 // ==========================================
 // 🔔 NOTIFICATION SYSTEM
@@ -4643,7 +4506,7 @@ function clearCompletedTasks() {
 // This serves as a fallback if the inline script doesn't load
 
 function showNotification(message, type) {
-  console.log('🔔 ' + (type || 'info').toUpperCase() + ':', message);
+  // Nothing to show a message with. (It was written to the console.)
 }
 
 // ==========================================
@@ -4659,12 +4522,10 @@ function setupFocusToggle() {
   if (!btn) return;
 
   // Restore saved state
-  try {
-    if (localStorage.getItem(FOCUS_MODE_KEY) === 'on') {
-      addClass(document.body, 'focus-mode');
-      btn.setAttribute('aria-pressed', 'true');
-    }
-  } catch (e) { /* ignore */ }
+  if (safeGetItem(FOCUS_MODE_KEY) === 'on') {
+    addClass(document.body, 'focus-mode');
+    btn.setAttribute('aria-pressed', 'true');
+  }
 
   btn.addEventListener('click', function() {
     var enable = !hasClass(document.body, 'focus-mode');
@@ -4675,7 +4536,7 @@ function setupFocusToggle() {
     }
     btn.setAttribute('aria-pressed', enable ? 'true' : 'false');
     syncTopSpace();
-    try { localStorage.setItem(FOCUS_MODE_KEY, enable ? 'on' : 'off'); } catch (e) {}
+    safeSetItem(FOCUS_MODE_KEY, enable ? 'on' : 'off');
 
   });
 }
@@ -4719,7 +4580,6 @@ function saveUndoState(action, tasksOverride) {
   redoStack = []; // Clear redo stack
   updateUndoRedoButtons(); // ✅ This should show the buttons
   
-  console.log('💾 Undo state saved:', action, 'Stack size:', undoStack.length);
 }
 
 // ✅ Stats live in their own localStorage keys, outside the task list, so a
@@ -4737,29 +4597,21 @@ var UNDO_STATS_KEYS = [
 
 function getStatsState() {
   var stats = {};
-  try {
-    for (var i = 0; i < UNDO_STATS_KEYS.length; i++) {
-      stats[UNDO_STATS_KEYS[i]] = localStorage.getItem(UNDO_STATS_KEYS[i]);
-    }
-  } catch (e) {
-    console.warn('⚠️ Could not read stats for undo:', e);
+  for (var i = 0; i < UNDO_STATS_KEYS.length; i++) {
+    stats[UNDO_STATS_KEYS[i]] = safeGetItem(UNDO_STATS_KEYS[i]);
   }
   return stats;
 }
 
 function restoreStatsState(stats) {
   if (!stats) return; // Snapshot from before stats were tracked
-  try {
-    for (var i = 0; i < UNDO_STATS_KEYS.length; i++) {
-      var key = UNDO_STATS_KEYS[i];
-      if (stats[key] === null || stats[key] === undefined) {
-        localStorage.removeItem(key);
-      } else {
-        localStorage.setItem(key, stats[key]);
-      }
+  for (var i = 0; i < UNDO_STATS_KEYS.length; i++) {
+    var key = UNDO_STATS_KEYS[i];
+    if (stats[key] === null || stats[key] === undefined) {
+      safeRemoveItem(key);
+    } else {
+      safeSetItem(key, stats[key]);
     }
-  } catch (e) {
-    console.warn('⚠️ Could not restore stats for undo:', e);
   }
   updateStats();
 }
@@ -4857,7 +4709,6 @@ function performUndo() {
   checkCompleteAllButton();
   autoSave();
   
-  console.log('↩️ Undo performed:', previousState.action);
 }
 
 function performRedo() {
@@ -4890,7 +4741,6 @@ function performRedo() {
   checkCompleteAllButton();
   autoSave();
   
-  console.log('↪️ Redo performed');
 }
 
 function restoreTasksState(tasksData) {
@@ -4915,7 +4765,6 @@ function restoreTasksState(tasksData) {
     showEmptyState();
   }
 
-  console.log('🔄 Restored', tasksData.length, 'tasks from state');
 }
 // ==========================================
 // 💬 FEEDBACK MODAL SYSTEM (ES5 Compatible)
@@ -4930,7 +4779,6 @@ function setupFeedbackModal() {
   var thankYouMessage = document.getElementById('thank-you-message');
   
   if (!openFeedbackBtn || !feedbackModal) {
-    console.log('💬 Feedback modal elements not found - skipping setup');
     return;
   }
   
@@ -4971,7 +4819,6 @@ function setupFeedbackModal() {
     });
   }
   
-  console.log('✅ Feedback modal system initialized');
 }
 
 // ✅ Open feedback modal function
@@ -4995,13 +4842,10 @@ function openFeedbackModal() {
       setTimeout(function() {
         try {
           feedbackText.focus();
-        } catch (e) {
-          console.log('Focus failed - continuing anyway');
-        }
+        } catch (e) { /* focus refused: carry on */ }
       }, 100);
     }
     
-    console.log('💬 Feedback modal opened');
   }
 }
 
@@ -5016,7 +4860,6 @@ function closeFeedbackModal() {
     feedbackModal.style.display = 'none';
     if (wasOpen) restoreFocusTo(_feedbackPreviousFocus, document.getElementById('menu-button'));
     _feedbackPreviousFocus = null;
-    console.log('💬 Feedback modal closed');
   }
 }
 
@@ -5036,7 +4879,6 @@ function handleFeedbackSubmission(e) {
     return;
   }
   
-  console.log('🔄 Processing feedback submission...');
   
   // ✅ Validate input
   var messageText = feedbackText ? feedbackText.value.trim() : '';
@@ -5049,7 +4891,6 @@ function handleFeedbackSubmission(e) {
   if (submitButton) {
     submitButton.disabled = true;
     submitButton.textContent = 'Submitting...';
-    console.log('🔄 Submit button disabled, showing loading state');
   }
   
   // ✅ Create form data (ES5 compatible)
@@ -5072,7 +4913,6 @@ function handleFeedbackSubmission(e) {
   formData.append('timestamp', new Date().toISOString());
   formData.append('app_version', 'miniCycle Lite v1.0');
 
-  console.log('📤 Sending feedback to:', feedbackForm.action);
 
   // ✅ Submit using XMLHttpRequest (ES5 compatible)
   var xhr = new XMLHttpRequest();
@@ -5080,7 +4920,6 @@ function handleFeedbackSubmission(e) {
   
   xhr.onreadystatechange = function() {
     try {
-      console.log('📡 XHR State:', xhr.readyState, 'Status:', xhr.status);
 
       if (xhr.readyState === 4) {
         // ✅ Reset button state
@@ -5090,7 +4929,6 @@ function handleFeedbackSubmission(e) {
         }
 
         if (xhr.status === 200) {
-          console.log('✅ Feedback submitted successfully');
           // ✅ Success - hide form and show thank you message
           if (feedbackForm) feedbackForm.style.display = 'none';
           if (thankYouMessage) {
@@ -5136,7 +4974,6 @@ function handleFeedbackSubmission(e) {
   // ✅ Send the form data
   try {
     xhr.send(formData);
-    console.log('📤 Feedback data sent via XHR');
   } catch (error) {
     console.error('❌ Failed to submit feedback:', error);
     handleFeedbackError();
@@ -5174,7 +5011,6 @@ function handleFeedbackSuccess() {
     closeFeedbackModal();
   }, 3000);
   
-  console.log('✅ Feedback submitted successfully');
 }
 
 // ✅ Handle feedback submission error
@@ -5299,7 +5135,6 @@ function setupEnhancedNavigation() {
     })(dots[i]);
   }
   
-  console.log('✅ Enhanced navigation initialized');
 }
 
 // ✅ ENHANCED updateNavigationState function with better mobile detection
@@ -5359,7 +5194,6 @@ function updateNavigationState() {
     
     // ✅ FALLBACK: If both or neither are detected as active, default to task view
     if ((!isStatsView && !isTaskView) || (isStatsView && isTaskView)) {
-      console.log('🔄 Navigation state unclear - checking transform positions...');
       
       // Check transform positions as final fallback
       var statsTransform = window.getComputedStyle ? 
@@ -5386,13 +5220,6 @@ function updateNavigationState() {
   }
   
   // ✅ DEBUG: Log the detection results
-  console.log('🎯 Navigation State Detection:', {
-    isStatsView: isStatsView,
-    isTaskView: isTaskView,
-    statsClasses: statsPanel ? statsPanel.className : 'not found',
-    taskClasses: taskView ? taskView.className : 'not found',
-    isMobile: window.innerWidth <= 768
-  });
   
   // ✅ Update slide arrows visibility and states
   if (slideLeft && slideRight) {
@@ -5449,7 +5276,6 @@ function updateNavigationState() {
     }, 10);
   }
   
-  console.log('🎯 Navigation state updated - Stats view:', isStatsView, 'Task view:', isTaskView);
 }
 // ✅ ENHANCED forceNavigationUpdate function
 function forceNavigationUpdate() {
@@ -5522,7 +5348,6 @@ function showStatsPanel() {
     // ✅ Use the enhanced update function
     forceNavigationUpdate();
     
-    console.log('📊 Stats panel shown');
   }
 }
 
@@ -5616,7 +5441,6 @@ function showEmptyState() {
   // ✅ Check if empty state already exists - prevent duplicates
   var existingEmptyState = document.getElementById('empty-state');
   if (existingEmptyState) {
-    console.log('🎨 Empty state already exists, skipping');
     return;
   }
 
@@ -5647,7 +5471,6 @@ function showEmptyState() {
   taskList.parentNode.insertBefore(emptyState, taskList);
   updateEmptyStateForMode();
   
-  console.log('🎨 Empty state shown for lite version');
 }
 
 // ✅ ADD function to hide empty state
@@ -5658,9 +5481,6 @@ function hideEmptyState() {
     if (emptyStates[i] && emptyStates[i].parentNode) {
       emptyStates[i].parentNode.removeChild(emptyStates[i]);
     }
-  }
-  if (emptyStates.length > 0) {
-    console.log('🎨 Empty state(s) hidden:', emptyStates.length);
   }
 }
 
@@ -5728,7 +5548,6 @@ window.withLoader = function(callback, message) {
   }
 };
 
-console.log('🎉 miniCycle Lite fully initialized with enhanced compatibility!');
 
 // ==========================================
 // ➕ ADD TASK MODAL SYSTEM
@@ -5748,11 +5567,9 @@ function setupAddTaskModal() {
   var tasksAddedCount = document.getElementById('tasks-added-count');
 
   if (!openModalBtn || !modal) {
-    console.log('⚠️ Add task modal elements not found');
     return;
   }
 
-  console.log('✅ Setting up add task modal');
 
   // ✅ Open modal
   openModalBtn.addEventListener('click', function() {
@@ -5861,7 +5678,6 @@ function openAddTaskModal() {
   // ✅ Prevent body scroll
   document.body.style.overflow = 'hidden';
 
-  console.log('📝 Add task modal opened');
 }
 
 function closeAddTaskModal(addTasks) {
@@ -5913,7 +5729,6 @@ function closeAddTaskModal(addTasks) {
     _addTaskModalPreviousFocus = null;
   }
 
-  console.log('📝 Add task modal closed');
 }
 
 function addTaskToModalList() {
@@ -5987,7 +5802,6 @@ function addTaskToModalList() {
   modalInput.value = '';
   modalInput.focus();
 
-  console.log('📝 Task added to modal list: ' + cleanText);
 }
 
 function removeTaskFromModalList(index, element) {
@@ -6013,7 +5827,6 @@ function removeTaskFromModalList(index, element) {
   // ✅ Update count
   updateModalTaskCount();
 
-  console.log('📝 Task removed from modal list');
 }
 
 function updateModalTaskCount() {

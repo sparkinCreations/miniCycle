@@ -92,7 +92,6 @@ if ('serviceWorker' in navigator) {
       var lastReload = parseInt(sessionStorage.getItem(RELOAD_COOLDOWN_KEY) || '0', 10);
       var now = Date.now();
       if (now - lastReload < RELOAD_COOLDOWN_MS) {
-        console.log('⏳ [LITE] Reload cooldown active, skipping reload');
         return false;
       }
       sessionStorage.setItem(RELOAD_COOLDOWN_KEY, String(now));
@@ -138,19 +137,15 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('../service-worker.js')
       .then(function (registration) {
-        console.log('✅ [LITE] SW registered:', registration.scope);
 
         registration.addEventListener('updatefound', function () {
           var newWorker = registration.installing;
           if (!newWorker) return;
-          console.log('🔄 [LITE] New SW installing...');
           newWorker.addEventListener('statechange', function () {
             if (newWorker.state === 'installed') {
               if (navigator.serviceWorker.controller) {
-                console.log('🆕 [LITE] New app version available!');
                 showUpdateAvailableLite(registration);
               } else {
-                console.log('📱 [LITE] App cached for offline use');
                 showAppCachedNotificationLite();
               }
             }
@@ -161,16 +156,11 @@ if ('serviceWorker' in navigator) {
           if (refreshing) return;
           // ✅ Check cooldown to prevent perpetual reload loops
           if (!canReloadSafely()) {
-            console.log('⏳ [LITE] Skipping reload due to cooldown');
             return;
           }
           refreshing = true;
-          console.log('🔄 [LITE] Reloading for new version...');
           window.location.reload();
         });
-
-        // Query SW version (requires GET_VERSION handler in SW)
-        setTimeout(function () { checkServiceWorkerStatus(registration); }, 3000);
       })
       .catch(function (error) {
         console.error('❌ [LITE] SW registration failed:', error);
@@ -216,65 +206,15 @@ function showUpdateAvailableLite(registration) {
     if (typeof showNotification === 'function') {
       showNotification('miniCycle lite is now available offline!', 'success', 4000);
     }
-    setTimeout(function () { checkCacheStatus(); }, 1000);
   }
 
   function updateServiceWorkerLite(registration) {
-    if (!registration.waiting) {
-      console.log('⚠️ [LITE] No waiting service worker found');
-      return;
-    }
+    if (!registration.waiting) return;
     if (typeof showNotification === 'function') {
       showNotification('Updating app...', 'info', 2000);
     }
     try { registration.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch (e) {}
   }
-
-function checkServiceWorkerStatus(registration) {
-  if (registration.active) {
-    if (typeof MessageChannel !== 'undefined') {
-      var channel = new MessageChannel();
-      channel.port1.onmessage = function (event) {
-        var data = event.data || {};
-        if (data.version && data.appVersion) {
-          console.log('[LITE] App Version: ' + data.appVersion + ', Cache Version: ' + data.version);
-        }
-      };
-      try { registration.active.postMessage({ type: 'GET_VERSION' }, [channel.port2]); } catch (e) {}
-    } else {
-      // Fallback: simple ping without a reply port
-      try { registration.active.postMessage({ type: 'GET_VERSION' }); } catch (e) {}
-    }
-  } else {
-    console.log('⚠️ [LITE] Service Worker not yet active');
-  }
-}
-
-  function checkCacheStatus() {
-    if (!('caches' in window)) return;
-    caches.keys().then(function (cacheNames) {
-      var names = [];
-      for (var i = 0; i < cacheNames.length; i++) {
-        if (cacheNames[i].indexOf('miniCycle') !== -1) names.push(cacheNames[i]);
-      }
-      console.log('💾 [LITE] Available caches:', names);
-      if (names.length > 0) {
-        caches.open(names[0]).then(function (cache) {
-          cache.keys().then(function (keys) {
-            console.log('📦 [LITE] Cache contains ' + keys.length + ' assets');
-          });
-        });
-      }
-    });
-  }
-
-  // Foreground check → optional message to SW (only if you implement it)
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && navigator.serviceWorker && navigator.serviceWorker.controller) {
-      // Optional: implement a CHECK_FOR_UPDATES handler in SW if you keep this
-      // navigator.serviceWorker.controller.postMessage({ type: 'CHECK_FOR_UPDATES' });
-    }
-  });
 
 } else {
   // No SW support
@@ -304,9 +244,7 @@ window.installApp = function() {
         }
         deferredPrompt = null;
       });
-    } catch (e) {
-      console.log('Install prompt failed');
-    }
+    } catch (e) { /* the browser refused the prompt */ }
   }
 };
 // ✅ ADD: Check if running as PWA
