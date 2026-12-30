@@ -85,7 +85,7 @@ const YIELDS_TO_NEW_PLUGIN_LINE = Object.freeze(['tip', 'rotating-tip', 'mode'])
 
 const MESSAGE_RANK = Object.freeze({
     celebration: 0,   // "Cycle Complete!", "3 tasks cleared!"
-    welcome: 1,       // "Welcome to miniCycle!"
+    welcome: 1,       // "Welcome to miniCycle!" ("Welcome back to miniCycle!" for a returning user)
     followUp: 2,      // "Recurring tasks removed", right after a celebration
     mode: 3,          // a mode's description
     tip: 4,           // about what the user just touched (customizer, Focus View exit)
@@ -361,14 +361,18 @@ export class HelpWindowManager {
         // UI_TIMEOUTS.HELP_WELCOME; the status line is drawn when it ends.
         // (Until Dec 2026 its 3s ran from boot, behind the loading screen, and
         // the first task to draw replaced it: measured 0.06-0.13s on screen.)
-        this.currentMessage = getLabel('help.welcome');
+        // A returning user is greeted "Welcome back": the app opened on saved
+        // data, which a first run has not got yet (AppState is ready only once
+        // the first-run screen saves a routine). The owner's call, Dec 2026.
+        const welcomeKey = _deps.AppState?.isReady?.() === true ? 'help.welcomeBack' : 'help.welcome';
+        this.currentMessage = getLabel(welcomeKey);
         const welcomed = this._enqueue({
             kind: 'welcome',
             key: 'welcome',
             rank: MESSAGE_RANK.welcome,
             durationMs: UI_TIMEOUTS.HELP_WELCOME,
             sticky: true,
-            render: () => `<p>${escapeHtml(getLabel('help.welcome'))}</p>`
+            render: () => `<p>${escapeHtml(getLabel(welcomeKey))}</p>`
         });
         if (!welcomed) this._restoreConstantMessage();   // the window is switched off: keep its status line current underneath
 

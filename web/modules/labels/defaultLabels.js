@@ -3363,6 +3363,7 @@ export const DEFAULT_LABELS = deepFreeze({
 
     help: {
         welcome:           'Welcome to miniCycle!',
+        welcomeBack:       'Welcome back to miniCycle!',   // a returning user: the app opened on saved data
         // {tasks} "Habits", {taskWord} "habits", {taskOne} "habit", {cycleOne}
         // "check-in", {completeButton} / {clearButton}: the active theme's words,
         // filled by labels/themeWords.js (helpWindowManager passes them).
