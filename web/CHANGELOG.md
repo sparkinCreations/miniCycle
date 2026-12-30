@@ -1,3 +1,21 @@
+## [2.747] - 2026-12-30
+- Journey: started Timer shows Reset and its time no longer edits it
+- Contrast: a countdown not started has one line, its time (the Edit timer control)
+- Timer: press the time to edit it; Reset only once the Timer has started
+- Task panel: the Stopwatch pill's icons a size up; room around the hourglass
+- Task panel: the Stopwatch as a clock + play pill, the Timer as a round hourglass
+- Task panel: labelled plugin buttons compact at 28px (Start stopwatch, Add timer)
+- Task panel: 28px Timer buttons; Timer notes no longer stay above Complete task after a reload
+- Timer: "Edit" only on routine rows, not in the Task panel
+- Start the Next Task: a Timer alone skips ahead to the next task with a Timer
+- History rows: name and time, then the reason, then the Timer line
+- Timer: "Edit" on a row too narrow for Edit timer; notes clear of the ⋯
+- Timer: next task's Timer starts too; Settings and History tell Stopwatch from Timer
+- Timer: results in History, Time on your list, a hint, and no hidden Stopwatch time
+- Timer row: play and Edit timer drawn at 28px (--btn-row-control-size)
+- Help window: Welcome back to miniCycle for a returning user
+
+
 ## [2.746] - 2026-12-30
 - Lite: three small fixes to the one-time notice
 - CLAUDE.md: Lite is frozen, the owner updates it periodically, and Claude does not change it
