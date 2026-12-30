@@ -380,7 +380,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerGroupBoth:                'Stopwatch and Timer',
         taskTimerLinkStopwatch:            'Timer Also Starts the Stopwatch',
         // Once, the first time a Timer starts its Stopwatch (the notice and its button).
-        taskTimerLinkNote:                 'Starting a Timer also starts its Stopwatch, and pausing or resetting the Timer pauses it. The Stopwatch\'s own buttons leave the Timer alone. You can change this in Settings.',
+        taskTimerLinkNote:                 'By default, the Timer\'s buttons also start and pause the Stopwatch, but the Stopwatch\'s buttons don\'t affect the Timer. Change this in Settings → Behavior.',
         taskTimerLinkNoteSettings:         'Settings',
         taskTimerLinkStopwatchDescription: 'Where a routine shows the Stopwatch, starting a task\'s Timer starts its Stopwatch too, so the time is saved in History. Pausing or resetting the Timer pauses the Stopwatch; pausing the Stopwatch leaves the Timer counting. Turn this off to run them separately.',
         taskTimerStartNext:            'Start the Next Task Automatically',
