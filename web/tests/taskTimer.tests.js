@@ -2707,6 +2707,30 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.countdownTime('task-1'), '4:00', 'unchecked: still where it was');
     });
 
+    await test('a row too narrow for Edit timer says Edit (still named Edit timer); made wide again, Edit timer', async () => {
+        const world = await timerWorld();
+        renderTaskNotes(world.appState.get());
+        const row = world.countdown('task-1').closest(`.${DOM_CLASSES.TASK}`);
+        const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const was = row.style.width;
+        try {
+            row.style.width = '60px';
+            window.dispatchEvent(new Event('resize'));
+            await frame();
+            equal(world.countdownButton('task-1').textContent, getLabel('plugin.taskTimerEditShort'), 'narrow: Edit');
+            equal(world.countdownButton('task-1').getAttribute('aria-label'), getLabel('plugin.taskTimerEditTimer'), 'still named Edit timer');
+            renderTaskNotes(world.appState.get());
+            await frame();
+            equal(world.countdownButton('task-1').textContent, getLabel('plugin.taskTimerEditShort'), 'a redraw keeps Edit');
+            row.style.width = '2000px';
+            window.dispatchEvent(new Event('resize'));
+            await frame();
+            equal(world.countdownButton('task-1').textContent, getLabel('plugin.taskTimerEditTimer'), 'wide again: Edit timer');
+        } finally {
+            row.style.width = was;
+        }
+    });
+
     await test('Timer only: with the Stopwatch hidden, Timer Also Starts the Stopwatch records nothing either', async () => {
         const world = await timerWorld({ stopwatch: false });
         await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });

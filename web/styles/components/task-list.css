@@ -589,6 +589,12 @@ body.onboarding-active .complete-all-and-help-window-container {
     max-width: calc(100% - var(--task-text-indent));
 }
 
+/* With the ⋯ button shown, the notes wrap before its column instead of
+   running under it (Dec 2026: a Timer's Edit button sat beneath the dots). */
+body.show-three-dots-enabled .task .task-notes {
+    max-width: calc(100% - var(--task-text-indent) - var(--task-three-dots-width));
+}
+
 /* =============================================================================
    DUE DATE
    The line under a task that reads "Today" or "Fri · 3:00 PM" (a button: a tap

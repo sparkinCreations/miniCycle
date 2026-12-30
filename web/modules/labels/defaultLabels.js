@@ -303,6 +303,7 @@ export const DEFAULT_LABELS = deepFreeze({
         // was Set timer, and Set on the Task panel), Reset once it has
         // started — running or paused.
         taskTimerEditTimer:       'Edit timer',
+        taskTimerEditShort:       'Edit',   // Edit timer on a row too narrow for it; still named Edit timer
         taskTimerReset:           'Reset',
         taskTimerResetAria:       'Reset the timer to {time}',
         // The Edit timer dialog. Quick choices, then Hours / Minutes / Seconds boxes
