@@ -13,6 +13,8 @@
 
 // Import module directly for DI testing (not via appContext which may not be populated)
 let ModeManager = null;
+let taskInputNoticeKey = null;
+let hasSeenTaskInputNotice = null;
 let setModeManagerDependencies = null;
 
 export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
@@ -24,6 +26,8 @@ export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
         const module = await import(`../modules/routine/modeManager.js?v=${cacheBuster}`);
         ModeManager = module.ModeManager;
         setModeManagerDependencies = module.setModeManagerDependencies;
+        taskInputNoticeKey = module.taskInputNoticeKey;
+        hasSeenTaskInputNotice = module.hasSeenTaskInputNotice;
         resultsDiv.innerHTML = '<h2>🎯 ModeManager Tests (DI-Pure)</h2><h3>Running tests...</h3>';
     } catch (e) {
         resultsDiv.innerHTML = `<h2>🎯 ModeManager Tests</h2><div class="result fail">❌ Failed to import module: ${e.message}</div>`;
@@ -1299,7 +1303,7 @@ export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
 
     // === INPUT BAR: shown from another view goes to the routine view (Nov 2026) ===
     resultsDiv.innerHTML += '<h4>⌨️ Showing the input bar goes to the routine view</h4>';
-    function inputBarFixture(startView) {
+    function inputBarFixture(startView, extraDeps = {}) {
         const host = document.createElement('div');
         host.innerHTML = '<button id="quick-actions-btn"></button><div id="quick-actions-menu"></div>'
             + '<button id="toggle-task-input-btn"></button><div class="task-input hidden"><input id="taskInput"><button id="hide-task-input-btn"></button></div>';
@@ -1308,7 +1312,8 @@ export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
         setModeManagerDependencies(createMockDeps({
             appInit: { waitForCore: async () => {}, addHook: () => {} },
             statsPanelManager: () => ({ getActivePanelId: () => view.id }),
-            showTaskView: () => { view.shown++; view.id = 'task-view'; }
+            showTaskView: () => { view.shown++; view.id = 'task-view'; },
+            ...extraDeps
         }));
         const manager = new ModeManager();
         manager.setupQuickActionsButton();
@@ -1317,6 +1322,36 @@ export async function runModeManagerTests(resultsDiv, isPartOfSuite = false) {
         const barShown = () => !host.querySelector('.task-input').classList.contains('hidden');
         return { view, toggle, hide, barShown, remove: () => { manager.destroy(); host.remove(); } };
     }
+
+    // === INPUT BAR: each notification once (the owner's call, Dec 2026) ===
+    await test('task bar notices: showing is one notice in either view; hiding is one per view', () => {
+        if (taskInputNoticeKey(true, false) !== 'shown' || taskInputNoticeKey(true, true) !== 'shown') throw new Error('showing is not one notice');
+        if (taskInputNoticeKey(false, false) !== 'hiddenHome') throw new Error('hiding in Home View');
+        if (taskInputNoticeKey(false, true) !== 'hiddenFocus') throw new Error('hiding in Focus View');
+    });
+
+    await test('task bar notices: seen per notice; old data past the shared count of 4 reads as all seen', () => {
+        if (hasSeenTaskInputNotice(undefined, 'shown')) throw new Error('a new user has seen it');
+        if (hasSeenTaskInputNotice({ taskInputNoticeCount: 3 }, 'hiddenFocus')) throw new Error('3 of the old 4 counted as seen');
+        if (!hasSeenTaskInputNotice({ taskInputNoticeCount: 4 }, 'hiddenFocus')) throw new Error('old data that had all 4 is taught again');
+        const seen = { taskInputNoticeCount: 4, taskInputNoticesSeen: { shown: true } };
+        if (!hasSeenTaskInputNotice(seen, 'shown') || hasSeenTaskInputNotice(seen, 'hiddenHome')) throw new Error('the per-notice record is not what decides');
+        if (hasSeenTaskInputNotice({ taskInputNoticesSeen: {} }, 'constructor')) throw new Error('an inherited name reads as seen');
+    });
+
+    await test('task bar notices: show, hide, show, hide in Home View → two notices; Focus View\'s hide is still taught', async () => {
+        const notices = [];
+        const f = inputBarFixture('task-view', { showNotification: (msg) => notices.push(msg) });
+        try {
+            for (let i = 0; i < 2; i++) { f.toggle(); await new Promise(r => setTimeout(r, 0)); f.hide(); await new Promise(r => setTimeout(r, 0)); }
+            if (notices.length !== 2) throw new Error(`${notices.length} notices for two shows and two hides: ${JSON.stringify(notices)}`);
+            if (!/Add tasks/.test(notices[0]) || !/Press \+/.test(notices[1])) throw new Error(`wrong notices: ${JSON.stringify(notices)}`);
+            document.body.classList.add('focus-mode');
+            f.toggle(); await new Promise(r => setTimeout(r, 0));   // shown again: already taught
+            f.toggle(); await new Promise(r => setTimeout(r, 0));   // Focus View's switch hides it
+            if (notices.length !== 3 || !/⋯/.test(notices[2])) throw new Error(`Focus View's hide: ${JSON.stringify(notices)}`);
+        } finally { document.body.classList.remove('focus-mode'); f.remove(); }
+    });
 
     await test('input bar: shown from Focus View\'s Task view → the routine view', async () => {
         const f = inputBarFixture('focus-task-panel');

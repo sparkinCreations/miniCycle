@@ -503,6 +503,19 @@ export const LAYOUT_CHANGES = Object.freeze({
     FOCUS_EXIT_MOVED_AT: Date.UTC(2026, 9, 10)  // v2.594: the × to leave Focus View moved from the top-left corner to under the routine list, bottom right (866ee77f)
 });
 
+/**
+ * The task bar's one-time notifications (settings.taskInputNoticesSeen, the
+ * owner's call Dec 2026): showing the bar is taught once, in whichever view it
+ * happens first (Home and Focus say the same words), and hiding it once per
+ * view, because the button that brings it back differs (+ / the ⋯ menu).
+ * Turning Tour Prompts on clears them all. — modeManager, guidedTourManager
+ */
+export const TASK_INPUT_NOTICE = Object.freeze({
+    SHOWN: 'shown',
+    HIDDEN_HOME: 'hiddenHome',
+    HIDDEN_FOCUS: 'hiddenFocus',
+});
+
 export const LIMITS = Object.freeze({
     PLUGIN_INTRO_MAX_SLIDES: 5,    // A plugin's introduction is short: at most this many slides (ui/pluginIntroRegistry.js)
     NEW_ROUTINE_MAX_AGE_MS: 60 * 1000, // A routine that first appears in a state change counts as just created (not restored) when its createdAt is this recent — pluginController shows a default-button plugin in it
@@ -510,7 +523,7 @@ export const LIMITS = Object.freeze({
     FEEDBACK_DUPLICATE_WINDOW_MS: 24 * 60 * 60 * 1000, // The same message + rating + email again within this long is not re-sent ("already received")
     MAX_TIMEOUT_MS: 2147483647,    // Largest setTimeout delay (~24.8 days). Above this the delay overflows a signed 32-bit int and the timer fires IMMEDIATELY — clamp and re-arm for anything longer (reminders.js scheduleNextReminder)
     UNDO_STACK: 20,                // Max items in undo/redo stack
-    TASK_INPUT_NOTICE_SHOWS: 4,    // Times the "Task input shown / hidden" notification appears before it goes quiet (settings.taskInputNoticeCount); turning Tour Prompts on starts the count again (the user's call, Nov 2026) — modeManager, guidedTourManager
+    TASK_INPUT_NOTICE_SHOWS: 4,    // LEGACY: until Dec 2026 the task bar's "shown / hidden" notification shared one count (settings.taskInputNoticeCount) and stopped at this many. Data at or past it reads as every TASK_INPUT_NOTICE already seen, so nobody is taught again after the update — modeManager
     HELP_CUSTOMIZER_TIP_RETIRE_USES: 2, // Times the customizer is opened from a task's +/- button before the Help window stops showing its "Press the +/- button" tip (settings.customizerOpenCount). Twice, not once: one open can be an accident (MJ, Dec 2026)
     HELP_ROTATING_TIP_RETIRE_USES: 2,  // A rotating Help-window tip about an action stops once that action has been used this many times (settings.quickActions.counts)
     HELP_ROTATING_TIP_MAX_SHOWS: 3,    // ...and any rotating tip stops after it has been shown this many times (settings.helpTipShows)

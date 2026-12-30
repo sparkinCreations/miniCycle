@@ -7816,9 +7816,10 @@ async function journeyRecurringDialogFitsFrame(browser, baseURL) {
 }
 
 // The task bar's "Task input shown / hidden" notification taught the + button on
-// every press, forever. It now shows for the first LIMITS.TASK_INPUT_NOTICE_SHOWS
-// presses (4) and goes quiet; turning Tour Prompts on brings it back (Nov 2026).
-async function journeyTaskInputNoticeQuietsAfterFour(browser, baseURL) {
+// every press, forever. Nov 2026: the first 4 presses, one shared count. Dec 2026
+// (the owner's call): each notice once — shown once in either view, hidden once
+// per view (TASK_INPUT_NOTICE) — and turning Tour Prompts on brings them back.
+async function journeyTaskInputNoticesOnceEach(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
     const noticeRe = /Task input hidden|Add tasks using the input bar/;
@@ -7843,20 +7844,22 @@ async function journeyTaskInputNoticeQuietsAfterFour(browser, baseURL) {
 
         const shown = [];
         for (let i = 0; i < 6; i++) shown.push(await pressToggle());
-        const count = shown.filter(Boolean).length;
-        record('the task bar notification shows for the first four presses only',
-            count === 4 && shown.slice(0, 4).every(Boolean) && !shown[4] && !shown[5], `shown per press: ${JSON.stringify(shown)}`);
+        record('in Home View the bar\'s show and hide are each taught once',
+            shown[0] && shown[1] && shown.slice(2).every(s => !s), `shown per press: ${JSON.stringify(shown)}`);
+        const seen = await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleData')).settings.taskInputNoticesSeen);
+        record('…recorded per notice, Focus View\'s hide still to come', !!seen && seen.shown === true && seen.hiddenHome === true && !seen.hiddenFocus,
+            JSON.stringify(seen));
 
         await dismissToasts();
         await page.evaluate(() => document.getElementById('menu-retake-tours').click());
         await page.waitForTimeout(600);
-        const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleData')).settings.taskInputNoticeCount);
-        record('turning Tour Prompts on starts the count again', stored === 0, `taskInputNoticeCount=${stored}`);
+        const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleData')).settings.taskInputNoticesSeen);
+        record('turning Tour Prompts on clears what was seen', !!stored && Object.keys(stored).length === 0, JSON.stringify(stored));
         record('…and the next press shows the notification again', await pressToggle(), 'no notification after enabling tours');
     } finally {
         await context.close();
     }
-    return { name: 'the task bar notification goes quiet after four presses; tours bring it back', failures };
+    return { name: 'the task bar notifications show once each; tours bring them back', failures };
 }
 
 // Home and Focus centre the card with different transforms, so leaving the card's
@@ -10138,7 +10141,7 @@ const JOURNEYS = [
     { name: 'a saved recurring schedule survives being opened and applied untouched', fn: journeyRecurringFormRoundTrip },
     { name: 'another tab\'s change shows on screen, and two tabs settle', fn: journeyOtherTabScreenFollows },
     { name: 'two tabs adding a task at the same moment lose nothing without a word', fn: journeySimultaneousAddTwoTabs },
-    { name: 'the task bar notification goes quiet after four presses; tours bring it back', fn: journeyTaskInputNoticeQuietsAfterFour },
+    { name: 'the task bar notifications show once each; tours bring them back', fn: journeyTaskInputNoticesOnceEach },
     { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },

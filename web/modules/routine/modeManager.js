@@ -15,7 +15,7 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, EVENTS, LIMITS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, EVENTS, LIMITS, TASK_INPUT_NOTICE } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { ModePicker, MODE_PICKER_ICONS } from './modePicker.js';
@@ -72,6 +72,33 @@ export function setModeManagerDependencies(dependencies) {
 /**
  * Manages app mode switching (cycle/todo) and mode-specific UI behavior
  */
+/**
+ * Which one-time task bar notification a show or hide is (TASK_INPUT_NOTICE):
+ * showing it is one, wherever it happens (Home and Focus say the same words);
+ * hiding it is one per view, because what brings the bar back differs.
+ * @param {boolean} visible - the bar is being shown
+ * @param {boolean} inFocusMode
+ * @returns {string} a TASK_INPUT_NOTICE value
+ */
+export function taskInputNoticeKey(visible, inFocusMode) {
+    if (visible) return TASK_INPUT_NOTICE.SHOWN;
+    return inFocusMode ? TASK_INPUT_NOTICE.HIDDEN_FOCUS : TASK_INPUT_NOTICE.HIDDEN_HOME;
+}
+
+/**
+ * Whether that notification has already been shown. Data from before Dec 2026
+ * kept one shared count instead: at or past LIMITS.TASK_INPUT_NOTICE_SHOWS, and
+ * with no per-notice record yet, every notice reads as seen.
+ * @param {Object} [settings] - state.settings
+ * @param {string} key - a TASK_INPUT_NOTICE value
+ * @returns {boolean}
+ */
+export function hasSeenTaskInputNotice(settings, key) {
+    const seen = settings?.taskInputNoticesSeen;
+    if (seen && typeof seen === 'object') return Object.prototype.hasOwnProperty.call(seen, key) && seen[key] === true;
+    return (Number(settings?.taskInputNoticeCount) || 0) >= LIMITS.TASK_INPUT_NOTICE_SHOWS;
+}
+
 export class ModeManager {
     constructor(_dependencies = {}) {
         // Dependencies arg accepted for API parity but ignored — instance reads
@@ -1235,12 +1262,12 @@ export class ModeManager {
                 if (newVisible) this._focusTaskTextInput();
 
                 // The "Task input shown / hidden" notification is a teaching
-                // message: it shows for the first few presses, then goes quiet
-                // once the user knows the button (LIMITS.TASK_INPUT_NOTICE_SHOWS,
-                // one count for all four variants). Turning Tour Prompts on
-                // starts the count again (guidedTourManager.enableTourPrompts).
-                const noticeCount = Number(this.deps.AppState?.get?.()?.settings?.taskInputNoticeCount) || 0;
-                const showNotice = noticeCount < LIMITS.TASK_INPUT_NOTICE_SHOWS;
+                // message, each kind shown once (TASK_INPUT_NOTICE; the owner's
+                // call, Dec 2026). Turning Tour Prompts on brings them back
+                // (guidedTourManager.enableTourPrompts).
+                const inFocusMode = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
+                const noticeKey = taskInputNoticeKey(newVisible, inFocusMode);
+                const showNotice = !hasSeenTaskInputNotice(this.deps.AppState?.get?.()?.settings, noticeKey);
 
                 // Persist to active routine (per-routine setting)
                 if (this.deps.AppState) {
@@ -1251,7 +1278,8 @@ export class ModeManager {
                         }
                         if (showNotice) {
                             if (!state.settings) state.settings = {};
-                            state.settings.taskInputNoticeCount = noticeCount + 1;
+                            state.settings.taskInputNoticesSeen = Object.assign(
+                                {}, state.settings.taskInputNoticesSeen, { [noticeKey]: true });
                         }
                     });
                 }
@@ -1259,7 +1287,6 @@ export class ModeManager {
                 if (showNotice && this.deps.showNotification) {
                     // Focus mode hides the + button, so its variant of the
                     // notification points to the ⋯ menu instead.
-                    const inFocusMode = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
                     const labelKey = newVisible
                         ? (inFocusMode ? 'notify.taskInputShownFocus' : 'notify.taskInputShown')
                         : (inFocusMode ? 'notify.taskInputHiddenFocus' : 'notify.taskInputHidden');
