@@ -1,3 +1,7 @@
+## [2.745] - 2026-12-30
+- Lite: the sound switch sits in the top row where it fits, and the notice mentions it
+
+
 ## [2.744] - 2026-12-29
 - Lite: the full app's two sounds, with a switch in the menu
 
