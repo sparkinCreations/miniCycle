@@ -1,3 +1,8 @@
+## [2.753] - 2026-12-30
+- Lite: the Add Tasks line says where the tasks go
+- Lite: a line under the Add Tasks box explains its two steps
+
+
 ## [2.752] - 2026-12-30
 - Journey: the Plugins window's Settings lands on the Plugins section
 - Sample chooser: wrapped names stay left-aligned; the list fades at its edge while it scrolls
