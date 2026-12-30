@@ -588,6 +588,10 @@
   --task-option-icon: 14px;               /* every option's icon, and the +/- */
   --task-option-mark-icon: 13px;          /* a two-icon tab's first: the Task Timer's clock / hourglass */
   --task-option-mark-action-icon: 10px;   /* …and its second: play / pause */
+  /* The Focus View Task panel's plugin buttons, 28px tall (--btn-row-control-size): */
+  --focus-task-mark-icon: 16px;           /* the Stopwatch pill's clock */
+  --focus-task-mark-action-icon: 12px;    /* …and its play */
+  --focus-task-round-icon: 16px;          /* a lone icon in its circle (Add timer's hourglass), with room around it */
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
