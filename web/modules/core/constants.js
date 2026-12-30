@@ -315,13 +315,20 @@ export const PREFERENCES_SECTIONS = Object.freeze({
 });
 
 /**
- * Settings' sections by their data-section name (modalTemplates.js), for
- * opening the modal on one (settingsUIManager.openSettingsModal({ section })).
+ * Settings' sections by their data-section name: every section's name, its
+ * header's data-toggle and its content's id (settings-section-<name>) in
+ * modalTemplates.js, the guided tour's Settings steps, and opening the modal
+ * on one (settingsUIManager.openSettingsModal({ section })).
  * @constant {Object}
  */
 export const SETTINGS_SECTIONS = Object.freeze({
+    DISPLAY: 'display',            // Display
+    ACCESSIBILITY: 'accessibility',// Accessibility
     BEHAVIOR: 'behavior',          // Behavior: the app's own behaviour switches
-    PLUGINS: 'plugins'             // Plugins: the added plugins' settings (PLUGIN_SETTING_PLACES.SETTINGS); hidden while none is added
+    PLUGINS: 'plugins',            // Plugins: the added plugins' settings (PLUGIN_SETTING_PLACES.SETTINGS); hidden while none is added
+    DATA: 'data',                  // Data Management
+    RESET: 'reset',                // Reset Options
+    ADVANCED: 'advanced'           // Advanced
 });
 
 // ============================================================================

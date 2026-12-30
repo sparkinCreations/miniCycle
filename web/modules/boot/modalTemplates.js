@@ -8,7 +8,7 @@
 
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon } from '../utils/icons.js';
-import { DOM_IDS, DOM_CLASSES, ROUTINE_OPEN_VIEW, TIME_FORMAT } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, ROUTINE_OPEN_VIEW, SETTINGS_SECTIONS, TIME_FORMAT } from '../core/constants.js';
 
 /** @type {string} HTML template for the recurring tasks panel modal */
 export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
@@ -870,13 +870,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 <div class="settings-scroll-area">
 
                 <!-- Display Section -->
-                <div class="settings-section collapsible collapsed" data-section="display">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="display" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleDisplay')}" aria-controls="settings-section-display">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.DISPLAY}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.DISPLAY}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleDisplay')}" aria-controls="settings-section-${SETTINGS_SECTIONS.DISPLAY}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('desktop')}</span>
                         <span>${getLabel('settings.display')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-display">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.DISPLAY}">
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-completed-dropdown" name="toggle-completed-dropdown" aria-describedby="toggle-completed-dropdown-desc">
@@ -929,13 +929,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 </div>
 
                 <!-- Accessibility Section -->
-                <div class="settings-section collapsible collapsed" data-section="accessibility">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="accessibility" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleAccessibility')}" aria-controls="settings-section-accessibility">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.ACCESSIBILITY}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.ACCESSIBILITY}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleAccessibility')}" aria-controls="settings-section-${SETTINGS_SECTIONS.ACCESSIBILITY}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('universal-access')}</span>
                         <span data-label-key="settings.accessibility">${getLabel('settings.accessibility')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">&#9660;</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-accessibility">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.ACCESSIBILITY}">
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-move-arrows" name="toggle-move-arrows" aria-describedby="toggle-move-arrows-desc">
@@ -980,13 +980,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 </div>
 
                 <!-- Behavior Section -->
-                <div class="settings-section collapsible collapsed" data-section="behavior">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="behavior" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleBehavior')}" aria-controls="settings-section-behavior">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.BEHAVIOR}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.BEHAVIOR}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleBehavior')}" aria-controls="settings-section-${SETTINGS_SECTIONS.BEHAVIOR}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('toggle-on')}</span>
                         <span>${getLabel('settings.behavior')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-behavior">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.BEHAVIOR}">
                         <h3 class="settings-group-heading">${getLabel('settings.groupRoutines')}</h3>
                         <fieldset id="${DOM_IDS.ROUTINE_OPEN_VIEW_GROUP}" class="settings-option settings-option-vertical settings-option-described settings-radio-group" aria-describedby="routine-open-view-desc">
                             <legend>${getLabel('settings.routineOpenView')}</legend>
@@ -1067,25 +1067,25 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 <!-- Plugins Section: the added plugins' settings (PLUGIN_SETTING_PLACES.SETTINGS), drawn on each open by
                      settingsUIManager. Its own section since Dec 2026 (the owner's call: inside Behavior they made it long);
                      the whole section is hidden while no plugin is added. -->
-                <div class="settings-section collapsible collapsed" data-section="plugins" id="${DOM_IDS.SETTINGS_PLUGIN_GROUP}" hidden>
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="plugins" aria-expanded="false" aria-label="${getLabel('settings.ariaTogglePlugins')}" aria-controls="settings-section-plugins">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.PLUGINS}" id="${DOM_IDS.SETTINGS_PLUGIN_GROUP}" hidden>
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.PLUGINS}" aria-expanded="false" aria-label="${getLabel('settings.ariaTogglePlugins')}" aria-controls="settings-section-${SETTINGS_SECTIONS.PLUGINS}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('puzzle-piece')}</span>
                         <span>${getLabel('settings.plugins')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-plugins">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.PLUGINS}">
                         <div id="${DOM_IDS.SETTINGS_PLUGIN_SETTINGS}"></div>
                     </div>
                 </div>
 
                 <!-- Data Management Section -->
-                <div class="settings-section collapsible collapsed" data-section="data">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="data" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleData')}" aria-controls="settings-section-data">
+                <div class="settings-section collapsible collapsed" ${SETTINGS_SECTIONS.DATA}-section="${SETTINGS_SECTIONS.DATA}">
+                    <div class="settings-section-header" role="button" tabindex="0" ${SETTINGS_SECTIONS.DATA}-toggle="${SETTINGS_SECTIONS.DATA}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleData')}" aria-controls="settings-section-${SETTINGS_SECTIONS.DATA}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('save')}</span>
                         <span>${getLabel('settings.dataManagement')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-data">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.DATA}">
                         <p id="${DOM_IDS.STORAGE_STATUS}" class="settings-note" hidden></p>
                         <button aria-describedby="backup-mini-cycles-desc" id="backup-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('download')}</span> <span data-label-key="settings.backupAll">${getLabel('settings.backupAll')}</span></button>
                         <p class="settings-desc settings-btn-desc" id="backup-mini-cycles-desc">${getLabel('settings.backupAllDesc')}</p>
@@ -1109,13 +1109,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 </div>
 
                 <!-- Reset Options Section -->
-                <div class="settings-section collapsible collapsed" data-section="reset">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="reset" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleReset')}" aria-controls="settings-section-reset">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.RESET}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.RESET}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleReset')}" aria-controls="settings-section-${SETTINGS_SECTIONS.RESET}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('redo')}</span>
                         <span>${getLabel('settings.resetOptions')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-reset">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.RESET}">
                         <button id="${DOM_IDS.RESET_ONBOARDING}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-onboarding-desc"><span class="icon" aria-hidden="true">${getIcon('door-ajar')}</span> ${getLabel('settings.resetOnboarding')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-onboarding-desc">${getLabel('settings.resetOnboardingDesc')}</p>
                         <button id="retake-guided-tour" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="retake-guided-tour-desc"><span class="icon" aria-hidden="true">${getIcon('route')}</span> <span class="${DOM_CLASSES.TOUR_PROMPTS_BTN_LABEL}">${getLabel('tour.retakeTour')}</span></button>
@@ -1135,13 +1135,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 </div>
 
                 <!-- Advanced Section -->
-                <div class="settings-section collapsible collapsed" data-section="advanced">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="advanced" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleAdvanced')}" aria-controls="settings-section-advanced">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.ADVANCED}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.ADVANCED}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleAdvanced')}" aria-controls="settings-section-${SETTINGS_SECTIONS.ADVANCED}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('flask')}</span>
                         <span>${getLabel('settings.advanced')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-advanced">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.ADVANCED}">
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-debug-mode" name="toggle-debug-mode" aria-describedby="toggle-debug-mode-desc">
