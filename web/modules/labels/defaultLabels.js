@@ -292,7 +292,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerRemoveMessage:   'The timer on \u201C{name}\u201D has started. Remove it? Its length is kept if you add it again.',
         taskTimerRemoveConfirm:   'Remove',
         taskTimerDefaultLength:   'Default Timer Length',
-        taskTimerDefaultLengthDescription: 'What a {taskOne}\'s timer starts at when you press its hourglass. You can set each one differently after.',
+        taskTimerDefaultLengthDescription: 'The length a Timer starts at when you add it. Each {taskOne} can have its own.',
         taskTimerDefaultLengthHint: 'Timers you add from now on start at this length. The ones you already added keep theirs.',
         // The Timer's task button, and its time under the task's name ("Time left on
         // this task, 4:12"); past zero it counts on ("+0:42", "Over time on this task").
@@ -382,9 +382,9 @@ export const DEFAULT_LABELS = deepFreeze({
         // Once, the first time a Timer starts its Stopwatch (the notice and its button).
         taskTimerLinkNote:                 'By default, the Timer\'s buttons also start and pause the Stopwatch, but the Stopwatch\'s buttons don\'t affect the Timer. Change this in Settings → Plugins.',
         taskTimerLinkNoteSettings:         'Settings',
-        taskTimerLinkStopwatchDescription: 'Where a routine shows the Stopwatch, starting a task\'s Timer starts its Stopwatch too, so the time is saved in History. Pausing or resetting the Timer pauses the Stopwatch; pausing the Stopwatch leaves the Timer counting. Turn this off to run them separately.',
+        taskTimerLinkStopwatchDescription: 'The Timer\'s buttons also start and pause the Stopwatch, so the time is saved in History. The Stopwatch\'s buttons don\'t affect the Timer.',
         taskTimerStartNext:            'Start the Next Task Automatically',
-        taskTimerStartNextDescription: 'When you check off the task being timed, the Stopwatch moves to the next unchecked task in your list, and that task\'s Timer starts if it has one. If only a Timer was running, it skips ahead to the next task that has a Timer. Both come back for any you skipped above. Tasks your search hides are skipped.',
+        taskTimerStartNextDescription: 'When you check off the {taskOne} being timed, the next unchecked {taskOne} starts: its Stopwatch, and its Timer if it has one. A Timer on its own skips to the next {taskOne} with a Timer.',
         // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
         // from its How it works button. The diagrams' sample tasks are illustrations.
         taskTimerIntroTimeTitle:  'Time a step',
