@@ -1270,6 +1270,42 @@ test('add tasks: the closing button says what it will add, and the line beside i
     assertEqual(await both(), ['Done', ''], 'reset the next time it opens');
 });
 
+// From a review: the window works in two steps (add each task, then save them
+// together) and nothing said so. One line under the box, always shown, and
+// quiet without being faint.
+test('add tasks: a line under the box explains the two steps, and is easy to read in both themes', async ({ open }) => {
+    const luminance = (rgb) => {
+        const [r, g, b] = rgb.match(/\d+(\.\d+)?/g).slice(0, 3).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const dark of [false, true]) {
+        const { page } = await open({ dark, viewport: { width: 393, height: 700 } });
+        await page.locator('#open-add-task-modal').click();
+        const hint = await page.evaluate(() => {
+            const el = document.getElementById('add-task-hint');
+            const box = document.querySelector('#add-task-modal .add-task-modal-content');
+            const input = document.getElementById('modalTaskInput').getBoundingClientRect();
+            const r = el.getBoundingClientRect();
+            return {
+                text: el.textContent, shown: r.height > 0, underBox: r.top >= input.bottom, size: getComputedStyle(el).fontSize,
+                colour: getComputedStyle(el).color, on: getComputedStyle(box).backgroundColor,
+                described: document.getElementById('modalTaskInput').getAttribute('aria-describedby'),
+            };
+        });
+        assertEqual([hint.text, hint.shown, hint.underBox, hint.size, hint.described],
+            ['Press Add or Enter after each task. The button below saves them all.', true, true, '14px', 'add-task-hint'],
+            `${dark ? 'dark' : 'light'}: the line is there before anything is typed, under the box, and tied to it for screen readers`);
+        const a = luminance(hint.colour);
+        const b = luminance(hint.on);
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        assert(ratio >= 7, `${dark ? 'dark' : 'light'}: contrast is ${ratio.toFixed(1)}:1 (${hint.colour} on ${hint.on}); 4.5:1 is the minimum, 7:1 the stricter level`);
+        // It stays when tasks are queued, so the window does not jump.
+        await page.locator('#modalTaskInput').fill('One');
+        await page.keyboard.press('Enter');
+        assert(await page.locator('#add-task-hint').isVisible(), `${dark ? 'dark' : 'light'}: still shown with a task queued`);
+    }
+});
+
 // Manual Cycle waits on one press, and the button for it only changed its words.
 test('manual cycle: Start New Cycle wears the cycle arrow, pulses when it is ready, and turns when pressed', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });

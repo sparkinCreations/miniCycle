@@ -2088,6 +2088,14 @@ svg.icon.heading-icon {
   opacity: 1;
 }
 
+/* Quieter than the tasks, and still easy to read: measured 9.5:1 on the
+   window's white, and 7.9:1 for the dark theme's pair (4.5:1 is the minimum). */
+.add-task-hint {
+  margin: 8px 0 0;
+  color: #33456e;
+  font-size: 14px;
+}
+
 .added-tasks-list {
   max-height: 200px;
   max-height: 32vh;
@@ -2743,7 +2751,8 @@ body.dark-mode .footer-links,
 body.dark-mode .help-mode,
 body.dark-mode .help-list,
 body.dark-mode .mode-option-note,
-body.dark-mode .tasks-added-count {
+body.dark-mode .tasks-added-count,
+body.dark-mode .add-task-hint {
   color: #a9bbdf;
 }
 

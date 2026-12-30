@@ -374,9 +374,13 @@ Last meaningful update: v2.11 (intentionally static thereafter)
                placeholder="Enter a task..."
                maxlength="100"
                autocomplete="off"
-               spellcheck="true">
+               spellcheck="true"
+               aria-describedby="add-task-hint">
         <button id="modalAddTask" class="modal-add-btn" aria-label="Add task">Add</button>
       </div>
+      <!-- The window works in two steps, and nothing said so until the first
+           was done. Always shown, so it is there before the first press. -->
+      <p id="add-task-hint" class="add-task-hint">Press Add or Enter after each task. The button below saves them all.</p>
       <div id="added-tasks-list" class="added-tasks-list" role="list" aria-live="polite">
         <!-- Added tasks will appear here -->
       </div>
