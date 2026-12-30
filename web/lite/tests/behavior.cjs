@@ -992,6 +992,28 @@ test('notice: it mentions sound and where its switch is; no second notice for so
     const narrow = await soundLine({ width: 320, height: 640 });
     assert(/Turn it on with Sound in the menu\./.test(narrow.sound), `narrow: points to the menu (got "${narrow.sound}")`);
 
+    // Arriving from the old Lite with cycles already done: the badges earned
+    // before they existed are not announced, and no message sits on the notice.
+    const old = await open({ viewport: { width: 320, height: 640 }, returning: true, notifications: true });
+    await old.page.evaluate(() => {
+        localStorage.setItem('miniCycleLiteCycles', '12');
+        localStorage.setItem('miniCycleLiteToDoDeleted', '3');
+        localStorage.removeItem('miniCycleLite_celebratedBadges');
+        localStorage.removeItem('miniCycleLite_celebratedClearedBadges');
+        localStorage.removeItem('miniCycleLiteBadgeSet');
+        localStorage.removeItem('miniCycleLiteSeenLook');
+    });
+    await old.page.reload();
+    await old.page.locator('#new-look-ok').waitFor({ state: 'visible', timeout: 6000 });
+    assertEqual(await old.page.evaluate(() => Array.prototype.map.call(document.querySelectorAll('.mc-toast-body'), (t) => t.textContent).filter((t) => /Achievement/.test(t))),
+        [], 'no achievement announced for badges already earned');
+    await old.page.evaluate(() => window.showNotification('Any message', 'info', 8000));
+    assert(!(await old.page.locator('.mc-toast').isVisible()), 'no message is shown over the notice');
+    assert(/full screen and the menu are the icons at the top right/.test(await old.page.locator('.new-look-list').textContent()), 'the line about the top-right icons is current');
+    await old.page.locator('#new-look-ok').click();   // reachable: nothing covers it
+    assert(await old.page.locator('.mc-toast').isVisible(), 'messages show again once the notice is closed');
+    assertEqual(await old.page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleLite_celebratedBadges'))), [1, 10], 'they are marked as celebrated');
+
     // Already seen the notice (the tests' default): nothing is shown, and sound is off.
     const { page } = await open();
     await page.waitForTimeout(1700);

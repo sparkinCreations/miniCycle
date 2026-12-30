@@ -1,3 +1,8 @@
+## [2.746] - 2026-12-30
+- Lite: three small fixes to the one-time notice
+- CLAUDE.md: Lite is frozen, the owner updates it periodically, and Claude does not change it
+
+
 ## [2.745] - 2026-12-30
 - Lite: the sound switch sits in the top row where it fits, and the notice mentions it
 

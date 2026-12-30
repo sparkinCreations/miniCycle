@@ -38,7 +38,7 @@
      6. Dock (bottom bar)        12. Wider screens
                                  13. Dark mode
 
-   Last meaningful update: v2.105 (intentionally static thereafter)
+   Last meaningful update: v2.106 (intentionally static thereafter)
    © 2026 sparkinCreations - https://sparkincreations.com
    ================================================================================ */
 
@@ -2176,6 +2176,11 @@ svg.icon.heading-icon {
   left: 8px;
   z-index: 400;
   pointer-events: none;
+}
+
+/* The one-time notice is read before anything else is said. */
+body.notice-open .mc-toast-wrap {
+  display: none;
 }
 
 body.stats-view .mc-toast-wrap {
