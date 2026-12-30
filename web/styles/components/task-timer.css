@@ -138,6 +138,16 @@ body.focus-mode .task-timer-strip {
     --btn-icon-size: var(--btn-icon-size-small);
 }
 
+/* On a task row (not the Task panel, which draws its own larger): both
+   drawn at --btn-row-control-size, the circle and Edit timer alike. */
+.task .task-timer-countdown-play {
+    --btn-icon-size: var(--btn-row-control-size);
+}
+
+.task .task-timer-countdown-btn {
+    --btn-compact-height: var(--btn-row-control-size);
+}
+
 .task-timer-countdown--over .task-timer-time {
     font-weight: var(--font-weight-bold);
 }
