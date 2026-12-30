@@ -512,4 +512,6 @@ Seven facade modules load their sub-modules themselves instead of declaring them
 
 ## LITE VERSION
 
-- `lite/` is a **static, frozen fallback** for old devices — do NOT maintain, update, or sync it
+- `lite/` is a **frozen fallback** for old devices. The owner makes **periodic updates** to it themselves, when they choose.
+- **Do NOT change anything in `lite/`** — no fixes, features, syncing with the main app, or drive-by edits — unless the owner explicitly asks for a Lite change in that session. Leave it out of reviews, refactors and "while I'm here" cleanups too.
+- Merging `main` is fine: a branch can carry the owner's Lite commits forward. Just never edit them.

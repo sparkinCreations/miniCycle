@@ -52,7 +52,7 @@ npm run preview:dist         # serve dist/ on :8081 (verify on a fresh origin)
 - **Lite Version**: http://localhost:8080/lite/miniCycle-lite.html ⚠️ *Static fallback - see note below*
 - **Test Suite**: http://localhost:8080/tests/module-test-suite.html
 
-> ⚠️ **Lite Version Note:** The lite version (`/lite/`) is a **static, frozen fallback** for older devices and slow connections (see [PROJECT_STATS.md](../PROJECT_STATS.md) for version). It is **NOT meant to be maintained or updated**. Do not add features, modernize the code, or try to sync it with the main app. It provides the core routine-tracking concept only.
+> ⚠️ **Lite Version Note:** The lite version (`/lite/`) is a **frozen fallback** for older devices and slow connections (see [PROJECT_STATS.md](../PROJECT_STATS.md) for version). The owner makes **periodic updates** to it themselves. Do not change it — no features, modernizing, fixes, or syncing with the main app — unless the owner explicitly asks for a Lite change in that session. It provides the core routine-tracking concept only.
 
 ---
 
@@ -392,7 +392,7 @@ machinery was removed when the runner moved off-origin. Tests post results to th
 - Run full test suite
 - Test the full version works
 - Check PWA functionality still works
-- **Note:** The lite version is static/frozen - no need to test it for main app changes
+- **Note:** The lite version is frozen (the owner updates it periodically) - no need to test it for main app changes
 
 ---
 
@@ -445,7 +445,7 @@ Every DI module follows this pattern:
 | Lint | `npm run lint` |
 | Update version | `./scripts/update-version.sh` |
 | Main app | `miniCycle.html` |
-| Lite version | `lite/miniCycle-lite.html` ⚠️ Static fallback, not maintained |
+| Lite version | `lite/miniCycle-lite.html` ⚠️ Frozen fallback; only the owner updates it |
 | State management | `modules/core/appState.js` |
 | Initialization | `modules/core/appInit.js` |
 | DI wiring | `modules/boot/featureBoot.js` |
