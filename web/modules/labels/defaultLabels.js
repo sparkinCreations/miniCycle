@@ -379,7 +379,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerLinkStopwatch:            'Timer Also Starts the Stopwatch',
         taskTimerLinkStopwatchDescription: 'Where a routine shows the Stopwatch, starting a task\'s Timer starts its Stopwatch too, so the time is saved in History. Pausing or resetting the Timer pauses the Stopwatch; pausing the Stopwatch leaves the Timer counting. Turn this off to run them separately.',
         taskTimerStartNext:            'Start the Next Task Automatically',
-        taskTimerStartNextDescription: 'When you check off the task being timed, the Stopwatch moves to the next unchecked task in your list, and that task\'s Timer starts if it has one. It then comes back for any you skipped above. Tasks your search hides are skipped.',
+        taskTimerStartNextDescription: 'When you check off the task being timed, the Stopwatch moves to the next unchecked task in your list, and that task\'s Timer starts if it has one. If only a Timer was running, it skips ahead to the next task that has a Timer. Both come back for any you skipped above. Tasks your search hides are skipped.',
         // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
         // from its How it works button. The diagrams' sample tasks are illustrations.
         taskTimerIntroTimeTitle:  'Time a step',

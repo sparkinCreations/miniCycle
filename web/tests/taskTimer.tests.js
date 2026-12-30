@@ -3078,6 +3078,35 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(getRunningTask(world.data(), R), null, 'checked off by Redo: its timer stops, no next task');
     });
 
+    await test('on, Stopwatch hidden, Timers on some tasks: a Timer skips ahead to the next task with a Timer', async () => {
+        const world = await timerWorld({ stopwatch: false, timers: false });
+        await world.change(state => [0, 2].forEach(i => { state.data.routine[R].tasks[i].plugins = { taskTimer: { countdownOn: true } }; }));
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_START_NEXT_SETTING, true), 'ok', 'switching it on');
+        await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await world.settle();
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        await world.settle();
+        equal(isCountdownRunning(world.data(), R, 'task-3'), true, '"Drink water" has no Timer: "Read" is next with one');
+        equal(isCountdownStarted(world.data(), R, 'task-2'), false, 'the task without a Timer is passed');
+        equal(getRunningTask(world.data(), R), null, 'no Stopwatch started');
+        await world.change(state => { state.data.routine[R].tasks[2].completed = true; });
+        await world.settle();
+        equal(getRunningCountdown(world.data()), null, 'no task further on has a Timer: timing stops');
+    });
+
+    await test('on, the Stopwatch timing: it goes to the very next task, Timer or not', async () => {
+        const world = await timerWorld({ timers: false });
+        await world.change(state => [0, 2].forEach(i => { state.data.routine[R].tasks[i].plugins = { taskTimer: { countdownOn: true } }; }));
+        equal(await world.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_START_NEXT_SETTING, true), 'ok', 'switching it on');
+        await world.play('task-1');
+        world.advance(MINUTE);
+        await world.change(state => { state.data.routine[R].tasks[0].completed = true; });
+        await world.settle();
+        equal(getRunningTask(world.data(), R)?.taskId, 'task-2', 'the Stopwatch times "Drink water", which has no Timer');
+        equal(getRunningCountdown(world.data()), null, 'and no Timer starts');
+    });
+
     // === BACKUP AND RESTORE ===
     resultsDiv.innerHTML += '<h4 class="test-section">💾 Backup and restore</h4>';
 

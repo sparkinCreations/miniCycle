@@ -913,15 +913,22 @@ export function createTaskTimer(host, env = {}) {
         if (!done || !host.isShownInRoutine(done.routineId)) return null;
         const state = host.getState();
         const routine = getRoutine(state, done.routineId);
+        const timersShown = isButtonShown(read(), done.routineId, TIMER_BUTTON.COUNTDOWN);
+        const hasTimerOn = (task) => timersShown && hasCountdown(host.getTaskData(done.routineId, task.id));
+        // The Stopwatch timing the task checked off goes to the very next
+        // task, which it can time whatever it is. A Timer moving on alone
+        // (the Stopwatch hidden or not started) skips to the next task that
+        // has a Timer: one without has nothing to start (the owner's call,
+        // Dec 2026). None further on: timing stops, as at the list's end.
+        const stopwatchOnDone = !!timed && timed.routineId === done.routineId && timed.taskId === done.taskId;
         const next = nextOpenTaskInView(routine && Array.isArray(routine.tasks) ? routine.tasks : [],
-            readRoutineView(state, done.routineId), done.taskId);
+            readRoutineView(state, done.routineId), done.taskId, stopwatchOnDone ? null : hasTimerOn);
         return next ? {
             routineId: done.routineId, afterTaskId: done.taskId, taskId: next.id, text: String(next.text || ''),
-            // A Timer counting goes on to the next task's Timer — where the routine shows that button
-            // and that task has one —
-            // and, with Timer Also Starts the Stopwatch, starts the next task's Stopwatch as it would by hand.
-            countdown: isButtonShown(read(), done.routineId, TIMER_BUTTON.COUNTDOWN)
-                && hasCountdown(host.getTaskData(done.routineId, next.id)),
+            // The next task's Timer starts too where the routine shows that
+            // button and that task has one; with Timer Also Starts the
+            // Stopwatch, it starts the next task's Stopwatch as it would by hand.
+            countdown: hasTimerOn(next),
             seconds: countdownSeconds({ routineId: done.routineId, taskId: next.id }),
             linked: timerStartsStopwatch(done.routineId)
         } : null;

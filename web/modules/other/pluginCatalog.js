@@ -143,7 +143,8 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
                 groupIcon: 'hourglass'
             }),
             // On: checking off the task being timed starts the next one: its
-            // Stopwatch, and its Timer if it has one (taskTimerPlugin.js
+            // Stopwatch, and its Timer if it has one; a Timer moving on alone
+            // skips to the next task that has a Timer (taskTimerPlugin.js
             // nextTaskFor, taskTimerModel taskCompleted). Off: both stop with it.
             Object.freeze({
                 id: 'startNextTask',

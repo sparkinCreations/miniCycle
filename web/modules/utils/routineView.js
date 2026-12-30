@@ -80,16 +80,19 @@ export function taskMatchesView(task, view) {
  * checked off and that the view shows, looking down the list in the view's
  * order from the finished task, then from the top down to it. Started in the
  * middle of the list, that goes on down it and comes back for the tasks left
- * above. Null when there is none.
+ * above. Null when there is none. `accept` narrows it further: the Task
+ * Timer's Timer moving on alone skips to the next task that has a Timer.
  * @param {Object[]} tasks - The routine's tasks, in routine order
  * @param {{query?: string, filter?: string, sort?: string, direction?: string}} view
  * @param {string} afterTaskId - The task just finished (never returned)
+ * @param {(task: Object) => boolean} [accept] - Only a task this accepts
  * @returns {Object|null}
  */
-export function nextOpenTaskInView(tasks, view, afterTaskId) {
+export function nextOpenTaskInView(tasks, view, afterTaskId, accept = null) {
     const ordered = sortTasksBySort(tasks, view?.sort, view?.direction);
     const from = ordered.findIndex(task => task && task.id === afterTaskId);
     const candidates = from === -1 ? ordered : [...ordered.slice(from + 1), ...ordered.slice(0, from)];
     return candidates.find(task => task && typeof task.id === 'string' && task.id !== afterTaskId
-        && task.completed !== true && taskMatchesView(task, view)) || null;
+        && task.completed !== true && taskMatchesView(task, view)
+        && (typeof accept !== 'function' || accept(task) === true)) || null;
 }
