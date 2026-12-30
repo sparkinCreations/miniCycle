@@ -67,7 +67,7 @@ import {
     TIMER_DATA_VERSION, END_REASON, TODO_MODE, RUN_MODE,
     ensureTimerData, migrateTimerData,
     startTask, pauseTask, stopRoutine, startClock, closeInterrupted, checkpoint, deleteHistory,
-    clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote, markStopwatchNoteSeen, hasSeenStopwatchNote, markNoticeHintSeen, hasSeenNoticeHint,
+    clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote, markStopwatchNoteSeen, hasSeenStopwatchNote, markNoticeHintSeen, hasSeenNoticeHint, markLinkNoteSeen, hasSeenLinkNote,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
     isCycleClockRunning, hasOpenTiming, hasTodoTiming, isButtonShown, setButtonShown, TIMER_BUTTON,
     countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownLength, isCountdownRunning, isTimedCycle, isCountdownStarted, getCountdownRemaining,
@@ -551,15 +551,37 @@ export function createTaskTimer(host, env = {}) {
         // the task button calls it (pressTaskButton asks first).
         if (linked && awaitingResume) await mutate(data => closeInterrupted(data));
         let armed = false;
+        let started = false;
         await mutate(data => {
             const at = now();
-            const started = linked && startTask(data, {
+            started = linked && startTask(data, {
                 ...ctx, text: typeof task.text === 'string' ? task.text : '', now: at, mode: modeOf(ctx.routineId)
             });
             armed = armCountdown(data, { ...ctx, now: at, seconds: countdownSeconds(ctx), text: typeof task.text === 'string' ? task.text : '' });
             return armed || started;
         });
-        if (armed) await hintAtSystemNotices();
+        if (!armed) return;
+        // One notice at a time: the link note, the first time it applies,
+        // else the System Notifications hint (it waits for the next start).
+        if (!(started && await explainLink())) await hintAtSystemNotices();
+    }
+
+    /**
+     * The first time a Timer starts its Stopwatch (Timer Also Starts the
+     * Stopwatch), say so once: the two go together, the Stopwatch's own
+     * buttons leave the Timer alone, and where to change it, with a button to
+     * that setting (Dec 2026, the owner's call: a Stopwatch starting by
+     * itself surprised).
+     * @returns {Promise<boolean>} True when the note was shown
+     */
+    async function explainLink() {
+        if (hasSeenLinkNote(read())) return false;
+        if (!(await mutate(data => markLinkNoteSeen(data), { adopt: false }))) return false;
+        host.notify(getLabel('plugin.taskTimerLinkNote'), 'info', UI_TIMEOUTS.TASK_TIMER_LINK_NOTE, {
+            label: getLabel('plugin.taskTimerLinkNoteSettings'),
+            onClick: () => host.openPluginSettings()
+        });
+        return true;
     }
 
     /**

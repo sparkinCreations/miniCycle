@@ -34,6 +34,7 @@
  *                                // cycle modes keep separate times (see markModeNoteSeen)
  *     stopwatchNoteSeen: true,   // optional: told the button is now the Stopwatch (markStopwatchNoteSeen)
  *     noticeHintSeen: true,      // optional: told how to get the Timer's notification at 0:00 (markNoticeHintSeen)
+ *     linkNoteSeen: true,        // optional: told a Timer starts its Stopwatch too (markLinkNoteSeen)
  *     buttons: {                 // optional: which of the timer's task buttons a routine
  *       [routineId]: { stopwatch?: boolean, countdown?: boolean }   // shows (TIMER_BUTTON);
  *     },                         // absent = the default, Stopwatch on and Timer off
@@ -758,6 +759,26 @@ export function markNoticeHintSeen(data) {
 /** @param {Object|null} data @returns {boolean} True when the notification hint has been shown */
 export function hasSeenNoticeHint(data) {
     return isPlainObject(data) && data.noticeHintSeen === true;
+}
+
+/**
+ * The user whose Timer started its Stopwatch (Timer Also Starts the
+ * Stopwatch) has been told, once, that the two go together, that the
+ * Stopwatch's own buttons leave the Timer alone, and where to change it
+ * (Dec 2026, the owner's call; taskTimerPlugin.js). Kept like noticeHintSeen.
+ * @param {Object} data
+ * @returns {boolean} True when it was not marked before
+ */
+export function markLinkNoteSeen(data) {
+    ensureTimerData(data);
+    if (data.linkNoteSeen === true) return false;
+    data.linkNoteSeen = true;
+    return true;
+}
+
+/** @param {Object|null} data @returns {boolean} True when the link note has been shown */
+export function hasSeenLinkNote(data) {
+    return isPlainObject(data) && data.linkNoteSeen === true;
 }
 
 /**

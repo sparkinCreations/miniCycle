@@ -210,6 +210,7 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTIFICATION_SLOW: 5000,       // 5000ms - Slow notification (critical errors, init failures)
     NOTIFICATION_EXTRA_LONG: 6000, // 6000ms - Extra-long notification (migration, milestones)
     NOTIFICATION_PERSISTENT: 8000, // 8000ms - Near-persistent notification (data loss warnings)
+    TASK_TIMER_LINK_NOTE: 10000, // 10000ms - Task Timer plugin: the one-time notification the first time a Timer starts its Stopwatch (Timer Also Starts the Stopwatch), with a Settings button. Three short sentences, read once
     TASK_TIMER_NOTICE_HINT: 9000, // 9000ms - Task Timer plugin: the one-time notification when a Timer is started with System Notifications off, saying where to turn them on for a notice at 0:00. One long sentence, read once
     TASK_TIMER_STOPWATCH_NOTE: 9000, // 9000ms - Task Timer plugin: the one-time notification to someone who had the timer before 1.1.0, saying its button is now the Stopwatch and that a Timer counts down. Two sentences, read once
     TASK_TIMER_ADDED: 6000,        // 6000ms - Task Timer plugin: "Timer added" after the hourglass gives a task its Timer, with a Change button that opens Edit timer. Its only sign the tap worked, and long enough to reach the button

@@ -224,6 +224,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const manager = new PluginManager();
         const clock = { now: at };
         const notices = [];
+        const settingsOpened = [];
         const confirms = [];
         const chooses = [];
         const answers = { confirm: confirmAnswer, choose: null };
@@ -260,10 +261,11 @@ export async function runTaskTimerTests(resultsDiv) {
 
         setBasicPluginSystemDependencies({
             AppState: appState, AppGlobalState: globalState, appInit: null,
-            showNotification: (message, type, duration) => notices.push({ message, type, duration }),
+            showNotification: (message, type, duration, extra) => notices.push({ message, type, duration, action: extra?.actionButton || null }),
             showConfirmationModal: (options) => { confirms.push(options); options.callback(answers.confirm); },
             showChoiceModal: (options) => { chooses.push(options); options.callback(answers.choose); },
             openHistoryModal: (tabId) => history.openModal(tabId),
+            openSettingsModal: (options) => { settingsOpened.push(options); return true; },
             playSound: (name) => sounds.push(name),
             prepareSound: (name) => prepared.push(name)
         });
@@ -279,7 +281,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const helpLine = () => getHelpLine(appState.get(), appState.get().appState.activeRoutineId);
 
         const world = {
-            appState, globalState, manager, controller, clock, notices, confirms, chooses, answers, card, history, sounds, prepared,
+            appState, globalState, manager, controller, clock, notices, settingsOpened, confirms, chooses, answers, card, history, sounds, prepared,
             timer: () => timer,
             /** The timer's line in the Help window (drawn afresh, as the window does), or null. */
             line: () => { const found = helpLine(); return found ? found.element : null; },
@@ -2714,6 +2716,35 @@ export async function runTaskTimerTests(resultsDiv) {
         await world.change(state => { state.data.routine[R].tasks[0].completed = false; });
         renderTaskNotes(world.appState.get());
         equal(world.countdownTime('task-1'), '4:00', 'unchecked: still where it was');
+    });
+
+    await test('the first time a Timer starts its Stopwatch, a notice says so once, with Settings; never with the link off or the Stopwatch hidden', async () => {
+        const linkNote = (world) => world.notices.filter(n => n.message === getLabel('plugin.taskTimerLinkNote'));
+        const world = await timerWorld();
+        const ctx = { taskId: 'task-1', routineId: R };
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        equal(linkNote(world).length, 1, 'shown when the Timer started the Stopwatch');
+        equal(/leave the Timer alone/.test(linkNote(world)[0].message), true, 'and says the Stopwatch\'s own buttons leave the Timer alone');
+        equal(linkNote(world)[0].duration, UI_TIMEOUTS.TASK_TIMER_LINK_NOTE, 'long enough to read and reach its button');
+        equal(linkNote(world)[0].action?.label, getLabel('plugin.taskTimerLinkNoteSettings'), 'with a Settings button');
+        linkNote(world)[0].action.onClick();
+        equal(JSON.stringify(world.settingsOpened), JSON.stringify([{ section: 'behavior' }]), 'which opens Settings on Behavior, where the switch is');
+        equal(world.data().linkNoteSeen, true, 'remembered');
+        await world.timer().toggleCountdown(ctx);
+        await world.settle();
+        await world.timer().toggleCountdown({ taskId: 'task-2', routineId: R });
+        await world.settle();
+        equal(linkNote(world).length, 1, 'once only');
+
+        const parted = await timerWorld({ linked: false });
+        await parted.timer().toggleCountdown(ctx);
+        await parted.settle();
+        equal(linkNote(parted).length, 0, 'link off: nothing to explain');
+        const hidden = await timerWorld({ stopwatch: false });
+        await hidden.timer().toggleCountdown(ctx);
+        await hidden.settle();
+        equal(linkNote(hidden).length, 0, 'Stopwatch hidden: no Stopwatch starts, nothing to explain');
     });
 
     await test('Timer only: with the Stopwatch hidden, Timer Also Starts the Stopwatch records nothing either', async () => {

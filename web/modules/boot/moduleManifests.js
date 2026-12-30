@@ -1001,7 +1001,7 @@ export const MODULE_MANIFESTS = {
         path: '../other/basicPluginSystem.js',
         phase: PHASES.TESTING,
         requires: ['appInit', 'AppState', 'showNotification'],
-        optionalDeps: ['AppGlobalState', 'showConfirmationModal', 'showChoiceModal', 'openHistoryModal', 'playSound', 'prepareSound'],
+        optionalDeps: ['AppGlobalState', 'showConfirmationModal', 'showChoiceModal', 'openHistoryModal', 'openSettingsModal', 'playSound', 'prepareSound'],
         provides: ['pluginManager'],
         api: 'plugins',
         optional: true,

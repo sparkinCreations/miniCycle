@@ -13,7 +13,7 @@ import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { getPluginNamespace, getPluginSetting, isValidPluginId, setPluginNamespace, getTaskPluginData, setTaskPluginData } from '../utils/pluginData.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
-import { EXTENSION_NOTIFICATIONS, SOUND_FILES, SYSTEM_NOTIFICATIONS } from '../core/constants.js';
+import { EXTENSION_NOTIFICATIONS, SETTINGS_SECTIONS, SOUND_FILES, SYSTEM_NOTIFICATIONS } from '../core/constants.js';
 import { isNativeApp, scheduleNativePluginNotice, cancelNativePluginNotice } from '../platform/capacitorBridge.js';
 import { canScheduleExtensionNotifications, scheduleExtensionNotifications, cancelExtensionNotifications } from '../platform/extensionBridge.js';
 import { postSystemNotification } from '../utils/systemNotifications.js';
@@ -41,6 +41,9 @@ const di = createDIModule('BasicPluginSystem', {
     showChoiceModal: optional(null),
     // For host.openHistoryTab(): the History modal, opened on a plugin's tab.
     openHistoryModal: optional(null),
+    // Settings on a section (settingsManager): host.openPluginSettings, a
+    // plugin notice's way to the plugins' settings in Behavior.
+    openSettingsModal: optional(null),
     // For host.playSound() / prepareSound(): features/soundEffects (later
     // phase; it follows Settings → Sound effects). Task Timer's ding at 0:00.
     playSound: optional(null),
@@ -696,6 +699,18 @@ class PluginManager {
              * @param {string} tabId
              * @returns {boolean} False when the tab is not this plugin's or the modal is not available
              */
+            /**
+             * Open Settings on Behavior, where the added plugins' settings
+             * are (Settings → Behavior → Plugins): a notice's button that
+             * points at one of this plugin's settings.
+             * @returns {boolean} False when Settings is not available
+             */
+            openPluginSettings: () => {
+                const open = di.resolve().openSettingsModal;
+                if (typeof open !== 'function') return false;
+                return open({ section: SETTINGS_SECTIONS.BEHAVIOR }) !== false;
+            },
+
             openHistoryTab: (tabId) => {
                 const tab = getHistoryTab(tabId);
                 const open = di.resolve().openHistoryModal;
