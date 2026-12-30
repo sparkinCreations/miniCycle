@@ -1132,6 +1132,8 @@ test('a11y: messages are spoken, the progress bar reads in words, and buttons sa
     }).map((el) => `${el.id || el.className}: says "${el.getAttribute('aria-label')}", shows "${el.textContent.trim()}"`));
     assertEqual(mismatched, [], 'buttons whose spoken name leaves out their visible words');
     assertEqual(await page.locator('h1').count(), 1, 'one top heading');
+    await page.locator('#quick-help-toggle').click();
+    assert(/speaker at the top turns sound on or off/.test(await page.locator('#help-window').textContent()), 'Help says where the sound switch is');
 });
 
 test('a11y: the menu, feedback and help windows take focus, keep Tab inside, and give focus back', async ({ open }) => {
