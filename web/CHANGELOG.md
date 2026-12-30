@@ -1,3 +1,9 @@
+## [2.748] - 2026-12-30
+- Lite: Help says where the sound switch is; the cleanup notes are current
+- Lite: a first-task button in the empty state, a closing button that names what it adds, and a clearer cleared total
+- Lite: no debug logging, and all storage through the guarded helpers
+
+
 ## [2.747] - 2026-12-30
 - Journey: started Timer shows Reset and its time no longer edits it
 - Contrast: a countdown not started has one line, its time (the Edit timer control)
