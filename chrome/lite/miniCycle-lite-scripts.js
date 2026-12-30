@@ -1661,15 +1661,121 @@ function autoSave() {
     };
 
     // A refused write is reported like any other failure to save.
-    if (!safeSetItem("miniCycleLite", JSON.stringify(miniCycleData))) {
+    var json = JSON.stringify(miniCycleData);
+    if (!safeSetItem("miniCycleLite", json)) {
       throw new Error('Storage refused the write');
     }
+    _lastListData = json;
     
   } catch (error) {
     console.error('❌ Error saving data:', error);
     showNotification("Failed to save data", "error");
   }
 }
+
+// ─── The same list open in two tabs ──────────────────────────────────────────
+// Each tab draws the list from storage once and saves the whole list on every
+// change, so two tabs overwrote each other: check step one in the first, step
+// two in the second, and only step two was saved. A tab now takes in what
+// another tab saved, as it is saved, so it never saves over it.
+//
+// The browser tells every OTHER tab when storage changes (the `storage`
+// event). A tab that was in the background also looks again when it is shown.
+var _lastListData = null; // the list as this tab last read or wrote it
+var _otherTabTimer = null;
+
+// Not while something is half done here: a window is open, a task is being
+// dragged, or the routine's name is being typed.
+function isBusyForOtherTab() {
+  var dialogs = document.querySelectorAll('.add-task-modal, .feedback-modal');
+  for (var i = 0; i < dialogs.length; i++) {
+    if (dialogs[i].style.display && dialogs[i].style.display !== 'none') return true;
+  }
+  if (_taskDrag) return true;
+  return document.activeElement === document.getElementById('mini-cycle-title');
+}
+
+function takeOtherTabsList() {
+  _otherTabTimer = null;
+  var stored = safeGetItem('miniCycleLite');
+  if (stored === null || stored === _lastListData) return;
+  if (isBusyForOtherTab()) {
+    _otherTabTimer = setTimeout(takeOtherTabsList, 400); // as soon as this tab is free
+    return;
+  }
+  cancelPendingAutoReset();
+  loadMiniCycle();
+  // This tab's undo steps describe a list that is no longer the saved one.
+  undoStack = [];
+  redoStack = [];
+  updateUndoRedoButtons();
+  updateStats();
+  updateCyclesCompleted();
+  updateCompleteAllButtonText();
+}
+
+// A window that was open here while another tab saved is about to save its
+// own change. Take the other tab's list FIRST, so the change lands on the
+// current list and nothing of the other tab's is lost. Returns true if the
+// list was replaced (rows held from before are no longer in the page).
+function takeOtherTabsListNow() {
+  var stored = safeGetItem('miniCycleLite');
+  if (stored === null || stored === _lastListData) return false;
+  if (_otherTabTimer) { clearTimeout(_otherTabTimer); _otherTabTimer = null; }
+  cancelPendingAutoReset();
+  loadMiniCycle();
+  undoStack = [];
+  redoStack = [];
+  updateUndoRedoButtons();
+  updateStats();
+  updateCyclesCompleted();
+  updateCompleteAllButtonText();
+  return true;
+}
+
+// Where a row was, and what it said: enough to find the same task again in a
+// list that has just been redrawn. Null if it is no longer there.
+function describeTaskRow(taskItem) {
+  var text = taskItem ? taskItem.querySelector('.task-text') : null;
+  return {
+    index: taskItem && taskList ? Array.prototype.indexOf.call(taskList.children, taskItem) : -1,
+    text: text ? text.textContent : ''
+  };
+}
+
+function findTaskRowAgain(was) {
+  if (!taskList) return null;
+  var rows = taskList.children;
+  var at = rows[was.index];
+  var atText = at ? at.querySelector('.task-text') : null;
+  if (atText && atText.textContent === was.text) return at;
+  for (var i = 0; i < rows.length; i++) {
+    var text = rows[i].querySelector('.task-text');
+    if (text && text.textContent === was.text) return rows[i];
+  }
+  return null;
+}
+
+function scheduleOtherTabCheck() {
+  if (!_otherTabTimer) _otherTabTimer = setTimeout(takeOtherTabsList, 0);
+}
+
+window.addEventListener('storage', function(e) {
+  if (!e || !e.key) return;
+  if (e.key === 'miniCycleLite') {
+    scheduleOtherTabCheck();
+  } else if (e.key === 'miniCycleLiteCycles' || e.key === 'miniCycleLiteToDoDeleted' ||
+             e.key === 'miniCycleLiteLifetimeCompleted') {
+    // The other tab finished a cycle or cleared tasks: show its numbers.
+    updateStats();
+    updateCyclesCompleted();
+  }
+});
+// A background tab can be told late: look again when it is shown or focused.
+window.addEventListener('focus', scheduleOtherTabCheck);
+document.addEventListener('visibilitychange', function() {
+  if (!document.hidden) scheduleOtherTabCheck();
+});
 
 function loadMiniCycle() {
   if (!deviceCapabilities.supportsLocalStorage) {
@@ -1678,6 +1784,7 @@ function loadMiniCycle() {
   }
 
   var savedData = safeGetItem("miniCycleLite");
+  _lastListData = savedData;
   
   if (!savedData) {
     return;
@@ -3065,6 +3172,15 @@ function deleteTask(taskItem) {
     confirmText: 'Delete',
     danger: true
   }, function() {
+    // Another tab saved while the question was open: delete from its list.
+    var wasRow = describeTaskRow(taskItem);
+    if (takeOtherTabsListNow()) {
+      taskItem = findTaskRowAgain(wasRow);
+      if (!taskItem) {
+        showNotification('That task was changed in another tab', 'warning');
+        return;
+      }
+    }
     removeTaskConfirmed(taskItem);
   });
 }
@@ -3386,6 +3502,19 @@ function saveEditTaskModal() {
     return;
   }
 
+  // Another tab saved while this window was open: take its list, and find
+  // this task in it.
+  var wasRow = describeTaskRow(taskItem);
+  if (takeOtherTabsListNow()) {
+    taskItem = findTaskRowAgain(wasRow);
+    _editingTaskItem = taskItem;
+    if (!taskItem) {
+      showNotification('That task was changed in another tab', 'warning');
+      closeEditTaskModal();
+      return;
+    }
+  }
+
   var taskText = taskItem.querySelector('.task-text');
   if (taskText && cleanText !== taskText.textContent) {
     saveUndoState('edit');
@@ -3598,6 +3727,10 @@ function setupBasicEventListeners() {
     });
     titleElement.addEventListener("blur", function() {
       enforceTitleLimit();
+      // Another tab saved while the name was being typed: keep its tasks,
+      // and this name.
+      var typedTitle = titleElement.textContent;
+      if (takeOtherTabsListNow()) titleElement.textContent = typedTitle;
       autoSave();
       syncTopSpace();
     });
@@ -5699,6 +5832,7 @@ function closeAddTaskModal(addTasks) {
 
   // ✅ Add pending tasks to the actual task list
   if (addTasks && pendingModalTasks.length > 0) {
+    takeOtherTabsListNow(); // add to the list as another tab last saved it
     saveUndoState('add');
 
     for (var i = 0; i < pendingModalTasks.length; i++) {

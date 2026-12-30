@@ -1400,6 +1400,59 @@ test('help: says the routine name can be changed and where the list is kept, and
     assertEqual(await page.evaluate(() => document.getElementById('mini-cycle-title').getAttribute('contenteditable')), 'true', 'the routine name is editable');
 });
 
+// Reported: the same list open in two tabs. Step one checked in the first tab,
+// step two in the second, and after a reload only step two was checked: each
+// tab saved its own copy of the whole list over the other's.
+test('two tabs: each takes in what the other saved, so neither overwrites it', async ({ open }) => {
+    const { page: first } = await open({ mode: 'manual-cycle' });
+    const second = await first.context().newPage();
+    await second.goto(first.url(), { waitUntil: 'load' });
+    await waitForReady(second);
+    const settle = (p) => p.waitForTimeout(350);
+    const stored = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('miniCycleLite')).tasks.map((t) => (t.completed ? '1' : '0')).join(''));
+    await settle(first);
+
+    await checkTask(first, 0);                    // step one, in the first tab
+    await settle(second);
+    assertEqual(checkedPattern(await getState(second)), '1000', 'the second tab shows the first tab\'s check');
+    await checkTask(second, 1);                   // step two, in the second tab
+    await settle(first);
+    assertEqual(await stored(first), '1100', 'both checks are saved');
+    assertEqual(checkedPattern(await getState(first)), '1100', 'and the first tab shows the second tab\'s check');
+
+    // After a reload, as in the report.
+    await first.reload();
+    await waitForReady(first);
+    assertEqual(checkedPattern(await getState(first)), '1100', 'both survive a reload');
+
+    // A task added in one tab appears in the other, and a cycle finished in one is counted in both.
+    await first.locator('#open-add-task-modal').click();
+    await first.locator('#modalTaskInput').fill('Added in the first tab');
+    await first.locator('#done-adding-tasks').click();
+    await settle(second);
+    assertEqual(texts(await getState(second)).length, 5, 'the new task is in the second tab');
+    for (let i = 2; i < 5; i++) await checkTask(second, i);
+    await second.locator('#completeAll').click();   // Start New Cycle
+    await settle(first);
+    const firstNow = await getState(first);
+    assertEqual([checkedPattern(firstNow), firstNow.cycles, await first.locator('#header-cycle-count').textContent()], ['00000', 1, '1'], 'the first tab shows the reset and the cycle');
+
+    // An open window here is not disturbed: the other tab's change waits for it.
+    await first.locator('#taskList .task').first().locator('.three-dots-btn').click();
+    await first.locator('#taskList .task').first().locator('.edit-btn').click();
+    await checkTask(second, 3);
+    await settle(first);
+    assert(await first.locator('#edit-task-dialog').isVisible(), 'the edit window stays open');
+    await first.locator('#editTaskInput').fill('Renamed while the other tab changed');
+    await first.keyboard.press('Enter');
+    await first.waitForTimeout(700);
+    const afterEdit = await getState(first);
+    assertEqual([checkedPattern(afterEdit), texts(afterEdit)[0]], ['00010', 'Renamed while the other tab changed'], 'the edit lands on the other tab\'s list: its check and this rename are both kept');
+    await settle(second);
+    assertEqual(texts(await getState(second))[0], 'Renamed while the other tab changed', 'and the rename reaches the other tab');
+    await second.close();
+});
+
 test('empty list: what it says follows the mode', async ({ open }) => {
     const { page } = await open({ tasks: [] });
     const says = () => page.locator('#empty-state-subtitle').textContent();
