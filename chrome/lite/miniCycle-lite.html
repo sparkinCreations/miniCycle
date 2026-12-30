@@ -109,6 +109,9 @@ Last meaningful update: v2.104 (intentionally static thereafter)
       <img src="assets/logo.png" alt="" class="header-logo" width="26" height="26" data-hide-on-error>
     </div>
     <div class="header-actions">
+      <!-- Sound: here where the row has room for it, in the menu where it has not
+           (the stylesheet shows one or the other). The script draws its icon. -->
+      <button id="sound-toggle" class="header-btn header-sound" aria-label="Sound" title="Sound" aria-pressed="false" tabindex="0"></button>
       <button id="quick-dark-toggle" class="header-btn" aria-label="Toggle dark mode" title="Toggle dark mode" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></button>
       <button id="focus-toggle" class="header-btn" aria-label="Full screen" title="Full screen" tabindex="0" aria-pressed="false">
         <svg class="icon focus-icon-expand" viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
@@ -185,7 +188,7 @@ Last meaningful update: v2.104 (intentionally static thereafter)
       <li><button id="open-feedback-modal" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Feedback</span></button></li>
       <li><button id="reset-all-stats" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Reset Stats</span></button></li>
       <li><button id="toggle-notifications" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17v-6a6 6 0 1 1 12 0v6l2 2H4zM10 21h4"/></svg><span id="toggle-notifications-label">Notifications: On</span></button></li>
-      <li><button id="toggle-sound" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span id="toggle-sound-label">Sound: Off</span></button></li>
+      <li id="toggle-sound-item"><button id="toggle-sound" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span id="toggle-sound-label">Sound: Off</span></button></li>
       <li><button id="try-full-version" tabindex="0">
         <img src="assets/minicycle_logo_icon.png" alt="" aria-hidden="true" class="menu-icon-logo menu-icon-app">
         <span>Try Full Version</span>
@@ -432,13 +435,14 @@ Last meaningful update: v2.104 (intentionally static thereafter)
       <button id="close-new-look" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
-      <p class="new-look-intro">Your tasks and stats are just as you left them. A few things have moved:</p>
+      <p id="new-look-intro" class="new-look-intro">Your tasks and stats are just as you left them. A few things have moved:</p>
       <!-- Each line carries the icon the control itself wears. -->
       <ul class="new-look-list">
         <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span><span><strong>Add task</strong>, <strong>Stats</strong> and help are in the bar at the bottom</span></li>
         <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></span><span>The mode (Auto Cycle, Manual Cycle, To-Do) is the tab at the bottom left</span></li>
         <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3"/></svg></span><span><strong>Undo</strong> and <strong>Redo</strong> appear beside your routine's name</span></li>
         <li><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg></span><span>Dark mode, focus view and the menu are the three icons at the top right</span></li>
+        <li id="new-look-sound"><span class="new-look-icon"><svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></span><span id="new-look-sound-text"></span></li>
       </ul>
     </div>
     <div class="add-task-modal-footer confirm-dialog-footer">

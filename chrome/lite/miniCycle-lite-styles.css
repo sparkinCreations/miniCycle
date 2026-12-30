@@ -436,6 +436,26 @@ body.dark-mode .logo-scan-line {
   flex: none;
 }
 
+/* Sound sits in the top row only where the row has room for a fourth button
+   beside the name: 372px and wider (measured: the name and logo end at 178px, and four buttons need 184). Narrower, it is a line in the menu.
+   One or the other, never both. A browser without media queries gets the
+   menu line. */
+.header-btn.header-sound {
+  display: none;
+}
+
+@media (min-width: 372px) {
+  .header-btn.header-sound {
+    display: -webkit-box;
+    display: -webkit-flex;
+    display: flex;
+  }
+
+  #toggle-sound-item {
+    display: none;
+  }
+}
+
 .header-btn {
   display: -webkit-box;
   display: -webkit-flex;

@@ -935,24 +935,68 @@ const recordSounds = () => {
     };
 };
 
-test('sound: on for someone new, off for someone who already had a list; the menu switches it', async ({ open }) => {
+test('sound: on for someone new, off for someone who already had a list; one switch, in the top row or the menu', async ({ open }) => {
     const fresh = await open({ firstVisit: true });
     assertEqual(await fresh.page.evaluate(() => localStorage.getItem('miniCycleLiteSound')), 'on', 'a first visit starts with sound on');
 
-    const { page } = await open();   // a saved list, and no choice made yet
+    // A phone wide enough: the speaker is in the top row, and the menu has no Sound line.
+    const { page } = await open({ viewport: { width: 393, height: 760 } });   // a saved list, and no choice made yet
     assertEqual(await page.evaluate(() => localStorage.getItem('miniCycleLiteSound')), 'off', 'an existing list starts with sound off');
     await page.evaluate(recordSounds);
-    await page.locator('#menu-button').click();
-    assertEqual(await page.locator('#toggle-sound-label').textContent(), 'Sound: Off', 'the menu says so');
-    await page.locator('#toggle-sound').click();
-    assertEqual(await page.locator('#toggle-sound-label').textContent(), 'Sound: On', 'switched on');
-    assertEqual(await page.evaluate(() => [localStorage.getItem('miniCycleLiteSound'), window.__played]), ['on', ['reset.mp3']], 'saved, and the sound plays once so you hear what it is');
-    await page.locator('#toggle-sound').click();
+    const header = page.locator('#sound-toggle');
+    assert(await header.isVisible(), 'the speaker button is in the top row at 393 wide');
+    const room = await page.evaluate(() => document.querySelector('.header-actions').getBoundingClientRect().left - document.querySelector('.header-logo').getBoundingClientRect().right);
+    assert(room >= 8, `it clears the logo (gap ${Math.round(room)}px)`);
+    assertEqual(await header.getAttribute('aria-pressed'), 'false', 'shown as off');
+    await header.click();
+    assertEqual(await page.evaluate(() => [localStorage.getItem('miniCycleLiteSound'), document.getElementById('sound-toggle').getAttribute('aria-pressed'), window.__played]),
+        ['on', 'true', ['reset.mp3']], 'switched on, and the sound plays once so you hear what it is');
+    await header.click();
     assertEqual(await page.evaluate(() => [localStorage.getItem('miniCycleLiteSound'), window.__played.length]), ['off', 1], 'switched off, in silence');
-    await page.reload();
-    await waitForReady(page);
     await page.locator('#menu-button').click();
-    assertEqual(await page.locator('#toggle-sound-label').textContent(), 'Sound: Off', 'the choice is kept');
+    assert(!(await page.locator('#toggle-sound').isVisible()), 'no Sound line in the menu when the button is in the top row');
+
+    // A narrow phone: no room in the top row, so Sound is a line in the menu.
+    const narrow = await open({ viewport: { width: 320, height: 640 } });
+    await narrow.page.evaluate(recordSounds);
+    assert(!(await narrow.page.locator('#sound-toggle').isVisible()), 'no speaker button at 320 wide');
+    const overlap = await narrow.page.evaluate(() => document.querySelector('.header-actions').getBoundingClientRect().left - document.querySelector('.header-logo').getBoundingClientRect().right);
+    assert(overlap >= 0, `the top row still clears the logo (gap ${Math.round(overlap)}px)`);
+    await narrow.page.locator('#menu-button').click();
+    assertEqual(await narrow.page.locator('#toggle-sound-label').textContent(), 'Sound: Off', 'the menu line says so');
+    await narrow.page.locator('#toggle-sound').click();
+    assertEqual(await narrow.page.locator('#toggle-sound-label').textContent(), 'Sound: On', 'switched on from the menu');
+    assertEqual(await narrow.page.evaluate(() => [localStorage.getItem('miniCycleLiteSound'), window.__played]), ['on', ['reset.mp3']], 'saved and heard');
+    await narrow.page.reload();
+    await waitForReady(narrow.page);
+    await narrow.page.locator('#menu-button').click();
+    assertEqual(await narrow.page.locator('#toggle-sound-label').textContent(), 'Sound: On', 'the choice is kept');
+});
+
+// The one-time notice for someone who used Lite before the redesign now
+// mentions sound, and says where its switch is on their screen. Someone who
+// has already seen that notice gets no second window: sound just arrives off.
+test('notice: it mentions sound and where its switch is; no second notice for someone who has seen it', async ({ open }) => {
+    const soundLine = async (viewport) => {
+        const { page } = await open({ viewport, returning: true });
+        await page.locator('#new-look-ok').waitFor({ state: 'visible', timeout: 6000 });
+        return page.evaluate(() => ({
+            title: document.getElementById('new-look-title').textContent,
+            sound: document.getElementById('new-look-sound-text').textContent,
+            lines: document.querySelectorAll('.new-look-list li').length,
+        }));
+    };
+    const wide = await soundLine({ width: 393, height: 760 });
+    assertEqual([wide.title, wide.lines], ['miniCycle lite has a new look', 5], 'the notice, with a fifth line');
+    assert(/It starts off\. Turn it on with the speaker button at the top\./.test(wide.sound), `wide: points to the top row (got "${wide.sound}")`);
+    const narrow = await soundLine({ width: 320, height: 640 });
+    assert(/Turn it on with Sound in the menu\./.test(narrow.sound), `narrow: points to the menu (got "${narrow.sound}")`);
+
+    // Already seen the notice (the tests' default): nothing is shown, and sound is off.
+    const { page } = await open();
+    await page.waitForTimeout(1700);
+    assertEqual(await page.evaluate(() => [document.getElementById('new-look-dialog').style.display !== 'none', localStorage.getItem('miniCycleLiteSound')]),
+        [false, 'off'], 'no window, and sound arrives switched off');
 });
 
 test('sound: a finished cycle plays the reset sound, clearing plays the clear sound, and off is silent', async ({ open }) => {

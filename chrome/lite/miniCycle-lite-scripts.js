@@ -99,6 +99,8 @@ var LITE_ICONS = {
   warning: liteIcon('<path d="M12 3l10 18H2zM12 10v5M12 18v.5"/>'),
   error: liteIcon('<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>'),
   undo: liteIcon('<path d="M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3"/>'),
+  soundOn: liteIcon('<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),
+  soundOff: liteIcon('<path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
   redo: liteIcon('<path d="M15 14l5-5-5-5M20 9h-9a6 6 0 0 0 0 12h3"/>'),
   // The full app's broom (web/modules/utils/icons.js, 'broom'): clearing, not completing.
   broom: '<svg class="icon" viewBox="0 0 64 64" width="22" height="22" aria-hidden="true" focusable="false" fill="currentColor">' +
@@ -3160,6 +3162,9 @@ var _confirmModalPreviousFocus = null;
 // mark cannot be saved (storage that rejects writes), the notice is skipped:
 // better never than on every visit.
 var NEW_LOOK_KEY = 'miniCycleLiteSeenLook';
+// One notice, once, for someone who used Lite before the Dec 2026 redesign.
+// It also mentions sound. Someone who has already seen it is NOT shown another
+// window for sound: it simply arrives switched off (the version stays '2').
 var NEW_LOOK_VERSION = '2';
 
 function setupNewLookNotice() {
@@ -3196,6 +3201,12 @@ function setupNewLookNotice() {
 
   // After the loader has gone (it fades at 500ms and is removed at 1s).
   setTimeout(function() {
+    // Say where the sound switch is on this screen: the top row or the menu.
+    var soundText = document.getElementById('new-look-sound-text');
+    if (soundText) {
+      soundText.textContent = 'Sound: a short sound when you finish a cycle or clear tasks. It starts off. Turn it on with ' +
+        (isShown(document.getElementById('sound-toggle')) ? 'the speaker button at the top.' : 'Sound in the menu.');
+    }
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
     if (okBtn) { try { okBtn.focus(); } catch (e) {} }
@@ -4106,6 +4117,28 @@ function prepareSound(name) {
   } catch (err) { /* skip it */ }
 }
 
+// Show the choice on both controls: the menu line in words, the top-row button
+// as a speaker (crossed out when off).
+function updateSoundControls() {
+  var on = isSoundOn();
+  var menuLabel = document.getElementById('toggle-sound-label');
+  var headerBtn = document.getElementById('sound-toggle');
+  if (menuLabel) menuLabel.textContent = 'Sound: ' + (on ? 'On' : 'Off');
+  if (headerBtn) {
+    headerBtn.innerHTML = on ? LITE_ICONS.soundOn : LITE_ICONS.soundOff;
+    headerBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    headerBtn.title = on ? 'Sound is on' : 'Sound is off';
+  }
+}
+
+function toggleSound() {
+  var turnOn = !isSoundOn();
+  safeSetItem(SOUND_KEY, turnOn ? 'on' : 'off');
+  updateSoundControls();
+  // Turning it on plays the cycle sound once: this is what you will hear.
+  if (turnOn) playSound('reset');
+}
+
 function prefersReducedMotion() {
   try {
     return !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -4444,20 +4477,13 @@ function setupMenuButtons() {
     });
   }
 
-  // Sound toggle
-  var soundBtn = document.getElementById('toggle-sound');
-  var soundLabel = document.getElementById('toggle-sound-label');
-  if (soundBtn && soundLabel) {
-    soundLabel.textContent = 'Sound: ' + (isSoundOn() ? 'On' : 'Off');
-
-    soundBtn.addEventListener('click', function() {
-      var turnOn = !isSoundOn();
-      safeSetItem(SOUND_KEY, turnOn ? 'on' : 'off');
-      soundLabel.textContent = 'Sound: ' + (turnOn ? 'On' : 'Off');
-      // Turning it on plays the cycle sound once: this is what you will hear.
-      if (turnOn) playSound('reset');
-    });
+  // Sound: the same switch in two places (the top row where it fits, the menu
+  // where it does not).
+  var soundButtons = [document.getElementById('toggle-sound'), document.getElementById('sound-toggle')];
+  for (var s = 0; s < soundButtons.length; s++) {
+    if (soundButtons[s]) soundButtons[s].addEventListener('click', toggleSound);
   }
+  updateSoundControls();
 
   // Exit mini cycle
   var exitBtn = document.getElementById('exit-mini-cycle');
