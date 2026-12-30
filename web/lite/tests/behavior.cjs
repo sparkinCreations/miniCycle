@@ -1245,25 +1245,58 @@ test('empty list: one message, and a button that starts the first task', async (
     assertEqual(await page.evaluate(() => document.activeElement.id), 'open-add-task-modal', 'focus goes to the dock\'s Add task button, since the first-task button no longer exists');
 });
 
-test('add tasks: the closing button says what it will add', async ({ open }) => {
+test('add tasks: the closing button says what it will add, and the line beside it gives the same number', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });
-    const label = () => page.locator('#done-adding-tasks').textContent();
+    const both = () => page.evaluate(() => [document.getElementById('done-adding-tasks').textContent, document.getElementById('tasks-added-count').textContent]);
     await page.locator('#open-add-task-modal').click();
-    assertEqual(await label(), 'Done', 'nothing entered');
+    assertEqual(await both(), ['Done', ''], 'nothing entered');
     await page.locator('#modalTaskInput').fill('One');
-    assertEqual(await label(), 'Add 1 task', 'one typed, not yet added');
+    assertEqual(await both(), ['Add 1 task', '1 task ready to add'], 'one typed, not yet added');
     await page.keyboard.press('Enter');
-    assertEqual(await label(), 'Add 1 task', 'one on the list');
+    assertEqual(await both(), ['Add 1 task', '1 task ready to add'], 'one on the list');
     await page.locator('#modalTaskInput').fill('Two');
     await page.keyboard.press('Enter');
     await page.locator('#modalTaskInput').fill('Three');
-    assertEqual(await label(), 'Add 3 tasks', 'two on the list and one in the box');
+    assertEqual(await both(), ['Add 3 tasks', '3 tasks ready to add'], 'two on the list and one in the box: the same count in both places');
     await page.locator('#added-tasks-list .modal-task-remove').first().click();
-    assertEqual(await label(), 'Add 2 tasks', 'one removed');
+    assertEqual(await both(), ['Add 2 tasks', '2 tasks ready to add'], 'one removed');
     await page.locator('#done-adding-tasks').click();
     assertEqual(texts(await getState(page)).slice(-2), ['Two', 'Three'], 'and that is what it adds');
     await page.locator('#open-add-task-modal').click();
-    assertEqual(await label(), 'Done', 'reset the next time it opens');
+    assertEqual(await both(), ['Done', ''], 'reset the next time it opens');
+});
+
+// Manual Cycle waits on one press, and the button for it only changed its words.
+test('manual cycle: Start New Cycle wears the cycle arrow, pulses when it is ready, and turns when pressed', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const button = () => page.evaluate(() => {
+        const el = document.getElementById('completeAll');
+        return { text: el.textContent, arrow: el.classList.contains('starts-cycle'), pulse: el.classList.contains('ready-pulse'), spin: el.classList.contains('cycle-spin'),
+            icon: getComputedStyle(el, ':before').backgroundImage.indexOf('rotate(100') !== -1 };
+    });
+    assertEqual(await button(), { text: 'Complete All (4 left)', arrow: false, pulse: false, spin: false, icon: false }, 'tasks left: the tick, and still');
+    for (let i = 0; i < 4; i++) await checkTask(page, i);
+    assertEqual(await button(), { text: 'Start New Cycle', arrow: true, pulse: true, spin: false, icon: true }, 'all done: the arrow, pulsing');
+    assertEqual(await page.evaluate(() => getComputedStyle(document.getElementById('completeAll')).animationName), 'liteReadyPulse', 'the pulse is playing');
+    await page.waitForTimeout(1700);
+    assertEqual((await button()).pulse, false, 'the pulse stops by itself');
+
+    await page.locator('#completeAll').click();
+    const pressed = await button();
+    assertEqual([pressed.text, pressed.spin, pressed.icon], ['Complete All (4 left)', true, true], 'pressed: the list resets and the arrow is still there, turning');
+    assertEqual(await page.evaluate(() => getComputedStyle(document.getElementById('completeAll'), ':before').animationName), 'liteCycleSpin', 'the turn is playing');
+    assert(await page.locator('.cycle-complete-animation').count() >= 1, 'the tick still pops in the middle of the screen');
+    await page.waitForTimeout(900);
+    assertEqual(await button(), { text: 'Complete All (4 left)', arrow: false, pulse: false, spin: false, icon: false }, 'then it is the tick again');
+
+    // A list that is already finished when the page opens does not pulse.
+    const done = await open({ mode: 'manual-cycle', tasks: [{ text: 'A', completed: true }, { text: 'B', completed: true }] });
+    assertEqual(await done.page.evaluate(() => { const el = document.getElementById('completeAll'); return [el.classList.contains('starts-cycle'), el.classList.contains('ready-pulse')]; }), [true, false], 'arrow, no pulse, on arrival');
+
+    // To-Do keeps its broom.
+    const todo = await open({ mode: 'todo-mode' });
+    for (let i = 0; i < 4; i++) await checkTask(todo.page, i);
+    assertEqual(await todo.page.evaluate(() => document.getElementById('completeAll').classList.contains('starts-cycle')), false, 'To-Do is not a cycle button');
 });
 
 test('stats: the cleared total says it counts To-Do', async ({ open }) => {

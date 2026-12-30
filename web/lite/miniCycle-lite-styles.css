@@ -1097,6 +1097,51 @@ body.stats-view .dock-inner:before {
   margin-right: 6px;
 }
 
+/* Start New Cycle (Manual Cycle, every task checked) wears the cycle arrow.
+   The button pulses three times when it becomes that, and its arrow goes
+   round once when it is pressed. A browser without these shows the arrow and
+   stays still. */
+.complete-all-btn.starts-cycle:before,
+.complete-all-btn.cycle-spin:before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: -2px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='rotate(100 32 32)'%3E%3Cpath d='M38.8 13.2A20 20 0 1 1 19.1 16.7' fill='none' stroke='%23ffffff' stroke-width='7' stroke-linecap='round'/%3E%3Cpath d='M14.6 11.6L23.4 22L26.3 10.9Z' fill='%23ffffff' stroke='%23ffffff' stroke-width='2' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E") no-repeat center;
+  background-size: 16px 16px;
+}
+
+.complete-all-btn.cycle-spin:before {
+  -webkit-animation: liteCycleSpin 0.6s ease-in-out;
+  animation: liteCycleSpin 0.6s ease-in-out;
+}
+
+.complete-all-btn.ready-pulse {
+  -webkit-transform-origin: 100% 100%;
+  transform-origin: 100% 100%;
+  -webkit-animation: liteReadyPulse 0.45s ease-in-out 3;
+  animation: liteReadyPulse 0.45s ease-in-out 3;
+}
+
+@-webkit-keyframes liteCycleSpin {
+  0% { -webkit-transform: rotate(0deg); }
+  100% { -webkit-transform: rotate(360deg); }
+}
+
+@keyframes liteCycleSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@-webkit-keyframes liteReadyPulse {
+  50% { -webkit-transform: scale(1.08); }
+}
+
+@keyframes liteReadyPulse {
+  50% { transform: scale(1.08); }
+}
+
 /* Clearing wears the full app's broom, where completing wears a tick. */
 .complete-all-btn.clears-tasks:before {
   content: "";

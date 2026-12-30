@@ -955,6 +955,46 @@ var COMPLETE_BUTTON_DESCRIPTIONS = {
   }
 };
 
+var _cycleButtonWasReady = null; // null until the list has been looked at once
+var _cyclePulseArmed = false;    // not while the page is setting itself up
+
+// The pulse answers something the person did: it is armed by their first
+// press, touch or key, so a list that was already finished when the page
+// opened (or while the mode and tasks are still being restored) stays still.
+function armCyclePulse() {
+  _cyclePulseArmed = true;
+}
+document.addEventListener('mousedown', armCyclePulse);
+document.addEventListener('touchstart', armCyclePulse);
+document.addEventListener('keydown', armCyclePulse);
+var _cyclePulseTimer = null;
+var _cycleSpinTimer = null;
+
+function pulseCycleButton() {
+  if (!completeAllButton || !_cyclePulseArmed) return;
+  removeClass(completeAllButton, 'ready-pulse');
+  completeAllButton.offsetHeight; // restart it if it is already playing
+  addClass(completeAllButton, 'ready-pulse');
+  if (_cyclePulseTimer) clearTimeout(_cyclePulseTimer);
+  _cyclePulseTimer = setTimeout(function() {
+    removeClass(completeAllButton, 'ready-pulse');
+  }, 1500); // three pulses in the stylesheet
+}
+
+// The arrow keeps showing, and turning, for the moment after the press: by
+// then the list has reset and the button would otherwise be back to its tick.
+function spinCycleButton() {
+  if (!completeAllButton) return;
+  removeClass(completeAllButton, 'ready-pulse');
+  removeClass(completeAllButton, 'cycle-spin');
+  completeAllButton.offsetHeight;
+  addClass(completeAllButton, 'cycle-spin');
+  if (_cycleSpinTimer) clearTimeout(_cycleSpinTimer);
+  _cycleSpinTimer = setTimeout(function() {
+    removeClass(completeAllButton, 'cycle-spin');
+  }, 700); // just past the turn in the stylesheet
+}
+
 function updateCompleteAllButtonText() {
   if (!completeAllButton || !taskList) return;
   
@@ -963,6 +1003,8 @@ function updateCompleteAllButtonText() {
   // ✅ Hide button completely in auto-cycle mode
   if (mode === 'auto' || mode === 'auto-cycle') {
     completeAllButton.style.display = 'none';
+    removeClass(completeAllButton, 'starts-cycle');
+    _cycleButtonWasReady = false;
     return;
   }
   
@@ -992,6 +1034,19 @@ function updateCompleteAllButtonText() {
     completeAllButton.setAttribute('data-tooltip', description.tooltip);
   }
   
+  // Manual Cycle with every task checked: the button is Start New Cycle. It
+  // wears the cycle arrow, and pulses a few times when it becomes that, since
+  // this is the one moment in Manual Cycle that waits on a press. (Not on the
+  // first look at a list that was already finished.)
+  var readyToCycle = (mode === 'manual' || mode === 'manual-cycle') && totalTasks > 0 && completedTasks === totalTasks;
+  if (readyToCycle) {
+    addClass(completeAllButton, 'starts-cycle');
+    if (_cycleButtonWasReady === false) pulseCycleButton();
+  } else {
+    removeClass(completeAllButton, 'starts-cycle');
+  }
+  _cycleButtonWasReady = readyToCycle;
+
   if (totalTasks === 0) {
     completeAllButton.textContent = getEmptyButtonText(mode);
     completeAllButton.disabled = true;
@@ -3430,43 +3485,10 @@ function checkForAutoReset() {
 
 
 
+// One function keeps the button: its text, its look, and whether it can be
+// pressed. (This was a second copy of the same sums, without the look.)
 function checkCompleteAllButton() {
-  if (!completeAllButton || !taskList) {
-    return;
-  }
-  
-  var cycleMode = getCurrentCycleMode();
-  
-  // ✅ Hide button completely in auto-cycle mode
-  if (cycleMode === 'auto' || cycleMode === 'auto-cycle') {
-    completeAllButton.style.display = 'none';
-    return;
-  }
-  
-  var totalTasks = taskList.children.length;
-  var completedTasks = 0;
-  
-  for (var i = 0; i < taskList.children.length; i++) {
-    var checkbox = taskList.children[i].querySelector("input[type='checkbox']");
-    if (checkbox && checkbox.checked) {
-      completedTasks++;
-    }
-  }
-  
-  
-  // ✅ Show the button for manual and to-do modes
-  completeAllButton.style.display = 'block';
-  
-  if (totalTasks === 0) {
-    completeAllButton.textContent = getEmptyButtonText(cycleMode);
-    completeAllButton.disabled = true;
-  } else if (completedTasks === totalTasks) {
-    completeAllButton.textContent = getCompleteButtonText(cycleMode);
-    completeAllButton.disabled = false;
-  } else {
-    completeAllButton.textContent = getIncompleteButtonText(cycleMode, totalTasks - completedTasks);
-    completeAllButton.disabled = false;
-  }
+  updateCompleteAllButtonText();
 }
 
 // ✅ IE-compatible class toggle (classList is IE10+)
@@ -3786,6 +3808,8 @@ function handleCompleteAll() {
   if (completedTasks === totalTasks && totalTasks > 0) {
     // ✅ All tasks are complete - trigger glow for cycle completion
     triggerLogoGlow();
+    // Start New Cycle: its arrow goes round once as the cycle starts over.
+    if (cycleMode === 'manual' || cycleMode === 'manual-cycle') spinCycleButton();
     handleAllTasksComplete(cycleMode);
   } else {
     // ✅ Some tasks incomplete - behavior depends on mode
@@ -3813,8 +3837,6 @@ function handleCompleteAll() {
         triggerLogoGlow();
       }
 
-      if (cycleMode !== 'auto' && cycleMode !== 'auto-cycle') {
-      }
     }
   }
 
@@ -5584,8 +5606,8 @@ function setupAddTaskModal() {
   // ✅ Enter key to add task in modal
   if (modalInput) {
     // The Done button counts what is in the box as well: keep it current.
-    modalInput.addEventListener('input', updateDoneButtonLabel);
-    modalInput.addEventListener('keyup', updateDoneButtonLabel);
+    modalInput.addEventListener('input', updateModalTaskCount);
+    modalInput.addEventListener('keyup', updateModalTaskCount);
 
     modalInput.addEventListener('keydown', function(e) {
       if (e.key === 'Enter' || e.keyCode === 13) {
@@ -5645,7 +5667,7 @@ function openAddTaskModal() {
   if (addedTasksList) addedTasksList.innerHTML = '';
   if (tasksAddedCount) tasksAddedCount.textContent = '';
   if (modalInput) modalInput.value = '';
-  updateDoneButtonLabel();
+  updateModalTaskCount();
 
   // ✅ Show modal
   modal.style.display = 'flex';
@@ -5810,30 +5832,31 @@ function removeTaskFromModalList(index, element) {
 
 }
 
+// Add Tasks counts what closing it will add: the tasks on its list plus one
+// still in the box. The line and the button use the same number. ("1 task
+// ready to add" beside "Add 2 tasks" was two counts of two different things.)
+function getModalTaskTotal() {
+  var modalInput = document.getElementById('modalTaskInput');
+  var typed = modalInput && modalInput.value.replace(/^\s+|\s+$/g, '') ? 1 : 0;
+  return pendingModalTasks.length + typed;
+}
+
 function updateModalTaskCount() {
   var tasksAddedCount = document.getElementById('tasks-added-count');
-  if (!tasksAddedCount) return;
-
-  var count = pendingModalTasks.length;
-  if (count === 0) {
-    tasksAddedCount.textContent = '';
-  } else if (count === 1) {
-    tasksAddedCount.textContent = '1 task ready to add';
-  } else {
-    tasksAddedCount.textContent = count + ' tasks ready to add';
+  var total = getModalTaskTotal();
+  if (tasksAddedCount) {
+    tasksAddedCount.textContent = total === 0 ? '' : total + ' task' + (total === 1 ? '' : 's') + ' ready to add';
   }
   updateDoneButtonLabel();
 }
 
-// The button that closes Add Tasks says what it will do: "Add 3 tasks" for
-// the ones entered plus one still in the box, "Done" when there is nothing to
-// add. (Enter and Add put a task on the list above; this button saves them.)
+// The button that closes Add Tasks says what it will do: "Add 3 tasks", or
+// "Done" when there is nothing to add. (Enter and Add put a task on the list
+// above; this button saves them.)
 function updateDoneButtonLabel() {
   var doneBtn = document.getElementById('done-adding-tasks');
-  var modalInput = document.getElementById('modalTaskInput');
   if (!doneBtn) return;
-  var typed = modalInput && modalInput.value.replace(/^\s+|\s+$/g, '') ? 1 : 0;
-  var total = pendingModalTasks.length + typed;
+  var total = getModalTaskTotal();
   doneBtn.textContent = total === 0 ? 'Done' : 'Add ' + total + ' task' + (total === 1 ? '' : 's');
 }
 
