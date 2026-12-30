@@ -7622,7 +7622,7 @@ async function journeyTimerCountdown(browser, baseURL) {
         }), JSON.stringify(await stored()));
         await page.waitForTimeout(1300);
         const running = await noteText();
-        record('it counts down, and Set timer is now Reset', !!running && running.time !== '25:00' && running.time.startsWith('24:') && running.button === 'Reset', JSON.stringify(running));
+        record('it counts down, Reset shows, and its time no longer edits it', !!running && running.time !== '25:00' && running.time.startsWith('24:') && running.resetShown && running.edit === null, JSON.stringify(running));
 
         // Checked off: stopped where it was, not reset.
         await clickEl(page, row('input[type="checkbox"]'));
