@@ -1013,11 +1013,25 @@ body.onboarding-active .onboarding-placeholder {
 }
 
 .sample-item-emoji {
+    flex: 0 0 auto;
     font-size: 1.4em;
 }
 
+/* A name that wraps stays left-aligned like the one-line names: each sample is
+   a <button>, which centres its text by default (Dec 2026 review: "Classic
+   Breakfast Burrito (Recipe)" wrapped and centred). */
 .sample-item-name {
+    flex: 1 1 auto;
+    text-align: start;
     font-size: var(--font-size-sm);
     font-weight: 500;
     color: inherit;
+}
+
+/* More below: the list's bottom edge fades out, the cue that it scrolls
+   (routineManager toggles the class from its scroll position; gone once the
+   end is reached). A mask, so only its alpha counts: the colour is never seen. */
+.sample-list.sample-list--more {
+    -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--space-10)), transparent);
+    mask-image: linear-gradient(to bottom, black calc(100% - var(--space-10)), transparent);
 }

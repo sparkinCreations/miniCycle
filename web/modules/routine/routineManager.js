@@ -1113,9 +1113,19 @@ export class RoutineManager {
             input.focus();
         };
 
+        // The sample list fades at its bottom edge while there is more below,
+        // so a phone shows that it scrolls (Dec 2026 review: the fourth sample
+        // was cut flush at the edge). Measured once shown and on each scroll.
+        const updateSampleScrollCue = () => {
+            if (!sampleList) return;
+            const more = sampleList.scrollHeight - sampleList.scrollTop - sampleList.clientHeight > 1;
+            sampleList.classList.toggle(DOM_CLASSES.SAMPLE_LIST_MORE, more);
+        };
+
         const showSampleView = () => {
             nameView.classList.remove(DOM_CLASSES.ACTIVE);
             if (sampleView) sampleView.classList.add(DOM_CLASSES.ACTIVE);
+            updateSampleScrollCue();
             dialog.setAttribute('aria-labelledby', DOM_IDS.SAMPLE_CREATION_TITLE);
             // The view changed under the keyboard user: land on Back, the first
             // control, rather than leaving focus on <body> (Oct 2026 audit).
@@ -1217,6 +1227,7 @@ export class RoutineManager {
             loadSampleBtn.addEventListener('click', showSampleView);
             backBtn.addEventListener('click', showNameView);
             sampleList.addEventListener('click', handleSampleClick);
+            sampleList.addEventListener('scroll', updateSampleScrollCue, { passive: true });
         }
 
         // Cleanup — removes ALL listeners
@@ -1232,6 +1243,7 @@ export class RoutineManager {
                 loadSampleBtn.removeEventListener('click', showSampleView);
                 backBtn.removeEventListener('click', showNameView);
                 sampleList.removeEventListener('click', handleSampleClick);
+                sampleList.removeEventListener('scroll', updateSampleScrollCue);
             }
         };
 
