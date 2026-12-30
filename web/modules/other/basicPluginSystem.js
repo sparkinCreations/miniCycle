@@ -42,7 +42,7 @@ const di = createDIModule('BasicPluginSystem', {
     // For host.openHistoryTab(): the History modal, opened on a plugin's tab.
     openHistoryModal: optional(null),
     // Settings on a section (settingsManager): host.openPluginSettings, a
-    // plugin notice's way to the plugins' settings in Behavior.
+    // plugin notice's way to Settings → Plugins.
     openSettingsModal: optional(null),
     // For host.playSound() / prepareSound(): features/soundEffects (later
     // phase; it follows Settings → Sound effects). Task Timer's ding at 0:00.
@@ -700,15 +700,15 @@ class PluginManager {
              * @returns {boolean} False when the tab is not this plugin's or the modal is not available
              */
             /**
-             * Open Settings on Behavior, where the added plugins' settings
-             * are (Settings → Behavior → Plugins): a notice's button that
-             * points at one of this plugin's settings.
+             * Open Settings on its Plugins section, where the added plugins'
+             * settings are: a notice's button that points at one of this
+             * plugin's settings.
              * @returns {boolean} False when Settings is not available
              */
             openPluginSettings: () => {
                 const open = di.resolve().openSettingsModal;
                 if (typeof open !== 'function') return false;
-                return open({ section: SETTINGS_SECTIONS.BEHAVIOR }) !== false;
+                return open({ section: SETTINGS_SECTIONS.PLUGINS }) !== false;
             },
 
             openHistoryTab: (tabId) => {

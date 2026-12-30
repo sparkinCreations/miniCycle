@@ -470,11 +470,11 @@ export async function runSettingsUIManagerTests(resultsDiv) {
     });
 
     // ============================================
-    // 🔌 Behavior → Plugins: an added plugin's switches (PLUGIN_SETTING_PLACES.SETTINGS)
+    // 🔌 Settings → Plugins: an added plugin's switches (PLUGIN_SETTING_PLACES.SETTINGS), a section of its own
     // ============================================
-    resultsDiv.innerHTML += '<h4 class="test-section">🔌 Plugin switches in Behavior</h4>';
+    resultsDiv.innerHTML += '<h4 class="test-section">🔌 The Plugins section</h4>';
 
-    /** The parts of the Settings modal the open path touches, with Behavior's Plugins group. */
+    /** The parts of the Settings modal the open path touches: Behavior, and the Plugins section after it (hidden until a plugin is added). */
     function buildSettingsFixture() {
         const host = document.createElement('div');
         host.innerHTML = `
@@ -482,9 +482,11 @@ export async function runSettingsUIManagerTests(resultsDiv) {
             <dialog class="settings-modal"><div class="settings-modal-content">
                 <div class="settings-section collapsible collapsed" data-section="behavior">
                     <div class="settings-section-header" role="button" tabindex="0" aria-expanded="false">Behavior</div>
-                    <div class="settings-section-content">
-                        <div id="settings-plugin-group" hidden><h3 class="settings-group-heading">Plugins</h3><div id="settings-plugin-settings"></div></div>
-                    </div>
+                    <div class="settings-section-content"></div>
+                </div>
+                <div class="settings-section collapsible collapsed" data-section="plugins" id="settings-plugin-group" hidden>
+                    <div class="settings-section-header" role="button" tabindex="0" aria-expanded="false">Plugins</div>
+                    <div class="settings-section-content"><div id="settings-plugin-settings"></div></div>
                 </div>
                 <button id="close-settings" type="button">Close</button>
             </div></dialog>`;
@@ -492,7 +494,7 @@ export async function runSettingsUIManagerTests(resultsDiv) {
         return host;
     }
 
-    await test('Behavior → Plugins: an added plugin\'s Settings switch is drawn on open, saved when flipped, put back when it cannot be', async () => {
+    await test('Settings → Plugins: the section shows only with a plugin added; its switch is drawn on open, saved when flipped, put back when it cannot be', async () => {
         const { PLUGIN_SETTING_PLACES, PLUGIN_RESULT } = await import(`../modules/other/pluginCatalog.js?v=${cacheBuster}`);
         const { getLabel } = await import(`../modules/labels/labelResolver.js?v=${cacheBuster}`);
         const host = buildSettingsFixture();
@@ -526,11 +528,12 @@ export async function runSettingsUIManagerTests(resultsDiv) {
             dialog.close();
 
             added = true;
-            if (mod.openSettingsModal({ section: 'behavior' }) !== true) throw new Error('openSettingsModal did not open');
+            if (mod.openSettingsModal({ section: 'plugins' }) !== true) throw new Error('openSettingsModal did not open');
             if (!dialog.open) throw new Error('the modal is not open');
-            const section = host.querySelector('[data-section="behavior"]');
-            if (section.classList.contains('collapsed')) throw new Error('Behavior was not expanded');
-            if (document.activeElement !== section.querySelector('.settings-section-header')) throw new Error('focus is not on the Behavior header');
+            const section = host.querySelector('[data-section="plugins"]');
+            if (section.hidden) throw new Error('the Plugins section is hidden with a plugin added');
+            if (section.classList.contains('collapsed')) throw new Error('Plugins was not expanded');
+            if (document.activeElement !== section.querySelector('.settings-section-header')) throw new Error('focus is not on the Plugins header');
             if (group().hidden) throw new Error('the Plugins group is hidden with a plugin added');
             if (inputs().length !== 1 || inputs()[0].dataset.pluginSetting !== 'startNextTask') throw new Error(`switches: ${inputs().map(i => i.dataset.pluginSetting)} — only the Settings-place one belongs here`);
             const row = inputs()[0].closest('label');
@@ -555,7 +558,7 @@ export async function runSettingsUIManagerTests(resultsDiv) {
         }
     });
 
-    await test('Behavior → Plugins: settings of one part sit under that part\'s heading (Timer, Stopwatch and Timer)', async () => {
+    await test('Settings → Plugins: settings of one part sit under that part\'s heading (Timer, Stopwatch and Timer)', async () => {
         const { PLUGIN_SETTING_PLACES } = await import(`../modules/other/pluginCatalog.js?v=${cacheBuster}`);
         const { getLabel } = await import(`../modules/labels/labelResolver.js?v=${cacheBuster}`);
         const host = buildSettingsFixture();
@@ -578,7 +581,7 @@ export async function runSettingsUIManagerTests(resultsDiv) {
                 pluginController: () => controller
             });
             mod.setupSettingsMenu();
-            mod.openSettingsModal({ section: 'behavior' });
+            mod.openSettingsModal({ section: 'plugins' });
             const parts = [...document.getElementById('settings-plugin-settings').children].map(node =>
                 (node.tagName === 'H4' ? `#${node.textContent}${node.querySelector('svg') ? '+icon' : ''}` : node.querySelector('input').dataset.pluginSetting));
             const want = [`#${getLabel('plugin.taskTimerGroupTimer')}+icon`, 'a', 'b', `#${getLabel('plugin.taskTimerGroupBoth')}`, 'c'];
@@ -590,7 +593,7 @@ export async function runSettingsUIManagerTests(resultsDiv) {
         }
     });
 
-    await test('Behavior → Plugins: a length setting is a button showing the length; it opens Edit timer and stores the length chosen', async () => {
+    await test('Settings → Plugins: a length setting is a button showing the length; it opens Edit timer and stores the length chosen', async () => {
         const { PLUGIN_SETTING_PLACES, PLUGIN_RESULT } = await import(`../modules/other/pluginCatalog.js?v=${cacheBuster}`);
         const { getLabel } = await import(`../modules/labels/labelResolver.js?v=${cacheBuster}`);
         const host = buildSettingsFixture();
@@ -614,7 +617,7 @@ export async function runSettingsUIManagerTests(resultsDiv) {
                 pluginController: () => controller
             });
             mod.setupSettingsMenu();
-            mod.openSettingsModal({ section: 'behavior' });
+            mod.openSettingsModal({ section: 'plugins' });
             const button = () => document.querySelector('#settings-plugin-settings button[data-plugin-setting-length]');
             if (!button()) throw new Error('no length button');
             if (button().textContent !== '5:00') throw new Error(`shows "${button().textContent}"`);

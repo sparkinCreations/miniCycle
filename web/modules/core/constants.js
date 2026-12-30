@@ -320,7 +320,8 @@ export const PREFERENCES_SECTIONS = Object.freeze({
  * @constant {Object}
  */
 export const SETTINGS_SECTIONS = Object.freeze({
-    BEHAVIOR: 'behavior'           // Behavior: its Plugins group holds the plugins' switches (PLUGIN_SETTING_PLACES.SETTINGS)
+    BEHAVIOR: 'behavior',          // Behavior: the app's own behaviour switches
+    PLUGINS: 'plugins'             // Plugins: the added plugins' settings (PLUGIN_SETTING_PLACES.SETTINGS); hidden while none is added
 });
 
 // ============================================================================
@@ -1960,7 +1961,7 @@ export const DOM_IDS = Object.freeze({
     RESET_TASK_VIEW_LAYOUT: 'reset-task-view-layout',
     // Settings → Reset Options: the resets plugins register (ui/pluginResetRegistry.js)
     PLUGIN_RESET_OPTIONS: 'plugin-reset-options',
-    // Settings → Behavior → Plugins: added plugins' switches (PLUGIN_SETTING_PLACES.SETTINGS), and the group around them
+    // Settings → Plugins: added plugins' switches (PLUGIN_SETTING_PLACES.SETTINGS), and the section around them (hidden while none is added)
     SETTINGS_PLUGIN_SETTINGS: 'settings-plugin-settings',
     SETTINGS_PLUGIN_GROUP: 'settings-plugin-group',
 
@@ -2820,8 +2821,8 @@ export const DOM_SELECTORS = Object.freeze({
     PLUGIN_WINDOW_TOGGLE: '[data-plugin-toggle]',   /* a card's "Show in this routine" switch */
     PLUGIN_WINDOW_CONTROL: 'button, input',         /* a card's first control, for focus after a redraw */
     PLUGIN_RESET_BUTTON: '[data-plugin-reset]',     /* a plugin's button in Settings → Reset Options (settingsUIManager) */
-    PLUGIN_SETTING_INPUT: 'input[data-plugin-setting]',           /* a plugin setting's switch (Personalization → Layout, Settings → Behavior → Plugins) */
-    PLUGIN_SETTING_LENGTH_BUTTON: 'button[data-plugin-setting-length]', /* a plugin's length setting's button (Settings → Behavior → Plugins): shows the length, opens Edit timer */
+    PLUGIN_SETTING_INPUT: 'input[data-plugin-setting]',           /* a plugin setting's switch (Personalization → Layout, Settings → Plugins) */
+    PLUGIN_SETTING_LENGTH_BUTTON: 'button[data-plugin-setting-length]', /* a plugin's length setting's button (Settings → Plugins): shows the length, opens Edit timer */
     TASK_OPTION_PREVIEW: '.task-option-preview',
     OPTION_CHECKBOX: '.option-checkbox',
     OPTION_CHECKBOX_CONTAINER: '.option-checkbox-container',

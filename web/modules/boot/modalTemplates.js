@@ -1053,11 +1053,6 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.enableNotifications')}</span><span class="settings-desc" id="toggle-notifications-desc">${getLabel('settings.enableNotificationsDesc')}</span></span>
                         </label>
-                        <!-- Added plugins' switches (PLUGIN_SETTING_PLACES.SETTINGS), drawn on each open by settingsUIManager; hidden while none is added. -->
-                        <div id="${DOM_IDS.SETTINGS_PLUGIN_GROUP}" hidden>
-                            <h3 class="settings-group-heading">${getLabel('settings.groupPlugins')}</h3>
-                            <div id="${DOM_IDS.SETTINGS_PLUGIN_SETTINGS}"></div>
-                        </div>
                         <h3 class="settings-group-heading ${DOM_CLASSES.KEYBOARD_ONLY}">${getLabel('settings.groupKeyboard')}</h3>
                         <label class="settings-option ${DOM_CLASSES.KEYBOARD_ONLY}">
                             <span class="toggle-switch">
@@ -1066,6 +1061,20 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.singleKeyShortcuts')}</span><span class="settings-desc" id="toggle-single-key-shortcuts-desc">${getLabel('settings.singleKeyShortcutsDesc')}</span></span>
                         </label>
+                    </div>
+                </div>
+
+                <!-- Plugins Section: the added plugins' settings (PLUGIN_SETTING_PLACES.SETTINGS), drawn on each open by
+                     settingsUIManager. Its own section since Dec 2026 (the owner's call: inside Behavior they made it long);
+                     the whole section is hidden while no plugin is added. -->
+                <div class="settings-section collapsible collapsed" data-section="plugins" id="${DOM_IDS.SETTINGS_PLUGIN_GROUP}" hidden>
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="plugins" aria-expanded="false" aria-label="${getLabel('settings.ariaTogglePlugins')}" aria-controls="settings-section-plugins">
+                        <span class="settings-section-icon" aria-hidden="true">${getIcon('puzzle-piece')}</span>
+                        <span>${getLabel('settings.plugins')}</span>
+                        <span class="settings-section-toggle" aria-hidden="true">▼</span>
+                    </div>
+                    <div class="settings-section-content" id="settings-section-plugins">
+                        <div id="${DOM_IDS.SETTINGS_PLUGIN_SETTINGS}"></div>
                     </div>
                 </div>
 

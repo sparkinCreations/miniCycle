@@ -2729,7 +2729,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(linkNotes(world)[0].duration, UI_TIMEOUTS.TASK_TIMER_LINK_NOTE, 'long enough to read and reach its button');
         equal(linkNotes(world)[0].action?.label, getLabel('plugin.taskTimerLinkNoteSettings'), 'with a Settings button');
         linkNotes(world)[0].action.onClick();
-        equal(JSON.stringify(world.settingsOpened), JSON.stringify([{ section: 'behavior' }]), 'which opens Settings on Behavior, where the switch is');
+        equal(JSON.stringify(world.settingsOpened), JSON.stringify([{ section: 'plugins' }]), 'which opens Settings on Plugins, where the switch is');
         equal(world.data().linkNoteSeen, true, 'remembered');
         equal(world.notices.some(n => n.message === getLabel('plugin.taskTimerNoticeHint')), false, 'one notice at a time: the System Notifications hint waits');
         await world.timer().toggleCountdown(ctx);

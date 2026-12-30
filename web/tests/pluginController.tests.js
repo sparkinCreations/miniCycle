@@ -1074,7 +1074,7 @@ export async function runPluginControllerTests(resultsDiv) {
             buttons()[1].click();
             if (ui.dialog()) throw new Error('the window stayed open under Personalization');
             const got = opened.map(o => `${o.window}:${o.section}`).join();
-            if (got !== `settings:${SETTINGS_SECTIONS.BEHAVIOR},preferences:${PREFERENCES_SECTIONS.LAYOUT}`) throw new Error(`opened: ${got}`);
+            if (got !== `settings:${SETTINGS_SECTIONS.PLUGINS},preferences:${PREFERENCES_SECTIONS.LAYOUT}`) throw new Error(`opened: ${got}`);
 
             // A window that is not here: its button is left off.
             setPluginsWindowDependencies({ openSettingsModal: null });

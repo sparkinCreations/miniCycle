@@ -374,13 +374,13 @@ export const DEFAULT_LABELS = deepFreeze({
         // named for the thing like its neighbours there (Help Window, Quick Actions).
         taskTimerShowStrip:            'Timer Strip',
         taskTimerShowStripDescription: 'Show the cycle time in a strip under your tasks instead of in the Help window.',
-        // Settings → Behavior → Plugins (Dec 2026). Off by default.
+        // Settings → Plugins (Dec 2026). Off by default.
         // Settings → Plugins: headings over Task Timer's settings by part.
         taskTimerGroupTimer:               'Timer',
         taskTimerGroupBoth:                'Stopwatch and Timer',
         taskTimerLinkStopwatch:            'Timer Also Starts the Stopwatch',
         // Once, the first time a Timer starts its Stopwatch (the notice and its button).
-        taskTimerLinkNote:                 'By default, the Timer\'s buttons also start and pause the Stopwatch, but the Stopwatch\'s buttons don\'t affect the Timer. Change this in Settings → Behavior.',
+        taskTimerLinkNote:                 'By default, the Timer\'s buttons also start and pause the Stopwatch, but the Stopwatch\'s buttons don\'t affect the Timer. Change this in Settings → Plugins.',
         taskTimerLinkNoteSettings:         'Settings',
         taskTimerLinkStopwatchDescription: 'Where a routine shows the Stopwatch, starting a task\'s Timer starts its Stopwatch too, so the time is saved in History. Pausing or resetting the Timer pauses the Stopwatch; pausing the Stopwatch leaves the Timer counting. Turn this off to run them separately.',
         taskTimerStartNext:            'Start the Next Task Automatically',
@@ -1943,6 +1943,7 @@ export const DEFAULT_LABELS = deepFreeze({
         showCompleted:        'Show Completed in Dropdown',
         darkMode:             'Dark Mode',
         behavior:             'Behavior',
+        plugins:              'Plugins',   // the section with the added plugins' settings; hidden while none is added
         scrollToNew:          'Scroll to New Task',
         scrollToLast:         'Scroll to Last Task on Load',
         dataManagement:       'Data Management',
@@ -2060,7 +2061,6 @@ export const DEFAULT_LABELS = deepFreeze({
         groupKeyboard:          'Keyboard',
         // The plugins' own switches that change what they do (Task Timer's
         // Start the Next Task Automatically), shown once a plugin is added.
-        groupPlugins:           'Plugins',
         scrollToLastDesc:       'Opening a routine scrolls its list to the last task.',
         enableNotificationsDesc: 'The short messages that confirm what you did. Error messages always show.',
         singleKeyShortcutsDesc: 'When you are not typing: M menu, S Settings, [ ] previous or next routine, ? shortcut list. Off by default because screen readers and voice control use single keys.',
@@ -2079,6 +2079,7 @@ export const DEFAULT_LABELS = deepFreeze({
         ariaToggleDisplay:    'Toggle Display settings',
         ariaToggleAccessibility: 'Toggle Accessibility settings',
         ariaToggleBehavior:   'Toggle Behavior settings',
+        ariaTogglePlugins:    'Toggle Plugins settings',
         ariaToggleData:       'Toggle Data Management settings',
         ariaToggleReset:      'Toggle Reset Options settings',
         ariaToggleAdvanced:   'Toggle Advanced settings'

@@ -32,7 +32,7 @@ import { getRoutine, getActiveRoutineId, getActiveRoutine, getRoutineOpenView } 
 import { getIcon } from '../utils/icons.js';
 // The resets plugins offer in Reset Options (Task Timer's Clear Timer History).
 import { getPluginResets, getPluginReset } from './pluginResetRegistry.js';
-// Where an added plugin's switch is offered; Behavior → Plugins draws the SETTINGS ones.
+// Where an added plugin's switch is offered; Settings → Plugins draws the SETTINGS ones.
 import { PLUGIN_RESULT, PLUGIN_SETTING_PLACES, PLUGIN_SETTING_TYPES } from '../other/pluginCatalog.js';
 import { openCountdownDialog, formatLength } from './countdownDialog.js';
 
@@ -138,9 +138,10 @@ function renderPluginResets() {
 }
 
 /**
- * The added plugins' settings offered in Settings → Behavior
- * (PLUGIN_SETTING_PLACES.SETTINGS): Task Timer's Start the Next Task
- * Automatically. None while no plugin is added.
+ * The added plugins' settings offered in Settings → Plugins
+ * (PLUGIN_SETTING_PLACES.SETTINGS): Task Timer's Default Timer Length,
+ * Timer Also Starts the Stopwatch, Start the Next Task Automatically. None
+ * while no plugin is added.
  * @returns {Array<{plugin: Object, setting: Object}>}
  */
 function getSettingsPluginSettings() {
@@ -158,9 +159,10 @@ function getSettingsPluginSettings() {
 }
 
 /**
- * Draw the added plugins' settings into Behavior → Plugins, from the stored
+ * Draw the added plugins' settings into Settings → Plugins, from the stored
  * choices, as the app's own switches are drawn (a toggle, its name and the
- * line under it; a length, a button showing it). The group is hidden while there is none. Built with
+ * line under it; a length, a button showing it). The whole Plugins section
+ * is hidden while there is none. Built with
  * textContent: the names are labels, but nothing here needs HTML.
  */
 function renderPluginSettings() {

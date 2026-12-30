@@ -60,7 +60,7 @@ const SETTING_WINDOW = Object.freeze({ SETTINGS: 'settings', PREFERENCES: 'prefe
  * order on the card, one button per place the plugin has switches in.
  */
 const SETTING_PLACES = Object.freeze([
-    Object.freeze({ place: PLUGIN_SETTING_PLACES.SETTINGS, opens: SETTING_WINDOW.SETTINGS, section: SETTINGS_SECTIONS.BEHAVIOR,
+    Object.freeze({ place: PLUGIN_SETTING_PLACES.SETTINGS, opens: SETTING_WINDOW.SETTINGS, section: SETTINGS_SECTIONS.PLUGINS,
         labelKey: 'taskOptions.pluginSettings', ariaKey: 'taskOptions.pluginSettingsAria' }),
     Object.freeze({ place: PLUGIN_SETTING_PLACES.LAYOUT, opens: SETTING_WINDOW.PREFERENCES, section: PREFERENCES_SECTIONS.LAYOUT,
         labelKey: 'taskOptions.pluginLayout', ariaKey: 'taskOptions.pluginLayoutAria' })

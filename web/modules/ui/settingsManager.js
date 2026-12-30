@@ -68,7 +68,7 @@ const di = createDIModule('SettingsManager', {
     onCycleCreated: optional(null),
     showPromptModal: optional(null),
     // Forward-through to settingsUIManager: added plugins' switches in
-    // Behavior → Plugins. An accessor; Phase 7, read when the modal opens.
+    // Settings → Plugins. An accessor; Phase 7, read when the modal opens.
     pluginController: optional(null)
 });
 

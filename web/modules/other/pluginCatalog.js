@@ -69,7 +69,7 @@ import { LIMITS } from '../core/constants.js';
  */
 export const PLUGIN_SETTING_PLACES = Object.freeze({
     LAYOUT: 'layout',       // Personalization → Layout, under Show Help Window (preferencesManager.js): what shows
-    SETTINGS: 'settings'    // Settings → Behavior → Plugins (settingsUIManager.js): what the plugin does
+    SETTINGS: 'settings'    // Settings → Plugins (settingsUIManager.js): what the plugin does
 });
 
 /**
