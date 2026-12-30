@@ -425,9 +425,10 @@ export class FocusTaskPanel {
         item.dataset.pluginItem = def.id;
         const button = document.createElement('button');
         button.type = 'button';
-        // Labelled ("Start stopwatch", "Add timer"), it is a compact small
-        // button at the rows' control height (focus-task-panel.css); beside
-        // its note it turns .btn-icon, which sets its own size.
+        // A compact small button at the rows' control height
+        // (focus-task-panel.css), labelled, or with def.panelIconOnly its
+        // icons alone (Task Timer's clock + play pill); beside its note, or
+        // as a lone icon, it turns .btn-icon, which sets its own size.
         button.classList.add(DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.BTN_SM, DOM_CLASSES.BTN_COMPACT, DOM_CLASSES.FOCUS_TASK_PLUGIN_BTN);
         button.dataset.pluginOption = def.id;
         button.dataset.pluginOptionLabelled = 'true';
@@ -436,7 +437,9 @@ export class FocusTaskPanel {
             slot.className = DOM_CLASSES.FOCUS_TASK_PLUGIN_NOTE;
             slot.dataset.taskNoteSlotFor = def.noteId;
             item.appendChild(slot);
-            this._watchNoteSlot(item, slot, button, def.noteHidesButton === true);
+            this._watchNoteSlot(item, slot, button, def.noteHidesButton === true, def.panelIconOnly === true && !def.panelMarkIcon);
+        } else if (def.panelIconOnly === true && !def.panelMarkIcon) {
+            button.classList.add(DOM_CLASSES.BTN_ICON);
         }
         item.appendChild(button);
         return item;
@@ -450,12 +453,14 @@ export class FocusTaskPanel {
      * this panel, so the slot is watched rather than read after a render.
      * childList only: the note's ticking time does not wake it.
      */
-    _watchNoteSlot(item, slot, button, noteHidesButton = false) {
+    _watchNoteSlot(item, slot, button, noteHidesButton = false, roundAlone = false) {
         // def.noteHidesButton: the note has its own controls, so the button
         // that adds it (Task Timer's "Add timer") goes while it shows.
+        // roundAlone: one icon and no label (def.panelIconOnly, no mark), so
+        // round without its note too (Task Timer's hourglass).
         const sync = () => {
             const noted = slot.childElementCount > 0;
-            button.classList.toggle(DOM_CLASSES.BTN_ICON, noted && !noteHidesButton);
+            button.classList.toggle(DOM_CLASSES.BTN_ICON, noted ? !noteHidesButton : roundAlone);
             button.classList.toggle(DOM_CLASSES.HIDDEN, noted && noteHidesButton);
         };
         sync();

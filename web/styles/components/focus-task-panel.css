@@ -223,6 +223,34 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     --btn-icon-size: var(--btn-row-control-size);
 }
 
+/* A button drawn as its icons (def.panelIconOnly) with a mark: Task Timer's
+   Stopwatch, a clock then a smaller play, as a pill (the two-icon standard,
+   task-options.css, at its fixed icon sizes). Beside its time it is the
+   round pause alone (.btn-icon), so the mark goes. */
+.focus-task-plugin-btn.plugin-task-btn--marked:not(.btn-icon) {
+    gap: var(--space-0-5);
+}
+
+.focus-task-plugin-btn.plugin-task-btn--marked:not(.btn-icon) .icon {
+    width: auto;
+    height: auto;
+    margin-right: 0;
+}
+
+.focus-task-plugin-btn.plugin-task-btn--marked .plugin-task-btn-mark svg {
+    width: var(--task-option-mark-icon);
+    height: var(--task-option-mark-icon);
+}
+
+.focus-task-plugin-btn.plugin-task-btn--marked:not(.btn-icon) .icon:not(.plugin-task-btn-mark) svg {
+    width: var(--task-option-mark-action-icon);
+    height: var(--task-option-mark-action-icon);
+}
+
+.focus-task-plugin-btn.btn-icon .plugin-task-btn-mark {
+    display: none;
+}
+
 /* The Timer's item: "⌛ 21:48 ⏸", and under it, centred, Edit timer / Reset — so
    the line of times stays centred under the task, and Reset sits with the
    countdown it resets. The note steps out of the layout like its slot

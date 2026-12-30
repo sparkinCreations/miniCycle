@@ -1992,6 +1992,11 @@ export function createTaskTimer(host, env = {}) {
             id: TASK_TIMER_OPTION_ID,
             // A plain play / pause again (Dec 2026): its clock mark told it from
             // the Timer's play, and the Timer's play is on its countdown now.
+            // The Task panel draws it as its icons: a clock, then a smaller
+            // play (the two-icon standard), not "Start stopwatch" (the
+            // owner's call, Dec 2026); running, the time and a round pause.
+            panelIconOnly: true,
+            panelMarkIcon: 'clock',
             icon: (ctx) => (isTaskRunning(ctx) ? 'pause' : 'play'),
             labelKey: (ctx) => (isTaskRunning(ctx) ? 'plugin.taskTimerPause' : 'plugin.taskTimerStart'),
             isPressed: (ctx) => isTaskRunning(ctx),
@@ -2012,6 +2017,8 @@ export function createTaskTimer(host, env = {}) {
             isPressed: (ctx) => hasTimer(ctx),
             noteId: TASK_TIMER_COUNTDOWN_NOTE_ID,
             noteHidesButton: true,
+            // On the Task panel a round hourglass, not "Add timer".
+            panelIconOnly: true,
             // Not through the queue itself: it asks (a dialog the queue must not
             // wait on) and its Reset is queued (resetCountdownOf).
             onClick: (ctx) => toggleTimerOnTask(ctx),

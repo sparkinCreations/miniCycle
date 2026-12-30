@@ -24,6 +24,12 @@
  *                                           // goes while its note shows, the note having its own
  *                                           // controls (Task Timer's Timer: the hourglass adds the
  *                                           // countdown, whose note has play / pause and Set)
+ *     panelIconOnly: true,                  // optional; on the Task panel the button shows its
+ *                                           // icon(s) without the label (still its aria-label and
+ *                                           // title): round with one icon, a pill with a mark
+ *     panelMarkIcon: 'clock',               // optional, with panelIconOnly; drawn small before
+ *                                           // `icon` there (the two-icon standard: Task Timer's
+ *                                           // Stopwatch, a clock then a smaller play)
  *     onClick:   (ctx) => void | Promise    // ctx = { taskId, routineId }
  *     choice:    {                          // optional; the button is one the user chooses
  *       nameKey, descriptionKey, icon,      //   per routine in Customize Task Buttons, a
@@ -63,6 +69,13 @@ const OPTION_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/;
 /** @type {Map<string, Object>} Registered definitions, in registration order */
 const definitions = new Map();
 
+/** What is wrong with a definition's Task panel fields, or null. */
+function describePanelProblem(def) {
+    if (def.panelIconOnly !== undefined && typeof def.panelIconOnly !== 'boolean') return 'panelIconOnly must be a boolean';
+    if (def.panelMarkIcon !== undefined && (typeof def.panelMarkIcon !== 'string' || def.panelIconOnly !== true)) return 'panelMarkIcon must be a name, with panelIconOnly';
+    return null;
+}
+
 /**
  * @param {*} def
  * @returns {string|null} Why the definition is unusable, or null when it is fine
@@ -78,6 +91,8 @@ function describeProblem(def) {
     if (def.isPressed !== undefined && typeof def.isPressed !== 'function') return 'isPressed must be a function';
     if (def.noteId !== undefined && (typeof def.noteId !== 'string' || !OPTION_ID_PATTERN.test(def.noteId))) return 'invalid noteId';
     if (def.noteHidesButton !== undefined && (typeof def.noteHidesButton !== 'boolean' || def.noteId === undefined)) return 'noteHidesButton must be a boolean, with a noteId';
+    const panelProblem = describePanelProblem(def);
+    if (panelProblem) return panelProblem;
     if (def.choice !== undefined) {
         const c = def.choice;
         if (!c || typeof c !== 'object') return 'choice must be an object';
@@ -192,6 +207,37 @@ export function getTaskOptionLabel(def, ctx) {
     return getLabel(typeof key === 'string' ? key : 'taskOption.showOptions');
 }
 
+/** applyTaskOptionState for a Task panel button (data-plugin-option-labelled). */
+function applyPanelState(button, def, ctx, iconName, label) {
+    // panelIconOnly (Dec 2026, the owner's call): the icons without the
+    // label, so named by aria-label and title; with panelMarkIcon, the
+    // mark small before the icon (the two-icon standard, as a pill).
+    const iconsOnly = def.panelIconOnly === true;
+    const mark = iconsOnly && def.panelMarkIcon ? def.panelMarkIcon : '';
+    const drawnIcon = mark ? `${mark}+${iconName}` : iconName;
+    if (button.dataset.pluginIcon !== drawnIcon || button.dataset.pluginLabel !== label) {
+        button.dataset.pluginIcon = drawnIcon;
+        button.dataset.pluginLabel = label;
+        const icon = createIconElement(iconName);   // aria-hidden wrapper
+        if (iconsOnly) {
+            button.classList.toggle(DOM_CLASSES.PLUGIN_TASK_BTN_MARKED, !!mark);
+            button.replaceChildren(...(mark ? [createIconElement(mark, DOM_CLASSES.PLUGIN_TASK_BTN_MARK)] : []), icon);
+        } else {
+            const text = document.createElement('span');
+            text.className = `${DOM_CLASSES.BTN_LABEL} ${DOM_CLASSES.PLUGIN_OPTION_LABEL}`;
+            text.textContent = label;
+            button.replaceChildren(icon, text);
+        }
+    }
+    if (def.noteId || iconsOnly) {
+        button.setAttribute('aria-label', label);
+        button.setAttribute('title', label);
+    }
+    if (typeof def.isPressed === 'function') {
+        button.classList.toggle(DOM_CLASSES.ACTIVE, resolve(def.isPressed, ctx, false) === true);
+    }
+}
+
 /**
  * Bring one button in line with the plugin's current state: icon, accessible
  * name, title and — for a toggle — aria-pressed and the active class.
@@ -212,22 +258,7 @@ export function applyTaskOptionState(button, def, ctx) {
     // icon beside it, its label hidden (.btn-icon), so it is named by
     // aria-label as well, the same words as the label.
     if (button.dataset.pluginOptionLabelled === 'true') {
-        if (button.dataset.pluginIcon !== iconName || button.dataset.pluginLabel !== label) {
-            button.dataset.pluginIcon = iconName;
-            button.dataset.pluginLabel = label;
-            const icon = createIconElement(iconName);   // aria-hidden wrapper
-            const text = document.createElement('span');
-            text.className = `${DOM_CLASSES.BTN_LABEL} ${DOM_CLASSES.PLUGIN_OPTION_LABEL}`;
-            text.textContent = label;
-            button.replaceChildren(icon, text);
-        }
-        if (def.noteId) {
-            button.setAttribute('aria-label', label);
-            button.setAttribute('title', label);
-        }
-        if (typeof def.isPressed === 'function') {
-            button.classList.toggle(DOM_CLASSES.ACTIVE, resolve(def.isPressed, ctx, false) === true);
-        }
+        applyPanelState(button, def, ctx, iconName, label);
         return;
     }
 
