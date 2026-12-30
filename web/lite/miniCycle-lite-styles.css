@@ -1287,7 +1287,7 @@ body.stats-view .dock-inner:before {
   position: absolute;
   bottom: 100%;
   left: 10px;
-  width: 300px;
+  width: 372px; /* nearly the width of a phone: fewer lines wrap, so it is shorter */
   max-width: 94%;
   max-width: calc(100% - 20px);
   margin-bottom: 8px;
@@ -1298,6 +1298,17 @@ body.stats-view .dock-inner:before {
   box-shadow: 0 4px 20px rgba(11, 31, 92, 0.3);
   font-size: 14px;
   pointer-events: auto;
+  /* Never taller than the screen has room for above the dock: it scrolls. */
+  max-height: 380px;
+  max-height: calc(100vh - 150px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.help-saved {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 2px solid #8ec9f7;
 }
 
 .help-window h2 {
@@ -1310,13 +1321,17 @@ body.stats-view .dock-inner:before {
   margin: 0 0 6px;
 }
 
+/* Help shows the mode in use. The other two are described in the mode menu,
+   one press away, and three here made Help too long for a phone. */
 .help-mode {
+  display: none;
   padding-left: 10px;
   border-left: 4px solid transparent;
   color: #33456e;
 }
 
 .help-mode-active {
+  display: block;
   border-left-color: #0b6bd3;
   color: #0b1f5c;
   font-weight: 700;

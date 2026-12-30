@@ -246,7 +246,7 @@ Last meaningful update: v2.109 (intentionally static thereafter)
      (Complete All, Start New Cycle, Clear Completed), which Auto Cycle hides. -->
 <footer id="footer-container" role="contentinfo">
   <div class="dock-inner">
-    <div id="help-window" class="help-window" role="complementary" aria-label="Help information">
+    <div id="help-window" class="help-window" role="complementary" aria-label="Help information" tabindex="0">
       <h2>How miniCycle lite works</h2>
       <!-- data-help-mode matches the mode values; updateHelpForMode() marks
            the mode in use. Button names must match the Complete All
@@ -256,13 +256,16 @@ Last meaningful update: v2.109 (intentionally static thereafter)
       <p class="help-mode" data-help-mode="todo-mode"><strong>To-Do:</strong> Clear Completed removes the checked tasks</p>
       <ul class="help-list">
         <li>Tap a task to check it</li>
+        <li>Tap the routine's name at the top to change it</li>
         <li>Press and hold a task, then drag it, to move it</li>
         <li>The three dots edit, flag or delete a task</li>
-        <li>Swipe sideways for Stats and badges (on a keyboard, the left and right arrow keys)</li>
+        <li>Swipe sideways for Stats and badges, or use the arrow keys</li>
         <li>The tab at the bottom left changes the mode</li>
         <li>The square icon at the top is full screen</li>
-        <li>The speaker at the top turns sound on or off (on a narrow screen it is Sound in the menu)</li>
+        <li>The speaker at the top, or Sound in the menu, turns sound on or off</li>
+        <li>Undo and Redo appear beside the name. Refreshing the page clears them</li>
       </ul>
+      <p class="help-saved"><strong>Where your list is kept:</strong> in this browser, on this device only. It is not sent anywhere. Clearing the browser's data removes it, and a private window does not keep it.</p>
     </div>
 
     <!-- ✅ Mode menu: opens upward from the mode tab. Each mode wears the icon

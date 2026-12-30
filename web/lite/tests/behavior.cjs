@@ -447,7 +447,9 @@ test('help popup highlights the current mode and follows mode changes', async ({
         const el = document.querySelector('#help-window .help-mode-active');
         return el && el.getAttribute('data-help-mode');
     });
+    const shown = () => page.evaluate(() => Array.prototype.filter.call(document.querySelectorAll('#help-window .help-mode'), (el) => el.offsetHeight > 0).length);
     assertEqual(await active(), 'manual-cycle', 'initial highlight');
+    assertEqual(await shown(), 1, 'only the mode in use is described');
     await setMode(page, 'todo-mode');
     assertEqual(await active(), 'todo-mode', 'after switching mode');
 });
@@ -1133,7 +1135,7 @@ test('a11y: messages are spoken, the progress bar reads in words, and buttons sa
     assertEqual(mismatched, [], 'buttons whose spoken name leaves out their visible words');
     assertEqual(await page.locator('h1').count(), 1, 'one top heading');
     await page.locator('#quick-help-toggle').click();
-    assert(/speaker at the top turns sound on or off/.test(await page.locator('#help-window').textContent()), 'Help says where the sound switch is');
+    assert(/speaker at the top, or Sound in the menu, turns sound on or off/.test(await page.locator('#help-window').textContent()), 'Help says where the sound switch is');
 });
 
 test('a11y: the menu, feedback and help windows take focus, keep Tab inside, and give focus back', async ({ open }) => {
@@ -1373,6 +1375,31 @@ test('undo: Reset Stats can be undone and redone, the questions say how long Und
     assertEqual(undone, 20, 'twenty steps can be undone');
 });
 
+test('help: says the routine name can be changed and where the list is kept, and fits a small screen', async ({ open }) => {
+    const { page } = await open({ viewport: { width: 320, height: 568 } });
+    await page.locator('#quick-help-toggle').click();
+    const help = await page.evaluate(() => {
+        const el = document.getElementById('help-window');
+        const r = el.getBoundingClientRect();
+        return { text: el.textContent.replace(/\s+/g, ' '), top: Math.round(r.top), bottom: Math.round(r.bottom), dock: Math.round(document.querySelector('.footer-nav-row').getBoundingClientRect().top) };
+    });
+    assert(/Tap the routine's name at the top to change it/.test(help.text), 'the routine name line');
+    assert(/Where your list is kept: in this browser, on this device only\. It is not sent anywhere\./.test(help.text), 'where the list is kept');
+    assert(/Undo and Redo appear beside the name\. Refreshing the page clears them/.test(help.text), 'undo is cleared by a refresh');
+    assert(help.top >= 0 && help.bottom <= help.dock + 60, `the window is on the screen (top ${help.top}, bottom ${help.bottom})`);
+    // On an ordinary phone the whole of it shows without scrolling.
+    const phone = await open({ viewport: { width: 393, height: 700 } });
+    await phone.page.locator('#quick-help-toggle').click();
+    assertEqual(await phone.page.evaluate(() => { const el = document.getElementById('help-window'); return el.scrollHeight <= el.clientHeight + 1; }), true, 'all of Help is visible at 393x700');
+    // Its last line can be reached: the window scrolls inside itself.
+    await page.evaluate(() => { const el = document.getElementById('help-window'); el.scrollTop = el.scrollHeight; });
+    const last = await page.evaluate(() => { const r = document.querySelector('.help-saved').getBoundingClientRect(); const w = document.getElementById('help-window').getBoundingClientRect(); return r.bottom <= w.bottom + 1 && r.top >= w.top; });
+    assert(last, 'the last line can be scrolled into view');
+    // And it is true: the name is editable.
+    await page.keyboard.press('Escape');
+    assertEqual(await page.evaluate(() => document.getElementById('mini-cycle-title').getAttribute('contenteditable')), 'true', 'the routine name is editable');
+});
+
 test('empty list: what it says follows the mode', async ({ open }) => {
     const { page } = await open({ tasks: [] });
     const says = () => page.locator('#empty-state-subtitle').textContent();
@@ -1568,7 +1595,9 @@ test('help: the ? button shows as pressed while the help is open', async ({ open
     await button.click();
     assert(await page.locator('#help-window').isVisible(), 'help opens');
     assertEqual(await look(), { expanded: 'true', filled: true }, 'open');
-    await page.locator('#taskList').click({ position: { x: 300, y: 5 } });   // a click elsewhere closes it
+    // A click elsewhere closes it (to the right of the Help window, which is now wider).
+    const list = await page.locator('#taskList').boundingBox();
+    await page.mouse.click(list.x + list.width - 60, list.y + 5);
     assertEqual(await look(), { expanded: 'false', filled: false }, 'closed by a click elsewhere');
     await button.click();
     await page.locator('#mode-button').click();                              // the mode menu takes its place
