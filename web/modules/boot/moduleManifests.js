@@ -124,7 +124,10 @@ export const MODULE_MANIFESTS = {
         path: '../utils/notifications.js',
         phase: PHASES.CORE_UTILS,
         requires: ['appInit', 'GlobalUtils'],
-        optionalDeps: ['applyRecurringToTask', 'openRecurringSettingsPanelForTask', 'updateRecurringPanel', 'vocabThemeManager'],
+        // openSettingsModal: the button of a notice that came back after a
+        // reload (NOTICE_REPLAY_ACTIONS). Settings loads later in Phase 2, so
+        // featureBoot hands over a wrapper read only when that button is pressed.
+        optionalDeps: ['applyRecurringToTask', 'openRecurringSettingsPanelForTask', 'updateRecurringPanel', 'vocabThemeManager', 'openSettingsModal'],
         provides: ['showNotification', 'showConfirmationModal', 'showPromptModal'],
         api: 'utils'
     },

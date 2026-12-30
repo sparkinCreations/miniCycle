@@ -579,7 +579,7 @@ export function createTaskTimer(host, env = {}) {
         if (!(await mutate(data => markLinkNoteSeen(data), { adopt: false }))) return false;
         host.notify(getLabel('plugin.taskTimerLinkNote'), 'info', UI_TIMEOUTS.TASK_TIMER_LINK_NOTE, {
             label: getLabel('plugin.taskTimerLinkNoteSettings'),
-            onClick: () => host.openPluginSettings()
+            opensPluginSettings: true
         });
         return true;
     }
@@ -634,7 +634,7 @@ export function createTaskTimer(host, env = {}) {
         host.notify(getLabel('plugin.taskTimerStartNextTip', { vars: { setting: getLabel('plugin.taskTimerStartNext') } }),
             'info', UI_TIMEOUTS.TASK_TIMER_START_NEXT_TIP, {
                 label: getLabel('plugin.taskTimerStartNextTipSettings'),
-                onClick: () => host.openPluginSettings()
+                opensPluginSettings: true
             });
         return true;
     }

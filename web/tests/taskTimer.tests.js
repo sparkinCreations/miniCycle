@@ -261,7 +261,7 @@ export async function runTaskTimerTests(resultsDiv) {
 
         setBasicPluginSystemDependencies({
             AppState: appState, AppGlobalState: globalState, appInit: null,
-            showNotification: (message, type, duration, extra) => notices.push({ message, type, duration, action: extra?.actionButton || null }),
+            showNotification: (message, type, duration, extra) => notices.push({ message, type, duration, action: extra?.actionButton || null, replayAction: extra?.replayAction || null }),
             showConfirmationModal: (options) => { confirms.push(options); options.callback(answers.confirm); },
             showChoiceModal: (options) => { chooses.push(options); options.callback(answers.choose); },
             openHistoryModal: (tabId) => history.openModal(tabId),
@@ -2729,6 +2729,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(linkNotes(world)[0].duration, UI_TIMEOUTS.TASK_TIMER_LINK_NOTE, 'long enough to read and reach its button');
         equal(linkNotes(world)[0].action?.label, getLabel('plugin.taskTimerLinkNoteSettings'), 'with a Settings button');
         linkNotes(world)[0].action.onClick();
+        equal(JSON.stringify(linkNotes(world)[0].replayAction), JSON.stringify({ type: 'openSettings', section: 'plugins' }), 'and names that button, so it comes back with the notice after a reload');
         equal(JSON.stringify(world.settingsOpened), JSON.stringify([{ section: 'plugins' }]), 'which opens Settings on Plugins, where the switch is');
         equal(world.data().linkNoteSeen, true, 'remembered');
         equal(world.notices.some(n => n.message === getLabel('plugin.taskTimerNoticeHint')), false, 'one notice at a time: the System Notifications hint waits');
@@ -2749,6 +2750,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(startNextTips(world)[0].duration, UI_TIMEOUTS.TASK_TIMER_START_NEXT_TIP, 'long enough to read and reach its button');
         equal(startNextTips(world)[0].action?.label, getLabel('plugin.taskTimerStartNextTipSettings'), 'with a Settings button');
         startNextTips(world)[0].action.onClick();
+        equal(JSON.stringify(startNextTips(world)[0].replayAction), JSON.stringify({ type: 'openSettings', section: 'plugins' }), 'and names that button, so it comes back with the notice after a reload');
         equal(JSON.stringify(world.settingsOpened), JSON.stringify([{ section: 'plugins' }]), 'which opens Settings on Plugins, where the switch is');
         equal(world.data().startNextTipSeen, true, 'remembered');
         await world.play('task-1');   // pause

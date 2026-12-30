@@ -7862,6 +7862,74 @@ async function journeyTaskInputNoticesOnceEach(browser, baseURL) {
     return { name: 'the task bar notifications show once each; tours bring them back', failures };
 }
 
+// An update reloads the app a few seconds after it opens, and a notification
+// on screen then vanished before it could be read (the owner, Dec 2026). What
+// is on screen at the reload now comes back for UI_TIMEOUTS.NOTICE_REPLAY
+// (10s) once the app is up — except a notice about the reload itself
+// (boot-sw.js sends those with replay: false) — and once gone, stays gone.
+async function journeyInterruptedNoticeComesBack(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const KEPT = 'Journey: a notice the reload cut off';
+    const DROPPED = 'Journey: the app will refresh';
+    const onScreen = (text) => page.evaluate((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+        .some(n => n.textContent.includes(t)), text);
+    try {
+        await page.evaluate(({ KEPT, DROPPED }) => {
+            document.querySelectorAll('#notification-container .close-btn').forEach(b => b.click());
+            const send = (detail) => document.dispatchEvent(new CustomEvent('app:showNotification', { detail }));
+            send({ message: KEPT, type: 'info', duration: 8000 });
+            send({ message: DROPPED, type: 'info', duration: 8000, replay: false });
+        }, { KEPT, DROPPED });
+        await page.waitForTimeout(400);
+        record('both notices are on screen before the reload', await onScreen(KEPT) && await onScreen(DROPPED), 'setup failed');
+
+        await page.reload();
+        await bootApp(page);
+        const back = await page.waitForFunction((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .some(n => n.textContent.includes(t)), KEPT, { timeout: 8000 }).then(() => true, () => false);
+        const backAt = Date.now();
+        record('the notice the reload cut off comes back once the app is up', back, 'not shown after the reload');
+        record('…but a notice about the reload itself does not', !(await onScreen(DROPPED)), 'the "will refresh" notice came back');
+        record('…and the saved copy is used up', await page.evaluate(() => sessionStorage.getItem('miniCycle_noticeReplay') === null), 'entry still in sessionStorage');
+
+        await page.waitForTimeout(Math.max(0, 7000 - (Date.now() - backAt)));
+        record('it stays long enough to read (still there after 7s)', await onScreen(KEPT), 'gone before 7s');
+        await page.waitForTimeout(Math.max(0, 11500 - (Date.now() - backAt)));
+        record('…and goes after its 10 seconds', !(await onScreen(KEPT)), 'still on screen after 11.5s');
+
+        await page.reload();
+        await bootApp(page);
+        await page.waitForTimeout(2500);
+        record('once it has gone, another reload does not bring it back', !(await onScreen(KEPT)), 'came back a second time');
+
+        // A notice whose button names what it does (replayAction) comes back
+        // with that button, and the button still works on the reloaded page
+        // (Settings loads after the notifications module: featureBoot's wrapper).
+        const TIP = 'Journey: a tip with a Settings button';
+        // Written on pagehide AFTER the app's own save (which clears the entry
+        // when nothing is on screen), as the app would for a live tip.
+        await page.evaluate((TIP) => window.addEventListener('pagehide', () => sessionStorage.setItem('miniCycle_noticeReplay', JSON.stringify({ savedAt: Date.now(), notices: [
+            { message: TIP, type: 'info', replayAction: { type: 'openSettings', section: 'behavior', label: 'Settings' } }
+        ] }))), TIP);
+        await page.reload();
+        await bootApp(page);
+        const tipBack = await page.waitForFunction((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .some(n => n.textContent.includes(t) && n.querySelector('.notification-action-btn')), TIP, { timeout: 8000 }).then(() => true, () => false);
+        record('a notice that names its button comes back with it', tipBack, 'no notice with a button after the reload');
+        await page.evaluate((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .find(n => n.textContent.includes(t))?.querySelector('.notification-action-btn')?.click(), TIP);
+        const opened = await page.waitForFunction(() => {
+            const section = document.querySelector('dialog.settings-modal[open] .settings-section[data-section="behavior"]');
+            return !!section && !section.classList.contains('collapsed');
+        }, null, { timeout: 8000 }).then(() => true, () => false);
+        record('…and the button opens Settings on its section', opened, 'Settings did not open on Behavior');
+    } finally {
+        await context.close();
+    }
+    return { name: 'a notice a reload cut off comes back for 10 seconds; one about the reload does not', failures };
+}
+
 // Home and Focus centre the card with different transforms, so leaving the card's
 // transitions on during the switch threw it ~340px off its position and slid it
 // back (found Nov 2026 by watching it). Every frame of the switch must stay between
@@ -10142,6 +10210,7 @@ const JOURNEYS = [
     { name: 'another tab\'s change shows on screen, and two tabs settle', fn: journeyOtherTabScreenFollows },
     { name: 'two tabs adding a task at the same moment lose nothing without a word', fn: journeySimultaneousAddTwoTabs },
     { name: 'the task bar notifications show once each; tours bring them back', fn: journeyTaskInputNoticesOnceEach },
+    { name: 'a notice a reload cut off comes back for 10 seconds; one about the reload does not', fn: journeyInterruptedNoticeComesBack },
     { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },

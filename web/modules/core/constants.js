@@ -211,6 +211,8 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTIFICATION_EXTRA_LONG: 6000, // 6000ms - Extra-long notification (migration, milestones)
     NOTIFICATION_PERSISTENT: 8000, // 8000ms - Near-persistent notification (data loss warnings)
     TASK_TIMER_START_NEXT_TIP: 10000, // 10000ms - Task Timer plugin: the one-time tip, the first time a Stopwatch is started with its own button, that Start the Next Task Automatically exists, with a Settings button. One long sentence, read once
+    NOTICE_REPLAY: 10000,          // 10000ms - A notification a page reload cut off (an update reload, most often) shows again for this long once the app is back up (notifications.replayInterruptedNotices)
+    NOTICE_REPLAY_WINDOW: 30000,   // 30000ms - How old a saved interrupted notification may be and still come back: the reload follows at once, so an older one is from an earlier visit in the same tab and is dropped
     TASK_TIMER_LINK_NOTE: 10000, // 10000ms - Task Timer plugin: the one-time notification the first time a Timer starts its Stopwatch (Timer Also Starts the Stopwatch), with a Settings button. Three short sentences, read once
     TASK_TIMER_NOTICE_HINT: 9000, // 9000ms - Task Timer plugin: the one-time notification when a Timer is started with System Notifications off, saying where to turn them on for a notice at 0:00. One long sentence, read once
     TASK_TIMER_STOPWATCH_NOTE: 9000, // 9000ms - Task Timer plugin: the one-time notification to someone who had the timer before 1.1.0, saying its button is now the Stopwatch and that a Timer counts down. Two sentences, read once
@@ -322,6 +324,15 @@ export const PREFERENCES_SECTIONS = Object.freeze({
  * on one (settingsUIManager.openSettingsModal({ section })).
  * @constant {Object}
  */
+// What the button of a notification that comes back after a reload does
+// (notifications.replayInterruptedNotices). A button's own onClick cannot
+// survive the reload, so a notice that wants its button back names one of
+// these in options.replayAction ({ type, section }); a notice with a button
+// and no replayAction does not come back (an Undo would undo the wrong thing).
+export const NOTICE_REPLAY_ACTIONS = Object.freeze({
+    OPEN_SETTINGS: 'openSettings'  // open Settings on replayAction.section (a SETTINGS_SECTIONS value)
+});
+
 export const SETTINGS_SECTIONS = Object.freeze({
     DISPLAY: 'display',            // Display
     ACCESSIBILITY: 'accessibility',// Accessibility
@@ -524,6 +535,7 @@ export const LIMITS = Object.freeze({
     FEEDBACK_DUPLICATE_WINDOW_MS: 24 * 60 * 60 * 1000, // The same message + rating + email again within this long is not re-sent ("already received")
     MAX_TIMEOUT_MS: 2147483647,    // Largest setTimeout delay (~24.8 days). Above this the delay overflows a signed 32-bit int and the timer fires IMMEDIATELY — clamp and re-arm for anything longer (reminders.js scheduleNextReminder)
     UNDO_STACK: 20,                // Max items in undo/redo stack
+    NOTICE_REPLAY_MAX: 3,          // At most this many notifications on screen at a reload come back after it (notifications.replayInterruptedNotices); the newest are kept
     TASK_INPUT_NOTICE_SHOWS: 4,    // LEGACY: until Dec 2026 the task bar's "shown / hidden" notification shared one count (settings.taskInputNoticeCount) and stopped at this many. Data at or past it reads as every TASK_INPUT_NOTICE already seen, so nobody is taught again after the update — modeManager
     HELP_CUSTOMIZER_TIP_RETIRE_USES: 2, // Times the customizer is opened from a task's +/- button before the Help window stops showing its "Press the +/- button" tip (settings.customizerOpenCount). Twice, not once: one open can be an accident (MJ, Dec 2026)
     HELP_ROTATING_TIP_RETIRE_USES: 2,  // A rotating Help-window tip about an action stops once that action has been used this many times (settings.quickActions.counts)
@@ -1012,6 +1024,11 @@ export const STORAGE_KEYS = Object.freeze({
     // that finishes a restore (backupRestoreManager.finishRestore), shown once the
     // reloaded app is up. Session-only, so it can never surface in a later visit.
     RESTORE_NOTICE_SESSION: 'miniCycle_restoreNotice',
+    // sessionStorage: the notifications on screen when the page went away
+    // (pagehide), shown again once the reloaded app is up, then dropped
+    // (notifications.replayInterruptedNotices). Session-only and aged out after
+    // UI_TIMEOUTS.NOTICE_REPLAY_WINDOW, so a later visit never sees them.
+    NOTICE_REPLAY_SESSION: 'miniCycle_noticeReplay',
     // Flag of the retired one-time "miniCycle moved to /app" redirect (2.663–2.687,
     // removed at MJ's request). Nothing writes it now; uiBoot deletes it at boot.
     MOVED_TO_APP_NOTICE: 'miniCycle_movedToAppNotice',

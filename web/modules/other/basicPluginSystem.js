@@ -13,7 +13,7 @@ import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { getPluginNamespace, getPluginSetting, isValidPluginId, setPluginNamespace, getTaskPluginData, setTaskPluginData } from '../utils/pluginData.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
-import { EXTENSION_NOTIFICATIONS, SETTINGS_SECTIONS, SOUND_FILES, SYSTEM_NOTIFICATIONS } from '../core/constants.js';
+import { EXTENSION_NOTIFICATIONS, NOTICE_REPLAY_ACTIONS, SETTINGS_SECTIONS, SOUND_FILES, SYSTEM_NOTIFICATIONS } from '../core/constants.js';
 import { isNativeApp, scheduleNativePluginNotice, cancelNativePluginNotice } from '../platform/capacitorBridge.js';
 import { canScheduleExtensionNotifications, scheduleExtensionNotifications, cancelExtensionNotifications } from '../platform/extensionBridge.js';
 import { postSystemNotification } from '../utils/systemNotifications.js';
@@ -317,6 +317,18 @@ const noticeDisposers = new WeakMap();
 function clearPageNotice() {
     if (pageNoticeTimer !== null) clearTimeout(pageNoticeTimer);
     pageNoticeTimer = null;
+}
+
+/**
+ * Open Settings on its Plugins section, where the added plugins' settings
+ * are: host.openPluginSettings, and the button of a notice that says
+ * opensPluginSettings (host.notify).
+ * @returns {boolean} False when Settings is not available
+ */
+function openPluginSettings() {
+    const open = di.resolve().openSettingsModal;
+    if (typeof open !== 'function') return false;
+    return open({ section: SETTINGS_SECTIONS.PLUGINS }) !== false;
 }
 
 /**
@@ -705,11 +717,7 @@ class PluginManager {
              * plugin's settings.
              * @returns {boolean} False when Settings is not available
              */
-            openPluginSettings: () => {
-                const open = di.resolve().openSettingsModal;
-                if (typeof open !== 'function') return false;
-                return open({ section: SETTINGS_SECTIONS.PLUGINS }) !== false;
-            },
+            openPluginSettings: () => openPluginSettings(),
 
             openHistoryTab: (tabId) => {
                 const tab = getHistoryTab(tabId);
@@ -925,13 +933,26 @@ class PluginManager {
              * to read; without it the notification keeps the app's usual time.
              * `action` puts one button on it ({ label, onClick }, the label
              * through getLabel()): Task Timer's "Timer added … Change". Only
-             * those two reach the notification system.
+             * those two reach the notification system. A button that opens
+             * Settings on Plugins says so instead ({ label, opensPluginSettings:
+             * true }, no onClick): the host opens it, and because that is data
+             * rather than a function, the notice keeps its button when a reload
+             * cuts it off and it comes back (NOTICE_REPLAY_ACTIONS). A notice
+             * with any other button does not come back.
              */
             notify: (message, type = 'info', duration, action) => {
                 const show = di.resolve().showNotification;
                 if (typeof show !== 'function') return;
-                const button = action && typeof action.label === 'string' && typeof action.onClick === 'function'
-                    ? { actionButton: { label: action.label, onClick: () => action.onClick() } } : null;
+                const label = action && typeof action.label === 'string' ? action.label : null;
+                let button = null;
+                if (label && action.opensPluginSettings === true) {
+                    button = {
+                        actionButton: { label, onClick: () => openPluginSettings() },
+                        replayAction: { type: NOTICE_REPLAY_ACTIONS.OPEN_SETTINGS, section: SETTINGS_SECTIONS.PLUGINS }
+                    };
+                } else if (label && typeof action.onClick === 'function') {
+                    button = { actionButton: { label, onClick: () => action.onClick() } };
+                }
                 if (button) show(message, type, typeof duration === 'number' ? duration : null, button);
                 else if (typeof duration === 'number') show(message, type, duration);
                 else show(message, type);
