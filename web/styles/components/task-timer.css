@@ -118,9 +118,9 @@ body.focus-mode .task-timer-strip {
     font-weight: var(--font-weight-bold);
 }
 
-/* The Timer's countdown, on a task the hourglass gave one: the time left, its
-   play / pause, then Edit timer / Reset (a compact .btn.btn-secondary.btn-sm,
-   which this only places). Past zero it counts on,
+/* The Timer's countdown, on a task the hourglass gave one: the time left
+   (which edits it before it starts), its play / pause, then once started
+   Reset (a compact .btn.btn-secondary.btn-sm, which this only places). Past zero it counts on,
    in bold: the colour stays the row's own, which every theme already reads at
    contrast. */
 .task-timer-countdown {
@@ -139,7 +139,7 @@ body.focus-mode .task-timer-strip {
 }
 
 /* On a task row (the Task panel sets the same size in focus-task-panel.css): both
-   drawn at --btn-row-control-size, the circle and Edit timer alike. */
+   drawn at --btn-row-control-size, the circle and Reset alike. */
 .task .task-timer-countdown-play {
     --btn-icon-size: var(--btn-row-control-size);
 }
@@ -156,6 +156,42 @@ body.focus-mode .task-timer-strip {
 .task-timer-time {
     font-variant-numeric: tabular-nums;
     font-weight: var(--font-weight-semibold);
+}
+
+/* The countdown's time before the Timer starts: the control that edits it
+   (Dec 2026, the owner's call: no Edit timer button; tap the 5:00). Not a
+   .btn: an inline text control, so it clears the browser's (and the mobile
+   `button` rule's) box and type and keeps the time's own; a dotted underline
+   in the row's text colour says it can be pressed, as a phone has no hover.
+   28px tall for the tap, like the row's other controls. */
+.task-timer-countdown-edit {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--btn-row-control-size);
+    margin: 0;
+    padding: 0 var(--space-0-5);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+    .task-timer-countdown-edit:hover {
+        background: var(--overlay-light);
+    }
+}
+
+.task-timer-countdown-edit:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 .task-timer-task {

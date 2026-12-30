@@ -1517,93 +1517,65 @@ export function createTaskTimer(host, env = {}) {
             play.setAttribute('title', playLabel);
         }
         play.setAttribute('aria-pressed', String(counting));
-        const name = getLabel(over ? 'plugin.taskTimerCountdownOver' : 'plugin.taskTimerCountdownLeft');
-        if (time.getAttribute('aria-label') !== name) time.setAttribute('aria-label', name);
         // Counting down, a part second shows as the whole one still to go, so
         // 0:00 comes exactly at zero; past it, the whole seconds over.
         const text = over ? `+${formatDuration(-remaining)}` : formatDuration(Math.ceil(remaining / 1000) * 1000);
+        time = countdownTime(time, !started);
+        const name = started
+            ? getLabel(over ? 'plugin.taskTimerCountdownOver' : 'plugin.taskTimerCountdownLeft')
+            : getLabel('plugin.taskTimerEditTimerAria', { vars: { time: text } });
+        if (time.getAttribute('aria-label') !== name) time.setAttribute('aria-label', name);
         if (time.textContent !== text) time.textContent = text;
 
-        labelCountdownButton(note, button, started, seconds);
+        resetButtonState(button, play, started, seconds);
         note.classList.toggle(DOM_CLASSES.TASK_TIMER_NOTE_RUNNING, counting);
         note.classList.toggle(DOM_CLASSES.TASK_TIMER_COUNTDOWN_OVER, over);
         return note;
     }
 
     /**
-     * The note's second button: Edit timer before the Timer starts (or "Edit"
-     * where that does not fit, fitCountdownButtons; its name and tooltip stay
-     * "Edit timer"), Reset once it has.
+     * The countdown's time. Before the Timer starts it is the control that
+     * edits it (the owner's call, Dec 2026: tap the 5:00 rather than an
+     * Edit timer button), a button with the Set action and a dotted
+     * underline (task-timer.css); once started, plain text again, a timer
+     * (its length cannot change mid-run: History keeps the length it started
+     * at). Swapped in place when that changes.
+     * @param {HTMLElement} time - The element drawn now
+     * @param {boolean} editable
+     * @returns {HTMLElement} The element to draw into
      */
-    function labelCountdownButton(note, button, started, seconds) {
-        const action = started ? COUNTDOWN_ACTION.RESET : COUNTDOWN_ACTION.SET;
-        const label = started ? getLabel('plugin.taskTimerReset')
-            : getLabel(note.dataset.taskTimerFit === 'short' ? 'plugin.taskTimerEditShort' : 'plugin.taskTimerEditTimer');
-        const aria = started
-            ? getLabel('plugin.taskTimerResetAria', { vars: { time: formatDuration(seconds * 1000) } })
-            : getLabel('plugin.taskTimerEditTimer');
-        if (button.dataset.taskTimerCountdown !== action) button.dataset.taskTimerCountdown = action;
+    function countdownTime(time, editable) {
+        if ((time.tagName === 'BUTTON') === editable) return time;
+        let next;
+        if (editable) {
+            next = el('button', `${DOM_CLASSES.TASK_TIMER_TIME} ${DOM_CLASSES.TASK_TIMER_COUNTDOWN_EDIT}`);
+            next.type = 'button';
+            next.dataset.taskTimerCountdown = COUNTDOWN_ACTION.SET;
+            next.setAttribute('title', getLabel('plugin.taskTimerEditTimer'));
+        } else {
+            next = timeElement('', '');
+        }
+        time.replaceWith(next);
+        return next;
+    }
+
+    /**
+     * The note's second button, Reset: shown only once the Timer has started
+     * (before then the time itself edits it). When a reset hides it while it
+     * holds the keyboard focus, the focus goes to the play button beside it.
+     */
+    function resetButtonState(button, play, started, seconds) {
+        const hadFocus = typeof document !== 'undefined' && document.activeElement === button;
+        if (button.dataset.taskTimerCountdown !== COUNTDOWN_ACTION.RESET) button.dataset.taskTimerCountdown = COUNTDOWN_ACTION.RESET;
+        const label = getLabel('plugin.taskTimerReset');
         if (button.textContent !== label) button.textContent = label;
+        const aria = getLabel('plugin.taskTimerResetAria', { vars: { time: formatDuration(seconds * 1000) } });
         if (button.getAttribute('aria-label') !== aria) {
             button.setAttribute('aria-label', aria);
             button.setAttribute('title', aria);
         }
-        if (!started) scheduleCountdownFit();
-    }
-
-    /**
-     * Edit timer → "Edit" on a row too narrow for it (the owner's call, Dec
-     * 2026): where, with the full label, the Timer drops onto a line of its
-     * own under the Stopwatch time, its button wraps under the time, or the
-     * note runs into the row's ⋯ button. Measured with the full label every
-     * time, so a row made wider gets it back. Once a frame at most, after a
-     * draw and on a resize.
-     */
-    let fitFrame = null;
-    function scheduleCountdownFit() {
-        if (fitFrame !== null || unloaded || typeof requestAnimationFrame !== 'function') return;
-        fitFrame = requestAnimationFrame(() => {
-            fitFrame = null;
-            fitCountdownButtons();
-        });
-    }
-
-    function fitCountdownButtons() {
-        if (unloaded) return;
-        const full = getLabel('plugin.taskTimerEditTimer');
-        const short = getLabel('plugin.taskTimerEditShort');
-        // Rows only: the Task panel puts Edit timer under the countdown on
-        // purpose and has room for it.
-        document.querySelectorAll(`${DOM_SELECTORS.TASK} .${DOM_CLASSES.TASK_TIMER_COUNTDOWN}`).forEach(note => {
-            const button = note.querySelector(`.${DOM_CLASSES.TASK_TIMER_COUNTDOWN_BTN}`);
-            const time = note.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`);
-            if (!button || !time || button.dataset.taskTimerCountdown !== COUNTDOWN_ACTION.SET || !note.isConnected) return;
-            if (button.textContent !== full) button.textContent = full;
-            const fits = countdownFits(note, button, time);
-            note.dataset.taskTimerFit = fits ? 'full' : 'short';
-            if (!fits) button.textContent = short;
-        });
-    }
-
-    /** True when the note, with the full label, keeps to its line and clear of the ⋯ button. */
-    function countdownFits(note, button, time) {
-        const tolerance = 2;
-        const timeBox = time.getBoundingClientRect();
-        const buttonBox = button.getBoundingClientRect();
-        if (buttonBox.width === 0) return true;
-        // The button wrapped under the time.
-        if (buttonBox.top > timeBox.bottom - tolerance) return false;
-        // The Timer dropped under the Stopwatch time beside it.
-        const before = note.previousElementSibling;
-        if (before && before.getBoundingClientRect().width > 0
-            && note.getBoundingClientRect().top >= before.getBoundingClientRect().bottom - tolerance) return false;
-        // It runs into the row's ⋯ button.
-        const task = note.closest(DOM_SELECTORS.TASK);
-        const dots = task ? task.querySelector(DOM_SELECTORS.THREE_DOTS_BTN) : null;
-        const dotsBox = dots ? dots.getBoundingClientRect() : null;
-        if (dotsBox && dotsBox.width > 0 && buttonBox.right > dotsBox.left - tolerance
-            && buttonBox.bottom > dotsBox.top && buttonBox.top < dotsBox.bottom) return false;
-        return true;
+        button.classList.toggle(DOM_CLASSES.HIDDEN, !started);
+        if (!started && hadFocus) play.focus({ preventScroll: true });
     }
 
     // ------------------------------------------------------------------
@@ -2055,7 +2027,6 @@ export function createTaskTimer(host, env = {}) {
 
         document.addEventListener('visibilitychange', onVisibilityChange);
         document.addEventListener('click', onCountdownActionClick);
-        window.addEventListener('resize', scheduleCountdownFit);
         window.addEventListener('pagehide', onPageHide);
         host.addDisposer(teardown);
 
@@ -2088,9 +2059,6 @@ export function createTaskTimer(host, env = {}) {
         checkpointId = null;
         document.removeEventListener('visibilitychange', onVisibilityChange);
         document.removeEventListener('click', onCountdownActionClick);
-        window.removeEventListener('resize', scheduleCountdownFit);
-        if (fitFrame !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(fitFrame);
-        fitFrame = null;
         window.removeEventListener('pagehide', onPageHide);
         if (strip) strip.removeEventListener('click', onStripClick);
         if (historyRoot) historyRoot.removeEventListener('click', onHistoryClick);

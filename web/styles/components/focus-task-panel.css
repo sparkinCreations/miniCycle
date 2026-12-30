@@ -260,7 +260,7 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     display: none;
 }
 
-/* The Timer's item: "⌛ 21:48 ⏸", and under it, centred, Edit timer / Reset — so
+/* The Timer's item: "⌛ 21:48 ⏸", and under it, centred, Reset once started — so
    the line of times stays centred under the task, and Reset sits with the
    countdown it resets. The note steps out of the layout like its slot
    (display: contents; plain spans, so nothing is lost to assistive tech), so
@@ -272,7 +272,7 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
 }
 
 .focus-task-plugin-note .task-timer-countdown-btn {
-    /* As tall as the rows' Edit timer / Reset. */
+    /* As tall as the rows' Reset. */
     --btn-compact-height: var(--btn-row-control-size);
     grid-row: 2;
     grid-column: 1 / span 3;

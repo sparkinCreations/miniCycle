@@ -1653,7 +1653,8 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_NOTE_RUNNING: 'task-timer-note--running',   /* …while that task is the one being timed */
     TASK_TIMER_COUNTDOWN: 'task-timer-countdown',          /* …the Timer's countdown note: time left, play / pause, then Edit timer / Reset */
     TASK_TIMER_COUNTDOWN_OVER: 'task-timer-countdown--over',   /* …past zero ("+0:42") */
-    TASK_TIMER_COUNTDOWN_BTN: 'task-timer-countdown-btn',  /* its Edit timer / Reset button */
+    TASK_TIMER_COUNTDOWN_BTN: 'task-timer-countdown-btn',  /* its Reset button, shown once the Timer has started */
+    TASK_TIMER_COUNTDOWN_EDIT: 'task-timer-countdown-edit', /* its time while not started: the button that edits it (dotted underline) */
     TASK_TIMER_COUNTDOWN_PLAY: 'task-timer-countdown-play', /* …and its play / pause button (the hourglass only adds or removes the Timer) */
     // Task Timer plugin: the parts of its strip, its Help window line and its
     // Times tab in the History modal (other/taskTimerPlugin.js builds them;
