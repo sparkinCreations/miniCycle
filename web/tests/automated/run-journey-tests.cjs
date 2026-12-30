@@ -7713,16 +7713,17 @@ async function journeyTimerStartsNextTask(browser, baseURL) {
         await bootApp(page);
         await page.waitForSelector('#taskList .task[data-task-id="nt2"] .plugin-task-btn', { state: 'attached', timeout: 10000 });
 
-        // Plugins window → the timer's Settings button → Settings, on Behavior, with the switch.
+        // Plugins window → the timer's Settings button → Settings, on Plugins, with the switch
+        // (its own section since Dec 2026; it was inside Behavior).
         await clickEl(page, '#open-plugins-window');
         await clickEl(page, '#plugins-modal [data-plugin-id="taskTimer"] [data-plugin-action="settings"][data-opens="settings"]');
         await page.waitForSelector('dialog.settings-modal[open] #settings-plugin-settings input[data-plugin-setting="startNextTask"]', { state: 'attached', timeout: 8000 });
         const place = await page.evaluate(() => {
-            const behavior = document.querySelector('.settings-section[data-section="behavior"]');
+            const section = document.querySelector('.settings-section[data-section="plugins"]');
             const input = document.querySelector('#settings-plugin-settings input[data-plugin-setting="startNextTask"]');
-            return { expanded: !behavior.classList.contains('collapsed'), checked: input.checked, plugins: !!document.querySelector('#plugins-modal[open]') };
+            return { expanded: !!section && !section.classList.contains('collapsed') && section.contains(input), checked: input.checked, plugins: !!document.querySelector('#plugins-modal[open]') };
         });
-        record('the Plugins window\'s Settings opens Settings on Behavior, with the switch off', place.expanded && !place.checked && !place.plugins, JSON.stringify(place));
+        record('the Plugins window\'s Settings opens Settings on Plugins, with the switch off', place.expanded && !place.checked && !place.plugins, JSON.stringify(place));
         await clickEl(page, '#settings-plugin-settings input[data-plugin-setting="startNextTask"]');
         await page.waitForFunction(() => JSON.parse(localStorage.getItem('miniCycleData')).plugins?.taskTimer?.settings?.startNextTask === true, null, { timeout: 8000 }).catch(() => {});
         record('flipping it is stored as the timer\'s own setting', (await read()).setting, JSON.stringify(await read()));
