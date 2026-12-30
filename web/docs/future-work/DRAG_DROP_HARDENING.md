@@ -1,8 +1,8 @@
 # Drag and Drop Hardening
 
 > **Status:** Open — 6 items, none started ·
-> **Severity:** Item 1 is Medium (a touch drag cannot reach rows that are off screen); the
-> rest are Low ·
+> **Severity:** Item 1 is Medium where it applies (a touch drag cannot reach rows that are off
+> screen) — not on iPhone, see its Dec 2026 correction; the rest are Low ·
 > **Found:** Nov 2026, read-through of `modules/task/dragDropManager.js` at v2.675.
 >
 > Scope of the review: `dragDropManager.js` in full, plus the test names in
@@ -19,6 +19,14 @@ around that.
 ---
 
 ## 1. A touch drag cannot scroll the list
+
+> **Dec 2026 correction — not on iPhone.** The owner tested it on an iPhone: a long-press drag
+> does scroll the list and can carry a task from top to bottom. On iOS, Safari turns the long
+> press into the browser's own HTML5 drag (`_dragstartHandler`, "also fires on iOS native DnD"),
+> which edge-scrolls by itself; the touch path below hands over to it. What follows still holds
+> for touch browsers that do **not** start a native drag on a long press, where the touch path
+> does the dragging — possibly Android browsers or the Android app's WebView; not checked. Test
+> there before treating this as fixed or as not an issue.
 
 Once the long press arms, the row's `touchmove` handler calls `preventDefault()` on every
 move, and the drop target comes from `document.elementFromPoint()`. Nothing scrolls
