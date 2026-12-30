@@ -1214,6 +1214,63 @@ for (const dark of [false, true]) {
     }
 }
 
+// From a review: on a wide screen the way to add a first task was the dock's
+// button, a long way from the text that named it; and the page said "No tasks
+// yet" twice.
+test('empty list: one message, and a button that starts the first task', async ({ open }) => {
+    const { page } = await open({ tasks: [], viewport: { width: 1280, height: 800 } });
+    const seen = await page.evaluate(() => {
+        const texts = Array.prototype.filter.call(document.querySelectorAll('#task-view *, .lite-top *'),
+            (el) => el.children.length === 0 && el.offsetHeight > 0).map((el) => el.textContent.trim());
+        return {
+            noTasksYet: texts.filter((t) => t === 'No tasks yet').length,
+            heading: document.querySelector('.empty-state-title').textContent,
+            tips: document.querySelectorAll('#empty-state li').length,
+            sentHere: /sent here|redirected/i.test(document.getElementById('empty-state').textContent),
+        };
+    });
+    assertEqual(seen, { noTasksYet: 1, heading: 'Start your list', tips: 0, sentHere: false }, 'one "No tasks yet", no tips, no guess about how you arrived');
+
+    const button = page.locator('#empty-state-add');
+    assertEqual(await button.textContent(), 'Add your first task', 'the button');
+    assert((await button.boundingBox()).height >= 43.5, 'it is a full-height button');
+    await button.click();
+    assert(await page.locator('#add-task-modal').isVisible(), 'it opens Add Tasks');
+    await page.locator('#modalTaskInput').fill('Check the gauges');
+    await page.locator('#done-adding-tasks').click();
+    assertEqual(texts(await getState(page)), ['Check the gauges'], 'the task is added');
+    assertEqual(await page.locator('#empty-state').count(), 0, 'and the empty state is gone');
+    assertEqual(await page.evaluate(() => document.activeElement.id), 'open-add-task-modal', 'focus goes to the dock\'s Add task button, since the first-task button no longer exists');
+});
+
+test('add tasks: the closing button says what it will add', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const label = () => page.locator('#done-adding-tasks').textContent();
+    await page.locator('#open-add-task-modal').click();
+    assertEqual(await label(), 'Done', 'nothing entered');
+    await page.locator('#modalTaskInput').fill('One');
+    assertEqual(await label(), 'Add 1 task', 'one typed, not yet added');
+    await page.keyboard.press('Enter');
+    assertEqual(await label(), 'Add 1 task', 'one on the list');
+    await page.locator('#modalTaskInput').fill('Two');
+    await page.keyboard.press('Enter');
+    await page.locator('#modalTaskInput').fill('Three');
+    assertEqual(await label(), 'Add 3 tasks', 'two on the list and one in the box');
+    await page.locator('#added-tasks-list .modal-task-remove').first().click();
+    assertEqual(await label(), 'Add 2 tasks', 'one removed');
+    await page.locator('#done-adding-tasks').click();
+    assertEqual(texts(await getState(page)).slice(-2), ['Two', 'Three'], 'and that is what it adds');
+    await page.locator('#open-add-task-modal').click();
+    assertEqual(await label(), 'Done', 'reset the next time it opens');
+});
+
+test('stats: the cleared total says it counts To-Do', async ({ open }) => {
+    const { page } = await open();
+    await page.locator('.dot[data-view="stats"]').click();
+    assertEqual(await page.evaluate(() => Array.prototype.map.call(document.querySelectorAll('.stats-total-label'), (el) => el.textContent)),
+        ['Total cycles completed', 'Tasks cleared in To-Do'], 'the two totals');
+});
+
 test('empty list: what it says follows the mode', async ({ open }) => {
     const { page } = await open({ tasks: [] });
     const says = () => page.locator('#empty-state-subtitle').textContent();

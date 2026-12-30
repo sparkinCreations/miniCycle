@@ -29,7 +29,7 @@
  *   - popup.css is loaded after the shared stylesheet;
  *   - the footer shows the edition, and links to minicycleapp.com;
  *   - Try Full Version opens minicycleapp.com in a new tab;
- *   - the empty state points to the full version instead of explaining a redirect.
+ *   - the empty state's note points to the full version.
  *
  * Usage (from web/):
  *   npm run build:chrome-lite            write chrome/lite/
@@ -123,10 +123,9 @@ function buildScript(js, editionLabel) {
         '',
     ].join('\n'), 'Try Full Version handler');
 
-    // Nobody is redirected into a popup: point to the full version instead.
+    // The popup's note says where the full version is.
     out = swap(out, [
-        "        'This is the Lite version: one list, built for speed on any device. ',",
-        "        'You may have been sent here because the full version could not load.',",
+        "        'This is the Lite version: one list, built for speed on any device.',",
     ].join('\n'), [
         "        'This is the lightweight version, right in your toolbar. The full version is at ',",
         `        '<a href="${FULL_VERSION_URL}" target="_blank" rel="noopener">minicycleapp.com</a>.',`,

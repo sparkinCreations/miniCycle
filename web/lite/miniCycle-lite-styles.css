@@ -984,14 +984,8 @@ body.task-drag-active {
   font-size: 16px;
 }
 
-.tips-list {
-  margin: 0 0 14px;
-  padding: 0 0 0 20px;
-  font-size: 14px;
-}
-
-.tips-list li {
-  margin-bottom: 6px;
+.empty-state-add {
+  margin: 0 0 18px;
 }
 
 .lite-info-text {

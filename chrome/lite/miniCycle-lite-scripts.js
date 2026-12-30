@@ -5403,14 +5403,13 @@ function showEmptyState() {
   
   emptyState.innerHTML = [
     '<div class="empty-state-content">',
-      '<h2 class="empty-state-title">No tasks yet</h2>',
+      // The header above already says "No tasks yet": this says what to do.
+      '<h2 class="empty-state-title">Start your list</h2>',
       '<p id="empty-state-subtitle" class="empty-state-subtitle"></p>',
-      '<ul class="tips-list">',
-        '<li>Press <strong>Add task</strong> below to start your list</li>',
-        '<li>Press and hold a task, then drag it to reorder</li>',
-        '<li>Use the three dots on a task to edit, flag or delete it</li>',
-        '<li>Swipe sideways, or press <strong>Stats</strong>, to see your progress</li>',
-      '</ul>',
+      // The way in, right here: on a wide screen the dock's Add task button
+      // is a long way off. (Tips on dragging and Stats are in Help; someone
+      // with no tasks has no use for them yet.)
+      '<button type="button" id="empty-state-add" class="done-adding-btn empty-state-add">Add your first task</button>',
       '<p class="lite-info-text">',
         'This is the lightweight version, right in your toolbar. The full version is at ',
         '<a href="https://minicycleapp.com" target="_blank" rel="noopener">minicycleapp.com</a>.',
@@ -5422,6 +5421,11 @@ function showEmptyState() {
   if (!taskList.parentNode) return;
   taskList.parentNode.insertBefore(emptyState, taskList);
   updateEmptyStateForMode();
+  var firstTaskBtn = document.getElementById('empty-state-add');
+  var dockAddBtn = document.getElementById('open-add-task-modal');
+  if (firstTaskBtn && dockAddBtn) {
+    firstTaskBtn.addEventListener('click', function() { dockAddBtn.click(); });
+  }
   
 }
 
@@ -5558,6 +5562,10 @@ function setupAddTaskModal() {
 
   // ✅ Enter key to add task in modal
   if (modalInput) {
+    // The Done button counts what is in the box as well: keep it current.
+    modalInput.addEventListener('input', updateDoneButtonLabel);
+    modalInput.addEventListener('keyup', updateDoneButtonLabel);
+
     modalInput.addEventListener('keydown', function(e) {
       if (e.key === 'Enter' || e.keyCode === 13) {
         e.preventDefault();
@@ -5616,6 +5624,7 @@ function openAddTaskModal() {
   if (addedTasksList) addedTasksList.innerHTML = '';
   if (tasksAddedCount) tasksAddedCount.textContent = '';
   if (modalInput) modalInput.value = '';
+  updateDoneButtonLabel();
 
   // ✅ Show modal
   modal.style.display = 'flex';
@@ -5675,11 +5684,10 @@ function closeAddTaskModal(addTasks) {
   // ✅ Clear input
   if (modalInput) modalInput.value = '';
 
-  // ✅ Restore focus to the element that opened the modal
-  if (_addTaskModalPreviousFocus && _addTaskModalPreviousFocus.focus) {
-    try { _addTaskModalPreviousFocus.focus(); } catch (e) {}
-    _addTaskModalPreviousFocus = null;
-  }
+  // ✅ Restore focus to the element that opened the modal (the empty state's
+  // button is gone once a task exists: then the dock's Add task button)
+  restoreFocusTo(_addTaskModalPreviousFocus, document.getElementById('open-add-task-modal'));
+  _addTaskModalPreviousFocus = null;
 
 }
 
@@ -5793,6 +5801,19 @@ function updateModalTaskCount() {
   } else {
     tasksAddedCount.textContent = count + ' tasks ready to add';
   }
+  updateDoneButtonLabel();
+}
+
+// The button that closes Add Tasks says what it will do: "Add 3 tasks" for
+// the ones entered plus one still in the box, "Done" when there is nothing to
+// add. (Enter and Add put a task on the list above; this button saves them.)
+function updateDoneButtonLabel() {
+  var doneBtn = document.getElementById('done-adding-tasks');
+  var modalInput = document.getElementById('modalTaskInput');
+  if (!doneBtn) return;
+  var typed = modalInput && modalInput.value.replace(/^\s+|\s+$/g, '') ? 1 : 0;
+  var total = pendingModalTasks.length + typed;
+  doneBtn.textContent = total === 0 ? 'Done' : 'Add ' + total + ' task' + (total === 1 ? '' : 's');
 }
 
 // End of miniCycle-lite-scripts.js
