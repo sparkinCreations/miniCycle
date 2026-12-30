@@ -2177,6 +2177,11 @@ svg.icon.heading-icon {
   pointer-events: none;
 }
 
+/* The one-time notice is read before anything else is said. */
+body.notice-open .mc-toast-wrap {
+  display: none;
+}
+
 body.stats-view .mc-toast-wrap {
   bottom: 99px; /* no tabs on the Stats view */
 }

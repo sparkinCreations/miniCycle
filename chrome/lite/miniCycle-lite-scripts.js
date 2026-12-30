@@ -1964,9 +1964,9 @@ function updateSeeAllBadges() {
   button.removeAttribute('aria-label');
 }
 
-// Milestones past 50 arrived after people had already passed them. Mark the
-// ones already earned as celebrated, once, so opening the page does not
-// announce a run of old achievements.
+// The badges changed (one for the first cycle, and milestones past 50) after
+// people had already passed them. Mark every badge already earned as
+// celebrated, once, so opening the page does not announce old achievements.
 function settleEarlierBadges() {
   if (safeGetItem('miniCycleLiteBadgeSet') === '2') return;
   var lists = [
@@ -1977,7 +1977,7 @@ function settleEarlierBadges() {
     var celebrated = [];
     try { celebrated = JSON.parse(safeGetItem(lists[i].key) || '[]') || []; } catch (e) { celebrated = []; }
     for (var j = 0; j < BADGE_MILESTONES.length; j++) {
-      if (BADGE_MILESTONES[j] > 50 && lists[i].count >= BADGE_MILESTONES[j] && celebrated.indexOf(BADGE_MILESTONES[j]) === -1) {
+      if (lists[i].count >= BADGE_MILESTONES[j] && celebrated.indexOf(BADGE_MILESTONES[j]) === -1) {
         celebrated.push(BADGE_MILESTONES[j]);
       }
     }
@@ -3182,6 +3182,7 @@ function setupNewLookNotice() {
   function close() {
     modal.style.display = 'none';
     document.body.style.overflow = '';
+    removeClass(document.body, 'notice-open');
   }
   if (okBtn) okBtn.addEventListener('click', close);
   if (closeBtn) closeBtn.addEventListener('click', close);
@@ -3207,6 +3208,8 @@ function setupNewLookNotice() {
       soundText.textContent = 'Sound: a short sound when you finish a cycle or clear tasks. It starts off. Turn it on with ' +
         (isShown(document.getElementById('sound-toggle')) ? 'the speaker button at the top.' : 'Sound in the menu.');
     }
+    // No message over this window: one landed on its Got it button.
+    addClass(document.body, 'notice-open');
     modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
     if (okBtn) { try { okBtn.focus(); } catch (e) {} }
