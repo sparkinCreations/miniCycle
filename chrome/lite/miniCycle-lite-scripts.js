@@ -4260,10 +4260,24 @@ function toggleMenu() {
 
 var _menuPreviousFocus = null;
 
+// A menu line that has nothing to act on is greyed out and cannot be pressed:
+// Delete All with no tasks, Uncheck All with nothing checked. (They used to
+// ask "Delete all tasks?" over an empty list.) Decided each time the menu
+// opens; nothing changes the list while it is open.
+function updateMenuAvailability() {
+  var deleteAllBtn = document.getElementById('delete-all-mini-cycle-tasks');
+  var uncheckAllBtn = document.getElementById('clear-mini-cycle-tasks');
+  var total = taskList ? taskList.children.length : 0;
+  var checked = taskList ? taskList.querySelectorAll("input[type='checkbox']:checked").length : 0;
+  if (deleteAllBtn) deleteAllBtn.disabled = total === 0;
+  if (uncheckAllBtn) uncheckAllBtn.disabled = checked === 0;
+}
+
 function openMenu() {
   if (!menu) return;
 
   _menuPreviousFocus = document.activeElement;
+  updateMenuAvailability();
   addClass(menu, 'visible');
   updateCurrentDate();
   // Focus goes into the menu, so a keyboard or screen reader is in it at once.

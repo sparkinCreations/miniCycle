@@ -1805,6 +1805,16 @@ svg.icon.heading-icon {
   background: #e6f3fd;
 }
 
+/* Nothing to act on (Delete All with no tasks, Uncheck All with nothing
+   checked): greyed out, and not pressable. */
+.main-menu-row button:disabled,
+.main-menu-row button:disabled:hover {
+  background: transparent;
+  color: #55678d;
+  opacity: 0.55;
+  cursor: default;
+}
+
 .main-menu-row .icon,
 .menu-icon-logo {
   -webkit-flex: none;
@@ -2504,7 +2514,8 @@ body.dark-mode .undo-redo-btn {
   color: #e6efff;
 }
 
-body.dark-mode .undo-redo-btn:disabled {
+body.dark-mode .undo-redo-btn:disabled,
+body.dark-mode .main-menu-row button:disabled {
   color: #a9bbdf;
 }
 

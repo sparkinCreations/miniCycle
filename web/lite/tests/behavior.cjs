@@ -1273,6 +1273,33 @@ test('stats: the cleared total says it counts To-Do', async ({ open }) => {
         ['Total cycles completed', 'Tasks cleared in To-Do'], 'the two totals');
 });
 
+// Delete All and Uncheck All used to ask their question over a list with
+// nothing to delete or uncheck. They are greyed out and cannot be pressed.
+test('menu: Delete All is off with no tasks, Uncheck All with nothing checked; Delete All can be undone', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle' });
+    const off = (id) => page.evaluate((i) => document.getElementById(i).disabled, id);
+    await page.locator('#menu-button').click();
+    assertEqual([await off('delete-all-mini-cycle-tasks'), await off('clear-mini-cycle-tasks')], [false, true], 'four tasks, none checked: Uncheck All is off');
+    await page.keyboard.press('Escape');
+    await checkTask(page, 0);
+    await page.locator('#menu-button').click();
+    assertEqual(await off('clear-mini-cycle-tasks'), false, 'one checked: Uncheck All is on');
+
+    await page.locator('#delete-all-mini-cycle-tasks').click();
+    assert(/You can undo this/.test(await page.locator('#confirm-dialog-message').textContent()), 'the question says it can be undone');
+    await page.locator('#confirm-dialog-ok').click();
+    assertEqual(texts(await getState(page)).length, 0, 'all deleted');
+    await page.locator('#menu-button').click();
+    assertEqual([await off('delete-all-mini-cycle-tasks'), await off('clear-mini-cycle-tasks')], [true, true], 'no tasks: both are off');
+    await page.locator('#delete-all-mini-cycle-tasks').click({ force: true });
+    assert(!(await page.locator('#confirm-dialog').isVisible()), 'pressing it does nothing');
+    await page.keyboard.press('Escape');
+    await page.locator('#undo-btn').click();
+    assertEqual([texts(await getState(page)).length, checkedPattern(await getState(page))], [4, '1000'], 'Undo brings every task back, with its check');
+    await page.locator('#menu-button').click();
+    assertEqual(await off('delete-all-mini-cycle-tasks'), false, 'and Delete All is on again');
+});
+
 test('empty list: what it says follows the mode', async ({ open }) => {
     const { page } = await open({ tasks: [] });
     const says = () => page.locator('#empty-state-subtitle').textContent();
