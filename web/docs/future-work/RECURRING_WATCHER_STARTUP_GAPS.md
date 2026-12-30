@@ -1,7 +1,8 @@
 # Recurring Watcher — Startup and Interval Gaps
 
 > **Status:** Open — 2 items, none started ·
-> **Severity:** Low for both (a recurring task can appear late; nothing is lost) ·
+> **Severity:** Low for both (a recurring task can appear late; nothing is lost). Item 1's real
+> effect is at most one tick (~15s) on a return in a new user's first session — see its Dec 2026 note ·
 > **Found:** Nov 2026, read-through of `recurringWatcher.js`, `recurringCalculators.js` and
 > `recurringMatcher.js` at v2.675.
 >
@@ -17,6 +18,14 @@ on returning to the tab and when a tick notices it overslept.
 ---
 
 ## 1. The watcher cannot start in a brand-new user's first session
+
+> **Dec 2026 — the user-visible effect is close to none.** A recurring task only needs the
+> watcher once it has **left the list**, and it leaves only through a completion and reset (or a
+> clear in To-Do mode); `taskCompletion.js` and `taskCycleReset.js` both call
+> `watchRecurringTasks()` there, which starts the interval. So by the time any task is waiting to
+> return, the watcher is already running, first session included. What stays missing until the
+> next launch is the `visibilitychange` catch-up; the tick's oversleep check covers a return to a
+> suspended app within one tick (~15s). Not an iOS launch item; keep as a small cleanup.
 
 **Reproduced** (headless Chromium, fresh browser context, v2.675).
 
