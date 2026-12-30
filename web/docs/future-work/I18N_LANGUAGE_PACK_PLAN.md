@@ -1,6 +1,6 @@
 # Internationalization (i18n) Language Pack Plan
 
-**Status:** Planned — strategy intact, mechanics updated Aug 2026 (see note below)
+**Status:** Planned — strategy intact, mechanics updated Aug 2026 and Dec 2026 (see the notes below)
 **Priority:** Medium
 **Prerequisites:** ✅ Lens system — **shipped as the Vocabulary Theme System** (what this plan called the "Contextual Lens System (future)"); stable label key inventory
 **Breaking Changes:** No (additive, backward compatible)
@@ -12,6 +12,20 @@
 > 1. **The lens prerequisite is met.** It shipped as the **Vocabulary Theme System**: `modules/labels/themes.js` wires `getActiveLens: () => vocabThemeManager.getActiveTheme()` into the label resolver at module load. See [VOCAB_THEME_SYSTEM.md](../features/VOCAB_THEME_SYSTEM.md).
 > 2. **The shipped resolver uses FLAT full dot-path keys**, not the nested `labels[category][labelKey]` lookup this plan originally sketched — theme overrides resolve as `theme?.labels?.['action.addTask']`. The Resolver Changes sketch below has been rewritten to the flat shape.
 > 3. **The key inventory outgrew the plan ~3.5×**: ~1,587 keys across 58 categories, with ~499 in `LENS_SENSITIVE_KEYS` (as of v2.412 — measure fresh from `modules/labels/defaultLabels.js`; PROJECT_STATS.md does not track label counts). Scale the Phase 2/3 translation estimates accordingly.
+
+> **December 2026 update** (v2.752, before the iOS App Store launch). The strategy still holds; six things changed or were missing. They take precedence over the sections below where the two disagree.
+>
+> 1. **The inventory grew again, ~1.7× since August: ~2,738 label keys** (counted from `defaultLabels.js` at v2.752: every string, plus each `{one, other}`, `{touch, pointer}` and `{browser, app}` object counted once). That is ~6× the "450+" the phase estimates were first written for. Re-measure when the work starts; do not budget from any number in this file.
+> 2. **Theme nouns are interpolated into sentences** — the hard new problem. Since Dec 2026 the resolver fills `{tasks}`, `{taskWord}`, `{taskOne}`, `{taskTitle}`, `{aTask}`, `{cycles}`, `{cycleWord}`, `{cycleOne}` and `{cycleTitle}` in any label from the active vocabulary theme (`themeNounVars()` in `labelResolver.js`): **192 labels** use them. English needs only number (and `{aTask}`, its own label because no rule picks "a"/"an"). Spanish, French, Portuguese and German also need **gender** (and German case): "una tarea" but "un hábito", and the adjectives and articles around the noun change with it. Approach:
+>    - each theme's nouns, per locale, carry a grammatical gender (`noun.task.gender: 'f'`), set by the translator with the noun;
+>    - a label may then be a **gender variant** `{ m: '…', f: '…' }` (plus `n` for German), resolved by the active theme noun's gender the same way `{touch, pointer}` is resolved by the device — unwrapped before plurals and vars;
+>    - and first, **rewrite sentences to avoid agreement** where possible (no article before the noun, the noun at the start or after a colon). Expect most of the 192 to need no gender variant once reworded; only the rest take one.
+> 3. **Packs mirror every label shape, not only strings and plurals.** A pack value may be a string, a plural object, `{ touch, pointer }`, `{ browser, app }` and (2) a gender variant, nested in the same order the resolver unwraps them (device and platform first, then gender, then plural, then vars). **77** labels are plural objects, **47** touch/pointer and **29** browser/app. The pack validator (Phase 1 template generator) must check each key's shape matches English's or is a plain string, and that every `{var}` in English appears in the translation — a dropped `{name}` ships a sentence with a hole in it, silently.
+> 4. **Plurals: `Intl.PluralRules`, not a hand-written table.** Replace the `PLURAL_RULES` sketch below with `new Intl.PluralRules(locale).select(count)`, which returns the CLDR category (`zero`, `one`, `two`, `few`, `many`, `other`) for every language, so Russian, Polish and Arabic need no new code later. A pack provides the categories its language uses; anything missing falls back to `other`. `Intl.PluralRules` is ES2018, so it passes `validate:builtins` (es2020 floor).
+> 5. **English typed directly into `miniCycle.html`.** About 265 visible text nodes live in the page itself: the boot loader, the first-run choice screen and others that paint before any module (and so before `getLabel()`) runs. Some are overwritten by labels at boot, some are not. Before a pack can be complete: inventory them with a script; move each to a label filled at boot, or for the pre-module screens, to a small table the pre-paint settings reader (in the head, ES5 only above the feature gate — see CLAUDE.md) can read for the chosen locale. Set `<html lang>` from the active locale too. Layout checks (`test:layout`) then guard the longer strings (German runs ~30% longer).
+> 6. **Packaged apps bundle their packs (Option A), and the device picks the language.** The iOS and Android apps (Capacitor), the desktop app and the Chrome extension ship every pack inside the build: offline from the first launch, no download step, nothing for App Review to question. The web app can keep downloading (Option B) later if the pack count grows. The default language follows the device (`navigator.language`, or the native bridge in the apps), with Settings → Language to override it. The App Store listing, its screenshots, the user manual, the website and the legal pages are translated separately and are not part of a language pack; Lite is out of scope unless the owner decides otherwise.
+>
+> **Launch order:** do not hold the iOS launch for this — Apple does not require localization, and languages can arrive in updates. Do Phase 1 (with points 2–5) first, so adding a language is translation work, not code work. Spanish remains the right first pack: a large market, two plural forms, and the gender question met head-on early.
 
 ---
 
@@ -414,11 +428,11 @@ The `context` field helps translators understand where the string appears — cr
 
 3. **Create translation template generator script**
 
-### Phase 2: First Language Pack (3-4 days — budgeted against "450+ keys"; the inventory is now ~1,587 keys as of v2.412, so scale translation effort ~3.5×)
+### Phase 2: First Language Pack (3-4 days — budgeted against "450+ keys"; the inventory is now ~2,738 keys as of v2.752, ~6×; see the December 2026 update)
 
 4. **Create Spanish language pack** (`locales/es.json`)
    - Easiest first target: similar plural rules, LTR, large market
-   - Full translation of the key inventory (~1,587 keys as of v2.412)
+   - Full translation of the key inventory (~2,738 keys as of v2.752)
    - Native speaker QA
 
 5. **Add language selector to Settings UI**
@@ -430,7 +444,7 @@ The `context` field helps translators understand where the string appears — cr
    - Cache language pack files for offline use
    - Update check on app load
 
-### Phase 3: CJK Languages (4-5 days — same ~3.5× scaling caveat as Phase 2)
+### Phase 3: CJK Languages (4-5 days — same ~6× scaling caveat as Phase 2)
 
 7. **Create Japanese language pack** (`locales/ja.json`)
    - Single plural form (no one/other distinction)
