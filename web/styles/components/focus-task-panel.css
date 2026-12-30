@@ -182,6 +182,9 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
     grid-auto-flow: column;
     align-items: center;
     column-gap: var(--space-2);
+    /* A labelled plugin button ("Start stopwatch", "Add timer", a .btn-compact)
+       as tall as the rows' controls (Dec 2026, the owner's call). */
+    --btn-compact-height: var(--btn-row-control-size);
 }
 
 /* The slot adds no box of its own (display: contents): its note lines up in

@@ -425,7 +425,10 @@ export class FocusTaskPanel {
         item.dataset.pluginItem = def.id;
         const button = document.createElement('button');
         button.type = 'button';
-        button.classList.add(DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.FOCUS_TASK_PLUGIN_BTN);
+        // Labelled ("Start stopwatch", "Add timer"), it is a compact small
+        // button at the rows' control height (focus-task-panel.css); beside
+        // its note it turns .btn-icon, which sets its own size.
+        button.classList.add(DOM_CLASSES.BTN, DOM_CLASSES.BTN_SECONDARY, DOM_CLASSES.BTN_SM, DOM_CLASSES.BTN_COMPACT, DOM_CLASSES.FOCUS_TASK_PLUGIN_BTN);
         button.dataset.pluginOption = def.id;
         button.dataset.pluginOptionLabelled = 'true';
         if (def.noteId) {
