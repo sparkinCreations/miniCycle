@@ -67,7 +67,7 @@ import {
     TIMER_DATA_VERSION, END_REASON, TODO_MODE, RUN_MODE,
     ensureTimerData, migrateTimerData,
     startTask, pauseTask, stopRoutine, startClock, closeInterrupted, checkpoint, deleteHistory,
-    clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote, markStopwatchNoteSeen, hasSeenStopwatchNote, markNoticeHintSeen, hasSeenNoticeHint, markLinkNoteSeen, hasSeenLinkNote,
+    clearOpenCycle, clearAllTimes, applyEvents, markModeNoteSeen, hasSeenModeNote, markStopwatchNoteSeen, hasSeenStopwatchNote, markNoticeHintSeen, hasSeenNoticeHint, markLinkNoteSeen, hasSeenLinkNote, markStartNextTipSeen, hasSeenStartNextTip,
     getCycleElapsed, getTaskElapsed, getTodoTaskElapsed, getTodoTotal, getRunningTask,
     isCycleClockRunning, hasOpenTiming, hasTodoTiming, isButtonShown, setButtonShown, TIMER_BUTTON,
     countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownLength, isCountdownRunning, isTimedCycle, isCountdownStarted, getCountdownRemaining,
@@ -608,9 +608,35 @@ export function createTaskTimer(host, env = {}) {
             host.notify(getLabel('plugin.taskTimerTaskDone'), 'info');
             return;
         }
-        await mutate(data => startTask(data, {
+        const started = await mutate(data => startTask(data, {
             routineId, taskId, text: typeof task.text === 'string' ? task.text : '', now: now(), mode: modeOf(routineId)
         }));
+        if (started) await suggestStartNext({ taskId, routineId });
+    }
+
+    /**
+     * The first time a Stopwatch is started with its own button, say once that
+     * Start the Next Task Automatically exists (it is off by default and only
+     * Settings names it), with a button to it (Dec 2026, the owner's call).
+     * Not when it is already on, and not while no other unchecked task is
+     * there to start next: then it waits for a later start. A Timer starting
+     * its Stopwatch never comes here (toggleCountdown has its own note).
+     * @returns {Promise<boolean>} True when the tip was shown
+     */
+    async function suggestStartNext({ taskId, routineId }) {
+        if (hasSeenStartNextTip(read()) || host.getSetting(TASK_TIMER_START_NEXT_SETTING, false)) return false;
+        const state = host.getState();
+        const routine = getRoutine(state, routineId);
+        const next = nextOpenTaskInView(routine && Array.isArray(routine.tasks) ? routine.tasks : [],
+            readRoutineView(state, routineId), taskId);
+        if (!next) return false;
+        if (!(await mutate(data => markStartNextTipSeen(data), { adopt: false }))) return false;
+        host.notify(getLabel('plugin.taskTimerStartNextTip', { vars: { setting: getLabel('plugin.taskTimerStartNext') } }),
+            'info', UI_TIMEOUTS.TASK_TIMER_START_NEXT_TIP, {
+                label: getLabel('plugin.taskTimerStartNextTipSettings'),
+                onClick: () => host.openPluginSettings()
+            });
+        return true;
     }
 
     /**

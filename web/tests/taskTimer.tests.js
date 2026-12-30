@@ -2740,6 +2740,48 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(world.notices.filter(n => n.message === getLabel('plugin.taskTimerNoticeHint')).length, 1, 'and the hint comes on a later start');
     });
 
+    const startNextTips = (world) => world.notices.filter(n => n.message === getLabel('plugin.taskTimerStartNextTip', { vars: { setting: getLabel('plugin.taskTimerStartNext') } }));
+
+    await test('the first Stopwatch start says once that Start the Next Task Automatically exists, with Settings to Plugins', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        equal(startNextTips(world).length, 1, 'shown on the first start');
+        equal(startNextTips(world)[0].duration, UI_TIMEOUTS.TASK_TIMER_START_NEXT_TIP, 'long enough to read and reach its button');
+        equal(startNextTips(world)[0].action?.label, getLabel('plugin.taskTimerStartNextTipSettings'), 'with a Settings button');
+        startNextTips(world)[0].action.onClick();
+        equal(JSON.stringify(world.settingsOpened), JSON.stringify([{ section: 'plugins' }]), 'which opens Settings on Plugins, where the switch is');
+        equal(world.data().startNextTipSeen, true, 'remembered');
+        await world.play('task-1');   // pause
+        await world.play('task-2');
+        equal(startNextTips(world).length, 1, 'once only');
+    });
+
+    await test('the Start-next tip never shows with the setting already on', async () => {
+        const on = await createWorld();
+        equal(await on.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_START_NEXT_SETTING, true), 'ok', 'switched on');
+        await on.play('task-1');
+        equal(startNextTips(on).length, 0, 'nothing to suggest');
+    });
+
+    await test('the Start-next tip: with no other unchecked task it waits for a later start', async () => {
+        const world = await createWorld();
+        await world.change(state => { state.data.routine[R].tasks[1].completed = true; state.data.routine[R].tasks[2].completed = true; });
+        await world.play('task-1');
+        equal(startNextTips(world).length, 0, 'no next task: not shown');
+        equal(world.data().startNextTipSeen === true, false, 'and not used up');
+        await world.play('task-1');   // pause
+        await world.change(state => { state.data.routine[R].tasks[2].completed = false; });
+        await world.play('task-1');
+        equal(startNextTips(world).length, 1, 'shown on a later start once there is a next task');
+    });
+
+    await test('the Start-next tip never shows when a Timer starts its Stopwatch', async () => {
+        const world = await timerWorld();
+        await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await world.settle();
+        equal(startNextTips(world).length, 0, 'the Timer\'s own note covers that start');
+    });
+
     await test('the link note never shows with Timer Also Starts the Stopwatch off', async () => {
         const world = await timerWorld({ linked: false });
         await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });

@@ -382,6 +382,9 @@ export const DEFAULT_LABELS = deepFreeze({
         // Once, the first time a Timer starts its Stopwatch (the notice and its button).
         taskTimerLinkNote:                 'By default, the Timer\'s buttons also start and pause the Stopwatch, but the Stopwatch\'s buttons don\'t affect the Timer. Change this in Settings → Plugins.',
         taskTimerLinkNoteSettings:         'Settings',
+        // {setting} is taskTimerStartNext, the switch's own name; {taskOne} the theme's word.
+        taskTimerStartNextTip:             'Tip: to start the next {taskOne} by itself when you check this one off, turn on {setting} in Settings → Plugins.',
+        taskTimerStartNextTipSettings:     'Settings',
         taskTimerLinkStopwatchDescription: 'The Timer\'s buttons also start and pause the Stopwatch, so the time is saved in History. The Stopwatch\'s buttons don\'t affect the Timer.',
         taskTimerStartNext:            'Start the Next Task Automatically',
         taskTimerStartNextDescription: 'When you check off the {taskOne} being timed, the next unchecked {taskOne} starts: its Stopwatch, and its Timer if it has one. A Timer on its own skips to the next {taskOne} with a Timer.',
