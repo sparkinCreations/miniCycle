@@ -1572,7 +1572,9 @@ export function createTaskTimer(host, env = {}) {
         if (unloaded) return;
         const full = getLabel('plugin.taskTimerEditTimer');
         const short = getLabel('plugin.taskTimerEditShort');
-        document.querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_COUNTDOWN}`).forEach(note => {
+        // Rows only: the Task panel puts Edit timer under the countdown on
+        // purpose and has room for it.
+        document.querySelectorAll(`${DOM_SELECTORS.TASK} .${DOM_CLASSES.TASK_TIMER_COUNTDOWN}`).forEach(note => {
             const button = note.querySelector(`.${DOM_CLASSES.TASK_TIMER_COUNTDOWN_BTN}`);
             const time = note.querySelector(`.${DOM_CLASSES.TASK_TIMER_TIME}`);
             if (!button || !time || button.dataset.taskTimerCountdown !== COUNTDOWN_ACTION.SET || !note.isConnected) return;
