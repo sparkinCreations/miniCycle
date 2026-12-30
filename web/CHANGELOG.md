@@ -1,3 +1,12 @@
+## [2.750] - 2026-12-30
+- Lite: Start New Cycle stands out when it is ready, and Add Tasks gives one count
+
+
+## [2.749] - 2026-12-30
+- Lite: Reset Stats can be undone, twenty undo steps, and questions that say how long Undo lasts
+- Lite: Delete All and Uncheck All are off when there is nothing to act on
+
+
 ## [2.748] - 2026-12-30
 - Lite: Help says where the sound switch is; the cleanup notes are current
 - Lite: a first-task button in the empty state, a closing button that names what it adds, and a clearer cleared total

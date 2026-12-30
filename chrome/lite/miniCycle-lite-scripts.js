@@ -38,7 +38,7 @@
 //   • Multiple cycles, Recurring tasks, Due dates, Reminders
 //   • Theme unlocks, Gamification, Import/export, Advanced settings
 //
-// Last meaningful update: v2.107 (intentionally static thereafter)
+// Last meaningful update: v2.109 (intentionally static thereafter)
 // © 2026 sparkinCreations - https://sparkincreations.com
 // ================================================================================
 
@@ -46,7 +46,10 @@
 var hasInteracted = false;
 var undoStack = [];
 var redoStack = [];
-var UNDO_LIMIT = 4;
+// Twenty steps back. It was four, which a few checks used up: too few now that
+// Delete All, Reset Stats and an automatic reset are all things to undo. A step
+// is the list and five stat values, so twenty of them are small.
+var UNDO_LIMIT = 20;
 var TASK_LIMIT = 100;
 var isBulkOperation = false; // Flag to prevent duplicate undo states during bulk actions
 
@@ -246,7 +249,7 @@ function safeRemoveItem(key) {
 
 
 
-var currentVersion = '2.107'; 
+var currentVersion = '2.109'; 
 var editionLabel = "Chrome Edition v1.4";
 
 // ✅ ADD version display function
@@ -952,6 +955,46 @@ var COMPLETE_BUTTON_DESCRIPTIONS = {
   }
 };
 
+var _cycleButtonWasReady = null; // null until the list has been looked at once
+var _cyclePulseArmed = false;    // not while the page is setting itself up
+
+// The pulse answers something the person did: it is armed by their first
+// press, touch or key, so a list that was already finished when the page
+// opened (or while the mode and tasks are still being restored) stays still.
+function armCyclePulse() {
+  _cyclePulseArmed = true;
+}
+document.addEventListener('mousedown', armCyclePulse);
+document.addEventListener('touchstart', armCyclePulse);
+document.addEventListener('keydown', armCyclePulse);
+var _cyclePulseTimer = null;
+var _cycleSpinTimer = null;
+
+function pulseCycleButton() {
+  if (!completeAllButton || !_cyclePulseArmed) return;
+  removeClass(completeAllButton, 'ready-pulse');
+  completeAllButton.offsetHeight; // restart it if it is already playing
+  addClass(completeAllButton, 'ready-pulse');
+  if (_cyclePulseTimer) clearTimeout(_cyclePulseTimer);
+  _cyclePulseTimer = setTimeout(function() {
+    removeClass(completeAllButton, 'ready-pulse');
+  }, 1500); // three pulses in the stylesheet
+}
+
+// The arrow keeps showing, and turning, for the moment after the press: by
+// then the list has reset and the button would otherwise be back to its tick.
+function spinCycleButton() {
+  if (!completeAllButton) return;
+  removeClass(completeAllButton, 'ready-pulse');
+  removeClass(completeAllButton, 'cycle-spin');
+  completeAllButton.offsetHeight;
+  addClass(completeAllButton, 'cycle-spin');
+  if (_cycleSpinTimer) clearTimeout(_cycleSpinTimer);
+  _cycleSpinTimer = setTimeout(function() {
+    removeClass(completeAllButton, 'cycle-spin');
+  }, 700); // just past the turn in the stylesheet
+}
+
 function updateCompleteAllButtonText() {
   if (!completeAllButton || !taskList) return;
   
@@ -960,6 +1003,8 @@ function updateCompleteAllButtonText() {
   // ✅ Hide button completely in auto-cycle mode
   if (mode === 'auto' || mode === 'auto-cycle') {
     completeAllButton.style.display = 'none';
+    removeClass(completeAllButton, 'starts-cycle');
+    _cycleButtonWasReady = false;
     return;
   }
   
@@ -989,6 +1034,19 @@ function updateCompleteAllButtonText() {
     completeAllButton.setAttribute('data-tooltip', description.tooltip);
   }
   
+  // Manual Cycle with every task checked: the button is Start New Cycle. It
+  // wears the cycle arrow, and pulses a few times when it becomes that, since
+  // this is the one moment in Manual Cycle that waits on a press. (Not on the
+  // first look at a list that was already finished.)
+  var readyToCycle = (mode === 'manual' || mode === 'manual-cycle') && totalTasks > 0 && completedTasks === totalTasks;
+  if (readyToCycle) {
+    addClass(completeAllButton, 'starts-cycle');
+    if (_cycleButtonWasReady === false) pulseCycleButton();
+  } else {
+    removeClass(completeAllButton, 'starts-cycle');
+  }
+  _cycleButtonWasReady = readyToCycle;
+
   if (totalTasks === 0) {
     completeAllButton.textContent = getEmptyButtonText(mode);
     completeAllButton.disabled = true;
@@ -2276,6 +2334,10 @@ function incrementToDoDeletedTasks(count) {
 
 // ✅ NEW function to reset all statistics
 function resetAllStats() {
+  // Its own undo step. Every step remembers the stats, so undoing an EARLIER
+  // action used to bring them back by accident while the question said "This
+  // can't be undone". It can be, on purpose.
+  saveUndoState('resetStats');
   try {
     // Cycles completed, lifetime completed tasks, tasks cleared in To-Do mode,
     // and the celebrated badges (so they can be earned again).
@@ -2999,7 +3061,7 @@ function deleteTask(taskItem) {
   // ✅ Confirm before deleting
   showConfirmModal({
     title: 'Delete task?',
-    message: taskText ? '\u201C' + taskText.textContent + '\u201D will be removed. You can undo this.' : '',
+    message: taskText ? '\u201C' + taskText.textContent + '\u201D will be removed. You can undo this until you close or reload the page.' : '',
     confirmText: 'Delete',
     danger: true
   }, function() {
@@ -3423,43 +3485,10 @@ function checkForAutoReset() {
 
 
 
+// One function keeps the button: its text, its look, and whether it can be
+// pressed. (This was a second copy of the same sums, without the look.)
 function checkCompleteAllButton() {
-  if (!completeAllButton || !taskList) {
-    return;
-  }
-  
-  var cycleMode = getCurrentCycleMode();
-  
-  // ✅ Hide button completely in auto-cycle mode
-  if (cycleMode === 'auto' || cycleMode === 'auto-cycle') {
-    completeAllButton.style.display = 'none';
-    return;
-  }
-  
-  var totalTasks = taskList.children.length;
-  var completedTasks = 0;
-  
-  for (var i = 0; i < taskList.children.length; i++) {
-    var checkbox = taskList.children[i].querySelector("input[type='checkbox']");
-    if (checkbox && checkbox.checked) {
-      completedTasks++;
-    }
-  }
-  
-  
-  // ✅ Show the button for manual and to-do modes
-  completeAllButton.style.display = 'block';
-  
-  if (totalTasks === 0) {
-    completeAllButton.textContent = getEmptyButtonText(cycleMode);
-    completeAllButton.disabled = true;
-  } else if (completedTasks === totalTasks) {
-    completeAllButton.textContent = getCompleteButtonText(cycleMode);
-    completeAllButton.disabled = false;
-  } else {
-    completeAllButton.textContent = getIncompleteButtonText(cycleMode, totalTasks - completedTasks);
-    completeAllButton.disabled = false;
-  }
+  updateCompleteAllButtonText();
 }
 
 // ✅ IE-compatible class toggle (classList is IE10+)
@@ -3779,6 +3808,8 @@ function handleCompleteAll() {
   if (completedTasks === totalTasks && totalTasks > 0) {
     // ✅ All tasks are complete - trigger glow for cycle completion
     triggerLogoGlow();
+    // Start New Cycle: its arrow goes round once as the cycle starts over.
+    if (cycleMode === 'manual' || cycleMode === 'manual-cycle') spinCycleButton();
     handleAllTasksComplete(cycleMode);
   } else {
     // ✅ Some tasks incomplete - behavior depends on mode
@@ -3806,8 +3837,6 @@ function handleCompleteAll() {
         triggerLogoGlow();
       }
 
-      if (cycleMode !== 'auto' && cycleMode !== 'auto-cycle') {
-      }
     }
   }
 
@@ -4260,10 +4289,24 @@ function toggleMenu() {
 
 var _menuPreviousFocus = null;
 
+// A menu line that has nothing to act on is greyed out and cannot be pressed:
+// Delete All with no tasks, Uncheck All with nothing checked. (They used to
+// ask "Delete all tasks?" over an empty list.) Decided each time the menu
+// opens; nothing changes the list while it is open.
+function updateMenuAvailability() {
+  var deleteAllBtn = document.getElementById('delete-all-mini-cycle-tasks');
+  var uncheckAllBtn = document.getElementById('clear-mini-cycle-tasks');
+  var total = taskList ? taskList.children.length : 0;
+  var checked = taskList ? taskList.querySelectorAll("input[type='checkbox']:checked").length : 0;
+  if (deleteAllBtn) deleteAllBtn.disabled = total === 0;
+  if (uncheckAllBtn) uncheckAllBtn.disabled = checked === 0;
+}
+
 function openMenu() {
   if (!menu) return;
 
   _menuPreviousFocus = document.activeElement;
+  updateMenuAvailability();
   addClass(menu, 'visible');
   updateCurrentDate();
   // Focus goes into the menu, so a keyboard or screen reader is in it at once.
@@ -4289,7 +4332,7 @@ function setupMenuButtons() {
     deleteAllBtn.addEventListener('click', function() {
       showConfirmModal({
         title: 'Delete all tasks?',
-        message: 'Every task in this list will be removed. You can undo this.',
+        message: 'Every task in this list will be removed. You can undo this until you close or reload the page.',
         confirmText: 'Delete All',
         danger: true
       }, function() {
@@ -4320,7 +4363,7 @@ function setupMenuButtons() {
     resetStatsBtn.addEventListener('click', function() {
       showConfirmModal({
         title: 'Reset all statistics?',
-        message: 'This clears cycles completed, tasks completed, tasks cleared, and all badge progress. This can\'t be undone.',
+        message: 'This clears cycles completed, tasks completed, tasks cleared, and all badge progress. You can undo this until you close or reload the page.',
         confirmText: 'Reset Stats',
         danger: true
       }, function() {
@@ -5563,8 +5606,8 @@ function setupAddTaskModal() {
   // ✅ Enter key to add task in modal
   if (modalInput) {
     // The Done button counts what is in the box as well: keep it current.
-    modalInput.addEventListener('input', updateDoneButtonLabel);
-    modalInput.addEventListener('keyup', updateDoneButtonLabel);
+    modalInput.addEventListener('input', updateModalTaskCount);
+    modalInput.addEventListener('keyup', updateModalTaskCount);
 
     modalInput.addEventListener('keydown', function(e) {
       if (e.key === 'Enter' || e.keyCode === 13) {
@@ -5624,7 +5667,7 @@ function openAddTaskModal() {
   if (addedTasksList) addedTasksList.innerHTML = '';
   if (tasksAddedCount) tasksAddedCount.textContent = '';
   if (modalInput) modalInput.value = '';
-  updateDoneButtonLabel();
+  updateModalTaskCount();
 
   // ✅ Show modal
   modal.style.display = 'flex';
@@ -5789,30 +5832,31 @@ function removeTaskFromModalList(index, element) {
 
 }
 
+// Add Tasks counts what closing it will add: the tasks on its list plus one
+// still in the box. The line and the button use the same number. ("1 task
+// ready to add" beside "Add 2 tasks" was two counts of two different things.)
+function getModalTaskTotal() {
+  var modalInput = document.getElementById('modalTaskInput');
+  var typed = modalInput && modalInput.value.replace(/^\s+|\s+$/g, '') ? 1 : 0;
+  return pendingModalTasks.length + typed;
+}
+
 function updateModalTaskCount() {
   var tasksAddedCount = document.getElementById('tasks-added-count');
-  if (!tasksAddedCount) return;
-
-  var count = pendingModalTasks.length;
-  if (count === 0) {
-    tasksAddedCount.textContent = '';
-  } else if (count === 1) {
-    tasksAddedCount.textContent = '1 task ready to add';
-  } else {
-    tasksAddedCount.textContent = count + ' tasks ready to add';
+  var total = getModalTaskTotal();
+  if (tasksAddedCount) {
+    tasksAddedCount.textContent = total === 0 ? '' : total + ' task' + (total === 1 ? '' : 's') + ' ready to add';
   }
   updateDoneButtonLabel();
 }
 
-// The button that closes Add Tasks says what it will do: "Add 3 tasks" for
-// the ones entered plus one still in the box, "Done" when there is nothing to
-// add. (Enter and Add put a task on the list above; this button saves them.)
+// The button that closes Add Tasks says what it will do: "Add 3 tasks", or
+// "Done" when there is nothing to add. (Enter and Add put a task on the list
+// above; this button saves them.)
 function updateDoneButtonLabel() {
   var doneBtn = document.getElementById('done-adding-tasks');
-  var modalInput = document.getElementById('modalTaskInput');
   if (!doneBtn) return;
-  var typed = modalInput && modalInput.value.replace(/^\s+|\s+$/g, '') ? 1 : 0;
-  var total = pendingModalTasks.length + typed;
+  var total = getModalTaskTotal();
   doneBtn.textContent = total === 0 ? 'Done' : 'Add ' + total + ' task' + (total === 1 ? '' : 's');
 }
 
