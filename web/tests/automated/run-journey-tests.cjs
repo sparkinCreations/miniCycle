@@ -7924,6 +7924,23 @@ async function journeyInterruptedNoticeComesBack(browser, baseURL) {
             return !!section && !section.classList.contains('collapsed');
         }, null, { timeout: 8000 }).then(() => true, () => false);
         record('…and the button opens Settings on its section', opened, 'Settings did not open on Behavior');
+
+        // The same for a button that opens the Reminders window (the Task
+        // Timer's System Notifications tip): reminders.js loads after the
+        // notifications module, through featureBoot's wrapper.
+        await page.evaluate(() => document.querySelector('dialog.settings-modal[open]')?.close());
+        const REMIND = 'Journey: a tip with a Reminders button';
+        await page.evaluate((REMIND) => window.addEventListener('pagehide', () => sessionStorage.setItem('miniCycle_noticeReplay', JSON.stringify({ savedAt: Date.now(), notices: [
+            { message: REMIND, type: 'info', replayAction: { type: 'openReminders', label: 'Reminders' } }
+        ] }))), REMIND);
+        await page.reload();
+        await bootApp(page);
+        await page.waitForFunction((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .some(n => n.textContent.includes(t) && n.querySelector('.notification-action-btn')), REMIND, { timeout: 8000 }).catch(() => {});
+        await page.evaluate((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .find(n => n.textContent.includes(t))?.querySelector('.notification-action-btn')?.click(), REMIND);
+        const remindersOpen = await page.waitForFunction(() => !!document.querySelector('#reminders-modal[open]'), null, { timeout: 8000 }).then(() => true, () => false);
+        record('…and a Reminders button opens the Reminders window', remindersOpen, 'the Reminders window did not open');
     } finally {
         await context.close();
     }

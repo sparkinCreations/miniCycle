@@ -44,6 +44,9 @@ const di = createDIModule('BasicPluginSystem', {
     // Settings on a section (settingsManager): host.openPluginSettings, a
     // plugin notice's way to Settings → Plugins.
     openSettingsModal: optional(null),
+    // The Reminders window (reminders.js): a plugin notice's way to the
+    // System Notifications switch (host.notify opensReminders).
+    openRemindersModal: optional(null),
     // For host.playSound() / prepareSound(): features/soundEffects (later
     // phase; it follows Settings → Sound effects). Task Timer's ding at 0:00.
     playSound: optional(null),
@@ -329,6 +332,18 @@ function openPluginSettings() {
     const open = di.resolve().openSettingsModal;
     if (typeof open !== 'function') return false;
     return open({ section: SETTINGS_SECTIONS.PLUGINS }) !== false;
+}
+
+/**
+ * Open the Reminders window, where the System Notifications switch is: the
+ * button of a notice that says opensReminders (host.notify).
+ * @returns {boolean} False when Reminders is not available
+ */
+function openReminders() {
+    const open = di.resolve().openRemindersModal;
+    if (typeof open !== 'function') return false;
+    open();
+    return true;
 }
 
 /**
@@ -935,7 +950,8 @@ class PluginManager {
              * through getLabel()): Task Timer's "Timer added … Change". Only
              * those two reach the notification system. A button that opens
              * Settings on Plugins says so instead ({ label, opensPluginSettings:
-             * true }, no onClick): the host opens it, and because that is data
+             * true }, no onClick), and one that opens the Reminders window
+             * says { label, opensReminders: true }: the host opens it, and because that is data
              * rather than a function, the notice keeps its button when a reload
              * cuts it off and it comes back (NOTICE_REPLAY_ACTIONS). A notice
              * with any other button does not come back.
@@ -949,6 +965,11 @@ class PluginManager {
                     button = {
                         actionButton: { label, onClick: () => openPluginSettings() },
                         replayAction: { type: NOTICE_REPLAY_ACTIONS.OPEN_SETTINGS, section: SETTINGS_SECTIONS.PLUGINS }
+                    };
+                } else if (label && action.opensReminders === true) {
+                    button = {
+                        actionButton: { label, onClick: () => openReminders() },
+                        replayAction: { type: NOTICE_REPLAY_ACTIONS.OPEN_REMINDERS }
                     };
                 } else if (label && typeof action.onClick === 'function') {
                     button = { actionButton: { label, onClick: () => action.onClick() } };

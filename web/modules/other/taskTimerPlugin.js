@@ -648,7 +648,11 @@ export function createTaskTimer(host, env = {}) {
     async function hintAtSystemNotices() {
         if (host.areSystemNoticesOn() || hasSeenNoticeHint(read())) return;
         if (await mutate(data => markNoticeHintSeen(data), { adopt: false })) {
-            host.notify(getLabel('plugin.taskTimerNoticeHint'), 'info', UI_TIMEOUTS.TASK_TIMER_NOTICE_HINT);
+            // With a button to the switch (Dec 2026, the owner's call).
+            host.notify(getLabel('plugin.taskTimerNoticeHint'), 'info', UI_TIMEOUTS.TASK_TIMER_NOTICE_HINT, {
+                label: getLabel('plugin.taskTimerNoticeHintReminders'),
+                opensReminders: true
+            });
         }
     }
 

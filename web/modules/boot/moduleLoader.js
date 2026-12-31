@@ -1664,6 +1664,9 @@ function buildModuleDependencies(manifest, deps, coreResult) {
         getHistory: (...args) => deps.features?.historyManager?.getHistory?.(...args),
         clearHistory: (...args) => deps.features?.historyManager?.clearHistory?.(...args),
         openHistoryModal: (...args) => deps.features?.historyManager?.openModal?.(...args),
+        // The Reminders window (reminders.js): the Task Timer's System
+        // Notifications tip has a button to it (host.notify opensReminders).
+        openRemindersModal: (...args) => deps.features?.reminderManager?.openRemindersModal?.(...args),
         refreshHistoryIfOpen: (...args) => deps.features?.historyManager?.refreshIfOpen?.(...args),
 
         // Cleared tasks manager (from deps.features) - use Proxy for lazy resolution

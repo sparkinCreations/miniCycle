@@ -82,7 +82,9 @@ const di = createDIModule('Notifications', {
   // The button of a notification that came back after a reload
   // (NOTICE_REPLAY_ACTIONS.OPEN_SETTINGS). Settings loads after this module, so
   // featureBoot hands over a wrapper that reads it when the button is pressed.
-  openSettingsModal: optional(null)
+  openSettingsModal: optional(null),
+  // …and NOTICE_REPLAY_ACTIONS.OPEN_REMINDERS (reminders.js, a later phase).
+  openRemindersModal: optional(null)
 });
 
 // Late-binding deps via Proxy
@@ -214,6 +216,7 @@ function validReplayAction(action) {
       && Object.values(SETTINGS_SECTIONS).includes(action.section)) {
     return { type: action.type, section: action.section };
   }
+  if (action.type === NOTICE_REPLAY_ACTIONS.OPEN_REMINDERS) return { type: action.type };
   return null;
 }
 
@@ -798,6 +801,9 @@ export class MiniCycleNotifications {
     if (action.type === NOTICE_REPLAY_ACTIONS.OPEN_SETTINGS) {
       const open = _deps.openSettingsModal;
       if (typeof open === 'function') open({ section: action.section });
+    } else if (action.type === NOTICE_REPLAY_ACTIONS.OPEN_REMINDERS) {
+      const open = _deps.openRemindersModal;
+      if (typeof open === 'function') open();
     }
   }
 

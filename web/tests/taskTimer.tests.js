@@ -225,6 +225,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const clock = { now: at };
         const notices = [];
         const settingsOpened = [];
+        const remindersOpened = [];
         const confirms = [];
         const chooses = [];
         const answers = { confirm: confirmAnswer, choose: null };
@@ -266,6 +267,7 @@ export async function runTaskTimerTests(resultsDiv) {
             showChoiceModal: (options) => { chooses.push(options); options.callback(answers.choose); },
             openHistoryModal: (tabId) => history.openModal(tabId),
             openSettingsModal: (options) => { settingsOpened.push(options); return true; },
+            openRemindersModal: () => { remindersOpened.push(true); },
             playSound: (name) => sounds.push(name),
             prepareSound: (name) => prepared.push(name)
         });
@@ -281,7 +283,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const helpLine = () => getHelpLine(appState.get(), appState.get().appState.activeRoutineId);
 
         const world = {
-            appState, globalState, manager, controller, clock, notices, settingsOpened, confirms, chooses, answers, card, history, sounds, prepared,
+            appState, globalState, manager, controller, clock, notices, settingsOpened, remindersOpened, confirms, chooses, answers, card, history, sounds, prepared,
             timer: () => timer,
             /** The timer's line in the Help window (drawn afresh, as the window does), or null. */
             line: () => { const found = helpLine(); return found ? found.element : null; },
@@ -2994,6 +2996,11 @@ export async function runTaskTimerTests(resultsDiv) {
         await off.settle();
         equal(off.notices.filter(n => n.message === hint).length, 1, 'told');
         equal(off.notices.find(n => n.message === hint).duration, UI_TIMEOUTS.TASK_TIMER_NOTICE_HINT, 'kept long enough to read');
+        const hintNotice = off.notices.find(n => n.message === hint);
+        equal(hintNotice.action?.label, getLabel('plugin.taskTimerNoticeHintReminders'), 'with a Reminders button');
+        hintNotice.action.onClick();
+        equal(off.remindersOpened.length, 1, 'which opens the Reminders window, where the switch is');
+        equal(JSON.stringify(hintNotice.replayAction), JSON.stringify({ type: 'openReminders' }), 'and names that button, so it comes back with the notice after a reload');
         equal(off.data().noticeHintSeen, true, 'remembered');
         await off.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
         await off.timer().toggleCountdown({ taskId: 'task-2', routineId: R });

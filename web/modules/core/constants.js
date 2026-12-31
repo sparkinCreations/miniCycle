@@ -214,7 +214,7 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTICE_REPLAY: 10000,          // 10000ms - A notification a page reload cut off (an update reload, most often) shows again for this long once the app is back up (notifications.replayInterruptedNotices)
     NOTICE_REPLAY_WINDOW: 30000,   // 30000ms - How old a saved interrupted notification may be and still come back: the reload follows at once, so an older one is from an earlier visit in the same tab and is dropped
     TASK_TIMER_LINK_NOTE: 10000, // 10000ms - Task Timer plugin: the one-time notification the first time a Timer starts its Stopwatch (Timer Also Starts the Stopwatch), with a Settings button. Three short sentences, read once
-    TASK_TIMER_NOTICE_HINT: 9000, // 9000ms - Task Timer plugin: the one-time notification when a Timer is started with System Notifications off, saying where to turn them on for a notice at 0:00. One long sentence, read once
+    TASK_TIMER_NOTICE_HINT: 10000, // 10000ms - Task Timer plugin: the one-time notification when a Timer is started with System Notifications off, saying where to turn them on for a notice at 0:00, with a Reminders button to that switch. One long sentence, read once, and long enough to reach the button (as the other one-time tips with a button)
     TASK_TIMER_STOPWATCH_NOTE: 9000, // 9000ms - Task Timer plugin: the one-time notification to someone who had the timer before 1.1.0, saying its button is now the Stopwatch and that a Timer counts down. Two sentences, read once
     TASK_TIMER_ADDED: 6000,        // 6000ms - Task Timer plugin: "Timer added" after the hourglass gives a task its Timer, with a Change button that opens Edit timer. Its only sign the tap worked, and long enough to reach the button
     TASK_TIMER_TIMES_UP: 8000,     // 8000ms - Task Timer plugin: the "Time's up" notification when a countdown reaches 0:00. It says the timer keeps counting, so it stays as long as the mode note
@@ -332,7 +332,8 @@ export const PREFERENCES_SECTIONS = Object.freeze({
 // these in options.replayAction ({ type, section }); a notice with a button
 // and no replayAction does not come back (an Undo would undo the wrong thing).
 export const NOTICE_REPLAY_ACTIONS = Object.freeze({
-    OPEN_SETTINGS: 'openSettings'  // open Settings on replayAction.section (a SETTINGS_SECTIONS value)
+    OPEN_SETTINGS: 'openSettings', // open Settings on replayAction.section (a SETTINGS_SECTIONS value)
+    OPEN_REMINDERS: 'openReminders' // open the Reminders window (where the System Notifications switch is)
 });
 
 export const SETTINGS_SECTIONS = Object.freeze({

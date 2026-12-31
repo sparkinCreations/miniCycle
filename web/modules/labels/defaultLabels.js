@@ -335,6 +335,8 @@ export const DEFAULT_LABELS = deepFreeze({
             app:       'To get a notification when a Timer reaches 0:00 while your phone is locked, turn on System Notifications in Reminders.',
             desktop:   'To get a notification when a Timer reaches 0:00 while miniCycle is in the background, turn on System Notifications in Reminders.'
         },
+        // Its button (Dec 2026): opens the Reminders window, where the switch is.
+        taskTimerNoticeHintReminders: 'Reminders',
         taskTimerStopwatchNote:   'Task Timer\'s play button is now called the Stopwatch. There is also a Timer that counts down for each {taskOne}: turn it on in Customize Task Buttons.',
         taskTimerTimesUpBody:     '"{name}": your {time} timer is up.',
         // The strip at the bottom of the routine card.

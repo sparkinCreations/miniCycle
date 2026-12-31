@@ -1589,15 +1589,18 @@ export async function runNotificationsTests(resultsDiv) {
     const REPLAY_KEY = REPLAY_KEYS.NOTICE_REPLAY_SESSION;
     const savedReplay = () => JSON.parse(sessionStorage.getItem(REPLAY_KEY) || 'null');
     const opened = [];
+    const remindersOpened = [];
     const replayDeps = (appReady = true) => setNotificationsDependencies({
         appInit: { waitForApp: async () => appReady },
-        openSettingsModal: (options) => { opened.push(options); return true; }
+        openSettingsModal: (options) => { opened.push(options); return true; },
+        openRemindersModal: () => { remindersOpened.push(true); }
     });
     const endReplayTest = () => {
         sessionStorage.removeItem(REPLAY_KEY);
         document.documentElement.classList.remove('mc-first-run');
-        setNotificationsDependencies({ appInit: window.appInit || null, openSettingsModal: null });
+        setNotificationsDependencies({ appInit: window.appInit || null, openSettingsModal: null, openRemindersModal: null });
         opened.length = 0;
+        remindersOpened.length = 0;
     };
 
     await test('a notice on screen when the page goes away is saved with what it needs to come back', () => {
@@ -1684,6 +1687,24 @@ export async function runNotificationsTests(resultsDiv) {
             await new Promise(r => setTimeout(r, REPLAY_UI.NOTIFICATION_FADE + 50));
             if (JSON.stringify(opened) !== JSON.stringify([{ section: 'plugins' }])) throw new Error('button should open Settings on Plugins: ' + JSON.stringify(opened));
             if (await n.replayInterruptedNotices() !== 0) throw new Error('a second call should show nothing');
+        } finally { endReplayTest(); }
+    });
+
+    await test('a notice whose button opens Reminders comes back with it, and the button opens Reminders', async () => {
+        try {
+            replayDeps();
+            createNotificationContainer();
+            sessionStorage.setItem(REPLAY_KEY, JSON.stringify({ savedAt: Date.now(), notices: [
+                { message: 'Back to Reminders', type: 'info', replayAction: { type: 'openReminders', label: 'Reminders' } }
+            ] }));
+            const n = new window.MiniCycleNotifications();
+            if (await n.replayInterruptedNotices() !== 1) throw new Error('not shown');
+            const btn = [...document.querySelectorAll('#notification-container .notification')]
+                .find(el => el.textContent.includes('Back to Reminders'))?.querySelector('.notification-action-btn');
+            if (btn?.textContent !== 'Reminders') throw new Error('button missing');
+            btn.click();
+            await new Promise(r => setTimeout(r, REPLAY_UI.NOTIFICATION_FADE + 50));
+            if (remindersOpened.length !== 1) throw new Error('should open the Reminders window');
         } finally { endReplayTest(); }
     });
 

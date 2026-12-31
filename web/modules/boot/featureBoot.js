@@ -155,7 +155,8 @@ export async function bootEarlyDeps(deps, coreResult) {
       safeAddEventListener: GlobalUtils.safeAddEventListener,
       // Settings (settingsManager, api 'ui') loads later in this phase; it is
       // read when a notice that came back after a reload has its button pressed.
-      openSettingsModal: (options) => deps.ui?.openSettingsModal?.(options)
+      openSettingsModal: (options) => deps.ui?.openSettingsModal?.(options),
+      openRemindersModal: () => deps.features?.reminderManager?.openRemindersModal?.()
     });
 
     notifications = new notificationsMod.MiniCycleNotifications();
