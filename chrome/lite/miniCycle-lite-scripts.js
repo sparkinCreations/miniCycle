@@ -785,6 +785,7 @@ function setupModeSelector() {
       if (modeChanged) {
         saveUndoState('autoReset');
         undoStack[undoStack.length - 1].mode = previousMode;
+        undoStack[undoStack.length - 1].modeStep = true;
       }
       prepareSound('reset'); // the reset follows this tap by a moment
       checkForAutoReset();
@@ -4805,7 +4806,8 @@ function saveUndoState(action, tasksOverride) {
     action: action,
     timestamp: Date.now(),
     tasks: tasksOverride || getCurrentTasksState(),
-    stats: getStatsState()
+    stats: getStatsState(),
+    mode: getCurrentCycleMode() // see restoreModeForStep
   };
   
   undoStack.push(state);
@@ -4909,6 +4911,26 @@ function updateUndoRedoButtons() {
 
 // ✅ ADD these missing functions:
 
+// Every undo step remembers the mode it was made in. Undo and Redo go back
+// to that mode in two cases:
+//  - the step WAS a change of mode (a finished list switched to Auto Cycle,
+//    which resets it): undoing the reset undoes the switch;
+//  - the list as restored is finished, and the mode is now Auto Cycle but was
+//    not then. A finished list never sits in Auto Cycle otherwise, and there
+//    is no button there to move it on. (Reported: finish a cycle in Manual
+//    Cycle, check a task, switch to Auto Cycle, Undo twice.)
+// Otherwise the mode is left alone: someone who changed mode on purpose and
+// then undoes a check keeps the mode they chose.
+function restoreModeForStep(state) {
+  if (!state || !state.mode || !_applyModeFromUndo) return;
+  var now = getCurrentCycleMode();
+  if (state.mode === now) return;
+  var wasAuto = state.mode === 'auto' || state.mode === 'auto-cycle';
+  if (state.modeStep || (!wasAuto && allTasksCompleteInAutoMode())) {
+    _applyModeFromUndo(state.mode);
+  }
+}
+
 function performUndo() {
   if (undoStack.length === 0) {
     showNotification('Nothing to undo', 'info');
@@ -4924,20 +4946,21 @@ function performUndo() {
     action: 'redo',
     timestamp: Date.now(),
     tasks: getCurrentTasksState(),
-    stats: getStatsState()
+    stats: getStatsState(),
+    mode: getCurrentCycleMode()
   };
   redoStack.push(currentState);
   
   // Get previous state
   var previousState = undoStack.pop();
   
-  // A step that was a change of mode: Redo will need the mode it is in now.
-  if (previousState.mode) currentState.mode = getCurrentCycleMode();
+  // A step that was a change of mode: Redo is one too.
+  if (previousState.modeStep) currentState.modeStep = true;
 
   // Restore previous state
   restoreTasksState(previousState.tasks);
   restoreStatsState(previousState.stats);
-  if (previousState.mode && _applyModeFromUndo) _applyModeFromUndo(previousState.mode);
+  restoreModeForStep(previousState);
   
   // Update UI
   updateUndoRedoButtons();
@@ -4960,19 +4983,20 @@ function performRedo() {
     action: 'undo',
     timestamp: Date.now(),
     tasks: getCurrentTasksState(),
-    stats: getStatsState()
+    stats: getStatsState(),
+    mode: getCurrentCycleMode()
   };
   undoStack.push(currentState);
   
   // Get next state
   var nextState = redoStack.pop();
   
-  if (nextState.mode) currentState.mode = getCurrentCycleMode();
+  if (nextState.modeStep) currentState.modeStep = true;
 
   // Restore next state
   restoreTasksState(nextState.tasks);
   restoreStatsState(nextState.stats);
-  if (nextState.mode && _applyModeFromUndo) _applyModeFromUndo(nextState.mode);
+  restoreModeForStep(nextState);
   
   // Update UI
   updateUndoRedoButtons();
