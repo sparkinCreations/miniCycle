@@ -1535,8 +1535,17 @@ test('undo across a change of mode: a finished list is never left sitting in Aut
     assert(!(redo2[0] === 'auto-cycle' && redo2[1] === '111'), 'never a finished list in Auto Cycle');
 
     // The other way round: a cycle finished in Auto Cycle, then a switch to
-    // Manual Cycle. Undo gives a finished list in Manual Cycle, which has its button.
+    // Manual Cycle. Undo takes back the last check and its cycle, and stays in
+    // Manual Cycle, which has a button whatever the list holds.
     const second = await open({ mode: 'auto-cycle', tasks: [{ text: 'One' }] });
+    await checkTask(second.page, 0);
+    await second.page.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
+    await setMode(second.page, 'manual-cycle');
+    await second.page.locator('#undo-btn').click();
+    const st = await getState(second.page);
+    assertEqual([await second.page.evaluate(() => document.getElementById('mode-selector').value), checkedPattern(st), st.cycles, await second.page.locator('#completeAll').isVisible()],
+        ['manual-cycle', '0', 0, true], 'Auto Cycle then Manual Cycle then Undo: the check and its cycle go, the mode stays, and the button is there');
+});
     await checkTask(second.page, 0);
     await second.page.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
     await setMode(second.page, 'manual-cycle');
