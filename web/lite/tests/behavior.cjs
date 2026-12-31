@@ -1502,6 +1502,51 @@ test('add tasks: a character count appears as a task nears its limit, and goes w
     assertEqual(await count(), { shown: false, text: '', red: false }, 'gone once the task is added and the box is empty');
 });
 
+// Reported by the owner, on the release that claimed to have fixed it: finish
+// a cycle in Manual Cycle, check a task, switch to Auto Cycle, Undo twice. The
+// second Undo put back the finished list, in Auto Cycle, where nothing resets
+// it and there is no button: stuck. (The earlier fix only covered a reset
+// caused BY the switch.) Every undo step now remembers its mode.
+test('undo across a change of mode: a finished list is never left sitting in Auto Cycle, and a mode chosen on purpose is kept', async ({ open }) => {
+    const { page } = await open({ mode: 'manual-cycle', tasks: [{ text: 'One' }, { text: 'Two' }, { text: 'Three' }] });
+    const seen = async () => { const st = await getState(page); return [await page.evaluate(() => document.getElementById('mode-selector').value), checkedPattern(st), st.cycles]; };
+    await page.locator('#completeAll').click();                       // Complete All
+    await page.locator('#completeAll').click();                       // Start New Cycle
+    await page.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
+    await checkTask(page, 0);
+    await setMode(page, 'auto-cycle');
+    assertEqual(await seen(), ['auto-cycle', '100', 1], 'the reported steps, before Undo');
+
+    await page.locator('#undo-btn').click();
+    assertEqual(await seen(), ['auto-cycle', '000', 1], 'Undo 1: the check goes; the mode chosen on purpose stays');
+    await page.locator('#undo-btn').click();
+    assertEqual(await seen(), ['manual-cycle', '111', 0], 'Undo 2: the finished list comes back in the mode it was finished in');
+    assertEqual((await page.locator('#completeAll').textContent()).trim(), 'Start New Cycle', 'with its button, so it is not stuck');
+    await page.waitForTimeout(1800);
+    assertEqual(await seen(), ['manual-cycle', '111', 0], 'and nothing resets behind it');
+
+    // Redo walks forward again without leaving a finished list in Auto Cycle.
+    await page.locator('#redo-btn').click();
+    const redo1 = await seen();
+    assertEqual([redo1[1], redo1[2]], ['000', 1], 'Redo 1: the new cycle again');
+    await page.locator('#redo-btn').click();
+    const redo2 = await seen();
+    assertEqual([redo2[1], redo2[2]], ['100', 1], 'Redo 2: the check again');
+    assert(!(redo2[0] === 'auto-cycle' && redo2[1] === '111'), 'never a finished list in Auto Cycle');
+
+    // The other way round: a cycle finished in Auto Cycle, then a switch to
+    // Manual Cycle. Undo takes back the last check and its cycle, and stays in
+    // Manual Cycle, which has a button whatever the list holds.
+    const second = await open({ mode: 'auto-cycle', tasks: [{ text: 'One' }] });
+    await checkTask(second.page, 0);
+    await second.page.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
+    await setMode(second.page, 'manual-cycle');
+    await second.page.locator('#undo-btn').click();
+    const st = await getState(second.page);
+    assertEqual([await second.page.evaluate(() => document.getElementById('mode-selector').value), checkedPattern(st), st.cycles, await second.page.locator('#completeAll').isVisible()],
+        ['manual-cycle', '0', 0, true], 'Auto Cycle then Manual Cycle then Undo: the check and its cycle go, the mode stays, and the button is there');
+});
+
 // Manual Cycle waits on one press, and the button for it only changed its words.
 test('manual cycle: Start New Cycle wears the cycle arrow, pulses when it is ready, and turns when pressed', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });
