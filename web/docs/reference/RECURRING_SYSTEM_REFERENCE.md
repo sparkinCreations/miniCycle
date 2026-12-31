@@ -2,7 +2,7 @@
 
 **Version 1.6 | For miniCycle v2.023+ Users & Developers**
 
-**Last verified:** Nov 10 2026
+**Last verified:** Dec 31 2026 (Uncheck when due, pin no longer pauses)
 
 > **For current version, see [PROJECT_STATS.md](../PROJECT_STATS.md).** Code snippets in this guide are simplified pseudocode unless a file is named; the modules under `modules/recurring/` are the source of truth.
 
@@ -500,12 +500,55 @@ missed while paused, so a task paused for a month does not come back as a backlo
 settings (`recurringSettingsApplicator`) preserves the flag. The selected task's summary shows
 "Paused — will not recur until resumed" in place of "Appears in…"; the schedule line stays.
 
-**Pinned = paused, derived (Oct 2026).** A recurring task whose instance is in the list and set NOT
-to clear in the current mode (Clear on Reset / Marked for Clearing off — 📌) never leaves the list,
-and the watcher never spawns a template whose instance is present, so the pin already holds the
-schedule. The panel shows it: `getRecurringPauseState(routine, template)` in `recurringTemplate.js`
-returns `'manual'` (the user's `paused` flag — always wins), `'pinned'` (`isRecurringPinned`), or
-`null`. Nothing is stored for the pin, so unpinning ends it on its own.
+**Uncheck when due (Dec 2026, the owner's call).** A recurring task whose instance is still in the
+list when its next occurrence comes — checked but not yet cleared by a reset or To-Do's Clear, or
+pinned — used to stay as it was: the watcher never touches a template whose instance is present.
+Now `spawnDueTasks` (`recurringWatcher.js`), for a template whose `recurringSettings.uncheckWhenDue`
+is not `false` (missing = on), passes the same gates as a spawn (not paused, not finished, count not
+exhausted, due; the live watch's pattern check is asked about the list *without* the instance) and
+then **takes the occurrence in place**: `buildTemplateUpdate` (counted, next one scheduled) and, if
+the instance is checked, unchecks it in the same system write (no Undo step), logging
+`recurring_tasks_unchecked`. An unchecked instance just keeps waiting, but its occurrence is still
+taken, so checking it off later does not uncheck it straight away. Catch-up names both groups in one
+notice (`notify.recurringMissedAddedNamed` · `notify.recurringUncheckedNamed`); the live watch, which
+adds silently, shows a notice only for unchecked ones. Missed several times, it is unchecked once,
+like a spawn. The switch is per task, in the form's More options ("Uncheck recurring tasks still
+in the list when due", `#recur-uncheck-when-due`); *Set as Default* carries it to new recurring tasks,
+and `normalizeRecurringSettings` keeps it. Unchecking leaves Stats, History completions and the Task
+Timer's recorded time alone (a system write; the timer's `taskUncompleted` handler only acts on a reset).
+
+**The settings form, reordered (Dec 2026, the owner's redesign).** Repeat comes first and the chosen
+frequency's own picker shows under it straight away: the week's days, biweekly's two weeks,
+Monthly's **Repeat on** choice (two radios, `#monthly-specific-days` / `#monthly-week-of-month`,
+which were two checkboxes), Yearly's months. *On specific dates* is the Repeat list's last choice
+(`RECUR_SPECIFIC_DATES_CHOICE`): picking it ticks the hidden `#recur-specific-dates` box, whose
+handler shows the date list, and the saved schedule keeps the last real frequency
+(`select.dataset.lastFrequency`), so nothing about the stored shape changed. The other "Choose
+specific …" boxes are hidden records too: the builder now reads "some were picked" (`days.length >
+0`, months picked) and an empty pick saves exactly what an unticked box did. *More options*
+(`#toggle-advanced-settings`, a quiet line with `aria-expanded`) opens `#recur-more-options`: Recur
+indefinitely / count / until, Uncheck when due, Set as default; `scheduleUsesAdvancedOptions` opens
+it for a loaded schedule only when one of those is set. Form, setup and the round trip are pinned
+in `recurringPanelForm.tests.js` and `recurringPanelSetup.tests.js`.
+
+**Telling returning users (Dec 2026).** `recurringUncheckIntro.js` works out once, at
+`setupRecurringWatcher`, whether a user had recurring tasks (or had read the recurring explanation)
+before the change, and whether one was pinned: `settings.recurringUncheckIntro = { introOwed, pinOwed }`.
+A first activation by someone new records `{ false, false }`. The news is said once, on whichever
+comes first: under the first notice that unchecks (`notify.recurringUncheckIntro`, plus
+`notify.recurringPinIntro` when a pinned task was among them), or in the ⓘ note of the next task they
+make recurring, which opens for it. Each part is marked said in the write that shows it.
+
+**Pinned = paused — only with Uncheck when due off (Oct 2026; narrowed Dec 2026).** A recurring task
+whose instance is in the list and set NOT to clear in the current mode (Clear on Reset / Marked for
+Clearing off — 📌) never leaves the list. Until Dec 2026 that always held its schedule, since the
+watcher never spawns a template whose instance is present. Now the watcher unchecks it when due
+(above), so a pin holds the schedule only for a template with `recurringSettings.uncheckWhenDue ===
+false`. The panel shows that: `getRecurringPauseState(routine, template)` in `recurringTemplate.js`
+returns `'manual'` (the user's `paused` flag — always wins), `'pinned'` (`isRecurringPinned` AND
+Uncheck when due off), or `null`. With Uncheck when due on, a pinned task is not paused and its pause
+switch is the ordinary one; the pin notices say it stays and is unchecked when due
+(`notify.recurringPinnedUnchecks`). Nothing is stored for the pin, so unpinning ends it on its own.
 
 **A recurring pin holds in every mode.** A normal task keeps a separate Clear on Reset (cycle modes)
 and Marked for Clearing (To-Do) choice; a recurring task does not, because a pause must not switch

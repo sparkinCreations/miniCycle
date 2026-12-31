@@ -227,6 +227,30 @@ export async function runRecurringPanelFormTests(resultsDiv) {
         } finally { unmount(); }
     });
 
+    // Uncheck when due (Dec 2026): read on Apply, shown when editing, back on
+    // when cleared, and Advanced opens for a task that has it off.
+    await test('Uncheck when due: read, filled in, cleared to on, and it opens Advanced when off', () => {
+        const deps = mount(
+            '<select id="recur-frequency"><option value="daily" selected>daily</option></select>' +
+            '<input type="checkbox" id="recur-indefinitely" checked>' +
+            '<input type="checkbox" id="recur-uncheck-when-due" checked>'
+        );
+        try {
+            const box = deps.getElementById('recur-uncheck-when-due');
+            if (mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} }).uncheckWhenDue !== true) throw new Error('on: should read true');
+            box.checked = false;
+            if (mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} }).uncheckWhenDue !== false) throw new Error('off: should read false');
+            mod.populateRecurringFormWithSettings(deps, { frequency: 'daily', indefinitely: true });
+            if (box.checked !== true) throw new Error('missing (an older task) shows as on');
+            mod.populateRecurringFormWithSettings(deps, { frequency: 'daily', indefinitely: true, uncheckWhenDue: false });
+            if (box.checked !== false) throw new Error('off shows as off');
+            mod.clearRecurringForm(deps, { selectedYearlyDays: {} });
+            if (box.checked !== true) throw new Error('cleared form: on');
+            if (mod.scheduleUsesAdvancedOptions({ frequency: 'daily', indefinitely: true, uncheckWhenDue: false }) !== true) throw new Error('off should open Advanced');
+            if (mod.scheduleUsesAdvancedOptions({ frequency: 'daily', indefinitely: true }) !== false) throw new Error('on alone should not');
+        } finally { unmount(); }
+    });
+
     await test('Finite count mode reads count input', () => {
         const deps = mount(
             '<select id="recur-frequency"><option value="daily" selected>daily</option></select>' +
@@ -495,14 +519,70 @@ export async function runRecurringPanelFormTests(resultsDiv) {
         } finally { unmount(); }
     });
 
-    await test('scheduleUsesAdvancedOptions: days, months and a limited duration open Advanced; a plain daily does not', () => {
+    // Dec 2026: days, months and patterns show with their frequency, so only
+    // what lives in More options opens it.
+    await test('scheduleUsesAdvancedOptions: a limited duration or Uncheck when due off opens More options; days and months no longer do', () => {
         const f = mod.scheduleUsesAdvancedOptions;
         if (f({ frequency: 'daily', indefinitely: true })) throw new Error('plain daily');
-        if (!f({ frequency: 'weekly', indefinitely: true, weekly: { days: ['Mon'] } })) throw new Error('weekly days');
+        if (f({ frequency: 'weekly', indefinitely: true, weekly: { days: ['Mon'] } })) throw new Error('weekly days show without it');
         if (!f({ frequency: 'daily', indefinitely: false, count: 3 })) throw new Error('limited duration');
-        if (!f({ frequency: 'yearly', indefinitely: true, yearly: { months: [4] } })) throw new Error('yearly months');
-        if (f({ frequency: 'weekly', specificDates: { enabled: true }, weekly: { days: ['Mon'] } })) throw new Error('specific dates hide Advanced');
+        if (f({ frequency: 'yearly', indefinitely: true, yearly: { months: [4] } })) throw new Error('yearly months show without it');
+        if (!f({ frequency: 'daily', indefinitely: true, uncheckWhenDue: false })) throw new Error('uncheck when due off');
+        if (f({ frequency: 'weekly', specificDates: { enabled: true }, indefinitely: false })) throw new Error('dates: duration does not apply');
+        if (!f({ frequency: 'weekly', specificDates: { enabled: true }, uncheckWhenDue: false })) throw new Error('dates: uncheck when due off');
         if (f(null)) throw new Error('null');
+    });
+
+    await test('Picked days count as specific days without the old checkbox; none picked is "from today", as before', () => {
+        const deps = mount(
+            '<select id="recur-frequency"><option value="weekly" selected>weekly</option></select>' +
+            '<input type="checkbox" id="recur-indefinitely" checked>' +
+            '<input type="checkbox" id="weekly-specific-days">' +
+            '<div class="weekly-day-box" data-day="Mon"></div><div class="weekly-day-box" data-day="Thu"></div>'
+        );
+        try {
+            let s = mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} });
+            if (s.weekly.useSpecificDays !== false || s.weekly.days.length !== 0) throw new Error(`none: ${JSON.stringify(s.weekly)}`);
+            sandbox.querySelector('[data-day="Mon"]').classList.add('selected');
+            s = mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} });
+            if (s.weekly.useSpecificDays !== true || s.weekly.days.join() !== 'Mon') throw new Error(`picked: ${JSON.stringify(s.weekly)}`);
+        } finally { unmount(); }
+    });
+
+    await test('Monthly: day(s) chosen with none picked is the same date each month; the pattern choice saves the pattern', () => {
+        const deps = mount(
+            '<select id="recur-frequency"><option value="monthly" selected>monthly</option></select>' +
+            '<input type="checkbox" id="recur-indefinitely" checked>' +
+            '<input type="radio" name="m" id="monthly-specific-days" checked><input type="radio" name="m" id="monthly-week-of-month">' +
+            '<input type="checkbox" id="monthly-last-day">' +
+            '<div class="monthly-day-box" data-day="15"></div>' +
+            '<select id="monthly-week-ordinal"><option value="2" selected>2</option></select><select id="monthly-week-day"><option value="Tue" selected>Tue</option></select>'
+        );
+        try {
+            let s = mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} });
+            if (s.monthly.useSpecificDays || s.monthly.useWeekOfMonth) throw new Error(`none: ${JSON.stringify(s.monthly)}`);
+            sandbox.querySelector('[data-day="15"]').classList.add('selected');
+            s = mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} });
+            if (!s.monthly.useSpecificDays || s.monthly.days.join() !== '15') throw new Error(`days: ${JSON.stringify(s.monthly)}`);
+            sandbox.querySelector('#monthly-week-of-month').checked = true;
+            s = mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} });
+            if (s.monthly.useSpecificDays || !s.monthly.useWeekOfMonth || s.monthly.weekOfMonth?.day !== 'Tue') throw new Error(`pattern: ${JSON.stringify(s.monthly)}`);
+        } finally { unmount(); }
+    });
+
+    await test('"On specific dates" saves the dates and keeps the last real frequency', () => {
+        const deps = mount(
+            '<select id="recur-frequency"><option value="weekly">weekly</option><option value="specific-dates" selected>dates</option></select>' +
+            '<input type="checkbox" id="recur-indefinitely" checked>' +
+            '<input type="checkbox" id="recur-specific-dates" checked>' +
+            '<div id="specific-date-list"><input type="date" value="2027-01-08"></div>'
+        );
+        try {
+            sandbox.querySelector('#recur-frequency').dataset.lastFrequency = 'weekly';
+            const s = mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} });
+            if (s.frequency !== 'weekly') throw new Error(`frequency=${s.frequency}`);
+            if (!s.specificDates.enabled || s.specificDates.dates.join() !== '2027-01-08') throw new Error(JSON.stringify(s.specificDates));
+        } finally { unmount(); }
     });
 
     await test('build → populate → build round-trip preserves count', () => {

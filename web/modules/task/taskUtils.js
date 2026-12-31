@@ -28,6 +28,7 @@
 import { createDIModule, optional } from '../core/diBase.js';
 import { buildRecurringTemplate } from '../recurring/recurringTemplate.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { bindLabel } from '../labels/labelBinding.js';
 import { scrollBehavior } from '../utils/motionPreference.js';
 import { autoClearFields, getActiveRoutineId, getAutoClearMode, getAutoClearSettings, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { priorityFields, isPriorityLevel } from '../utils/priorityLevel.js';
@@ -38,7 +39,8 @@ import {
     DEFAULT_REMINDERS,
     DOM_IDS,
     DOM_SELECTORS,
-    DOM_CLASSES
+    DOM_CLASSES,
+    LABEL_BINDING
 } from '../core/constants.js';
 
 // ============================================================================
@@ -542,7 +544,8 @@ export function setTaskName(taskItem, name) {
         else taskLabel.insertBefore(document.createTextNode(name), first);
     }
     const checkbox = taskItem.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
-    checkbox?.setAttribute('aria-label', getLabel('action.markTaskComplete', { vars: { name } }));
+    // Re-bound with the new name, so a theme switch keeps it (labels/labelBinding.js).
+    bindLabel(checkbox, LABEL_BINDING.ARIA, 'action.markTaskComplete', { vars: { name } });
     const { completed, overdue, recurring } = rowTaskStatus(taskItem);
     const opts = { name, recurring };
     if (overdue) opts.status = getLabel('nav.overdue');

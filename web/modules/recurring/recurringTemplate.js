@@ -42,11 +42,13 @@ export const RECURRING_TEMPLATE_SCHEMA_VERSION = 2;
  * instance is in the list and set NOT to clear in the current mode (the 📌
  * state you get by switching off "Clear on Reset" / "Marked for Clearing").
  *
- * A pinned instance never leaves the list, and the watcher never spawns a
- * template whose instance is already there, so pinning already stops the
- * schedule. This makes that visible. It is DERIVED, never stored: unpinning
- * ends it with nothing to clear, and it follows the per-mode autoClear key, so
- * a task pinned in a cycle mode is not pinned in To-Do unless set there too.
+ * A pinned instance never leaves the list. Until Dec 2026 that always stopped
+ * its schedule, since the watcher never spawns a template whose instance is
+ * there; now the watcher unchecks it when due instead (uncheckWhenDue), and
+ * only a task with that switched off is held — see getRecurringPauseState.
+ * It is DERIVED, never stored: unpinning ends it with nothing to clear, and it
+ * follows the per-mode autoClear key, so a task pinned in a cycle mode is not
+ * pinned in To-Do unless set there too.
  *
  * @param {Object|null|undefined} routine
  * @param {string} templateId - the template's id, which its instance shares
@@ -65,8 +67,10 @@ export function isRecurringPinned(routine, templateId) {
  *              reads as a normal pause; unpin, and it stays paused until the
  *              user resumes it.
  *   'pinned' — not paused by the user, but pinned to the list (see
- *              isRecurringPinned). Unpinning ends it on its own; the resume
- *              control is shown inactive, because there is no pause to undo.
+ *              isRecurringPinned) with Uncheck when due switched off, so the
+ *              pin holds the schedule. Unpinning ends it on its own; the
+ *              resume control is shown inactive, because there is no pause to
+ *              undo. With Uncheck when due on (the default) a pin is not a pause.
  *   null     — neither.
  *
  * Resuming a 'manual' pause while pinned clears the user's pause; the panel
@@ -79,7 +83,11 @@ export function isRecurringPinned(routine, templateId) {
 export function getRecurringPauseState(routine, template) {
     if (!template) return null;
     if (template.paused === true) return 'manual';
-    return isRecurringPinned(routine, template.id) ? 'pinned' : null;
+    // Dec 2026 (the owner's call): a pin no longer pauses. A pinned task is
+    // unchecked when due (recurringWatcher); only one with Uncheck when due
+    // switched off still has its schedule held by the pin, as before.
+    const holdsSchedule = template.recurringSettings?.uncheckWhenDue === false;
+    return holdsSchedule && isRecurringPinned(routine, template.id) ? 'pinned' : null;
 }
 
 /**

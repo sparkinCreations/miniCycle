@@ -437,11 +437,24 @@ export async function runRecurringPanelTests(resultsDiv) {
     });
 
     // ── Pinned to the list: paused by the pin, not by the user ──────────────
-    const pinnedRig = ({ paused }) => {
+    // A pin holds the schedule only with Uncheck when due switched off (Dec
+    // 2026); these tests are that case. uncheckWhenDue on: see the next test.
+    const pinnedRig = ({ paused, uncheckWhenDue = false }) => {
         const rig = pauseRig({ paused });
         rig.state.data.routine.c1.tasks = [{ id: 'r', text: 'Rent', recurring: true, autoClear: { cycle: false, todo: true } }];
+        const template = rig.state.data.routine.c1.recurringTemplates.r;
+        template.recurringSettings = { ...(template.recurringSettings || {}), uncheckWhenDue };
         return rig;
     };
+
+    await test('with Uncheck when due on (the default), a pinned template is not shown paused', async () => {
+        const { state } = pinnedRig({ paused: false, uncheckWhenDue: true });
+        const routine = state.data.routine.c1;
+        const row = new RecurringPanelManager().createRecurringTaskItem(routine.recurringTemplates.r, routine);
+        if (row.classList.contains('recurring-paused')) throw new Error('a pin no longer pauses');
+        const btn = row.querySelector('.recurring-pause-btn');
+        if (btn.getAttribute('aria-disabled') === 'true' || btn.getAttribute('aria-pressed') === 'true') throw new Error('the pause switch should be the usual, working one');
+    });
 
     await test('a pinned template renders paused with a faded, still-focusable resume control', async () => {
         const { state } = pinnedRig({ paused: false });

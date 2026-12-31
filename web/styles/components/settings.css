@@ -194,7 +194,7 @@
 .toggle-switch {
     position: relative;
     display: inline-block;
-    width: 44px;
+    width: var(--toggle-switch-width);
     height: 24px;
     flex-shrink: 0;
 }
@@ -219,7 +219,8 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: var(--theme-input-border);
+    /* Off: a filled grey track (variables.css --toggle-off-track). */
+    background-color: var(--toggle-off-track);
     transition: var(--transition-normal);
     border-radius: var(--radius-24);
 }
@@ -237,8 +238,13 @@
     box-shadow: var(--shadow-xs);
 }
 
+/* On: the action colour (the Apply button's), the same white knob. An edge
+   drawn inside the track (a border would move the knob's positioning box):
+   the blue alone read 2.79:1 against the light glass and 2.84:1 in dark mode
+   (Dec 2026, measured); with it the switch clears 3:1 on both. */
 .toggle-switch input:checked + .toggle-slider {
-    background-color: var(--color-primary);
+    background-color: var(--btn-primary-bg);
+    box-shadow: inset 0 0 0 2px var(--toggle-edge);
 }
 
 .toggle-switch input:checked + .toggle-slider:before {
@@ -247,6 +253,10 @@
 
 .toggle-switch input:focus-visible + .toggle-slider {
     box-shadow: 0 0 0 2px var(--accent-color, var(--color-primary));
+}
+
+.toggle-switch input:checked:focus-visible + .toggle-slider {
+    box-shadow: inset 0 0 0 2px var(--toggle-edge), 0 0 0 2px var(--accent-color, var(--color-primary));
 }
 
 /* =============================================================================

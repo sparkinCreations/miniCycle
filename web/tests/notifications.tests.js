@@ -1582,6 +1582,22 @@ export async function runNotificationsTests(resultsDiv) {
         }
     });
 
+    // === THE RECURRING NOTICE TELLS A RETURNING USER ABOUT UNCHECK WHEN DUE ===
+    await test('the recurring notice opens its note with the news when owed, and not otherwise', async () => {
+        const { getLabel: bareLabel } = await import('../modules/labels/labelResolver.js');
+        const n = new window.MiniCycleNotifications();
+        n.educationalTips.isTipDismissed = () => true;     // a returning user has read the explanation
+        n.educationalTips.dismissTip = () => {};
+        const wrap = document.createElement('div');
+        wrap.innerHTML = n.createRecurringNotificationWithTip('t1', 'Daily', 'indefinitely', 'Water plants', { uncheckIntro: true });
+        const note = wrap.querySelector('.recurring-info-note, [id^="recurring-info-note"]') || wrap.querySelector('p');
+        if (!note || note.hidden) throw new Error('the note should start open');
+        if (!note.textContent.includes(bareLabel('notify.recurringUncheckIntroOff'))) throw new Error(`note: ${note.textContent}`);
+        wrap.innerHTML = n.createRecurringNotificationWithTip('t1', 'Daily', 'indefinitely', 'Water plants');
+        const plain = wrap.querySelector('.recurring-info-note, [id^="recurring-info-note"]') || wrap.querySelector('p');
+        if (!plain.hidden) throw new Error('without the news it stays collapsed for a returning user');
+    });
+
     // === NOTIFICATIONS A RELOAD CUT OFF COME BACK (Dec 2026) ===
     // What is on screen when the page goes away is saved (pagehide) and shown
     // again for UI_TIMEOUTS.NOTICE_REPLAY once the reloaded app is up.

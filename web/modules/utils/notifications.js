@@ -1618,10 +1618,15 @@ async setDefaultPosition(notificationContainer) {
    * (settings.dismissedEducationalTips), so whoever closed that tip starts
    * collapsed.
    */
-  createRecurringNotificationWithTip(assignedTaskId, frequency, pattern, taskText = '') {
+  createRecurringNotificationWithTip(assignedTaskId, frequency, pattern, taskText = '', { uncheckIntro = false } = {}) {
     const tipId = 'recurring-cycle-explanation';
-    const tipText = getLabel('notify.recurringTipExplanation');
-    const firstTime = !this.educationalTips.isTipDismissed(tipId);
+    // A returning user's first recurring task after Uncheck when due arrived
+    // (Dec 2026, recurringUncheckIntro): the note opens, saying it is new and
+    // where to turn it off.
+    const tipText = uncheckIntro
+      ? getLabel('notify.recurringTipWithUncheckIntro', { vars: { explanation: getLabel('notify.recurringTipExplanation'), intro: getLabel('notify.recurringUncheckIntroOff') } })
+      : getLabel('notify.recurringTipExplanation');
+    const firstTime = uncheckIntro || !this.educationalTips.isTipDismissed(tipId);
     if (firstTime) this.educationalTips.dismissTip(tipId);
     const infoLabel = getLabel('notify.recurringInfoAria');
 

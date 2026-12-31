@@ -325,6 +325,7 @@ var BOOT_CRITICAL = [
   './modules/labels/defaultLabels.js',
   './modules/labels/themes.js',
   './modules/labels/themeWords.js',
+  './modules/labels/labelBinding.js',
   // Boot-graph modules that were drifting out of precache — they are statically
   // imported during boot, so without precache they only live in the DYNAMIC
   // cache, which iOS evicts; once evicted, offline boot dies with "Importing

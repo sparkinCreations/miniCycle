@@ -48,9 +48,10 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
+import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS, LABEL_BINDING } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLabel, getIcon } from '../labels/labelResolver.js';
+import { bindLabel, unbindLabel } from '../labels/labelBinding.js';
 import { themeNotice, cycleCompleteMarkHtml, clearMarkHtml } from '../utils/themeIcon.js';
 import { announce } from '../utils/announce.js';
 import { applyTaskStatusLabel } from '../task/taskUtils.js';
@@ -591,15 +592,23 @@ export function animateProgressBarEmpty() {
 function describeProgress(progressBar, done, total) {
     const track = progressBar.parentElement;
     if (total <= 0) {
+        unbindLabel(progressBar, LABEL_BINDING.VALUETEXT);
         progressBar.removeAttribute('aria-valuetext');
-        track?.removeAttribute('title');
+        if (track) {
+            unbindLabel(track, LABEL_BINDING.TITLE);
+            track.removeAttribute('title');
+        }
         return;
     }
-    const text = getLabel('accessibility.routineProgress', {
-        vars: { done, total, taskWord: getLabel('noun.task', { count: total }), percent: Math.round((done / total) * 100) }
-    });
-    progressBar.setAttribute('aria-valuetext', text);
-    track?.setAttribute('title', text);
+    // Bound (labels/labelBinding.js): "1 of 2 habits done" names the theme's
+    // noun, so a theme switch re-resolves it. The noun is a label-valued var
+    // (singular or plural for the total), never the resolved word.
+    const label = {
+        vars: { done, total, percent: Math.round((done / total) * 100) },
+        labelVars: { taskWord: { key: 'noun.task', count: total } }
+    };
+    bindLabel(progressBar, LABEL_BINDING.VALUETEXT, 'accessibility.routineProgress', label);
+    if (track) bindLabel(track, LABEL_BINDING.TITLE, 'accessibility.routineProgress', label);
 }
 
 /**

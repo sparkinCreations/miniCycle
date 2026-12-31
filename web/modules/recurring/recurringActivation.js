@@ -15,6 +15,7 @@ import {
     DATA_SELECTORS, DOM_CLASSES, UI_TIMEOUTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { buildRecurringTemplate, withoutBiweeklyStart } from './recurringTemplate.js';
+import { ensureUncheckIntro, markUncheckIntroSaid, readUncheckIntro } from './recurringUncheckIntro.js';
 import { autoClearFields, getActiveRoutineId, getAutoClear, getRoutine, setAutoClearSettings } from '../utils/cycleMode.js';
 import { priorityFields } from '../utils/priorityLevel.js';
 import { applyTaskStatusLabel, setTaskRecurringState } from '../task/taskUtils.js';
@@ -175,6 +176,11 @@ export async function handleRecurringTaskActivation(task, taskContext, button = 
             : withoutBiweeklyStart(defaultSettings)
     ));
 
+    // A returning user hears once that recurring tasks still in the list are
+    // now unchecked when due (recurringUncheckIntro): here, if the schedule has
+    // not said it first. Read before the write, which marks it said.
+    const uncheckIntro = readUncheckIntro(Deps.AppState?.get?.()?.settings)?.introOwed === true;
+
     // Commit state FIRST (single source of truth), then sync DOM
     assertInjected('updateAppState', Deps.updateAppState);
     await Deps.updateAppState(draft => {
@@ -185,6 +191,11 @@ export async function handleRecurringTaskActivation(task, taskContext, button = 
             console.warn('⚠️ No active cycle found in AppState for template creation');
             return;
         }
+
+        // Someone making their first recurring task before the boot-time
+        // check could run (a first session) meets the feature new: owes nothing.
+        ensureUncheckIntro(draft, { introOwed: false, pinOwed: false });
+        if (uncheckIntro) markUncheckIntroSaid(draft, 'introOwed');
 
         activateTaskRecurringState(
             currentCycleInState,
@@ -216,7 +227,7 @@ export async function handleRecurringTaskActivation(task, taskContext, button = 
     const pattern = normalizedSettings?.indefinitely ? getLabel('recurring.patternIndefinitely') : getLabel('recurring.patternLimited');
 
     if (Deps.notifications?.createRecurringNotificationWithTip) {
-        const notificationContent = Deps.notifications.createRecurringNotificationWithTip(assignedTaskId, frequency, pattern, task.text);
+        const notificationContent = Deps.notifications.createRecurringNotificationWithTip(assignedTaskId, frequency, pattern, task.text, { uncheckIntro });
 
         if (Deps.showNotificationWithTip) {
             // ✅ Pass trusted: true because createRecurringNotificationWithTip already escapes user content (task.text)

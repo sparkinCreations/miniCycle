@@ -691,7 +691,9 @@ export class ModeManager {
                 button: pickerBtn,
                 menu: pickerMenu,
                 getModeLabel: (mode) => this.getModeLabel(mode),
-                getItemTitle: (mode) => getLabel(MODE_HELP_KEYS[mode] || MODE_HELP_KEYS['auto-cycle'], { vars: themeWordVars() }),
+                // The label, not its text: the picker binds it, so a theme
+                // switch re-resolves the tooltip (labels/labelBinding.js).
+                getItemTitleLabel: (mode) => ({ key: MODE_HELP_KEYS[mode] || MODE_HELP_KEYS['auto-cycle'], themeWords: true }),
                 // The page dims and blurs behind it, as behind the + menu beside it.
                 onOpenChange: (open) => document.body.classList.toggle(DOM_CLASSES.MODE_PICKER_OPEN, open)
             });

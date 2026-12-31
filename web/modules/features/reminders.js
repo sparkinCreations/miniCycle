@@ -1679,9 +1679,8 @@ export class MiniCycleReminders {
         if (bellNote) bellNote.textContent = getLabel('reminders.bellNote');
         // "Browser" vs "System" notifications is a platform variant of the label;
         // the HTML carries the web wording as its fallback.
-        const browserLabel = this.deps.getElementById(DOM_IDS.BROWSER_NOTIFICATIONS)?.closest('label');
-        const labelText = browserLabel && [...browserLabel.childNodes].reverse().find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-        if (labelText) labelText.textContent = ` ${getLabel('reminders.browserNotifications')}\n`;
+        const browserName = this.deps.getElementById(DOM_IDS.BROWSER_NOTIFICATIONS_NAME);
+        if (browserName) browserName.textContent = getLabel('reminders.browserNotifications');
         const privacyText = this.deps.getElementById(DOM_IDS.PRIVACY_NOTICE_TEXT);
         if (privacyText) privacyText.textContent = getLabel('reminders.privacyNotice');
         const dueNote = this.deps.getElementById(DOM_IDS.DUE_DATES_NOTE);

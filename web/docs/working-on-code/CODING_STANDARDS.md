@@ -369,6 +369,31 @@ Each component file should follow this structure:
 - Create overly specific selectors (avoid `.parent .child .grandchild`)
 - Duplicate styles across components (extract to variables or utilities)
 
+### Toggles vs Checkboxes (Dec 2026, the owner's call)
+
+Both exist, and which one a control gets depends on **when its change takes effect**:
+
+- **Toggle** (`.settings-option` > `.toggle-switch` + `.settings-option-text`, settings.css): an
+  on/off setting that applies **the moment it is flipped** — Settings, Personalization, the
+  Reminders window, Themes → Dark Mode. There is no Save to press, so it must look like a switch.
+- **Checkbox**: a choice inside a **form that only applies when you press Apply / Save**
+  (the recurring settings form: Specific date(s), Recur indefinitely, Set as default, Uncheck
+  when due), and **picking items** from a list (task checkboxes, the recurring list, Cleared
+  Tasks, day pickers). A toggle there would promise an instant change the form does not make.
+
+The switch is **iPhone-style**: a white knob in both states, a filled grey track when off
+(`--toggle-off-track`) and the action colour when on, edged with `--toggle-edge`. Both are
+translucent so they keep 3:1 against any window colour (WCAG 1.4.11); the contrast suite measures
+every visible switch's edge in every dialog, light and dark.
+
+The same setting never has two looks: Dark Mode was a checkbox in Themes and a toggle in
+Settings until Dec 2026. A note under a toggle row that sits outside the row lines up with the
+name using `--toggle-row-indent`.
+
+A **chosen item** (a day, the selected task) uses the app's action colour or pale blue, never
+green: green means *done* in this app, and white on it is 3.13:1. Options in a window line up on
+the left; only a title, a hint and a summary are centred.
+
 ---
 
 ## 9. Label System
@@ -413,6 +438,39 @@ const label = getLabelOrFallback('custom.key', 'Default text');
 2. If lens-sensitive, add to `LENS_SENSITIVE_KEYS`
 3. Use `{varName}` syntax for dynamic content
 4. Import and use `getLabel()` in your module
+
+### Theme-Worded Labels: Bind Them (Dec 2026)
+
+A label that names the theme's noun ({taskOne}, {taskWord}, {cycleOne}, the
+Complete / Clear button names…) and is drawn by code — a row's checkbox name, a
+tooltip, a count line — must be drawn with `bindLabel()` from
+`labels/labelBinding.js`, not by setting the text yourself:
+
+```javascript
+import { bindLabel } from '../labels/labelBinding.js';
+import { LABEL_BINDING } from '../core/constants.js';
+
+bindLabel(checkbox, LABEL_BINDING.ARIA, 'action.markTaskComplete', { vars: { name } });
+bindLabel(desc, LABEL_BINDING.TEXT, 'focusMode.modeManualDesc', {
+    themeWords: true,                                                  // themeWordVars() at resolve time
+    labelVars: { button: { key: 'focusMode.cycleActionLabel', oneLine: true } }  // a var that is itself a label
+});
+```
+
+It writes the label and records its key and options on the element, so a theme
+switch (`themeManager` → `refreshBoundLabels()`) re-resolves it without anyone
+listing it. Until Dec 2026 each such label had to be redrawn by hand in
+`_refreshLiveLensLabels()`, and 16 were not (the owner found two; the
+safety-net journey "a live theme switch leaves no label in the old theme's
+words" found the rest).
+
+- **Never pass a theme word as a plain `vars` value** — it is stored and would
+  stay in the theme it was drawn in. Use `themeWords: true` or `labelVars`.
+- **`vars` are data**: written back only as text or an attribute, never HTML.
+- **A text binding replaces the element's whole text** — bind a span that holds
+  only the label, not a button with an icon in it.
+- Static markup keeps using `data-label-key` / `data-label-aria-key` /
+  `data-label-title-key` / `data-label-placeholder-key`: the same binding.
 
 ### Emoji Convention
 

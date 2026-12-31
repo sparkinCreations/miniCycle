@@ -252,6 +252,135 @@ export async function runRecurringWatcherTests(resultsDiv) {
         eq(as.get().data.routine.c1.recurringTemplates.t1.nextScheduledOccurrence, NOW - 1000, 'and its schedule is left untouched for resume');
     });
 
+    // ── Uncheck when due (Dec 2026, the owner's call) ─────────────────────────
+    // A recurring task still in the list when its next time comes is unchecked
+    // (recurringSettings.uncheckWhenDue; missing = on), and either way its
+    // occurrence is taken, so a task left unchecked is not unchecked later.
+    resultsDiv.innerHTML += '<h4 class="test-section">☑️ Uncheck when due</h4>';
+    const inList = (id, completed, extra = {}) => ({ id, text: 'T-' + id, completed, recurring: true, autoClear: { cycle: true, todo: true }, ...extra });
+
+    await test('a checked task still in the list is unchecked when due, counted, and logged', async () => {
+        const messages = [];
+        const as = cycleState({ t1: dueTemplate('t1') }, [inList('t1', true)]);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: as, showNotification: (msg) => messages.push(msg) }));
+        const r = await mod.catchUpMissedRecurringTasks();
+        const cyc = as.get().data.routine.c1;
+        eq(r.added, 0, 'nothing added');
+        eq(r.unchecked, 1, 'one unchecked');
+        eq(cyc.tasks.length, 1, 'no copy');
+        eq(cyc.tasks[0].completed, false, 'unchecked');
+        eq(cyc.recurringTemplates.t1.occurrenceCount, 1, 'counted as an occurrence');
+        eq(cyc.recurringTemplates.t1.nextScheduledOccurrence, NOW + 60000, 'next one scheduled');
+        const events = cyc.history?.events || [];
+        eq(events.length, 1, 'one History entry');
+        eq(events[0].type, 'recurring_tasks_unchecked', 'logged as unchecked, not returned');
+        if (!messages.some(m => m.includes('T-t1') && /unchecked/i.test(m))) throw new Error(`notice should name it: ${JSON.stringify(messages)}`);
+    });
+
+    await test('with Uncheck when due off, a task in the list holds its schedule as before', async () => {
+        const as = cycleState({ t1: dueTemplate('t1', { recurringSettings: { frequency: 'daily', indefinitely: true, uncheckWhenDue: false } }) }, [inList('t1', true)]);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: as }));
+        const r = await mod.catchUpMissedRecurringTasks();
+        const cyc = as.get().data.routine.c1;
+        eq(r.unchecked, 0, 'not unchecked');
+        eq(cyc.tasks[0].completed, true, 'still checked');
+        eq(cyc.recurringTemplates.t1.nextScheduledOccurrence, NOW - 1000, 'schedule untouched');
+    });
+
+    await test('an unchecked task in the list keeps waiting; its occurrence is taken, so checking it later does not uncheck it', async () => {
+        const messages = [];
+        const as = cycleState({ t1: dueTemplate('t1') }, [inList('t1', false)]);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: as, showNotification: (msg) => messages.push(msg) }));
+        const r = await mod.catchUpMissedRecurringTasks();
+        const cyc = as.get().data.routine.c1;
+        eq(r.unchecked, 0, 'nothing to uncheck');
+        eq(cyc.recurringTemplates.t1.nextScheduledOccurrence, NOW + 60000, 'occurrence taken: next one scheduled');
+        eq(messages.length, 0, 'no notice');
+        cyc.tasks[0].completed = true;          // checked off now
+        const again = await mod.catchUpMissedRecurringTasks();
+        eq(again.unchecked, 0, 'not unchecked before its next time');
+        eq(cyc.tasks[0].completed, true, 'stays checked');
+    });
+
+    await test('a paused template leaves its checked task alone', async () => {
+        const as = cycleState({ t1: dueTemplate('t1', { paused: true }) }, [inList('t1', true)]);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: as }));
+        const r = await mod.catchUpMissedRecurringTasks();
+        eq(r.unchecked, 0, 'paused: not unchecked');
+        eq(as.get().data.routine.c1.tasks[0].completed, true, 'still checked');
+    });
+
+    await test('a pinned task is unchecked too: a pin no longer pauses', async () => {
+        const as = cycleState({ t1: dueTemplate('t1') }, [inList('t1', true, { autoClear: { cycle: false, todo: false } })]);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: as }));
+        const r = await mod.catchUpMissedRecurringTasks();
+        eq(r.unchecked, 1, 'pinned and due: unchecked');
+        eq(as.get().data.routine.c1.tasks[0].completed, false, 'unchecked');
+    });
+
+    await test('catch-up names both groups in one notice: brought back, and unchecked', async () => {
+        const messages = [];
+        const as = cycleState({ t1: dueTemplate('t1', { text: 'Stretch' }), t2: dueTemplate('t2', { text: 'Water plants' }) },
+            [inList('t2', true, { text: 'Water plants' })]);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: as, showNotification: (msg) => messages.push(msg) }));
+        const r = await mod.catchUpMissedRecurringTasks();
+        eq(r.added, 1, 'one back');
+        eq(r.unchecked, 1, 'one unchecked');
+        eq(messages.length, 1, 'one notice');
+        if (!/Stretch/.test(messages[0]) || !/Water plants/.test(messages[0]) || !/unchecked/i.test(messages[0])) throw new Error(messages[0]);
+    });
+
+    await test('the live watch unchecks on the pattern, asked about the list without the task, and says so', async () => {
+        const messages = [];
+        const asked = [];
+        const as = cycleState({ t1: dueTemplate('t1') }, [inList('t1', true)]);
+        mod.setRecurringWatcherDependencies(makeDeps({
+            AppState: as,
+            showNotification: (msg) => messages.push(msg),
+            shouldRecreateRecurringTask: (template, tasks) => { asked.push(tasks.map(t => t.id)); return true; }
+        }));
+        await mod.watchRecurringTasks();
+        eq(as.get().data.routine.c1.tasks[0].completed, false, 'unchecked');
+        if (asked.some(ids => ids.includes('t1'))) throw new Error('the pattern check must be asked without the task in the list');
+        if (!messages.some(m => /unchecked/i.test(m))) throw new Error(`the watch should say it: ${JSON.stringify(messages)}`);
+    });
+
+    await test('a returning user hears once, under the first such notice, that it is new — and about pins if they had one', async () => {
+        const calls = [];
+        const as = cycleState({ t1: dueTemplate('t1') }, [inList('t1', true, { autoClear: { cycle: false, todo: false } })]);
+        as.get().settings = { recurringUncheckIntro: { introOwed: true, pinOwed: true } };
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: as, showNotification: (msg, type, duration, options) => calls.push({ msg, duration, options }) }));
+        await mod.catchUpMissedRecurringTasks();
+        eq(calls.length, 1, 'one notice');
+        const hints = (calls[0].options?.hint || []).map(h => h.message);
+        eq(hints.length, 2, 'two lines under it');
+        eq(as.get().settings.recurringUncheckIntro.introOwed, false, 'intro marked said');
+        eq(as.get().settings.recurringUncheckIntro.pinOwed, false, 'pin note marked said');
+        as.get().data.routine.c1.tasks[0].completed = true;
+        as.get().data.routine.c1.recurringTemplates.t1.nextScheduledOccurrence = NOW - 1;
+        calls.length = 0;
+        await mod.catchUpMissedRecurringTasks();
+        eq((calls[0]?.options?.hint || []).length, 0, 'only once');
+    });
+
+    await test('setup works out once who is owed the news: a returning user yes, a new one no', async () => {
+        mod.resetWatcherState();
+        const returning = cycleState({ t1: dueTemplate('t1', { nextScheduledOccurrence: NOW + 999999 }) }, [inList('t1', false, { autoClear: { cycle: false, todo: false } })]);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: returning }));
+        await mod.setupRecurringWatcher();
+        const r = returning.get().settings?.recurringUncheckIntro;
+        eq(r?.introOwed, true, 'had recurring tasks: owed the news');
+        eq(r?.pinOwed, true, 'had one pinned: owed the pin note');
+        mod.resetWatcherState();
+        const fresh = cycleState({}, []);
+        mod.setRecurringWatcherDependencies(makeDeps({ AppState: fresh }));
+        await mod.setupRecurringWatcher();
+        const f = fresh.get().settings?.recurringUncheckIntro;
+        eq(f?.introOwed, false, 'new: nothing owed');
+        eq(f?.pinOwed, false, 'new: no pin note');
+        mod.resetWatcherState();
+    });
+
     await test('catchUp skips template not yet due (future occurrence)', async () => {
         const as = cycleState({ t1: dueTemplate('t1', { nextScheduledOccurrence: NOW + 999999 }) }, []);
         mod.setRecurringWatcherDependencies(makeDeps({ AppState: as }));

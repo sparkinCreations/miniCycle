@@ -117,17 +117,25 @@ export async function runFocusModeTests(resultsDiv) {
 
     resultsDiv.innerHTML += '<h4 class="test-section">🔀 Switch Mode wording</h4>';
 
+    // The descriptions are bound labels since Dec 2026 (labels/labelBinding.js):
+    // drawn onto an element, which a theme switch re-resolves.
+    const describe = (fm, descKey, buttonKey) => {
+        const el = document.createElement('div');
+        fm._bindModeDescription(el, descKey, buttonKey);
+        return el.textContent;
+    };
+
     // Focus View has no "Complete Cycle" / "Clear Completed" button — the
     // dialog must name the round action button by the label it shows.
     await test('Manual Cycle description names Focus View\'s own button', () => {
-        const text = new mod.FocusMode()._modeDescription('focusMode.modeManualDesc', 'focusMode.cycleActionLabel');
+        const text = describe(new mod.FocusMode(), 'focusMode.modeManualDesc', 'focusMode.cycleActionLabel');
         const button = cycleLabel().replace(/\s*\n\s*/g, ' ');
         if (!text.includes(`the ${button} button`)) throw new Error(`expected "the ${button} button", got: ${text}`);
         if (/Complete Cycle|\{button\}/.test(text)) throw new Error(`names a button Focus View does not have: ${text}`);
     });
 
     await test('To-Do description joins the two-line Clear label into one line', () => {
-        const text = new mod.FocusMode()._modeDescription('focusMode.modeTodoDesc', 'focusMode.clearActionLabel');
+        const text = describe(new mod.FocusMode(), 'focusMode.modeTodoDesc', 'focusMode.clearActionLabel');
         const button = clearLabel().replace(/\s*\n\s*/g, ' ');
         if (!text.includes(`the ${button} button`) || text.includes('\n')) throw new Error(`got: ${JSON.stringify(text)}`);
         if (/Clear Completed/.test(text)) throw new Error(`names Home View's button: ${text}`);
@@ -138,9 +146,9 @@ export async function runFocusModeTests(resultsDiv) {
     await test('Switch Mode descriptions fill every theme placeholder', () => {
         const fm = new mod.FocusMode();
         const texts = [
-            fm._modeDescription('help.modeAutoShort'),
-            fm._modeDescription('focusMode.modeManualDesc', 'focusMode.cycleActionLabel'),
-            fm._modeDescription('focusMode.modeTodoDesc', 'focusMode.clearActionLabel')
+            describe(fm, 'help.modeAutoShort'),
+            describe(fm, 'focusMode.modeManualDesc', 'focusMode.cycleActionLabel'),
+            describe(fm, 'focusMode.modeTodoDesc', 'focusMode.clearActionLabel')
         ];
         for (const text of texts) {
             if (/\{[a-zA-Z]+\}/.test(text)) throw new Error(`unfilled placeholder: ${text}`);

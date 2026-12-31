@@ -236,6 +236,10 @@
           "type": "boolean",
           "description": "Whether 'time' is set. The importer sets it when a file gives a time without it."
         },
+        "uncheckWhenDue": {
+          "type": "boolean",
+          "description": "When the next time comes and the task is still in the list, uncheck it. Absent means true; false keeps the task as it is until the cycle clears it."
+        },
         "hourly": {
           "type": "object",
           "properties": {

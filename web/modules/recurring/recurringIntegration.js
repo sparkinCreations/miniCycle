@@ -215,9 +215,12 @@ export async function initRecurringModules(options = {}) {
             },
 
             // Notifications (required) - DI-pure
-            showNotification: (message, type, duration) => {
+            // The options too (icon, hint): until Dec 2026 this dropped them, so
+            // the recurring notices' icons never showed, and the one-time
+            // "this is new" line under the uncheck notice would not have either.
+            showNotification: (message, type, duration, options) => {
                 if (typeof deps.showNotification === 'function') {
-                    return deps.showNotification(message, type, duration);
+                    return deps.showNotification(message, type, duration, options);
                 }
             },
 

@@ -207,6 +207,9 @@ export function normalizeRecurringSettings(settings = {}) {
             untilDate: settings.untilDate || null,
             time: settings.time || null,
             useSpecificTime: settings.useSpecificTime ?? false,
+            // Unchecked when due while still in the list (Dec 2026): on unless
+            // explicitly off, so settings from before it existed stay on.
+            uncheckWhenDue: settings.uncheckWhenDue !== false,
 
             specificDates: {
                 enabled: settings.specificDates?.enabled || false,

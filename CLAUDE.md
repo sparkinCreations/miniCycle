@@ -195,6 +195,8 @@ getLabel('notify.taskRenamed', { vars: { name: 'Buy milk' } })  // 'Task renamed
 
 If a label key doesn't exist yet, **add it to `modules/labels/defaultLabels.js`** in the appropriate category before using it.
 
+**A label that names the theme's noun and is drawn by code** (a checkbox name, a tooltip, a count line): draw it with `bindLabel(el, LABEL_BINDING.ARIA|TEXT|TITLE|…, key, { vars, labelVars, themeWords })` from `labels/labelBinding.js`, never by setting the text yourself — a theme switch re-resolves bound labels, and anything set directly keeps the old theme's word until a reload (16 did, Dec 2026). Never pass a theme word as a plain `vars` value. Details: `web/docs/working-on-code/CODING_STANDARDS.md` §Theme-Worded Labels.
+
 ### 4. Always Use DOM_IDS, DOM_SELECTORS, DATA_SELECTORS from constants.js
 
 ```javascript
@@ -321,6 +323,11 @@ only *place* them (width, flex, margin); it never sets their colours, padding or
 Nov 2026 each feature styled its own (~105 `*-btn` classes, five blues and a green for "OK").
 Watch for broad container rules such as `.menu-container button`: they out-rank `.btn` on
 classes, which is why `#close-main-menu` restates the bar's look.
+
+**Toggle or checkbox?** A toggle for an on/off setting that applies the moment it is flipped
+(Settings, Personalization, Reminders, Themes → Dark Mode); a checkbox inside a form that applies
+on Apply / Save, and for picking items. One setting, one look. A chosen item is the action colour
+or pale blue, never green (green = done). `CODING_STANDARDS.md` §8 *Toggles vs Checkboxes*.
 
 **Modals use the modal frame** (top of `styles/components/modals.css`): the box reads
 `--modal-radius` and one of `--modal-width-sm` / `-md` / `-lg`, the title reads

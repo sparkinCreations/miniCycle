@@ -213,8 +213,11 @@ export async function runTaskButtonsTests(resultsDiv) {
     const { clearOptionName } = await import('../modules/labels/themeWords.js');
 
     /** Press the Clear on Reset button of one task, in a routine of the given mode; the notices it gave. */
-    async function toggleClearOnReset({ recurring, todo, startOn }) {
+    // uncheckWhenDue: the task's recurring setting (Dec 2026). Off, a pin still
+    // pauses (the old notices); on — the default — it is unchecked on schedule.
+    async function toggleClearOnReset({ recurring, todo, startOn, uncheckWhenDue = false }) {
         const task = { id: 'task-1', text: 'Water plants', completed: false, recurring, autoClear: { cycle: startOn, todo: startOn } };
+        if (recurring) task.recurringSettings = { frequency: 'daily', uncheckWhenDue };
         const state = {
             settings: {},
             appState: { activeRoutineId: 'r1' },
@@ -262,6 +265,16 @@ export async function runTaskButtonsTests(resultsDiv) {
         const todoOff = await toggleClearOnReset({ recurring: true, todo: true, startOn: true });
         const expected = getLabel('notify.recurringPausedPinned', { vars: { clearOption: clearOptionName('todo') } });
         if (todoOff.notices.length !== 1 || todoOff.notices[0].message !== expected) throw new Error(`To-Do off: ${JSON.stringify(todoOff.notices)}`);
+    });
+
+    await test('with Uncheck when due on, pinning says it stays and is unchecked when due; unpinning, that it clears', async () => {
+        const off = await toggleClearOnReset({ recurring: true, todo: false, startOn: true, uncheckWhenDue: true });
+        if (off.notices.length !== 1 || off.notices[0].message !== getLabel('notify.recurringPinnedUnchecks')) throw new Error(`pinned: ${JSON.stringify(off.notices)}`);
+        if (/paus/i.test(off.notices[0].message)) throw new Error('a pin no longer pauses');
+        const on = await toggleClearOnReset({ recurring: true, todo: false, startOn: false, uncheckWhenDue: true });
+        if (on.notices.length !== 1 || on.notices[0].message !== getLabel('notify.recurringUnpinned')) throw new Error(`unpinned: ${JSON.stringify(on.notices)}`);
+        const todo = await toggleClearOnReset({ recurring: true, todo: true, startOn: false, uncheckWhenDue: true });
+        if (todo.notices.length !== 1 || todo.notices[0].message !== getLabel('notify.recurringUnpinnedTodo')) throw new Error(`To-Do: ${JSON.stringify(todo.notices)}`);
     });
 
     await test('a task that does not recur keeps the plain notices', async () => {

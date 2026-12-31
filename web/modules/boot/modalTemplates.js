@@ -8,7 +8,7 @@
 
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon } from '../utils/icons.js';
-import { DOM_IDS, DOM_CLASSES, ROUTINE_OPEN_VIEW, SETTINGS_SECTIONS, TIME_FORMAT } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, ROUTINE_OPEN_VIEW, SETTINGS_SECTIONS, TIME_FORMAT, RECUR_SPECIFIC_DATES_CHOICE } from '../core/constants.js';
 
 /** @type {string} HTML template for the recurring tasks panel modal */
 export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
@@ -18,7 +18,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
     <div class="recurring-panel-body">
     <div class="recurring-panel-left">
     <div id="recurring-toggle-actions" class="hidden">
-      <button id="toggle-check-all" class="toggle-check-btn">${getLabel('recurring.checkAll')}</button>
+      <button id="toggle-check-all" class="btn btn-secondary btn-sm btn-compact">${getLabel('recurring.checkAll')}</button>
     </div>
     <div class="recurring-scroll-area">
       <p class="recurring-panel-hint" data-label-key="recurring.panelHint">${getLabel('recurring.panelHint')}</p>
@@ -51,7 +51,11 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
     <div class="recurring-panel-right">
     <h3 class="recurring-settings-title hidden">${getLabel('recurring.settingsTitle')}</h3>
     <div id="recurring-settings-panel" class="hidden" aria-live="polite">
-      <label for="recur-specific-dates">
+      <!-- Specific dates is the last choice in Repeat (Dec 2026, the owner's
+           redesign). This checkbox stays as its record — the builder, the
+           loader and its handler read it — and is set by the Repeat choice;
+           it is never shown. -->
+      <label for="recur-specific-dates" hidden>
         <input type="checkbox" id="recur-specific-dates" name="recur-specific-dates" aria-describedby="specific-dates-desc">
         ${getLabel('recurring.specificDates')}
       </label>
@@ -59,11 +63,31 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
         ${getLabel('recurring.specificDatesDesc')}
       </div>
       
+      <div id="recur-frequency-container">
+        <label for="recur-frequency-btn">${getLabel('recurring.repeat')}</label>
+        <!-- Source of truth, hidden; the visible control is the menu button
+             below (modules/routine/modePicker.js), the same dropdown as the
+             mode selector and the routine filter. -->
+        <select id="recur-frequency" class="mode-selector-native" aria-hidden="true" tabindex="-1">
+          <option value="hourly">${getLabel('freq.hourly')}</option>
+          <option value="daily" selected>${getLabel('freq.daily')}</option>
+          <option value="weekly">${getLabel('freq.weekly')}</option>
+          <option value="biweekly">${getLabel('freq.biweekly')}</option>
+          <option value="monthly">${getLabel('freq.monthly')}</option>
+          <option value="yearly">${getLabel('freq.yearly')}</option>
+          <option value="${RECUR_SPECIFIC_DATES_CHOICE}">${getLabel('freq.specificDates')}</option>
+        </select>
+        <div class="mode-picker mode-picker--start">
+          <button type="button" id="recur-frequency-btn" class="recur-frequency-btn mode-picker-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="recur-frequency-menu">${getLabel('freq.daily')}</button>
+          <div id="recur-frequency-menu" class="quick-actions-menu mode-picker-menu" role="menu" aria-label="${getLabel('freq.frequency')}" hidden></div>
+        </div>
+      </div>
+      <!-- Time Picker Section — surfaced outside advanced options for discoverability -->
       <div id="specific-dates-panel" class="hidden">
         <div id="specific-date-list">
           <!-- First date picker inserted by JS -->
         </div>
-        <button id="add-specific-date" type="button" class="btn btn-secondary"><span class="plus-icon">+</span> ${getLabel('recurring.addAnotherDate')}</button>
+        <button id="add-specific-date" type="button" class="btn btn-secondary btn-sm recur-add-date-btn"><span class="plus-icon" aria-hidden="true">+</span> ${getLabel('recurring.addAnotherDate')}</button>
       </div>
       
       <div id="specific-date-time-options" class="hidden">
@@ -79,50 +103,159 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
           </div>
         </div>
       </div>
-      <label style="display: flex; align-items: center; margin: 10px 0;">
-        <input type="checkbox" id="recur-indefinitely" name="recur-indefinitely" style="margin-right: 8px;" checked>
-        ${getLabel('recurring.indefinitely')}
-      </label>
+      <!-- Dynamic Frequency Options (advanced — days, months, patterns only; time moved above) -->
+      <div id="frequency-dynamic-options">
 
-      <div id="recur-limited-container" class="hidden" style="margin-left: 24px;" role="group" aria-label="${getLabel('recurring.ariaDurationType')}">
-        <label style="display: block; margin: 6px 0;">
-          <input type="radio" name="recur-duration-type" id="recur-count-radio" value="count" checked>
-          ${getLabel('recurring.specificCount')}
-        </label>
-        <div id="recur-count-container" class="hidden" style="margin-left: 24px;">
-          <label for="recur-count-input" style="display: block; margin: 8px 0;">${getLabel('recurring.occurrences')}</label>
-          <input type="number" id="recur-count-input" name="recur-count-input" min="1" value="1" style="width: 80px; padding: 4px;">
+        <!-- Hourly options (empty — minute picker moved to time-picker-section) -->
+        <div id="hourly-options" class="frequency-options hidden">
         </div>
 
-        <label style="display: block; margin: 6px 0;">
-          <input type="radio" name="recur-duration-type" id="recur-until-radio" value="until">
-          ${getLabel('recurring.untilDate')}
-        </label>
-        <div id="recur-until-container" class="hidden" style="margin-left: 24px;">
-          <label for="recur-until-date" style="display: block; margin: 8px 0;">${getLabel('recurring.endDate')}</label>
-          <input type="date" id="recur-until-date" name="recur-until-date" style="padding: 4px;">
+        <!-- Daily options (empty — time picker moved to time-picker-section) -->
+        <div id="daily-options" class="frequency-options">
+        </div>
+
+        <!-- Weekly options (days only — time moved) -->
+        <div id="weekly-options" class="frequency-options hidden">
+          <label hidden><input type="checkbox" id="weekly-specific-days" name="weekly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfWeek')}</label>
+          <div id="weekly-day-container">
+            <p class="section-label">${getLabel('recurring.selectDays')}</p>
+            <div class="weekly-days" role="group" aria-label="${getLabel('recurring.ariaSelectDays')}">
+              <div class="weekly-day-box" data-day="Sun" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
+              <div class="weekly-day-box" data-day="Mon" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
+              <div class="weekly-day-box" data-day="Tue" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
+              <div class="weekly-day-box" data-day="Wed" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
+              <div class="weekly-day-box" data-day="Thu" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
+              <div class="weekly-day-box" data-day="Fri" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
+              <div class="weekly-day-box" data-day="Sat" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
+            </div>
+          </div>
+          <p class="recur-picker-hint">${getLabel('recurring.hintNoWeekday')}</p>
+        </div>
+
+        <!-- Biweekly options (days only — time moved) -->
+        <div id="biweekly-options" class="frequency-options hidden">
+          <label hidden><input type="checkbox" id="biweekly-specific-days" name="biweekly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfWeek')}</label>
+          <div id="biweekly-day-container">
+            <p class="section-label">${getLabel('recurring.week1')}</p>
+            <div class="biweekly-days" role="group" aria-label="${getLabel('recurring.ariaWeek1Days')}">
+              <div class="biweekly-day-box" data-day="Sun" data-week="1" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
+              <div class="biweekly-day-box" data-day="Mon" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
+              <div class="biweekly-day-box" data-day="Tue" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
+              <div class="biweekly-day-box" data-day="Wed" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
+              <div class="biweekly-day-box" data-day="Thu" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
+              <div class="biweekly-day-box" data-day="Fri" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
+              <div class="biweekly-day-box" data-day="Sat" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
+            </div>
+            <p class="section-label" style="margin-top: 16px;">${getLabel('recurring.week2')}</p>
+            <div class="biweekly-days" role="group" aria-label="${getLabel('recurring.ariaWeek2Days')}">
+              <div class="biweekly-day-box" data-day="Sun" data-week="2" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
+              <div class="biweekly-day-box" data-day="Mon" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
+              <div class="biweekly-day-box" data-day="Tue" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
+              <div class="biweekly-day-box" data-day="Wed" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
+              <div class="biweekly-day-box" data-day="Thu" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
+              <div class="biweekly-day-box" data-day="Fri" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
+              <div class="biweekly-day-box" data-day="Sat" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
+            </div>
+          </div>
+          <p class="recur-picker-hint">${getLabel('recurring.hintNoWeekdayBiweekly')}</p>
+        </div>
+
+        <!-- Monthly options (days/patterns only — time moved) -->
+        <div id="monthly-options" class="frequency-options hidden">
+          <div class="recur-choice" role="radiogroup" aria-labelledby="monthly-repeat-on">
+            <p id="monthly-repeat-on" class="section-label">${getLabel('recurring.monthlyRepeatOn')}</p>
+            <label><input type="radio" id="monthly-specific-days" name="monthly-mode" checked> ${getLabel('recurring.monthlyOnDays')}</label>
+            <label><input type="radio" id="monthly-week-of-month" name="monthly-mode"> ${getLabel('recurring.monthlyOnPattern')}</label>
+          </div>
+          <div id="monthly-day-container">
+            <p class="section-label">${getLabel('recurring.selectDays1to31')}</p>
+            <div class="monthly-days" role="group" aria-label="${getLabel('recurring.ariaSelectDaysOfMonth')}">
+              <!-- Dynamically filled with JS (1 to 31) -->
+            </div>
+            <label style="margin-top: 10px;">
+              <input type="checkbox" id="monthly-last-day" name="monthly-last-day"> ${getLabel('recurring.lastDayOfMonth')}
+            </label>
+          </div>
+          <p class="recur-picker-hint">${getLabel('recurring.hintNoMonthDay')}</p>
+
+          <div id="monthly-week-container" class="hidden">
+            <p class="section-label">${getLabel('recurring.selectPattern')}</p>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
+              <select id="monthly-week-ordinal" style="flex: 1; min-width: 100px;">
+                <option value="1">${getLabel('recurring.ordinal1st')}</option>
+                <option value="2">${getLabel('recurring.ordinal2nd')}</option>
+                <option value="3">${getLabel('recurring.ordinal3rd')}</option>
+                <option value="4">${getLabel('recurring.ordinal4th')}</option>
+                <option value="last">${getLabel('recurring.ordinalLast')}</option>
+              </select>
+              <select id="monthly-week-day" style="flex: 1; min-width: 100px;">
+                <option value="Sun">${getLabel('recurring.daySunday')}</option>
+                <option value="Mon">${getLabel('recurring.dayMonday')}</option>
+                <option value="Tue">${getLabel('recurring.dayTuesday')}</option>
+                <option value="Wed">${getLabel('recurring.dayWednesday')}</option>
+                <option value="Thu">${getLabel('recurring.dayThursday')}</option>
+                <option value="Fri">${getLabel('recurring.dayFriday')}</option>
+                <option value="Sat">${getLabel('recurring.daySaturday')}</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div id="recur-frequency-container">
-        <label for="recur-frequency-btn">${getLabel('recurring.repeat')}</label>
-        <!-- Source of truth, hidden; the visible control is the menu button
-             below (modules/routine/modePicker.js), the same dropdown as the
-             mode selector and the routine filter. -->
-        <select id="recur-frequency" class="mode-selector-native" aria-hidden="true" tabindex="-1">
-          <option value="hourly">${getLabel('freq.hourly')}</option>
-          <option value="daily" selected>${getLabel('freq.daily')}</option>
-          <option value="weekly">${getLabel('freq.weekly')}</option>
-          <option value="biweekly">${getLabel('freq.biweekly')}</option>
-          <option value="monthly">${getLabel('freq.monthly')}</option>
-          <option value="yearly">${getLabel('freq.yearly')}</option>
-        </select>
-        <div class="mode-picker mode-picker--start">
-          <button type="button" id="recur-frequency-btn" class="recur-frequency-btn mode-picker-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="recur-frequency-menu">${getLabel('freq.daily')}</button>
-          <div id="recur-frequency-menu" class="quick-actions-menu mode-picker-menu" role="menu" aria-label="${getLabel('freq.frequency')}" hidden></div>
+      <!-- Yearly options (months/days only — time moved) -->
+      <div id="yearly-options" class="frequency-options hidden" aria-labelledby="yearly-options-heading">
+        <h4 id="yearly-options-heading" class="visually-hidden">${getLabel('recurring.ariaYearlyOptions')}</h4>
+
+        <label hidden>
+          <input type="checkbox" id="yearly-specific-months" name="yearly-specific-months" aria-describedby="yearly-month-container">
+          ${getLabel('recurring.chooseSpecificMonths')}
+        </label>
+
+        <div id="yearly-month-container" aria-live="polite">
+          <p class="section-label">${getLabel('recurring.selectMonths')}</p>
+          <div class="yearly-months" aria-label="${getLabel('recurring.ariaYearlyMonthOptions')}" role="group">
+            <!-- These will be dynamically generated -->
+          </div>
+        </div>
+          <p class="recur-picker-hint">${getLabel('recurring.hintNoMonth')}</p>
+
+        <label id="yearly-specific-days-label" class="hidden">
+          <input type="checkbox" id="yearly-specific-days" name="yearly-specific-days" aria-describedby="yearly-day-container">
+          ${getLabel('recurring.chooseSpecificDaysOfMonth')}
+        </label>
+
+        <label id="yearly-apply-all-label" class="apply-all-label hidden">
+          <input type="checkbox" id="yearly-apply-days-to-all" name="yearly-apply-days-to-all" aria-describedby="yearly-apply-description">
+          ${getLabel('recurring.applyDaysToAllMonths')}
+        </label>
+        <p id="yearly-apply-description" class="visually-hidden">${getLabel('recurring.applyDaysToAllMonthsDesc')}</p>
+
+        <div id="yearly-day-container" class="hidden" aria-live="polite">
+          <p class="section-label">${getLabel('recurring.selectMonthForDays')}</p>
+
+          <select id="yearly-month-select" aria-label="${getLabel('recurring.ariaMonthForDays')}">
+            <option value="1">${getLabel('recurring.monthJanuary')}</option>
+            <option value="2">${getLabel('recurring.monthFebruary')}</option>
+            <option value="3">${getLabel('recurring.monthMarch')}</option>
+            <option value="4">${getLabel('recurring.monthApril')}</option>
+            <option value="5">${getLabel('recurring.monthMay')}</option>
+            <option value="6">${getLabel('recurring.monthJune')}</option>
+            <option value="7">${getLabel('recurring.monthJuly')}</option>
+            <option value="8">${getLabel('recurring.monthAugust')}</option>
+            <option value="9">${getLabel('recurring.monthSeptember')}</option>
+            <option value="10">${getLabel('recurring.monthOctober')}</option>
+            <option value="11">${getLabel('recurring.monthNovember')}</option>
+            <option value="12">${getLabel('recurring.monthDecember')}</option>
+          </select>
+
+          <p id="yearly-days-for-month-label" class="section-label"></p>
+
+          <div class="yearly-days" aria-label="${getLabel('recurring.ariaSpecificDaysOfMonth')}" role="group">
+            <!-- Dynamically filled -->
+          </div>
         </div>
       </div>
-      <!-- Time Picker Section — surfaced outside advanced options for discoverability -->
+
       <div id="time-picker-section">
         <!-- Daily time (default visible since daily is default frequency) -->
         <div id="daily-time-section" class="frequency-time-section">
@@ -195,154 +328,47 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
         </div>
       </div>
 
-      <button id="toggle-advanced-settings" type="button" class="btn btn-secondary toggle-advanced-btn">
+      <button id="toggle-advanced-settings" type="button" class="recur-more-toggle" aria-expanded="false" aria-controls="recur-more-options">
         ${getLabel('recurring.showAdvanced')}
       </button>
 
-      <!-- Dynamic Frequency Options (advanced — days, months, patterns only; time moved above) -->
-      <div id="frequency-dynamic-options">
+      <!-- More options (Dec 2026, was "Show Advanced Options"): what most
+           schedules never change. The frequency's own days / months show
+           without it. -->
+      <div id="recur-more-options" class="recur-more-options">
+      <label>
+        <input type="checkbox" id="recur-indefinitely" name="recur-indefinitely" checked>
+        ${getLabel('recurring.indefinitely')}
+      </label>
 
-        <!-- Hourly options (empty — minute picker moved to time-picker-section) -->
-        <div id="hourly-options" class="frequency-options hidden">
+      <div id="recur-limited-container" class="hidden" style="margin-left: 24px;" role="group" aria-label="${getLabel('recurring.ariaDurationType')}">
+        <label style="display: block; margin: 6px 0;">
+          <input type="radio" name="recur-duration-type" id="recur-count-radio" value="count" checked>
+          ${getLabel('recurring.specificCount')}
+        </label>
+        <div id="recur-count-container" class="hidden" style="margin-left: 24px;">
+          <label for="recur-count-input" style="display: block; margin: 8px 0;">${getLabel('recurring.occurrences')}</label>
+          <input type="number" id="recur-count-input" name="recur-count-input" min="1" value="1" style="width: 80px; padding: 4px;">
         </div>
 
-        <!-- Daily options (empty — time picker moved to time-picker-section) -->
-        <div id="daily-options" class="frequency-options">
-        </div>
-
-        <!-- Weekly options (days only — time moved) -->
-        <div id="weekly-options" class="frequency-options hidden">
-          <label><input type="checkbox" id="weekly-specific-days" name="weekly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfWeek')}</label>
-          <div id="weekly-day-container" class="hidden">
-            <p class="section-label">${getLabel('recurring.selectDays')}</p>
-            <div class="weekly-days" role="group" aria-label="${getLabel('recurring.ariaSelectDays')}">
-              <div class="weekly-day-box" data-day="Sun" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
-              <div class="weekly-day-box" data-day="Mon" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
-              <div class="weekly-day-box" data-day="Tue" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
-              <div class="weekly-day-box" data-day="Wed" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
-              <div class="weekly-day-box" data-day="Thu" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
-              <div class="weekly-day-box" data-day="Fri" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
-              <div class="weekly-day-box" data-day="Sat" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Biweekly options (days only — time moved) -->
-        <div id="biweekly-options" class="frequency-options hidden">
-          <label><input type="checkbox" id="biweekly-specific-days" name="biweekly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfWeek')}</label>
-          <div id="biweekly-day-container" class="hidden">
-            <p class="section-label">${getLabel('recurring.week1')}</p>
-            <div class="biweekly-days" role="group" aria-label="${getLabel('recurring.ariaWeek1Days')}">
-              <div class="biweekly-day-box" data-day="Sun" data-week="1" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
-              <div class="biweekly-day-box" data-day="Mon" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
-              <div class="biweekly-day-box" data-day="Tue" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
-              <div class="biweekly-day-box" data-day="Wed" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
-              <div class="biweekly-day-box" data-day="Thu" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
-              <div class="biweekly-day-box" data-day="Fri" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
-              <div class="biweekly-day-box" data-day="Sat" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
-            </div>
-            <p class="section-label" style="margin-top: 16px;">${getLabel('recurring.week2')}</p>
-            <div class="biweekly-days" role="group" aria-label="${getLabel('recurring.ariaWeek2Days')}">
-              <div class="biweekly-day-box" data-day="Sun" data-week="2" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
-              <div class="biweekly-day-box" data-day="Mon" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
-              <div class="biweekly-day-box" data-day="Tue" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
-              <div class="biweekly-day-box" data-day="Wed" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
-              <div class="biweekly-day-box" data-day="Thu" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
-              <div class="biweekly-day-box" data-day="Fri" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
-              <div class="biweekly-day-box" data-day="Sat" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Monthly options (days/patterns only — time moved) -->
-        <div id="monthly-options" class="frequency-options hidden">
-          <label><input type="checkbox" id="monthly-specific-days" name="monthly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfMonth')}</label>
-          <div id="monthly-day-container" class="hidden">
-            <p class="section-label">${getLabel('recurring.selectDays1to31')}</p>
-            <div class="monthly-days" role="group" aria-label="${getLabel('recurring.ariaSelectDaysOfMonth')}">
-              <!-- Dynamically filled with JS (1 to 31) -->
-            </div>
-            <label style="margin-top: 10px;">
-              <input type="checkbox" id="monthly-last-day" name="monthly-last-day"> ${getLabel('recurring.lastDayOfMonth')}
-            </label>
-          </div>
-
-          <label><input type="checkbox" id="monthly-week-of-month" name="monthly-week-of-month"> ${getLabel('recurring.useWeekOfMonthPattern')}</label>
-          <div id="monthly-week-container" class="hidden">
-            <p class="section-label">${getLabel('recurring.selectPattern')}</p>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
-              <select id="monthly-week-ordinal" style="flex: 1; min-width: 100px;">
-                <option value="1">${getLabel('recurring.ordinal1st')}</option>
-                <option value="2">${getLabel('recurring.ordinal2nd')}</option>
-                <option value="3">${getLabel('recurring.ordinal3rd')}</option>
-                <option value="4">${getLabel('recurring.ordinal4th')}</option>
-                <option value="last">${getLabel('recurring.ordinalLast')}</option>
-              </select>
-              <select id="monthly-week-day" style="flex: 1; min-width: 100px;">
-                <option value="Sun">${getLabel('recurring.daySunday')}</option>
-                <option value="Mon">${getLabel('recurring.dayMonday')}</option>
-                <option value="Tue">${getLabel('recurring.dayTuesday')}</option>
-                <option value="Wed">${getLabel('recurring.dayWednesday')}</option>
-                <option value="Thu">${getLabel('recurring.dayThursday')}</option>
-                <option value="Fri">${getLabel('recurring.dayFriday')}</option>
-                <option value="Sat">${getLabel('recurring.daySaturday')}</option>
-              </select>
-            </div>
-          </div>
+        <label style="display: block; margin: 6px 0;">
+          <input type="radio" name="recur-duration-type" id="recur-until-radio" value="until">
+          ${getLabel('recurring.untilDate')}
+        </label>
+        <div id="recur-until-container" class="hidden" style="margin-left: 24px;">
+          <label for="recur-until-date" style="display: block; margin: 8px 0;">${getLabel('recurring.endDate')}</label>
+          <input type="date" id="recur-until-date" name="recur-until-date" style="padding: 4px;">
         </div>
       </div>
 
-      <!-- Yearly options (months/days only — time moved) -->
-      <div id="yearly-options" class="frequency-options hidden" aria-labelledby="yearly-options-heading">
-        <h4 id="yearly-options-heading" class="visually-hidden">${getLabel('recurring.ariaYearlyOptions')}</h4>
-
+      <!-- Advanced (Dec 2026): a recurring task still in the list when its next
+           time comes is unchecked (recurringSettings.uncheckWhenDue). On unless
+           turned off; Set as Default below carries the choice to new ones. -->
+      <div id="recur-uncheck-when-due-container">
         <label>
-          <input type="checkbox" id="yearly-specific-months" name="yearly-specific-months" aria-describedby="yearly-month-container">
-          ${getLabel('recurring.chooseSpecificMonths')}
+          <input type="checkbox" id="recur-uncheck-when-due" name="recur-uncheck-when-due" checked>
+          <span data-label-key="recurring.uncheckWhenDue">${getLabel('recurring.uncheckWhenDue')}</span>
         </label>
-
-        <div id="yearly-month-container" class="hidden" aria-live="polite">
-          <p class="section-label">${getLabel('recurring.selectMonths')}</p>
-          <div class="yearly-months" aria-label="${getLabel('recurring.ariaYearlyMonthOptions')}" role="group">
-            <!-- These will be dynamically generated -->
-          </div>
-        </div>
-
-        <label id="yearly-specific-days-label" class="hidden">
-          <input type="checkbox" id="yearly-specific-days" name="yearly-specific-days" aria-describedby="yearly-day-container">
-          ${getLabel('recurring.chooseSpecificDaysOfMonth')}
-        </label>
-
-        <label id="yearly-apply-all-label" class="apply-all-label hidden">
-          <input type="checkbox" id="yearly-apply-days-to-all" name="yearly-apply-days-to-all" aria-describedby="yearly-apply-description">
-          ${getLabel('recurring.applyDaysToAllMonths')}
-        </label>
-        <p id="yearly-apply-description" class="visually-hidden">${getLabel('recurring.applyDaysToAllMonthsDesc')}</p>
-
-        <div id="yearly-day-container" class="hidden" aria-live="polite">
-          <p class="section-label">${getLabel('recurring.selectMonthForDays')}</p>
-
-          <select id="yearly-month-select" aria-label="${getLabel('recurring.ariaMonthForDays')}">
-            <option value="1">${getLabel('recurring.monthJanuary')}</option>
-            <option value="2">${getLabel('recurring.monthFebruary')}</option>
-            <option value="3">${getLabel('recurring.monthMarch')}</option>
-            <option value="4">${getLabel('recurring.monthApril')}</option>
-            <option value="5">${getLabel('recurring.monthMay')}</option>
-            <option value="6">${getLabel('recurring.monthJune')}</option>
-            <option value="7">${getLabel('recurring.monthJuly')}</option>
-            <option value="8">${getLabel('recurring.monthAugust')}</option>
-            <option value="9">${getLabel('recurring.monthSeptember')}</option>
-            <option value="10">${getLabel('recurring.monthOctober')}</option>
-            <option value="11">${getLabel('recurring.monthNovember')}</option>
-            <option value="12">${getLabel('recurring.monthDecember')}</option>
-          </select>
-
-          <p id="yearly-days-for-month-label" class="section-label"></p>
-
-          <div class="yearly-days" aria-label="${getLabel('recurring.ariaSpecificDaysOfMonth')}" role="group">
-            <!-- Dynamically filled -->
-          </div>
-        </div>
       </div>
 
       <div id="set-default-recurring-container">
@@ -351,6 +377,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
           ${getLabel('recurring.setAsDefault')}
         </label>
       </div>
+    </div>
 
       <!-- Recurring Summary Preview -->
     <div id="recurring-summary" class="recurring-summary hidden" aria-live="polite">
@@ -366,7 +393,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
       </div>
       <!-- Add Task Section -->
       <div id="add-recurring-task-section">
-        <button id="add-recurring-task-btn" class="add-recurring-task-btn" title="${getLabel('recurring.addTaskTitle')}" data-label-key="recurring.addToRecurring" data-label-title-key="recurring.addTaskTitle">
+        <button id="add-recurring-task-btn" class="btn btn-secondary add-recurring-task-btn" title="${getLabel('recurring.addTaskTitle')}" data-label-key="recurring.addToRecurring" data-label-title-key="recurring.addTaskTitle">
           ${getLabel('recurring.addToRecurring')}
         </button>
         <div id="available-tasks-list" class="available-tasks-list hidden">

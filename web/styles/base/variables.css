@@ -540,6 +540,20 @@
      than its neighbours (Plugins rows in Customize Task Buttons, Dec 2026). */
   --btn-touch-target: 44px;
   --btn-compact-height: 32px;
+  /* The on/off switch (.toggle-switch, settings.css) and the indent that lines
+     a note up with the name beside it: the switch, then the row's gap. A note
+     that is not inside the row (the Reminders window's) uses the indent. */
+  --toggle-switch-width: 44px;
+  --toggle-row-indent: calc(var(--toggle-switch-width) + var(--space-3));
+  /* The switch is iPhone-style (the owner's call, Dec 2026): a white knob in
+     both states; off is a filled grey track, on the action colour. The off
+     track must stand out from the window it sits on (WCAG 1.4.11, 3:1): until
+     Dec 2026 it was a pale grey, 1.17:1 on the light glass and 2.13:1 in dark
+     mode. Both are translucent so they keep 3:1 on whatever modal colour a
+     theme sets; dark-mode.css has the dark values. --toggle-edge outlines the
+     ON track, whose blue alone read 2.79:1 on the light glass. */
+  --toggle-off-track: var(--color-black-a55);
+  --toggle-edge: var(--color-black-a55);
   /* A round icon-only button drawn smaller than the touch target (.btn-icon
      sized with --btn-icon-size); the tap area stays --btn-touch-target. The
      Task panel's play / pause beside the time (Dec 2026). */

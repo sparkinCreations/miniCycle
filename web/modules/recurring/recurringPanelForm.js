@@ -13,7 +13,7 @@
  * @version 1.1.0
  */
 
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, RECUR_SPECIFIC_DATES_CHOICE } from '../core/constants.js';
 import { createDIModule, optional } from '../core/diBase.js';
 
 // ============================================================================
@@ -142,6 +142,48 @@ export function updateRecurCountVisibility(deps) {
 // ============================================================================
 
 /**
+ * The Repeat choice as a frequency. "On specific dates" is a choice in the
+ * list, not a frequency (Dec 2026): a dates schedule keeps the last real one,
+ * as it always has.
+ * @param {Object} deps - Dependencies (getElementById)
+ * @returns {string}
+ */
+function readFrequency(deps) {
+    const frequencySelect = deps.getElementById(DOM_IDS.RECUR_FREQUENCY);
+    const picked = frequencySelect?.value || "daily";
+    return picked === RECUR_SPECIFIC_DATES_CHOICE
+        ? (frequencySelect.dataset.lastFrequency || "daily")
+        : picked;
+}
+
+/**
+ * Monthly's settings from the form.
+ * @param {Object} deps - Dependencies (getElementById, querySelectorAll)
+ * @returns {Object}
+ */
+function readMonthlySettings(deps) {
+    // One choice, two radios (Dec 2026): "Day(s) of the month" with
+    // none picked (and not the last day) is the same date each
+    // month, as an unticked box was.
+    const byDays = deps.getElementById(DOM_IDS.MONTHLY_SPECIFIC_DAYS)?.checked;
+    const useWeekOfMonth = !!deps.getElementById(DOM_IDS.MONTHLY_WEEK_OF_MONTH)?.checked;
+    const pickedDays = byDays ? Array.from(deps.querySelectorAll(DOM_SELECTORS.MONTHLY_DAY_BOX_SELECTED)).map(el => parseInt(el.dataset.day)) : [];
+    const lastDay = byDays ? (deps.getElementById(DOM_IDS.MONTHLY_LAST_DAY)?.checked || false) : false;
+    const useSpecificDays = !!byDays && (pickedDays.length > 0 || lastDay);
+
+    return {
+        useSpecificDays: useSpecificDays,
+        days: useSpecificDays ? pickedDays : [],
+        lastDay: useSpecificDays ? lastDay : false,
+        useWeekOfMonth: useWeekOfMonth,
+        weekOfMonth: useWeekOfMonth ? {
+            ordinal: deps.getElementById(DOM_IDS.MONTHLY_WEEK_ORDINAL)?.value || "1",
+            day: deps.getElementById(DOM_IDS.MONTHLY_WEEK_DAY)?.value || "Mon"
+        } : null
+    };
+}
+
+/**
  * Build recurring settings from panel form
  * @param {Object} deps - Dependencies (getElementById, querySelectorAll)
  * @param {Object} state - Panel state (selectedYearlyDays)
@@ -149,7 +191,7 @@ export function updateRecurCountVisibility(deps) {
  */
 export function buildRecurringSettingsFromPanel(deps, state) {
     try {
-        const frequency = deps.getElementById(DOM_IDS.RECUR_FREQUENCY)?.value || "daily";
+        const frequency = readFrequency(deps);
 
         // Determine duration mode
         const indefinitelyCheckbox = deps.getElementById(DOM_IDS.RECUR_INDEFINITELY);
@@ -175,6 +217,8 @@ export function buildRecurringSettingsFromPanel(deps, state) {
             indefinitely,
             count,
             untilDate,
+            // Advanced: unchecked when due while still in the list (on unless untick).
+            uncheckWhenDue: deps.getElementById(DOM_IDS.RECUR_UNCHECK_WHEN_DUE)?.checked ?? true,
             useSpecificTime: false,
             time: null,
             specificDates: {
@@ -222,42 +266,28 @@ export function buildRecurringSettingsFromPanel(deps, state) {
 
             // Weekly
             if (frequency === "weekly") {
-                settings[frequency] = {
-                    useSpecificDays: deps.getElementById(DOM_IDS.WEEKLY_SPECIFIC_DAYS)?.checked,
-                    days: Array.from(deps.querySelectorAll(DOM_SELECTORS.WEEKLY_DAY_BOX_SELECTED)).map(el => el.dataset.day)
-                };
+                // The days show with Weekly (Dec 2026): "specific days" is
+                // "some were picked"; none is every week from today, as before.
+                const days = Array.from(deps.querySelectorAll(DOM_SELECTORS.WEEKLY_DAY_BOX_SELECTED)).map(el => el.dataset.day);
+                settings[frequency] = { useSpecificDays: days.length > 0, days };
             }
 
             // Biweekly (separate weeks)
             if (frequency === "biweekly") {
-                settings.biweekly = {
-                    useSpecificDays: deps.getElementById(DOM_IDS.BIWEEKLY_SPECIFIC_DAYS)?.checked,
-                    week1: Array.from(deps.querySelectorAll(DOM_SELECTORS.BIWEEKLY_WEEK1_SELECTED)).map(el => el.dataset.day),
-                    week2: Array.from(deps.querySelectorAll(DOM_SELECTORS.BIWEEKLY_WEEK2_SELECTED)).map(el => el.dataset.day)
-                };
+                const week1 = Array.from(deps.querySelectorAll(DOM_SELECTORS.BIWEEKLY_WEEK1_SELECTED)).map(el => el.dataset.day);
+                const week2 = Array.from(deps.querySelectorAll(DOM_SELECTORS.BIWEEKLY_WEEK2_SELECTED)).map(el => el.dataset.day);
+                settings.biweekly = { useSpecificDays: week1.length + week2.length > 0, week1, week2 };
             }
 
             // Monthly
-            if (frequency === "monthly") {
-                const useSpecificDays = deps.getElementById(DOM_IDS.MONTHLY_SPECIFIC_DAYS)?.checked;
-                const useWeekOfMonth = deps.getElementById(DOM_IDS.MONTHLY_WEEK_OF_MONTH)?.checked;
-
-                settings.monthly = {
-                    useSpecificDays: useSpecificDays,
-                    days: useSpecificDays ? Array.from(deps.querySelectorAll(DOM_SELECTORS.MONTHLY_DAY_BOX_SELECTED)).map(el => parseInt(el.dataset.day)) : [],
-                    lastDay: useSpecificDays ? (deps.getElementById(DOM_IDS.MONTHLY_LAST_DAY)?.checked || false) : false,
-                    useWeekOfMonth: useWeekOfMonth,
-                    weekOfMonth: useWeekOfMonth ? {
-                        ordinal: deps.getElementById(DOM_IDS.MONTHLY_WEEK_ORDINAL)?.value || "1",
-                        day: deps.getElementById(DOM_IDS.MONTHLY_WEEK_DAY)?.value || "Mon"
-                    } : null
-                };
-            }
+            if (frequency === "monthly") settings.monthly = readMonthlySettings(deps);
 
             // Yearly
             if (frequency === "yearly") {
                 const applyAll = deps.getElementById(DOM_IDS.YEARLY_APPLY_DAYS_TO_ALL)?.checked;
-                const useMonths = deps.getElementById(DOM_IDS.YEARLY_SPECIFIC_MONTHS)?.checked;
+                // The months show with Yearly (Dec 2026): "specific months" is
+                // "some were picked".
+                const useMonths = getSelectedYearlyMonths(deps).length > 0;
                 const useDays = deps.getElementById(DOM_IDS.YEARLY_SPECIFIC_DAYS)?.checked;
 
                 settings.yearly = {
@@ -401,8 +431,12 @@ function populateFrequencyOptions(deps, settings, state) {
         const day = deps.getElementById(DOM_IDS.MONTHLY_WEEK_DAY);
         if (ordinal && monthly.weekOfMonth?.ordinal) ordinal.value = String(monthly.weekOfMonth.ordinal);
         if (day && monthly.weekOfMonth?.day) day.value = monthly.weekOfMonth.day;
-    } else if (monthly.useSpecificDays) {
+    } else {
+        // "Day(s) of the month" is the default choice; with none picked it is
+        // the same date each month.
         setChecked(deps.getElementById(DOM_IDS.MONTHLY_SPECIFIC_DAYS), true);
+    }
+    if (!monthly.useWeekOfMonth && monthly.useSpecificDays) {
         const days = (monthly.days || []).map(Number);
         deps.querySelectorAll(DOM_SELECTORS.MONTHLY_DAY_BOX).forEach(box => setBoxSelected(box, days.includes(parseInt(box.dataset.day, 10))));
         const lastDay = deps.getElementById(DOM_IDS.MONTHLY_LAST_DAY);
@@ -437,6 +471,8 @@ function populateYearly(deps, yearly, state) {
 }
 
 function populateDuration(deps, settings) {
+    // Missing (every template from before Dec 2026) reads as on.
+    setChecked(deps.getElementById(DOM_IDS.RECUR_UNCHECK_WHEN_DUE), settings.uncheckWhenDue !== false);
     setChecked(deps.getElementById(DOM_IDS.RECUR_INDEFINITELY), settings.indefinitely !== false);
     if (settings.indefinitely !== false) return;
     if (settings.count) {
@@ -451,19 +487,16 @@ function populateDuration(deps, settings) {
 }
 
 /**
- * Whether a schedule uses an option the form keeps under Advanced: chosen
- * days or months, or a limited duration.
+ * Whether a schedule uses an option the form keeps under More options: a
+ * limited duration, or Uncheck when due turned off. (Chosen days, months and
+ * patterns show with their frequency since Dec 2026, so they no longer open it.)
  * @param {Object|null} settings
  * @returns {boolean}
  */
 export function scheduleUsesAdvancedOptions(settings) {
-    if (!settings || settings.specificDates?.enabled) return false;
-    const freq = settings.frequency;
-    return settings.indefinitely === false
-        || (freq === 'weekly' && (settings.weekly?.days || []).length > 0)
-        || (freq === 'biweekly' && ((settings.biweekly?.week1 || []).length + (settings.biweekly?.week2 || []).length) > 0)
-        || (freq === 'monthly' && !!(settings.monthly?.useSpecificDays || settings.monthly?.useWeekOfMonth))
-        || (freq === 'yearly' && (settings.yearly?.months || []).length > 0);
+    if (!settings) return false;
+    if (settings.specificDates?.enabled) return settings.uncheckWhenDue === false;
+    return settings.indefinitely === false || settings.uncheckWhenDue === false;
 }
 
 /**
@@ -504,8 +537,11 @@ export function clearRecurringForm(deps, state) {
         if (minute) minute.value = '';
 
         // Weekly / biweekly / monthly days
-        [DOM_IDS.WEEKLY_SPECIFIC_DAYS, DOM_IDS.BIWEEKLY_SPECIFIC_DAYS, DOM_IDS.MONTHLY_SPECIFIC_DAYS, DOM_IDS.MONTHLY_WEEK_OF_MONTH]
+        [DOM_IDS.WEEKLY_SPECIFIC_DAYS, DOM_IDS.BIWEEKLY_SPECIFIC_DAYS]
             .forEach(id => setChecked(deps.getElementById(id), false));
+        // Monthly's choice back to its default, "Day(s) of the month".
+        setChecked(deps.getElementById(DOM_IDS.MONTHLY_SPECIFIC_DAYS), true);
+        setChecked(deps.getElementById(DOM_IDS.MONTHLY_WEEK_OF_MONTH), false);
         [DOM_SELECTORS.WEEKLY_DAY_BOX, DOM_SELECTORS.BIWEEKLY_DAY_BOX, DOM_SELECTORS.MONTHLY_DAY_BOX]
             .forEach(sel => deps.querySelectorAll(sel).forEach(box => setBoxSelected(box, false)));
         const lastDay = deps.getElementById(DOM_IDS.MONTHLY_LAST_DAY);
@@ -525,7 +561,9 @@ export function clearRecurringForm(deps, state) {
         deps.querySelectorAll(DOM_SELECTORS.YEARLY_DAY_BOX).forEach(box => setBoxSelected(box, false));
 
         // Duration, as the template draws it: indefinite, with "a number of
-        // times" chosen and set to 1 for when that is unticked.
+        // times" chosen and set to 1 for when that is unticked. Unchecked when
+        // due, as the template draws it too.
+        setChecked(deps.getElementById(DOM_IDS.RECUR_UNCHECK_WHEN_DUE), true);
         setChecked(deps.getElementById(DOM_IDS.RECUR_INDEFINITELY), true);
         setChecked(deps.getElementById(DOM_IDS.RECUR_COUNT_RADIO), true);
         const countInput = deps.getElementById(DOM_IDS.RECUR_COUNT_INPUT);

@@ -10,8 +10,9 @@
  * @module recurring/recurringBoot
  */
 
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, LABEL_BINDING } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { bindLabel } from '../labels/labelBinding.js';
 import { plusButtonHintHtml } from '../labels/themeWords.js';
 import { createIconElement, getIcon } from '../utils/icons.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
@@ -87,9 +88,14 @@ export function updateRecurringInfoLink(deps, { openPanel } = {}) {
             ? getLabel('empty.recurringScheduledOne')
             : getLabel('empty.recurringScheduled', { vars: { count: templateCount } });
 
-        // Show the link
+        // Show the link. Its text is a bound label (labels/labelBinding.js) on
+        // its own span, beside the icon: it names the theme's noun ("1 habit
+        // set to recurring"), so a theme switch re-resolves it (Dec 2026).
         linkEl.classList.add(DOM_CLASSES.SHOW);
-        linkEl.replaceChildren(createIconElement('repeat'), ' ' + countText);
+        const countSpan = document.createElement('span');
+        if (templateCount === 1) bindLabel(countSpan, LABEL_BINDING.TEXT, 'empty.recurringScheduledOne');
+        else bindLabel(countSpan, LABEL_BINDING.TEXT, 'empty.recurringScheduled', { vars: { count: templateCount } });
+        linkEl.replaceChildren(createIconElement('repeat'), ' ', countSpan);
 
         // Bind handlers once (stable references for safeAddEventListener dedup)
         if (!_onInfoLinkClick) {

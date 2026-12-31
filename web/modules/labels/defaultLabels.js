@@ -689,6 +689,10 @@ export const DEFAULT_LABELS = deepFreeze({
         dragToSpin:      'drag to spin',
         badgeTooltip:    '{name}: {cycles} cycles OR {tasks} cleared tasks',
         badgeUnlocks:    'Unlocks {reward}',
+        // The two joined, for a badge with a reward. Its parts are label-valued
+        // vars (labels/labelBinding.js): the tooltip is bound to the badge, so
+        // a theme switch re-resolves badgeTooltip's nouns (Dec 2026).
+        badgeTooltipWithReward: '{tooltip} - {unlocks}',
         badgeTapHint:    { touch: 'Tap a badge to see more info', pointer: 'Click a badge to see more info' },
         threshold:       '{cycles} cycles or {tasks} cleared tasks',
         description:     'Complete {cycles} cycles or {tasks} cleared tasks',
@@ -775,6 +779,12 @@ export const DEFAULT_LABELS = deepFreeze({
         recurringPausedPinned:  'Recurring paused. This {taskOne} stays on your list until you turn {clearOption} back on.',
         recurringResumedUnpinned: 'Recurring resumed. This {taskOne} clears on reset and comes back on its schedule.',
         recurringResumedUnpinnedTodo: 'Recurring resumed. This {taskOne} is cleared when you press Clear, then comes back on its schedule.',
+        // Dec 2026: with Uncheck when due on (recurringSettings.uncheckWhenDue,
+        // the default) a pin no longer pauses the schedule. The three above are
+        // for a task with it off, where the pin still holds it.
+        recurringPinnedUnchecks: 'This {taskOne} stays on your list, and is unchecked each time it is due again.',
+        recurringUnpinned:       'This {taskOne} clears on reset, and comes back on its schedule.',
+        recurringUnpinnedTodo:   'This {taskOne} is cleared when you press Clear, then comes back on its schedule.',
         taskRemovedOnReset:     'Task will be removed on reset',
         taskKeptOnComplete:     'Task will be kept on complete (pinned)',
         taskRemainOnReset:      'Task will remain in list on reset',
@@ -805,27 +815,41 @@ export const DEFAULT_LABELS = deepFreeze({
         onlyOneRoutineToStep:   'Only one routine so far: create another to switch between them',
 
         // Recurring notifications
-        recurringDisabled:      'Recurring disabled for this task',
-        recurringTurnedOff:     'Recurring turned off for this task.',
-        recurringPaused:        'Recurring paused for this task.',
+        recurringDisabled:      'Recurring disabled for this {taskOne}',
+        recurringTurnedOff:     'Recurring turned off for this {taskOne}.',
+        recurringPaused:        'Recurring paused for this {taskOne}.',
         recurringResumed:       'Recurring resumed — the next occurrence is scheduled from now.',
         recurringUnpinToResume: 'Pinned to your list, so it will not recur. Turn {clearOption} back on to resume.',
-        recurringRemoveFailed:  'Failed to remove task',
-        recurringNoTasksSelected: 'No tasks selected',
+        recurringRemoveFailed:  'Failed to remove {taskOne}',
+        recurringNoTasksSelected: 'No {taskWord} selected',
         recurringNoActiveCycle: 'No active routine',
         recurringAdded:         'Added {count} {taskWord} to recurring (daily by default)',
         recurringMissedAdded:   'Added {count} missed recurring {taskWord}',
         // The same, naming them when there are few enough to read out (LIMITS.RECURRING_NAMED_MAX).
         recurringMissedAddedNamed: 'Added missed recurring {taskWord}: {names}',
+        // A recurring task still in the list when its next time came, unchecked
+        // (recurringSettings.uncheckWhenDue, Dec 2026): named when few, counted
+        // when many. Catch-up names both groups in one notice (recurringScheduleBoth).
+        recurringUncheckedNamed: 'Due again, so unchecked: {names}',
+        recurringUnchecked:     '{count} recurring {taskWord} due again, so unchecked',
+        recurringScheduleBoth:  '{first} · {second}',
+        // Once, to a returning user (recurringUncheckIntro): under the first such
+        // notice, or in the ⓘ note of the next task they make recurring.
+        recurringUncheckIntro:  'New: recurring {taskWord} still in your list are now unchecked when they are due again. To turn this off for one, open its recurring settings and look under Advanced.',
+        // …and, if they had pinned one to hold it, that a pin no longer does.
+        recurringPinIntro:      'Pinning a recurring {taskOne} no longer pauses it. To pause one, use its pause switch in the Recurring panel.',
+        // The same news in the recurring notification's ⓘ note, after its explanation.
+        recurringUncheckIntroOff: 'This is new. To turn it off for a {taskOne}, open its recurring settings and look under Advanced.',
+        recurringTipWithUncheckIntro: '{explanation} {intro}',
         recurringCountFinished: '"{taskName}" has completed all {count} scheduled occurrences',
         recurringEndDateFinished: '"{taskName}" reached its end date — final occurrence delivered',
         recurringLimitBlocked:  '{count} recurring {taskWord} couldn\'t spawn — task list full ({limit} limit). Complete or delete tasks to allow more.',
-        recurringAddFailed:     'Failed to add tasks',
+        recurringAddFailed:     'Failed to add {taskWord}',
         specificDatesLimit:     'You can add up to {limit} specific dates.',
         recurringDefaultSaved:  'Default recurring settings saved!',
         recurringNoActiveFound: 'No active routine found.',
         recurringDataNotFound:  'Active routine data not found.',
-        recurringNoChecked:     'No tasks checked to apply settings.',
+        recurringNoChecked:     'No {taskWord} checked to apply settings.',
 
         // History & progress notifications
         historyCleared:         'History cleared',
@@ -896,7 +920,7 @@ export const DEFAULT_LABELS = deepFreeze({
         unknownNotification:    'Unknown notification',
 
         // Recurring notification
-        recurringTipExplanation: 'Recurring tasks are removed on cycle reset and will reappear on their schedule',
+        recurringTipExplanation: 'Recurring {taskWord} are removed when a {cycleOne} resets and come back on their schedule. One still in the list is unchecked when it is due again.',
         recurringInfoAria:      'How recurring {taskWord} work',   // the recurring popup's ⓘ
         recurringStatus:         'Recurring set to {frequency} ({pattern})',
         changeSettings:          'Change Settings',
@@ -1115,7 +1139,7 @@ export const DEFAULT_LABELS = deepFreeze({
         importNameCollision:     'Name "{original}" already exists. Imported as "{name}".',
         importReplaced:          '"{name}" was replaced by the imported routine. The one before is in Settings → Automatic Backups.',
         importReplaceBackupFailed: 'A backup could not be saved first, so "{name}" was not replaced.',
-        importWithRecurring:     '"{name}" imported with {count} recurring task(s)!',
+        importWithRecurring:     '"{name}" imported with {count} recurring {taskWord}!',
         importOfflineReopen:     'Close and reopen the app to see your changes',
         importLoading:           'Loading routines...',
 
@@ -1141,7 +1165,7 @@ export const DEFAULT_LABELS = deepFreeze({
         arrowToggleFailed:       'Failed to toggle arrow visibility',
 
         // Recurring (additional)
-        taskSetRecurring:        'Task set to recurring ({frequency})',
+        taskSetRecurring:        '{taskTitle} set to recurring ({frequency})',
         recurringInitFailed:     'Recurring feature initialization failed',
 
         // Reminder notifications
@@ -1215,7 +1239,7 @@ export const DEFAULT_LABELS = deepFreeze({
         // Recurring panel notifications
         taskLoadFailed:          'Unable to load tasks. Please try again.',
         noRoutineLoaded:         'No routine loaded.',
-        allTasksRecurring:       'All tasks are already recurring.',
+        allTasksRecurring:       'All {taskWord} are already recurring.',
         taskLoadError:           'Error loading tasks.',
 
         // History panel notifications
@@ -1637,8 +1661,18 @@ export const DEFAULT_LABELS = deepFreeze({
         addToRecurring:       'Add {taskTitle} to Recurring',
         addToRecurringShort:  'Add to Recurring',
         changeSettings:       'Change Recurring Settings',
-        showAdvanced:         'Show Advanced Options',
-        hideAdvanced:         'Hide Advanced Options',
+        // The quiet line that opens / closes the secondary options (Dec 2026:
+        // was a "Show / Hide Advanced Options" button; the chevron is CSS).
+        showAdvanced:         'More options',
+        hideAdvanced:         'Fewer options',
+        // Monthly's one choice (was two checkboxes), and what an empty pick means.
+        monthlyRepeatOn:      'Repeat on',
+        monthlyOnDays:        'Day(s) of the month',
+        monthlyOnPattern:     'A weekday pattern, like the 2nd Tuesday',
+        hintNoWeekday:        'Pick no day to repeat every week from today.',
+        hintNoWeekdayBiweekly: 'Pick no day to repeat every two weeks from today.',
+        hintNoMonthDay:       'Pick no day to repeat on the same date each month.',
+        hintNoMonth:          'Pick no month to repeat once a year from today.',
         specificDates:        'Specific date(s)',
         specificTime:         'Choose specific time',
         indefinitely:         'Recur indefinitely',
@@ -1648,6 +1682,10 @@ export const DEFAULT_LABELS = deepFreeze({
         endDate:              'End date:',
         repeat:               'Repeat:',
         setAsDefault:         'Set these recurring settings as default',
+        // Advanced (Dec 2026, the owner's wording): a task still in the list when
+        // its next time comes is unchecked (recurringSettings.uncheckWhenDue, on
+        // unless turned off; Set as Default carries it to new recurring tasks).
+        uncheckWhenDue:       'Uncheck recurring {taskWord} still in the list when due',
         removeFromRecurring:  'Remove from Recurring',
         pauseRecurring:       'Pause recurring',
         resumeRecurring:      'Resume recurring',
@@ -1802,7 +1840,8 @@ export const DEFAULT_LABELS = deepFreeze({
         weekly:   'Weekly',
         biweekly: 'Biweekly',
         monthly:  'Monthly',
-        yearly:   'Yearly'
+        yearly:   'Yearly',
+        specificDates: 'On specific dates'   // the Repeat list's last choice (Dec 2026)
     },
 
     // ========================================================================
@@ -2220,7 +2259,7 @@ export const DEFAULT_LABELS = deepFreeze({
         step1:           { touch: 'Tap a task to see its current schedule. Checked tasks will receive the new settings when you apply.', pointer: 'Click a task to see its current schedule. Checked tasks will receive the new settings when you apply.' },
         step2:           'This summary shows the schedule for the selected task.',
         step3:           'Choose how often this task repeats — daily, weekly, monthly, and more.',
-        step4:           'Expand advanced options for fine-tuned scheduling.',
+        step4:           'More options: when it ends, unchecking it when it is due again, and saving these settings as your default.',
         step5:           'Apply your changes — only checked tasks will be updated.',
         complete:        { touch: 'You\'re all set! Select tasks, customize the schedule, and tap Apply.', pointer: 'You\'re all set! Select tasks, customize the schedule, and click Apply.' }
     },
@@ -3151,8 +3190,10 @@ export const DEFAULT_LABELS = deepFreeze({
         taskAdded:            'Task Added',
         taskDeleted:          'Task Deleted',
         taskEdited:           'Task Edited',
-        recurringTasksRemoved: 'Recurring Tasks Removed',
-        recurringTasksReturned: { one: 'Recurring Task Returned', other: 'Recurring Tasks Returned' },   // the schedule brought it back (recurringWatcher)
+        recurringTasksRemoved: 'Recurring {tasks} Removed',
+        recurringTasksReturned: { one: 'Recurring {taskTitle} Returned', other: 'Recurring {tasks} Returned' },   // the schedule brought it back (recurringWatcher)
+        // Still in the list when due again, so the schedule unchecked it (recurringWatcher, Dec 2026)
+        recurringTasksUnchecked: { one: 'Recurring {taskTitle} Unchecked', other: 'Recurring {tasks} Unchecked' },
         tasksRemovedOnReset:  'Tasks Removed on Reset',
         // The daily auto-uncheck (dailyResetManager): a scheduled action, logged so
         // it can be found after its notice is gone (Dec 2026).
@@ -3167,7 +3208,7 @@ export const DEFAULT_LABELS = deepFreeze({
         recreate:             'Recreate',
         clearedTotal:         'cleared total',
         showingRecent:        'Showing last {count} ({days} days)',
-        recurringNote:        'Cleared tasks set to recur are not included in this list. They will reappear in your routine on their schedule.',
+        recurringNote:        'Cleared {taskWord} set to recur are not included in this list. They will reappear in your routine on their schedule.',
         viewRecurring:        'View recurring settings'
     },
 
@@ -4646,6 +4687,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'empty.recurringScheduled',
     'empty.recurringScheduledOne',
     'recurring.panelHint',
+    'recurring.uncheckWhenDue',      // Advanced: "Uncheck recurring {taskWord} still in the list when due"
     'recurring.ariaTaskList',
     'recurring.ariaAvailableTasks',
     'recurring.emptyState',
