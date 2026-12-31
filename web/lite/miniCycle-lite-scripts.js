@@ -6083,12 +6083,14 @@ function addTaskToModalList() {
     addedTasksList.scrollTop = addedTasksList.scrollHeight;
   }
 
-  // ✅ Update count
-  updateModalTaskCount();
-
-  // ✅ Clear input and refocus
+  // ✅ Clear input and refocus. Before the count: the count includes what is
+  // in the box, so counting first counted the task just added twice (two
+  // added, box empty, and the button said "Add 3 tasks").
   modalInput.value = '';
   modalInput.focus();
+
+  // ✅ Update count
+  updateModalTaskCount();
 
 }
 

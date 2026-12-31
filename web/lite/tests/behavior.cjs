@@ -1442,6 +1442,23 @@ test('auto cycle: with reduced motion the tab\'s arrow does not turn', async ({ 
     assert(!moving, 'no movement for someone who asked for less');
 });
 
+// Reported: two tasks added, the box left empty, and the button said
+// "Add 3 tasks". The count was taken before the box was cleared, so the task
+// just added was counted in the list AND as still in the box.
+test('add tasks: the count is right straight after a task is added, with the box empty', async ({ open }) => {
+    const { page } = await open({ tasks: [{ text: 'Already here' }] });
+    const seen = () => page.evaluate(() => [document.getElementById('tasks-added-count').textContent, document.getElementById('done-adding-tasks').textContent, document.getElementById('modalTaskInput').value]);
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('One');
+    await page.keyboard.press('Enter');
+    assertEqual(await seen(), ['1 task ready to add', 'Add 1 task', ''], 'one added with Enter, box empty');
+    await page.locator('#modalTaskInput').fill('Two');
+    await page.locator('#modalAddTask').click();
+    assertEqual(await seen(), ['2 tasks ready to add', 'Add 2 tasks', ''], 'two added (the second with the Add button), box empty');
+    await page.locator('#done-adding-tasks').click();
+    assertEqual(await page.evaluate(() => document.querySelectorAll('#taskList .task').length), 3, 'and exactly two were added to the one already there');
+});
+
 // Manual Cycle waits on one press, and the button for it only changed its words.
 test('manual cycle: Start New Cycle wears the cycle arrow, pulses when it is ready, and turns when pressed', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });
