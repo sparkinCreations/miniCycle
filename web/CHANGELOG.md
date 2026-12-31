@@ -1,3 +1,7 @@
+## [2.756] - 2026-12-31
+- Lite: Auto Cycle's arrow on the mode tab turns once when the list resets
+
+
 ## [2.755] - 2026-12-31
 - Task Timer test: the first slide names the Task panel's clock button (shortened wording)
 - Task Timer introduction: shorter slides

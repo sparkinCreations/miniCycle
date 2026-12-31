@@ -18,8 +18,8 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.755 |
-| **Lite Version** | 2.112 (frozen) |
+| **App Version** | 2.756 |
+| **Lite Version** | 2.113 (frozen) |
 | **Schema Version** | 2.6 |
 | **Total Modules** | 205 |
 | **Total Tests** | 4915 |
