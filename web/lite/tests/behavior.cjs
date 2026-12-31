@@ -1483,6 +1483,25 @@ test('add tasks: the count is right straight after a task is added, with the box
     assertEqual(await page.evaluate(() => document.querySelectorAll('#taskList .task').length), 3, 'and exactly two were added to the one already there');
 });
 
+// A task stops at 100 characters without a word. The count shows for the last
+// twenty and turns red for the last ten, as the Edit Task window's does.
+test('add tasks: a character count appears as a task nears its limit, and goes when the box is cleared', async ({ open }) => {
+    const { page } = await open({ viewport: { width: 393, height: 700 } });
+    await page.locator('#open-add-task-modal').click();
+    const count = () => page.evaluate(() => {
+        const el = document.getElementById('add-task-char-count');
+        return { shown: el.offsetHeight > 0, text: el.textContent, red: el.classList.contains('edit-task-char-count-warn') };
+    });
+    await page.locator('#modalTaskInput').fill('Water the plants');
+    assertEqual(await count(), { shown: false, text: '', red: false }, 'an ordinary task: no count');
+    await page.locator('#modalTaskInput').fill('x'.repeat(80));
+    assertEqual(await count(), { shown: true, text: '80 / 100', red: false }, 'from 80 characters');
+    await page.locator('#modalTaskInput').fill('x'.repeat(140));
+    assertEqual([await count(), (await page.locator('#modalTaskInput').inputValue()).length], [{ shown: true, text: '100 / 100', red: true }, 100], 'at the limit: red, and the box holds 100');
+    await page.keyboard.press('Enter');
+    assertEqual(await count(), { shown: false, text: '', red: false }, 'gone once the task is added and the box is empty');
+});
+
 // Manual Cycle waits on one press, and the button for it only changed its words.
 test('manual cycle: Start New Cycle wears the cycle arrow, pulses when it is ready, and turns when pressed', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });

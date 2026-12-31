@@ -2114,6 +2114,11 @@ svg.icon.heading-icon {
   font-size: 14px;
 }
 
+.add-task-char-count {
+  margin: 4px 0 0;
+  text-align: right;
+}
+
 .added-tasks-list {
   max-height: 200px;
   max-height: 32vh;

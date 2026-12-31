@@ -6159,7 +6159,34 @@ function getModalTaskTotal() {
   return pendingModalTasks.length + typed;
 }
 
+// A task can be 100 characters. The box stops there without a word, so the
+// count appears for the last twenty, and turns red for the last ten as the
+// Edit Task window's does. Not before: most tasks are a few words.
+var ADD_TASK_MAX_LENGTH = 100;
+var ADD_TASK_COUNT_FROM = 80;
+
+function updateAddTaskCharCount() {
+  var input = document.getElementById('modalTaskInput');
+  var counter = document.getElementById('add-task-char-count');
+  if (!input || !counter) return;
+  var length = input.value.length;
+  if (length < ADD_TASK_COUNT_FROM) {
+    counter.style.display = 'none';
+    counter.textContent = '';
+    removeClass(counter, 'edit-task-char-count-warn');
+    return;
+  }
+  counter.textContent = length + ' / ' + ADD_TASK_MAX_LENGTH;
+  counter.style.display = 'block';
+  if (length >= ADD_TASK_MAX_LENGTH - 10) {
+    addClass(counter, 'edit-task-char-count-warn');
+  } else {
+    removeClass(counter, 'edit-task-char-count-warn');
+  }
+}
+
 function updateModalTaskCount() {
+  updateAddTaskCharCount();
   var tasksAddedCount = document.getElementById('tasks-added-count');
   var total = getModalTaskTotal();
   if (tasksAddedCount) {
