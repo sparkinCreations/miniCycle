@@ -345,6 +345,16 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
         </div>
       </div>
 
+      <!-- Advanced (Dec 2026): a recurring task still in the list when its next
+           time comes is unchecked (recurringSettings.uncheckWhenDue). On unless
+           turned off; Set as Default below carries the choice to new ones. -->
+      <div id="recur-uncheck-when-due-container">
+        <label>
+          <input type="checkbox" id="recur-uncheck-when-due" name="recur-uncheck-when-due" checked>
+          <span data-label-key="recurring.uncheckWhenDue">${getLabel('recurring.uncheckWhenDue')}</span>
+        </label>
+      </div>
+
       <div id="set-default-recurring-container">
         <label>
           <input type="checkbox" id="set-default-recurring" name="set-default-recurring">

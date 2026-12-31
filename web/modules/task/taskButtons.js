@@ -577,12 +577,14 @@ export class TaskButtons {
     /**
      * The notice after a task's Clear on Reset / Marked for Clearing toggle.
      *
-     * A recurring task kept on the list stops its schedule (the watcher never
-     * spawns a template whose instance is still there —
-     * recurringTemplate.isRecurringPinned), so for one the notice says paused /
-     * resumed, and is the only notice: until Dec 2026 the paused one was
-     * stacked over the generic "Task will remain in list on reset", and
-     * turning the option back on never said it resumed.
+     * A recurring task kept on the list is unchecked each time it is due again
+     * (recurringSettings.uncheckWhenDue, Dec 2026), and the notice says so. With
+     * that switched off the pin holds its schedule (the watcher never spawns a
+     * template whose instance is still there — recurringTemplate.
+     * getRecurringPauseState), so for one the notice says paused / resumed, and
+     * is the only notice: until Dec 2026 the paused one was stacked over the
+     * generic "Task will remain in list on reset", and turning the option back
+     * on never said it resumed.
      * @param {Object|undefined} task - The task, read from state after the write
      * @param {Object|null} routine - Its routine
      * @param {boolean} cleared - The option's new value
@@ -590,6 +592,19 @@ export class TaskButtons {
      * @private
      */
     _announceAutoClearToggle(task, routine, cleared, mode) {
+        // Since Dec 2026 a pin pauses only a task whose Uncheck when due is off
+        // (recurringTemplate.getRecurringPauseState): with it on, the pinned
+        // task stays and is unchecked on schedule, so there is no pause to name.
+        if (task?.recurring === true && task.recurringSettings?.uncheckWhenDue !== false) {
+            const unpinnedKey = mode === 'todo' ? 'notify.recurringUnpinnedTodo' : 'notify.recurringUnpinned';
+            this.deps.showNotification?.(
+                getLabel(cleared ? unpinnedKey : 'notify.recurringPinnedUnchecks'),
+                'info',
+                UI_TIMEOUTS.NOTIFICATION_LONG,
+                { icon: cleared ? 'repeat' : 'lock' }
+            );
+            return;
+        }
         if (task?.recurring === true) {
             const resumedKey = mode === 'todo' ? 'notify.recurringResumedUnpinnedTodo' : 'notify.recurringResumedUnpinned';
             this.deps.showNotification?.(

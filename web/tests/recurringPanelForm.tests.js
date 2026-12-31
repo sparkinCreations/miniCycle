@@ -227,6 +227,30 @@ export async function runRecurringPanelFormTests(resultsDiv) {
         } finally { unmount(); }
     });
 
+    // Uncheck when due (Dec 2026): read on Apply, shown when editing, back on
+    // when cleared, and Advanced opens for a task that has it off.
+    await test('Uncheck when due: read, filled in, cleared to on, and it opens Advanced when off', () => {
+        const deps = mount(
+            '<select id="recur-frequency"><option value="daily" selected>daily</option></select>' +
+            '<input type="checkbox" id="recur-indefinitely" checked>' +
+            '<input type="checkbox" id="recur-uncheck-when-due" checked>'
+        );
+        try {
+            const box = deps.getElementById('recur-uncheck-when-due');
+            if (mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} }).uncheckWhenDue !== true) throw new Error('on: should read true');
+            box.checked = false;
+            if (mod.buildRecurringSettingsFromPanel(deps, { selectedYearlyDays: {} }).uncheckWhenDue !== false) throw new Error('off: should read false');
+            mod.populateRecurringFormWithSettings(deps, { frequency: 'daily', indefinitely: true });
+            if (box.checked !== true) throw new Error('missing (an older task) shows as on');
+            mod.populateRecurringFormWithSettings(deps, { frequency: 'daily', indefinitely: true, uncheckWhenDue: false });
+            if (box.checked !== false) throw new Error('off shows as off');
+            mod.clearRecurringForm(deps, { selectedYearlyDays: {} });
+            if (box.checked !== true) throw new Error('cleared form: on');
+            if (mod.scheduleUsesAdvancedOptions({ frequency: 'daily', indefinitely: true, uncheckWhenDue: false }) !== true) throw new Error('off should open Advanced');
+            if (mod.scheduleUsesAdvancedOptions({ frequency: 'daily', indefinitely: true }) !== false) throw new Error('on alone should not');
+        } finally { unmount(); }
+    });
+
     await test('Finite count mode reads count input', () => {
         const deps = mount(
             '<select id="recur-frequency"><option value="daily" selected>daily</option></select>' +

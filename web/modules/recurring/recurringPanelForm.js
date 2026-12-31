@@ -175,6 +175,8 @@ export function buildRecurringSettingsFromPanel(deps, state) {
             indefinitely,
             count,
             untilDate,
+            // Advanced: unchecked when due while still in the list (on unless untick).
+            uncheckWhenDue: deps.getElementById(DOM_IDS.RECUR_UNCHECK_WHEN_DUE)?.checked ?? true,
             useSpecificTime: false,
             time: null,
             specificDates: {
@@ -437,6 +439,8 @@ function populateYearly(deps, yearly, state) {
 }
 
 function populateDuration(deps, settings) {
+    // Missing (every template from before Dec 2026) reads as on.
+    setChecked(deps.getElementById(DOM_IDS.RECUR_UNCHECK_WHEN_DUE), settings.uncheckWhenDue !== false);
     setChecked(deps.getElementById(DOM_IDS.RECUR_INDEFINITELY), settings.indefinitely !== false);
     if (settings.indefinitely !== false) return;
     if (settings.count) {
@@ -460,6 +464,7 @@ export function scheduleUsesAdvancedOptions(settings) {
     if (!settings || settings.specificDates?.enabled) return false;
     const freq = settings.frequency;
     return settings.indefinitely === false
+        || settings.uncheckWhenDue === false
         || (freq === 'weekly' && (settings.weekly?.days || []).length > 0)
         || (freq === 'biweekly' && ((settings.biweekly?.week1 || []).length + (settings.biweekly?.week2 || []).length) > 0)
         || (freq === 'monthly' && !!(settings.monthly?.useSpecificDays || settings.monthly?.useWeekOfMonth))
@@ -525,7 +530,9 @@ export function clearRecurringForm(deps, state) {
         deps.querySelectorAll(DOM_SELECTORS.YEARLY_DAY_BOX).forEach(box => setBoxSelected(box, false));
 
         // Duration, as the template draws it: indefinite, with "a number of
-        // times" chosen and set to 1 for when that is unticked.
+        // times" chosen and set to 1 for when that is unticked. Unchecked when
+        // due, as the template draws it too.
+        setChecked(deps.getElementById(DOM_IDS.RECUR_UNCHECK_WHEN_DUE), true);
         setChecked(deps.getElementById(DOM_IDS.RECUR_INDEFINITELY), true);
         setChecked(deps.getElementById(DOM_IDS.RECUR_COUNT_RADIO), true);
         const countInput = deps.getElementById(DOM_IDS.RECUR_COUNT_INPUT);

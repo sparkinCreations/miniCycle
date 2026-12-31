@@ -185,10 +185,21 @@ export async function runRecurringTemplateTests(resultsDiv) {
         assertEq(isRecurringPinned({}, 'r'), false, 'routine without tasks');
     });
 
+    // Dec 2026: a pin pauses only a task with Uncheck when due switched off;
+    // with it on (the default, and every older template) a pinned task is
+    // unchecked on schedule instead, so it is not paused.
+    const holdsWhenPinned = { uncheckWhenDue: false };
+    await test('a pinned task is not paused unless Uncheck when due is off', () => {
+        const routine = pinRoutine();
+        assertEq(getRecurringPauseState(routine, { id: 'r', paused: false }), null, 'default (missing): unchecked on schedule, not paused');
+        assertEq(getRecurringPauseState(routine, { id: 'r', paused: false, recurringSettings: { uncheckWhenDue: true } }), null, 'on: not paused');
+        assertEq(getRecurringPauseState(routine, { id: 'r', paused: false, recurringSettings: holdsWhenPinned }), 'pinned', 'off: the pin holds it, as before');
+    });
+
     await test('a pause of the user\'s own wins over the pin', () => {
         const routine = pinRoutine();
         assertEq(getRecurringPauseState(routine, { id: 'r', paused: true }), 'manual', 'paused then pinned reads as a normal pause');
-        assertEq(getRecurringPauseState(routine, { id: 'r', paused: false }), 'pinned', 'pinned without a pause');
+        assertEq(getRecurringPauseState(routine, { id: 'r', paused: false, recurringSettings: holdsWhenPinned }), 'pinned', 'pinned without a pause (Uncheck when due off)');
         assertEq(getRecurringPauseState(pinRoutine({ keep: { cycle: true, todo: true } }), { id: 'r', paused: true }), 'manual', 'unpinned keeps the user\'s pause');
         assertEq(getRecurringPauseState(pinRoutine({ keep: { cycle: true, todo: true } }), { id: 'r', paused: false }), null, 'neither');
         assertEq(getRecurringPauseState(routine, null), null, 'no template');

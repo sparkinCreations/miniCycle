@@ -7862,6 +7862,59 @@ async function journeyTaskInputNoticesOnceEach(browser, baseURL) {
     return { name: 'the task bar notifications show once each; tours bring them back', failures };
 }
 
+// Uncheck when due (Dec 2026, the owner's call): a recurring task still in the
+// list when its next time comes is unchecked, and a notice names it. A
+// returning user (recurring tasks from before) hears once, under that notice,
+// that this is new. A task with the switch off is left as it is.
+async function journeyRecurringUncheckWhenDue(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            delete d.settings.recurringUncheckIntro;          // a user from before the change
+            const routine = d.data.routine[d.appState.activeRoutineId];
+            routine.autoReset = false;                         // Manual Cycle: checked tasks wait for the reset
+            routine.deleteCheckedTasks = false;
+            const task = (id, text, uncheckWhenDue) => ({
+                id, text, completed: true, recurring: true, autoClear: { cycle: true, todo: true }, schemaVersion: 2,
+                recurringSettings: { frequency: 'daily', indefinitely: true, uncheckWhenDue }
+            });
+            routine.tasks = [task('uw-on', 'Water plants', true), task('uw-off', 'Feed the cat', false),
+                { id: 'uw-plain', text: 'Read', completed: false, recurring: false, autoClear: { cycle: false, todo: false }, schemaVersion: 2 }];
+            const template = (t) => ({ id: t.id, text: t.text, recurring: true, recurringSettings: t.recurringSettings,
+                nextScheduledOccurrence: Date.now() - 60000, lastTriggeredTimestamp: null, paused: false, occurrenceCount: 0 });
+            routine.recurringTemplates = { 'uw-on': template(routine.tasks[0]), 'uw-off': template(routine.tasks[1]) };
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        const notice = await page.waitForFunction(() => [...document.querySelectorAll('#notification-container .notification')]
+            .map(n => n.textContent).find(t => /Water plants/.test(t) && /unchecked/i.test(t)) || null, null, { timeout: 10000 })
+            .then(h => h.jsonValue(), () => null);
+        record('the due task still in the list is named in a notice', !!notice, 'no notice naming it');
+        record('…which tells a returning user, once, that this is new and where to turn it off', !!notice && /New:/.test(notice) && /Advanced/.test(notice), String(notice));
+        const after = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            const r = d.data.routine[d.appState.activeRoutineId];
+            const box = (id) => document.querySelector(`#taskList .task[data-task-id="${id}"] input[type="checkbox"]`)?.checked;
+            return {
+                onStored: r.tasks.find(t => t.id === 'uw-on')?.completed, onShown: box('uw-on'),
+                offStored: r.tasks.find(t => t.id === 'uw-off')?.completed, offShown: box('uw-off'),
+                copies: r.tasks.filter(t => t.id === 'uw-on').length,
+                intro: d.settings.recurringUncheckIntro
+            };
+        });
+        record('…unchecked in the list and in storage, with no second copy', after.onStored === false && after.onShown === false && after.copies === 1, JSON.stringify(after));
+        record('a task with the switch off is left checked', after.offStored === true && after.offShown === true, JSON.stringify(after));
+        record('the news is marked as said', after.intro && after.intro.introOwed === false, JSON.stringify(after.intro));
+    } finally {
+        await context.close();
+    }
+    return { name: 'a recurring task still in the list is unchecked when due; a returning user is told once', failures };
+}
+
 // Safety net for theme words (Dec 2026, the owner's call): a label that names
 // the theme's noun must read the same after a LIVE theme switch as after a
 // reload in that theme. Everything the page draws is compared, so a label no
@@ -10412,6 +10465,7 @@ const JOURNEYS = [
     { name: 'a notice a reload cut off comes back for 10 seconds; one about the reload does not', fn: journeyInterruptedNoticeComesBack },
     { name: 'a theme switch relabels the recurring line and the task checkboxes at once', fn: journeyThemeSwitchRelabelsRecurringAndCheckboxes },
     { name: 'a live theme switch leaves no label in the old theme\'s words', fn: journeyThemeSwitchLeavesNoStaleWords },
+    { name: 'a recurring task still in the list is unchecked when due; a returning user is told once', fn: journeyRecurringUncheckWhenDue },
     { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },

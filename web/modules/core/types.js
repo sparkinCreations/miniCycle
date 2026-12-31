@@ -62,6 +62,7 @@
  * @property {string|null} untilDate - Last day to recur, "YYYY-MM-DD" (inclusive)
  * @property {TimeSettings|null} time - Time of day (not used by hourly)
  * @property {boolean} useSpecificTime - Whether `time` is set (the recurring panel shows the time only when true)
+ * @property {boolean} [uncheckWhenDue=true] - When the next time comes and the task is still in the list, uncheck it (recurringWatcher, Dec 2026). Absent reads as true; false keeps the old behaviour (an instance in the list holds the schedule)
  * @property {{enabled: boolean, dates: string[]}} specificDates - Fixed dates; checked before frequency
  * @property {HourlySettings} hourly
  * @property {WeeklySettings} weekly

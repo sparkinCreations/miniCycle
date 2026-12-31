@@ -239,6 +239,52 @@ export async function runRecurringActivationTests(resultsDiv) {
         if (!(Date.parse(start) >= before - 1000)) throw new Error(`expected Week 1 to start now, got ${start} (the defaults' date)`);
     });
 
+    // Uncheck when due (Dec 2026): the saved default carries the switch, a
+    // first activation by someone new records that they owe no news, and a
+    // returning user's next one opens the notice's note with it, once.
+    const activationRig = (settings) => {
+        const state = {
+            appState: { activeRoutineId: 'c1' },
+            data: { routine: { c1: { tasks: [{ id: 't1', text: 'Water plants' }], recurringTemplates: {} } } },
+            settings
+        };
+        const seen = [];
+        setRecurringActivationDependencies({
+            AppState: { get: () => state, isReady: () => true },
+            querySelector: () => null,
+            normalizeRecurringSettings,
+            calculateNextOccurrence: () => 1,
+            updateAppState: async (producer) => { producer(state); },
+            showNotification: () => {},
+            notifications: { createRecurringNotificationWithTip: (id, f, p, text, options) => { seen.push(options || {}); return ''; } },
+            showNotificationWithTip: () => null,
+            restartRecurringWatcher: null,
+            updatePanelButtonVisibility: null
+        });
+        return { state, seen };
+    };
+    const activate = (state, defaults) => handleRecurringTaskActivation(state.data.routine.c1.tasks[0], {
+        assignedTaskId: 't1', currentCycle: state.data.routine.c1, settings: { defaultRecurringSettings: defaults }
+    });
+
+    await test('a saved default with Uncheck when due off gives new recurring tasks it off', async () => {
+        const { state } = activationRig({});
+        await activate(state, { frequency: 'daily', indefinitely: true, uncheckWhenDue: false });
+        if (state.data.routine.c1.recurringTemplates.t1?.recurringSettings?.uncheckWhenDue !== false) throw new Error('the default\'s choice was not kept');
+    });
+
+    await test('someone new making a recurring task owes no news; a returning user hears it once, in the notice', async () => {
+        const fresh = activationRig({});
+        await activate(fresh.state, null);
+        const record = fresh.state.settings.recurringUncheckIntro;
+        if (!record || record.introOwed !== false || record.pinOwed !== false) throw new Error(`new: ${JSON.stringify(record)}`);
+        if (fresh.seen[0]?.uncheckIntro) throw new Error('a new user should not be told it is new');
+        const back = activationRig({ recurringUncheckIntro: { introOwed: true, pinOwed: false } });
+        await activate(back.state, null);
+        if (back.seen[0]?.uncheckIntro !== true) throw new Error('a returning user should hear it here');
+        if (back.state.settings.recurringUncheckIntro.introOwed !== false) throw new Error('marked said');
+    });
+
     await test('REGRESSION: the task ROW is marked recurring, not the Focus View card showing the same task', async () => {
         // The Focus View task card carries the task's data-task-id and comes
         // before the list in the document. Until Dec 2026 the lookup matched it

@@ -253,6 +253,9 @@ export function setupAdvancedToggle(deps) {
         if (defaultBoxContainer) {
             defaultBoxContainer.classList.toggle(DOM_CLASSES.HIDDEN, !visible);
         }
+        // Uncheck when due (Dec 2026) is an advanced option like these.
+        const uncheckContainer = deps.getElementById(DOM_IDS.RECUR_UNCHECK_WHEN_DUE_CONTAINER);
+        if (uncheckContainer) uncheckContainer.classList.toggle(DOM_CLASSES.HIDDEN, !visible);
     };
 
     setAdvancedVisibility(false);

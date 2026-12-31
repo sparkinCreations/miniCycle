@@ -221,6 +221,8 @@ export const UI_TIMEOUTS = Object.freeze({
     TASK_TIMER_MODE_NOTE: 8000,    // 8000ms - Task Timer plugin: the one-time notification saying To-Do mode and the cycle modes keep separate times. Two sentences (three when a To-Do task was stopped by the switch), read once, so it stays longer than an ordinary notification
     PLUGIN_ANNOUNCEMENT_DELAY: 1500, // 1500ms - After the app is on screen, how long ui/pluginAnnouncement.js waits before offering a new plugin to a returning user: launch notifications and dialogs (an update, a restore) get there first, and the routine is drawn before anything covers it
     NOTIFICATION_OVERLAY: 10000,   // 10000ms - Overlay/celebration auto-dismiss
+    RECURRING_UNCHECK_INTRO: 12000, // 12000ms - the same notice the first time it unchecks for a returning user, with one or two lines under it saying this is new (and that a pin no longer pauses). Read once, with more to read
+    RECURRING_SCHEDULE_NOTICE: 6000, // 6000ms - recurringWatcher: recurring tasks the schedule brought back and/or unchecked because they were due again (catch-up names both groups; the live watch only the unchecked ones). Two short named lists, read once
     HOME_VIEW_TOUR_OFFER_SETTLE: 600, // 600ms - …and how long no window must be open before the offer shows: one window often closes just before the next opens (the menu, then Create New Routine), and the offer must not land on the second
     HOME_VIEW_TOUR_OFFER_WINDOW_WAIT: 3000, // 3000ms - The Home View welcome's Create New Routine button: how long onboardingManager waits for the create window to open before offering the tour anyway (it opens at once; this only catches a create that opened no window)
     ROUTINE_BROWSER_WHEEL_QUIET: 250, // 250ms - Browse Routines: a wheel/trackpad gesture moves ONE routine; further wheel events are ignored until they pause this long (a trackpad flick fires dozens)
@@ -2280,6 +2282,8 @@ export const DOM_IDS = Object.freeze({
     RECUR_FREQUENCY_MENU: 'recur-frequency-menu',
     RECUR_FREQUENCY_CONTAINER: 'recur-frequency-container',
     SET_DEFAULT_RECURRING_CONTAINER: 'set-default-recurring-container',
+    RECUR_UNCHECK_WHEN_DUE_CONTAINER: 'recur-uncheck-when-due-container', // Advanced: its switch, shown with the other advanced options
+    RECUR_UNCHECK_WHEN_DUE: 'recur-uncheck-when-due',   // recurringSettings.uncheckWhenDue: a task still in the list is unchecked when due
     SET_DEFAULT_RECURRING: 'set-default-recurring',
     TOGGLE_CHECK_ALL: 'toggle-check-all',
     TOGGLE_ADVANCED_SETTINGS: 'toggle-advanced-settings',
