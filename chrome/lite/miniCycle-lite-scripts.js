@@ -1094,7 +1094,9 @@ function updateCompleteAllButtonText() {
     completeAllButton.disabled = false;
   } else {
     completeAllButton.textContent = getIncompleteButtonText(mode, totalTasks - completedTasks);
-    completeAllButton.disabled = false;
+    // To-Do with nothing checked: there is nothing to clear, and the button
+    // says so by being off, not by a message after it is pressed.
+    completeAllButton.disabled = (mode === 'todo' || mode === 'todo-mode') && completedTasks === 0;
   }
 }
 
@@ -3413,7 +3415,9 @@ function closeConfirmModal(confirmed) {
   _confirmModalCallback = null;
 
   modal.style.display = 'none';
-  document.body.style.overflow = '';
+  // The question can be asked over the Add Tasks window, which stays open
+  // on "Keep editing": the page behind stays still then.
+  document.body.style.overflow = isShown(document.getElementById('add-task-modal')) ? 'hidden' : '';
 
   restoreFocusTo(_confirmModalPreviousFocus, document.getElementById('menu-button'));
   _confirmModalPreviousFocus = null;
@@ -3827,7 +3831,12 @@ function setupBasicEventListeners() {
   var helpWindow = document.getElementById('help-window');
   document.addEventListener('click', function(e) {
     if (helpToggle && helpWindow && e.target === helpToggle) {
-      setHelpWindowOpen(helpWindow.style.display !== "block");
+      var opening = helpWindow.style.display !== "block";
+      setHelpWindowOpen(opening);
+      // Focus goes into Help: its arrows are next on Tab, and the arrow keys
+      // turn its pages. (It stayed on the ? button, and the arrows were two
+      // presses of Shift+Tab away.) Escape gives focus back to the button.
+      if (opening) { try { helpWindow.focus(); } catch (err) {} }
     } else if (helpWindow && !closestParent(e.target, '#help-window') && e.target !== helpToggle) {
       setHelpWindowOpen(false);
     }
@@ -3887,12 +3896,20 @@ function setupBasicEventListeners() {
     }
     var statsPanel = document.getElementById('stats-panel');
     var statsShowing = !!statsPanel && hasClass(statsPanel, 'show');
+    // Focus goes to the tab of the view now showing: it was left on the
+    // other tab, or on something in the view that had just gone.
+    var newTab = null;
     if (key === 39 && !statsShowing) {
       e.preventDefault();
       showStatsPanel();
+      newTab = document.querySelector('.dot[data-view="stats"]');
     } else if (key === 37 && statsShowing) {
       e.preventDefault();
       showTaskView();
+      newTab = document.querySelector('.dot[data-view="tasks"]');
+    }
+    if (newTab && isShown(newTab)) {
+      try { newTab.focus(); } catch (err) {}
     }
   });
 
@@ -5753,17 +5770,17 @@ function setupAddTaskModal() {
     openAddTaskModal();
   });
 
-  // ✅ Close modal - X button
+  // ✅ Close modal - X button: backs out (see dismissAddTaskModal)
   if (closeModalBtn) {
     closeModalBtn.addEventListener('click', function() {
-      closeAddTaskModal(true);
+      dismissAddTaskModal();
     });
   }
 
-  // ✅ Close modal - overlay click
+  // ✅ Close modal - overlay click: backs out too
   if (overlay) {
     overlay.addEventListener('click', function() {
-      closeAddTaskModal(true);
+      dismissAddTaskModal();
     });
   }
 
@@ -5792,19 +5809,15 @@ function setupAddTaskModal() {
         e.preventDefault();
         addTaskToModalList();
       }
-
-      // ✅ Escape key to close
-      if (e.key === 'Escape' || e.keyCode === 27) {
-        e.preventDefault();
-        closeAddTaskModal(true);
-      }
+      // Escape is handled once, on the window (below).
     });
   }
 
   // ✅ Focus trap for accessibility — Tab/Shift+Tab stays inside modal
   modal.addEventListener('keydown', function(e) {
     if (e.key === 'Escape' || e.keyCode === 27) {
-      closeAddTaskModal(true);
+      e.preventDefault();
+      dismissAddTaskModal();
       return;
     }
     if (e.key === 'Tab' || e.keyCode === 9) {
@@ -5860,6 +5873,34 @@ function openAddTaskModal() {
   // ✅ Prevent body scroll
   document.body.style.overflow = 'hidden';
 
+}
+
+// Backing out of Add Tasks: Escape, the X, or a press outside. Nothing is
+// added. (All three used to SAVE, so Escape put a half-typed task on the
+// list: Dec 2026 review.) With something entered it asks first, so a slip
+// does not throw away a list just typed. Only the bottom button adds.
+function dismissAddTaskModal() {
+  var modal = document.getElementById('add-task-modal');
+  var modalInput = document.getElementById('modalTaskInput');
+  if (!modal || !isShown(modal)) return;
+  var total = getModalTaskTotal();
+  if (total === 0) {
+    closeAddTaskModal(false);
+    return;
+  }
+  // "Keep editing" gives focus back to where it was: make that the window.
+  if (modalInput && !modal.contains(document.activeElement)) {
+    try { modalInput.focus(); } catch (e) {}
+  }
+  showConfirmModal({
+    title: total === 1 ? 'Discard this task?' : 'Discard ' + total + ' tasks?',
+    message: total === 1 ? 'It has not been added to your list.' : 'They have not been added to your list.',
+    confirmText: 'Discard',
+    cancelText: 'Keep editing',
+    danger: true
+  }, function() {
+    closeAddTaskModal(false);
+  });
 }
 
 function closeAddTaskModal(addTasks) {

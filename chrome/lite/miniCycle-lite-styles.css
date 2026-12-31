@@ -93,13 +93,16 @@ select:focus,
 input:focus,
 textarea:focus,
 a:focus,
-[contenteditable]:focus {
+[contenteditable]:focus,
+.help-window:focus {
   outline: 3px solid #0b6bd3;
   outline-offset: 2px;
 }
 
+/* (Help takes focus when it opens: a ring for a keyboard, none for a press.) */
 button:focus:not(:focus-visible),
-input[type="checkbox"]:focus:not(:focus-visible) {
+input[type="checkbox"]:focus:not(:focus-visible),
+.help-window:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -1432,6 +1435,13 @@ body.stats-view .dock-inner:before {
   vertical-align: middle;
 }
 
+/* "Mode:" before the name, on wide screens only: there the tab read as a
+   label of the state, not something to press. A phone has no room for it. */
+.mode-button-prefix {
+  display: none;
+  font-weight: 400;
+}
+
 .mode-button-icon .icon {
   width: 20px;
   height: 20px;
@@ -2556,6 +2566,10 @@ body.focus-mode .header-btn .focus-icon-collapse {
     background: #e6f3fd;
   }
 
+  .mode-button-prefix {
+    display: inline;
+  }
+
   .app-shell,
   .dock-inner,
   .lite-top {
@@ -2963,7 +2977,8 @@ body.dark-mode button:focus,
 body.dark-mode select:focus,
 body.dark-mode input:focus,
 body.dark-mode textarea:focus,
-body.dark-mode [contenteditable]:focus {
+body.dark-mode [contenteditable]:focus,
+body.dark-mode .help-window:focus {
   outline-color: #9ccbff;
 }
 

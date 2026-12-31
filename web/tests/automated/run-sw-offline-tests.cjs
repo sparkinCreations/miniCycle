@@ -449,6 +449,18 @@ async function run() {
         record('Lite opens offline with its script', !!(lite.page && lite.script), lite.page ? (lite.script ? '' : 'the script did not load') : 'the Lite page did not load');
         record('…every stylesheet it links', lite.sheets > 0 && lite.unstyled.length === 0, lite.sheets ? (lite.unstyled.join(', ') || `${lite.sheets} loaded`) : 'no stylesheet found');
         record('…and every image', lite.images > 0 && lite.broken.length === 0, lite.images ? (lite.broken.join(', ') || `${lite.images} loaded`) : 'no image found');
+
+        // "/lite" with no slash is the address people share. Offline it opened
+        // the FULL app, where a Lite user's list is not (Dec 2026 review).
+        await pL.goto(liteUrl.replace('/lite/miniCycle-lite.html', '/lite'), { waitUntil: 'load', timeout: 25000 }).catch(() => {});
+        const short = await pL.evaluate(() => {
+            const sheet = Array.prototype.filter.call(document.styleSheets, (s) => (s.href || '').indexOf('miniCycle-lite-styles') !== -1)[0];
+            let rules = 0;
+            try { rules = sheet ? sheet.cssRules.length : 0; } catch (_) { /* unreadable = not loaded */ }
+            return { path: location.pathname, page: !!document.getElementById('mode-selector'), script: typeof window.autoSave === 'function', styled: rules > 0 };
+        }).catch(() => ({}));
+        record('"/lite" offline opens Lite, not the full app, with its script and stylesheet',
+            !!(short.page && short.script && short.styled) && short.path === '/lite/miniCycle-lite.html', `landed on ${short.path}`);
     } catch (e) {
         console.error(`\n${colors.red}❌ Test 4b errored: ${e.message}${colors.reset}`);
         failures.push(`Lite offline run error: ${e.message}`);

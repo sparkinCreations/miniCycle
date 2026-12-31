@@ -838,7 +838,9 @@ function pickShell(urlObj) {
   // Check pathname for specific version
   var p = urlObj.pathname || '';
   // Lite version (now in /lite/ subdirectory)
-  if (p.indexOf('/lite/') !== -1 || p.indexOf('miniCycle-lite') !== -1) return 'lite';
+  // "/lite" with no slash is the address people share: offline it fell through
+  // to the full app, where a Lite user's list is not (Dec 2026).
+  if (p.indexOf('/lite/') !== -1 || /\/lite$/.test(p) || p.indexOf('miniCycle-lite') !== -1) return 'lite';
   // Full version
   if (p.indexOf('miniCycle.html') !== -1 || /\/$|\/index\.html$/.test(p)) return 'full';
   // User manual (in /legal/ subdirectory) uses full shell
@@ -1161,6 +1163,14 @@ self.addEventListener('fetch', function (event) {
             var shell = pickShell(url);
             var shellPath = shell === 'lite' ? fromScope('lite/miniCycle-lite.html')
                                              : fromScope('miniCycle.html');
+
+            // Lite's page links its script and stylesheet relatively, so it
+            // only works at an address inside lite/. Anywhere else ("/lite",
+            // "?mode=lite") goes to the page itself, as the site's own
+            // redirect does online.
+            if (shell === 'lite' && !isLitePage(url.pathname)) {
+              return Response.redirect(shellPath, 302);
+            }
 
             return caches.match(shellPath).then(function (fallback) {
               if (fallback) {
