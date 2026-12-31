@@ -7862,6 +7862,63 @@ async function journeyTaskInputNoticesOnceEach(browser, baseURL) {
     return { name: 'the task bar notifications show once each; tours bring them back', failures };
 }
 
+// The recurring line ("1 task set to recurring") and each task checkbox's
+// accessible name ("Mark task … as complete") name the theme's noun; a theme
+// switch left both in the previous theme's word until a reload (the owner's
+// report, Dec 2026, both directions). Through the real Themes panel.
+async function journeyThemeSwitchRelabelsRecurringAndCheckboxes(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            d.settings.unlockedThemes = ['classic', 'habit-tracker'];
+            const routine = d.data.routine[d.appState.activeRoutineId];
+            const day = 24 * 60 * 60 * 1000;
+            routine.theme = 'classic';
+            routine.tasks = [
+                { id: 'th-recurring', text: 'Water plants', completed: false, recurring: true, autoClear: { cycle: false, todo: false },
+                  recurringSettings: { frequency: 'daily', indefinitely: true }, schemaVersion: 2 }
+            ];
+            routine.recurringTemplates = {
+                'th-recurring': { id: 'th-recurring', text: 'Water plants', recurring: true,
+                    recurringSettings: { frequency: 'daily', indefinitely: true },
+                    nextScheduledOccurrence: Date.now() + day, lastTriggeredTimestamp: null, paused: false }
+            };
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.evaluate(normalizeLayoutInPage);
+        await page.waitForTimeout(600);
+        const read = () => page.evaluate(() => ({
+            line: (document.getElementById('recurring-info-link')?.textContent || '').trim(),
+            box: document.querySelector('#taskList .task[data-task-id="th-recurring"] input[type="checkbox"]')?.getAttribute('aria-label') || ''
+        }));
+        const pick = async (theme) => {
+            await openMenu(page);
+            await clickEl(page, '#open-themes-panel');
+            await clickEl(page, `input[name="vocab-theme-selection"][value="${theme}"]`);
+            await page.waitForTimeout(700);
+            await page.evaluate(() => document.querySelector('dialog[open]')?.close());
+            await page.waitForTimeout(300);
+        };
+        let now = await read();
+        record('Classic at boot: "1 task set to recurring", and the checkbox says task', /1 task set to recurring/.test(now.line) && /^Mark task /.test(now.box), JSON.stringify(now));
+        await pick('habit-tracker');
+        now = await read();
+        record('switched to Habit Tracker, the recurring line says habit at once', /1 habit set to recurring/.test(now.line), JSON.stringify(now));
+        record('…and so does the checkbox\'s accessible name', /^Mark habit /.test(now.box), JSON.stringify(now));
+        await pick('classic');
+        now = await read();
+        record('back to Classic, both say task again without a reload', /1 task set to recurring/.test(now.line) && /^Mark task /.test(now.box), JSON.stringify(now));
+    } finally {
+        await context.close();
+    }
+    return { name: 'a theme switch relabels the recurring line and the task checkboxes at once', failures };
+}
+
 // An update reloads the app a few seconds after it opens, and a notification
 // on screen then vanished before it could be read (the owner, Dec 2026). What
 // is on screen at the reload now comes back for UI_TIMEOUTS.NOTICE_REPLAY
@@ -10228,6 +10285,7 @@ const JOURNEYS = [
     { name: 'two tabs adding a task at the same moment lose nothing without a word', fn: journeySimultaneousAddTwoTabs },
     { name: 'the task bar notifications show once each; tours bring them back', fn: journeyTaskInputNoticesOnceEach },
     { name: 'a notice a reload cut off comes back for 10 seconds; one about the reload does not', fn: journeyInterruptedNoticeComesBack },
+    { name: 'a theme switch relabels the recurring line and the task checkboxes at once', fn: journeyThemeSwitchRelabelsRecurringAndCheckboxes },
     { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },
