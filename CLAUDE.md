@@ -195,6 +195,8 @@ getLabel('notify.taskRenamed', { vars: { name: 'Buy milk' } })  // 'Task renamed
 
 If a label key doesn't exist yet, **add it to `modules/labels/defaultLabels.js`** in the appropriate category before using it.
 
+**A label that names the theme's noun and is drawn by code** (a checkbox name, a tooltip, a count line): draw it with `bindLabel(el, LABEL_BINDING.ARIA|TEXT|TITLE|…, key, { vars, labelVars, themeWords })` from `labels/labelBinding.js`, never by setting the text yourself — a theme switch re-resolves bound labels, and anything set directly keeps the old theme's word until a reload (16 did, Dec 2026). Never pass a theme word as a plain `vars` value. Details: `web/docs/working-on-code/CODING_STANDARDS.md` §Theme-Worded Labels.
+
 ### 4. Always Use DOM_IDS, DOM_SELECTORS, DATA_SELECTORS from constants.js
 
 ```javascript

@@ -9,12 +9,13 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION } from '../core/constants.js';
+import { UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, LABEL_BINDING } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 
 // Coin-flip easter egg: one haptic tick per half rotation of the spun coin
 const HAPTIC_ROTATION_STEP_DEG = 180;
 import { getLabel } from '../labels/labelResolver.js';
+import { bindLabel } from '../labels/labelBinding.js';
 import { getIcon } from '../utils/icons.js';
 import { themeIconHtml, themeNotice } from '../utils/themeIcon.js';
 import { handleHorizontalArrowNav } from '../utils/keyboardNav.js';
@@ -552,11 +553,18 @@ export class AchievementsManager {
             const tierConfig = MILESTONES.find(t => t.cycleThreshold === milestone);
 
             if (tierConfig) {
-                let tooltip = getLabel('achievement.badgeTooltip', { vars: { name: tierConfig.name, cycles: tierConfig.cycleThreshold, tasks: tierConfig.taskThreshold } });
+                // Bound (labels/labelBinding.js): the theme renames its nouns
+                // ("5 check-ins OR 5 cleared habits"), so a theme switch
+                // re-resolves it. {cycles} / {tasks} are the thresholds here.
+                const counts = { name: tierConfig.name, cycles: tierConfig.cycleThreshold, tasks: tierConfig.taskThreshold };
                 if (tierConfig.rewardLabel) {
-                    tooltip += ` - ${getLabel('achievement.badgeUnlocks', { vars: { reward: tierConfig.rewardLabel } })}`;
+                    bindLabel(badge, LABEL_BINDING.TITLE, 'achievement.badgeTooltipWithReward', { labelVars: {
+                        tooltip: { key: 'achievement.badgeTooltip', vars: counts },
+                        unlocks: { key: 'achievement.badgeUnlocks', vars: { reward: tierConfig.rewardLabel } }
+                    } });
+                } else {
+                    bindLabel(badge, LABEL_BINDING.TITLE, 'achievement.badgeTooltip', { vars: counts });
                 }
-                badge.title = tooltip;
 
                 // Store handler reference for safeAddEventListener
                 badge._badgeClickHandler = () => {

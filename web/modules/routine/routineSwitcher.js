@@ -1941,7 +1941,7 @@ export class RoutineSwitcher {
                 getModeLabel: (value) => getLabel(FILTER_OPTION_LABELS[value] || FILTER_OPTION_LABELS.all),
                 getModeIcon: (value) => FILTER_OPTION_ICONS[value] || FILTER_OPTION_ICONS.all,
                 getButtonAria: (label) => getLabel('switcher.filterAria', { vars: { mode: label } }),
-                getItemTitle: (value) => getLabel(FILTER_OPTION_TITLES[value] || FILTER_OPTION_TITLES.all)
+                getItemTitleLabel: (value) => ({ key: FILTER_OPTION_TITLES[value] || FILTER_OPTION_TITLES.all })
             });
             filterBtn.title = getLabel('switcher.filterTitle');
         }

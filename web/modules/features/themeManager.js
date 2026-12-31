@@ -23,10 +23,11 @@
  * @typedef {import('../core/types.js').MiniCycleState} MiniCycleState
  */
 
-import { DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES, STORAGE_KEYS, UI_TIMEOUTS, MILESTONES } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, STORAGE_KEYS, UI_TIMEOUTS, MILESTONES } from '../core/constants.js';
 import { attachLongPressHint } from '../utils/longPressHint.js';
 import { createDIModule, optional } from '../core/diBase.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { refreshBoundLabels } from '../labels/labelBinding.js';
 import { themeWordVars, inputBarToggleLabel, addTasksLabel, plusButtonHintHtml } from '../labels/themeWords.js';
 import { createIconElement } from '../utils/icons.js';
 import { setIconAndText } from '../utils/themeIcon.js';
@@ -310,11 +311,10 @@ function _refreshLiveLensLabels() {
         }
     }
 
-    // The recurring line ("1 habit set to recurring") names the theme's noun,
-    // and with an empty list it is also the hint reset just above. It kept
-    // the previous theme's word until a reload (Dec 2026, the owner's report).
+    // With an empty list, the recurring summary ("1 habit set to recurring ·
+    // View recurring settings") is the hint reset just above: put it back.
+    // (The recurring line itself is a bound label, refreshed below.)
     _deps.updateRecurringInfoLink?.();
-    _refreshTaskCheckboxLabels();
 
     // Main menu — Tasks section button labels and titles.
     // Each button has an FA icon followed by a text node; we update only the
@@ -368,6 +368,10 @@ function _refreshLiveLensLabels() {
         });
     }
 
+    // Every bound label (labels/labelBinding.js), re-resolved in the theme now
+    // active. This is the generic sweep, and since Dec 2026 the one a new
+    // theme-worded label should rely on: draw it with bindLabel() instead of
+    // adding it to the list above.
     // Generic lens-label sweep for statically-injected modals.
     // The recurring panel, settings modal, and preferences modal are baked by
     // modalTemplates.js at import time (Phase 1→2) — BEFORE the vocab lens is
@@ -383,14 +387,7 @@ function _refreshLiveLensLabels() {
     // data-label-count passes a fixed number as {count}
     // (the milestone badges); it is markup, never state. A label may name the
     // theme's nouns ({taskWord}, {aTask}, …): getLabel fills those itself.
-    _deps.querySelectorAll('[data-label-key], [data-label-aria-key], [data-label-title-key], [data-label-placeholder-key]').forEach(el => {
-        const { labelKey, labelAriaKey, labelTitleKey, labelPlaceholderKey, labelCount } = el.dataset;
-        const opts = labelCount ? { vars: { count: labelCount } } : undefined;
-        if (labelKey) el.textContent = getLabel(labelKey, opts);
-        if (labelAriaKey) el.setAttribute('aria-label', getLabel(labelAriaKey, opts));
-        if (labelTitleKey) el.title = getLabel(labelTitleKey, opts);
-        if (labelPlaceholderKey) el.setAttribute('placeholder', getLabel(labelPlaceholderKey, opts));
-    });
+    refreshBoundLabels(_deps.getRootElement());
 
     // Focus-view pill tabs — the visible text is CSS `content: attr(data-tab-label)`
     // on the nav dots (focus-mode.css), so re-resolve the attribute (and the
@@ -413,27 +410,6 @@ function _refreshLiveLensLabels() {
     // Keep the Themes modal section content fresh so it always reflects the active routine's theme,
     // regardless of which code path opens the modal (themeManager, preferencesManager, statsPanel).
     renderVocabThemes();
-}
-
-/**
- * Each task checkbox's accessible name ("Mark habit "Stretch" as complete")
- * names the theme's noun, set when the row is drawn (taskDOM
- * createTaskCheckbox) — and nothing redraws the rows for a theme switch, so a
- * screen reader heard the previous theme's word until a reload (Dec 2026).
- * The names come from the routine's tasks, not the rows' text (CLAUDE.md:
- * never derive state from the DOM); a task with no row on screen is skipped.
- */
-function _refreshTaskCheckboxLabels() {
-    const state = _deps.AppState?.get?.();
-    const routine = state ? getRoutine(state, getActiveRoutineId(state)) : null;
-    const tasks = Array.isArray(routine?.tasks) ? routine.tasks : [];
-    tasks.forEach(task => {
-        if (!task || typeof task.id !== 'string') return;
-        const checkbox = _deps.querySelector(DATA_SELECTORS.taskById(task.id))?.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
-        if (!checkbox) return;
-        const name = typeof task.text === 'string' ? task.text.trim() : '';
-        checkbox.setAttribute('aria-label', getLabel('action.markTaskComplete', { vars: { name } }));
-    });
 }
 
 /**
@@ -905,8 +881,12 @@ export class ThemeManager {
      *   2. Theme change — from renderVocabThemes() and routineSwitcher._selectTheme()
      *      so the page updates immediately without a reload.
      *
-     * If you add a new HTML element whose text should change with the active vocab
-     * theme, add its DOM update to _refreshLiveLensLabels() below.
+     * A new label whose text should change with the active vocab theme: draw
+     * it with bindLabel() (labels/labelBinding.js), or tag static markup with
+     * data-label-key / -aria-key / -title-key / -placeholder-key. Both are
+     * re-resolved here, so it needs no entry of its own. Add an entry to
+     * _refreshLiveLensLabels() only for what a binding cannot hold (Dec 2026);
+     * the theme-switch safety-net journey finds any label left out.
      */
     refreshThemeLabels() {
         _refreshLiveLensLabels();

@@ -701,6 +701,23 @@ export const TIME_FORMAT = Object.freeze({
     H24:  '24h'     // 13:30
 });
 
+/**
+ * Where a bound label lives on its element (labels/labelBinding.js). For each
+ * thing a label can be — the text, the accessible name, the tooltip, the
+ * placeholder, a progress bar's spoken value — the dataset key of its label
+ * key, of its options (JSON: count, vars, labelVars, themeWords) and the
+ * attribute it is written to (none: the text). The key names are the ones
+ * miniCycle.html's static markup has carried since Nov 2026 (data-label-key,
+ * data-label-aria-key, …), so those elements are bound already.
+ */
+export const LABEL_BINDING = Object.freeze({
+    TEXT:        Object.freeze({ key: 'labelKey', args: 'labelArgs', attr: null }),
+    ARIA:        Object.freeze({ key: 'labelAriaKey', args: 'labelAriaArgs', attr: 'aria-label' }),
+    TITLE:       Object.freeze({ key: 'labelTitleKey', args: 'labelTitleArgs', attr: 'title' }),
+    PLACEHOLDER: Object.freeze({ key: 'labelPlaceholderKey', args: 'labelPlaceholderArgs', attr: 'placeholder' }),
+    VALUETEXT:   Object.freeze({ key: 'labelValuetextKey', args: 'labelValuetextArgs', attr: 'aria-valuetext' })
+});
+
 /** document.documentElement.dataset key that carries the applied TIME_FORMAT (pre-paint reader + settingsUIManager). */
 export const TIME_FORMAT_DATASET_KEY = 'timeFormat';
 
@@ -2766,6 +2783,8 @@ export const DOM_SELECTORS = Object.freeze({
 
     // ---- Native Dialogs ----
     OPEN_DIALOG: 'dialog[open]',
+    // Every element with a bound label (LABEL_BINDING, labels/labelBinding.js)
+    BOUND_LABEL: '[data-label-key], [data-label-aria-key], [data-label-title-key], [data-label-placeholder-key], [data-label-valuetext-key]',
     THEME_CHIP: '.theme-chip',   // a theme chip (themeIcon.themeChipElement)
 
     // ---- Confirmation Dialogs ----

@@ -15,14 +15,15 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, UI_TIMEOUTS, EVENTS, Z_INDEX, LAYOUT_CHANGES, ROUTINE_OPEN_VIEW } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, UI_TIMEOUTS, EVENTS, Z_INDEX, LAYOUT_CHANGES, ROUTINE_OPEN_VIEW, LABEL_BINDING } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { bindLabel } from '../labels/labelBinding.js';
 import { getIcon, setIconText } from '../utils/icons.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine, getRoutineOpenView } from '../utils/cycleMode.js';
 import { isTextEntryTarget } from '../utils/keyboardNav.js';
 import { replayAnimationClass } from '../utils/motionPreference.js';
 import { animateDialogClose } from '../utils/dialogClose.js';
-import { themeWordVars, inputBarToggleLabel } from '../labels/themeWords.js';
+import { inputBarToggleLabel } from '../labels/themeWords.js';
 import { MODE_PICKER_ICONS } from '../routine/modePicker.js';
 
 // ============================================================================
@@ -445,17 +446,21 @@ export class FocusMode {
     }
 
     /**
-     * A Switch Mode description in the active theme's words (themeWordVars),
-     * naming the action button by its current one-line label when the mode
-     * has one.
+     * Draw a Switch Mode description in the active theme's words
+     * (themeWordVars), naming the action button by its one-line label when
+     * the mode has one. Bound (labels/labelBinding.js), the button's name as a
+     * label-valued var: a theme switch re-resolves both — until Dec 2026 it
+     * was re-worded only when the dialog opened.
+     * @param {HTMLElement} el
      * @param {string} descKey
      * @param {string} [buttonKey] - the button's label key (may hold a \n)
-     * @returns {string}
+     * @returns {void}
      */
-    _modeDescription(descKey, buttonKey) {
-        if (!buttonKey) return getLabel(descKey, { vars: themeWordVars() });
-        const button = getLabel(buttonKey).replace(/\s*\n\s*/g, ' ');
-        return getLabel(descKey, { vars: themeWordVars({ button }) });
+    _bindModeDescription(el, descKey, buttonKey) {
+        bindLabel(el, LABEL_BINDING.TEXT, descKey, {
+            themeWords: true,
+            labelVars: buttonKey ? { button: { key: buttonKey, oneLine: true } } : undefined
+        });
     }
 
     /**
@@ -529,7 +534,7 @@ export class FocusMode {
 
             const desc = document.createElement('div');
             desc.className = DOM_CLASSES.FOCUS_MODE_MODE_OPTION_DESC;
-            desc.textContent = this._modeDescription(descKey, buttonKey);
+            this._bindModeDescription(desc, descKey, buttonKey);
             this._modeDescs.push({ el: desc, descKey, buttonKey });
 
             text.appendChild(name);
@@ -814,7 +819,8 @@ export class FocusMode {
     _refreshInputBarItemLabel() {
         if (!this._inputBarItem) return;
         const isShown = this.deps.getBody().classList.contains(DOM_CLASSES.INPUT_BAR_VISIBLE);
-        this._inputBarItem.textContent = inputBarToggleLabel(isShown);
+        // Bound (labels/labelBinding.js): "Add Habits" follows a theme switch.
+        bindLabel(this._inputBarItem, LABEL_BINDING.TEXT, isShown ? 'nav.hideAddTaskBar' : 'nav.addTasks', { themeWords: true });
     }
 
     _refreshModeItemLabel() {
@@ -903,7 +909,7 @@ export class FocusMode {
         // Re-word on every open: a vocab theme renames the button
         // ("Cycle" → "Complete Workout") after the dialog was built.
         for (const { el, descKey, buttonKey } of this._modeDescs || []) {
-            el.textContent = this._modeDescription(descKey, buttonKey);
+            this._bindModeDescription(el, descKey, buttonKey);
         }
 
         const currentMode = this._getCurrentMode();

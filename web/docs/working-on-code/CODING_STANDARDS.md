@@ -414,6 +414,39 @@ const label = getLabelOrFallback('custom.key', 'Default text');
 3. Use `{varName}` syntax for dynamic content
 4. Import and use `getLabel()` in your module
 
+### Theme-Worded Labels: Bind Them (Dec 2026)
+
+A label that names the theme's noun ({taskOne}, {taskWord}, {cycleOne}, the
+Complete / Clear button names…) and is drawn by code — a row's checkbox name, a
+tooltip, a count line — must be drawn with `bindLabel()` from
+`labels/labelBinding.js`, not by setting the text yourself:
+
+```javascript
+import { bindLabel } from '../labels/labelBinding.js';
+import { LABEL_BINDING } from '../core/constants.js';
+
+bindLabel(checkbox, LABEL_BINDING.ARIA, 'action.markTaskComplete', { vars: { name } });
+bindLabel(desc, LABEL_BINDING.TEXT, 'focusMode.modeManualDesc', {
+    themeWords: true,                                                  // themeWordVars() at resolve time
+    labelVars: { button: { key: 'focusMode.cycleActionLabel', oneLine: true } }  // a var that is itself a label
+});
+```
+
+It writes the label and records its key and options on the element, so a theme
+switch (`themeManager` → `refreshBoundLabels()`) re-resolves it without anyone
+listing it. Until Dec 2026 each such label had to be redrawn by hand in
+`_refreshLiveLensLabels()`, and 16 were not (the owner found two; the
+safety-net journey "a live theme switch leaves no label in the old theme's
+words" found the rest).
+
+- **Never pass a theme word as a plain `vars` value** — it is stored and would
+  stay in the theme it was drawn in. Use `themeWords: true` or `labelVars`.
+- **`vars` are data**: written back only as text or an attribute, never HTML.
+- **A text binding replaces the element's whole text** — bind a span that holds
+  only the label, not a button with an icon in it.
+- Static markup keeps using `data-label-key` / `data-label-aria-key` /
+  `data-label-title-key` / `data-label-placeholder-key`: the same binding.
+
 ### Emoji Convention
 
 Keep emojis **separate** from label text. Emojis are prepended in the calling code, not stored in labels:

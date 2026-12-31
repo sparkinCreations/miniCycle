@@ -622,6 +622,101 @@ export async function runLabelResolverTests(resultsDiv) {
     });
 
     // ============================================
+    // 🔗 BOUND LABELS (labels/labelBinding.js, Dec 2026)
+    // ============================================
+    // A theme switch re-resolves every bound label instead of each being
+    // redrawn by hand. Imported BARE, like the binding's own import of the
+    // resolver, so the lens set here is the one it reads.
+    resultsDiv.innerHTML += '<h4 class="test-section">🔗 Bound labels</h4>';
+    {
+        const bare = await import('../modules/labels/labelResolver.js');
+        const { bindLabel, unbindLabel, refreshBoundLabels } = await import('../modules/labels/labelBinding.js');
+        const { LABEL_BINDING } = await import('../modules/core/constants.js');
+        const habitLens = {
+            labels: {
+                'noun.task': { one: 'habit', other: 'habits' },
+                'noun.aTask': 'a habit',
+                'action.completeCycle': 'Complete Check-in'
+            },
+            icons: {}
+        };
+        const useLens = (lens) => bare.setLabelResolverDependencies({ getActiveLens: lens ? () => lens : null, getRoutineLens: null }, { replace: true });
+        const withRoot = (fn) => {
+            const root = document.createElement('div');
+            document.body.appendChild(root);
+            try { return fn(root); } finally { root.remove(); useLens(null); }
+        };
+
+        await test('bindLabel writes the label where it says and remembers it', () => withRoot((root) => {
+            useLens(null);
+            const box = document.createElement('input');
+            root.appendChild(box);
+            const written = bindLabel(box, LABEL_BINDING.ARIA, 'action.markTaskComplete', { vars: { name: 'Water plants' } });
+            if (box.getAttribute('aria-label') !== written || !/^Mark task "Water plants"/.test(written)) throw new Error(`wrote "${written}"`);
+            if (box.dataset.labelAriaKey !== 'action.markTaskComplete') throw new Error('key not recorded');
+            if (JSON.parse(box.dataset.labelAriaArgs).vars.name !== 'Water plants') throw new Error('vars not recorded');
+        }));
+
+        await test('refreshBoundLabels re-resolves every bound label in the theme now active', () => withRoot((root) => {
+            useLens(null);
+            const box = document.createElement('input');
+            const span = document.createElement('span');
+            const bar = document.createElement('div');
+            root.append(box, span, bar);
+            bindLabel(box, LABEL_BINDING.ARIA, 'action.markTaskComplete', { vars: { name: 'Stretch' } });
+            bindLabel(span, LABEL_BINDING.TEXT, 'empty.recurringScheduledOne');
+            bindLabel(bar, LABEL_BINDING.VALUETEXT, 'accessibility.routineProgress', {
+                vars: { done: 1, total: 1, percent: 100 }, labelVars: { taskWord: { key: 'noun.task', count: 1 } }
+            });
+            useLens(habitLens);
+            const n = refreshBoundLabels(root);
+            if (n !== 3) throw new Error(`refreshed ${n}`);
+            if (!/^Mark habit "Stretch"/.test(box.getAttribute('aria-label'))) throw new Error(`aria: ${box.getAttribute('aria-label')}`);
+            if (span.textContent !== '1 habit set to recurring') throw new Error(`text: ${span.textContent}`);
+            if (bar.getAttribute('aria-valuetext') !== '1 of 1 habit done (100%)') throw new Error(`valuetext: ${bar.getAttribute('aria-valuetext')}`);
+        }));
+
+        await test('themeWords and label-valued vars are resolved again, never frozen', () => withRoot((root) => {
+            useLens(null);
+            const desc = document.createElement('div');
+            root.appendChild(desc);
+            bindLabel(desc, LABEL_BINDING.TEXT, 'focusMode.modeManualDesc', { themeWords: true, labelVars: { button: { key: 'action.completeCycle', oneLine: true } } });
+            if (!/Tasks only reset/.test(desc.textContent) || !/Complete Cycle/.test(desc.textContent)) throw new Error(`classic: ${desc.textContent}`);
+            if (/habit|Check-in/.test(desc.dataset.labelArgs)) throw new Error('a theme word was stored');
+            useLens(habitLens);
+            refreshBoundLabels(root);
+            if (!/Habits only reset/.test(desc.textContent) || !/Complete Check-in/.test(desc.textContent)) throw new Error(`habit: ${desc.textContent}`);
+        }));
+
+        await test('a name with markup in it stays text', () => withRoot((root) => {
+            const span = document.createElement('span');
+            root.appendChild(span);
+            bindLabel(span, LABEL_BINDING.TEXT, 'action.markTaskComplete', { vars: { name: '<img src=x onerror=alert(1)>' } });
+            refreshBoundLabels(root);
+            if (span.children.length !== 0 || !span.textContent.includes('<img')) throw new Error('markup was parsed');
+        }));
+
+        await test('unbound, broken or legacy bindings behave', () => withRoot((root) => {
+            const gone = document.createElement('span');
+            const broken = document.createElement('span');
+            const legacy = document.createElement('span');
+            root.append(gone, broken, legacy);
+            bindLabel(gone, LABEL_BINDING.TEXT, 'empty.recurringScheduledOne');
+            unbindLabel(gone, LABEL_BINDING.TEXT);
+            gone.textContent = 'set directly';
+            broken.dataset.labelKey = 'action.addTask';
+            broken.dataset.labelArgs = '{not json';
+            legacy.dataset.labelKey = 'empty.recurringScheduled';
+            legacy.dataset.labelCount = '3';
+            useLens(habitLens);
+            refreshBoundLabels(root);
+            if (gone.textContent !== 'set directly') throw new Error('an unbound element was rewritten');
+            if (broken.textContent !== bare.getLabel('action.addTask')) throw new Error(`broken args: ${broken.textContent}`);
+            if (legacy.textContent !== '3 habits set to recurring') throw new Error(`data-label-count: ${legacy.textContent}`);
+        }));
+    }
+
+    // ============================================
     // 📊 RESULTS
     // ============================================
     const percentage = Math.round((passed.count / total.count) * 100);

@@ -785,7 +785,7 @@ export class HelpWindowManager {
      * What to press when every task is checked, naming the button on screen:
      * Home View's Complete Cycle / Clear Completed Tasks, or in Focus View its
      * round button by its caption (one line, as its Switch Mode dialog does —
-     * focusMode._modeDescription). null in Auto Cycle, which resets itself.
+     * focusMode._bindModeDescription). null in Auto Cycle, which resets itself.
      * @param {string} mode - getCycleMode()
      * @returns {string|null}
      * @private

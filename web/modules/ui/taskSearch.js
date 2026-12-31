@@ -16,9 +16,10 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS, LIMITS, DEBOUNCE } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, EVENTS, LIMITS, DEBOUNCE, LABEL_BINDING } from '../core/constants.js';
 import { compareTasksBySort, SORT_DIRECTION, TASK_SORT_DATASET_KEY, TASK_SORT_DIRECTION_DATASET_KEY } from '../utils/taskSort.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { bindLabel } from '../labels/labelBinding.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { taskMatchesView } from '../utils/routineView.js';
@@ -626,14 +627,19 @@ function publishSort() {
     }));
 }
 
-/** The tooltip for a sort chip in a direction — says what it does and that another tap reverses it. */
-function sortChipTip(sort, direction) {
+/**
+ * The tooltip's label for a sort chip in a direction — says what it does and
+ * that another tap reverses it. A key, not text: the chip binds it
+ * (labels/labelBinding.js), since "A to Z by habit name" names the theme's
+ * noun and a theme switch must re-resolve it (Dec 2026).
+ */
+function sortChipTipKey(sort, direction) {
     const desc = direction === SORT_DIRECTION.DESC;
     switch (sort) {
-        case 'az':       return getLabel(desc ? 'action.sortTipZA' : 'action.sortTipAZ');
-        case 'priority': return getLabel(desc ? 'action.sortTipPriorityLow' : 'action.sortTipPriorityHigh');
-        case 'due-date': return getLabel(desc ? 'action.sortTipDueLatest' : 'action.sortTipDueSoonest');
-        default:         return getLabel('action.sortTipDefault');
+        case 'az':       return desc ? 'action.sortTipZA' : 'action.sortTipAZ';
+        case 'priority': return desc ? 'action.sortTipPriorityLow' : 'action.sortTipPriorityHigh';
+        case 'due-date': return desc ? 'action.sortTipDueLatest' : 'action.sortTipDueSoonest';
+        default:         return 'action.sortTipDefault';
     }
 }
 
@@ -650,7 +656,7 @@ function syncSortChipUi(filterRow) {
         b.setAttribute('aria-pressed', String(selected));
         if (selected && sort !== 'default') b.dataset.direction = currentSortDirection;
         else delete b.dataset.direction;
-        b.title = sortChipTip(sort, selected ? currentSortDirection : SORT_DIRECTION.ASC);
+        bindLabel(b, LABEL_BINDING.TITLE, sortChipTipKey(sort, selected ? currentSortDirection : SORT_DIRECTION.ASC));
     });
 }
 

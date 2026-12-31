@@ -7862,6 +7862,131 @@ async function journeyTaskInputNoticesOnceEach(browser, baseURL) {
     return { name: 'the task bar notifications show once each; tours bring them back', failures };
 }
 
+// Safety net for theme words (Dec 2026, the owner's call): a label that names
+// the theme's noun must read the same after a LIVE theme switch as after a
+// reload in that theme. Everything the page draws is compared, so a label no
+// code remembered to redraw shows up here however it was drawn: the text, the
+// accessible name, the tooltip and the placeholder of every element, matched
+// by its place under the nearest id. Only a difference where the switched
+// page still has the old theme's word and the reloaded one the new theme's
+// counts — anything else (a clock, a rotating tip) is not a theme word.
+function themeWordSnapshotInPage() {
+    const SKIP = new Set(['SCRIPT', 'STYLE', 'svg', 'SVG', 'path', 'TEMPLATE', 'NOSCRIPT']);
+    const skipRoots = ['notification-container', 'app-loader'];
+    const out = {};
+    const keyOf = (el) => {
+        const parts = [];
+        let node = el;
+        while (node && node !== document.body) {
+            if (node.id) { parts.unshift('#' + node.id); break; }
+            const parent = node.parentElement;
+            const index = parent ? [...parent.children].indexOf(node) : 0;
+            parts.unshift(node.tagName.toLowerCase() + ':' + index);
+            node = parent;
+        }
+        return parts.join('>');
+    };
+    const walk = (el) => {
+        if (!el || SKIP.has(el.tagName) || skipRoots.includes(el.id)) return;
+        const own = [...el.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+        const entry = {
+            text: own,
+            aria: el.getAttribute('aria-label') || '',
+            title: el.getAttribute('title') || '',
+            placeholder: el.getAttribute('placeholder') || '',
+            tab: el.getAttribute('data-tab-label') || ''
+        };
+        if (entry.text || entry.aria || entry.title || entry.placeholder || entry.tab) out[keyOf(el)] = { tag: el.tagName, ...entry };
+        [...el.children].forEach(walk);
+    };
+    walk(document.body);
+    return out;
+}
+
+function staleThemeWords(live, fresh, oldWords, newWords) {
+    const found = [];
+    for (const key of Object.keys(fresh)) {
+        const a = live[key];
+        const b = fresh[key];
+        if (!a || a.tag !== b.tag) continue;
+        for (const field of ['text', 'aria', 'title', 'placeholder', 'tab']) {
+            if (a[field] === b[field]) continue;
+            if (oldWords.test(a[field]) && newWords.test(b[field])) found.push(`${key} [${field}] "${a[field]}" (reload: "${b[field]}")`);
+        }
+    }
+    return found;
+}
+
+async function journeyThemeSwitchLeavesNoStaleWords(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const CLASSIC = /\b(tasks?|cycles?)\b/i;
+    const HABIT = /\b(habits?|check-ins?)\b/i;
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            d.settings.unlockedThemes = ['classic', 'habit-tracker'];
+            const routine = d.data.routine[d.appState.activeRoutineId];
+            const day = 24 * 60 * 60 * 1000;
+            routine.theme = 'classic';
+            // Names with no theme word in them, so only labels can match.
+            routine.tasks = [
+                { id: 'sw-one', text: 'Water plants', completed: false, recurring: true, autoClear: { cycle: false, todo: false },
+                  recurringSettings: { frequency: 'daily', indefinitely: true }, schemaVersion: 2 },
+                { id: 'sw-two', text: 'Stretch', completed: true, recurring: false, autoClear: { cycle: false, todo: false }, schemaVersion: 2 }
+            ];
+            routine.recurringTemplates = {
+                'sw-one': { id: 'sw-one', text: 'Water plants', recurring: true,
+                    recurringSettings: { frequency: 'daily', indefinitely: true },
+                    nextScheduledOccurrence: Date.now() + day, lastTriggeredTimestamp: null, paused: false }
+            };
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.evaluate(normalizeLayoutInPage);
+        await page.waitForTimeout(800);
+        const pick = async (theme) => {
+            await openMenu(page);
+            await clickEl(page, '#open-themes-panel');
+            await clickEl(page, `input[name="vocab-theme-selection"][value="${theme}"]`);
+            await page.waitForTimeout(800);
+            await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+            await page.waitForTimeout(400);
+        };
+        const settledSnapshot = async () => {
+            await page.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+            await page.waitForTimeout(400);
+            return page.evaluate(themeWordSnapshotInPage);
+        };
+        const reloadSnapshot = async () => {
+            await page.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
+            await bootApp(page);
+            await page.evaluate(normalizeLayoutInPage);
+            await page.waitForTimeout(1200);
+            return settledSnapshot();
+        };
+
+        await pick('habit-tracker');
+        const liveHabit = await settledSnapshot();
+        const freshHabit = await reloadSnapshot();
+        const toHabit = staleThemeWords(liveHabit, freshHabit, CLASSIC, HABIT);
+        record('Classic → Habit Tracker: nothing still says task or cycle that a reload says habit or check-in',
+            toHabit.length === 0, `${toHabit.length} stale:\n      ${toHabit.slice(0, 40).join('\n      ')}`);
+
+        await pick('classic');
+        const liveClassic = await settledSnapshot();
+        const freshClassic = await reloadSnapshot();
+        const toClassic = staleThemeWords(liveClassic, freshClassic, HABIT, CLASSIC);
+        record('Habit Tracker → Classic: nothing still says habit or check-in that a reload says task or cycle',
+            toClassic.length === 0, `${toClassic.length} stale:\n      ${toClassic.slice(0, 40).join('\n      ')}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'a live theme switch leaves no label in the old theme\'s words', failures };
+}
+
 // The recurring line ("1 task set to recurring") and each task checkbox's
 // accessible name ("Mark task … as complete") name the theme's noun; a theme
 // switch left both in the previous theme's word until a reload (the owner's
@@ -10286,6 +10411,7 @@ const JOURNEYS = [
     { name: 'the task bar notifications show once each; tours bring them back', fn: journeyTaskInputNoticesOnceEach },
     { name: 'a notice a reload cut off comes back for 10 seconds; one about the reload does not', fn: journeyInterruptedNoticeComesBack },
     { name: 'a theme switch relabels the recurring line and the task checkboxes at once', fn: journeyThemeSwitchRelabelsRecurringAndCheckboxes },
+    { name: 'a live theme switch leaves no label in the old theme\'s words', fn: journeyThemeSwitchLeavesNoStaleWords },
     { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },

@@ -689,6 +689,10 @@ export const DEFAULT_LABELS = deepFreeze({
         dragToSpin:      'drag to spin',
         badgeTooltip:    '{name}: {cycles} cycles OR {tasks} cleared tasks',
         badgeUnlocks:    'Unlocks {reward}',
+        // The two joined, for a badge with a reward. Its parts are label-valued
+        // vars (labels/labelBinding.js): the tooltip is bound to the badge, so
+        // a theme switch re-resolves badgeTooltip's nouns (Dec 2026).
+        badgeTooltipWithReward: '{tooltip} - {unlocks}',
         badgeTapHint:    { touch: 'Tap a badge to see more info', pointer: 'Click a badge to see more info' },
         threshold:       '{cycles} cycles or {tasks} cleared tasks',
         description:     'Complete {cycles} cycles or {tasks} cleared tasks',
