@@ -26,6 +26,10 @@ import { createIconElement } from '../utils/icons.js';
 
 let comboCount = 0;
 
+// The list's distance from the box (its CSS top / bottom: var(--space-1)),
+// plus a little air, when measuring the room it has.
+const LIST_GAP_PX = 8;
+
 /**
  * @param {Object} options
  * @param {Array<{value: string, label: string}>} options.choices - In list order
@@ -34,10 +38,12 @@ let comboCount = 0;
  * @param {{min: number, max: number}} [options.range] - A typed number in this range is kept even when not a listed choice
  * @param {string} [options.inputMode='numeric'] - The keyboard a phone shows
  * @param {(value: string) => void} [options.onCommit] - A value was picked or typed and left
+ * @param {() => (Element|null)} [options.keepClear] - Something the open list must not cover (the Edit
+ *   timer's Cancel / Set row): the list opens above the box when below it would reach that
  * @returns {{root: HTMLElement, input: HTMLInputElement, getValue: () => string, setValue: (value: string) => void,
  *   setChoices: (choices: Array<{value: string, label: string}>) => void, setDisabled: (disabled: boolean) => void, destroy: () => void}}
  */
-export function createNumberCombo({ choices, name, value = '', range = null, inputMode = 'numeric', onCommit = null }) {
+export function createNumberCombo({ choices, name, value = '', range = null, inputMode = 'numeric', onCommit = null, keepClear = null }) {
     const id = `number-combo-${++comboCount}`;
     let list = Array.isArray(choices) ? choices.slice() : [];
     let current = String(value ?? '');
@@ -141,11 +147,29 @@ export function createNumberCombo({ choices, name, value = '', range = null, inp
         if (!isOpen()) listenOutside(true);
         listbox.hidden = false;
         input.setAttribute('aria-expanded', 'true');
-        // Above the box when the window has no room below it for the list.
+        // Above the box when there is no room below it for the list: the
+        // window's edge, or what the list must leave clear (keepClear) —
+        // the Edit timer's Seconds list used to open over Set, so a click
+        // meant for Set picked a number instead (Dec 2026, the owner's report).
         listbox.classList.remove(DOM_CLASSES.NUMBER_COMBO_LIST_UP);
+        listbox.style.maxHeight = '';
         const box = root.getBoundingClientRect();
-        const room = (window.innerHeight || document.documentElement.clientHeight) - box.bottom;
-        if (room < listbox.offsetHeight && box.top > room) listbox.classList.add(DOM_CLASSES.NUMBER_COMBO_LIST_UP);
+        let floor = window.innerHeight || document.documentElement.clientHeight;
+        const clear = typeof keepClear === 'function' ? keepClear() : null;
+        if (clear) {
+            const r = clear.getBoundingClientRect();
+            if (r.top >= box.bottom) floor = Math.min(floor, r.top);
+        }
+        const roomDown = floor - box.bottom - LIST_GAP_PX;
+        const roomUp = box.top - LIST_GAP_PX;
+        const need = listbox.offsetHeight;
+        if (need > roomDown && roomUp > roomDown) {
+            listbox.classList.add(DOM_CLASSES.NUMBER_COMBO_LIST_UP);
+            if (clear && need > roomUp) listbox.style.maxHeight = `${Math.floor(roomUp)}px`;
+        } else if (clear && need > roomDown) {
+            // No room either way: shorter, still clear of it.
+            listbox.style.maxHeight = `${Math.floor(roomDown)}px`;
+        }
         const at = shown.findIndex(c => c.value === current);
         highlight(at >= 0 && filter === undefined ? at : 0);
     }

@@ -280,6 +280,76 @@ export async function runTimeFormatTests(resultsDiv) {
         } finally { combo.destroy(); dialog.close(); dialog.remove(); }
     });
 
+    // Dec 2026: the Edit timer's Seconds list opened over Set, so a click
+    // meant for Set picked 51 instead. keepClear names what the list must not
+    // cover; measured with the app's own stylesheets, loaded for the test.
+    const withComboCss = async (fn) => {
+        const links = ['../styles/base/variables.css', '../styles/components/forms.css'].map(href => {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = href;
+            document.head.appendChild(link);
+            return new Promise(resolve => { link.onload = link.onerror = () => resolve(link); });
+        });
+        const loaded = await Promise.all(links);
+        try { return await fn(); } finally { loaded.forEach(link => link.remove()); }
+    };
+    const keepClearRig = (comboTop, rowGap) => {
+        const stage = document.createElement('div');
+        Object.assign(stage.style, { position: 'fixed', left: '20px', top: `${comboTop}px`, width: '300px' });
+        const row = document.createElement('div');
+        Object.assign(row.style, { height: '44px', marginTop: `${rowGap}px` });
+        const combo = createNumberCombo({ name: 'Seconds', choices: minutes, value: '0', range: { min: 0, max: 59 }, keepClear: () => row });
+        stage.append(combo.root, row);
+        document.body.appendChild(stage);
+        return { stage, row, combo, list: combo.root.querySelector('[role="listbox"]') };
+    };
+    const overlaps = (a, b) => { const r1 = a.getBoundingClientRect(); const r2 = b.getBoundingClientRect(); return r1.bottom > r2.top && r1.top < r2.bottom; };
+
+    await test('keepClear: the open list goes above the box rather than over the button row', async () => {
+        await withComboCss(async () => {
+            const rig = keepClearRig(Math.round(innerHeight / 2), 40);
+            try {
+                type(rig.combo.input, '5');
+                if (rig.list.hidden) throw new Error('setup: the list should be open');
+                if (overlaps(rig.list, rig.row)) throw new Error('the list covers the button row');
+                if (!rig.list.classList.contains('number-combo-list--up')) throw new Error('expected the list above the box');
+                if (rig.list.getBoundingClientRect().bottom > rig.combo.root.getBoundingClientRect().top) throw new Error('the list should end above the box');
+            } finally { rig.combo.destroy(); rig.stage.remove(); }
+        });
+    });
+
+    await test('keepClear: with no room above either, the list is shortened to stay clear', async () => {
+        await withComboCss(async () => {
+            const rig = keepClearRig(40, 120);
+            try {
+                type(rig.combo.input, '5');
+                if (overlaps(rig.list, rig.row)) throw new Error('the list covers the button row');
+                if (!rig.list.style.maxHeight) throw new Error('expected a shortened list');
+                key(rig.combo.input, 'Escape');
+                type(rig.combo.input, '');
+                rig.stage.style.top = `${Math.round(innerHeight / 2)}px`;
+                type(rig.combo.input, '5');
+                if (rig.list.style.maxHeight) throw new Error('the shortened height should not stick once there is room');
+            } finally { rig.combo.destroy(); rig.stage.remove(); }
+        });
+    });
+
+    await test('without keepClear the list still opens below when the window has room', async () => {
+        await withComboCss(async () => {
+            const stage = document.createElement('div');
+            Object.assign(stage.style, { position: 'fixed', left: '20px', top: '40px' });
+            const combo = createNumberCombo({ name: 'Minute', choices: minutes, value: '0', range: { min: 0, max: 59 } });
+            stage.appendChild(combo.root);
+            document.body.appendChild(stage);
+            try {
+                type(combo.input, '5');
+                const list = combo.root.querySelector('[role="listbox"]');
+                if (list.classList.contains('number-combo-list--up') || list.style.maxHeight) throw new Error('should open below, full height');
+            } finally { combo.destroy(); stage.remove(); }
+        });
+    });
+
     await test('destroy removes it from the page', () => {
         const combo = mount({ name: 'Minute', choices: minutes });
         combo.destroy();

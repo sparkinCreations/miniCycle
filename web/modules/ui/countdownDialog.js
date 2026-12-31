@@ -127,7 +127,10 @@ export function openCountdownDialog({ taskText = '', seconds = LIMITS.TASK_TIMER
             const name = getLabel(labelKey);
             wrap.appendChild(el('span', DOM_CLASSES.COUNTDOWN_FIELD_LABEL, name));
             const combo = createNumberCombo({
-                choices: numberChoices(max), name, value: String(value), range: { min: 0, max }, onCommit: syncChips
+                choices: numberChoices(max), name, value: String(value), range: { min: 0, max }, onCommit: syncChips,
+                // An open list must not cover Cancel / Set: a click meant for
+                // Set picked a number (Dec 2026). Read when a list opens.
+                keepClear: () => buttons
             });
             wrap.appendChild(combo.root);
             fields.appendChild(wrap);
