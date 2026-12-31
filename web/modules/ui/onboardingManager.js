@@ -487,7 +487,12 @@ export class OnboardingManager {
                 className: 'notification-titled',
                 actionButton: {
                     label: getLabel('homeView.startBlankRoutineButton'),
-                    onClick: () => this.deps.createNewMiniCycle?.()
+                    onClick: () => {
+                        // The welcome is gone, and with it Start Tour: offer
+                        // the tour again once the new routine's window closes.
+                        this._offerTourWhenWindowsClose();
+                        this.deps.createNewMiniCycle?.();
+                    }
                 },
                 secondaryActionButton: {
                     label: getLabel('homeView.startTourButton'),
@@ -538,6 +543,88 @@ export class OnboardingManager {
         if (!notice) return;
         notice.querySelector(DOM_SELECTORS.CLOSE_BTN)?.click();
         notice.remove();
+        // Closed for the window, not by the user: Start Tour went with it.
+        this._offerTourWhenWindowsClose();
+    }
+
+    /**
+     * The welcome's Start Tour, offered again on its own (Dec 2026, the
+     * owner's call). The welcome closes when a window opens over it (Create
+     * New Routine from the menu) and when its own Create New Routine is
+     * pressed; it also cancels guidedTourManager's later tour offer
+     * (markTourWelcomeShown), so until now creating a routine first meant the
+     * tour was never offered at all. Once every window has closed, the tour
+     * offer shows by itself. A welcome closed with its × or left to time out
+     * stays gone. Waits for a window to open first when none is open yet (the
+     * create window opens a moment after the button), but not for ever.
+     * @returns {void}
+     * @private
+     */
+    _offerTourWhenWindowsClose() {
+        this._stopTourOfferWatch();
+        let sawWindow = !!document.querySelector(DOM_SELECTORS.OPEN_DIALOG);
+        const offer = () => {
+            this._stopTourOfferWatch();
+            this._postTourOffer();
+        };
+        if (typeof MutationObserver !== 'function') return;
+        const anyWindowOpen = () => !!document.querySelector(DOM_SELECTORS.OPEN_DIALOG);
+        this._tourOfferWatch = new MutationObserver(() => {
+            if (anyWindowOpen()) {
+                sawWindow = true;
+                if (this._tourOfferSettle) clearTimeout(this._tourOfferSettle);
+                this._tourOfferSettle = null;
+                return;
+            }
+            if (!sawWindow || this._tourOfferSettle) return;
+            // One window often closes just before the next opens.
+            this._tourOfferSettle = setTimeout(() => {
+                this._tourOfferSettle = null;
+                if (!anyWindowOpen()) offer();
+            }, UI_TIMEOUTS.HOME_VIEW_TOUR_OFFER_SETTLE);
+        });
+        this._tourOfferWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+        if (!sawWindow) {
+            this._tourOfferTimer = setTimeout(() => {
+                this._tourOfferTimer = null;
+                if (!sawWindow) offer();
+            }, UI_TIMEOUTS.HOME_VIEW_TOUR_OFFER_WINDOW_WAIT);
+        }
+    }
+
+    /**
+     * Post the tour offer: the tour's own question with the welcome's Start
+     * Tour button. Not in Focus View, where the tour has nothing to show.
+     * @returns {void}
+     * @private
+     */
+    _postTourOffer() {
+        if (this.deps.AppState?.get?.()?.settings?.focusModeActive) return;
+        this.deps.showNotification?.(
+            getLabel('tour.welcomeMessage'),
+            'info',
+            UI_TIMEOUTS.NOTIFICATION_OVERLAY,
+            {
+                actionButton: {
+                    label: getLabel('homeView.startTourButton'),
+                    onClick: () => this.deps.startGuidedTour?.()
+                }
+            }
+        );
+    }
+
+    /** @private */
+    _stopTourOfferWatch() {
+        this._tourOfferWatch?.disconnect();
+        this._tourOfferWatch = null;
+        if (this._tourOfferTimer) {
+            clearTimeout(this._tourOfferTimer);
+            this._tourOfferTimer = null;
+        }
+        if (this._tourOfferSettle) {
+            clearTimeout(this._tourOfferSettle);
+            this._tourOfferSettle = null;
+        }
     }
 
     /**
@@ -1227,8 +1314,10 @@ export class OnboardingManager {
         // A first-run landing still waiting to put the cursor in Add task.
         this._stopAddTaskFocusWait();
 
-        // The Home View welcome's watch for windows opening over it.
+        // The Home View welcome's watch for windows opening over it, and the
+        // tour offer's wait for them to close.
         this._stopHomeViewWelcomeWatch();
+        this._stopTourOfferWatch();
 
         // First-run welcome banner — remove DOM + listener if still mounted
         this._hideFirstRunWelcome?.();

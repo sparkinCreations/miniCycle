@@ -35,9 +35,12 @@ const CACHE_VERSION = window.CACHE_VERSION || 1;
 // Zero-globals helpers — dispatch CustomEvents instead of calling window.*
 // (one file-scope pair; the registration block and the update/install
 // sections below both use these).
+// replay: false — every notice from this file is about an update, an install
+// or the reload they bring, so none may come back after that reload the way an
+// interrupted app notice does (notifications.replayInterruptedNotices).
 function showNotification(message, type, duration) {
   document.dispatchEvent(new CustomEvent('app:showNotification', {
-    detail: { message, type, duration }
+    detail: { message, type, duration, replay: false }
   }));
 }
 // A first-use notice for the Help window ('offline-ready' | 'install').
@@ -106,7 +109,7 @@ if ('serviceWorker' in navigator) {
       } catch { /* storage unavailable */ }
       refreshing = true;
       console.warn('🔄 Update installed but not activating — healing (caches cleared, worker dropped, reload)');
-      fullHeal(serverVersion);
+      whenQuiet(() => fullHeal(serverVersion));
     }, WAITING_WATCHDOG_INTERVAL_MS);
   }
 
@@ -145,6 +148,68 @@ if ('serviceWorker' in navigator) {
       try { controller.postMessage({ type: 'GET_VERSION' }, [ch.port2]); } catch { resolve(null); }
       setTimeout(() => resolve(null), 1500);
     });
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // UPDATE RELOAD AT A QUIET MOMENT (Dec 2026, the owner's call)
+  // An update arrives a few seconds after the app opens, and its reload used to
+  // land at once — on a notice the user had just been shown, in a dialog they
+  // had just opened, or mid-sentence in the task bar. It now waits until none
+  // of those is on screen, up to RELOAD_QUIET_MAX_WAIT_MS, and goes at once
+  // when the app is put in the background (nobody is looking). A notice the
+  // reload still cuts off comes back after it (notifications.js). The running
+  // build keeps working meanwhile, as it already does while the update
+  // downloads, so a short wait adds no new risk. Plain script: the ids and
+  // classes below are constants.js's DOM_IDS.NOTIFICATION_CONTAINER and
+  // DOM_CLASSES.SHOW, spelled out because this file cannot import.
+  // ═══════════════════════════════════════════════════════════════════════════
+  const RELOAD_QUIET_POLL_MS = 500;
+  const RELOAD_QUIET_MAX_WAIT_MS = 15000;
+
+  // A notice from the app, an open dialog, or a text field holding unsaved
+  // text. This file's own notices are left out: they say the refresh is coming,
+  // and like any notice shown with replay: false they carry data-no-replay.
+  function pageIsBusy() {
+    const container = document.getElementById('notification-container');
+    const notices = container ? container.querySelectorAll('.notification.show') : [];
+    for (const n of notices) {
+      if (n.dataset.noReplay !== 'true') return true;
+    }
+    if (document.querySelector('dialog[open]')) return true;
+    const el = document.activeElement;
+    const isTextField = !!el && (el.tagName === 'TEXTAREA' || el.isContentEditable
+      || (el.tagName === 'INPUT' && /^(text|search|url|email|tel|number|)$/i.test(el.type || '')));
+    if (!isTextField) return false;
+    return !!(el.isContentEditable ? (el.textContent || '').trim() : String(el.value || '').trim());
+  }
+
+  // Run an update's navigation (a reload, a re-navigation, the full heal) once
+  // the page is quiet — see the banner above. One at a time: a focus or
+  // visibility check that finds the same update during the wait asks again,
+  // and the navigation already waiting answers it.
+  let quietNavigationPending = false;
+  function whenQuiet(navigate) {
+    if (quietNavigationPending) return;
+    quietNavigationPending = true;
+    const started = Date.now();
+    let done = false;
+    let timer = null;
+    const go = () => {
+      if (done) return;
+      done = true;
+      if (timer) clearInterval(timer);
+      document.removeEventListener('visibilitychange', onHidden);
+      navigate();
+    };
+    function onHidden() {
+      if (document.hidden) go();
+    }
+    if (document.hidden || !pageIsBusy()) return go();
+    console.log('⏳ Update ready — reloading once the page is quiet');
+    document.addEventListener('visibilitychange', onHidden);
+    timer = setInterval(() => {
+      if (!pageIsBusy() || Date.now() - started >= RELOAD_QUIET_MAX_WAIT_MS) go();
+    }, RELOAD_QUIET_POLL_MS);
   }
 
   // ✅ RELOAD COOLDOWN: prevent rapid reload loops WITHIN A TAB. sessionStorage
@@ -263,14 +328,16 @@ if ('serviceWorker' in navigator) {
               // The worker already has the release but this page came from the
               // memory cache: a plain re-navigation is enough (caches kept).
               console.warn('🔄 Worker is current; re-navigating past the memory cache (caches kept)');
-              window.location.href = window.location.pathname + '?_cb=' + Date.now();
+              whenQuiet(() => { window.location.href = window.location.pathname + '?_cb=' + Date.now(); });
               return;
             }
           } catch { /* fall through to the full heal */ }
         }
 
-        // Tier 2 — full heal: wipe caches, drop the worker, hard-reload.
-        await fullHeal(serverVersion);
+        // Tier 2 — full heal: wipe caches, drop the worker, hard-reload. The
+        // caches are wiped only once the page is quiet: until then the running
+        // build may still need them.
+        whenQuiet(() => fullHeal(serverVersion));
         return;
       }
       if (!serverVersion) {
@@ -392,8 +459,8 @@ if ('serviceWorker' in navigator) {
         }
       } catch { /* storage unavailable */ }
       refreshing = true;
-      console.log('🔄 New service worker is now controlling the page - reloading...');
-      window.location.reload();
+      console.log('🔄 New service worker is now controlling the page - reloading when quiet...');
+      whenQuiet(() => window.location.reload());
     });
 
     // Force check for updates when page becomes visible

@@ -225,6 +225,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const clock = { now: at };
         const notices = [];
         const settingsOpened = [];
+        const remindersOpened = [];
         const confirms = [];
         const chooses = [];
         const answers = { confirm: confirmAnswer, choose: null };
@@ -261,11 +262,12 @@ export async function runTaskTimerTests(resultsDiv) {
 
         setBasicPluginSystemDependencies({
             AppState: appState, AppGlobalState: globalState, appInit: null,
-            showNotification: (message, type, duration, extra) => notices.push({ message, type, duration, action: extra?.actionButton || null }),
+            showNotification: (message, type, duration, extra) => notices.push({ message, type, duration, action: extra?.actionButton || null, replayAction: extra?.replayAction || null }),
             showConfirmationModal: (options) => { confirms.push(options); options.callback(answers.confirm); },
             showChoiceModal: (options) => { chooses.push(options); options.callback(answers.choose); },
             openHistoryModal: (tabId) => history.openModal(tabId),
             openSettingsModal: (options) => { settingsOpened.push(options); return true; },
+            openRemindersModal: () => { remindersOpened.push(true); },
             playSound: (name) => sounds.push(name),
             prepareSound: (name) => prepared.push(name)
         });
@@ -281,7 +283,7 @@ export async function runTaskTimerTests(resultsDiv) {
         const helpLine = () => getHelpLine(appState.get(), appState.get().appState.activeRoutineId);
 
         const world = {
-            appState, globalState, manager, controller, clock, notices, settingsOpened, confirms, chooses, answers, card, history, sounds, prepared,
+            appState, globalState, manager, controller, clock, notices, settingsOpened, remindersOpened, confirms, chooses, answers, card, history, sounds, prepared,
             timer: () => timer,
             /** The timer's line in the Help window (drawn afresh, as the window does), or null. */
             line: () => { const found = helpLine(); return found ? found.element : null; },
@@ -899,7 +901,9 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(timerPicture.querySelectorAll(`.${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}`).length, 0, 'every button one icon, as the rows draw them');
         equal(!!timerPicture.querySelector(`.${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} [data-icon="hourglass"], .${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} .icon`), true, 'and the Timer\'s hourglass, pressed');
         for (const key of ['plugin.taskTimerIntroTimeBodyHover', 'plugin.taskTimerIntroTimeBodyLongPress']) {
-            if (!/clock-and-play button/.test(getLabel(key)) || /Start (timer|stopwatch) button/.test(getLabel(key))) throw new Error(`${key} does not name the Task panel's clock-and-play button`);
+            // By its look (a clock, then a small play), not "Start stopwatch";
+            // "clock button" since the slides were shortened (Dec 2026).
+            if (!/clock button below the arrows/.test(getLabel(key)) || /Start (timer|stopwatch) button/.test(getLabel(key))) throw new Error(`${key} does not name the Task panel's clock button`);
         }
         const firstKey = () => intro.slides[0].bodyKey();
         await world.change(state => { state.settings = { ...state.settings, showThreeDots: true }; });
@@ -2729,6 +2733,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(linkNotes(world)[0].duration, UI_TIMEOUTS.TASK_TIMER_LINK_NOTE, 'long enough to read and reach its button');
         equal(linkNotes(world)[0].action?.label, getLabel('plugin.taskTimerLinkNoteSettings'), 'with a Settings button');
         linkNotes(world)[0].action.onClick();
+        equal(JSON.stringify(linkNotes(world)[0].replayAction), JSON.stringify({ type: 'openSettings', section: 'plugins' }), 'and names that button, so it comes back with the notice after a reload');
         equal(JSON.stringify(world.settingsOpened), JSON.stringify([{ section: 'plugins' }]), 'which opens Settings on Plugins, where the switch is');
         equal(world.data().linkNoteSeen, true, 'remembered');
         equal(world.notices.some(n => n.message === getLabel('plugin.taskTimerNoticeHint')), false, 'one notice at a time: the System Notifications hint waits');
@@ -2738,6 +2743,49 @@ export async function runTaskTimerTests(resultsDiv) {
         await world.settle();
         equal(linkNotes(world).length, 1, 'once only');
         equal(world.notices.filter(n => n.message === getLabel('plugin.taskTimerNoticeHint')).length, 1, 'and the hint comes on a later start');
+    });
+
+    const startNextTips = (world) => world.notices.filter(n => n.message === getLabel('plugin.taskTimerStartNextTip', { vars: { setting: getLabel('plugin.taskTimerStartNext') } }));
+
+    await test('the first Stopwatch start says once that Start the Next Task Automatically exists, with Settings to Plugins', async () => {
+        const world = await createWorld();
+        await world.play('task-1');
+        equal(startNextTips(world).length, 1, 'shown on the first start');
+        equal(startNextTips(world)[0].duration, UI_TIMEOUTS.TASK_TIMER_START_NEXT_TIP, 'long enough to read and reach its button');
+        equal(startNextTips(world)[0].action?.label, getLabel('plugin.taskTimerStartNextTipSettings'), 'with a Settings button');
+        startNextTips(world)[0].action.onClick();
+        equal(JSON.stringify(startNextTips(world)[0].replayAction), JSON.stringify({ type: 'openSettings', section: 'plugins' }), 'and names that button, so it comes back with the notice after a reload');
+        equal(JSON.stringify(world.settingsOpened), JSON.stringify([{ section: 'plugins' }]), 'which opens Settings on Plugins, where the switch is');
+        equal(world.data().startNextTipSeen, true, 'remembered');
+        await world.play('task-1');   // pause
+        await world.play('task-2');
+        equal(startNextTips(world).length, 1, 'once only');
+    });
+
+    await test('the Start-next tip never shows with the setting already on', async () => {
+        const on = await createWorld();
+        equal(await on.controller.setSetting(TASK_TIMER_ID, TASK_TIMER_START_NEXT_SETTING, true), 'ok', 'switched on');
+        await on.play('task-1');
+        equal(startNextTips(on).length, 0, 'nothing to suggest');
+    });
+
+    await test('the Start-next tip: with no other unchecked task it waits for a later start', async () => {
+        const world = await createWorld();
+        await world.change(state => { state.data.routine[R].tasks[1].completed = true; state.data.routine[R].tasks[2].completed = true; });
+        await world.play('task-1');
+        equal(startNextTips(world).length, 0, 'no next task: not shown');
+        equal(world.data().startNextTipSeen === true, false, 'and not used up');
+        await world.play('task-1');   // pause
+        await world.change(state => { state.data.routine[R].tasks[2].completed = false; });
+        await world.play('task-1');
+        equal(startNextTips(world).length, 1, 'shown on a later start once there is a next task');
+    });
+
+    await test('the Start-next tip never shows when a Timer starts its Stopwatch', async () => {
+        const world = await timerWorld();
+        await world.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
+        await world.settle();
+        equal(startNextTips(world).length, 0, 'the Timer\'s own note covers that start');
     });
 
     await test('the link note never shows with Timer Also Starts the Stopwatch off', async () => {
@@ -2950,6 +2998,11 @@ export async function runTaskTimerTests(resultsDiv) {
         await off.settle();
         equal(off.notices.filter(n => n.message === hint).length, 1, 'told');
         equal(off.notices.find(n => n.message === hint).duration, UI_TIMEOUTS.TASK_TIMER_NOTICE_HINT, 'kept long enough to read');
+        const hintNotice = off.notices.find(n => n.message === hint);
+        equal(hintNotice.action?.label, getLabel('plugin.taskTimerNoticeHintReminders'), 'with a Reminders button');
+        hintNotice.action.onClick();
+        equal(off.remindersOpened.length, 1, 'which opens the Reminders window, where the switch is');
+        equal(JSON.stringify(hintNotice.replayAction), JSON.stringify({ type: 'openReminders' }), 'and names that button, so it comes back with the notice after a reload');
         equal(off.data().noticeHintSeen, true, 'remembered');
         await off.timer().toggleCountdown({ taskId: 'task-1', routineId: R });
         await off.timer().toggleCountdown({ taskId: 'task-2', routineId: R });

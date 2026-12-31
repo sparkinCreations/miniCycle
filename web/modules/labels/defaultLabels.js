@@ -335,6 +335,8 @@ export const DEFAULT_LABELS = deepFreeze({
             app:       'To get a notification when a Timer reaches 0:00 while your phone is locked, turn on System Notifications in Reminders.',
             desktop:   'To get a notification when a Timer reaches 0:00 while miniCycle is in the background, turn on System Notifications in Reminders.'
         },
+        // Its button (Dec 2026): opens the Reminders window, where the switch is.
+        taskTimerNoticeHintReminders: 'Reminders',
         taskTimerStopwatchNote:   'Task Timer\'s play button is now called the Stopwatch. There is also a Timer that counts down for each {taskOne}: turn it on in Customize Task Buttons.',
         taskTimerTimesUpBody:     '"{name}": your {time} timer is up.',
         // The strip at the bottom of the routine card.
@@ -382,6 +384,9 @@ export const DEFAULT_LABELS = deepFreeze({
         // Once, the first time a Timer starts its Stopwatch (the notice and its button).
         taskTimerLinkNote:                 'By default, the Timer\'s buttons also start and pause the Stopwatch, but the Stopwatch\'s buttons don\'t affect the Timer. Change this in Settings → Plugins.',
         taskTimerLinkNoteSettings:         'Settings',
+        // {setting} is taskTimerStartNext, the switch's own name; {taskOne} the theme's word.
+        taskTimerStartNextTip:             'Tip: to start the next {taskOne} by itself when you check this one off, turn on {setting} in Settings → Plugins.',
+        taskTimerStartNextTipSettings:     'Settings',
         taskTimerLinkStopwatchDescription: 'The Timer\'s buttons also start and pause the Stopwatch, so the time is saved in History. The Stopwatch\'s buttons don\'t affect the Timer.',
         taskTimerStartNext:            'Start the Next Task Automatically',
         taskTimerStartNextDescription: 'When you check off the {taskOne} being timed, the next unchecked {taskOne} starts: its Stopwatch, and its Timer if it has one. A Timer on its own skips to the next {taskOne} with a Timer.',
@@ -391,22 +396,26 @@ export const DEFAULT_LABELS = deepFreeze({
         // The first slide says how THIS user opens a task's buttons (taskTimerPlugin
         // introOpenButtonsKey): the three dots when they are on, else hover with a
         // mouse, else a long press. A tap on a task completes it, so never "tap the task".
-        taskTimerIntroTimeBodyThreeDots: { touch: 'Tap ⋮ on a {taskOne} to open its buttons, and press the Stopwatch\'s play button (the clock). In Focus View\'s Task panel it is the clock-and-play button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.', pointer: 'Click ⋮ on a {taskOne} to open its buttons, and press the Stopwatch\'s play button (the clock). In Focus View\'s Task panel it is the clock-and-play button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.' },
-        taskTimerIntroTimeBodyHover:     'Hover over a {taskOne} to show its buttons, and press the Stopwatch\'s play button (the clock). In Focus View\'s Task panel it is the clock-and-play button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.',
-        taskTimerIntroTimeBodyLongPress: 'Long-press a {taskOne} to open its buttons, and press the Stopwatch\'s play button (the clock). In Focus View\'s Task panel it is the clock-and-play button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.',
+        // Short since Dec 2026 (the owner: "not so wordy"): what to press and
+        // what happens. The details (Default Timer Length, Timer Also Starts the
+        // Stopwatch, where each setting is) are in the user manual.
+        taskTimerIntroTimeBodyThreeDots: { touch: 'Tap ⋮ on a {taskOne} and press play. Its time shows under its name; pause stops it, and starting another {taskOne} switches to it. In Focus View, use the clock button below the arrows.', pointer: 'Click ⋮ on a {taskOne} and press play. Its time shows under its name; pause stops it, and starting another {taskOne} switches to it. In Focus View, use the clock button below the arrows.' },
+        taskTimerIntroTimeBodyHover:     'Hover over a {taskOne} and press play. Its time shows under its name; pause stops it, and starting another {taskOne} switches to it. In Focus View, use the clock button below the arrows.',
+        taskTimerIntroTimeBodyLongPress: 'Long-press a {taskOne} and press play. Its time shows under its name; pause stops it, and starting another {taskOne} switches to it. In Focus View, use the clock button below the arrows.',
         // The Timer's slide (the countdown). Cycle modes start it again every cycle;
         // To-Do mode has no cycle, so only Reset does.
         taskTimerIntroTimerTitle: 'Count down with the Timer',
-        taskTimerIntroTimerBody:  'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a 5:00 countdown; press its time to change it. Press play to start. At zero it dings and tells you, then keeps counting until you check the {taskOne} off. It starts again every {cycleOne}, and times the {taskOne} with the Stopwatch too.',
-        taskTimerIntroTimerBodyTodo: 'Turn the Timer on in Customize Task Buttons, then press the hourglass on a {taskOne} to give it a 5:00 countdown; press its time to change it. Press play to start. At zero it dings and tells you, then keeps counting until you check the {taskOne} off. Reset starts it again, and it times the {taskOne} with the Stopwatch too.',
+        taskTimerIntroTimerBody:  'Turn on the Timer in Customize Task Buttons, then press the hourglass on a {taskOne}. Press play to start it, or its time to change it. At 0:00 it dings, then keeps counting until you check the {taskOne} off. It starts over each {cycleOne}.',
+        taskTimerIntroTimerBodyTodo: 'Turn on the Timer in Customize Task Buttons, then press the hourglass on a {taskOne}. Press play to start it, or its time to change it. At 0:00 it dings, then keeps counting until you check the {taskOne} off. Reset starts it over.',
         // The second slide follows the open routine's mode (taskTimerPlugin introCycleKeys).
         taskTimerIntroCycleTitle: 'The {cycleOne} clock',
-        taskTimerIntroCycleBody:  'Your first Start also starts the {cycleOne} clock. It keeps counting between {taskWord}, and pauses when you press Stop, check off the last {taskOne}, or switch modes. Resume continues it. It shows in the Help window; to see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
+        // "Your first Start" until Dec 2026: no button is called Start.
+        taskTimerIntroCycleBody:  'Your first Stopwatch also starts the {cycleOne} clock. It pauses when you press Stop, check off the last {taskOne}, or switch modes, and Resume continues it. It shows in the Help window, or under your routine with Timer Strip (Personalization → Layout).',
         taskTimerIntroTodoTitle:  '{taskTitle} times in To-Do',
-        taskTimerIntroTodoBody:   'To-Do mode has no {cycleOne} clock. Each {taskOne} keeps its own time, and the Help window shows Time on your list: the time of the {taskWord} still in it. Clearing a {taskOne} moves its time to History. Your {cycleOne} time waits, paused, until you switch back to a cycle mode.',
+        taskTimerIntroTodoBody:   'To-Do mode has no {cycleOne} clock. Each {taskOne} keeps its own time, and the Help window shows Time on your list. A cleared {taskOne}\'s time moves to History.',
         taskTimerIntroTimesTitle: 'Your times',
-        taskTimerIntroTimesBody:  'Each finished {cycleOne} is saved with its total, every {taskOne}\'s time, and how each Timer went. Open History and choose the Times tab.',
-        taskTimerIntroTimesBodyTodo: 'Your To-Do {taskOne} times are kept in History, in the Times tab, with how each Timer went: the {taskWord} still in your list, then the ones you cleared.',
+        taskTimerIntroTimesBody:  'Each finished {cycleOne} is saved with its total and every {taskOne}\'s time. See them in History → Times.',
+        taskTimerIntroTimesBodyTodo: 'Your To-Do {taskOne} times are saved in History → Times: the {taskWord} in your list, then the ones you cleared.',
         taskTimerIntroSampleTask:  'Morning stretch',
         taskTimerIntroSampleTask2: 'Make coffee',
         taskTimerIntroSampleCycle: '{cycleTitle} 3',
@@ -3003,12 +3012,16 @@ export const DEFAULT_LABELS = deepFreeze({
         // task is added; the due-soon banner comes from the due-date picker when
         // the date is within three days; both are in-app banners via
         // showNotification, never the Notification API or the native series.
+        // Under the due-date switch, always shown (Dec 2026, the owner's call:
+        // "Enable Due Date Notifications" reads as a notification setting, and
+        // the button it adds was only said inside the folded note below).
+        dueDatesButtonNote: 'Also adds the due-date button to this routine\'s {taskWord}.',
         dueDatesNoteSummary: 'How these differ from task reminders',
         dueDatesNote:    {
-            browser: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. Turning them on also adds the due-date button to this routine\'s tasks. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while miniCycle is open in a tab.',
-            app:     'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. Turning them on also adds the due-date button to this routine\'s tasks. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the app is closed.',
-            desktop:   'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. Turning them on also adds the due-date button to this routine\'s tasks. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while the miniCycle window is open.',
-            extension: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. Turning them on also adds the due-date button to this routine\'s tasks. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the side panel is closed, as long as Chrome is running.'
+            browser: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while miniCycle is open in a tab.',
+            app:     'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the app is closed.',
+            desktop:   'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with System Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while the miniCycle window is open.',
+            extension: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none), even when the side panel is closed, as long as Chrome is running.'
         },
 
         // "Next reminder" summary line in the reminders modal (renderNextReminderSummary).

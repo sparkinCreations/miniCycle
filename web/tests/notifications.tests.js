@@ -1582,6 +1582,162 @@ export async function runNotificationsTests(resultsDiv) {
         }
     });
 
+    // === NOTIFICATIONS A RELOAD CUT OFF COME BACK (Dec 2026) ===
+    // What is on screen when the page goes away is saved (pagehide) and shown
+    // again for UI_TIMEOUTS.NOTICE_REPLAY once the reloaded app is up.
+    const { UI_TIMEOUTS: REPLAY_UI, STORAGE_KEYS: REPLAY_KEYS } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+    const REPLAY_KEY = REPLAY_KEYS.NOTICE_REPLAY_SESSION;
+    const savedReplay = () => JSON.parse(sessionStorage.getItem(REPLAY_KEY) || 'null');
+    const opened = [];
+    const remindersOpened = [];
+    const replayDeps = (appReady = true) => setNotificationsDependencies({
+        appInit: { waitForApp: async () => appReady },
+        openSettingsModal: (options) => { opened.push(options); return true; },
+        openRemindersModal: () => { remindersOpened.push(true); }
+    });
+    const endReplayTest = () => {
+        sessionStorage.removeItem(REPLAY_KEY);
+        document.documentElement.classList.remove('mc-first-run');
+        setNotificationsDependencies({ appInit: window.appInit || null, openSettingsModal: null, openRemindersModal: null });
+        opened.length = 0;
+        remindersOpened.length = 0;
+    };
+
+    await test('a notice on screen when the page goes away is saved with what it needs to come back', () => {
+        try {
+            const n = new window.MiniCycleNotifications();
+            n.show('Replay plain', 'info', 5000, { className: 'notification-titled', hint: { message: 'Drag me', icon: 'drag-handle' } });
+            n._saveInterruptedNotices();
+            const saved = savedReplay();
+            if (!saved || typeof saved.savedAt !== 'number') throw new Error('nothing saved');
+            const notice = saved.notices[0];
+            if (notice.message !== 'Replay plain' || notice.type !== 'info' || notice.className !== 'notification-titled') throw new Error(JSON.stringify(notice));
+            if (notice.hint?.[0]?.message !== 'Drag me' || notice.hint[0].icon !== 'drag-handle') throw new Error('hint not kept: ' + JSON.stringify(notice.hint));
+        } finally { endReplayTest(); }
+    });
+
+    await test('an Undo-style button, a reload notice and a notice in a dialog are not saved', () => {
+        try {
+            const n = new window.MiniCycleNotifications();
+            n.show('Replay undo', 'info', 5000, { actionButton: { label: 'Undo', onClick: () => {} } });
+            n.show('Replay about the reload', 'info', 5000, { replay: false });
+            const box = document.createElement('div');
+            document.body.appendChild(box);
+            n.show('Replay in a dialog', 'info', 5000, { container: box });
+            n._saveInterruptedNotices();
+            box.remove();
+            if (savedReplay() !== null) throw new Error('saved: ' + sessionStorage.getItem(REPLAY_KEY));
+            const reloadNotice = [...document.querySelectorAll('#notification-container .notification')].find(el => el.textContent.includes('Replay about the reload'));
+            if (reloadNotice?.dataset.noReplay !== 'true') throw new Error('the reload notice should carry data-no-replay for boot-sw.js');
+        } finally { endReplayTest(); }
+    });
+
+    await test('a notice that names its button (replayAction) is saved with the button label', () => {
+        try {
+            const n = new window.MiniCycleNotifications();
+            n.show('Replay tip', 'info', 5000, {
+                actionButton: { label: 'Settings', onClick: () => {} },
+                replayAction: { type: 'openSettings', section: 'plugins' }
+            });
+            n.show('Replay bad section', 'info', 5000, {
+                actionButton: { label: 'Settings', onClick: () => {} },
+                replayAction: { type: 'openSettings', section: 'nowhere' }
+            });
+            n._saveInterruptedNotices();
+            const notices = savedReplay()?.notices || [];
+            if (notices.length !== 1) throw new Error('expected only the valid one, got ' + JSON.stringify(notices));
+            if (JSON.stringify(notices[0].replayAction) !== JSON.stringify({ type: 'openSettings', section: 'plugins', label: 'Settings' })) throw new Error(JSON.stringify(notices[0]));
+        } finally { endReplayTest(); }
+    });
+
+    await test('a closed notice is not saved, and nothing on screen clears an old entry', () => {
+        try {
+            const n = new window.MiniCycleNotifications();
+            sessionStorage.setItem(REPLAY_KEY, JSON.stringify({ savedAt: Date.now(), notices: [{ message: 'old', type: 'info' }] }));
+            const el = n.show('Replay closed', 'info', 5000);
+            el.querySelector('.close-btn').click();
+            n._saveInterruptedNotices();
+            if (sessionStorage.getItem(REPLAY_KEY) !== null) throw new Error('should be cleared');
+        } finally { endReplayTest(); }
+    });
+
+    await test('replayInterruptedNotices shows them again for NOTICE_REPLAY, with a working button, once', async () => {
+        try {
+            replayDeps();
+            createNotificationContainer();
+            sessionStorage.setItem(REPLAY_KEY, JSON.stringify({ savedAt: Date.now(), notices: [
+                { message: 'Back plain', type: 'success', className: 'notification-titled' },
+                { message: 'Back tip', type: 'info', replayAction: { type: 'openSettings', section: 'plugins', label: 'Settings' } }
+            ] }));
+            const n = new window.MiniCycleNotifications();
+            let durations = [];
+            const realSetup = n.setupAutoRemove.bind(n);
+            n.setupAutoRemove = (el, ms, cb) => { durations.push(ms); return realSetup(el, ms, cb); };
+            const count = await n.replayInterruptedNotices();
+            if (count !== 2) throw new Error('expected 2, got ' + count);
+            if (sessionStorage.getItem(REPLAY_KEY) !== null) throw new Error('entry should be dropped');
+            if (!durations.every(ms => ms === REPLAY_UI.NOTICE_REPLAY)) throw new Error('durations ' + JSON.stringify(durations));
+            const els = [...document.querySelectorAll('#notification-container .notification')];
+            const plain = els.find(el => el.textContent.includes('Back plain'));
+            if (!plain || !plain.classList.contains('success') || !plain.classList.contains('notification-titled')) throw new Error('plain notice not restored as it was');
+            const tip = els.find(el => el.textContent.includes('Back tip'));
+            const btn = tip?.querySelector('.notification-action-btn');
+            if (btn?.textContent !== 'Settings') throw new Error('button missing');
+            btn.click();
+            await new Promise(r => setTimeout(r, REPLAY_UI.NOTIFICATION_FADE + 50));
+            if (JSON.stringify(opened) !== JSON.stringify([{ section: 'plugins' }])) throw new Error('button should open Settings on Plugins: ' + JSON.stringify(opened));
+            if (await n.replayInterruptedNotices() !== 0) throw new Error('a second call should show nothing');
+        } finally { endReplayTest(); }
+    });
+
+    await test('a notice whose button opens Reminders comes back with it, and the button opens Reminders', async () => {
+        try {
+            replayDeps();
+            createNotificationContainer();
+            sessionStorage.setItem(REPLAY_KEY, JSON.stringify({ savedAt: Date.now(), notices: [
+                { message: 'Back to Reminders', type: 'info', replayAction: { type: 'openReminders', label: 'Reminders' } }
+            ] }));
+            const n = new window.MiniCycleNotifications();
+            if (await n.replayInterruptedNotices() !== 1) throw new Error('not shown');
+            const btn = [...document.querySelectorAll('#notification-container .notification')]
+                .find(el => el.textContent.includes('Back to Reminders'))?.querySelector('.notification-action-btn');
+            if (btn?.textContent !== 'Reminders') throw new Error('button missing');
+            btn.click();
+            await new Promise(r => setTimeout(r, REPLAY_UI.NOTIFICATION_FADE + 50));
+            if (remindersOpened.length !== 1) throw new Error('should open the Reminders window');
+        } finally { endReplayTest(); }
+    });
+
+    await test('an old entry, the first-run screen or an app that never came up shows nothing', async () => {
+        try {
+            replayDeps();
+            createNotificationContainer();
+            const n = new window.MiniCycleNotifications();
+            sessionStorage.setItem(REPLAY_KEY, JSON.stringify({ savedAt: Date.now() - REPLAY_UI.NOTICE_REPLAY_WINDOW - 1000, notices: [{ message: 'Too old', type: 'info' }] }));
+            if (await n.replayInterruptedNotices() !== 0) throw new Error('an old entry came back');
+            document.documentElement.classList.add('mc-first-run');
+            sessionStorage.setItem(REPLAY_KEY, JSON.stringify({ savedAt: Date.now(), notices: [{ message: 'After reset', type: 'info' }] }));
+            if (await n.replayInterruptedNotices() !== 0) throw new Error('came back on the first-run screen');
+            document.documentElement.classList.remove('mc-first-run');
+            replayDeps(false);
+            sessionStorage.setItem(REPLAY_KEY, JSON.stringify({ savedAt: Date.now(), notices: [{ message: 'Never up', type: 'info' }] }));
+            if (await n.replayInterruptedNotices() !== 0) throw new Error('came back though the app never came up');
+            if (document.querySelector('#notification-container .notification')) throw new Error('a notice is on screen');
+        } finally { endReplayTest(); }
+    });
+
+    await test('a replayed notice the app already shows by itself does not appear twice', async () => {
+        try {
+            replayDeps();
+            createNotificationContainer();
+            const n = new window.MiniCycleNotifications();
+            n.show('Shown at boot', 'info', 5000);
+            sessionStorage.setItem(REPLAY_KEY, JSON.stringify({ savedAt: Date.now(), notices: [{ message: 'Shown at boot', type: 'info' }] }));
+            if (await n.replayInterruptedNotices() !== 0) throw new Error('should be dropped as a duplicate');
+            if (document.querySelectorAll('#notification-container .notification').length !== 1) throw new Error('two on screen');
+        } finally { endReplayTest(); }
+    });
+
     // Summary
     const percentage = Math.round((passed.count / total.count) * 100);
     resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;

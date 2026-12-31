@@ -210,14 +210,19 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTIFICATION_SLOW: 5000,       // 5000ms - Slow notification (critical errors, init failures)
     NOTIFICATION_EXTRA_LONG: 6000, // 6000ms - Extra-long notification (migration, milestones)
     NOTIFICATION_PERSISTENT: 8000, // 8000ms - Near-persistent notification (data loss warnings)
+    TASK_TIMER_START_NEXT_TIP: 10000, // 10000ms - Task Timer plugin: the one-time tip, the first time a Stopwatch is started with its own button, that Start the Next Task Automatically exists, with a Settings button. One long sentence, read once
+    NOTICE_REPLAY: 10000,          // 10000ms - A notification a page reload cut off (an update reload, most often) shows again for this long once the app is back up (notifications.replayInterruptedNotices)
+    NOTICE_REPLAY_WINDOW: 30000,   // 30000ms - How old a saved interrupted notification may be and still come back: the reload follows at once, so an older one is from an earlier visit in the same tab and is dropped
     TASK_TIMER_LINK_NOTE: 10000, // 10000ms - Task Timer plugin: the one-time notification the first time a Timer starts its Stopwatch (Timer Also Starts the Stopwatch), with a Settings button. Three short sentences, read once
-    TASK_TIMER_NOTICE_HINT: 9000, // 9000ms - Task Timer plugin: the one-time notification when a Timer is started with System Notifications off, saying where to turn them on for a notice at 0:00. One long sentence, read once
+    TASK_TIMER_NOTICE_HINT: 10000, // 10000ms - Task Timer plugin: the one-time notification when a Timer is started with System Notifications off, saying where to turn them on for a notice at 0:00, with a Reminders button to that switch. One long sentence, read once, and long enough to reach the button (as the other one-time tips with a button)
     TASK_TIMER_STOPWATCH_NOTE: 9000, // 9000ms - Task Timer plugin: the one-time notification to someone who had the timer before 1.1.0, saying its button is now the Stopwatch and that a Timer counts down. Two sentences, read once
     TASK_TIMER_ADDED: 6000,        // 6000ms - Task Timer plugin: "Timer added" after the hourglass gives a task its Timer, with a Change button that opens Edit timer. Its only sign the tap worked, and long enough to reach the button
     TASK_TIMER_TIMES_UP: 8000,     // 8000ms - Task Timer plugin: the "Time's up" notification when a countdown reaches 0:00. It says the timer keeps counting, so it stays as long as the mode note
     TASK_TIMER_MODE_NOTE: 8000,    // 8000ms - Task Timer plugin: the one-time notification saying To-Do mode and the cycle modes keep separate times. Two sentences (three when a To-Do task was stopped by the switch), read once, so it stays longer than an ordinary notification
     PLUGIN_ANNOUNCEMENT_DELAY: 1500, // 1500ms - After the app is on screen, how long ui/pluginAnnouncement.js waits before offering a new plugin to a returning user: launch notifications and dialogs (an update, a restore) get there first, and the routine is drawn before anything covers it
     NOTIFICATION_OVERLAY: 10000,   // 10000ms - Overlay/celebration auto-dismiss
+    HOME_VIEW_TOUR_OFFER_SETTLE: 600, // 600ms - …and how long no window must be open before the offer shows: one window often closes just before the next opens (the menu, then Create New Routine), and the offer must not land on the second
+    HOME_VIEW_TOUR_OFFER_WINDOW_WAIT: 3000, // 3000ms - The Home View welcome's Create New Routine button: how long onboardingManager waits for the create window to open before offering the tour anyway (it opens at once; this only catches a create that opened no window)
     ROUTINE_BROWSER_WHEEL_QUIET: 250, // 250ms - Browse Routines: a wheel/trackpad gesture moves ONE routine; further wheel events are ignored until they pause this long (a trackpad flick fires dozens)
     ROUTINE_STEP_WALK_IDLE: 10000, // ms - Alt+Shift+[ / ]: presses this close together keep walking the recent order as it was at the first press; after a pause the walk starts again from the order as it is then
     // Deleting a routine (routineSwitcherActions.deleteRoutine, behind the list and Browse):
@@ -321,6 +326,16 @@ export const PREFERENCES_SECTIONS = Object.freeze({
  * on one (settingsUIManager.openSettingsModal({ section })).
  * @constant {Object}
  */
+// What the button of a notification that comes back after a reload does
+// (notifications.replayInterruptedNotices). A button's own onClick cannot
+// survive the reload, so a notice that wants its button back names one of
+// these in options.replayAction ({ type, section }); a notice with a button
+// and no replayAction does not come back (an Undo would undo the wrong thing).
+export const NOTICE_REPLAY_ACTIONS = Object.freeze({
+    OPEN_SETTINGS: 'openSettings', // open Settings on replayAction.section (a SETTINGS_SECTIONS value)
+    OPEN_REMINDERS: 'openReminders' // open the Reminders window (where the System Notifications switch is)
+});
+
 export const SETTINGS_SECTIONS = Object.freeze({
     DISPLAY: 'display',            // Display
     ACCESSIBILITY: 'accessibility',// Accessibility
@@ -503,6 +518,19 @@ export const LAYOUT_CHANGES = Object.freeze({
     FOCUS_EXIT_MOVED_AT: Date.UTC(2026, 9, 10)  // v2.594: the × to leave Focus View moved from the top-left corner to under the routine list, bottom right (866ee77f)
 });
 
+/**
+ * The task bar's one-time notifications (settings.taskInputNoticesSeen, the
+ * owner's call Dec 2026): showing the bar is taught once, in whichever view it
+ * happens first (Home and Focus say the same words), and hiding it once per
+ * view, because the button that brings it back differs (+ / the ⋯ menu).
+ * Turning Tour Prompts on clears them all. — modeManager, guidedTourManager
+ */
+export const TASK_INPUT_NOTICE = Object.freeze({
+    SHOWN: 'shown',
+    HIDDEN_HOME: 'hiddenHome',
+    HIDDEN_FOCUS: 'hiddenFocus',
+});
+
 export const LIMITS = Object.freeze({
     PLUGIN_INTRO_MAX_SLIDES: 5,    // A plugin's introduction is short: at most this many slides (ui/pluginIntroRegistry.js)
     NEW_ROUTINE_MAX_AGE_MS: 60 * 1000, // A routine that first appears in a state change counts as just created (not restored) when its createdAt is this recent — pluginController shows a default-button plugin in it
@@ -510,7 +538,8 @@ export const LIMITS = Object.freeze({
     FEEDBACK_DUPLICATE_WINDOW_MS: 24 * 60 * 60 * 1000, // The same message + rating + email again within this long is not re-sent ("already received")
     MAX_TIMEOUT_MS: 2147483647,    // Largest setTimeout delay (~24.8 days). Above this the delay overflows a signed 32-bit int and the timer fires IMMEDIATELY — clamp and re-arm for anything longer (reminders.js scheduleNextReminder)
     UNDO_STACK: 20,                // Max items in undo/redo stack
-    TASK_INPUT_NOTICE_SHOWS: 4,    // Times the "Task input shown / hidden" notification appears before it goes quiet (settings.taskInputNoticeCount); turning Tour Prompts on starts the count again (the user's call, Nov 2026) — modeManager, guidedTourManager
+    NOTICE_REPLAY_MAX: 3,          // At most this many notifications on screen at a reload come back after it (notifications.replayInterruptedNotices); the newest are kept
+    TASK_INPUT_NOTICE_SHOWS: 4,    // LEGACY: until Dec 2026 the task bar's "shown / hidden" notification shared one count (settings.taskInputNoticeCount) and stopped at this many. Data at or past it reads as every TASK_INPUT_NOTICE already seen, so nobody is taught again after the update — modeManager
     HELP_CUSTOMIZER_TIP_RETIRE_USES: 2, // Times the customizer is opened from a task's +/- button before the Help window stops showing its "Press the +/- button" tip (settings.customizerOpenCount). Twice, not once: one open can be an accident (MJ, Dec 2026)
     HELP_ROTATING_TIP_RETIRE_USES: 2,  // A rotating Help-window tip about an action stops once that action has been used this many times (settings.quickActions.counts)
     HELP_ROTATING_TIP_MAX_SHOWS: 3,    // ...and any rotating tip stops after it has been shown this many times (settings.helpTipShows)
@@ -998,6 +1027,11 @@ export const STORAGE_KEYS = Object.freeze({
     // that finishes a restore (backupRestoreManager.finishRestore), shown once the
     // reloaded app is up. Session-only, so it can never surface in a later visit.
     RESTORE_NOTICE_SESSION: 'miniCycle_restoreNotice',
+    // sessionStorage: the notifications on screen when the page went away
+    // (pagehide), shown again once the reloaded app is up, then dropped
+    // (notifications.replayInterruptedNotices). Session-only and aged out after
+    // UI_TIMEOUTS.NOTICE_REPLAY_WINDOW, so a later visit never sees them.
+    NOTICE_REPLAY_SESSION: 'miniCycle_noticeReplay',
     // Flag of the retired one-time "miniCycle moved to /app" redirect (2.663–2.687,
     // removed at MJ's request). Nothing writes it now; uiBoot deletes it at boot.
     MOVED_TO_APP_NOTICE: 'miniCycle_movedToAppNotice',
@@ -2012,6 +2046,7 @@ export const DOM_IDS = Object.freeze({
     REMINDERS_WEB_NOTE_TEXT: 'reminders-web-note-text',
     REMINDERS_BELL_NOTE: 'reminders-bell-note',
     REMINDERS_TIMER_NOTE: 'reminders-timer-note',   // under the notifications switch: what else it covers (Task Timer)
+    DUE_DATES_BUTTON_NOTE: 'due-dates-button-note', // under the due-date switch: it also adds the due-date button to the routine's tasks
     DUE_DATES_NOTE: 'due-dates-note',
     DUE_DATES_NOTE_TEXT: 'due-dates-note-text',
     REMINDERS_NEXT_SUMMARY: 'reminders-next-summary',

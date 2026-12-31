@@ -1493,6 +1493,29 @@ export async function runRemindersTests(resultsDiv, isPartOfSuite = false) {
             }
         });
 
+        // Dec 2026: "Enable Due Date Notifications" read as a notification
+        // setting only; the button it adds was said only in the folded note.
+        await test('the line under the due-date switch says it adds the due-date button, in the theme\'s word', async () => {
+            const note = document.createElement('p');
+            note.id = 'due-dates-button-note';
+            document.body.appendChild(note);
+            try {
+                const state = { appState: { activeRoutineId: 'r1' }, data: { routine: {} }, customReminders: {} };
+                setRemindersDependencies({
+                    AppState: { isReady: () => true, get: () => state },
+                    showNotification: () => {}
+                });
+                new MiniCycleReminders().syncDueDatesButtonNote();
+                const expected = getLabel('reminders.dueDatesButtonNote');
+                if (!expected || /\{/.test(expected)) throw new Error(`label did not resolve: "${expected}"`);
+                if (note.textContent !== expected) throw new Error(`reads "${note.textContent}"`);
+                if (!/due-date button/.test(note.textContent)) throw new Error('should name the due-date button');
+                if (/due-date button/.test(getLabel('reminders.dueDatesNote'))) throw new Error('the folded note should not say it a second time');
+            } finally {
+                note.remove();
+            }
+        });
+
         // === SUMMARY ===
         const percentage = Math.round((passed.count / total.count) * 100);
         resultsDiv.innerHTML += `<h3>Results: ${passed.count}/${total.count} tests passed (${percentage}%)</h3>`;

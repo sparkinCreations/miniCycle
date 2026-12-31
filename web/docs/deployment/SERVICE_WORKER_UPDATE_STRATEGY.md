@@ -19,6 +19,18 @@
 > 4. The SW carries the **module map** and includes it in its synthetic `version.js`
 >    fallback — without it, no hashed URL can resolve in the bundled build.
 
+> ## Update reload at a quiet moment (Dec 2026, v2.754)
+> An update's navigation no longer lands at once — the `controllerchange` reload, the
+> waiting-worker watchdog's full heal, and `verifyVersionFresh()`'s re-navigation and full
+> heal (whose cache wipe now also waits). `whenQuiet()` in `boot-sw.js` runs one at a time and waits while an app notification (any without `data-no-replay` — this
+> file's own update notices have it), an open `<dialog>`, or a focused text field with
+> text in it is on screen, polling every 500ms for at most 15s, and reloads at once when
+> the page is hidden. The running build keeps working meanwhile, as it already did while
+> the update downloaded. A notification the reload still cuts off comes back after it
+> (notifications.js `replayInterruptedNotices`; see MESSAGING_SURFACES.md §3). Why: the
+> owner, who ships several releases a day, met the reload on most opens — "it reloaded
+> before I could see the notification".
+
 > For full offline boot architecture, caching layers, and iOS-specific issues, see **[PWA_OFFLINE_ARCHITECTURE.md](./PWA_OFFLINE_ARCHITECTURE.md)**.
 
 ---

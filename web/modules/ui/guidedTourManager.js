@@ -640,10 +640,14 @@ export class GuidedTourManager {
             state.settings.quickActionsTipPinned = tipSeen;
             state.settings.quickActionsTipRecent = tipSeen;
             state.settings.quickActionsTipFrequent = tipSeen;
-            // The task bar's "shown / hidden" notification stops after a few
-            // presses (modeManager); switching prompts on brings it back for
-            // another few. Switching them off leaves the count alone.
-            if (enabled) state.settings.taskInputNoticeCount = 0;
+            // The task bar's one-time "shown / hidden" notifications
+            // (modeManager, TASK_INPUT_NOTICE): switching prompts on brings
+            // them all back, the legacy count included so old data does not
+            // read them as seen. Switching prompts off leaves them alone.
+            if (enabled) {
+                state.settings.taskInputNoticesSeen = {};
+                state.settings.taskInputNoticeCount = 0;
+            }
         }, true, { system: true });
 
         this._syncTourPromptButtons();

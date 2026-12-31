@@ -148,20 +148,24 @@ export async function runOnboardingManagerTests(resultsDiv) {
     // Routine from the menu), covering the name box.
     function welcomeWorld() {
         const shown = [];
+        const tours = [];
+        const creates = [];
         setOnboardingManagerDependencies(createMockDeps({
+            startGuidedTour: () => tours.push(true),
+            createNewMiniCycle: () => creates.push(true),
             showNotification: (msg, type, dur, opts) => {
                 const n = document.createElement('div');
                 n.className = 'notification';
                 n.innerHTML = '<button class="close-btn"></button>';
                 n.querySelector('.close-btn').addEventListener('click', () => n.remove());
                 document.body.appendChild(n);
-                shown.push({ msg, el: n });
+                shown.push({ msg, opts, el: n });
                 return n;
             }
         }));
         const om = new OnboardingManager();
         const settle = () => new Promise(resolve => setTimeout(resolve, 30));
-        return { om, shown, settle };
+        return { om, shown, tours, creates, settle };
     }
 
     await test('the Home View welcome closes when a window opens while it shows', async () => {
@@ -191,6 +195,108 @@ export async function runOnboardingManagerTests(resultsDiv) {
             if (shown.length !== 1) throw new Error(`the welcome did not follow once the window closed (${shown.length})`);
             om._showHomeViewWelcomeNotification();
             if (shown.length !== 1) throw new Error('the welcome showed twice');
+        } finally {
+            if (dialog.open) dialog.close();
+            dialog.remove();
+            shown.forEach(n => n.el.remove());
+            om.destroy?.();
+        }
+    });
+
+    // Dec 2026: closing the welcome for a window took its Start Tour with it,
+    // and the welcome had already cancelled the tour manager's own offer, so a
+    // user who created a routine first was never offered the tour.
+    const { UI_TIMEOUTS: OM_UI } = await import(`../modules/core/constants.js?v=${window.testCacheBuster || Date.now()}`);
+    // Bare, like the module's own import, so both read one label instance.
+    const { getLabel } = await import('../modules/labels/labelResolver.js');
+    const afterSettle = () => new Promise(resolve => setTimeout(resolve, OM_UI.HOME_VIEW_TOUR_OFFER_SETTLE + 150));
+    const tourOffers = (shown) => shown.filter(n => n.msg === getLabel('tour.welcomeMessage'));
+
+    await test('a welcome closed for a window offers the tour once the window closes', async () => {
+        const { om, shown, tours, settle } = welcomeWorld();
+        om._showHomeViewWelcomeNotification();
+        const dialog = document.createElement('dialog');
+        document.body.appendChild(dialog);
+        try {
+            dialog.showModal();
+            await settle();
+            if (shown[0].el.isConnected) throw new Error('setup: the welcome should close for the window');
+            await afterSettle();
+            if (tourOffers(shown).length) throw new Error('the offer came while the window was still open');
+            dialog.close();
+            await afterSettle();
+            const offers = tourOffers(shown);
+            if (offers.length !== 1) throw new Error(`expected one tour offer after the window closed, got ${offers.length}`);
+            if (offers[0].opts?.actionButton?.label !== getLabel('homeView.startTourButton')) throw new Error('the offer needs the Start Tour button');
+            if (offers[0].opts?.secondaryActionButton) throw new Error('Start Tour only, no Create New Routine');
+            offers[0].opts.actionButton.onClick();
+            if (tours.length !== 1) throw new Error('Start Tour should start the tour');
+        } finally {
+            if (dialog.open) dialog.close();
+            dialog.remove();
+            shown.forEach(n => n.el.remove());
+            om.destroy?.();
+        }
+    });
+
+    await test('the welcome\'s Create New Routine offers the tour after the new routine\'s window', async () => {
+        const { om, shown, creates } = welcomeWorld();
+        om._showHomeViewWelcomeNotification();
+        const dialog = document.createElement('dialog');
+        document.body.appendChild(dialog);
+        try {
+            shown[0].opts.actionButton.onClick();
+            if (creates.length !== 1) throw new Error('Create New Routine should create');
+            dialog.showModal();   // the create window, a moment later
+            await afterSettle();
+            if (tourOffers(shown).length) throw new Error('the offer came over the create window');
+            dialog.close();
+            await afterSettle();
+            if (tourOffers(shown).length !== 1) throw new Error('no tour offer once the routine was created');
+        } finally {
+            if (dialog.open) dialog.close();
+            dialog.remove();
+            shown.forEach(n => n.el.remove());
+            om.destroy?.();
+        }
+    });
+
+    await test('the tour offer waits through one window closing and the next opening', async () => {
+        const { om, shown } = welcomeWorld();
+        om._showHomeViewWelcomeNotification();
+        const menu = document.createElement('dialog');
+        const create = document.createElement('dialog');
+        document.body.append(menu, create);
+        try {
+            menu.showModal();
+            await new Promise(r => setTimeout(r, 30));
+            menu.close();                 // the menu closes...
+            await new Promise(r => setTimeout(r, 100));
+            create.showModal();           // ...and Create New Routine opens
+            await afterSettle();
+            if (tourOffers(shown).length) throw new Error('the offer landed on the second window');
+            create.close();
+            await afterSettle();
+            if (tourOffers(shown).length !== 1) throw new Error('no offer once both had closed');
+        } finally {
+            [menu, create].forEach(d => { if (d.open) d.close(); d.remove(); });
+            shown.forEach(n => n.el.remove());
+            om.destroy?.();
+        }
+    });
+
+    await test('a welcome closed with its × offers no tour later', async () => {
+        const { om, shown } = welcomeWorld();
+        om._showHomeViewWelcomeNotification();
+        const dialog = document.createElement('dialog');
+        document.body.appendChild(dialog);
+        try {
+            shown[0].el.querySelector('.close-btn').click();
+            dialog.showModal();
+            await new Promise(r => setTimeout(r, 30));
+            dialog.close();
+            await afterSettle();
+            if (tourOffers(shown).length) throw new Error('the × means no');
         } finally {
             if (dialog.open) dialog.close();
             dialog.remove();

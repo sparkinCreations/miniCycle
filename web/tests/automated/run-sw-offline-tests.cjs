@@ -410,6 +410,87 @@ async function run() {
         if (srv2) await srv2.close();
     }
 
+    // ── Test 4a: a release while a notification is on screen ─────────────────
+    // An update used to reload the moment it was ready, over whatever was on
+    // screen — the owner, who ships several releases a day, met it on most
+    // opens: "it reloaded before I could see the notification" (Dec 2026).
+    // The reload now waits while an app notice is on screen, for at most 15s
+    // (boot-sw.js whenQuiet), and a notice it still cuts off comes back after
+    // it (notifications.js). A notice that never goes away by itself forces
+    // the cap, so both halves are measured on one release.
+    console.log(`\n${colors.cyan}▸ release while a notification is on screen: the reload waits, the notice comes back${colors.reset}`);
+    let srvN;
+    const ctxN = await browser.newContext();
+    try {
+        srvN = await startStaticServer(WEB_ROOT, PORT - 6);
+        const pN = await ctxN.newPage();
+        await pN.goto(`${srvN.url}/miniCycle.html`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        await pN.waitForFunction(() => document.documentElement.dataset.appLoaded === 'true', null, { timeout: 30000 });
+        await pN.evaluate(() => navigator.serviceWorker.ready);
+        // A returning user: on the first-run choice screen nothing comes back
+        // (that page may be a factory reset's), so seed a routine first.
+        await pN.waitForSelector('.first-run-btn[data-choice="learn"]', { timeout: 20000 });
+        await pN.evaluate(() => document.querySelector('.first-run-btn[data-choice="learn"]').click());
+        await pN.waitForFunction(() => {
+            try { const d = JSON.parse(localStorage.getItem('miniCycleData') || 'null'); return !!(d && d.data && d.data.routine && Object.keys(d.data.routine).length); } catch { return false; }
+        }, null, { timeout: 20000 });
+        await pN.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+        await pN.waitForFunction(() => navigator.serviceWorker.controller !== null && document.documentElement.dataset.appLoaded === 'true', null, { timeout: 30000 });
+        await pN.waitForTimeout(1500);
+        // Clear the boot's own notices, so the one under test is what is on screen.
+        await pN.evaluate(() => document.querySelectorAll('#notification-container .close-btn').forEach(b => b.click()));
+        await pN.waitForTimeout(400);
+        const NOTICE = 'Release test: a notice still on screen';
+        const shownAt = Date.now();
+        await pN.evaluate((NOTICE) => {
+            window.__sameDocument = true;
+            navigator.serviceWorker.addEventListener('controllerchange', () => { window.__controllerChangedAt = Date.now(); });
+            document.dispatchEvent(new CustomEvent('app:showNotification', { detail: { message: NOTICE, type: 'info', duration: 0 } }));
+        }, NOTICE);
+        const cur = await pN.evaluate(() => String(globalThis.APP_VERSION));
+        const next = `${cur}-notice`;
+        const bump = (buf) => buf.toString().split(cur).join(next);
+        srvN.overrides['/version.js'] = bump;
+        srvN.overrides['/miniCycle.html'] = bump;
+        srvN.overrides['/service-worker.js'] = (buf) => bump(buf) + `\n// release ${next}\n`;
+        await pN.evaluate(() => document.dispatchEvent(new Event('app:verifyVersion')));
+        // Watch for the document to be replaced (the reload), noting when the
+        // new worker took over while the old page was still up.
+        let reloadedAt = 0;
+        let changedAt = 0;
+        for (let i = 0; i < 400 && !reloadedAt; i++) {
+            try {
+                const st = await Promise.race([
+                    pN.evaluate(() => ({ same: window.__sameDocument === true, changedAt: window.__controllerChangedAt || 0 })),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error('probe timed out')), 3000)),
+                ]);
+                if (!st.same) reloadedAt = Date.now();
+                else if (st.changedAt) changedAt = st.changedAt;
+            } catch (_) { /* the reload was in flight */ }
+            if (!reloadedAt) await pN.waitForTimeout(200);
+        }
+        record('fixture: the release reloaded the page within 80s', !!reloadedAt, 'no reload');
+        if (changedAt) {
+            const waited = reloadedAt - changedAt;
+            record('the reload waits while a notice is on screen (up to its 15s cap)', waited >= 13500, `reloaded ${waited}ms after the new version took over`);
+        } else {
+            console.log(`${colors.gray}   (the release arrived by the full heal, not a takeover — wait measured from the notice instead)${colors.reset}`);
+            record('the reload waits while a notice is on screen', reloadedAt - shownAt >= 13500, `${reloadedAt - shownAt}ms after the notice`);
+        }
+        await pN.waitForFunction(() => document.documentElement.dataset.appLoaded === 'true', null, { timeout: 30000 });
+        const back = await pN.waitForFunction((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .some(n => n.textContent.includes(t)), NOTICE, { timeout: 10000 }).then(() => true, () => false);
+        record('…and the notice the reload cut off comes back after it', back, 'not on screen after the reload');
+        const version = await pN.evaluate(() => String(globalThis.APP_VERSION));
+        record('…on the new version', version === next, version);
+    } catch (e) {
+        console.error(`\n${colors.red}❌ Test 4a errored: ${e.message}${colors.reset}`);
+        failures.push(`release-with-notice run error: ${e.message}`);
+    } finally {
+        await ctxN.close();
+        if (srvN) await srvN.close();
+    }
+
     // ── Test 4b: Lite offline, never visited online ──────────────────────────
     // The worker serves Lite when the full app cannot boot offline, so its files
     // must come from the precache: this user only ever opened the full app.

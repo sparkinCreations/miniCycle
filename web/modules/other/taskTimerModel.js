@@ -35,6 +35,7 @@
  *     stopwatchNoteSeen: true,   // optional: told the button is now the Stopwatch (markStopwatchNoteSeen)
  *     noticeHintSeen: true,      // optional: told how to get the Timer's notification at 0:00 (markNoticeHintSeen)
  *     linkNoteSeen: true,        // optional: told a Timer starts its Stopwatch too (markLinkNoteSeen)
+ *     startNextTipSeen: true,    // optional: told Start the Next Task Automatically exists (markStartNextTipSeen)
  *     buttons: {                 // optional: which of the timer's task buttons a routine
  *       [routineId]: { stopwatch?: boolean, countdown?: boolean }   // shows (TIMER_BUTTON);
  *     },                         // absent = the default, Stopwatch on and Timer off
@@ -779,6 +780,25 @@ export function markLinkNoteSeen(data) {
 /** @param {Object|null} data @returns {boolean} True when the link note has been shown */
 export function hasSeenLinkNote(data) {
     return isPlainObject(data) && data.linkNoteSeen === true;
+}
+
+/**
+ * The user who started a Stopwatch with its own button has been told, once,
+ * that Start the Next Task Automatically exists and where to turn it on
+ * (Dec 2026, the owner's call; taskTimerPlugin.js). Kept like linkNoteSeen.
+ * @param {Object} data
+ * @returns {boolean} True when it was not marked before
+ */
+export function markStartNextTipSeen(data) {
+    ensureTimerData(data);
+    if (data.startNextTipSeen === true) return false;
+    data.startNextTipSeen = true;
+    return true;
+}
+
+/** @param {Object|null} data @returns {boolean} True when the Start-next tip has been shown */
+export function hasSeenStartNextTip(data) {
+    return isPlainObject(data) && data.startNextTipSeen === true;
 }
 
 /**

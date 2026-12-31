@@ -2204,18 +2204,20 @@ export async function runGuidedTourManagerTests(resultsDiv) {
         }
     });
 
-    await test('enableTourPrompts brings the task bar notification back; disabling leaves its count', async () => {
-        // modeManager stops the "Task input shown / hidden" notification after
-        // LIMITS.TASK_INPUT_NOTICE_SHOWS presses; switching prompts on restarts it.
-        let manager = await createManager({ settings: { tourPromptsEnabled: false, taskInputNoticeCount: 4 } });
+    await test('enableTourPrompts brings the task bar notifications back; disabling leaves them', async () => {
+        // modeManager shows each "Task input shown / hidden" notification once
+        // (settings.taskInputNoticesSeen, Dec 2026); switching prompts on clears
+        // the record, and the legacy count, which old data reads as all seen.
+        const seen = { shown: true, hiddenHome: true, hiddenFocus: true };
+        let manager = await createManager({ settings: { tourPromptsEnabled: false, taskInputNoticeCount: 4, taskInputNoticesSeen: { ...seen } } });
         await manager.enableTourPrompts();
-        if (mockState.settings.taskInputNoticeCount !== 0) {
-            throw new Error(`enabling should reset the count, got ${mockState.settings.taskInputNoticeCount}`);
+        if (JSON.stringify(mockState.settings.taskInputNoticesSeen) !== '{}' || mockState.settings.taskInputNoticeCount !== 0) {
+            throw new Error(`enabling should clear them: ${JSON.stringify(mockState.settings.taskInputNoticesSeen)}, count ${mockState.settings.taskInputNoticeCount}`);
         }
-        manager = await createManager({ settings: { tourPromptsEnabled: true, taskInputNoticeCount: 4 } });
+        manager = await createManager({ settings: { tourPromptsEnabled: true, taskInputNoticeCount: 4, taskInputNoticesSeen: { ...seen } } });
         await manager.enableTourPrompts(false);
-        if (mockState.settings.taskInputNoticeCount !== 4) {
-            throw new Error(`disabling should leave the count, got ${mockState.settings.taskInputNoticeCount}`);
+        if (mockState.settings.taskInputNoticesSeen?.hiddenFocus !== true || mockState.settings.taskInputNoticeCount !== 4) {
+            throw new Error(`disabling should leave them: ${JSON.stringify(mockState.settings.taskInputNoticesSeen)}`);
         }
     });
 

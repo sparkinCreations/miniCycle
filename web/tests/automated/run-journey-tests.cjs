@@ -7816,9 +7816,10 @@ async function journeyRecurringDialogFitsFrame(browser, baseURL) {
 }
 
 // The task bar's "Task input shown / hidden" notification taught the + button on
-// every press, forever. It now shows for the first LIMITS.TASK_INPUT_NOTICE_SHOWS
-// presses (4) and goes quiet; turning Tour Prompts on brings it back (Nov 2026).
-async function journeyTaskInputNoticeQuietsAfterFour(browser, baseURL) {
+// every press, forever. Nov 2026: the first 4 presses, one shared count. Dec 2026
+// (the owner's call): each notice once — shown once in either view, hidden once
+// per view (TASK_INPUT_NOTICE) — and turning Tour Prompts on brings them back.
+async function journeyTaskInputNoticesOnceEach(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
     const noticeRe = /Task input hidden|Add tasks using the input bar/;
@@ -7843,20 +7844,107 @@ async function journeyTaskInputNoticeQuietsAfterFour(browser, baseURL) {
 
         const shown = [];
         for (let i = 0; i < 6; i++) shown.push(await pressToggle());
-        const count = shown.filter(Boolean).length;
-        record('the task bar notification shows for the first four presses only',
-            count === 4 && shown.slice(0, 4).every(Boolean) && !shown[4] && !shown[5], `shown per press: ${JSON.stringify(shown)}`);
+        record('in Home View the bar\'s show and hide are each taught once',
+            shown[0] && shown[1] && shown.slice(2).every(s => !s), `shown per press: ${JSON.stringify(shown)}`);
+        const seen = await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleData')).settings.taskInputNoticesSeen);
+        record('…recorded per notice, Focus View\'s hide still to come', !!seen && seen.shown === true && seen.hiddenHome === true && !seen.hiddenFocus,
+            JSON.stringify(seen));
 
         await dismissToasts();
         await page.evaluate(() => document.getElementById('menu-retake-tours').click());
         await page.waitForTimeout(600);
-        const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleData')).settings.taskInputNoticeCount);
-        record('turning Tour Prompts on starts the count again', stored === 0, `taskInputNoticeCount=${stored}`);
+        const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleData')).settings.taskInputNoticesSeen);
+        record('turning Tour Prompts on clears what was seen', !!stored && Object.keys(stored).length === 0, JSON.stringify(stored));
         record('…and the next press shows the notification again', await pressToggle(), 'no notification after enabling tours');
     } finally {
         await context.close();
     }
-    return { name: 'the task bar notification goes quiet after four presses; tours bring it back', failures };
+    return { name: 'the task bar notifications show once each; tours bring them back', failures };
+}
+
+// An update reloads the app a few seconds after it opens, and a notification
+// on screen then vanished before it could be read (the owner, Dec 2026). What
+// is on screen at the reload now comes back for UI_TIMEOUTS.NOTICE_REPLAY
+// (10s) once the app is up — except a notice about the reload itself
+// (boot-sw.js sends those with replay: false) — and once gone, stays gone.
+async function journeyInterruptedNoticeComesBack(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const KEPT = 'Journey: a notice the reload cut off';
+    const DROPPED = 'Journey: the app will refresh';
+    const onScreen = (text) => page.evaluate((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+        .some(n => n.textContent.includes(t)), text);
+    try {
+        await page.evaluate(({ KEPT, DROPPED }) => {
+            document.querySelectorAll('#notification-container .close-btn').forEach(b => b.click());
+            const send = (detail) => document.dispatchEvent(new CustomEvent('app:showNotification', { detail }));
+            send({ message: KEPT, type: 'info', duration: 8000 });
+            send({ message: DROPPED, type: 'info', duration: 8000, replay: false });
+        }, { KEPT, DROPPED });
+        await page.waitForTimeout(400);
+        record('both notices are on screen before the reload', await onScreen(KEPT) && await onScreen(DROPPED), 'setup failed');
+
+        await page.reload();
+        await bootApp(page);
+        const back = await page.waitForFunction((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .some(n => n.textContent.includes(t)), KEPT, { timeout: 8000 }).then(() => true, () => false);
+        const backAt = Date.now();
+        record('the notice the reload cut off comes back once the app is up', back, 'not shown after the reload');
+        record('…but a notice about the reload itself does not', !(await onScreen(DROPPED)), 'the "will refresh" notice came back');
+        record('…and the saved copy is used up', await page.evaluate(() => sessionStorage.getItem('miniCycle_noticeReplay') === null), 'entry still in sessionStorage');
+
+        await page.waitForTimeout(Math.max(0, 7000 - (Date.now() - backAt)));
+        record('it stays long enough to read (still there after 7s)', await onScreen(KEPT), 'gone before 7s');
+        await page.waitForTimeout(Math.max(0, 11500 - (Date.now() - backAt)));
+        record('…and goes after its 10 seconds', !(await onScreen(KEPT)), 'still on screen after 11.5s');
+
+        await page.reload();
+        await bootApp(page);
+        await page.waitForTimeout(2500);
+        record('once it has gone, another reload does not bring it back', !(await onScreen(KEPT)), 'came back a second time');
+
+        // A notice whose button names what it does (replayAction) comes back
+        // with that button, and the button still works on the reloaded page
+        // (Settings loads after the notifications module: featureBoot's wrapper).
+        const TIP = 'Journey: a tip with a Settings button';
+        // Written on pagehide AFTER the app's own save (which clears the entry
+        // when nothing is on screen), as the app would for a live tip.
+        await page.evaluate((TIP) => window.addEventListener('pagehide', () => sessionStorage.setItem('miniCycle_noticeReplay', JSON.stringify({ savedAt: Date.now(), notices: [
+            { message: TIP, type: 'info', replayAction: { type: 'openSettings', section: 'behavior', label: 'Settings' } }
+        ] }))), TIP);
+        await page.reload();
+        await bootApp(page);
+        const tipBack = await page.waitForFunction((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .some(n => n.textContent.includes(t) && n.querySelector('.notification-action-btn')), TIP, { timeout: 8000 }).then(() => true, () => false);
+        record('a notice that names its button comes back with it', tipBack, 'no notice with a button after the reload');
+        await page.evaluate((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .find(n => n.textContent.includes(t))?.querySelector('.notification-action-btn')?.click(), TIP);
+        const opened = await page.waitForFunction(() => {
+            const section = document.querySelector('dialog.settings-modal[open] .settings-section[data-section="behavior"]');
+            return !!section && !section.classList.contains('collapsed');
+        }, null, { timeout: 8000 }).then(() => true, () => false);
+        record('…and the button opens Settings on its section', opened, 'Settings did not open on Behavior');
+
+        // The same for a button that opens the Reminders window (the Task
+        // Timer's System Notifications tip): reminders.js loads after the
+        // notifications module, through featureBoot's wrapper.
+        await page.evaluate(() => document.querySelector('dialog.settings-modal[open]')?.close());
+        const REMIND = 'Journey: a tip with a Reminders button';
+        await page.evaluate((REMIND) => window.addEventListener('pagehide', () => sessionStorage.setItem('miniCycle_noticeReplay', JSON.stringify({ savedAt: Date.now(), notices: [
+            { message: REMIND, type: 'info', replayAction: { type: 'openReminders', label: 'Reminders' } }
+        ] }))), REMIND);
+        await page.reload();
+        await bootApp(page);
+        await page.waitForFunction((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .some(n => n.textContent.includes(t) && n.querySelector('.notification-action-btn')), REMIND, { timeout: 8000 }).catch(() => {});
+        await page.evaluate((t) => [...document.querySelectorAll('#notification-container .notification.show')]
+            .find(n => n.textContent.includes(t))?.querySelector('.notification-action-btn')?.click(), REMIND);
+        const remindersOpen = await page.waitForFunction(() => !!document.querySelector('#reminders-modal[open]'), null, { timeout: 8000 }).then(() => true, () => false);
+        record('…and a Reminders button opens the Reminders window', remindersOpen, 'the Reminders window did not open');
+    } finally {
+        await context.close();
+    }
+    return { name: 'a notice a reload cut off comes back for 10 seconds; one about the reload does not', failures };
 }
 
 // Home and Focus centre the card with different transforms, so leaving the card's
@@ -10138,7 +10226,8 @@ const JOURNEYS = [
     { name: 'a saved recurring schedule survives being opened and applied untouched', fn: journeyRecurringFormRoundTrip },
     { name: 'another tab\'s change shows on screen, and two tabs settle', fn: journeyOtherTabScreenFollows },
     { name: 'two tabs adding a task at the same moment lose nothing without a word', fn: journeySimultaneousAddTwoTabs },
-    { name: 'the task bar notification goes quiet after four presses; tours bring it back', fn: journeyTaskInputNoticeQuietsAfterFour },
+    { name: 'the task bar notifications show once each; tours bring them back', fn: journeyTaskInputNoticesOnceEach },
+    { name: 'a notice a reload cut off comes back for 10 seconds; one about the reload does not', fn: journeyInterruptedNoticeComesBack },
     { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },

@@ -262,7 +262,8 @@
  * @property {boolean} [modeSwitched] - The user has switched a routine's mode at least once (modeManager), or created one in Manual Cycle or To-Do; Create New Routine then offers the mode. Absent = not yet
  * @property {boolean} [taskTabIntroduced] - The Help window has said once that Focus View's Task tab exists (or the user opened it first); absent = not yet
  * @property {boolean} [helpTipsEnabled] - false turns the rotating Help-window tips off. NOT FOR PUBLIC USE YET: nothing sets it and there is no switch for it (Dec 2026)
- * @property {number} [taskInputNoticeCount] - Times the task bar's "shown / hidden" notification has appeared; it stops at LIMITS.TASK_INPUT_NOTICE_SHOWS, and turning Tour Prompts on sets it back to 0
+ * @property {Object<string, boolean>} [taskInputNoticesSeen] - The task bar's one-time notifications already shown, keyed by TASK_INPUT_NOTICE (shown / hiddenHome / hiddenFocus); turning Tour Prompts on clears it (Dec 2026)
+ * @property {number} [taskInputNoticeCount] - LEGACY (before Dec 2026): one count for every task bar notification. At or past LIMITS.TASK_INPUT_NOTICE_SHOWS, with no taskInputNoticesSeen, every notice reads as seen; turning Tour Prompts on sets it to 0
  * @property {boolean} [confirmUncheckedCycle] - Manual Cycle: Complete Cycle asks first when tasks are unchecked (on for data created since Nov 2026; older data without the field reads as off)
  * @property {boolean} [soundEffects] - Sounds when a cycle resets and when To-Do clears (features/soundEffects; on for data created since Nov 2026; older data without the field reads as off)
  * @property {'recent'|'alpha'} [routineBrowserSort='recent'] - Browse Routines' order

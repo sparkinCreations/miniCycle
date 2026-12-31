@@ -690,6 +690,18 @@ export class MiniCycleReminders {
         note.hidden = keys.length === 0;
     }
 
+    /**
+     * The line under the due-date switch: turning it on also adds the
+     * due-date button to the routine's tasks (Dec 2026 — "Enable Due Date
+     * Notifications" reads as a notification setting only). Set when the
+     * modal opens, not once at setup, so the theme's word for tasks follows
+     * the routine that is open now.
+     */
+    syncDueDatesButtonNote() {
+        const note = this.deps.getElementById(DOM_IDS.DUE_DATES_BUTTON_NOTE);
+        if (note) note.textContent = getLabel('reminders.dueDatesButtonNote');
+    }
+
     async loadRemindersSettings() {
 
         // Wait for core systems (DI-pure)
@@ -767,6 +779,7 @@ export class MiniCycleReminders {
             this.updateReminderButtons();
             this.renderNextReminderSummary();
             this.syncPluginNoticeNote();
+            this.syncDueDatesButtonNote();
 
         } finally {
             // `toggle` on <details> is queued as a task, so it lands AFTER this
