@@ -148,7 +148,7 @@ export const MODULE_MANIFESTS = {
         path: '../features/themeManager.js',
         phase: PHASES.THEME_VISUAL,
         requires: ['appInit', 'showNotification', 'getModal'],
-        optionalDeps: ['vocabThemeManager', 'checkCompleteAllButton', 'updateStatsPanel', 'updateMainMenuHeader', 'updateHelpWindow', 'refreshFocusActionButton', 'refreshTaskPriorityColors', 'applyCustomColors', 'logHistoryEvent', 'hideMainMenu'],
+        optionalDeps: ['vocabThemeManager', 'checkCompleteAllButton', 'updateStatsPanel', 'updateMainMenuHeader', 'updateHelpWindow', 'refreshFocusActionButton', 'refreshTaskPriorityColors', 'applyCustomColors', 'logHistoryEvent', 'hideMainMenu', 'updateRecurringInfoLink'],
         provides: ['updateThemeColor', 'setupDarkModeToggle', 'setupQuickDarkToggle', 'setupThemesPanel', 'renderVocabThemes'],
         provideInstance: 'themeManager',
         api: 'features',

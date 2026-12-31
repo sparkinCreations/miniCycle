@@ -23,7 +23,7 @@
  * @typedef {import('../core/types.js').MiniCycleState} MiniCycleState
  */
 
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, STORAGE_KEYS, UI_TIMEOUTS, MILESTONES } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES, STORAGE_KEYS, UI_TIMEOUTS, MILESTONES } from '../core/constants.js';
 import { attachLongPressHint } from '../utils/longPressHint.js';
 import { createDIModule, optional } from '../core/diBase.js';
 import { getLabel } from '../labels/labelResolver.js';
@@ -58,6 +58,9 @@ const di = createDIModule('ThemeManager', {
     updateHelpWindow: optional(null),
     refreshFocusActionButton: optional(null),
     refreshTaskPriorityColors: optional(null),
+    // "1 habit set to recurring" (recurringBoot): redrawn in the new theme's
+    // words, and put back as the empty routine's hint (reset just above it).
+    updateRecurringInfoLink: optional(null),
     applyCustomColors: optional(null),
     logHistoryEvent: optional(null),
     getBody: optional(() => document.body),
@@ -307,6 +310,12 @@ function _refreshLiveLensLabels() {
         }
     }
 
+    // The recurring line ("1 habit set to recurring") names the theme's noun,
+    // and with an empty list it is also the hint reset just above. It kept
+    // the previous theme's word until a reload (Dec 2026, the owner's report).
+    _deps.updateRecurringInfoLink?.();
+    _refreshTaskCheckboxLabels();
+
     // Main menu — Tasks section button labels and titles.
     // Each button has an FA icon followed by a text node; we update only the
     // text node so the icon survives.
@@ -404,6 +413,27 @@ function _refreshLiveLensLabels() {
     // Keep the Themes modal section content fresh so it always reflects the active routine's theme,
     // regardless of which code path opens the modal (themeManager, preferencesManager, statsPanel).
     renderVocabThemes();
+}
+
+/**
+ * Each task checkbox's accessible name ("Mark habit "Stretch" as complete")
+ * names the theme's noun, set when the row is drawn (taskDOM
+ * createTaskCheckbox) — and nothing redraws the rows for a theme switch, so a
+ * screen reader heard the previous theme's word until a reload (Dec 2026).
+ * The names come from the routine's tasks, not the rows' text (CLAUDE.md:
+ * never derive state from the DOM); a task with no row on screen is skipped.
+ */
+function _refreshTaskCheckboxLabels() {
+    const state = _deps.AppState?.get?.();
+    const routine = state ? getRoutine(state, getActiveRoutineId(state)) : null;
+    const tasks = Array.isArray(routine?.tasks) ? routine.tasks : [];
+    tasks.forEach(task => {
+        if (!task || typeof task.id !== 'string') return;
+        const checkbox = _deps.querySelector(DATA_SELECTORS.taskById(task.id))?.querySelector(DOM_SELECTORS.TASK_CHECKBOX);
+        if (!checkbox) return;
+        const name = typeof task.text === 'string' ? task.text.trim() : '';
+        checkbox.setAttribute('aria-label', getLabel('action.markTaskComplete', { vars: { name } }));
+    });
 }
 
 /**
