@@ -915,6 +915,30 @@ test('switching to Auto Cycle with every task checked resets the list and counts
         await page.locator('#undo-btn').click();
         const undone = await getState(page);
         assertEqual([checkedPattern(undone), undone.cycles], ['1111', before], `${from}: undo restores the checks and the count`);
+        // ...and the mode it was finished in. Undoing only the reset left a
+        // fully checked list sitting in Auto Cycle (Dec 2026 review).
+        const mode = () => page.evaluate(() => [document.getElementById('mode-selector').value, localStorage.getItem('miniCycleLiteMode'), document.getElementById('mode-button-label').textContent]);
+        const name = from === 'manual-cycle' ? 'Manual Cycle' : 'To-Do';
+        assertEqual(await mode(), [from, from, name], `${from}: undo goes back to the mode too`);
+        if (from === 'manual-cycle') assertEqual((await page.locator('#completeAll').textContent()).trim(), 'Start New Cycle', 'and its button is ready again');
+        // Redo: Auto Cycle again, reset, the cycle counted. Undo once more: back.
+        await page.locator('#redo-btn').click();
+        const redone = await getState(page);
+        assertEqual([checkedPattern(redone), redone.cycles, (await mode())[0]], ['0000', before + 1, 'auto-cycle'], `${from}: redo returns to Auto Cycle, reset`);
+        await page.waitForTimeout(1800);   // nothing resets a second time
+        assertEqual((await getState(page)).cycles, before + 1, `${from}: and no second cycle is counted`);
+        await page.locator('#undo-btn').click();
+        const again = await getState(page);
+        assertEqual([checkedPattern(again), again.cycles, (await mode())[0]], ['1111', before, from], `${from}: undo again goes back again`);
+    }
+
+    // An ordinary Auto Cycle reset is not a change of mode: undo stays in Auto Cycle.
+    {
+        const { page } = await open({ mode: 'auto-cycle', tasks: [{ text: 'One' }] });
+        await checkTask(page, 0);
+        await page.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
+        await page.locator('#undo-btn').click();
+        assertEqual(await page.evaluate(() => document.getElementById('mode-selector').value), 'auto-cycle', 'undoing an ordinary reset keeps Auto Cycle');
     }
 
     // Not when something is still unchecked.

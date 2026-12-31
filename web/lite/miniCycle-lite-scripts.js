@@ -716,6 +716,11 @@ function setupMobileInputOverlay() {
   }
 }
 
+// Undo and Redo put the mode back when the step they reverse was a change of
+// mode (see handleModeChange): set by setupModeSelector.
+var _applyModeFromUndo = null;
+var _restoringMode = false;
+
 // ✅ ENHANCED setupModeSelector function with better mobile support:
 function setupModeSelector() {
   // ✅ Get both selectors
@@ -742,6 +747,7 @@ function setupModeSelector() {
     // A select fires both `input` and `change` for one choice: only the first
     // is a change of mode.
     var modeChanged = newMode !== activeMode;
+    var previousMode = activeMode;
     activeMode = newMode;
     
     // ✅ Save to localStorage
@@ -770,8 +776,14 @@ function setupModeSelector() {
     // Cycle or To-Do and then switched to Auto Cycle is a finished list in
     // Auto Cycle: it resets and counts its cycle, as the full app does. One
     // undo step puts the checks back.
-    if (allTasksCompleteInAutoMode()) {
-      if (modeChanged) saveUndoState('autoReset');
+    // That undo step remembers the mode the list was finished in, and Undo
+    // goes back to it: undoing only the reset left a fully checked list
+    // sitting in Auto Cycle, which never happens otherwise (Dec 2026 review).
+    if (!_restoringMode && allTasksCompleteInAutoMode()) {
+      if (modeChanged) {
+        saveUndoState('autoReset');
+        undoStack[undoStack.length - 1].mode = previousMode;
+      }
       prepareSound('reset'); // the reset follows this tap by a moment
       checkForAutoReset();
     }
@@ -779,6 +791,18 @@ function setupModeSelector() {
     
   }
   
+  // For Undo and Redo: the mode goes back without resetting or saving a step.
+  _applyModeFromUndo = function(mode) {
+    if (mode === activeMode) return;
+    _restoringMode = true;
+    try {
+      if (desktopSelect) desktopSelect.value = mode;
+      handleModeChange(mode, desktopSelect);
+    } finally {
+      _restoringMode = false;
+    }
+  };
+
   // ✅ Enhanced event listeners with better mobile support
   if (desktopSelect) {
     desktopSelect.addEventListener('change', function(e) {
@@ -4955,9 +4979,13 @@ function performUndo() {
   // Get previous state
   var previousState = undoStack.pop();
   
+  // A step that was a change of mode: Redo will need the mode it is in now.
+  if (previousState.mode) currentState.mode = getCurrentCycleMode();
+
   // Restore previous state
   restoreTasksState(previousState.tasks);
   restoreStatsState(previousState.stats);
+  if (previousState.mode && _applyModeFromUndo) _applyModeFromUndo(previousState.mode);
   
   // Update UI
   updateUndoRedoButtons();
@@ -4987,9 +5015,12 @@ function performRedo() {
   // Get next state
   var nextState = redoStack.pop();
   
+  if (nextState.mode) currentState.mode = getCurrentCycleMode();
+
   // Restore next state
   restoreTasksState(nextState.tasks);
   restoreStatsState(nextState.stats);
+  if (nextState.mode && _applyModeFromUndo) _applyModeFromUndo(nextState.mode);
   
   // Update UI
   updateUndoRedoButtons();
