@@ -512,10 +512,24 @@ the instance is checked, unchecks it in the same system write (no Undo step), lo
 taken, so checking it off later does not uncheck it straight away. Catch-up names both groups in one
 notice (`notify.recurringMissedAddedNamed` · `notify.recurringUncheckedNamed`); the live watch, which
 adds silently, shows a notice only for unchecked ones. Missed several times, it is unchecked once,
-like a spawn. The switch is per task, in the form's Advanced options ("Uncheck recurring tasks still
+like a spawn. The switch is per task, in the form's More options ("Uncheck recurring tasks still
 in the list when due", `#recur-uncheck-when-due`); *Set as Default* carries it to new recurring tasks,
 and `normalizeRecurringSettings` keeps it. Unchecking leaves Stats, History completions and the Task
 Timer's recorded time alone (a system write; the timer's `taskUncompleted` handler only acts on a reset).
+
+**The settings form, reordered (Dec 2026, the owner's redesign).** Repeat comes first and the chosen
+frequency's own picker shows under it straight away: the week's days, biweekly's two weeks,
+Monthly's **Repeat on** choice (two radios, `#monthly-specific-days` / `#monthly-week-of-month`,
+which were two checkboxes), Yearly's months. *On specific dates* is the Repeat list's last choice
+(`RECUR_SPECIFIC_DATES_CHOICE`): picking it ticks the hidden `#recur-specific-dates` box, whose
+handler shows the date list, and the saved schedule keeps the last real frequency
+(`select.dataset.lastFrequency`), so nothing about the stored shape changed. The other "Choose
+specific …" boxes are hidden records too: the builder now reads "some were picked" (`days.length >
+0`, months picked) and an empty pick saves exactly what an unticked box did. *More options*
+(`#toggle-advanced-settings`, a quiet line with `aria-expanded`) opens `#recur-more-options`: Recur
+indefinitely / count / until, Uncheck when due, Set as default; `scheduleUsesAdvancedOptions` opens
+it for a loaded schedule only when one of those is set. Form, setup and the round trip are pinned
+in `recurringPanelForm.tests.js` and `recurringPanelSetup.tests.js`.
 
 **Telling returning users (Dec 2026).** `recurringUncheckIntro.js` works out once, at
 `setupRecurringWatcher`, whether a user had recurring tasks (or had read the recurring explanation)

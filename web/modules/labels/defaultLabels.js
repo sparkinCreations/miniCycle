@@ -1661,8 +1661,18 @@ export const DEFAULT_LABELS = deepFreeze({
         addToRecurring:       'Add {taskTitle} to Recurring',
         addToRecurringShort:  'Add to Recurring',
         changeSettings:       'Change Recurring Settings',
-        showAdvanced:         'Show Advanced Options',
-        hideAdvanced:         'Hide Advanced Options',
+        // The quiet line that opens / closes the secondary options (Dec 2026:
+        // was a "Show / Hide Advanced Options" button; the chevron is CSS).
+        showAdvanced:         'More options',
+        hideAdvanced:         'Fewer options',
+        // Monthly's one choice (was two checkboxes), and what an empty pick means.
+        monthlyRepeatOn:      'Repeat on',
+        monthlyOnDays:        'Day(s) of the month',
+        monthlyOnPattern:     'A weekday pattern, like the 2nd Tuesday',
+        hintNoWeekday:        'Pick no day to repeat every week from today.',
+        hintNoWeekdayBiweekly: 'Pick no day to repeat every two weeks from today.',
+        hintNoMonthDay:       'Pick no day to repeat on the same date each month.',
+        hintNoMonth:          'Pick no month to repeat once a year from today.',
         specificDates:        'Specific date(s)',
         specificTime:         'Choose specific time',
         indefinitely:         'Recur indefinitely',
@@ -1830,7 +1840,8 @@ export const DEFAULT_LABELS = deepFreeze({
         weekly:   'Weekly',
         biweekly: 'Biweekly',
         monthly:  'Monthly',
-        yearly:   'Yearly'
+        yearly:   'Yearly',
+        specificDates: 'On specific dates'   // the Repeat list's last choice (Dec 2026)
     },
 
     // ========================================================================
@@ -2248,7 +2259,7 @@ export const DEFAULT_LABELS = deepFreeze({
         step1:           { touch: 'Tap a task to see its current schedule. Checked tasks will receive the new settings when you apply.', pointer: 'Click a task to see its current schedule. Checked tasks will receive the new settings when you apply.' },
         step2:           'This summary shows the schedule for the selected task.',
         step3:           'Choose how often this task repeats — daily, weekly, monthly, and more.',
-        step4:           'Expand advanced options for fine-tuned scheduling.',
+        step4:           'More options: when it ends, unchecking it when it is due again, and saving these settings as your default.',
         step5:           'Apply your changes — only checked tasks will be updated.',
         complete:        { touch: 'You\'re all set! Select tasks, customize the schedule, and tap Apply.', pointer: 'You\'re all set! Select tasks, customize the schedule, and click Apply.' }
     },

@@ -85,7 +85,9 @@ export async function runRecurringPanelSetupTests(resultsDiv) {
         } finally { unmount(); }
     });
 
-    await test('Frequency options stay hidden when advanced OFF', () => {
+    // Dec 2026 (the owner's redesign): the days / months / pattern show with
+    // their frequency; More options no longer gates them.
+    await test('The chosen frequency\'s options show with More options closed', () => {
         const deps = frequencyFixture();
         try {
             sandbox.querySelector('#toggle-advanced-settings').dataset.advancedVisible = 'false';
@@ -93,9 +95,49 @@ export async function runRecurringPanelSetupTests(resultsDiv) {
             const sel = sandbox.querySelector('#recur-frequency');
             sel.value = 'weekly';
             fire(sel, 'change');
-            if (!sandbox.querySelector('#weekly-options').classList.contains('hidden')) {
-                throw new Error('weekly-options should remain hidden when advanced off');
+            if (sandbox.querySelector('#weekly-options').classList.contains('hidden')) {
+                throw new Error('weekly-options should show without More options');
             }
+        } finally { unmount(); }
+    });
+
+    await test('"On specific dates" in Repeat ticks the dates record box; another choice unticks it and is kept as the frequency', () => {
+        const deps = mount(
+            '<select id="recur-frequency"><option value="daily">daily</option><option value="weekly">weekly</option><option value="specific-dates">dates</option></select>' +
+            '<input type="checkbox" id="recur-specific-dates">' +
+            '<div id="weekly-options" class="hidden"></div><div id="daily-options"></div>'
+        );
+        try {
+            const box = sandbox.querySelector('#recur-specific-dates');
+            let ticks = 0; box.addEventListener('change', () => { ticks++; });
+            mod.setupFrequencySelector(deps, null);
+            const sel = sandbox.querySelector('#recur-frequency');
+            sel.value = 'weekly'; fire(sel, 'change');
+            if (sel.dataset.lastFrequency !== 'weekly') throw new Error(`lastFrequency=${sel.dataset.lastFrequency}`);
+            sel.value = 'specific-dates'; fire(sel, 'change');
+            if (!box.checked || ticks !== 1) throw new Error('picking dates should tick the box once');
+            if (sel.dataset.lastFrequency !== 'weekly') throw new Error('the real frequency is kept');
+            sel.value = 'daily'; fire(sel, 'change');
+            if (box.checked) throw new Error('another choice should untick it');
+        } finally { unmount(); }
+    });
+
+    await test('Monthly\'s two ways are one choice: each radio shows its own picker', () => {
+        const deps = mount(
+            '<input type="radio" name="m" id="monthly-specific-days" checked>' +
+            '<input type="radio" name="m" id="monthly-week-of-month">' +
+            '<div id="monthly-day-container"></div><div id="monthly-week-container" class="hidden"></div>'
+        );
+        try {
+            mod.setupToggleVisibility(deps);
+            const pattern = sandbox.querySelector('#monthly-week-of-month');
+            pattern.checked = true; fire(pattern, 'change');
+            if (!sandbox.querySelector('#monthly-day-container').classList.contains('hidden')) throw new Error('days should hide');
+            if (sandbox.querySelector('#monthly-week-container').classList.contains('hidden')) throw new Error('pattern should show');
+            const days = sandbox.querySelector('#monthly-specific-days');
+            days.checked = true; fire(days, 'change');
+            if (sandbox.querySelector('#monthly-day-container').classList.contains('hidden')) throw new Error('days should show again');
+            if (!sandbox.querySelector('#monthly-week-container').classList.contains('hidden')) throw new Error('pattern should hide');
         } finally { unmount(); }
     });
 
@@ -205,11 +247,13 @@ export async function runRecurringPanelSetupTests(resultsDiv) {
         return mount(
             '<button id="toggle-advanced-settings"></button>' +
             '<select id="recur-frequency"><option value="daily" selected>daily</option></select>' +
-            '<div id="recur-frequency-container" class="hidden"></div>' +
+            '<div id="recur-frequency-container"></div>' +
             '<div class="frequency-options" id="daily-options"></div>' +
             '<div class="frequency-options" id="weekly-options"></div>' +
+            '<div id="recur-more-options">' +
             '<label><input type="checkbox" id="recur-indefinitely"></label>' +
-            '<div id="set-default-recurring-container"></div>'
+            '<div id="set-default-recurring-container"></div>' +
+            '</div>'
         );
     }
 
@@ -219,11 +263,14 @@ export async function runRecurringPanelSetupTests(resultsDiv) {
             const result = mod.setupAdvancedToggle(deps);
             if (!result || typeof result.resetAdvanced !== 'function') throw new Error('no resetAdvanced');
             const btn = sandbox.querySelector('#toggle-advanced-settings');
-            // initial setAdvancedVisibility(false) → data flag false, options hidden
+            // initial setAdvancedVisibility(false) → flag false, More options closed
             if (btn.dataset.advancedVisible !== 'false') throw new Error(`flag=${btn.dataset.advancedVisible}`);
-            if (!sandbox.querySelector('#daily-options').classList.contains('hidden')) throw new Error('options should start hidden');
-            // frequency container always visible
-            if (sandbox.querySelector('#recur-frequency-container').classList.contains('hidden')) throw new Error('freq container should be visible');
+            if (btn.getAttribute('aria-expanded') !== 'false') throw new Error('aria-expanded should be false');
+            if (!sandbox.querySelector('#recur-more-options').classList.contains('hidden')) throw new Error('More options should start closed');
+            // the frequency's own options are not More options' to hide (Dec 2026)
+            if (sandbox.querySelector('#daily-options').classList.contains('hidden')) throw new Error('frequency options are not gated');
+            // Repeat is never hidden any more (Specific dates is its choice,
+            // Dec 2026), so More options leaves its container alone.
         } finally { unmount(); }
     });
 
@@ -234,9 +281,8 @@ export async function runRecurringPanelSetupTests(resultsDiv) {
             const btn = sandbox.querySelector('#toggle-advanced-settings');
             fire(btn, 'click');
             if (btn.dataset.advancedVisible !== 'true') throw new Error(`flag=${btn.dataset.advancedVisible}`);
-            // active frequency (daily) options shown, others hidden
-            if (sandbox.querySelector('#daily-options').classList.contains('hidden')) throw new Error('daily-options should be visible');
-            if (!sandbox.querySelector('#weekly-options').classList.contains('hidden')) throw new Error('weekly-options should be hidden');
+            if (btn.getAttribute('aria-expanded') !== 'true') throw new Error('aria-expanded should be true');
+            if (sandbox.querySelector('#recur-more-options').classList.contains('hidden')) throw new Error('More options should open');
         } finally { unmount(); }
     });
 
@@ -248,8 +294,7 @@ export async function runRecurringPanelSetupTests(resultsDiv) {
             fire(btn, 'click'); // open
             resetAdvanced();
             if (btn.dataset.advancedVisible !== 'false') throw new Error('flag not reset');
-            if (!sandbox.querySelector('#daily-options').classList.contains('hidden')) throw new Error('options should be hidden after reset');
-            if (!sandbox.querySelector('#set-default-recurring-container').classList.contains('hidden')) throw new Error('default container should be hidden');
+            if (!sandbox.querySelector('#recur-more-options').classList.contains('hidden')) throw new Error('More options should close after reset');
         } finally { unmount(); }
     });
 

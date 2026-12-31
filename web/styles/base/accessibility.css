@@ -1447,10 +1447,6 @@ body.high-contrast:not(.dark-mode) .recurring-empty-state {
     color: var(--color-neutral-333333);
 }
 
-body.high-contrast:not(.dark-mode) .add-recurring-task-btn {
-    border: 2px dashed var(--color-neutral-333333);
-    color: var(--color-black);
-}
 
 body.high-contrast:not(.dark-mode) .select-all-add-recurring-btn {
     color: var(--color-black);
@@ -1536,10 +1532,6 @@ body.high-contrast.dark-mode .recurring-empty-state {
     color: var(--color-neutral-cccccc);
 }
 
-body.high-contrast.dark-mode .add-recurring-task-btn {
-    border: 2px dashed var(--color-neutral-aaaaaa);
-    color: var(--color-white);
-}
 
 body.high-contrast.dark-mode .select-all-add-recurring-btn {
     color: var(--color-cyan-66ccff);

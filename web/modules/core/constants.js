@@ -393,6 +393,14 @@ export const INTERVALS = Object.freeze({
  * Used by reminders system for scheduling intervals
  * @constant {Object}
  */
+/**
+ * The Repeat list's "On specific dates" choice (Dec 2026). Not a frequency:
+ * picking it ticks the hidden #recur-specific-dates box, which the form's
+ * builder and loader read, and the saved schedule keeps the last real
+ * frequency (recurringPanelSetup.js, recurringPanelForm.js).
+ */
+export const RECUR_SPECIFIC_DATES_CHOICE = 'specific-dates';
+
 export const FREQUENCY_MS = Object.freeze({
     minutes: 60000,
     hours: 3600000,
@@ -1338,6 +1346,7 @@ export const DOM_CLASSES = Object.freeze({
     PLUGINS_WINDOW_SHOW: 'plugins-window-show',   /* the "Show in this routine" switch row */
     PLUGINS_WINDOW_ACTIONS: 'plugins-window-actions',
     TOGGLE_SWITCH: 'toggle-switch',
+    SPECIFIC_DATE_ENTRY: 'specific-date-entry',   // one date row in the recurring form (its date, its remove button); the class forms.css, recurring.css and accessibility.css style
     TOGGLE_SLIDER: 'toggle-slider',
     BTN_COMPACT: 'btn-compact',
     THREE_DOTS_BTN: 'three-dots-btn',
@@ -2287,7 +2296,8 @@ export const DOM_IDS = Object.freeze({
     RECUR_UNCHECK_WHEN_DUE: 'recur-uncheck-when-due',   // recurringSettings.uncheckWhenDue: a task still in the list is unchecked when due
     SET_DEFAULT_RECURRING: 'set-default-recurring',
     TOGGLE_CHECK_ALL: 'toggle-check-all',
-    TOGGLE_ADVANCED_SETTINGS: 'toggle-advanced-settings',
+    TOGGLE_ADVANCED_SETTINGS: 'toggle-advanced-settings',   // the "More options" line (was Show Advanced Options)
+    RECUR_MORE_OPTIONS: 'recur-more-options',               // …what it opens: ends, uncheck when due, set as default
     APPLY_RECURRING_SETTINGS: 'apply-recurring-settings',
     CANCEL_RECURRING_SETTINGS: 'cancel-recurring-settings',
     RECURRING_TOGGLE_ACTIONS: 'recurring-toggle-actions',

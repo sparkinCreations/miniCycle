@@ -50,8 +50,8 @@
     box-shadow: var(--shadow-sm);
 }
 
-.recurring-task-item.checked .recurring-remove-btn {
-    color: var(--color-white);
+.recurring-task-item.checked:not(.selected) .recurring-remove-btn {
+    color: var(--color-white);   /* on the steel-blue checked row; not the pale selected one */
 }
 
 /* Pause beside it, on the steel-blue checked row. Not when the row is also
@@ -78,7 +78,7 @@
 }
 
 .recurring-task-item input[type="checkbox"] {
-    accent-color: var(--theme-success, var(--color-green-4caf50));
+    accent-color: var(--btn-primary-bg);   /* picking tasks to edit: a choice, not done (Dec 2026) */
     cursor: pointer;
     flex-shrink: 0;
 }
@@ -213,8 +213,9 @@
     font-size: var(--font-size-sm);
 }
 
-/* A checkbox option: box, then its words, from the left edge. */
-#recurring-settings-panel label:has(> input[type="checkbox"]) {
+/* A checkbox option: box, then its words, from the left edge. Not a hidden
+   one (the record-only boxes below): this would outrank [hidden]. */
+#recurring-settings-panel label:not([hidden]):has(> input[type="checkbox"]) {
     display: flex;
     align-items: center;
     gap: var(--space-2);
@@ -223,6 +224,13 @@
 #recurring-settings-panel label:has(> input[type="checkbox"]) > input {
     margin: 0;
     flex: none;
+}
+
+/* A record-only box (Specific dates, Choose specific days / months: set by
+   the Repeat choice and the pickers since Dec 2026) is never shown; the
+   panel's `label { display: block }` would otherwise outrank [hidden]. */
+#recurring-settings-panel label[hidden] {
+    display: none;
 }
 
 #recur-count-input {
@@ -303,9 +311,79 @@
     display: none;
 }
 
-/* .btn.btn-secondary (buttons.css) */
-.toggle-advanced-btn {
-    margin-top: var(--space-3);
+/* "More options" (Dec 2026; was a full Show / Hide Advanced Options button):
+   a quiet line, like the app's other ▸ disclosures, that opens
+   #recur-more-options under it. The chevron follows aria-expanded. */
+.recur-more-toggle {
+    display: block;
+    margin: var(--space-3) 0 var(--space-1);
+    padding: var(--space-1-5) 0;
+    background: none;
+    border: none;
+    font: inherit;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.recur-more-toggle::before {
+    content: '▸ ';
+}
+
+.recur-more-toggle[aria-expanded="true"]::before {
+    content: '▾ ';
+}
+
+.recur-more-toggle:focus-visible {
+    outline: 2px solid var(--theme-input-focus-border, var(--color-primary));
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+}
+
+.recur-more-options {
+    border-top: 1px solid var(--color-black-a12);
+    padding-top: var(--space-2-5);
+    margin-bottom: var(--space-2);
+}
+
+body.dark-mode .recur-more-options {
+    border-top-color: var(--color-white-a14);
+}
+
+/* What an empty pick means, under a day or month picker; not while its
+   picker is hidden (Monthly's pattern choice). */
+.hidden + .recur-picker-hint {
+    display: none;
+}
+
+.recur-picker-hint {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-xs);
+    color: var(--color-gray-700);
+}
+
+body.dark-mode .recur-picker-hint {
+    color: var(--color-white-a70);
+}
+
+/* Monthly's one choice: day(s) of the month, or a weekday pattern. */
+.recur-choice {
+    margin: var(--space-1) 0 var(--space-2);
+}
+
+#recurring-settings-panel .recur-choice label {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* The form's own checkboxes and Monthly's radios take the action colour:
+   a ticked option is a choice, and green means done (Dec 2026). */
+#recurring-settings-panel input[type="checkbox"],
+#recurring-settings-panel input[type="radio"] {
+    accent-color: var(--btn-primary-bg);
 }
 
 /* =============================================================================
@@ -485,8 +563,8 @@ body.dark-mode .recurring-panel-hint {
     grid-template-columns: repeat(7, 1fr);
     gap: var(--space-2);
     margin-top: var(--space-2-5);
-    padding: var(--space-2);
-    background: var(--color-gray-300);
+    padding: 0;
+    background: transparent;   /* no slab inside the form's box (Dec 2026) */
     border-radius: var(--radius-10);
 }
 
@@ -508,16 +586,9 @@ body.dark-mode .recurring-panel-hint {
     color: var(--btn-primary-text);
 }
 
-.monthly-day-box.selected::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    width: 10px;
-    height: 10px;
-    background: var(--color-white);
-    border-radius: 50%;
-}
+/* A chosen day or month is filled, in every picker, with no extra mark: a dot
+   on monthly days and a check on yearly months, and nothing on weekly days,
+   until Dec 2026. aria-checked says it to a screen reader. */
 
 /* =============================================================================
    WEEKLY DAYS SELECTOR
@@ -613,6 +684,13 @@ body.dark-mode .recurring-panel-hint {
 .recurring-trash-icon {
     color: var(--theme-text-muted, var(--color-gray-500));
     transition: color var(--transition-fast) ease;
+}
+
+/* In a task row the delete icon takes its button's colour, as the pause icon
+   beside it does: black, white on the steel-blue checked row, light in dark
+   mode. The muted grey read about 1.3:1 on the checked row (Dec 2026). */
+.recurring-task-item .recurring-trash-icon {
+    color: inherit;
 }
 
 .trash-btn:hover .recurring-date-trash-icon,
@@ -765,6 +843,7 @@ select.hidden {
 
 .section-label {
     font-weight: bold;
+    margin-top: var(--space-3);
     margin-bottom: var(--space-1);
 }
 
@@ -802,8 +881,8 @@ select.hidden {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
     gap: var(--space-2-5);
-    padding: var(--space-2-5);
-    background: var(--color-gray-300);
+    padding: 0;
+    background: transparent;   /* no slab inside the form's box (Dec 2026) */
     border-radius: var(--radius-10);
 }
 
@@ -828,15 +907,6 @@ select.hidden {
     color: var(--btn-primary-text);
 }
 
-.yearly-month-box.selected::after,
-.yearly-day-box.selected::after {
-    content: "✔";
-    font-size: var(--font-size-sm);
-    position: absolute;
-    top: 4px;
-    left: 6px;
-    color: inherit;
-}
 
 /* =============================================================================
    BIWEEKLY DAYS SELECTOR
@@ -866,12 +936,10 @@ select.hidden {
    SPECIFIC DATES PANEL
    ============================================================================= */
 
+/* The dates sit in the form's own box, under Repeat: no box inside it
+   (Dec 2026). */
 #specific-dates-panel {
-    margin-top: var(--space-3);
-    padding: var(--space-3);
-    border: 1px solid var(--pref-modal-border, var(--theme-modal-border, var(--theme-border)));
-    border-radius: var(--radius-10);
-    background-color: var(--overlay-faint);
+    margin-top: var(--space-2-5);
 }
 
 #specific-date-list {
@@ -893,6 +961,43 @@ select.hidden {
     border-radius: var(--radius-6);
 }
 
+/* Remove a date: a quiet icon button like the task rows' delete (it was the
+   browser's grey button), its icon in the text colour, the tap area full size. */
+.specific-date-entry .trash-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--btn-touch-target);
+    min-height: var(--btn-touch-target);
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: var(--radius-md);
+    color: inherit;
+    cursor: pointer;
+}
+
+.specific-date-entry .recurring-date-trash-icon {
+    color: inherit;
+}
+
+/* The first date cannot be removed, so it has no button; keep that space so
+   every date is the same width (the owner's call, Dec 2026). */
+.specific-date-entry:not(:has(.trash-btn))::after {
+    content: '';
+    flex: none;
+    width: var(--btn-touch-target);
+}
+
+.specific-date-entry .trash-btn:focus-visible {
+    outline: 2px solid var(--theme-input-focus-border, var(--color-primary));
+    outline-offset: 2px;
+}
+
+#specific-date-time-options {
+    margin-top: var(--space-2-5);
+}
+
 /* =============================================================================
    ADD RECURRING TASK SECTION
    ============================================================================= */
@@ -903,35 +1008,24 @@ select.hidden {
     border-top: 1px solid var(--overlay-medium);
 }
 
+/* Add Task to Recurring is a .btn.btn-secondary (buttons.css): it opens the
+   list, and the list's own "Add to Recurring" (.btn-primary) does the adding.
+   It had a dashed pale-blue look of its own until Dec 2026, from before the
+   button system; in the app a dashed border is what a disabled button gets.
+   This only places it: the window's full width. */
 .add-recurring-task-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
     width: 100%;
-    padding: var(--space-2-5) var(--space-4);
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-    /* The steel blue, darkened: the plain one measured 3.49:1 here (Nov 2026,
-       the first contrast check of any dialog). The dashed border keeps it. */
-    color: var(--color-blue-285480);
-    background: var(--color-blue-pale);
-    border: 1px dashed var(--color-steel-blue);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: all var(--transition-fast) ease;
+    gap: var(--space-2);
 }
 
-button.add-recurring-task-btn:hover {
-    background: var(--color-blue-pale-mid);
-    border: 1px dashed var(--color-steel-blue);
-    color: var(--color-steel-blue);
+/* Add another date is a .btn.btn-secondary.btn-sm (buttons.css), the app's
+   button for a secondary action; this only places it under the dates. It was a
+   full-width grey .btn in a box of its own until Dec 2026. Not dashed: in the
+   app a dashed border is what a disabled button gets. */
+.recur-add-date-btn {
+    margin-top: var(--space-2);
 }
 
-.add-recurring-task-btn i,
-.add-recurring-task-btn .icon {
-    font-size: var(--font-size-sm);
-}
 
 /* Available tasks list */
 .available-tasks-list {

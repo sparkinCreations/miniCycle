@@ -44,6 +44,17 @@ body.dark-mode {
     --pref-panel-border: rgba(255, 255, 255, 0.2);
 }
 
+/* Date and time boxes: the browser draws their calendar / clock icon and
+   their pop-up itself, black unless told the box is dark — a black icon on
+   the dark field (the owner's catch, Dec 2026). Only these, not every
+   control: color-scheme on the body would also restyle checkboxes and
+   scrollbars. */
+body.dark-mode input[type="date"],
+body.dark-mode input[type="time"],
+body.dark-mode input[type="datetime-local"] {
+    color-scheme: dark;
+}
+
 /* =============================================================================
    DARK MODE VARIABLE OVERRIDES
    :not([data-theme]) filters nothing since the colour themes were retired
@@ -856,16 +867,6 @@ body.dark-mode .next-occurrence-text {
 }
 
 /* Add Task to Recurring button + panel section */
-body.dark-mode .add-recurring-task-btn {
-    background: var(--color-white-a8);
-    border-color: var(--overlay-white-light);
-    color: var(--dark-text-light);
-}
-
-body.dark-mode .add-recurring-task-btn:hover {
-    background: var(--color-white-a14);
-    border-color: var(--color-white-a30);
-}
 
 body.dark-mode .available-tasks-list {
     background: var(--dark-surface-secondary);
@@ -891,8 +892,7 @@ body.dark-mode .recurring-task-item.selected {
 }
 
 /* The settings form's window: a lighter panel on the dark glass, clear edge. */
-body.dark-mode #recurring-settings-panel,
-body.dark-mode #specific-dates-panel {
+body.dark-mode #recurring-settings-panel {
     background: var(--color-white-a8);
     border-color: var(--color-white-a14);
 }

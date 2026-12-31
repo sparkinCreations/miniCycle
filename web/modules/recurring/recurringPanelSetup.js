@@ -14,7 +14,7 @@
  * @version 1.0.0
  */
 
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, LIMITS, UI_TIMEOUTS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, LIMITS, UI_TIMEOUTS, RECUR_SPECIFIC_DATES_CHOICE } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { ICONS } from '../utils/icons.js';
 import { handleHorizontalArrowNav } from '../utils/keyboardNav.js';
@@ -24,7 +24,8 @@ import { ModePicker } from '../routine/modePicker.js';
 // The Repeat dropdown's option values → their labels (setupFrequencySelector).
 const FREQUENCY_LABEL_KEYS = Object.freeze({
     hourly: 'freq.hourly', daily: 'freq.daily', weekly: 'freq.weekly',
-    biweekly: 'freq.biweekly', monthly: 'freq.monthly', yearly: 'freq.yearly'
+    biweekly: 'freq.biweekly', monthly: 'freq.monthly', yearly: 'freq.yearly',
+    [RECUR_SPECIFIC_DATES_CHOICE]: 'freq.specificDates'
 });
 
 /** The visible Repeat control over #recur-frequency; replaced if setup runs again. */
@@ -86,15 +87,34 @@ export function setupFrequencySelector(deps, onUpdate) {
         const selectedFrequency = frequencySelect.value;
         const frequencyMap = getFrequencyOptionMap(deps);
 
+        // "On specific dates" (Dec 2026) is a choice in this list but not a
+        // frequency: it ticks the hidden Specific dates box, whose handler
+        // swaps the form to the date list. Any other choice unticks it, and is
+        // remembered as the frequency a dates schedule keeps.
+        const datesBox = deps.getElementById(DOM_IDS.RECUR_SPECIFIC_DATES);
+        if (selectedFrequency === RECUR_SPECIFIC_DATES_CHOICE) {
+            if (datesBox && !datesBox.checked) {
+                datesBox.checked = true;
+                datesBox.dispatchEvent(new Event('change'));
+            }
+            onUpdate?.();
+            return;
+        }
+        frequencySelect.dataset.lastFrequency = selectedFrequency;
+        if (datesBox?.checked) {
+            datesBox.checked = false;
+            datesBox.dispatchEvent(new Event('change'));   // re-dispatches this 'change'
+            return;
+        }
+
         // Hide all frequency option sections
         Object.values(frequencyMap).forEach(section => {
             if (section) section.classList.add(DOM_CLASSES.HIDDEN);
         });
 
-        // Show selected frequency options only if advanced toggle is visible
-        const advToggleBtn = deps.getElementById(DOM_IDS.TOGGLE_ADVANCED_SETTINGS);
-        const advancedOn = advToggleBtn?.dataset.advancedVisible === 'true';
-        if (frequencyMap[selectedFrequency] && advancedOn) {
+        // The chosen frequency's own days / months / pattern show straight
+        // away (Dec 2026: they were behind Advanced).
+        if (frequencyMap[selectedFrequency]) {
             frequencyMap[selectedFrequency].classList.remove(DOM_CLASSES.HIDDEN);
         }
 
@@ -142,15 +162,23 @@ export function setupToggleVisibility(deps) {
 
     toggleVisibility(DOM_IDS.HOURLY_SPECIFIC_TIME, DOM_IDS.HOURLY_MINUTE_CONTAINER);
     toggleVisibility(DOM_IDS.freqSpecificTime('daily'), DOM_IDS.freqTimeContainer('daily'));
-    toggleVisibility(DOM_IDS.WEEKLY_SPECIFIC_DAYS, DOM_IDS.WEEKLY_DAY_CONTAINER);
     toggleVisibility(DOM_IDS.freqSpecificTime('weekly'), DOM_IDS.freqTimeContainer('weekly'));
-    toggleVisibility(DOM_IDS.BIWEEKLY_SPECIFIC_DAYS, DOM_IDS.BIWEEKLY_DAY_CONTAINER);
     toggleVisibility(DOM_IDS.freqSpecificTime('biweekly'), DOM_IDS.freqTimeContainer('biweekly'));
-    toggleVisibility(DOM_IDS.MONTHLY_SPECIFIC_DAYS, DOM_IDS.MONTHLY_DAY_CONTAINER);
-    toggleVisibility(DOM_IDS.MONTHLY_WEEK_OF_MONTH, DOM_IDS.MONTHLY_WEEK_CONTAINER);
     toggleVisibility(DOM_IDS.freqSpecificTime('monthly'), DOM_IDS.freqTimeContainer('monthly'));
-    toggleVisibility(DOM_IDS.YEARLY_SPECIFIC_MONTHS, DOM_IDS.YEARLY_MONTH_CONTAINER);
     toggleVisibility(DOM_IDS.freqSpecificTime('yearly'), DOM_IDS.freqTimeContainer('yearly'));
+
+    // The week's, month's and year's pickers show with their frequency
+    // (Dec 2026); their "Choose specific …" boxes are hidden records the
+    // builder no longer needs. Monthly's two ways are one choice: radios
+    // (same ids), and a radio fires 'change' only on the one picked, so
+    // both containers follow both.
+    const monthlyDays = deps.getElementById(DOM_IDS.MONTHLY_SPECIFIC_DAYS);
+    const monthlyPattern = deps.getElementById(DOM_IDS.MONTHLY_WEEK_OF_MONTH);
+    const syncMonthly = () => {
+        deps.getElementById(DOM_IDS.MONTHLY_DAY_CONTAINER)?.classList.toggle(DOM_CLASSES.HIDDEN, !monthlyDays?.checked);
+        deps.getElementById(DOM_IDS.MONTHLY_WEEK_CONTAINER)?.classList.toggle(DOM_CLASSES.HIDDEN, !monthlyPattern?.checked);
+    };
+    [monthlyDays, monthlyPattern].forEach(radio => { if (radio) deps.safeAddEventListener(radio, 'change', syncMonthly); });
 }
 
 // ============================================================================
@@ -201,61 +229,18 @@ export function setupAdvancedToggle(deps) {
 
     let advancedVisible = false;
 
+    // "More options" (Dec 2026; was a Show / Hide Advanced Options button):
+    // a quiet line that opens #recur-more-options — Recur indefinitely, Uncheck
+    // when due, Set as default. The frequency's own days and months are no
+    // longer behind it.
     const setAdvancedVisibility = (visible) => {
         advancedVisible = visible;
         toggleBtn.textContent = visible
             ? getLabel('recurring.hideAdvanced')
             : getLabel('recurring.showAdvanced');
-
-        // Track state so frequency selector can check it
+        toggleBtn.setAttribute('aria-expanded', String(visible));
         toggleBtn.dataset.advancedVisible = String(visible);
-
-        // Show/hide all `.frequency-options` panels
-        deps.querySelectorAll(DOM_SELECTORS.FREQUENCY_OPTIONS).forEach(option => {
-            option.classList.toggle(DOM_CLASSES.HIDDEN, !visible);
-        });
-
-        // Re-apply frequency selection so only the active frequency's options show
-        if (visible) {
-            const frequencySelect = deps.getElementById(DOM_IDS.RECUR_FREQUENCY);
-            if (frequencySelect) {
-                const selected = frequencySelect.value;
-                const frequencyMap = getFrequencyOptionMap(deps);
-
-                Object.entries(frequencyMap).forEach(([freq, section]) => {
-                    if (section && freq !== selected) {
-                        section.classList.add(DOM_CLASSES.HIDDEN);
-                    }
-                });
-            }
-        }
-
-        // Always show frequency dropdown container
-        const frequencyContainer = deps.getElementById(DOM_IDS.RECUR_FREQUENCY_CONTAINER);
-        if (frequencyContainer) frequencyContainer.classList.remove(DOM_CLASSES.HIDDEN);
-
-        // Handle extras like 'Recur indefinitely' (Specific Dates is always visible — top-level setting)
-        const advancedControls = [
-            { checkboxId: DOM_IDS.RECUR_INDEFINITELY },
-        ];
-
-        advancedControls.forEach(({ checkboxId }) => {
-            const checkbox = deps.getElementById(checkboxId);
-            if (!checkbox) return;
-
-            const label = checkbox.closest("label");
-            if (label) {
-                label.classList.toggle(DOM_CLASSES.HIDDEN, !visible);
-            }
-        });
-
-        const defaultBoxContainer = deps.getElementById(DOM_IDS.SET_DEFAULT_RECURRING_CONTAINER);
-        if (defaultBoxContainer) {
-            defaultBoxContainer.classList.toggle(DOM_CLASSES.HIDDEN, !visible);
-        }
-        // Uncheck when due (Dec 2026) is an advanced option like these.
-        const uncheckContainer = deps.getElementById(DOM_IDS.RECUR_UNCHECK_WHEN_DUE_CONTAINER);
-        if (uncheckContainer) uncheckContainer.classList.toggle(DOM_CLASSES.HIDDEN, !visible);
+        deps.getElementById(DOM_IDS.RECUR_MORE_OPTIONS)?.classList.toggle(DOM_CLASSES.HIDDEN, !visible);
     };
 
     setAdvancedVisibility(false);
@@ -429,7 +414,10 @@ export function setupSpecificDatesPanel(deps, callbacks) {
 
     const createDateInput = (isFirst = false) => {
         const wrapper = document.createElement("div");
-        wrapper.className = "specific-date-item";
+        // The class the stylesheets style (until Dec 2026 this was
+        // "specific-date-item", which none did, so the rows never got their
+        // layout, their remove button's look or High Contrast's borders).
+        wrapper.className = DOM_CLASSES.SPECIFIC_DATE_ENTRY;
 
         const input = document.createElement("input");
         input.type = "date";
@@ -506,12 +494,18 @@ export function setupSpecificDatesPanel(deps, callbacks) {
             timePickerSection.classList.toggle(DOM_CLASSES.HIDDEN, shouldShow);
         }
 
-        deps.getElementById(DOM_IDS.RECUR_FREQUENCY_CONTAINER).classList.toggle(DOM_CLASSES.HIDDEN, shouldShow);
+        // Repeat stays: "On specific dates" is its choice now, and where you
+        // pick something else to leave the dates (Dec 2026). Recur
+        // indefinitely does not apply to dates.
         deps.getElementById(DOM_IDS.RECUR_INDEFINITELY).closest("label").classList.toggle(DOM_CLASSES.HIDDEN, shouldShow);
-
-        const advancedBtn = deps.getElementById(DOM_IDS.TOGGLE_ADVANCED_SETTINGS);
-        if (advancedBtn) {
-            advancedBtn.classList.toggle(DOM_CLASSES.HIDDEN, shouldShow);
+        const freqSelectNow = deps.getElementById(DOM_IDS.RECUR_FREQUENCY);
+        if (freqSelectNow) {
+            if (shouldShow && freqSelectNow.value !== RECUR_SPECIFIC_DATES_CHOICE) {
+                freqSelectNow.dataset.lastFrequency = freqSelectNow.value;
+                freqSelectNow.value = RECUR_SPECIFIC_DATES_CHOICE;   // the picker follows the setter
+            } else if (!shouldShow && freqSelectNow.value === RECUR_SPECIFIC_DATES_CHOICE) {
+                freqSelectNow.value = freqSelectNow.dataset.lastFrequency || 'daily';
+            }
         }
 
         if (shouldShow && list.children.length === 0) {
@@ -526,14 +520,6 @@ export function setupSpecificDatesPanel(deps, callbacks) {
             if (freqSelect) {
                 const event = new Event("change");
                 freqSelect.dispatchEvent(event);
-            }
-
-            // Only restore "Recur indefinitely" label if advanced options are expanded
-            const advBtn = deps.getElementById(DOM_IDS.TOGGLE_ADVANCED_SETTINGS);
-            const advancedOn = advBtn?.dataset.advancedVisible === 'true';
-            const indefinitelyLabel = deps.getElementById(DOM_IDS.RECUR_INDEFINITELY)?.closest("label");
-            if (indefinitelyLabel && !advancedOn) {
-                indefinitelyLabel.classList.add(DOM_CLASSES.HIDDEN);
             }
         }
 
