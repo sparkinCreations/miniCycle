@@ -1,3 +1,7 @@
+## [2.754] - 2026-12-31
+- Lite: six fixes from two reviews (offline /lite, backing out of Add Tasks, keyboard focus)
+
+
 ## [2.753] - 2026-12-30
 - Lite: the Add Tasks line says where the tasks go
 - Lite: a line under the Add Tasks box explains its two steps

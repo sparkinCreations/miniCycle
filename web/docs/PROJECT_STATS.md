@@ -10,7 +10,7 @@
 > Other sites should fetch that rather than scraping this page — both come from
 > the same counter, so they cannot disagree.
 
-**Last Updated**: December 30, 2026
+**Last Updated**: December 31, 2026
 
 ---
 
@@ -18,8 +18,8 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.753 |
-| **Lite Version** | 2.111 (frozen) |
+| **App Version** | 2.754 |
+| **Lite Version** | 2.112 (frozen) |
 | **Schema Version** | 2.6 |
 | **Total Modules** | 205 |
 | **Total Tests** | 4892 |
