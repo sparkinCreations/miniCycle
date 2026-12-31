@@ -1,3 +1,15 @@
+## [2.755] - 2026-12-31
+- Task Timer test: the first slide names the Task panel's clock button (shortened wording)
+- Task Timer introduction: shorter slides
+- Task Timer introduction: three slides that no longer matched the app
+- Task Timer: the System Notifications tip has a Reminders button
+- Edit timer: an open number list no longer covers Cancel / Set
+- Home View tour offered after creating a routine; due-date switch names its button
+- A reload no longer loses a notification; an update waits for a quiet moment
+- Task Timer: the first Stopwatch start says once that Start the Next Task Automatically exists
+- Task bar notices: each one once — shown once in either view, hidden once per view
+
+
 ## [2.754] - 2026-12-31
 - Lite: six fixes from two reviews (offline /lite, backing out of Add Tasks, keyboard focus)
 

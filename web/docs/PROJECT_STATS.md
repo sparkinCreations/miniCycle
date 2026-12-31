@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.754 |
+| **App Version** | 2.755 |
 | **Lite Version** | 2.112 (frozen) |
 | **Schema Version** | 2.6 |
 | **Total Modules** | 205 |
-| **Total Tests** | 4892 |
+| **Total Tests** | 4915 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 2235 |
+| **JSDoc Blocks** | 2243 |
 | **Documentation Files** | 263 |
 
 ---
@@ -60,9 +60,9 @@
 | `miniCycle-main.js` | ~50 | Entrypoint |
 | `modules/boot/orchestrator.js` | ~1339 | Sequence control + boot UI + early coordination |
 | `modules/boot/coreBoot.js` | ~770 | Core state & init |
-| `modules/boot/featureBoot.js` | ~631 | DI wiring hub |
+| `modules/boot/featureBoot.js` | ~639 | DI wiring hub |
 | `modules/boot/uiBoot.js` | ~1578 | UI handlers |
-| **Total** | **~4368** | |
+| **Total** | **~4376** | |
 
 ---
 
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4892 |
+| Total Tests | 4915 |
 | Test Files | 159 |
 | Platforms Tested | Mac, iPad, iPhone |
 
