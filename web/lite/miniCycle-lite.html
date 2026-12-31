@@ -50,7 +50,7 @@ FEATURES NOT INCLUDED (full app only):
   • Import/export
   • Advanced settings
 
-Last meaningful update: v2.111 (intentionally static thereafter)
+Last meaningful update: v2.112 (intentionally static thereafter)
 © 2026 sparkinCreations - https://sparkincreations.com
 ================================================================================
 -->
@@ -65,7 +65,7 @@ Last meaningful update: v2.111 (intentionally static thereafter)
 <link rel="icon" type="image/png" href="../assets/images/logo/taskcycle_logo_blackandwhite_transparent.png" />
 
 <!-- ✅ Main stylesheet -->
-<link rel="stylesheet" href="miniCycle-lite-styles.css?v=2.111">
+<link rel="stylesheet" href="miniCycle-lite-styles.css?v=2.112">
 
 <!-- ✅ ADD: Web App Manifest and Theme -->
 <link rel="manifest" href="../manifest-lite.json">
@@ -516,7 +516,7 @@ window.addEventListener('appinstalled', function () {
       <div class="dock-tabs-left">
         <button id="mode-button" class="mode-button dock-tab" aria-haspopup="true" aria-expanded="false" aria-controls="mode-menu" aria-label="Task completion mode">
           <span id="mode-button-icon" class="mode-button-icon"><svg class="icon" viewBox="0 0 64 64" width="26" height="26" fill="currentColor" aria-hidden="true"><g transform="rotate(100 32 32)"><path d="M38.8 13.2A20 20 0 1 1 19.1 16.7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M14.6 11.6L23.4 22L26.3 10.9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></g></svg></span>
-          <span id="mode-button-label">Auto Cycle</span><svg class="icon mode-button-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+          <span class="mode-button-prefix">Mode: </span><span id="mode-button-label">Auto Cycle</span><svg class="icon mode-button-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
         </button>
         <label for="mode-selector" class="sr-only">Task completion mode</label>
         <select id="mode-selector" class="mode-selector dock-tab">
@@ -718,7 +718,7 @@ window.addEventListener('appinstalled', function () {
 <input type="hidden" id="taskInput" value="">
 
 <!-- ✅ Load JavaScript last -->
-<script src="miniCycle-lite-scripts.js?v=2.111"></script>
+<script src="miniCycle-lite-scripts.js?v=2.112"></script>
 <script>
 // ES5 toast implementation - Single notification mode (replaces instead of stacking)
 (function () {

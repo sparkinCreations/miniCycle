@@ -642,7 +642,7 @@ test('mode menu: opens from the tab, says what each mode does, ticks the current
     const button = page.locator('#mode-button');
     assert(!(await menu.isVisible()), 'menu starts closed');
     assert(!(await page.locator('#mode-selector').isVisible()), 'the system dropdown is not shown once the menu is set up');
-    assertEqual((await button.textContent()).trim(), 'Auto Cycle', 'tab names the current mode');
+    assertEqual((await page.locator('#mode-button-label').textContent()).trim(), 'Auto Cycle', 'tab names the current mode');
 
     await button.click();
     assert(await menu.isVisible(), 'menu opens');
@@ -663,7 +663,7 @@ test('mode menu: opens from the tab, says what each mode does, ticks the current
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     assert(!(await menu.isVisible()), 'choosing closes the menu');
-    assertEqual((await button.textContent()).trim(), 'Manual Cycle', 'tab follows');
+    assertEqual((await page.locator('#mode-button-label').textContent()).trim(), 'Manual Cycle', 'tab follows');
     assertEqual(await page.evaluate(() => [document.getElementById('mode-selector').value, localStorage.getItem('miniCycleLiteMode'), document.activeElement.id]),
         ['manual-cycle', 'manual-cycle', 'mode-button'], 'mode set, saved, focus back on the tab');
     await page.locator('#completeAll').waitFor({ state: 'visible' });
@@ -675,7 +675,7 @@ test('mode menu: opens from the tab, says what each mode does, ticks the current
     await button.click();
     await page.locator('#taskList').click({ position: { x: 300, y: 5 } });
     assert(!(await menu.isVisible()), 'a click outside closes');
-    assertEqual((await button.textContent()).trim(), 'Manual Cycle', 'mode unchanged');
+    assertEqual((await page.locator('#mode-button-label').textContent()).trim(), 'Manual Cycle', 'mode unchanged');
 });
 
 test('full screen: progress and cycles stay, the bar goes, and a swipe still reaches Stats', async ({ open }) => {
@@ -1306,6 +1306,110 @@ test('add tasks: a line under the box explains the two steps, and is easy to rea
     }
 });
 
+// From a keyboard review (Dec 2026). Escape SAVED what was in the Add Tasks
+// window: it put a half-typed task on the list of someone backing out.
+test('add tasks: Escape, the X and a press outside back out (asking first if something was entered); only the bottom button adds', async ({ open }) => {
+    const { page } = await open({ tasks: [{ text: 'Already here' }] });
+    const texts = () => page.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#taskList .task-text'), (t) => t.textContent));
+    const confirm = page.locator('#confirm-dialog');
+    const modal = page.locator('#add-task-modal');
+
+    // Nothing entered: Escape just closes. (Focus moves into the window a
+    // moment after it opens: wait for that, as a person effectively does.)
+    const inBox = () => page.waitForFunction(() => document.activeElement && document.activeElement.id === 'modalTaskInput');
+    await page.locator('#open-add-task-modal').click();
+    await inBox();
+    await page.keyboard.press('Escape');
+    assert(!(await modal.isVisible()) && !(await confirm.isVisible()), 'Escape with nothing entered closes without a question');
+
+    // Text in the box: Escape asks. Keep editing keeps it, and focus.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Half typed');
+    await page.keyboard.press('Escape');
+    assert(await confirm.isVisible() && await modal.isVisible(), 'Escape with text asks, with the window still open');
+    assertEqual([await page.locator('#confirm-dialog-title').textContent(), await page.locator('#confirm-dialog-ok').textContent(), await page.locator('#confirm-dialog-cancel').textContent()],
+        ['Discard this task?', 'Discard', 'Keep editing'], 'what it asks');
+    assertEqual(await texts(), ['Already here'], 'nothing has been added');
+    await page.locator('#confirm-dialog-cancel').click();
+    assertEqual([await modal.isVisible(), await page.locator('#modalTaskInput').inputValue(), await page.evaluate(() => document.activeElement.id), await page.evaluate(() => document.body.style.overflow)],
+        [true, 'Half typed', 'modalTaskInput', 'hidden'], 'Keep editing: the text and focus are where they were, and the page behind stays still');
+
+    // Discard: closed, nothing added.
+    await page.keyboard.press('Escape');
+    await page.locator('#confirm-dialog-ok').click();
+    assert(!(await modal.isVisible()), 'Discard closes the window');
+    assertEqual(await texts(), ['Already here'], 'Escape then Discard adds nothing');
+    assertEqual(await page.evaluate(() => document.activeElement.id), 'open-add-task-modal', 'focus is back on the button that opened it');
+
+    // The X with two queued and one typed asks about three; a press outside asks too.
+    await page.locator('#open-add-task-modal').click();
+    for (const t of ['One', 'Two']) { await page.locator('#modalTaskInput').fill(t); await page.keyboard.press('Enter'); }
+    await page.locator('#modalTaskInput').fill('Three');
+    await page.locator('#close-add-task-modal').click();
+    assertEqual(await page.locator('#confirm-dialog-title').textContent(), 'Discard 3 tasks?', 'the X asks, and counts the one in the box');
+    await page.locator('#confirm-dialog-cancel').click();
+    await page.locator('.add-task-modal-overlay').first().click({ position: { x: 5, y: 5 } });
+    assert(await confirm.isVisible(), 'a press outside asks too');
+    await page.locator('#confirm-dialog-cancel').click();
+    assertEqual(await page.evaluate(() => document.activeElement.id), 'modalTaskInput', 'and Keep editing puts focus in the window, not behind it');
+
+    // The bottom button is the one that adds.
+    await page.locator('#done-adding-tasks').click();
+    assertEqual(await texts(), ['Already here', 'One', 'Two', 'Three'], 'the bottom button adds all three');
+});
+
+test('keyboard: an arrow key that changes the view moves focus to that view\'s tab; opening Help moves focus into it', async ({ open }) => {
+    const { page } = await open({ tasks: [{ text: 'One' }] });
+    const focused = () => page.evaluate(() => { const a = document.activeElement; return a.id || a.getAttribute('data-view') || a.tagName; });
+    await page.locator('.dot[data-view="tasks"]').focus();
+    await page.keyboard.press('ArrowRight');
+    assertEqual([await page.locator('#stats-panel').isVisible(), await focused()], [true, 'stats'], 'Right: Stats shows and its tab has focus');
+    await page.keyboard.press('ArrowLeft');
+    assertEqual([await page.locator('#task-view').isVisible(), await focused()], [true, 'tasks'], 'Left: Tasks shows and its tab has focus');
+    // With focus nowhere in particular, it goes to the tab as well.
+    await page.evaluate(() => document.activeElement.blur());
+    await page.keyboard.press('ArrowRight');
+    assertEqual(await focused(), 'stats', 'from the page itself, focus goes to the Stats tab');
+    await page.keyboard.press('ArrowLeft');
+
+    // Help: focus goes in, Tab reaches its arrow, the arrow keys turn pages, Escape gives focus back.
+    await page.locator('#quick-help-toggle').focus();
+    await page.keyboard.press('Enter');
+    assertEqual(await focused(), 'help-window', 'opening Help moves focus into it');
+    await page.keyboard.press('Tab');
+    assertEqual(await focused(), 'help-next', 'one Tab reaches the page arrow');
+    await page.keyboard.press('ArrowRight');
+    assertEqual(await page.locator('#help-page-count').textContent(), '2 of 4', 'the arrow keys turn the page');
+    await page.keyboard.press('Escape');
+    assertEqual([await page.locator('#help-window').isVisible(), await focused()], [false, 'quick-help-toggle'], 'Escape closes it and gives focus back');
+});
+
+test('to-do: Clear Completed is off until a task is checked', async ({ open }) => {
+    const { page } = await open({ mode: 'todo-mode', tasks: [{ text: 'One' }, { text: 'Two' }] });
+    const btn = page.locator('#completeAll');
+    assertEqual([await btn.isDisabled(), (await btn.textContent()).trim()], [true, 'Clear Completed (0 checked)'], 'nothing checked: off');
+    await page.locator('#taskList input[type="checkbox"]').first().check();
+    assertEqual([await btn.isDisabled(), (await btn.textContent()).trim()], [false, 'Clear Completed (1 checked)'], 'one checked: on');
+    await page.locator('#taskList input[type="checkbox"]').first().uncheck();
+    assert(await btn.isDisabled(), 'unchecked again: off');
+    // The cycle modes are untouched: Complete All works with nothing checked.
+    await setMode(page, 'manual-cycle');
+    assert(!(await btn.isDisabled()), 'Manual Cycle: Complete All is on');
+});
+
+test('mode tab: reads "Mode: Auto Cycle" on a wide screen, and just the name on a phone', async ({ open }) => {
+    for (const [viewport, shown] of [[{ width: 1280, height: 800 }, true], [{ width: 393, height: 700 }, false]]) {
+        const { page } = await open({ viewport });
+        const tab = await page.evaluate(() => {
+            const prefix = document.querySelector('.mode-button-prefix');
+            const b = document.getElementById('mode-button').getBoundingClientRect();
+            const next = document.getElementById('completeAll').getBoundingClientRect();
+            return { shown: prefix.offsetWidth > 0, text: document.getElementById('mode-button').innerText.replace(/\s+/g, ' ').trim(), clear: next.width === 0 || b.right <= next.left };
+        });
+        assertEqual([tab.shown, tab.text, tab.clear], [shown, shown ? 'Mode: Auto Cycle' : 'Auto Cycle', true], `${viewport.width}px wide`);
+    }
+});
+
 // Manual Cycle waits on one press, and the button for it only changed its words.
 test('manual cycle: Start New Cycle wears the cycle arrow, pulses when it is ready, and turns when pressed', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });
@@ -1571,6 +1675,7 @@ test('keyboard: right and left arrows switch Tasks and Stats, but not while typi
     await page.keyboard.press('ArrowRight');
     assert(!(await stats()), 'arrows in a text field do not change view');
     await page.locator('#close-add-task-modal').click();
+    await page.locator('#confirm-dialog-ok').click();   // typed text: it asks; discard
 
     // A task's own buttons use the arrows to move between themselves.
     await page.locator('#taskList .task').nth(0).locator('.three-dots-btn').click();
@@ -1926,7 +2031,7 @@ test('Chrome Edition: the new design in a 400x600 popup, with no inline script',
         inlineScripts: Array.prototype.filter.call(document.scripts, (s) => !s.src).length,
         serviceWorkerCode: /serviceWorker\.register/.test(document.documentElement.innerHTML),
         dock: !!document.querySelector('.footer-nav-row'),
-        modeTab: document.getElementById('mode-button').textContent.trim(),
+        modeTab: document.getElementById('mode-button').innerText.trim(),
         footer: document.querySelector('.footer-links').textContent.replace(/\s+/g, ' ').trim(),
         productLink: document.querySelector('.footer-product-link').getAttribute('href'),
         brokenImages: Array.prototype.filter.call(document.images, (i) => !(i.complete && i.naturalWidth > 0)).map((i) => i.getAttribute('src')),
