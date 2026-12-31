@@ -1,3 +1,11 @@
+## [2.761] - 2026-12-31
+- Tests follow 'a pin pauses only with Uncheck when due off'; precache the uncheck intro module
+- Recurring settings form, reordered (the owner's redesign)
+- Windows follow the app: switches where a change is instant, the recurring form restyled
+- Recurring: a task still in the list is unchecked when due; a pin no longer pauses
+- Bound labels: a theme switch re-resolves them instead of a hand-kept list
+
+
 ## [2.760] - 2026-12-31
 - Lite tests: remove leftover lines from the reverse-order undo case
 - Lite tests: the reverse-order undo case expects what the app rightly does

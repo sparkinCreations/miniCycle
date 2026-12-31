@@ -18,13 +18,13 @@
 
 | Metric | Value |
 |--------|-------|
-| **App Version** | 2.760 |
+| **App Version** | 2.761 |
 | **Lite Version** | 2.116 (frozen) |
 | **Schema Version** | 2.6 |
-| **Total Modules** | 205 |
-| **Total Tests** | 4915 |
+| **Total Modules** | 207 |
+| **Total Tests** | 4941 |
 | **CSS Files** | 46 |
-| **JSDoc Blocks** | 2244 |
+| **JSDoc Blocks** | 2265 |
 | **Documentation Files** | 263 |
 
 ---
@@ -39,17 +39,17 @@
 | `core/` | 8 | AppState, appInit, appContext, DI base, constants |
 | `task/` | 15 | Task CRUD, DOM, events, drag-drop, validation |
 | `routine/` | 15 | Routine management, switching, migration |
-| `recurring/` | 18 | Recurring task scheduling, panel, activation |
+| `recurring/` | 19 | Recurring task scheduling, panel, activation |
 | `ui/` | 58 | Modals, menus, settings, onboarding, gestures |
 | `features/` | 14 | Themes, stats, achievements, history, reminders |
 | `utils/` | 42 | Notifications, device detection, utilities |
-| `labels/` | 4 | Default labels + label resolver |
+| `labels/` | 5 | Default labels + label resolver |
 | `storage/` | 3 | Backup manager (IndexedDB), storage persistence (eviction protection) |
 | `progress/` | 1 | Cycle completion tracking |
 | `platform/` | 3 | capacitorBridge (iOS/Android shell) + desktopBridge (Electron) + extensionBridge (Chrome extension); no-op on web |
 | `testing/` | 10 | Test infrastructure |
 | `other/` | 7 | Plugins, experimental |
-| **Total** | **205** | |
+| **Total** | **207** | |
 
 ---
 
@@ -70,7 +70,7 @@
 
 | Category | Tests |
 |----------|-------|
-| Total Tests | 4915 |
+| Total Tests | 4941 |
 | Test Files | 159 |
 | Platforms Tested | Mac, iPad, iPhone |
 
