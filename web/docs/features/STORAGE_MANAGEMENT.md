@@ -140,6 +140,16 @@ The pre-2.5 migration's backups (`pre_migration_backup_`, `migration_backup_`, `
 longer written: that migration was retired Sep 2026 (`docs/archive/SCHEMA_2_6_PLAN.md`). The factory reset still
 clears any a pre-launch browser has left behind.
 
+### Factory Reset and miniCycle Lite's data
+
+Lite keeps its own list on the same device, in its own `miniCycleLite*` keys, and the reset's sweep deletes
+every key containing "minicycle", so until Dec 2026 a factory reset deleted Lite's data without asking. Now,
+when Lite has data on the device (`hasLiteData()`, the same keys a backup carries for it), the confirmation
+has a row **Also delete miniCycle Lite data on this device**, ticked by default. Unticked, the sweep skips
+every Lite key (`isLiteStorageKey()`: the `LITE_STORAGE_KEYS` list plus any key with Lite's prefix, such as
+its sound setting). With no Lite data the row is not shown. The safety backup taken first includes Lite's data
+either way. Pinned by the *factory reset: Lite data* journey.
+
 ## User-Facing Features
 
 ### Storage Bar

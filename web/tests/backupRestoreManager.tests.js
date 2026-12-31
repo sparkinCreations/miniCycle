@@ -53,6 +53,31 @@ export async function runBackupRestoreManagerTests(resultsDiv) {
         if (typeof mod.setupFactoryResetButton !== 'function') throw new Error('Missing export');
     });
 
+    // Factory Reset offers to keep Lite's data (Dec 2026): what counts as Lite's.
+    await test('isLiteStorageKey: Lite\'s listed keys and its prefix-only ones, never the app\'s', () => {
+        for (const key of ['miniCycleLite', 'miniCycleLiteCycles', 'miniCycleLite_celebratedBadges', 'miniCycleLiteSound', 'miniCycleLiteSeenLook']) {
+            if (!mod.isLiteStorageKey(key)) throw new Error(`${key} is Lite's`);
+        }
+        for (const key of ['miniCycleData', 'miniCycleForceFullVersion', 'miniCycle_backup_1', 'darkModeEnabled']) {
+            if (mod.isLiteStorageKey(key)) throw new Error(`${key} is not Lite's`);
+        }
+    });
+
+    await test('hasLiteData: true only while a Lite key holds something', () => {
+        const saved = localStorage.getItem('miniCycleLite');
+        try {
+            localStorage.removeItem('miniCycleLite');
+            const before = mod.hasLiteData();
+            localStorage.setItem('miniCycleLite', '[]');
+            if (!mod.hasLiteData()) throw new Error('a stored Lite list is Lite data');
+            if (before && localStorage.getItem('miniCycleLiteCycles') === null && localStorage.getItem('miniCycleLiteMode') === null) {
+                throw new Error('with no Lite key set it should be false');
+            }
+        } finally {
+            if (saved === null) localStorage.removeItem('miniCycleLite'); else localStorage.setItem('miniCycleLite', saved);
+        }
+    });
+
     // ============================================
     resultsDiv.innerHTML += '<h4 class="test-section">⚙️ DI Setup</h4>';
 

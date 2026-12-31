@@ -725,10 +725,26 @@ html[data-vocab-theme] body:not(.dark-mode):not(.high-contrast) dialog {
     cursor: pointer;
 }
 
-.mini-modal-checkbox input {
+.mini-modal-checkbox input[type="checkbox"] {
     flex-shrink: 0;
     margin: 2px 0 0;
     cursor: pointer;
+    /* A choice, not "done": the action colour, never green (Toggles vs
+       Checkboxes, CODING_STANDARDS §8). The forms.css default is green. */
+    accent-color: var(--choice-accent);
+}
+
+/* Several rows (showConfirmationModal's `checkboxes`): the group keeps the
+   single row's space below it, the rows sit closer together. */
+.mini-modal-checkboxes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-6-25);
+}
+
+.mini-modal-checkboxes .mini-modal-checkbox {
+    margin: 0;
 }
 
 .mini-modal-buttons {

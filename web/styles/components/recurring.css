@@ -78,7 +78,7 @@
 }
 
 .recurring-task-item input[type="checkbox"] {
-    accent-color: var(--btn-primary-bg);   /* picking tasks to edit: a choice, not done (Dec 2026) */
+    accent-color: var(--choice-accent);   /* picking tasks to edit: a choice, not done (Dec 2026) */
     cursor: pointer;
     flex-shrink: 0;
 }
@@ -383,7 +383,7 @@ body.dark-mode .recur-picker-hint {
    a ticked option is a choice, and green means done (Dec 2026). */
 #recurring-settings-panel input[type="checkbox"],
 #recurring-settings-panel input[type="radio"] {
-    accent-color: var(--btn-primary-bg);
+    accent-color: var(--choice-accent);
 }
 
 /* =============================================================================

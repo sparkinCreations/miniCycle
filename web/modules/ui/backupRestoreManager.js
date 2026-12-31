@@ -502,6 +502,31 @@ export function buildRestoreMessage(message, payload, offered = listAvailablePlu
     return `${message} ${getLabel('modal.restorePluginsFound', { vars: { list } })}`;
 }
 
+/**
+ * Whether miniCycle Lite has saved anything on this device: the same keys a
+ * backup carries for it. Factory Reset then offers to keep it (Dec 2026, the
+ * owner's ask).
+ * @returns {boolean}
+ */
+export function hasLiteData() {
+    try {
+        return collectLiteStorageSnapshot() !== null;
+    } catch {
+        return false;   // storage unavailable: nothing to offer
+    }
+}
+
+/**
+ * One of Lite's own localStorage keys: the listed ones, and any other key Lite
+ * names with its prefix (its sound and "new look" flags are not listed). Lite
+ * is the owner's frozen version, so the prefix covers keys a later Lite adds.
+ * @param {string} key
+ * @returns {boolean}
+ */
+export function isLiteStorageKey(key) {
+    return LITE_STORAGE_KEYS.includes(key) || key.startsWith(STORAGE_KEYS.LITE_DATA);
+}
+
 function collectLiteStorageSnapshot() {
     const liteStorage = {};
     let hasLiteData = false;
@@ -1974,7 +1999,11 @@ export function setupFactoryResetButton() {
 
     if (!resetBtn) return;
 
-    const runFactoryReset = async () => {
+    /**
+     * @param {{keepLiteData?: boolean}} [options] - keepLiteData: leave Lite's
+     *   keys (isLiteStorageKey) in place; the dialog's Lite row, ticked to delete
+     */
+    const runFactoryReset = async ({ keepLiteData = false } = {}) => {
 
         // First, before anything is deleted (see cancelScheduledNotifications).
         await cancelScheduledNotifications();
@@ -2034,6 +2063,10 @@ export function setupFactoryResetButton() {
             const allKeys = Object.keys(localStorage);
             let dynamicKeysRemoved = 0;
             allKeys.forEach(key => {
+                // Lite keeps its own list on the same device. Every Lite key
+                // contains "miniCycle", so the rule below deleted it without
+                // asking until Dec 2026; the dialog now asks (ticked = delete).
+                if (keepLiteData && isLiteStorageKey(key)) return;
                 if (key.startsWith('miniCycle_backup_') || key.startsWith('pre_migration_backup_')) {
                     localStorage.removeItem(key);
                     dynamicKeysRemoved++;
@@ -2234,6 +2267,10 @@ export function setupFactoryResetButton() {
     }
 
     resetBtn._clickHandler = () => {
+        // The Lite row only when Lite has data here: ticked by default, so
+        // "factory reset" still means everything unless the user keeps it.
+        const offerLite = hasLiteData();
+        const skipBackupRow = { id: 'skipBackup', label: getLabel('modal.factoryResetSkipBackup'), checked: false };
         showConfirmationModal({
             title: getLabel('modal.factoryResetTitle'),
             icon: 'exclamation-triangle',
@@ -2245,13 +2282,16 @@ export function setupFactoryResetButton() {
             // stays one tap, the unrecoverable path takes a deliberate second
             // one. For the user wiping a shared or departing device, a forced
             // backup file is exactly what they wanted gone.
-            checkbox: { label: getLabel('modal.factoryResetSkipBackup'), checked: false },
+            ...(offerLite
+                ? { checkboxes: [{ id: 'deleteLite', label: getLabel('modal.factoryResetDeleteLite'), checked: true }, skipBackupRow] }
+                : { checkbox: skipBackupRow }),
             callback: async (confirmed, detail) => {
                 if (!confirmed) {
                     _deps.showNotification(getLabel('notify.factoryResetCancelled'), "info", UI_TIMEOUTS.NOTIFICATION_SHORT);
                     return;
                 }
-                const skipBackup = detail?.checked === true;
+                const skipBackup = offerLite ? detail?.checks?.skipBackup === true : detail?.checked === true;
+                const keepLiteData = offerLite && detail?.checks?.deleteLite === false;
 
                 const prevDisabled = resetBtn.disabled;
                 resetBtn.disabled = true;
@@ -2298,7 +2338,7 @@ export function setupFactoryResetButton() {
                         }
                     }
 
-                    await runFactoryReset();
+                    await runFactoryReset({ keepLiteData });
                 } finally {
                     resetBtn.disabled = prevDisabled;
                 }

@@ -2138,6 +2138,11 @@ async setDefaultPosition(notificationContainer) {
    * The callback then receives `{ checked }` as its second argument; callbacks
    * that take one argument are unaffected.
    *
+   * For more than one, `checkboxes: [{ id, label, checked = false }]` draws
+   * them as a group, in order; the second argument is then
+   * `{ checked, checks }`, where `checks` maps each id to its state and
+   * `checked` is the first one's (Factory Reset's Lite row, Dec 2026).
+   *
    * `icon` names an ICONS entry shown before the title (see dialogTitleIcon).
    */
   showConfirmationModal({
@@ -2149,6 +2154,7 @@ async setDefaultPosition(notificationContainer) {
     trustedHTML = false,  // Set to true to skip escaping (DANGEROUS - only for pre-escaped content)
     destructive = false,  // Set to true for delete/remove actions (red confirm button)
     checkbox = null,      // { label: string, checked?: boolean } — optional opt-in row
+    checkboxes = null,    // [{ id: string, label: string, checked?: boolean }] — several rows
     icon = null           // ICONS name shown before the title
   }) {
     // ✅ XSS PROTECTION: Escape all user-facing strings by default
@@ -2157,11 +2163,18 @@ async setDefaultPosition(notificationContainer) {
     const safeMessage = trustedHTML ? message : escape(message);
     const safeConfirmText = trustedHTML ? confirmText : escape(confirmText);
     const safeCancelText = trustedHTML ? cancelText : escape(cancelText);
-    const hasCheckbox = !!(checkbox && typeof checkbox.label === 'string' && checkbox.label);
-    // Always escaped: the label is app text, never pre-escaped HTML.
-    const checkboxHTML = hasCheckbox
-      ? `<label class="mini-modal-checkbox"><input type="checkbox" class="mini-modal-checkbox-input"${checkbox.checked ? ' checked' : ''}><span>${escape(checkbox.label)}</span></label>`
-      : '';
+    const isRow = (row) => !!(row && typeof row.label === 'string' && row.label);
+    const rows = Array.isArray(checkboxes) ? checkboxes.filter(isRow) : (isRow(checkbox) ? [checkbox] : []);
+    const grouped = Array.isArray(checkboxes);
+    const hasCheckbox = rows.length > 0;
+    // Always escaped: the label (and id) is app text, never pre-escaped HTML.
+    const rowHTML = (row) => `<label class="mini-modal-checkbox"><input type="checkbox" class="mini-modal-checkbox-input"${grouped ? ` data-checkbox-id="${escape(row.id || '')}"` : ''}${row.checked ? ' checked' : ''}><span>${escape(row.label)}</span></label>`;
+    let checkboxHTML = '';
+    if (hasCheckbox) {
+      checkboxHTML = grouped
+        ? `<div class="mini-modal-checkboxes">${rows.map(rowHTML).join('')}</div>`
+        : rowHTML(rows[0]);
+    }
 
     const overlay = document.createElement("dialog");
     overlay.className = "mini-modal-dialog";
@@ -2187,10 +2200,17 @@ async setDefaultPosition(notificationContainer) {
 
     const confirmBtn = modal.querySelector(DOM_SELECTORS.BTN_CONFIRM);
     const cancelBtn = modal.querySelector(DOM_SELECTORS.BTN_CANCEL);
-    const checkboxEl = hasCheckbox ? modal.querySelector(DOM_SELECTORS.MINI_MODAL_CHECKBOX_INPUT) : null;
+    const checkboxEls = hasCheckbox ? [...modal.querySelectorAll(DOM_SELECTORS.MINI_MODAL_CHECKBOX_INPUT)] : [];
+    const readChecks = () => {
+      const detail = { checked: !!checkboxEls[0]?.checked };
+      if (grouped) {
+        detail.checks = {};
+        checkboxEls.forEach(el => { detail.checks[el.dataset.checkboxId] = el.checked; });
+      }
+      return detail;
+    };
 
-    const { settle, disposers } = createModalSettler(overlay, callback,
-      hasCheckbox ? () => ({ checked: !!checkboxEl?.checked }) : null);
+    const { settle, disposers } = createModalSettler(overlay, callback, hasCheckbox ? readChecks : null);
 
     const focusTimer = setTimeout(() => cancelBtn.focus({ focusVisible: false }), UI_TIMEOUTS.FOCUS_NEXT_TICK);
     disposers.push(() => clearTimeout(focusTimer));

@@ -84,6 +84,10 @@ button:disabled {
 body {
     --btn-primary-bg: var(--close-btn-effective);
     --btn-primary-text: var(--menu-close-text, var(--color-white));
+    /* A ticked form checkbox or radio (a choice, not "done", so never green):
+       the action blue, 3.4:1 on the light dialogs. Dark mode sets a lighter
+       blue (dark-mode.css): the action blue read 2.84:1 on the dark dialog. */
+    --choice-accent: var(--btn-primary-bg);
     --btn-danger-bg: var(--theme-danger-fill);
     --btn-danger-text: var(--color-white);
     /* Secondary is a tint of whatever surface it sits on, so it works on every

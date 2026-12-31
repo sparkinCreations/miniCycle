@@ -15,6 +15,7 @@ html.dark-mode,
 body.dark-mode {
     --toggle-off-track: var(--color-white-a45);  /* the off switch's track (variables.css) */
     --toggle-edge: var(--color-white-a60);       /* the on switch's outline */
+    --choice-accent: var(--color-blue-4a90d9);   /* a ticked checkbox: 4.5:1 on the dark dialog (buttons.css) */
     --footer-text-contrast: #ffffff;
     /* The side panels (Help, Recently Used) are dark here: their default text is white. */
     --help-window-text: var(--panel-text-default);

@@ -999,6 +999,32 @@ export async function runNotificationsTests(resultsDiv) {
         if (!seen[0].detail || seen[0].detail.checked !== true) throw new Error('callback should receive { checked: true } after ticking: ' + JSON.stringify(seen[0].detail));
     });
 
+    await test('showConfirmationModal() checkboxes option: rows in order, each default kept, every state reaches the callback by id', () => {
+        setupMockGlobals();
+        const notifications = new window.MiniCycleNotifications();
+        const seen = [];
+        notifications.showConfirmationModal({
+            title: 'Test',
+            checkboxes: [
+                { id: 'deleteLite', label: 'Also delete <Lite>', checked: true },
+                { id: 'skipBackup', label: 'Skip the backup' }
+            ],
+            callback: (confirmed, detail) => seen.push({ confirmed, detail })
+        });
+        const dialog = document.querySelector('.mini-modal-dialog');
+        const group = dialog.querySelector('.mini-modal-checkboxes');
+        if (!group) throw new Error('several rows should sit in one group');
+        const boxes = [...group.querySelectorAll('.mini-modal-checkbox-input')];
+        if (boxes.length !== 2) throw new Error(`two rows expected, got ${boxes.length}`);
+        if (!boxes[0].checked || boxes[1].checked) throw new Error('each row keeps its own default');
+        if (!group.textContent.includes('Also delete <Lite>')) throw new Error('labels must be escaped text');
+        boxes[0].click();   // untick the first
+        dialog.querySelector('.btn-confirm').click();
+        const detail = seen[0]?.detail;
+        if (!detail || detail.checks?.deleteLite !== false || detail.checks?.skipBackup !== false) throw new Error(`checks by id: ${JSON.stringify(detail)}`);
+        if (detail.checked !== false) throw new Error('checked is the first row');
+    });
+
     await test('showConfirmationModal() without the checkbox option: no checkbox, callback detail undefined', () => {
         setupMockGlobals();
         const notifications = new window.MiniCycleNotifications();

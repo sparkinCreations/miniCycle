@@ -2279,6 +2279,93 @@ async function journeyFactoryResetRepeat(browser, baseURL) {
     return { name: 'factory reset (repeat)', failures };
 }
 
+// ── Journey 8c: factory reset and miniCycle Lite's data ─────────────────────
+// Lite keeps its own list on the same device, and every Lite key contains
+// "miniCycle", so the reset deleted it without asking (Dec 2026, the owner's
+// ask): with Lite data on the device the dialog has a row "Also delete
+// miniCycle Lite data", ticked by default. Unticked, every Lite key outlives
+// the reset (the listed ones and the prefix-only ones such as its sound
+// setting); ticked, they go; with no Lite data the row is not there.
+async function journeyFactoryResetLiteData(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL, { saveDialog: 'save' });
+    const LITE = { miniCycleLite: '[{"text":"Lite task","completed":false}]', miniCycleLiteCycles: '3', miniCycleLiteSound: 'on' };
+    const waitForChoiceScreen = () => page.waitForFunction(() => {
+        const btns = [...document.querySelectorAll('.first-run-btn')];
+        return document.documentElement.classList.contains('mc-first-run') && btns.length === 3 && btns.every(b => !b.disabled);
+    }, null, { timeout: 25000 }).then(() => true, () => false);
+    const seed = async () => {
+        await page.evaluate(() => document.querySelector('.first-run-btn[data-choice="learn"]')?.click());
+        await page.waitForFunction(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData') || 'null');
+            return p && Object.keys((p.data && p.data.routine) || {}).length > 0;
+        }, null, { timeout: 25000 });
+        await page.waitForTimeout(2000);
+        await page.evaluate(() => document.getElementById('first-run-welcome-dismiss')?.click());
+        await page.waitForTimeout(800);
+    };
+    const openResetDialog = async () => {
+        await openMenu(page).catch(() => {});
+        await clickEl(page, '#open-settings');
+        await page.waitForTimeout(1200);
+        await clickEl(page, '#factory-reset');
+        await page.waitForTimeout(800);
+        return page.evaluate(() => [...document.querySelectorAll('dialog[open] .mini-modal-checkbox')].map(row => ({
+            text: row.textContent.trim(), checked: row.querySelector('input').checked, id: row.querySelector('input').dataset.checkboxId || ''
+        })));
+    };
+    const liteKeys = () => page.evaluate((names) => names.filter(n => localStorage.getItem(n) !== null), Object.keys(LITE));
+    try {
+        const words = await page.evaluate(async () => {
+            const v = document.querySelector('script[src*="version.js"]')?.src.split('v=')[1];
+            const m = await import(`/modules/labels/labelResolver.js${v ? `?v=${v}` : ''}`);
+            return { lite: m.getLabel('modal.factoryResetDeleteLite'), skip: m.getLabel('modal.factoryResetSkipBackup') };
+        });
+
+        // 1. Lite data on the device: the row is there, ticked. Untick it.
+        await seed();
+        await page.evaluate((lite) => Object.entries(lite).forEach(([k, v]) => localStorage.setItem(k, v)), LITE);
+        let rows = await openResetDialog();
+        const liteRow = rows.find(r => r.text === words.lite);
+        record('with Lite data on the device, the dialog offers to delete it, ticked by default', !!liteRow && liteRow.checked === true, JSON.stringify(rows));
+        record('…above the backup row, which stays unticked', rows.length === 2 && rows[1].text === words.skip && rows[1].checked === false, JSON.stringify(rows));
+        await page.evaluate((label) => {
+            const row = [...document.querySelectorAll('dialog[open] .mini-modal-checkbox')].find(r => r.textContent.trim() === label);
+            row?.querySelector('input').click();
+        }, words.lite);
+        await clickEl(page, 'button.btn-confirm.btn-destructive');
+        const reset1 = await waitForChoiceScreen();
+        const kept = await liteKeys();
+        const mainGone = await page.evaluate(() => {
+            const p = JSON.parse(localStorage.getItem('miniCycleData') || 'null');
+            return !p || Object.keys((p.data && p.data.routine) || {}).length === 0;
+        });
+        record('unticked: the reset still deletes the app\'s data', reset1 && mainGone, `choice screen ${reset1}, app data gone ${mainGone}`);
+        record('…and keeps every Lite key, listed or not', kept.length === Object.keys(LITE).length, `kept: ${kept.join(', ')}`);
+        record('…unchanged', await page.evaluate((lite) => Object.entries(lite).every(([k, v]) => localStorage.getItem(k) === v), LITE), 'a Lite value changed');
+
+        // 2. Ticked (the default): Lite's data goes with everything else.
+        await seed();
+        rows = await openResetDialog();
+        record('the row is offered again while Lite data is still there', rows.some(r => r.text === words.lite && r.checked), JSON.stringify(rows));
+        await clickEl(page, 'button.btn-confirm.btn-destructive');
+        const reset2 = await waitForChoiceScreen();
+        const left = await liteKeys();
+        record('ticked: the reset deletes Lite\'s data too', reset2 && left.length === 0, `left: ${left.join(', ') || 'none'}`);
+
+        // 3. No Lite data: no Lite row, only the backup one.
+        await seed();
+        rows = await openResetDialog();
+        record('with no Lite data, the dialog has only the backup row', rows.length === 1 && rows[0].text === words.skip, JSON.stringify(rows));
+        await page.evaluate(() => document.querySelector('dialog[open] .btn-cancel')?.click());
+    } catch (e) {
+        failures.push(`harness error: ${e.message}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'factory reset: Lite data is deleted only when its row is ticked', failures };
+}
+
 // ── Journey 8b: factory reset with the app open in other tabs ───────────────
 //
 // Reported Dec 2026: with the app open in three other tabs, a factory reset in
@@ -10654,6 +10741,7 @@ const JOURNEYS = [
     { name: 'to-do stats stay in sync', fn: journeyTodoStatsSync },
     { name: 'Backup All saves where the user chooses', fn: journeyBackupButtonSaveAs },
     { name: 'factory reset repeats cleanly', fn: journeyFactoryResetRepeat },
+    { name: 'factory reset: Lite data is deleted only when its row is ticked', fn: journeyFactoryResetLiteData },
     { name: 'factory reset with the app open in other tabs', fn: journeyFactoryResetOtherTabs },
     { name: 'factory reset admits what it cannot verify', fn: journeyResetHonesty },
     { name: 'reminder settings survive the quick-actions path', fn: journeyReminderSettings },

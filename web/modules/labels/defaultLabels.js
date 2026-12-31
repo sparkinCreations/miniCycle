@@ -1527,6 +1527,9 @@ export const DEFAULT_LABELS = deepFreeze({
         factoryResetMessageWithPlugins: 'This will DELETE ALL data, settings, and progress, including everything your plugins have saved. A backup file will be saved first. Are you sure?',
         factoryResetConfirm:      'Delete Everything',
         factoryResetSkipBackup:   'Skip the backup. I understand my data cannot be recovered.',
+        // Shown only when miniCycle Lite has data on this device; ticked by
+        // default. Unticked, Lite's own list and progress outlive the reset.
+        factoryResetDeleteLite:   'Also delete miniCycle Lite data on this device',
         resetProgressMessage:     'This will reset this routine\'s cycle count and cleared tasks count to 0. History and cleared task entries will NOT be deleted. Global achievement progress will NOT be affected.',
         clearHistoryMessage:      'Are you sure you want to clear all history for this routine?',
         removeRecurringMessage:   'Are you sure you want to remove "{name}" from recurring tasks?',
