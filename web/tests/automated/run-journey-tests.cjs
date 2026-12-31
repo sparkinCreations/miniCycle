@@ -7924,9 +7924,13 @@ async function journeyRecurringUncheckWhenDue(browser, baseURL) {
 // by its place under the nearest id. Only a difference where the switched
 // page still has the old theme's word and the reloaded one the new theme's
 // counts — anything else (a clock, a rotating tip) is not a theme word.
+// Skipped: notices and the screen-reader live region. Both hold what was
+// already said (CI, Dec 2026: a tip announced a few seconds after boot sat
+// in #live-region through the switch); re-wording a past announcement is
+// not a thing to do, and the reload's region holds a different one.
 function themeWordSnapshotInPage() {
     const SKIP = new Set(['SCRIPT', 'STYLE', 'svg', 'SVG', 'path', 'TEMPLATE', 'NOSCRIPT']);
-    const skipRoots = ['notification-container', 'app-loader'];
+    const skipRoots = ['notification-container', 'app-loader', 'live-region'];
     const out = {};
     const keyOf = (el) => {
         const parts = [];
