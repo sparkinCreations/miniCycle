@@ -281,6 +281,7 @@ var BOOT_CRITICAL = [
   './modules/recurring/recurringPanelSummary.js',
   './modules/recurring/recurringSettings.js',
   './modules/recurring/recurringSettingsApplicator.js',
+  './modules/recurring/recurringUncheckIntro.js',
   './modules/recurring/recurringWatcher.js',
   // UI - remaining modules
   './modules/ui/backupRestoreManager.js',

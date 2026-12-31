@@ -482,6 +482,8 @@ export async function runRecurringPanelTests(resultsDiv) {
         const routine = rig.state.data.routine.c1;
         routine.deleteCheckedTasks = true;
         routine.tasks = [{ id: 'r', text: 'Rent', recurring: true, autoClear: { cycle: true, todo: false } }];
+        const template = routine.recurringTemplates.r;
+        template.recurringSettings = { ...(template.recurringSettings || {}), uncheckWhenDue: false };
         const panel = new RecurringPanelManager();
         const row = panel.createRecurringTaskItem(routine.recurringTemplates.r, routine);
         const label = row.querySelector('.recurring-pause-btn').getAttribute('aria-label') || '';

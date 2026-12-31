@@ -828,7 +828,8 @@ async function journeyImportReplaceSameName(browser, baseURL) {
 }
 
 // A recurring task with Clear on Reset off stays on the list through an Auto
-// Cycle reset (pinned, its schedule paused), unchecked — and its row must SAY
+// Cycle reset (pinned; with Uncheck when due switched off its schedule is
+// paused, Dec 2026), unchecked — and its row must SAY
 // unchecked. A review (Dec 2026) found the row's accessible name still read
 // "Completed" after the reset while the box, the progress and "2 remaining"
 // were right: the reset unchecked kept recurring rows without rewriting their
@@ -847,11 +848,11 @@ async function journeyPinnedRecurringReset(browser, baseURL) {
             routine.tasks = [
                 { id: 'pin-regular', text: 'Check bench supplies', completed: false, recurring: false, autoClear: { cycle: false, todo: false }, schemaVersion: 2 },
                 { id: 'pin-recurring', text: 'Restock test labels', completed: false, recurring: true, autoClear: { cycle: false, todo: false },
-                  recurringSettings: { frequency: 'daily', indefinitely: true }, schemaVersion: 2 }
+                  recurringSettings: { frequency: 'daily', indefinitely: true, uncheckWhenDue: false }, schemaVersion: 2 }
             ];
             routine.recurringTemplates = {
                 'pin-recurring': { id: 'pin-recurring', text: 'Restock test labels', recurring: true,
-                    recurringSettings: { frequency: 'daily', indefinitely: true },
+                    recurringSettings: { frequency: 'daily', indefinitely: true, uncheckWhenDue: false },
                     nextScheduledOccurrence: Date.now() + day, lastTriggeredTimestamp: null, paused: false }
             };
             return JSON.stringify(d);
