@@ -37,7 +37,7 @@
 //   • Multiple cycles, Recurring tasks, Due dates, Reminders
 //   • Theme unlocks, Gamification, Import/export, Advanced settings
 //
-// Last meaningful update: v2.115 (intentionally static thereafter)
+// Last meaningful update: v2.116 (intentionally static thereafter)
 // © 2026 sparkinCreations - https://sparkincreations.com
 // ================================================================================
 
@@ -286,7 +286,7 @@ function safeRemoveItem(key) {
 
 
 
-var currentVersion = '2.115'; 
+var currentVersion = '2.116'; 
 
 // ✅ ADD version display function
 function showVersionInfo() {
@@ -4512,7 +4512,7 @@ function handleTryFullVersion() {
 }
 
 function switchToFullVersion() {
-  var currentVersion = '2.115';
+  var currentVersion = '2.116';
 
   // Show confirmation
   showNotification(

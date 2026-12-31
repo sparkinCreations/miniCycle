@@ -1,3 +1,9 @@
+## [2.760] - 2026-12-31
+- Lite tests: remove leftover lines from the reverse-order undo case
+- Lite tests: the reverse-order undo case expects what the app rightly does
+- Lite: a finished list is never left sitting in Auto Cycle after Undo
+
+
 ## [2.759] - 2026-12-31
 - Theme switch: the recurring line and task checkboxes follow the new theme
 
