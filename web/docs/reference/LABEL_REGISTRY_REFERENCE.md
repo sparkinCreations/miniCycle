@@ -603,7 +603,7 @@ These are the foundational terms that define the app's vocabulary. A vocabulary 
 | `prefs.statsBackground` | Stats Background | modalTemplates.js | No | Label |
 | `prefs.statsText` | Stats Text | modalTemplates.js | No | Label |
 | `prefs.undoButton` | Undo | modalTemplates.js | No | Button |
-| `prefs.undoTitle` | Undo last color change | modalTemplates.js | No | Tooltip |
+| `prefs.undoTitle` | Undo last change | modalTemplates.js | No | Tooltip |
 | `prefs.resetAll` | Reset All | modalTemplates.js | No | Button |
 | `prefs.resetDefault` | Reset to default | modalTemplates.js | No | Button tooltip |
 

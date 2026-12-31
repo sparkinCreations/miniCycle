@@ -306,35 +306,59 @@ export function applyBgImage(dataUrl, mode, AppState) {
 }
 
 /**
+ * Delete the stored background image and take it off the page, without a
+ * notice. Remove Image says so itself (removeBgImage); Undo of an upload
+ * (preferencesManager.restoreBgImage) has its own "Undone".
+ * @returns {Promise<void>} rejects if the store cannot be written
+ */
+export async function clearBgImage() {
+    const db = await openBgImageDB();
+    await new Promise((resolve, reject) => {
+        const transaction = db.transaction([BG_IMAGE_STORE], 'readwrite');
+        const store = transaction.objectStore(BG_IMAGE_STORE);
+        const request = store.delete('background');
+
+        request.onsuccess = () => resolve();
+        request.onerror = () => {
+            db.close(); // Fix #70: Close on error to prevent leak
+            reject(request.error);
+        };
+
+        transaction.oncomplete = () => db.close();
+    });
+    showBgImageState(null);
+}
+
+/**
+ * Put the page in step with a background image and the Show Image setting:
+ * the picture, its display mode, and whether it shows. applyBgImage only ever
+ * ADDS the shown class, so a hidden image needs this too (Undo after Reset All
+ * left the switch on and the picture hidden until a reload, Dec 2026 audit).
+ * @param {{dataUrl: string, mode: string}|null} image - null: no picture
+ * @param {Object} [AppState] - for the Show Image setting (customColors.showBgImage)
+ * @returns {void}
+ */
+export function showBgImageState(image, AppState) {
+    const body = document.body;
+    if (!image) {
+        document.documentElement.style.removeProperty('--custom-bg-image');
+        body.classList.remove(DOM_CLASSES.HAS_BG_IMAGE, DOM_CLASSES.BG_MODE_COVER, DOM_CLASSES.BG_MODE_CENTER, DOM_CLASSES.BG_MODE_TILE);
+        updateThemeColor();
+        return;
+    }
+    applyBgImage(image.dataUrl, image.mode, AppState);
+    const customColors = AppState?.get()?.settings?.customColors || {};
+    body.classList.toggle(DOM_CLASSES.HAS_BG_IMAGE, customColors.showBgImage !== false);
+    updateThemeColor();
+}
+
+/**
  * Remove background image
  * @param {Object} deps - Dependencies { showNotification }
  */
 export async function removeBgImage(deps) {
     try {
-        // Remove from IndexedDB
-        const db = await openBgImageDB();
-        await new Promise((resolve, reject) => {
-            const transaction = db.transaction([BG_IMAGE_STORE], 'readwrite');
-            const store = transaction.objectStore(BG_IMAGE_STORE);
-            const request = store.delete('background');
-
-            request.onsuccess = () => resolve();
-            request.onerror = () => {
-                db.close(); // Fix #70: Close on error to prevent leak
-                reject(request.error);
-            };
-
-            transaction.oncomplete = () => db.close();
-        });
-
-        // Remove from body
-        const body = document.body;
-        document.documentElement.style.removeProperty('--custom-bg-image');
-        body.classList.remove(DOM_CLASSES.HAS_BG_IMAGE, DOM_CLASSES.BG_MODE_COVER, DOM_CLASSES.BG_MODE_CENTER, DOM_CLASSES.BG_MODE_TILE);
-
-        // Update status bar color (back to blue for default view)
-        updateThemeColor();
-
+        await clearBgImage();
         deps.showNotification?.(getLabel('notify.bgImageRemoved'), 'info', UI_TIMEOUTS.NOTIFICATION_SHORT);
         return true;
     } catch (error) {
@@ -459,12 +483,13 @@ export async function handleBgImageUpload(event, deps) {
 /**
  * Handle display mode change
  * @param {string} mode - The new display mode
+ * @returns {Promise<{dataUrl: string, mode: string}|null>} the image as it now is; null with no image or on failure
  */
 export async function handleBgImageModeChange(mode) {
     try {
         // Load current image
         const bgData = await loadBgImage();
-        if (!bgData) return;
+        if (!bgData) return null;
 
         // Save with new mode
         await saveBgImage(bgData.dataUrl, mode);
@@ -473,8 +498,10 @@ export async function handleBgImageModeChange(mode) {
         const body = document.body;
         body.classList.remove(DOM_CLASSES.BG_MODE_COVER, DOM_CLASSES.BG_MODE_CENTER, DOM_CLASSES.BG_MODE_TILE);
         body.classList.add(`bg-mode-${mode}`);
+        return { dataUrl: bgData.dataUrl, mode };
     } catch (error) {
         console.error('Failed to change display mode:', error);
+        return null;
     }
 }
 

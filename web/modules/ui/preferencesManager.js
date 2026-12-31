@@ -192,6 +192,22 @@ function generatePatternSvg(hexColor, opacity = DEFAULT_PATTERN_OPACITY) {
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
+/**
+ * The settings Personalization changes outside customColors, so each undo
+ * step holds them too: the completion feedback (Reset All resets it) and the
+ * checkmark style.
+ */
+const UNDO_SETTING_KEYS = ['cycleCompletionToast', 'disableCompletionAnimation', 'disableCompletionToast', 'checkmarkStyle'];
+
+/**
+ * One undo step: everything Personalization controls, as it was before a change.
+ * @typedef {Object} PreferencesUndoStep
+ * @property {Object} customColors - a copy of settings.customColors (its values are flat)
+ * @property {Object} settings - UNDO_SETTING_KEYS → value (undefined: not set)
+ * @property {Array<{pluginId: string, settingId: string, value: boolean}>} plugins - the Layout plugin switches
+ * @property {{dataUrl: string, mode: string}|null|undefined} bgImage - the picture (null: none; undefined: not read)
+ */
+
 // Map input IDs to settings keys and CSS properties
 const COLOR_MAP = {
     'pref-app-bg': {
@@ -381,10 +397,14 @@ export class PreferencesManager {
         this._initialized = false;
         this.modal = null;
         this.colorInputs = {};
+        /** @type {PreferencesUndoStep[]} this visit's changes, oldest first (see UNDO FUNCTIONALITY) */
         this.undoStack = [];
         this.maxUndoSteps = PREFERENCES.MAX_UNDO_STEPS;
-        /** Plugin switch values at each undo snapshot, keyed by the snapshot (it is a customColors copy and must stay one). */
-        this._pluginUndo = new WeakMap();
+        /** The control a drag is under way on (a colour picker, the opacity slider): its later input events join the step it opened. */
+        this._undoGesture = null;
+        /** The background image as stored, read when the window opens: undefined until then, null for none. Replaced, never mutated, so undo steps share one copy until it changes. */
+        this._bgImage = undefined;
+        this._undoing = false;
     }
 
     /**
@@ -581,6 +601,10 @@ export class PreferencesManager {
                 this.colorInputs[inputId] = input;
                 input._changeHandler = (e) => this.handleColorChange(inputId, e.target.value);
                 safeAdd(input, 'input', input._changeHandler);
+                // The picker fires input all through a drag and change once at
+                // the end: one drag, one undo step.
+                input._commitHandler = () => this.endUndoGesture(inputId);
+                safeAdd(input, 'change', input._commitHandler);
             }
         });
 
@@ -590,6 +614,8 @@ export class PreferencesManager {
             this.colorInputs['pref-pattern-color'] = patternColorInput;
             patternColorInput._changeHandler = (e) => this.handlePatternColorChange(e.target.value);
             safeAdd(patternColorInput, 'input', patternColorInput._changeHandler);
+            patternColorInput._commitHandler = () => this.endUndoGesture(DOM_IDS.PREF_PATTERN_COLOR);
+            safeAdd(patternColorInput, 'change', patternColorInput._commitHandler);
         }
 
         // Pattern opacity slider
@@ -603,6 +629,8 @@ export class PreferencesManager {
                 this.handlePatternOpacityChange(percent);
             };
             safeAdd(patternOpacitySlider, 'input', patternOpacitySlider._inputHandler);
+            patternOpacitySlider._commitHandler = () => this.endUndoGesture(DOM_IDS.PREF_PATTERN_OPACITY);
+            safeAdd(patternOpacitySlider, 'change', patternOpacitySlider._commitHandler);
         }
 
     }
@@ -759,6 +787,7 @@ export class PreferencesManager {
         const bgImageVisibleToggle = _deps.getElementById(DOM_IDS.TOGGLE_BG_IMAGE_VISIBLE);
         if (bgImageVisibleToggle) {
             bgImageVisibleToggle._changeHandler = (e) => {
+                this.recordUndoStep();
                 _bgImageModule.handleBgImageVisibleToggle(e.target.checked, _deps.AppState);
                 this.updatePreview();
             };
@@ -769,6 +798,7 @@ export class PreferencesManager {
                 toggleSwitch._clickHandler = (e) => {
                     if (e.target !== bgImageVisibleToggle) {
                         bgImageVisibleToggle.checked = !bgImageVisibleToggle.checked;
+                        this.recordUndoStep();
                         _bgImageModule.handleBgImageVisibleToggle(bgImageVisibleToggle.checked, _deps.AppState);
                         this.updatePreview();
                     }
@@ -849,6 +879,7 @@ export class PreferencesManager {
         const toastSelect = _deps.getElementById(DOM_IDS.PREF_TOAST_SELECT);
         if (toastSelect) {
             toastSelect._changeHandler = (e) => {
+                this.recordUndoStep();
                 _deps.AppState?.update?.(state => {
                     state.settings.cycleCompletionToast = e.target.value;
                 });
@@ -864,6 +895,7 @@ export class PreferencesManager {
             const toggle = _deps.getElementById(toggleId);
             if (!toggle) return;
             const save = () => {
+                this.recordUndoStep();
                 _deps.AppState?.update?.(state => {
                     state.settings[settingKey] = !toggle.checked;
                 });
@@ -994,12 +1026,18 @@ export class PreferencesManager {
             safeAdd(bgImageUploadBtn, 'click', bgImageUploadBtn._clickHandler);
 
             bgImageUpload._changeHandler = async (e) => {
+                // The step is the state BEFORE the upload (the picture it
+                // replaces, or none), kept only once the new one is stored.
+                const before = this.captureUndoStep();
                 const result = await _bgImageModule.handleBgImageUpload(e, {
                     AppState: _deps.AppState,
                     showNotification: _deps.showNotification,
                     getElementById: _deps.getElementById
                 });
                 if (result) {
+                    this.pushToUndoStack(before);
+                    this._bgImage = { dataUrl: result.dataUrl, mode: result.mode };
+                    this.updateUndoButton();
                     _bgImageModule.updateBgImageUI(result.dataUrl, result.mode, _deps.AppState, { getElementById: _deps.getElementById });
                     this.updatePreview();
                 }
@@ -1009,8 +1047,14 @@ export class PreferencesManager {
 
         if (bgImageRemoveBtn) {
             bgImageRemoveBtn._clickHandler = async () => {
+                // The step keeps the picture (in memory, this visit), so
+                // Undo can store it again.
+                const before = this.captureUndoStep();
                 const removed = await _bgImageModule.removeBgImage({ showNotification: _deps.showNotification });
                 if (removed) {
+                    this.pushToUndoStack(before);
+                    this._bgImage = null;
+                    this.updateUndoButton();
                     _bgImageModule.updateBgImageUI(null, 'cover', _deps.AppState, { getElementById: _deps.getElementById });
                     this.updatePreview();
                 }
@@ -1019,7 +1063,15 @@ export class PreferencesManager {
         }
 
         if (bgImageMode) {
-            bgImageMode._changeHandler = (e) => _bgImageModule.handleBgImageModeChange(e.target.value);
+            bgImageMode._changeHandler = async (e) => {
+                const before = this.captureUndoStep();
+                const image = await _bgImageModule.handleBgImageModeChange(e.target.value);
+                if (image) {
+                    this.pushToUndoStack(before);
+                    this._bgImage = image;
+                    this.updateUndoButton();
+                }
+            };
             safeAdd(bgImageMode, 'change', bgImageMode._changeHandler);
         }
 
@@ -1091,6 +1143,11 @@ export class PreferencesManager {
     async openModal({ section } = {}) {
         if (!this.modal) return;
 
+        // Each visit starts its own history (a step from an earlier visit
+        // would overwrite whatever changed since). Not when already open: the
+        // Plugins window's Settings link reopens it to reveal a section.
+        if (!this.modal.open) this.resetUndoHistory();
+
         _deps.hideMainMenu?.();
         this.updateThemeNotice();
         this.loadSavedColors();
@@ -1102,6 +1159,7 @@ export class PreferencesManager {
 
         // Refresh background image UI
         const bgData = await _bgImageModule.loadBgImage();
+        if (this.undoStack.length === 0) this._bgImage = bgData ? { dataUrl: bgData.dataUrl, mode: bgData.mode } : null;
         _bgImageModule.updateBgImageUI(bgData?.dataUrl || null, bgData?.mode || 'cover', _deps.AppState, { getElementById: _deps.getElementById });
 
         this.modal._previousFocus = _deps.getActiveElement();
@@ -1344,8 +1402,8 @@ export class PreferencesManager {
         const config = COLOR_MAP[inputId];
         if (!config) return;
 
-        // Save current state for undo before changing
-        this.pushToUndoStack();
+        // Save current state for undo before changing (one step per drag)
+        this.recordUndoStep(inputId);
 
         // Save to appState — and record that this is the user's own pick, not a
         // quick preset (applyCustomColors adds the footer strip for those).
@@ -1368,6 +1426,7 @@ export class PreferencesManager {
      * @param {boolean} visible - Whether the checkbox fill should be visible
      */
     handleCheckboxFillToggle(visible) {
+        this.recordUndoStep();
 
         // Save to appState
         if (_deps.AppState) {
@@ -1399,6 +1458,7 @@ export class PreferencesManager {
      * @param {boolean} visible - Whether the incomplete checkbox should be visible
      */
     handleCheckboxIncompleteToggle(visible) {
+        this.recordUndoStep();
 
         // Save to appState
         if (_deps.AppState) {
@@ -1430,6 +1490,7 @@ export class PreferencesManager {
      * @param {boolean} visible - Whether the background pattern should be visible
      */
     handleBackgroundPatternToggle(visible) {
+        this.recordUndoStep();
 
         // Save to appState
         if (_deps.AppState) {
@@ -1457,6 +1518,7 @@ export class PreferencesManager {
      * @param {boolean} solid - Whether the background should be solid
      */
     handleSolidBgToggle(key, solid) {
+        this.recordUndoStep();
         if (_deps.AppState) {
             _deps.AppState.update(state => {
                 if (!state.settings.customColors) {
@@ -1480,10 +1542,9 @@ export class PreferencesManager {
      * @returns {void}
      */
     setCornerButtonOption(key, value) {
-        this.pushToUndoStack();
+        this.recordUndoStep();
         this.saveColor(key, value);
         this.applyCustomColors();
-        this.updateUndoButton();
     }
 
     /**
@@ -1491,6 +1552,7 @@ export class PreferencesManager {
      * @param {boolean} visible - Whether the help window should be visible
      */
     handleHelpWindowToggle(visible) {
+        this.recordUndoStep();
         applyHelpWindowVisibility(visible, _deps.AppState);
         this.updatePreview();
     }
@@ -1554,11 +1616,16 @@ export class PreferencesManager {
      */
     async handlePluginSettingToggle(input) {
         const wanted = input.checked;
+        const before = this.captureUndoStep();      // reads the stored values, not the flipped switch
         const controller = _deps.pluginController?.();
         const result = controller
             ? await controller.setSetting(input.dataset.pluginId, input.dataset.pluginSetting, wanted)
             : PLUGIN_RESULT.NOT_SAVED;
-        if (result === PLUGIN_RESULT.OK) return;
+        if (result === PLUGIN_RESULT.OK) {
+            this.pushToUndoStack(before);
+            this.updateUndoButton();
+            return;
+        }
         input.checked = !wanted;
         _deps.showNotification?.(getLabel('notify.pluginNotSaved'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
     }
@@ -1594,6 +1661,7 @@ export class PreferencesManager {
      * @param {boolean} visible - Whether the quick actions panel should be visible
      */
     handleQuickActionsToggle(visible) {
+        this.recordUndoStep();
         applyQuickActionsVisibility(visible, _deps.AppState);
         this.updatePreview();
     }
@@ -1622,6 +1690,7 @@ export class PreferencesManager {
      * @param {string} color - The hex color value
      */
     handlePatternColorChange(color) {
+        this.recordUndoStep(DOM_IDS.PREF_PATTERN_COLOR);
 
         // Save to appState
         if (_deps.AppState) {
@@ -1647,6 +1716,7 @@ export class PreferencesManager {
      * @param {number} percent - Opacity percentage (1-25)
      */
     handlePatternOpacityChange(percent) {
+        this.recordUndoStep(DOM_IDS.PREF_PATTERN_OPACITY);
 
         // Save to appState
         if (_deps.AppState) {
@@ -2104,6 +2174,15 @@ export class PreferencesManager {
     }
 
     /**
+     * Show the stored checkmark style in its dropdown (after Undo).
+     * @returns {void}
+     */
+    syncCheckmarkStyleSelect() {
+        const select = _deps.getElementById(DOM_IDS.CHECKMARK_STYLE_OPTIONS);
+        if (select) select.value = _deps.AppState?.get()?.settings?.checkmarkStyle || CHECKMARK_DEFAULT;
+    }
+
+    /**
      * Initialize checkmark style dropdown in preferences modal
      */
     initCheckmarkStyleOptions() {
@@ -2133,6 +2212,7 @@ export class PreferencesManager {
         // Bind change handler
         select._changeHandler = () => {
             const style = select.value;
+            this.recordUndoStep();
 
             // Save to AppState
             _deps.AppState?.update(state => {
@@ -2398,17 +2478,45 @@ export class PreferencesManager {
     // =========================================================================
     // UNDO FUNCTIONALITY
     // =========================================================================
+    //
+    // One step per change made in this window (Dec 2026 audit, the owner's ask):
+    // - every control records one, switches, selects and the background image
+    //   included (only colours did; a switch rode along with the colour step
+    //   before it, so one Undo took back both);
+    // - a drag of a colour picker or the opacity slider is ONE step, however many
+    //   input events it fires (one drag filled all 20 steps);
+    // - each step holds everything the window controls (UNDO_SETTING_KEYS, the
+    //   plugin switches and the picture), so Undo after Reset All puts back the
+    //   completion feedback too, and a removed or replaced picture comes back;
+    // - the history starts empty each time the window opens: it covers this
+    //   visit only, so it cannot overwrite a change made elsewhere since (it
+    //   turned Settings' Help Window switch back on).
 
     /**
-     * Push current state to undo stack
+     * Everything Personalization controls, as it is now.
+     * @returns {PreferencesUndoStep}
      */
-    pushToUndoStack() {
-        const state = _deps.AppState?.get();
-        const customColors = state?.settings?.customColors || {};
-        const snapshot = { ...customColors };
+    captureUndoStep() {
+        const settings = _deps.AppState?.get()?.settings || {};
+        const values = {};
+        UNDO_SETTING_KEYS.forEach(key => { values[key] = settings[key]; });
+        return {
+            customColors: { ...(settings.customColors || {}) },
+            settings: values,
+            plugins: this.readPluginSettings(),
+            bgImage: this._bgImage
+        };
+    }
 
-        this.undoStack.push(snapshot);
-        this._pluginUndo.set(snapshot, this.readPluginSettings());
+    /**
+     * Push a step (by default, the state as it is now) onto the undo stack.
+     * Ends any drag in progress, so the next input event opens a new step.
+     * @param {PreferencesUndoStep} [step]
+     * @returns {void}
+     */
+    pushToUndoStack(step = this.captureUndoStep()) {
+        this._undoGesture = null;
+        this.undoStack.push(step);
 
         // Limit stack size
         if (this.undoStack.length > this.maxUndoSteps) {
@@ -2417,30 +2525,106 @@ export class PreferencesManager {
     }
 
     /**
-     * Undo the last color change
+     * Record the state before a change the user is making. With a gesture
+     * key (the control a drag is on), the input events of one drag make one
+     * step: only the first records, until the control's change event
+     * (endUndoGesture) or any other step.
+     * @param {string|null} [gesture]
+     * @returns {void}
      */
-    undoLastChange() {
-        if (this.undoStack.length === 0) return;
-
-        const previousState = this.undoStack.pop();
-
-        if (_deps.AppState) {
-            _deps.AppState.update(state => {
-                state.settings.customColors = previousState;
-            });
-        }
-        const pluginSettings = this._pluginUndo.get(previousState);
-        if (pluginSettings) this.restorePluginSettings(pluginSettings);
-
-        this.loadSavedColors();
-        this.updatePreview();
-
-        if (this.isDefaultTheme()) {
-            this.applyCustomColors();
-        }
-
+    recordUndoStep(gesture = null) {
+        if (gesture && gesture === this._undoGesture) return;
+        this.pushToUndoStack();
+        this._undoGesture = gesture;
         this.updateUndoButton();
+    }
+
+    /**
+     * A drag ended (the control's change event): its next input starts a new step.
+     * @param {string} gesture
+     * @returns {void}
+     */
+    endUndoGesture(gesture) {
+        if (this._undoGesture === gesture) this._undoGesture = null;
+    }
+
+    /**
+     * Start this visit's history empty (the window opening).
+     * @returns {void}
+     */
+    resetUndoHistory() {
+        this.undoStack = [];
+        this._undoGesture = null;
+        this.updateUndoButton();
+    }
+
+    /**
+     * Undo the last change: put back everything the step holds and redraw the
+     * page and the window from it.
+     * @returns {Promise<void>}
+     */
+    async undoLastChange() {
+        if (this.undoStack.length === 0 || this._undoing) return;
+        this._undoing = true;
+        const step = this.undoStack.pop();
+        this._undoGesture = null;
+        let pictureFailed = false;
+        try {
+            _deps.AppState?.update(state => {
+                state.settings.customColors = { ...step.customColors };
+                UNDO_SETTING_KEYS.forEach(key => {
+                    if (step.settings[key] === undefined) delete state.settings[key];
+                    else state.settings[key] = step.settings[key];
+                });
+            }, true);
+            await this.restorePluginSettings(step.plugins);
+            pictureFailed = !(await this.restoreBgImage(step.bgImage));
+
+            this.loadSavedColors();
+            this.syncCheckmarkStyleSelect();
+            this.applyCheckmarkStyle();
+            if (this.isPatternCustomizable()) this.applyPatternWithCurrentSettings();
+            this.updatePreview();
+            if (this.isDefaultTheme()) {
+                this.applyCustomColors();
+            }
+        } finally {
+            this._undoing = false;
+            this.updateUndoButton();
+        }
+        if (pictureFailed) {
+            _deps.showNotification?.(getLabel('notify.bgImageUndoFailed'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
+            return;
+        }
         _deps.showNotification?.(getLabel('notify.undone'), 'info', UI_TIMEOUTS.NOTIFICATION_BRIEF);
+    }
+
+    /**
+     * Put the background image back as a step had it: store it again (Undo
+     * of Remove Image, or of an upload that replaced it), delete it (Undo of
+     * the first upload), and show it or not per Show Image.
+     * @param {{dataUrl: string, mode: string}|null|undefined} image - undefined: the step never read it, leave it alone
+     * @returns {Promise<boolean>} false if the store could not be written
+     */
+    async restoreBgImage(image) {
+        if (image === undefined || !_bgImageModule) return true;
+        const now = this._bgImage;
+        const same = (image?.dataUrl || null) === (now?.dataUrl || null) && (image?.mode || null) === (now?.mode || null);
+        try {
+            if (!same) {
+                if (image) await _bgImageModule.saveBgImage(image.dataUrl, image.mode);
+                else await _bgImageModule.clearBgImage();
+                this._bgImage = image;
+            }
+        } catch (error) {
+            console.error('Undo could not put the background image back:', error);
+            return false;
+        } finally {
+            const shown = this._bgImage || null;
+            _bgImageModule.showBgImageState(shown, _deps.AppState);
+            _bgImageModule.updateBgImageUI(shown?.dataUrl || null, shown?.mode || 'cover', _deps.AppState, { getElementById: _deps.getElementById });
+        }
+        return true;
     }
 
     /**

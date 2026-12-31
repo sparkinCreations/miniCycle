@@ -834,11 +834,126 @@ export async function runPreferencesManagerTests(resultsDiv) {
             if (controller.values.showStrip !== false) throw new Error('Reset did not switch it off');
             if (host.querySelector('input[data-plugin-setting="showStrip"]').checked) throw new Error('the redrawn switch is still on');
             const snapshot = manager.undoStack[manager.undoStack.length - 1];
-            await manager.restorePluginSettings(manager._pluginUndo.get(snapshot));
+            await manager.restorePluginSettings(snapshot.plugins);
             if (controller.values.showStrip !== true) throw new Error('Undo did not bring it back');
             if (!host.querySelector('input[data-plugin-setting="showStrip"]').checked) throw new Error('the redrawn switch is off');
             if (controller.calls.join() !== 'taskTimer.showStrip=false,taskTimer.showStrip=true') throw new Error(`calls: ${controller.calls.join()}`);
         } finally { host.remove(); }
+    });
+
+    // === UNDO: ONE STEP PER CHANGE, EVERYTHING THE WINDOW CONTROLS (Dec 2026 audit) ===
+    // The page redraws (loadSavedColors, applyCustomColors…) are stubbed: these
+    // pin what is recorded and restored; the journey checks the screen.
+    function undoManager(settings = {}) {
+        const state = { settings: { customColors: {}, ...settings }, appState: { activeRoutineId: 'r1' } };
+        const notices = [];
+        mod.setPreferencesManagerDependencies({
+            AppState: { get: () => state, update: (fn) => fn(state), isReady: () => true },
+            getElementById: () => null,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            getBody: () => document.createElement('div'),
+            showNotification: (message, type) => notices.push({ message, type }),
+            pluginController: null
+        });
+        const manager = new mod.PreferencesManager();
+        ['loadSavedColors', 'updatePreview', 'applyCustomColors', 'applyPatternWithCurrentSettings', 'applyCheckmarkStyle', 'syncCheckmarkStyleSelect', 'updatePatternControlsVisibility', 'renderPluginSettings']
+            .forEach(name => { manager[name] = () => {}; });
+        manager.isDefaultTheme = () => true;
+        manager.isPatternCustomizable = () => true;
+        return { state, manager, notices };
+    }
+
+    await test('Undo: one drag of a colour picker is one step, and Undo returns to where it started', async () => {
+        const { state, manager } = undoManager();
+        manager.handleColorChange('pref-title-bg', '#123456');
+        manager.endUndoGesture('pref-title-bg');
+        for (let i = 0; i < 25; i++) manager.handleColorChange('pref-app-bg', `#2000${String(i).padStart(2, '0')}`);
+        manager.endUndoGesture('pref-app-bg');
+        if (manager.undoStack.length !== 2) throw new Error(`two changes should be two steps, got ${manager.undoStack.length}`);
+        await manager.undoLastChange();
+        if (state.settings.customColors.appBg !== undefined) throw new Error(`the drag should be undone in one press, appBg=${state.settings.customColors.appBg}`);
+        if (state.settings.customColors.titleBg !== '#123456') throw new Error('the change before the drag must still be there');
+        await manager.undoLastChange();
+        if (state.settings.customColors.titleBg !== undefined) throw new Error('the earlier change should be undoable too');
+    });
+
+    await test('Undo: a second drag on the same picker, after it was let go, is a step of its own', () => {
+        const { manager } = undoManager();
+        manager.handleColorChange('pref-app-bg', '#111111');
+        manager.handleColorChange('pref-app-bg', '#222222');
+        manager.endUndoGesture('pref-app-bg');
+        manager.handleColorChange('pref-app-bg', '#333333');
+        if (manager.undoStack.length !== 2) throw new Error(`got ${manager.undoStack.length} steps`);
+        manager.handlePatternOpacityChange(10);
+        manager.handlePatternOpacityChange(12);
+        if (manager.undoStack.length !== 3) throw new Error(`a drag on another control starts its own step, got ${manager.undoStack.length}`);
+    });
+
+    await test('Undo: every switch and select records a step of its own', async () => {
+        const { DOM_CLASSES } = await import(`../modules/core/constants.js?v=${cacheBuster}`);
+        const { manager } = undoManager();
+        const changes = [
+            () => manager.handleCheckboxFillToggle(false),
+            () => manager.handleCheckboxIncompleteToggle(false),
+            () => manager.handleBackgroundPatternToggle(false),
+            () => manager.handleSolidBgToggle('solidListBg', true),
+            () => manager.handleHelpWindowToggle(false),
+            () => manager.handleQuickActionsToggle(false),
+            () => manager.handlePatternColorChange('#00aa00'),
+            () => manager.setCornerButtonOption('cornerBtnLabels', false)
+        ];
+        try {
+            changes.forEach((change, i) => {
+                change();
+                if (manager.undoStack.length !== i + 1) throw new Error(`change ${i + 1} recorded no step (stack ${manager.undoStack.length})`);
+            });
+        } finally {
+            // The panel switches set classes on the real body: leave this page as it was.
+            document.body.classList.remove(DOM_CLASSES.HIDE_HELP_WINDOW, DOM_CLASSES.HIDE_QUICK_ACTIONS);
+        }
+    });
+
+    await test('Undo: after a colour and then a switch, Undo takes back only the switch', async () => {
+        const { state, manager } = undoManager();
+        manager.handleColorChange('pref-task-bg', '#ff0000');
+        manager.handleCheckboxFillToggle(false);
+        await manager.undoLastChange();
+        if (state.settings.customColors.showCheckboxFill === false) throw new Error('the switch should be back on');
+        if (state.settings.customColors.taskBg !== '#ff0000') throw new Error(`the colour must stay, got ${state.settings.customColors.taskBg}`);
+    });
+
+    await test('Undo: a step holds the completion feedback and checkmark style, and Undo puts them back', async () => {
+        const { state, manager } = undoManager({ cycleCompletionToast: 'greatJob', disableCompletionAnimation: true, checkmarkStyle: 'minimal' });
+        manager.pushToUndoStack();                  // what Reset All does first
+        state.settings.cycleCompletionToast = 'default';
+        state.settings.disableCompletionAnimation = false;
+        state.settings.disableCompletionToast = false;
+        state.settings.checkmarkStyle = 'circle';
+        await manager.undoLastChange();
+        if (state.settings.cycleCompletionToast !== 'greatJob') throw new Error(`toast: ${state.settings.cycleCompletionToast}`);
+        if (state.settings.disableCompletionAnimation !== true) throw new Error('animation setting not put back');
+        if ('disableCompletionToast' in state.settings) throw new Error('a setting that was not set before should be unset again');
+        if (state.settings.checkmarkStyle !== 'minimal') throw new Error(`checkmark: ${state.settings.checkmarkStyle}`);
+    });
+
+    await test('Undo: the history keeps the last steps only, and a new visit starts it empty', () => {
+        const { manager } = undoManager();
+        for (let i = 0; i < manager.maxUndoSteps + 5; i++) manager.handleCheckboxFillToggle(i % 2 === 0);
+        if (manager.undoStack.length !== manager.maxUndoSteps) throw new Error(`capped at ${manager.maxUndoSteps}, got ${manager.undoStack.length}`);
+        manager.resetUndoHistory();
+        if (manager.undoStack.length !== 0) throw new Error('the history should be empty');
+    });
+
+    await test('Undo: says Undone, and does nothing with an empty history', async () => {
+        const { getLabel } = await import('../modules/labels/labelResolver.js');
+        const { state, manager, notices } = undoManager();
+        await manager.undoLastChange();
+        if (notices.length) throw new Error('nothing to undo, nothing to say');
+        manager.handleSolidBgToggle('solidStatsBg', true);
+        state.settings.customColors.solidStatsBg = true;
+        await manager.undoLastChange();
+        if (!notices.some(n => n.message === getLabel('notify.undone'))) throw new Error(`notices: ${JSON.stringify(notices)}`);
     });
 
     // ============================================

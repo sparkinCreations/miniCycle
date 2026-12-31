@@ -29,6 +29,36 @@ miniCycle's undo/redo system is a **per-cycle, state-based snapshot system** wit
 
 ---
 
+## Personalization's own Undo
+
+The Personalization window has a separate, simpler Undo (`PreferencesManager`
+in `modules/ui/preferencesManager.js`, the UNDO FUNCTIONALITY section). It is
+not part of the per-routine system above: it is in memory only, and covers one
+visit to the window.
+
+- **One step per change.** Every control records one (`recordUndoStep()`):
+  colours, switches, selects, the checkmark style, the plugin switches, and the
+  background image (upload, Remove Image, display mode, Show Image).
+- **A drag is one step.** A colour picker or the opacity slider fires `input`
+  all through a drag; the first one records, and the control's `change` event
+  (`endUndoGesture()`) ends the drag. One drag used to fill all 20 steps.
+- **A step holds everything the window controls** (`captureUndoStep()`):
+  `settings.customColors`, the keys in `UNDO_SETTING_KEYS` (completion feedback,
+  checkmark style), the plugin switches, and the picture. Undo puts all of it
+  back and redraws the page from it, so Undo after Reset All is whole.
+- **Pictures can be undone.** The picture (`{ dataUrl, mode }`) is kept in
+  memory in each step and shared between steps until it changes, so Undo of
+  Remove Image, or of a new picture over an old one, stores the earlier one in
+  IndexedDB again (`restoreBgImage()`).
+- **Each visit starts empty** (`resetUndoHistory()` on open). A step from an
+  earlier visit would overwrite whatever changed since, such as the Settings
+  window's Help Window switch.
+
+Found by the Dec 2026 audit; `preferencesManager.tests.js` (the "Undo:" tests)
+and the *Personalization Undo* journey pin each point.
+
+---
+
 ## Architecture Diagram
 
 ```

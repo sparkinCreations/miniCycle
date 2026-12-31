@@ -8047,6 +8047,145 @@ async function journeyThemeSwitchLeavesNoStaleWords(browser, baseURL) {
     return { name: 'a live theme switch leaves no label in the old theme\'s words', failures };
 }
 
+// Personalization's Undo (Dec 2026 audit, the owner's ask): one step per
+// change, a drag is one step, a switch is a step of its own, a step holds
+// everything the window controls (Reset All's completion feedback, the
+// picture), Remove Image can be undone, and each visit starts its own history
+// so Undo never overwrites a change made in Settings since. Through the real
+// window, a real upload and the Settings window's own switch.
+function journeyPng(rgb) {
+    const zlib = require('zlib');
+    const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+    const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const chunk = (type, data) => {
+        const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+        const body = Buffer.concat([Buffer.from(type), data]);
+        const sum = Buffer.alloc(4); sum.writeUInt32BE(crc(body));
+        return Buffer.concat([len, body, sum]);
+    };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(32, 0); ihdr.writeUInt32BE(32, 4); ihdr[8] = 8; ihdr[9] = 2;
+    const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(32).fill(rgb).flat())]);
+    return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(Buffer.concat(Array(32).fill(row)))), chunk('IEND', Buffer.alloc(0))]);
+}
+
+async function journeyPersonalizationUndo(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done' });
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        await page.waitForTimeout(800);
+        const open = () => page.evaluate(async () => {
+            document.querySelectorAll('dialog[open]').forEach(d => d.close());
+            document.getElementById('open-preferences').click();
+            await new Promise(r => setTimeout(r, 600));
+        });
+        const close = () => page.evaluate(async () => { document.getElementById('close-preferences-btn')?.click(); await new Promise(r => setTimeout(r, 400)); });
+        const settled = () => page.waitForTimeout(700);
+        const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleData')).settings);
+        const undo = () => page.evaluate(async () => {
+            const b = document.getElementById('preferences-undo');
+            if (b.disabled) return false;
+            b.click();
+            await new Promise(r => setTimeout(r, 400));
+            return true;
+        });
+        const setSwitch = (id, on) => page.evaluate(({ id, on }) => { const i = document.getElementById(id); i.checked = on; i.dispatchEvent(new Event('change', { bubbles: true })); }, { id, on });
+        const picture = () => page.evaluate(async () => {
+            const db = await new Promise((res, rej) => { const r = indexedDB.open('miniCycleBackgroundDB'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+            const names = [...db.objectStoreNames];
+            const rec = names.length ? await new Promise(res => { const q = db.transaction(names[0], 'readonly').objectStore(names[0]).get('background'); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }) : null;
+            db.close();
+            return { stored: rec ? rec.dataUrl : null, shown: document.body.classList.contains('has-bg-image') };
+        });
+
+        await open();
+        // A drag: input all the way through, change once when let go.
+        await page.evaluate(() => { const i = document.getElementById('pref-title-bg'); i.value = '#123456'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
+        await page.evaluate(() => {
+            const i = document.getElementById('pref-app-bg');
+            for (let n = 0; n < 25; n++) { i.value = `#20${String(n).padStart(2, '0')}40`; i.dispatchEvent(new Event('input', { bubbles: true })); }
+            i.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        await settled();
+        await undo(); await settled();
+        let s = await stored();
+        record('one drag of a colour picker is one Undo', !s.customColors.appBg && s.customColors.titleBg === '#123456', `appBg=${s.customColors.appBg}, titleBg=${s.customColors.titleBg}`);
+
+        // A switch after a colour: Undo takes back the switch only.
+        await setSwitch('toggle-checkbox-fill', false); await settled();
+        await undo(); await settled();
+        s = await stored();
+        const fillShown = await page.evaluate(() => document.getElementById('toggle-checkbox-fill').checked);
+        record('a switch is a step of its own: Undo turns it back and keeps the colour before it',
+            s.customColors.showCheckboxFill !== false && fillShown && s.customColors.titleBg === '#123456', JSON.stringify({ fill: s.customColors.showCheckboxFill, fillShown, titleBg: s.customColors.titleBg }));
+
+        // Reset All, then Undo: the completion feedback and the picture come back too.
+        await page.setInputFiles('#bg-image-upload', { name: 'one.png', mimeType: 'image/png', buffer: journeyPng([200, 80, 40]) });
+        await page.waitForFunction(() => document.body.classList.contains('has-bg-image'), null, { timeout: 15000 }).catch(() => {});
+        await settled();
+        const first = await picture();
+        await page.evaluate(() => { const sel = document.getElementById('pref-toast-select'); sel.value = [...sel.options].map(o => o.value).find(v => v !== sel.value); sel.dispatchEvent(new Event('change', { bubbles: true })); });
+        await setSwitch('toggle-completion-animation', false);
+        await settled();
+        const before = await stored();
+        await page.evaluate(() => document.getElementById('preferences-reset-all').click()); await settled();
+        await undo(); await settled();
+        s = await stored();
+        const afterReset = await picture();
+        record('Undo after Reset All puts the completion feedback back',
+            s.cycleCompletionToast === before.cycleCompletionToast && s.disableCompletionAnimation === true, `toast ${before.cycleCompletionToast} → ${s.cycleCompletionToast}, animation off ${s.disableCompletionAnimation}`);
+        record('…and shows the picture again', !!first.stored && afterReset.shown && afterReset.stored === first.stored, JSON.stringify({ shown: afterReset.shown, same: afterReset.stored === first.stored }));
+
+        // Remove Image, then Undo: stored and shown again.
+        await page.evaluate(() => document.getElementById('bg-image-remove-btn').click()); await settled();
+        const removed = await picture();
+        await undo(); await settled();
+        const restored = await picture();
+        record('Remove Image can be undone: the picture is stored and shown again',
+            !removed.stored && restored.stored === first.stored && restored.shown, JSON.stringify({ removed: !!removed.stored, back: restored.stored === first.stored, shown: restored.shown }));
+
+        // A new picture over the old one, then Undo: the old one again.
+        await page.setInputFiles('#bg-image-upload', { name: 'two.png', mimeType: 'image/png', buffer: journeyPng([20, 120, 200]) });
+        await page.waitForTimeout(1500);
+        const second = await picture();
+        await undo(); await settled();
+        const backToFirst = await picture();
+        record('Undo of a new picture puts the one it replaced back', second.stored && second.stored !== first.stored && backToFirst.stored === first.stored, JSON.stringify({ replaced: second.stored !== first.stored, back: backToFirst.stored === first.stored }));
+
+        // Each visit starts its own history: Undo cannot overwrite Settings.
+        await close();
+        await page.evaluate(async () => {
+            document.getElementById('open-settings')?.click();
+            await new Promise(r => setTimeout(r, 600));
+            const t = document.getElementById('settings-toggle-help-window');
+            if (t) { t.checked = false; t.dispatchEvent(new Event('change', { bubbles: true })); }
+            await new Promise(r => setTimeout(r, 300));
+            document.querySelectorAll('dialog[open]').forEach(d => d.close());
+        });
+        await settled();
+        await open();
+        const fresh = await page.evaluate(() => ({ disabled: document.getElementById('preferences-undo').disabled, title: document.getElementById('preferences-undo').title }));
+        s = await stored();
+        record('reopened, the window starts its own history (Undo is off)', fresh.disabled === true, JSON.stringify(fresh));
+        record('…so the Help Window choice made in Settings stays', s.customColors.showHelpWindow === false, `showHelpWindow=${s.customColors.showHelpWindow}`);
+        const undoTitle = await page.evaluate(async () => {
+            const v = document.querySelector('script[src*="version.js"]')?.src.split('v=')[1];
+            const m = await import(`/modules/labels/labelResolver.js${v ? `?v=${v}` : ''}`);
+            return m.getLabel('prefs.undoTitle');
+        });
+        record('the Undo tooltip names any change, not only colours', fresh.title === undoTitle && !/color/i.test(fresh.title), fresh.title);
+    } finally {
+        await context.close();
+    }
+    return { name: 'Personalization Undo: one step per change, everything comes back, pictures included', failures };
+}
+
 // The recurring line ("1 task set to recurring") and each task checkbox's
 // accessible name ("Mark task … as complete") name the theme's noun; a theme
 // switch left both in the previous theme's word until a reload (the owner's
@@ -10472,6 +10611,7 @@ const JOURNEYS = [
     { name: 'a notice a reload cut off comes back for 10 seconds; one about the reload does not', fn: journeyInterruptedNoticeComesBack },
     { name: 'a theme switch relabels the recurring line and the task checkboxes at once', fn: journeyThemeSwitchRelabelsRecurringAndCheckboxes },
     { name: 'a live theme switch leaves no label in the old theme\'s words', fn: journeyThemeSwitchLeavesNoStaleWords },
+    { name: 'Personalization Undo: one step per change, everything comes back, pictures included', fn: journeyPersonalizationUndo },
     { name: 'a recurring task still in the list is unchecked when due; a returning user is told once', fn: journeyRecurringUncheckWhenDue },
     { name: 'the × on the add-task bar hides it, by mouse or keyboard, and remembers', fn: journeyTaskInputHideButton },
     { name: 'a due-date prompt from the Task card waits for the answer, and Cancel works', fn: journeyTaskCardDueDatePromptWaits },

@@ -885,6 +885,8 @@ export const DEFAULT_LABELS = deepFreeze({
         invalidPreset:          'Invalid preset code',
         bgImageRemoved:         'Background image removed',
         bgImageRemoveFailed:    'Failed to remove background image',
+        // Personalization's Undo could not store the picture again (storage full, Dec 2026).
+        bgImageUndoFailed:      'Undo could not bring the background image back — storage may be full. Your other settings were put back.',
         bgImageSet:             'Background image set',
         selectCycleFirst:       'Please select a routine first',
         selectRoutineFirst:     'Please select a routine first',
@@ -2892,7 +2894,8 @@ export const DEFAULT_LABELS = deepFreeze({
         statsDoughnut:      'Doughnut Chart',
         solidBackground:    'Solid Background',   // Routine List and Stats Panel: solid colour instead of glass
         undoButton:         'Undo',
-        undoTitle:          'Undo last color change',
+        // Every Personalization change has a step, not only colours (Dec 2026 audit).
+        undoTitle:          'Undo last change',
         resetAll:           'Reset All',
         resetDefault:       'Reset to default',
         layout:             'Layout',
