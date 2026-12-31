@@ -1,3 +1,7 @@
+## [2.757] - 2026-12-31
+- Lite: Add Tasks no longer counts the task just added twice
+
+
 ## [2.756] - 2026-12-31
 - Lite: Auto Cycle's arrow on the mode tab turns once when the list resets
 
