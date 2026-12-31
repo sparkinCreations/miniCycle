@@ -1546,13 +1546,6 @@ test('undo across a change of mode: a finished list is never left sitting in Aut
     assertEqual([await second.page.evaluate(() => document.getElementById('mode-selector').value), checkedPattern(st), st.cycles, await second.page.locator('#completeAll').isVisible()],
         ['manual-cycle', '0', 0, true], 'Auto Cycle then Manual Cycle then Undo: the check and its cycle go, the mode stays, and the button is there');
 });
-    await checkTask(second.page, 0);
-    await second.page.waitForFunction(() => document.querySelectorAll('#taskList input:checked').length === 0, null, { timeout: 5000 });
-    await setMode(second.page, 'manual-cycle');
-    await second.page.locator('#undo-btn').click();
-    assertEqual([await second.page.evaluate(() => document.getElementById('mode-selector').value), (await second.page.locator('#completeAll').textContent()).trim()],
-        ['manual-cycle', 'Start New Cycle'], 'Auto Cycle then Manual Cycle then Undo: stays in Manual Cycle, with its button');
-});
 
 // Manual Cycle waits on one press, and the button for it only changed its words.
 test('manual cycle: Start New Cycle wears the cycle arrow, pulses when it is ready, and turns when pressed', async ({ open }) => {
