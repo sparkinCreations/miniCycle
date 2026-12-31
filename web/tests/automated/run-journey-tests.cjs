@@ -7895,7 +7895,9 @@ async function journeyRecurringUncheckWhenDue(browser, baseURL) {
             .map(n => n.textContent).find(t => /Water plants/.test(t) && /unchecked/i.test(t)) || null, null, { timeout: 10000 })
             .then(h => h.jsonValue(), () => null);
         record('the due task still in the list is named in a notice', !!notice, 'no notice naming it');
-        record('…which tells a returning user, once, that this is new and where to turn it off', !!notice && /New:/.test(notice) && /Advanced/.test(notice), String(notice));
+        record('…in the owner\'s words: unchecked as scheduled', !!notice && /Recurring task unchecked as scheduled: Water plants/.test(notice), String(notice));
+        // Names the recurring form's fold as its button reads (More options since Dec 2026, not Advanced).
+        record('…which tells a returning user, once, that this is new and where to turn it off', !!notice && /New:/.test(notice) && /More options/.test(notice) && !/Advanced|\{moreOptions\}/.test(notice), String(notice));
         const after = await page.evaluate(() => {
             const d = JSON.parse(localStorage.getItem('miniCycleData'));
             const r = d.data.routine[d.appState.activeRoutineId];

@@ -2292,7 +2292,7 @@ export const DOM_IDS = Object.freeze({
     RECUR_FREQUENCY_MENU: 'recur-frequency-menu',
     RECUR_FREQUENCY_CONTAINER: 'recur-frequency-container',
     SET_DEFAULT_RECURRING_CONTAINER: 'set-default-recurring-container',
-    RECUR_UNCHECK_WHEN_DUE_CONTAINER: 'recur-uncheck-when-due-container', // Advanced: its switch, shown with the other advanced options
+    RECUR_UNCHECK_WHEN_DUE_CONTAINER: 'recur-uncheck-when-due-container', // More options: its switch, shown with the other options under that fold
     RECUR_UNCHECK_WHEN_DUE: 'recur-uncheck-when-due',   // recurringSettings.uncheckWhenDue: a task still in the list is unchecked when due
     SET_DEFAULT_RECURRING: 'set-default-recurring',
     TOGGLE_CHECK_ALL: 'toggle-check-all',

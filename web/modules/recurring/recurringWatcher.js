@@ -624,7 +624,7 @@ async function spawnDueTasks(activeCycleId, templates, taskList, now, extraEligi
 /**
  * The notice for recurring tasks the schedule brought back and/or unchecked
  * (Dec 2026): catch-up names both, apart ("Added missed recurring task: A ·
- * Due again, so unchecked: B"); the live watch, which adds silently, only the
+ * Recurring task unchecked as scheduled: B"); the live watch, which adds silently, only the
  * unchecked ones. Named when few, counted when many (namedList).
  * @param {{added: number, addedNames: string[], unchecked: number, uncheckedNames: string[]}} stats
  * @param {{includeAdded: boolean}} options
@@ -643,7 +643,7 @@ function recurringScheduleNotice(stats, { includeAdded }) {
         const taskWord = getLabel('noun.task', { count: stats.unchecked });
         const names = namedList(stats.uncheckedNames);
         parts.push(names
-            ? getLabel('notify.recurringUncheckedNamed', { vars: { names } })
+            ? getLabel('notify.recurringUncheckedNamed', { vars: { names, taskWord } })
             : getLabel('notify.recurringUnchecked', { vars: { count: stats.unchecked, taskWord } }));
     }
     if (!parts.length) return null;
@@ -673,7 +673,7 @@ function showRecurringScheduleNotice(message, stats) {
 /** @see showRecurringScheduleNotice */
 function showRecurringScheduleNoticeNow(message, stats) {
     const hints = [];
-    if ((stats.introHints || []).includes('intro')) hints.push({ message: getLabel('notify.recurringUncheckIntro'), icon: 'info-circle' });
+    if ((stats.introHints || []).includes('intro')) hints.push({ message: getLabel('notify.recurringUncheckIntro', { vars: { moreOptions: getLabel('recurring.showAdvanced') } }), icon: 'info-circle' });
     if ((stats.introHints || []).includes('pin')) hints.push({ message: getLabel('notify.recurringPinIntro'), icon: 'pause' });
     Deps.showNotification(message, 'info',
         hints.length ? UI_TIMEOUTS.RECURRING_UNCHECK_INTRO : UI_TIMEOUTS.RECURRING_SCHEDULE_NOTICE,

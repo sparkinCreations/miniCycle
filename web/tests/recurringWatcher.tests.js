@@ -328,6 +328,8 @@ export async function runRecurringWatcherTests(resultsDiv) {
         eq(r.unchecked, 1, 'one unchecked');
         eq(messages.length, 1, 'one notice');
         if (!/Stretch/.test(messages[0]) || !/Water plants/.test(messages[0]) || !/unchecked/i.test(messages[0])) throw new Error(messages[0]);
+        // The owner's wording (Dec 2026): "unchecked" after the noun, and why.
+        if (!messages[0].includes('Recurring task unchecked as scheduled: Water plants')) throw new Error(`unchecked part: ${messages[0]}`);
     });
 
     await test('the live watch unchecks on the pattern, asked about the list without the task, and says so', async () => {
@@ -354,6 +356,7 @@ export async function runRecurringWatcherTests(resultsDiv) {
         eq(calls.length, 1, 'one notice');
         const hints = (calls[0].options?.hint || []).map(h => h.message);
         eq(hints.length, 2, 'two lines under it');
+        if (!hints[0].includes('More options') || /\{moreOptions\}|Advanced/.test(hints[0])) throw new Error(`the intro should name More options: ${hints[0]}`);
         eq(as.get().settings.recurringUncheckIntro.introOwed, false, 'intro marked said');
         eq(as.get().settings.recurringUncheckIntro.pinOwed, false, 'pin note marked said');
         as.get().data.routine.c1.tasks[0].completed = true;

@@ -830,16 +830,20 @@ export const DEFAULT_LABELS = deepFreeze({
         // A recurring task still in the list when its next time came, unchecked
         // (recurringSettings.uncheckWhenDue, Dec 2026): named when few, counted
         // when many. Catch-up names both groups in one notice (recurringScheduleBoth).
-        recurringUncheckedNamed: 'Due again, so unchecked: {names}',
-        recurringUnchecked:     '{count} recurring {taskWord} due again, so unchecked',
+        // "unchecked" after the noun reads as what the app did, not as "not done
+        // yet", and "as scheduled" says why (the owner's wording, Dec 2026).
+        recurringUncheckedNamed: 'Recurring {taskWord} unchecked as scheduled: {names}',
+        recurringUnchecked:     '{count} recurring {taskWord} unchecked as scheduled',
         recurringScheduleBoth:  '{first} · {second}',
         // Once, to a returning user (recurringUncheckIntro): under the first such
         // notice, or in the ⓘ note of the next task they make recurring.
-        recurringUncheckIntro:  'New: recurring {taskWord} still in your list are now unchecked when they are due again. To turn this off for one, open its recurring settings and look under Advanced.',
+        // {moreOptions} is the recurring form's fold button (recurring.showAdvanced),
+        // passed in so the notice names the button as it is labelled.
+        recurringUncheckIntro:  'New: recurring {taskWord} still in your list are now unchecked when they are due again. To turn this off for one, open its recurring settings and look under {moreOptions}.',
         // …and, if they had pinned one to hold it, that a pin no longer does.
         recurringPinIntro:      'Pinning a recurring {taskOne} no longer pauses it. To pause one, use its pause switch in the Recurring panel.',
         // The same news in the recurring notification's ⓘ note, after its explanation.
-        recurringUncheckIntroOff: 'This is new. To turn it off for a {taskOne}, open its recurring settings and look under Advanced.',
+        recurringUncheckIntroOff: 'This is new. To turn it off for a {taskOne}, open its recurring settings and look under {moreOptions}.',
         recurringTipWithUncheckIntro: '{explanation} {intro}',
         recurringCountFinished: '"{taskName}" has completed all {count} scheduled occurrences',
         recurringEndDateFinished: '"{taskName}" reached its end date — final occurrence delivered',
@@ -1682,7 +1686,7 @@ export const DEFAULT_LABELS = deepFreeze({
         endDate:              'End date:',
         repeat:               'Repeat:',
         setAsDefault:         'Set these recurring settings as default',
-        // Advanced (Dec 2026, the owner's wording): a task still in the list when
+        // Under More options (Dec 2026, the owner's wording): a task still in the list when
         // its next time comes is unchecked (recurringSettings.uncheckWhenDue, on
         // unless turned off; Set as Default carries it to new recurring tasks).
         uncheckWhenDue:       'Uncheck recurring {taskWord} still in the list when due',
@@ -4687,7 +4691,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'empty.recurringScheduled',
     'empty.recurringScheduledOne',
     'recurring.panelHint',
-    'recurring.uncheckWhenDue',      // Advanced: "Uncheck recurring {taskWord} still in the list when due"
+    'recurring.uncheckWhenDue',      // More options: "Uncheck recurring {taskWord} still in the list when due"
     'recurring.ariaTaskList',
     'recurring.ariaAvailableTasks',
     'recurring.emptyState',

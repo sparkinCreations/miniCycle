@@ -1624,7 +1624,7 @@ async setDefaultPosition(notificationContainer) {
     // (Dec 2026, recurringUncheckIntro): the note opens, saying it is new and
     // where to turn it off.
     const tipText = uncheckIntro
-      ? getLabel('notify.recurringTipWithUncheckIntro', { vars: { explanation: getLabel('notify.recurringTipExplanation'), intro: getLabel('notify.recurringUncheckIntroOff') } })
+      ? getLabel('notify.recurringTipWithUncheckIntro', { vars: { explanation: getLabel('notify.recurringTipExplanation'), intro: getLabel('notify.recurringUncheckIntroOff', { vars: { moreOptions: getLabel('recurring.showAdvanced') } }) } })
       : getLabel('notify.recurringTipExplanation');
     const firstTime = uncheckIntro || !this.educationalTips.isTipDismissed(tipId);
     if (firstTime) this.educationalTips.dismissTip(tipId);

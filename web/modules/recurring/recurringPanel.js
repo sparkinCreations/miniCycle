@@ -1364,9 +1364,9 @@ export class RecurringPanelManager {
      */
     populateRecurringFormWithSettings(settings) {
         _populateRecurringFormWithSettings(this.deps, settings, this.state);
-        // Days, months and a limited duration sit under Advanced, which every
-        // opener collapses: show it when the schedule uses one, so the form
-        // shows what Apply will save.
+        // A limited duration and Uncheck when due switched off sit under More
+        // options, which every opener collapses: show it when the schedule uses
+        // one, so the form shows what Apply will save.
         if (_scheduleUsesAdvancedOptions(settings)) this._showAdvanced?.();
     }
 

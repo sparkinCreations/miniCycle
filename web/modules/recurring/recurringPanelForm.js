@@ -217,7 +217,7 @@ export function buildRecurringSettingsFromPanel(deps, state) {
             indefinitely,
             count,
             untilDate,
-            // Advanced: unchecked when due while still in the list (on unless untick).
+            // More options: unchecked when due while still in the list (on unless untick).
             uncheckWhenDue: deps.getElementById(DOM_IDS.RECUR_UNCHECK_WHEN_DUE)?.checked ?? true,
             useSpecificTime: false,
             time: null,

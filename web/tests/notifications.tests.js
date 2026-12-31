@@ -1592,7 +1592,10 @@ export async function runNotificationsTests(resultsDiv) {
         wrap.innerHTML = n.createRecurringNotificationWithTip('t1', 'Daily', 'indefinitely', 'Water plants', { uncheckIntro: true });
         const note = wrap.querySelector('.recurring-info-note, [id^="recurring-info-note"]') || wrap.querySelector('p');
         if (!note || note.hidden) throw new Error('the note should start open');
-        if (!note.textContent.includes(bareLabel('notify.recurringUncheckIntroOff'))) throw new Error(`note: ${note.textContent}`);
+        const moreOptions = bareLabel('recurring.showAdvanced');
+        if (!note.textContent.includes(bareLabel('notify.recurringUncheckIntroOff', { vars: { moreOptions } }))) throw new Error(`note: ${note.textContent}`);
+        // Names the recurring form's fold as its button reads (renamed from Advanced, Dec 2026).
+        if (!note.textContent.includes(moreOptions) || /\{moreOptions\}|Advanced/.test(note.textContent)) throw new Error(`note should name ${moreOptions}: ${note.textContent}`);
         wrap.innerHTML = n.createRecurringNotificationWithTip('t1', 'Daily', 'indefinitely', 'Water plants');
         const plain = wrap.querySelector('.recurring-info-note, [id^="recurring-info-note"]') || wrap.querySelector('p');
         if (!plain.hidden) throw new Error('without the news it stays collapsed for a returning user');
