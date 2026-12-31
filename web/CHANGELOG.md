@@ -1,3 +1,8 @@
+## [2.762] - 2026-12-31
+- Recurring uncheck notice: 'Recurring task unchecked as scheduled'; intro names More options
+- Theme-switch journey: skip the screen-reader live region
+
+
 ## [2.761] - 2026-12-31
 - Tests follow 'a pin pauses only with Uncheck when due off'; precache the uncheck intro module
 - Recurring settings form, reordered (the owner's redesign)
