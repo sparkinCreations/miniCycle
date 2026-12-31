@@ -1434,6 +1434,13 @@ body.stats-view .dock-inner:before {
   vertical-align: middle;
 }
 
+/* Auto Cycle: the tab's cycle arrow goes round once as the list resets
+   (spinModeIcon). The same turn as Start New Cycle's arrow. */
+.mode-button-icon.cycle-spin .icon {
+  -webkit-animation: liteCycleSpin 0.6s ease-in-out;
+  animation: liteCycleSpin 0.6s ease-in-out;
+}
+
 /* "Mode:" before the name, on wide screens only: there the tab read as a
    label of the state, not something to press. A phone has no room for it. */
 .mode-button-prefix {

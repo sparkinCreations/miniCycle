@@ -1032,6 +1032,22 @@ function spinCycleButton() {
   }, 700); // just past the turn in the stylesheet
 }
 
+// Auto Cycle has no button to press: the cycle arrow on the mode tab goes
+// round once when the list resets by itself, as Start New Cycle's does.
+var _modeIconSpinTimer = null;
+
+function spinModeIcon() {
+  var icon = document.getElementById('mode-button-icon');
+  if (!icon) return;
+  removeClass(icon, 'cycle-spin');
+  icon.offsetHeight; // so the turn starts again if one was still going
+  addClass(icon, 'cycle-spin');
+  if (_modeIconSpinTimer) clearTimeout(_modeIconSpinTimer);
+  _modeIconSpinTimer = setTimeout(function() {
+    removeClass(icon, 'cycle-spin');
+  }, 700); // just past the turn in the stylesheet
+}
+
 function updateCompleteAllButtonText() {
   if (!completeAllButton || !taskList) return;
   
@@ -4288,6 +4304,8 @@ function showCycleCompletionAnimation(kind) {
   } else {
     triggerLogoSpin();
     playSound('reset');
+    var resetMode = getCurrentCycleMode();
+    if (resetMode === 'auto' || resetMode === 'auto-cycle') spinModeIcon();
   }
   var animation = document.createElement('div');
   animation.className = 'cycle-complete-animation' + (cleared ? ' cleared' : '');

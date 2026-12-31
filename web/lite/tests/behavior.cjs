@@ -1410,6 +1410,38 @@ test('mode tab: reads "Mode: Auto Cycle" on a wide screen, and just the name on 
     }
 });
 
+// Manual Cycle's arrow turns when Start New Cycle is pressed. Auto Cycle has
+// no button: the cycle arrow on its mode tab turns when the list resets itself.
+test('auto cycle: the mode tab\'s arrow goes round once when the list resets, and not in the other modes', async ({ open }) => {
+    const { page } = await open({ mode: 'auto-cycle', tasks: [{ text: 'One' }, { text: 'Two', completed: true }] });
+    const spinning = () => page.evaluate(() => {
+        const icon = document.getElementById('mode-button-icon');
+        return { on: icon.classList.contains('cycle-spin'), name: getComputedStyle(icon.querySelector('.icon')).animationName };
+    });
+    assertEqual(await spinning(), { on: false, name: 'none' }, 'still to start with');
+    await page.locator('#taskList input[type="checkbox"]').first().check();
+    await page.waitForFunction(() => document.getElementById('mode-button-icon').classList.contains('cycle-spin'), null, { timeout: 5000 });
+    assertEqual((await spinning()).name, 'liteCycleSpin', 'the arrow turns as the cycle resets');
+    await page.waitForFunction(() => !document.getElementById('mode-button-icon').classList.contains('cycle-spin'), null, { timeout: 5000 });
+    assertEqual((await getState(page)).cycles, 1, 'and the cycle counted');
+
+    // Manual Cycle: its own button turns; the tab's icon stays still.
+    await setMode(page, 'manual-cycle');
+    await page.locator('#completeAll').click();   // complete all
+    await page.locator('#completeAll').click();   // Start New Cycle
+    await page.waitForFunction(() => document.getElementById('completeAll').classList.contains('cycle-spin'), null, { timeout: 5000 });
+    assertEqual((await spinning()).on, false, 'Manual Cycle: the tab icon does not turn');
+});
+
+test('auto cycle: with reduced motion the tab\'s arrow does not turn', async ({ open }) => {
+    const { page } = await open({ mode: 'auto-cycle', tasks: [{ text: 'One' }] });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.locator('#taskList input[type="checkbox"]').first().check();
+    await page.waitForFunction(() => document.getElementById('mode-button-icon').classList.contains('cycle-spin'), null, { timeout: 5000 });
+    const moving = await page.evaluate(() => { const st = getComputedStyle(document.querySelector('#mode-button-icon .icon')); return st.animationName !== 'none' && parseFloat(st.animationDuration) > 0.01; });
+    assert(!moving, 'no movement for someone who asked for less');
+});
+
 // Manual Cycle waits on one press, and the button for it only changed its words.
 test('manual cycle: Start New Cycle wears the cycle arrow, pulses when it is ready, and turns when pressed', async ({ open }) => {
     const { page } = await open({ mode: 'manual-cycle' });
