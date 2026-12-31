@@ -1,3 +1,8 @@
+## [2.758] - 2026-12-31
+- Lite: the Add Tasks box counts characters as a task nears its limit
+- Lite: undoing a reset caused by switching to Auto Cycle goes back to the mode too
+
+
 ## [2.757] - 2026-12-31
 - Lite: Add Tasks no longer counts the task just added twice
 
