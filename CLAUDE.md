@@ -324,6 +324,11 @@ Nov 2026 each feature styled its own (~105 `*-btn` classes, five blues and a gre
 Watch for broad container rules such as `.menu-container button`: they out-rank `.btn` on
 classes, which is why `#close-main-menu` restates the bar's look.
 
+**Toggle or checkbox?** A toggle for an on/off setting that applies the moment it is flipped
+(Settings, Personalization, Reminders, Themes → Dark Mode); a checkbox inside a form that applies
+on Apply / Save, and for picking items. One setting, one look. A chosen item is the action colour
+or pale blue, never green (green = done). `CODING_STANDARDS.md` §8 *Toggles vs Checkboxes*.
+
 **Modals use the modal frame** (top of `styles/components/modals.css`): the box reads
 `--modal-radius` and one of `--modal-width-sm` / `-md` / `-lg`, the title reads
 `--modal-title-size` / `--modal-title-weight` and is centred, the box has `.has-corner-logo`,

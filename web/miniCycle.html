@@ -1739,14 +1739,20 @@
                 <p id="reminders-bell-note" class="settings-warning reminders-bell-note">Reminders only cover tasks with the 🔔 button on.</p>
         
                 <label class="settings-option">
-                    <input type="checkbox" id="enableReminders" name="enableReminders" />
-                    Enable Reminders
+                    <span class="toggle-switch">
+                        <input type="checkbox" id="enableReminders" name="enableReminders" />
+                        <span class="toggle-slider"></span>
+                    </span>
+                    <span class="settings-option-text"><span>Enable Reminders</span></span>
                 </label>
                 <p id="reminders-next-summary" class="reminders-next-summary" aria-live="polite" hidden></p>
                 <div id="frequency-section">
-                    <label>
-                        <input type="checkbox" id="indefiniteCheckbox" name="indefiniteCheckbox" />
-                        Remind Indefinitely?
+                    <label class="settings-option">
+                        <span class="toggle-switch">
+                            <input type="checkbox" id="indefiniteCheckbox" name="indefiniteCheckbox" />
+                            <span class="toggle-slider"></span>
+                        </span>
+                        <span class="settings-option-text"><span>Remind Indefinitely?</span></span>
                     </label>
                     <div id="repeat-count-row">
                         <label for="repeatCount">Number of Times:</label>
@@ -1769,8 +1775,11 @@
         
                 <div>
                     <label class="settings-option">
-                        <input type="checkbox" id="dueDatesReminders" name="dueDatesReminders" />
-                        Enable Due Date Notifications
+                        <span class="toggle-switch">
+                            <input type="checkbox" id="dueDatesReminders" name="dueDatesReminders" />
+                            <span class="toggle-slider"></span>
+                        </span>
+                        <span class="settings-option-text"><span>Enable Due Date Notifications</span></span>
                     </label>
                     <p id="due-dates-button-note" class="settings-warning reminders-switch-note">Also adds the due-date button to this routine's tasks.</p>
                     <details id="due-dates-note" class="settings-warning-details">
@@ -1780,8 +1789,11 @@
                 </div>
                 <div>
                     <label class="settings-option">
-                        <input type="checkbox" id="browserNotifications" name="browserNotifications" />
-                        Browser Notifications
+                        <span class="toggle-switch">
+                            <input type="checkbox" id="browserNotifications" name="browserNotifications" />
+                            <span class="toggle-slider"></span>
+                        </span>
+                        <span class="settings-option-text"><span id="browser-notifications-name">Browser Notifications</span></span>
                     </label>
                     <!-- Shown while a plugin that posts system notifications is
                          added (Task Timer): reminders.js syncPluginNoticeNote. -->
@@ -1955,10 +1967,12 @@
       <hr class="theme-divider" />
 
       <div id="dark-mode-section">
-        <label class="custom-checkbox">
-          <input type="checkbox" id="darkModeToggleThemes" name="darkModeToggleThemes">
-          <span class="checkmark"></span>
-          Dark Mode <i class="fas fa-moon"></i>
+        <label class="settings-option">
+            <span class="toggle-switch">
+                <input type="checkbox" id="darkModeToggleThemes" name="darkModeToggleThemes">
+                <span class="toggle-slider"></span>
+            </span>
+            <span class="settings-option-text"><span>Dark Mode <i class="fas fa-moon" aria-hidden="true"></i></span></span>
         </label>
       </div>
   

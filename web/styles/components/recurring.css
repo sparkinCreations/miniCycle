@@ -54,13 +54,23 @@
     color: var(--color-white);
 }
 
+/* Pause beside it, on the steel-blue checked row. Not when the row is also
+   the selected one: that row is pale blue, and white read faint on it. */
+.recurring-task-item.checked:not(.selected) .recurring-pause-btn {
+    color: var(--color-white);
+}
+
 .recurring-task-item.checked .recurring-task-text {
     color: var(--color-white);
 }
 
+/* The task whose schedule is shown: pale blue with a soft glow, as the routine
+   switcher marks its chosen routine. It was green until Dec 2026, and green in
+   this app means done. */
 .recurring-task-item.selected {
-    border: 1px solid var(--theme-success, var(--color-success));
-    background-color: var(--color-success-pale);
+    border: 1px solid var(--color-steel-blue);
+    background-color: var(--color-blue-pale-mid);
+    box-shadow: var(--shadow-glow-blue-sm);
 }
 
 .recurring-task-item.selected .recurring-task-text {
@@ -167,13 +177,19 @@
    RECURRING SETTINGS PANEL
    ============================================================================= */
 
+/* The form keeps its own window (the owner's design: it marks off what you are
+   editing from the task's schedule above, and frames the desktop column). A
+   frosted panel lighter than the glass around it, with a clear edge — not the
+   solid white card it was until Dec 2026, and not the 3% tint first tried in
+   its place, which the owner found barely visible. Its options line up on the
+   left like every other window's; the summary and Cancel / Apply stay. */
 #recurring-settings-panel {
     margin-top: 0;
-    padding: var(--space-2-5);
-    background: var(--color-blue-pale-light);
-    border: 1px solid var(--color-gray-400);
-    border-radius: var(--radius-md);
-    text-align: center;
+    padding: var(--space-3);
+    background: var(--color-white-a35);
+    border: 1px solid var(--color-black-a12);
+    border-radius: var(--radius-10);
+    text-align: left;
 }
 
 #recurring-settings-panel.hidden {
@@ -184,7 +200,7 @@
     font-size: var(--font-size-md);
     font-weight: 600;
     margin: var(--space-3) 0 var(--space-2) 0;
-    text-align: center;
+    text-align: left;
 }
 
 .recurring-settings-title.hidden {
@@ -195,6 +211,18 @@
     display: block;
     margin-bottom: var(--space-2);
     font-size: var(--font-size-sm);
+}
+
+/* A checkbox option: box, then its words, from the left edge. */
+#recurring-settings-panel label:has(> input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+#recurring-settings-panel label:has(> input[type="checkbox"]) > input {
+    margin: 0;
+    flex: none;
 }
 
 #recur-count-input {
@@ -378,7 +406,6 @@
     /* gray-500 read 3.0-3.2:1 on the panel's light glass (Dec 2026). */
     color: var(--color-gray-700);
     text-align: center;
-    font-style: italic;
 }
 
 body.dark-mode .recurring-panel-hint {
@@ -476,9 +503,9 @@ body.dark-mode .recurring-panel-hint {
 }
 
 .monthly-day-box.selected {
-    background: var(--theme-success, var(--color-success));
-    border-color: var(--theme-success, var(--color-success));
-    color: var(--color-white);
+    background: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
 }
 
 .monthly-day-box.selected::after {
@@ -496,11 +523,26 @@ body.dark-mode .recurring-panel-hint {
    WEEKLY DAYS SELECTOR
    ============================================================================= */
 
+/* A chosen day, in every picker (weekly, biweekly, monthly, yearly), is the
+   app's action colour — the Apply button's fill and text — not the green it
+   was until Dec 2026: green means done here, and white on it read 3.13:1
+   (buttons.css). The week's seven days sit in one row, as a phone's alarm
+   days do; they were seven full-width buttons stacked down the form. */
+.weekly-days,
+.biweekly-days {
+    display: flex;
+    gap: var(--space-1);
+    margin: var(--space-1) 0 var(--space-2);
+}
+
 .weekly-day-box {
+    flex: 1 1 0;
+    min-width: 0;
     text-align: center;
-    padding: var(--space-2-5);
+    padding: var(--space-2) 0;
+    font-size: var(--font-size-sm);
     background: var(--theme-input-bg, var(--color-white));
-    border: 2px solid var(--theme-input-border);
+    border: 1px solid var(--theme-input-border);
     border-radius: var(--radius-md);
     font-weight: bold;
     cursor: pointer;
@@ -508,9 +550,9 @@ body.dark-mode .recurring-panel-hint {
 }
 
 .weekly-day-box.selected {
-    background: var(--theme-success, var(--color-success));
-    border-color: var(--theme-success, var(--color-success));
-    color: var(--color-white);
+    background: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
 }
 
 .weekly-day-box.selected::after {
@@ -550,21 +592,8 @@ body.dark-mode .recurring-panel-hint {
    RECURRING TOGGLE ACTIONS
    ============================================================================= */
 
-.toggle-check-btn {
-    background: var(--color-blue-pale-mid);
-    color: var(--color-steel-blue);
-    border: 1px solid var(--color-steel-blue);
-    border-radius: var(--radius-md);
-    padding: var(--space-1) var(--space-2-5);
-    font-size: var(--font-size-xs);
-    font-weight: 500;
-    cursor: pointer;
-    transition: background var(--transition-fast) ease;
-}
-
-.toggle-check-btn:hover {
-    background: var(--color-blue-pale);
-}
+/* Check All / Uncheck All is a .btn.btn-secondary.btn-sm (buttons.css); it
+   had a pale-blue style of its own until Dec 2026. */
 
 #recurring-toggle-actions {
     display: flex;
@@ -794,9 +823,9 @@ select.hidden {
 
 .yearly-month-box.selected,
 .yearly-day-box.selected {
-    background: var(--color-success-pale);
-    border-color: var(--color-success);
-    color: var(--color-black);
+    background: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
 }
 
 .yearly-month-box.selected::after,
@@ -806,7 +835,7 @@ select.hidden {
     position: absolute;
     top: 4px;
     left: 6px;
-    color: var(--color-black);
+    color: inherit;
 }
 
 /* =============================================================================
@@ -814,10 +843,13 @@ select.hidden {
    ============================================================================= */
 
 .biweekly-day-box {
+    flex: 1 1 0;
+    min-width: 0;
     text-align: center;
-    padding: var(--space-2-5);
+    padding: var(--space-2) 0;
+    font-size: var(--font-size-sm);
     background: var(--theme-input-bg, var(--color-white));
-    border: 2px solid var(--theme-input-border);
+    border: 1px solid var(--theme-input-border);
     border-radius: var(--radius-md);
     font-weight: bold;
     cursor: pointer;
@@ -825,9 +857,9 @@ select.hidden {
 }
 
 .biweekly-day-box.selected {
-    background: var(--theme-success, var(--color-success));
-    border-color: var(--theme-success, var(--color-success));
-    color: var(--color-white);
+    background: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
 }
 
 /* =============================================================================
@@ -837,9 +869,9 @@ select.hidden {
 #specific-dates-panel {
     margin-top: var(--space-3);
     padding: var(--space-3);
-    border: 1px solid var(--color-black-a8);
+    border: 1px solid var(--pref-modal-border, var(--theme-modal-border, var(--theme-border)));
     border-radius: var(--radius-10);
-    background-color: var(--color-white);
+    background-color: var(--overlay-faint);
 }
 
 #specific-date-list {
@@ -1142,10 +1174,10 @@ dialog.reminders-modal[open] {
     margin-right: var(--space-1-5);
 }
 
-/* Collapsible privacy notice */
+/* Collapsible privacy notice — indented with the name beside the switch */
 .settings-warning-details {
     margin: -2px 0 var(--space-2-5) 0;
-    padding-left: var(--space-8-5);
+    padding-left: var(--toggle-row-indent);
 }
 
 .settings-warning-summary {
@@ -1183,7 +1215,7 @@ dialog.reminders-modal[open] {
 .settings-warning.reminders-timer-note,
 .settings-warning.reminders-switch-note {
     margin: -2px 0 var(--space-1-5) 0;
-    padding-left: var(--space-8-5);
+    padding-left: var(--toggle-row-indent);
 }
 .reminders-web-note {
     padding-left: 0;

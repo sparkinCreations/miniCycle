@@ -18,7 +18,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
     <div class="recurring-panel-body">
     <div class="recurring-panel-left">
     <div id="recurring-toggle-actions" class="hidden">
-      <button id="toggle-check-all" class="toggle-check-btn">${getLabel('recurring.checkAll')}</button>
+      <button id="toggle-check-all" class="btn btn-secondary btn-sm btn-compact">${getLabel('recurring.checkAll')}</button>
     </div>
     <div class="recurring-scroll-area">
       <p class="recurring-panel-hint" data-label-key="recurring.panelHint">${getLabel('recurring.panelHint')}</p>
@@ -80,7 +80,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
         </div>
       </div>
       <label style="display: flex; align-items: center; margin: 10px 0;">
-        <input type="checkbox" id="recur-indefinitely" name="recur-indefinitely" style="margin-right: 8px;" checked>
+        <input type="checkbox" id="recur-indefinitely" name="recur-indefinitely" checked>
         ${getLabel('recurring.indefinitely')}
       </label>
 

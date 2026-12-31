@@ -553,6 +553,28 @@ async function worstTextOverPixels({ png, fg }) {
     return { worst, at };
 }
 
+// An on/off switch is a control, not text, so axe does not judge it: its edge
+// must stand out from the window behind it at 3:1 (WCAG 1.4.11). Until Dec
+// 2026 an OFF switch was a pale grey track: 1.17:1 on the Reminders window's
+// light glass, 2.13:1 in dark mode, and an ON one 2.79:1. Runs in the page on
+// a shot of the switch with SWITCH_PAD px of window around it: the track's
+// edge just inside its right end, against the window just outside it.
+const SWITCH_PAD = 6;
+async function switchEdgeContrast({ png, w, h, pad }) {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const canvas = new OffscreenCanvas(img.width, img.height);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const scale = img.width / (w + pad * 2);
+    const px = (x, y) => Array.from(ctx.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data).slice(0, 3);
+    const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    const edge = px(pad + w - 1.5, pad + h / 2);
+    const outside = px(pad + w + pad - 2, pad + h / 2);
+    const [a, b] = [lum(edge), lum(outside)].sort((x, y) => y - x);
+    return { ratio: (a + 0.05) / (b + 0.05), edge: `rgb(${edge})`, outside: `rgb(${outside})` };
+}
+
 // A toast is measured on itself, so for one the toasts stay visible (their
 // text is still made transparent by the rest of the rule).
 const EMPTY_HIDE_TEXT_KEEP_TOASTS = EMPTY_HIDE_TEXT.replace(/^[^}]*\}\s*/, '');
@@ -1657,6 +1679,22 @@ async function run() {
                     await page.waitForTimeout(400);
                     const results = await new AxeBuilder({ page }).include(dlg.selector).withRules(['color-contrast']).analyze();
                     const failing = results.violations.flatMap(v => v.nodes.map(n => ({ impact: n.impact || v.impact, target: n.target.join(' '), summary: (n.failureSummary || '').split('\n').find(l => /contrast/.test(l)) || '' })));
+                    // Its switches, each in the state it is in (Reminders' start off,
+                    // Personalization's Help Window on): edge against the window.
+                    // Inside the open dialog: some selectors are lists ("A, B"), so
+                    // "${sel} .toggle-switch" would match the dialog itself.
+                    const dialogRoot = await page.$(dlg.selector);
+                    const switches = dialogRoot ? await dialogRoot.$$('.toggle-switch') : [];
+                    for (const [i, sw] of switches.entries()) {
+                        const box = await sw.boundingBox();
+                        if (!box || box.width < 10 || !(await sw.isVisible())) continue;
+                        const png = (await page.screenshot({ clip: { x: box.x - SWITCH_PAD, y: box.y - SWITCH_PAD, width: box.width + SWITCH_PAD * 2, height: box.height + SWITCH_PAD * 2 } })).toString('base64');
+                        const on = await sw.evaluate(el => !!el.querySelector('input')?.checked);
+                        const m = await page.evaluate(switchEdgeContrast, { png, w: box.width, h: box.height, pad: SWITCH_PAD });
+                        const line = `switch ${i + 1} (${on ? 'on' : 'off'}) edge ${m.ratio.toFixed(2)}:1 (min 3:1; ${m.edge} on ${m.outside})`;
+                        if (m.ratio >= 3) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
+                        else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
+                    }
                     if (failing.length === 0) console.log(`   ${colors.green}✅${colors.reset} ${label}`);
                     else {
                         console.log(`   ${colors.red}❌ ${label}${colors.reset} ${failing.length} failing node(s)`);

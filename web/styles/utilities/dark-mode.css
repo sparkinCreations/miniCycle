@@ -13,6 +13,8 @@
 
 html.dark-mode,
 body.dark-mode {
+    --toggle-off-track: var(--color-white-a45);  /* the off switch's track (variables.css) */
+    --toggle-edge: var(--color-white-a60);       /* the on switch's outline */
     --footer-text-contrast: #ffffff;
     /* The side panels (Help, Recently Used) are dark here: their default text is white. */
     --help-window-text: var(--panel-text-default);
@@ -809,7 +811,6 @@ body.dark-mode .undo-redo-btn:hover {
 body.dark-mode .recurring-task-item,
 body.dark-mode #recurring-summary-preview,
 body.dark-mode .summary-label,
-body.dark-mode #recurring-settings-panel,
 body.dark-mode .weekly-day-box,
 body.dark-mode .biweekly-day-box,
 body.dark-mode .monthly-day-box,
@@ -871,7 +872,9 @@ body.dark-mode .available-tasks-list {
     border-color: var(--dark-button-hover-bg);
 }
 
-body.dark-mode .recurring-remove-btn {
+/* Pause beside it too: it stayed black on the dark row until Dec 2026. */
+body.dark-mode .recurring-remove-btn,
+body.dark-mode .recurring-pause-btn {
     color: var(--dark-text-light);
 }
 
@@ -880,20 +883,29 @@ body.dark-mode .recurring-task-item.selected .recurring-task-text {
 }
 
 /* Not the generic dark .selected: its light green under this row's white
-   text read 2.1:1 (Dec 2026). A green tint, as the Add Task list uses. */
+   text read 2.1:1 (Dec 2026). A blue tint, as the chosen backup has (and the
+   light row's pale blue): green means done. */
 body.dark-mode .recurring-task-item.selected {
-    background-color: var(--color-green-4caf50-a15);
-    border-color: var(--color-success);
+    background-color: var(--color-blue-007bff-a10);
+    border-color: var(--color-accent);
 }
 
-body.dark-mode .toggle-check-btn {
+/* The settings form's window: a lighter panel on the dark glass, clear edge. */
+body.dark-mode #recurring-settings-panel,
+body.dark-mode #specific-dates-panel {
     background: var(--color-white-a8);
-    color: var(--dark-text-light);
-    border-color: var(--overlay-white-light);
+    border-color: var(--color-white-a14);
 }
 
-body.dark-mode .toggle-check-btn:hover {
-    background: var(--color-white-a14);
+/* A chosen day keeps the action colour, not the generic dark .selected. */
+body.dark-mode .weekly-day-box.selected,
+body.dark-mode .biweekly-day-box.selected,
+body.dark-mode .monthly-day-box.selected,
+body.dark-mode .yearly-day-box.selected,
+body.dark-mode .yearly-month-box.selected {
+    background-color: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
 }
 
 body.dark-mode .available-tasks-header {
@@ -1496,12 +1508,6 @@ body.dark-mode .theme-radio-option:has(input:checked) {
 }
 
 body.dark-mode .theme-radio-option input[type="radio"] {
-    border-color: var(--dark-border-subtle);
-}
-
-/* Dark mode checkbox */
-body.dark-mode #dark-mode-section .custom-checkbox .checkmark {
-    background: var(--dark-surface-primary);
     border-color: var(--dark-border-subtle);
 }
 

@@ -369,6 +369,31 @@ Each component file should follow this structure:
 - Create overly specific selectors (avoid `.parent .child .grandchild`)
 - Duplicate styles across components (extract to variables or utilities)
 
+### Toggles vs Checkboxes (Dec 2026, the owner's call)
+
+Both exist, and which one a control gets depends on **when its change takes effect**:
+
+- **Toggle** (`.settings-option` > `.toggle-switch` + `.settings-option-text`, settings.css): an
+  on/off setting that applies **the moment it is flipped** — Settings, Personalization, the
+  Reminders window, Themes → Dark Mode. There is no Save to press, so it must look like a switch.
+- **Checkbox**: a choice inside a **form that only applies when you press Apply / Save**
+  (the recurring settings form: Specific date(s), Recur indefinitely, Set as default, Uncheck
+  when due), and **picking items** from a list (task checkboxes, the recurring list, Cleared
+  Tasks, day pickers). A toggle there would promise an instant change the form does not make.
+
+The switch is **iPhone-style**: a white knob in both states, a filled grey track when off
+(`--toggle-off-track`) and the action colour when on, edged with `--toggle-edge`. Both are
+translucent so they keep 3:1 against any window colour (WCAG 1.4.11); the contrast suite measures
+every visible switch's edge in every dialog, light and dark.
+
+The same setting never has two looks: Dark Mode was a checkbox in Themes and a toggle in
+Settings until Dec 2026. A note under a toggle row that sits outside the row lines up with the
+name using `--toggle-row-indent`.
+
+A **chosen item** (a day, the selected task) uses the app's action colour or pale blue, never
+green: green means *done* in this app, and white on it is 3.13:1. Options in a window line up on
+the left; only a title, a hint and a summary are centred.
+
 ---
 
 ## 9. Label System

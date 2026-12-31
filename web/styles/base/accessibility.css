@@ -396,14 +396,10 @@ body.high-contrast:not(.dark-mode) #dark-mode-section {
     border-top: 2px solid var(--color-neutral-cccccc);
 }
 
-body.high-contrast:not(.dark-mode) #dark-mode-section .custom-checkbox {
+body.high-contrast:not(.dark-mode) #dark-mode-section .settings-option {
     background: var(--color-black-a5);
     border: 1px solid var(--color-neutral-cccccc);
-    border-radius: 8px;
-}
-
-body.high-contrast:not(.dark-mode) #dark-mode-section .custom-checkbox .checkmark {
-    border: 2px solid var(--color-neutral-555555);
+    border-radius: var(--radius-md);
 }
 
 /* --- Personalization (Preferences) Modal --- */
@@ -948,14 +944,10 @@ body.high-contrast.dark-mode #dark-mode-section {
     border-top: 2px solid var(--color-neutral-666666);
 }
 
-body.high-contrast.dark-mode #dark-mode-section .custom-checkbox {
+body.high-contrast.dark-mode #dark-mode-section .settings-option {
     background: var(--color-white-a6);
     border: 1px solid var(--color-neutral-666666);
-    border-radius: 8px;
-}
-
-body.high-contrast.dark-mode #dark-mode-section .custom-checkbox .checkmark {
-    border: 2px solid var(--color-neutral-888888);
+    border-radius: var(--radius-md);
 }
 
 /* --- Personalization (Preferences) Modal --- */
@@ -1469,10 +1461,6 @@ body.high-contrast:not(.dark-mode) .recurring-remove-btn {
     color: var(--color-red-cc0000);
 }
 
-body.high-contrast:not(.dark-mode) #toggle-check-all {
-    border: 1px solid var(--color-neutral-333333);
-}
-
 /* =============================================================================
    HIGH CONTRAST — RECURRING PANEL (Dark Mode)
    ============================================================================= */
@@ -1560,10 +1548,6 @@ body.high-contrast.dark-mode .select-all-add-recurring-btn {
 
 body.high-contrast.dark-mode .recurring-remove-btn {
     color: var(--color-red-ff4444);
-}
-
-body.high-contrast.dark-mode #toggle-check-all {
-    border: 1px solid var(--color-neutral-aaaaaa);
 }
 
 /* =============================================================================

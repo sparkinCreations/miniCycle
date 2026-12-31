@@ -4676,6 +4676,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'empty.recurringScheduled',
     'empty.recurringScheduledOne',
     'recurring.panelHint',
+    'recurring.uncheckWhenDue',      // Advanced: "Uncheck recurring {taskWord} still in the list when due"
     'recurring.ariaTaskList',
     'recurring.ariaAvailableTasks',
     'recurring.emptyState',

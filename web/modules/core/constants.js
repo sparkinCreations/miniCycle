@@ -2158,6 +2158,7 @@ export const DOM_IDS = Object.freeze({
     FREQUENCY_SECTION: 'frequency-section',
     REPEAT_COUNT_ROW: 'repeat-count-row',
     BROWSER_NOTIFICATIONS: 'browserNotifications',
+    BROWSER_NOTIFICATIONS_NAME: 'browser-notifications-name', // its name beside the switch: platform wording (Browser vs System)
     PRIVACY_NOTICE_DETAILS: 'privacyNoticeDetails',
     PRIVACY_NOTICE_TEXT: 'privacy-notice-text',   // its text: platform wording (browser vs app)
 
