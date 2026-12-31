@@ -221,6 +221,8 @@ export const UI_TIMEOUTS = Object.freeze({
     TASK_TIMER_MODE_NOTE: 8000,    // 8000ms - Task Timer plugin: the one-time notification saying To-Do mode and the cycle modes keep separate times. Two sentences (three when a To-Do task was stopped by the switch), read once, so it stays longer than an ordinary notification
     PLUGIN_ANNOUNCEMENT_DELAY: 1500, // 1500ms - After the app is on screen, how long ui/pluginAnnouncement.js waits before offering a new plugin to a returning user: launch notifications and dialogs (an update, a restore) get there first, and the routine is drawn before anything covers it
     NOTIFICATION_OVERLAY: 10000,   // 10000ms - Overlay/celebration auto-dismiss
+    HOME_VIEW_TOUR_OFFER_SETTLE: 600, // 600ms - …and how long no window must be open before the offer shows: one window often closes just before the next opens (the menu, then Create New Routine), and the offer must not land on the second
+    HOME_VIEW_TOUR_OFFER_WINDOW_WAIT: 3000, // 3000ms - The Home View welcome's Create New Routine button: how long onboardingManager waits for the create window to open before offering the tour anyway (it opens at once; this only catches a create that opened no window)
     ROUTINE_BROWSER_WHEEL_QUIET: 250, // 250ms - Browse Routines: a wheel/trackpad gesture moves ONE routine; further wheel events are ignored until they pause this long (a trackpad flick fires dozens)
     ROUTINE_STEP_WALK_IDLE: 10000, // ms - Alt+Shift+[ / ]: presses this close together keep walking the recent order as it was at the first press; after a pause the walk starts again from the order as it is then
     // Deleting a routine (routineSwitcherActions.deleteRoutine, behind the list and Browse):
@@ -2043,6 +2045,7 @@ export const DOM_IDS = Object.freeze({
     REMINDERS_WEB_NOTE_TEXT: 'reminders-web-note-text',
     REMINDERS_BELL_NOTE: 'reminders-bell-note',
     REMINDERS_TIMER_NOTE: 'reminders-timer-note',   // under the notifications switch: what else it covers (Task Timer)
+    DUE_DATES_BUTTON_NOTE: 'due-dates-button-note', // under the due-date switch: it also adds the due-date button to the routine's tasks
     DUE_DATES_NOTE: 'due-dates-note',
     DUE_DATES_NOTE_TEXT: 'due-dates-note-text',
     REMINDERS_NEXT_SUMMARY: 'reminders-next-summary',
