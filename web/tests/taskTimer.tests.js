@@ -901,7 +901,9 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(timerPicture.querySelectorAll(`.${DOM_CLASSES.PLUGIN_TASK_BTN_MARKED}`).length, 0, 'every button one icon, as the rows draw them');
         equal(!!timerPicture.querySelector(`.${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} [data-icon="hourglass"], .${DOM_CLASSES.TASK_TIMER_INTRO_BUTTON}.${DOM_CLASSES.ACTIVE} .icon`), true, 'and the Timer\'s hourglass, pressed');
         for (const key of ['plugin.taskTimerIntroTimeBodyHover', 'plugin.taskTimerIntroTimeBodyLongPress']) {
-            if (!/clock-and-play button/.test(getLabel(key)) || /Start (timer|stopwatch) button/.test(getLabel(key))) throw new Error(`${key} does not name the Task panel's clock-and-play button`);
+            // By its look (a clock, then a small play), not "Start stopwatch";
+            // "clock button" since the slides were shortened (Dec 2026).
+            if (!/clock button below the arrows/.test(getLabel(key)) || /Start (timer|stopwatch) button/.test(getLabel(key))) throw new Error(`${key} does not name the Task panel's clock button`);
         }
         const firstKey = () => intro.slides[0].bodyKey();
         await world.change(state => { state.settings = { ...state.settings, showThreeDots: true }; });
