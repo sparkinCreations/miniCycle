@@ -612,6 +612,12 @@ html[data-vocab-theme] body:not(.dark-mode):not(.high-contrast) dialog {
     /* Declared on :root as var(--color-primary), so it was already resolved to
        blue there; restated here so its uses inside windows follow too. */
     --theme-accent: var(--pref-menu-accent);
+    /* The muted grey is authored for white and pale-blue panels (4.6:1). A
+       theme turns those panels into tints of its accent, and the grey fell to
+       about 3:1 there: Customize Task Buttons' section headings and its hint
+       under Habit Tracker (Jan 2027). One step darker holds on every theme's
+       glass. */
+    --theme-text-muted: var(--color-gray-700);
 }
 
 @supports (color: color-mix(in srgb, red, blue)) {
@@ -849,8 +855,9 @@ body.dark-mode .btn-choice:hover {
 
 .feedback-modal-content p {
     font-size: 13px;
+    /* Full strength: at opacity 0.7 it read 3.2:1 under a colour preset (Jan
+       2027). Its size keeps it secondary to the heading. */
     color: var(--pref-modal-text, var(--theme-modal-text, var(--color-neutral-666666)));
-    opacity: 0.7;
     margin: 0 0 var(--space-4) 0;
     line-height: 1.5;
 }
@@ -1108,8 +1115,14 @@ body.dark-mode .btn-choice:hover {
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-weight: 600;
+    /* Navy on the light panel: the bright accent blue read 1.9:1 under a
+       colour preset, and about 3:1 on the default panel, where axe could not
+       judge it over the gradient (Jan 2027). Dark mode keeps the accent. */
+    color: var(--color-navy);
+}
+
+body.dark-mode .tip-archive-kicker {
     color: var(--accent-color, var(--color-primary));
-    opacity: 0.85;
 }
 
 /* The tip is the reason the modal exists — with the intro gone, give it the
@@ -1194,7 +1207,7 @@ body.dark-mode .btn-choice:hover {
     margin: 0 0 var(--space-2);
     text-align: center;
     font-size: var(--font-size-sm);
-    opacity: 0.75;
+    color: var(--theme-text-muted-strong);   /* was opacity 0.75: 3.6:1 under a colour preset (Jan 2027) */
     font-variant-numeric: tabular-nums;  /* stops the counter jittering as it counts up */
 }
 

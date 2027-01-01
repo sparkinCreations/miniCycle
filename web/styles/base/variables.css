@@ -16,6 +16,11 @@
   --color-primary: #4c79ff;
   --color-primary-light: #74c0fc;
   --color-primary-dark: #3a5fc7;
+  /* Brand blue for WORDS on a window's see-through panel (Jan 2027): New,
+     Import and Browse in Switch Routine were --color-primary-dark, 3.8:1 on
+     the default panel and 3.2:1 on the darkest colour preset's. This one is
+     5.0:1 there. --color-primary-dark stays the fill that carries white text. */
+  --color-primary-ink: #23409e;
   --color-accent: #007BFF;
 
   /* ═══════════════════════════════════════════════════════════════════════════
@@ -219,6 +224,12 @@
   --theme-text-secondary: inherit;
   --theme-text-on-surface: #333333;
   --theme-text-muted: #717171;
+  /* Muted text that sits straight on a window's see-through panel (Jan 2027).
+     That panel takes the colour preset's tint, and the plain muted grey, which
+     is for white and pale-blue surfaces, read 2-4:1 on it. This is 5.6:1 on
+     the darkest preset's panel. Dark mode and High Contrast give it their
+     muted colour. */
+  --theme-text-muted-strong: var(--color-gray-700);
   /* A dialog's "nothing here" line (no recurring tasks, no history, no
      routine matched). Dialogs are translucent glass over the page, so the
      muted grey above read 2.6-3.3:1 on them, and 4.2:1 on Ocean (Dec 2026);

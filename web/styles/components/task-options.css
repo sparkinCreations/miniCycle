@@ -386,10 +386,15 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     text-align: center;
 }
 
+/* The window's panel takes the colour preset's tint, so its secondary text
+   cannot be a fixed colour: steel blue read 2.9-3.9:1 on eight of the nine
+   presets, and the two greys below 2.2-2.9:1 (Jan 2027; the contrast gate
+   opened this window in the default look and dark mode only). They use the
+   colour the title and the labels use, which holds on every preset. */
 .task-options-modal .modal-subtitle {
     margin: var(--space-1) 0 0 0;
     font-size: var(--font-size-sm);
-    color: var(--color-steel-blue);
+    color: var(--theme-text-on-surface);
     line-height: 1.4;
 }
 
@@ -504,7 +509,8 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     margin: 0;
     font-size: var(--font-size-sm);
     font-weight: 600;
-    color: var(--theme-input-placeholder);
+    /* The placeholder grey read 4.3:1 here and 2.5-3.1:1 under an unlockable theme (Jan 2027). */
+    color: var(--theme-text-muted-strong);
     text-transform: uppercase;
     letter-spacing: 0.3px;
 }
@@ -520,7 +526,7 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
 }
 
 .preview-placeholder {
-    color: var(--color-gray-400);
+    color: var(--theme-text-muted);
     font-style: italic;
     font-size: var(--font-size-sm);
 }
@@ -892,7 +898,7 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
 }
 
 .task-option-item[data-option-key="threeDots"] .option-icon {
-    color: var(--color-gray-500);
+    color: var(--theme-text-on-surface);
 }
 
 .option-label {
@@ -1056,7 +1062,9 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
 .plugin-intro-position {
     margin: 0;
     font-size: var(--font-size-xs);
-    opacity: 0.75;
+    /* A colour, not opacity 0.75 (4.45:1 on the default panel, Jan 2027); the
+       tip archive's counter is the same text. */
+    color: var(--theme-text-muted-strong);
 }
 
 .plugin-intro-dots {
@@ -1136,7 +1144,7 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
 
 .modal-footer-note {
     font-size: var(--font-size-xs);
-    color: var(--color-steel-blue);
+    color: var(--theme-text-on-surface);
     margin: 0;
     font-style: italic;
 }
@@ -1144,7 +1152,7 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
 #reset-task-options-btn {
     padding: var(--space-2) var(--space-3-5);
     background: var(--overlay-light);
-    color: var(--theme-input-placeholder);
+    color: var(--theme-text-on-surface);
     border: 1px solid var(--overlay-medium);
     border-radius: var(--radius-6);
     cursor: pointer;
@@ -1260,7 +1268,7 @@ body.dark-mode .preview-header h3 {
 }
 
 body.dark-mode .preview-placeholder {
-    color: var(--color-slate-500);
+    color: var(--color-slate-400);   /* slate-500 was 3.07:1 on the slate-800 box (Jan 2027) */
 }
 
 body.dark-mode .task-option-item {

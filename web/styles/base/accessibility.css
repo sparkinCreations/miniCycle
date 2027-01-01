@@ -12,6 +12,7 @@
 body.high-contrast:not(.dark-mode) {
     /* Text — boost muted/secondary to WCAG AAA (7:1) */
     --theme-text-muted: #444444;
+    --theme-text-muted-strong: #444444;
     --theme-text-secondary: #222222;
     --theme-text-on-surface: #111111;
     --theme-input-placeholder: #555555;
@@ -688,6 +689,7 @@ body.high-contrast:not(.dark-mode) .menu-section-header.collapsible:hover {
 html body.high-contrast.dark-mode {
     /* Text — boost muted/secondary for dark backgrounds */
     --theme-text-muted: #cccccc;
+    --theme-text-muted-strong: #cccccc;
     --theme-text-secondary: #e0e0e0;
     --theme-text-on-surface: #f0f0f0;
     --theme-input-placeholder: #aaaaaa;

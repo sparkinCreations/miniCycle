@@ -1276,7 +1276,9 @@ dialog.reminders-modal[open] {
 
 .settings-warning-summary {
     font-size: var(--font-size-xs);
-    opacity: 0.6;
+    /* A colour, not opacity 0.6: faded text takes the panel's tint with it,
+       and read 2.4:1 under a colour preset (Jan 2027). */
+    color: var(--theme-text-muted-strong);
     cursor: pointer;
     user-select: none;
     list-style: none;
@@ -1319,7 +1321,7 @@ dialog.reminders-modal[open] {
 /* Privacy/info warning text below settings toggles */
 .settings-warning {
     font-size: var(--font-size-xs);
-    opacity: 0.6;
+    color: var(--theme-text-muted-strong);   /* was opacity 0.6; see .settings-warning-summary */
     margin: var(--space-1) 0 0 0;
     padding: 0;
     line-height: 1.4;

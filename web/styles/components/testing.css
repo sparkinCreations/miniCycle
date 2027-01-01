@@ -759,7 +759,8 @@
 }
 
 .testing-modal-header {
-    background: linear-gradient(135deg, var(--color-blue-667eea) 0%, var(--color-purple-764ba2) 100%);
+    /* Starts one step darker: the title's white read 3.8:1 on the old light end (Jan 2027). */
+    background: linear-gradient(135deg, var(--color-primary-dark) 0%, var(--color-purple-764ba2) 100%);
     padding: var(--space-4) var(--space-5);
     display: flex;
     justify-content: space-between;

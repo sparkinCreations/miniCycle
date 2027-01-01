@@ -574,8 +574,7 @@ input.routine-search-input:focus {
         font-weight: 600;
         color: var(--color-white);
         padding: var(--space-2) var(--space-2-5);
-        background: var(--color-primary);
-        opacity: 0.85;
+        background: var(--color-primary-dark);   /* as the desktop heading below: white was 3.3:1 */
         border-radius: var(--radius-5) var(--radius-5) 0 0;
         margin-bottom: 0;
         text-align: center;
@@ -634,11 +633,10 @@ input.routine-search-input:focus {
         margin-top: var(--space-1-5);
         padding: var(--space-2) var(--space-2-5);
         border-radius: var(--radius-md) var(--radius-md) 0 0;
-        background: var(--color-primary);
+        background: var(--color-primary-dark);   /* as the other two headings: white was 3.3:1 */
         color: var(--color-white);
         font-size: var(--font-size-sm);
         font-weight: 600;
-        opacity: 0.85;
         text-align: center;
     }
 
@@ -1092,11 +1090,10 @@ input.routine-search-input:focus {
 
 .routine-list-hint {
     font-size: var(--font-size-xs);
-    color: var(--color-black);
+    color: var(--theme-text-muted-strong);   /* black at opacity 0.4 was 2.1:1 on the panel (Jan 2027) */
     text-align: center;
     margin-top: var(--space-1);
     font-style: italic;
-    opacity: 0.4;
 }
 
 .desktop-preview-date {
@@ -1182,8 +1179,10 @@ input.routine-search-input:focus {
         font-weight: 600;
         color: var(--color-white);
         padding: var(--space-2) var(--space-2-5);
-        background: var(--color-primary);
-        opacity: 0.85;
+        /* Solid and one step darker: white on --color-primary at opacity 0.85
+           was 3.3:1 (Jan 2027). White on this is 5.7:1, and a vocabulary
+           theme re-points it to its own accent (modals.css). */
+        background: var(--color-primary-dark);
         border-radius: var(--radius-5) var(--radius-5) 0 0;
         margin-bottom: 0;
         text-align: center;
@@ -1375,7 +1374,7 @@ input.routine-search-input:focus {
     position: relative;
     padding: var(--space-1-5) var(--space-2-5);
     border-radius: var(--radius-5) var(--radius-5) 0 0;
-    background: var(--color-primary);
+    background: var(--color-primary-dark);   /* white on --color-primary was 3.8:1 (Jan 2027); matches the Preview heading */
     color: var(--color-white);
     font-size: var(--font-size-sm);
     font-weight: var(--font-weight-semibold);

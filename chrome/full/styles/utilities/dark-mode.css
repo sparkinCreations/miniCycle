@@ -196,6 +196,7 @@ body.dark-mode:not([data-theme]) {
     --theme-text-primary: #f0f0f0;
     --theme-text-secondary: #cccccc;
     --theme-text-muted: #999999;
+    --theme-text-muted-strong: #999999;
     /* Consumers on static light surfaces must pin a static dark color
        instead (see .mode-description). */
     --theme-text-on-surface: #e0e0e0;

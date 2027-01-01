@@ -29,6 +29,10 @@ const { instrumentBrowser } = require('./_di-warnings.cjs');
 const WEB_ROOT = path.resolve(__dirname, '..', '..');
 const PORT = Number(process.env.CONTRAST_PORT) || 8081;   // another port lets a CONTRAST_ONLY run beside a full one
 const GATE = process.env.CONTRAST_GATE === '1';
+// CONTRAST_ONLY=presets opens every dialog under every colour preset (not part of a whole run: it is as long again).
+// CONTRAST_ONLY=dialogs runs the whole run's dialog pass alone (the default look and dark mode).
+// CONTRAST_ONLY=themes opens every dialog under the four unlockable themes and measures each line on its pixels
+// (axe cannot judge them; not part of a whole run either).
 // CONTRAST_ONLY=badges (or history, about, onboarding, timer, empty) runs just that dialog pass (a whole run is long;
 // this is for working on those dialogs). The gate itself always runs everything.
 const ONLY = process.env.CONTRAST_ONLY || '';
@@ -528,7 +532,9 @@ function probeTextLines(arg) {
         if (!rects.length) continue;
         const size = parseFloat(cs.fontSize), weight = parseInt(cs.fontWeight, 10);
         const large = size >= 24 || (size >= 18.66 && weight >= 700);
-        out.push({ text: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 44), fg: { r, g, b, a: (isNaN(a) ? 1 : a) * opacity }, rects, min: large ? 3 : 4.5 });
+        out.push({ text: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 44), fg: { r, g, b, a: (isNaN(a) ? 1 : a) * opacity }, rects, min: large ? 3 : 4.5,
+            // A switched-off control's words are exempt (WCAG 1.4.3, inactive components); the pixel dialog pass reports them apart.
+            inactive: !!el.closest(':disabled, [aria-disabled="true"]') });
     }
     return out;
 }
@@ -1288,6 +1294,187 @@ async function runOnboardingReplayPass(page, serious) {
     }
 }
 
+// A dialog's switches, each in the state it is in (Reminders' start off,
+// Personalization's Help Window on): edge against the window. Inside the open
+// dialog: some selectors are lists ("A, B"), so "${sel} .toggle-switch" would
+// match the dialog itself.
+async function measureDialogSwitches(page, dlg, label, serious) {
+    const dialogRoot = await page.$(dlg.selector);
+    const switches = dialogRoot ? await dialogRoot.$$('.toggle-switch') : [];
+    for (const [i, sw] of switches.entries()) {
+        const box = await sw.boundingBox();
+        if (!box || box.width < 10 || !(await sw.isVisible())) continue;
+        const png = (await page.screenshot({ clip: { x: box.x - SWITCH_PAD, y: box.y - SWITCH_PAD, width: box.width + SWITCH_PAD * 2, height: box.height + SWITCH_PAD * 2 } })).toString('base64');
+        const on = await sw.evaluate(el => !!el.querySelector('input')?.checked);
+        const m = await page.evaluate(switchEdgeContrast, { png, w: box.width, h: box.height, pad: SWITCH_PAD });
+        const line = `switch ${i + 1} (${on ? 'on' : 'off'}) edge ${m.ratio.toFixed(2)}:1 (min 3:1; ${m.edge} on ${m.outside})`;
+        if (m.ratio >= 3) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
+        else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
+    }
+}
+
+// The dialog pass: every dialog in DIALOGS, opened through its real button in
+// each of the given themes, and judged on its own (axe scoped to it). The
+// main run gives it the default look and dark mode; CONTRAST_ONLY=presets
+// gives it every colour preset and the user-colour case (Jan 2027: the task
+// options customizer read 2.2-3.9:1 on eight of nine presets, and no run had
+// ever opened a dialog under one).
+async function runDialogPass(page, serious, themes, allViewClasses) {
+    for (const theme of themes) {
+        await page.evaluate((viewOff) => document.body.classList.remove(...viewOff), allViewClasses);
+        await applyThemeState(page, theme);
+        for (const dlg of DIALOGS) {
+            const label = `${theme.name} / dialog: ${dlg.name}`;
+            try {
+                await closeAllDialogs(page);
+                await page.evaluate(`(async () => { ${dlg.open} })()`);
+                await page.waitForFunction((sel) => !!document.querySelector(sel), dlg.selector, { timeout: 6000 });
+                await page.waitForTimeout(400);
+                const results = await new AxeBuilder({ page }).include(dlg.selector).withRules(['color-contrast']).analyze();
+                const failing = results.violations.flatMap(v => v.nodes.map(n => ({ impact: n.impact || v.impact, target: n.target.join(' '), summary: (n.failureSummary || '').split('\n').find(l => /contrast/.test(l)) || '' })));
+                await measureDialogSwitches(page, dlg, label, serious);
+                if (failing.length === 0) console.log(`   ${colors.green}✅${colors.reset} ${label}`);
+                else {
+                    console.log(`   ${colors.red}❌ ${label}${colors.reset} ${failing.length} failing node(s)`);
+                    failing.slice(0, 8).forEach(v => console.log(`      ${colors.red}${v.impact}${colors.reset} ${v.target}${colors.gray} — ${v.summary.trim().slice(0, 140)}${colors.reset}`));
+                    failing.forEach(v => { if (v.impact === 'serious' || v.impact === 'critical') serious.push(`${label}: ${v.target}`); });
+                }
+            } catch (e) {
+                console.log(`   ${colors.red}❌ ${label} did not open: ${e.message.split('\n')[0]}${colors.reset}`);
+                serious.push(`${label}: did not open`);
+            } finally {
+                if (dlg.after) {
+                    await closeAllDialogs(page);
+                    await page.evaluate(`(async () => { ${dlg.after} })()`);
+                    await page.waitForTimeout(900);
+                }
+            }
+        }
+        await closeAllDialogs(page);
+    }
+}
+
+// Runs in the page: the worst ratio of each line over its own pixels, all read
+// from ONE shot of the viewport. measureEmptyLines takes a shot per line box,
+// which is minutes per window; this pass opens 300.
+async function worstLinesOverShot({ png, lines }) {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+    const canvas = new OffscreenCanvas(img.width, img.height);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const scale = img.width / innerWidth;
+    const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    return lines.map(({ fg, rects }) => {
+        let worst = Infinity, at = null;
+        for (const q of rects) {
+            const x = Math.ceil(q.x * scale), y = Math.ceil(q.y * scale);
+            const w = Math.floor((q.x + q.width) * scale) - x, h = Math.floor((q.y + q.height) * scale) - y;
+            if (w < 1 || h < 1 || x + w > img.width || y + h > img.height) continue;
+            const d = ctx.getImageData(x, y, w, h).data;
+            for (let i = 0; i < d.length; i += 4) {
+                const r = d[i], g = d[i + 1], b = d[i + 2];
+                const lt = lum(fg.r * fg.a + r * (1 - fg.a), fg.g * fg.a + g * (1 - fg.a), fg.b * fg.a + b * (1 - fg.a));
+                const lb = lum(r, g, b);
+                const ratio = (Math.max(lt, lb) + 0.05) / (Math.min(lt, lb) + 0.05);
+                if (ratio < worst) { worst = ratio; at = `rgb(${r}, ${g}, ${b})`; }
+            }
+        }
+        return { worst, at };
+    });
+}
+
+// measureDialogText, one shot per scroll step (see worstLinesOverShot).
+async function measureDialogTextOneShot(page, sel) {
+    const byText = new Map();
+    for (let step = 0; step < 12; step++) {
+        const { marked, more } = await page.evaluate(markDialogText, sel);
+        if (marked < 0) throw new Error(`${sel} is not open`);
+        await page.waitForTimeout(150);
+        const lines = await page.evaluate(probeTextLines, { sel: `:is(${sel}) [data-cx-text]`, ownText: true });
+        if (lines.length) {
+            const tag = await page.addStyleTag({ content: EMPTY_HIDE_TEXT });
+            await page.waitForTimeout(80);
+            let readings;
+            try {
+                const png = (await page.screenshot()).toString('base64');
+                readings = await page.evaluate(worstLinesOverShot, { png, lines: lines.map(l => ({ fg: l.fg, rects: l.rects })) });
+            } finally {
+                await tag.evaluate(n => n.remove());
+            }
+            lines.forEach((l, i) => {
+                if (!isFinite(readings[i].worst)) return;
+                l.ratio = readings[i].worst; l.at = readings[i].at;
+                const had = byText.get(l.text);
+                if (!had || l.ratio < had.ratio) byText.set(l.text, l);
+            });
+        }
+        if (!more) break;
+        await page.evaluate(scrollDialog, sel);
+        await page.waitForTimeout(150);
+    }
+    await page.evaluate(() => document.querySelectorAll('[data-cx-text]').forEach(n => n.removeAttribute('data-cx-text')));
+    return [...byText.values()];
+}
+
+// The dialog pass on real pixels (Jan 2027), CONTRAST_ONLY=themes: every
+// dialog in DIALOGS under the four unlockable themes, light and dark, with the
+// default look and dark mode first as a baseline. A vocab theme re-points the
+// brand blues inside a dialog and paints a gradient behind it, so axe calls
+// every line "incomplete" and the dialog pass above cannot fail one: under
+// Habit Tracker the customizer's section headings read 2.2-2.8:1 and no run
+// said so. Each line is its colour over the pixels under it (worst pixel), so
+// a line with a colour emoji in it reads low against the emoji: check a
+// finding's "worst over" colour before believing it. Not part of a whole run.
+async function runDialogPixelPass(page, serious) {
+    console.log(`\n${colors.bold}— Dialogs on pixels, unlockable themes —${colors.reset}`);
+    await unlockVocabThemes(page);
+    const themes = [...THEMES.filter(t => t.name === 'default' || t.name === 'dark mode'), ...VOCAB_THEMES];
+    try {
+        for (const theme of themes) {
+            await closeAllDialogs(page);
+            if (theme.vocab) await applyVocabTheme(page, theme);
+            else await applyThemeState(page, theme);
+            // About is left to its own pass (runAboutDialogPass: every theme, phone
+            // width, opened over the menu); at this width none of its lines sits
+            // clear of its scroll box, so nothing would be measured here.
+            for (const dlg of DIALOGS.filter(d => d.name !== 'about')) {
+                const label = `${theme.name} / dialog: ${dlg.name}`;
+                try {
+                    await closeAllDialogs(page);
+                    await page.evaluate(`(async () => { ${dlg.open} })()`);
+                    await page.waitForFunction((sel) => !!document.querySelector(sel), dlg.selector, { timeout: 6000 });
+                    await page.waitForTimeout(700);   // fade and scale-in settle
+                    const lines = await measureDialogTextOneShot(page, dlg.selector);
+                    if (!lines.length) { console.log(`   ${colors.red}❌ ${label}: no text measured${colors.reset}`); serious.push(`${label}: no text measured`); continue; }
+                    const failing = lines.filter(l => l.ratio < l.min && !l.inactive);
+                    const inactive = lines.filter(l => l.ratio < l.min && l.inactive);
+                    const worst = lines.reduce((a, b) => (b.ratio / b.min < a.ratio / a.min ? b : a));
+                    if (!failing.length) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${lines.length} lines, worst "${worst.text}" ${worst.ratio.toFixed(2)}:1 (min ${worst.min}:1)${inactive.length ? `; ${inactive.length} switched-off control(s) not judged` : ''}${colors.reset}`);
+                    for (const l of failing) {
+                        const line = `"${l.text}" ${l.ratio.toFixed(2)}:1 (min ${l.min}:1, rgba(${l.fg.r}, ${l.fg.g}, ${l.fg.b}, ${l.fg.a.toFixed(2)}) worst over ${l.at})`;
+                        console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`);
+                        serious.push(`${label}: ${line}`);
+                    }
+                    await measureDialogSwitches(page, dlg, label, serious);
+                } catch (e) {
+                    console.log(`   ${colors.red}❌ ${label} could not be measured: ${e.message.split('\n')[0]}${colors.reset}`);
+                    serious.push(`${label}: not measured (${e.message.split('\n')[0]})`);
+                } finally {
+                    if (dlg.after) {
+                        await closeAllDialogs(page).catch(() => {});
+                        await page.evaluate(`(async () => { ${dlg.after} })()`).catch(() => {});
+                        await page.waitForTimeout(900);
+                    }
+                }
+            }
+        }
+    } finally {
+        await closeAllDialogs(page).catch(() => {});
+        await applyVocabTheme(page, { vocab: 'classic', dark: false }).catch(() => {});
+    }
+}
+
 // The empty-state pass, on its own so CONTRAST_ONLY=empty can run it alone
 // (CONTRAST_EMPTY=<part of an entry name> narrows it to those entries).
 async function runEmptyStatePass(page, serious) {
@@ -1667,53 +1854,7 @@ async function run() {
         // through its real button and judged on its own (axe scoped to it), in
         // light and dark. One that does not open fails the gate: a skipped
         // dialog is an unchecked one.
-        for (const theme of THEMES.filter(t => t.name === 'default' || t.name === 'dark mode')) {
-            await page.evaluate((viewOff) => document.body.classList.remove(...viewOff), allViewClasses);
-            await applyThemeState(page, theme);
-            for (const dlg of DIALOGS) {
-                const label = `${theme.name} / dialog: ${dlg.name}`;
-                try {
-                    await closeAllDialogs(page);
-                    await page.evaluate(`(async () => { ${dlg.open} })()`);
-                    await page.waitForFunction((sel) => !!document.querySelector(sel), dlg.selector, { timeout: 6000 });
-                    await page.waitForTimeout(400);
-                    const results = await new AxeBuilder({ page }).include(dlg.selector).withRules(['color-contrast']).analyze();
-                    const failing = results.violations.flatMap(v => v.nodes.map(n => ({ impact: n.impact || v.impact, target: n.target.join(' '), summary: (n.failureSummary || '').split('\n').find(l => /contrast/.test(l)) || '' })));
-                    // Its switches, each in the state it is in (Reminders' start off,
-                    // Personalization's Help Window on): edge against the window.
-                    // Inside the open dialog: some selectors are lists ("A, B"), so
-                    // "${sel} .toggle-switch" would match the dialog itself.
-                    const dialogRoot = await page.$(dlg.selector);
-                    const switches = dialogRoot ? await dialogRoot.$$('.toggle-switch') : [];
-                    for (const [i, sw] of switches.entries()) {
-                        const box = await sw.boundingBox();
-                        if (!box || box.width < 10 || !(await sw.isVisible())) continue;
-                        const png = (await page.screenshot({ clip: { x: box.x - SWITCH_PAD, y: box.y - SWITCH_PAD, width: box.width + SWITCH_PAD * 2, height: box.height + SWITCH_PAD * 2 } })).toString('base64');
-                        const on = await sw.evaluate(el => !!el.querySelector('input')?.checked);
-                        const m = await page.evaluate(switchEdgeContrast, { png, w: box.width, h: box.height, pad: SWITCH_PAD });
-                        const line = `switch ${i + 1} (${on ? 'on' : 'off'}) edge ${m.ratio.toFixed(2)}:1 (min 3:1; ${m.edge} on ${m.outside})`;
-                        if (m.ratio >= 3) console.log(`   ${colors.green}✅${colors.reset} ${label} ${colors.gray}${line}${colors.reset}`);
-                        else { console.log(`   ${colors.red}❌ ${label} ${line}${colors.reset}`); serious.push(`${label}: ${line}`); }
-                    }
-                    if (failing.length === 0) console.log(`   ${colors.green}✅${colors.reset} ${label}`);
-                    else {
-                        console.log(`   ${colors.red}❌ ${label}${colors.reset} ${failing.length} failing node(s)`);
-                        failing.slice(0, 8).forEach(v => console.log(`      ${colors.red}${v.impact}${colors.reset} ${v.target}${colors.gray} — ${v.summary.trim().slice(0, 140)}${colors.reset}`));
-                        failing.forEach(v => { if (v.impact === 'serious' || v.impact === 'critical') serious.push(`${label}: ${v.target}`); });
-                    }
-                } catch (e) {
-                    console.log(`   ${colors.red}❌ ${label} did not open: ${e.message.split('\n')[0]}${colors.reset}`);
-                    serious.push(`${label}: did not open`);
-                } finally {
-                    if (dlg.after) {
-                        await closeAllDialogs(page);
-                        await page.evaluate(`(async () => { ${dlg.after} })()`);
-                        await page.waitForTimeout(900);
-                    }
-                }
-            }
-            await closeAllDialogs(page);
-        }
+        await runDialogPass(page, serious, THEMES.filter(t => t.name === 'default' || t.name === 'dark mode'), allViewClasses);
 
         // High Contrast onboarding banner: the boot above strips it, so bring it
         // back the way a user does (Welcome Screen → "How cycles work", from a
@@ -1951,6 +2092,10 @@ async function run() {
         if (!ONLY || ONLY === 'onboarding') await runOnboardingReplayPass(page, serious);
         if (!ONLY || ONLY === 'timer') await runTaskTimerPass(page, serious);
         if (ONLY === 'empty') await runEmptyStatePass(page, serious);
+        // Every dialog under every colour preset and the user colour (long: about 30 dialogs, 9 themes).
+        if (ONLY === 'dialogs') await runDialogPass(page, serious, THEMES.filter(t => t.name === 'default' || t.name === 'dark mode'), allViewClasses);
+        if (ONLY === 'themes') await runDialogPixelPass(page, serious);
+        if (ONLY === 'presets') await runDialogPass(page, serious, THEMES.filter(t => !t.classes.length && t.name !== 'default'), allViewClasses);
     } catch (e) {
         console.error(`${colors.red}❌ contrast run errored: ${e.message}${colors.reset}`);
         serious.push(`harness error: ${e.message}`);

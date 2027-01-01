@@ -608,15 +608,23 @@ body.dark-mode {
 html[data-vocab-theme] body:not(.dark-mode):not(.high-contrast) dialog {
     --color-primary: var(--pref-menu-accent);
     --color-primary-dark: var(--pref-menu-accent);
+    --color-primary-ink: var(--pref-menu-accent);
     --color-blue-medium: var(--pref-menu-accent);
     /* Declared on :root as var(--color-primary), so it was already resolved to
        blue there; restated here so its uses inside windows follow too. */
     --theme-accent: var(--pref-menu-accent);
+    /* The muted grey is authored for white and pale-blue panels (4.6:1). A
+       theme turns those panels into tints of its accent, and the grey fell to
+       about 3:1 there: Customize Task Buttons' section headings and its hint
+       under Habit Tracker (Jan 2027). One step darker holds on every theme's
+       glass. */
+    --theme-text-muted: var(--color-gray-700);
 }
 
 @supports (color: color-mix(in srgb, red, blue)) {
     html[data-vocab-theme] body:not(.dark-mode):not(.high-contrast) dialog {
         --color-primary-dark: color-mix(in srgb, var(--pref-menu-accent) 82%, var(--color-black));
+        --color-primary-ink: color-mix(in srgb, var(--pref-menu-accent) 82%, var(--color-black));
         --color-blue-pale: color-mix(in srgb, var(--pref-menu-accent) 14%, transparent);
         --color-blue-pale-light: color-mix(in srgb, var(--pref-menu-accent) 7%, transparent);
         --border-blue-subtle: color-mix(in srgb, var(--pref-menu-accent) 22%, transparent);
@@ -843,14 +851,19 @@ body.dark-mode .btn-choice:hover {
     margin: 0 0 var(--space-2) 0;
     font-size: var(--modal-title-size);
     font-weight: var(--modal-title-weight);
-    color: var(--pref-modal-text, var(--theme-modal-text, var(--theme-text-on-surface)));
+    /* --modal-text-effective here and on the two rules below: each read
+       --pref-modal-text itself, which out-ranked the dark-mode colour the box
+       sets, so under an unlockable theme in dark mode the heading, the intro
+       and the rating question were dark on dark (1.0-1.1:1, Jan 2027). */
+    color: var(--modal-text-effective);
     text-align: center;
 }
 
 .feedback-modal-content p {
     font-size: 13px;
-    color: var(--pref-modal-text, var(--theme-modal-text, var(--color-neutral-666666)));
-    opacity: 0.7;
+    /* Full strength: at opacity 0.7 it read 3.2:1 under a colour preset (Jan
+       2027). Its size keeps it secondary to the heading. */
+    color: var(--modal-text-effective);
     margin: 0 0 var(--space-4) 0;
     line-height: 1.5;
 }
@@ -902,7 +915,7 @@ body.dark-mode .btn-choice:hover {
     display: block;
     font-size: var(--font-size-sm);
     font-weight: 600;
-    color: var(--pref-modal-text, var(--theme-modal-text, var(--theme-text-on-surface)));
+    color: var(--modal-text-effective);
     margin-bottom: var(--space-2);
 }
 
@@ -1108,8 +1121,15 @@ body.dark-mode .btn-choice:hover {
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-weight: 600;
-    color: var(--accent-color, var(--color-primary));
-    opacity: 0.85;
+    /* Navy on the light panel: the bright accent blue read 1.9:1 under a
+       colour preset, and about 3:1 on the default panel, where axe could not
+       judge it over the gradient (Jan 2027). Dark mode keeps the accent. */
+    color: var(--color-navy);
+}
+
+/* The light brand blue: the accent blue read 3.7:1 on the dark panel (Jan 2027). */
+body.dark-mode .tip-archive-kicker {
+    color: var(--color-primary-light);
 }
 
 /* The tip is the reason the modal exists — with the intro gone, give it the
@@ -1194,7 +1214,7 @@ body.dark-mode .btn-choice:hover {
     margin: 0 0 var(--space-2);
     text-align: center;
     font-size: var(--font-size-sm);
-    opacity: 0.75;
+    color: var(--theme-text-muted-strong);   /* was opacity 0.75: 3.6:1 under a colour preset (Jan 2027) */
     font-variant-numeric: tabular-nums;  /* stops the counter jittering as it counts up */
 }
 

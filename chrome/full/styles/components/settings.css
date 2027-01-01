@@ -466,7 +466,7 @@
 .settings-version {
     text-align: center;
     font-size: var(--font-size-xs);
-    color: var(--color-gray-500);
+    color: var(--theme-text-muted-strong);   /* gray-500 was 2.6:1 on a preset's panel (Jan 2027) */
     font-weight: 700;
     margin-bottom: var(--space-2-5);
 }
