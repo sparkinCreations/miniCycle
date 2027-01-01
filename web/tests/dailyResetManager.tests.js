@@ -619,6 +619,38 @@ export async function runDailyResetManagerTests(resultsDiv) {
     });
 
     // =========================================================
+    // TIME PICKER: the field's accessible name
+    // =========================================================
+    // The title is 'Auto-uncheck time for "{name}"'. Written into the markup as
+    // aria-label="…", its first quotation mark ended the attribute: the field
+    // was announced as "Auto-uncheck time for" and each word of the routine's
+    // name became an attribute of its own (Jan 2027).
+    await test('Time picker names its field with the whole title, quotes and all', async () => {
+        const title = 'Clear on Reset "QA" <test> & more';
+        const { manager } = makeManager({
+            state: makeMockState({ cycles: { morning: { id: 'morning', title, tasks: [] } } })
+        });
+        manager.openTimePickerModal('morning');
+        const dialog = document.querySelector('dialog.miniCycle-prompt-dialog[open]');
+        try {
+            if (!dialog) throw new Error('time picker did not open');
+            const input = dialog.querySelector('.auto-uncheck-time-input');
+            const expected = getLabel('modal.autoUncheckTimeTitle', { vars: { name: title } });
+            if (input.getAttribute('aria-label') !== expected) {
+                throw new Error(`field is named "${input.getAttribute('aria-label')}", expected "${expected}"`);
+            }
+            const stray = [...input.attributes].map(a => a.name)
+                .filter(n => !['type', 'class', 'value', 'aria-label', 'id', 'hidden', 'tabindex', 'aria-hidden', 'style'].includes(n));
+            if (stray.length) throw new Error(`stray attributes on the field: ${stray.join(', ')}`);
+            const heading = dialog.querySelector('.miniCycle-prompt-title').textContent.trim();
+            if (heading !== expected) throw new Error(`heading reads "${heading}", expected "${expected}"`);
+        } finally {
+            dialog?.querySelector('.miniCycle-btn-cancel')?.click();
+        }
+        if (document.querySelector('dialog.miniCycle-prompt-dialog')) throw new Error('time picker was not removed on Cancel');
+    });
+
+    // =========================================================
     // RESULTS
     // =========================================================
     const percentage = total.count ? Math.round((passed.count / total.count) * 100) : 0;
