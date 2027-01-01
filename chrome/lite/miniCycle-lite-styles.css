@@ -528,6 +528,38 @@ body.dark-mode .logo-scan-line {
   word-wrap: break-word;
   overflow-wrap: break-word;
   border-radius: 6px;
+  position: relative; /* for the pencil */
+}
+
+/* The routine's name can be changed where it stands, and nothing said so: a
+   small pencil shows in the card's right-hand padding while the pointer is
+   over the card. It is part of the name, so a click on it starts the edit,
+   and it goes once the name has focus (the caret says the rest). It takes no
+   room, so the card is the same size with and without it. */
+.mini-cycle-title:after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -16px;
+  width: 13px;
+  height: 13px;
+  margin-top: -6px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1f5c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  -webkit-background-size: contain;
+  background-size: contain;
+  opacity: 0;
+  -webkit-transition: opacity 0.15s ease;
+  transition: opacity 0.15s ease;
+}
+
+.title-card:hover .mini-cycle-title:after {
+  opacity: 1;
+}
+
+.title-card .mini-cycle-title:focus:after {
+  opacity: 0;
 }
 
 /* Undo | Redo: the title card's mirror on the right edge, the same height,
@@ -2502,7 +2534,6 @@ body.focus-mode.stats-view .mc-toast-wrap {
 /* Full screen: the list, where the cycle stands, and nothing to navigate
    with. The bar and its Tasks | Stats switch go; a sideways swipe still
    changes view, and the mode tab and Complete All stay at the bottom edge. */
-body.focus-mode .routine-head .title-card,
 body.focus-mode .undo-redo-slot.has-steps,
 body.focus-mode .footer-nav-row,
 body.focus-mode .footer-links {
@@ -2518,6 +2549,43 @@ body.focus-mode .footer-links {
   -webkit-background-clip: content-box;
   background-clip: content-box;
   color: #ffffff;
+}
+
+/* The routine's name takes the brand's place in the top row (the owner's
+   decision, Dec 2026: while working down a list, its name is worth more than
+   the app's). The card is lifted out of the routine header into the row above
+   it, on one line, and stops short of the buttons. The brand keeps its room,
+   so the buttons stay where they are; on Stats, which has no routine header,
+   the brand shows as before. */
+body.focus-mode .header-branding {
+  visibility: hidden;
+}
+
+body.focus-mode.stats-view .header-branding {
+  visibility: visible;
+}
+
+body.focus-mode .routine-head .title-card {
+  position: absolute;
+  top: -54px; /* the 60px row above, less the 6px this card sits below its top */
+  left: 0;
+  max-width: 45%;
+  max-width: calc(100% - 196px); /* four 44px buttons, their 8px edge, and a gap */
+}
+
+/* One line, cut with dots. The name's box reaches into the card's padding so
+   that the pencil, which sits there, is not cut off with the text. */
+body.focus-mode .mini-cycle-title {
+  margin-right: -16px;
+  padding-right: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  -o-text-overflow: ellipsis;
+  text-overflow: ellipsis;
+}
+
+body.focus-mode .mini-cycle-title:after {
+  right: 0;
 }
 
 body.focus-mode .progress-block {
@@ -2661,6 +2729,10 @@ body.dark-mode .main-menu-row button:hover {
 body.dark-mode .title-card,
 body.dark-mode .undo-redo-slot {
   background-color: #0f1626;
+}
+
+body.dark-mode .mini-cycle-title:after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6efff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'/%3E%3C/svg%3E");
 }
 
 body.dark-mode .undo-redo-btn {

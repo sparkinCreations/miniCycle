@@ -3,9 +3,7 @@
    file is kept by hand and is all the Chrome Edition adds to the design.
 
    A Chrome popup has no viewport of its own: it is as big as its page, up to
-   about 800x600. So the page states its size. At 600px tall the shared
-   stylesheet does not pin the header (it pins from 620px), which is right
-   for a popup: the header scrolls away and the list gets the room. */
+   about 800x600. So the page states its size. */
 
 html {
   width: 400px;
@@ -16,4 +14,196 @@ body {
   min-height: 600px;
   margin: 0;
   overflow-x: hidden;
+}
+
+/* The header stays while the list scrolls (the owner's decision, Dec 2026:
+   the popup is small, and the menu, Undo and the progress bar are worth the
+   room). The shared stylesheet pins the header only from 620px tall, and a
+   popup is 600px, so the same rules are repeated here without the height
+   test. The script sees the pinned header and gives the page the matching
+   space at the top (syncTopSpace). Keep these in step with the
+   "@media (min-height: 620px)" block in web/lite/miniCycle-lite-styles.css. */
+.lite-top {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.top-shape-fill,
+.lite-header,
+.title-card,
+.undo-redo-slot,
+.progress-block,
+.stats-totals {
+  pointer-events: auto;
+}
+
+/* A closer fit (the owner's decision, Dec 2026). The popup is 400 by 600 and
+   worked with a mouse, so the shared page's phone sizes showed four tasks,
+   six and a half in full screen, and Stats needed a scroll. These sizes show
+   six, nine, and all of Stats. Every size here is one from the scheme at the
+   top of the shared stylesheet (text 12 / 14 / 18 / 20 / 30), and every
+   button is still 44px tall (the Lite rule) except the four in the bar and a
+   task's own buttons, which the owner chose to shorten with their rows.
+
+   Chrome Edition only: web Lite keeps its sizes. The numbers are pinned by
+   "Chrome Edition: the popup shows ..." in web/lite/tests/behavior.cjs. */
+
+/* The top: a 52px row, a smaller name, and less room around the progress. */
+.lite-header {
+  height: 52px;
+}
+
+.lite-top {
+  padding-bottom: 44px;
+}
+
+.mini-cycle-title,
+.stats-title {
+  font-size: 20px;
+}
+
+.undo-redo-slot {
+  height: 44px;
+}
+
+.progress-block {
+  padding-top: 8px;
+}
+
+/* Full screen: the name's card sits in the 52px row. */
+body.focus-mode .lite-top {
+  padding-bottom: 30px; /* nine 48px rows end just above the mode tab */
+}
+
+body.focus-mode .routine-head {
+  padding-top: 0;
+}
+
+body.focus-mode .routine-head .title-card {
+  top: -48px;
+}
+
+/* Tasks: 48px rows. */
+.task {
+  min-height: 48px;
+}
+
+.task-content {
+  padding: 6px 0;
+}
+
+.task input[type="checkbox"] {
+  width: 26px;
+  height: 26px;
+  margin-right: 14px;
+}
+
+.task input[type="checkbox"]:checked {
+  background-size: 16px 16px;
+}
+
+.task-text {
+  font-size: 18px;
+}
+
+/* A task's buttons, in step with its row (the owner's decision, Dec 2026):
+   the three dots and the pill of actions they open were 44px in a 62px row,
+   and are 36px in a 48px one, with icons to match (22px to 18px). The pill
+   opens beside the dots, so it starts one button's width in. */
+.task-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.task-btn .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.options-menu {
+  right: 36px;
+}
+
+/* The bar: 48px, and its four buttons 40px. These are the only buttons under
+   Lite's 44px (the owner's decision, Dec 2026: the popup is worked with a
+   mouse). Web Lite's bar keeps its 62px and 44px. */
+.footer-nav-row {
+  height: 48px;
+}
+
+.dock-help {
+  width: 40px;
+  height: 40px;
+}
+
+.dot,
+.add-task-btn {
+  height: 40px;
+}
+
+.footer-links {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+/* Stats: smaller totals, headings and medals, so both rows of badges show. */
+body.stats-view .lite-top {
+  padding-bottom: 36px;
+}
+
+.stats-totals {
+  padding-top: 6px;
+}
+
+.stats-total-value {
+  font-size: 30px;
+}
+
+.stats-routine {
+  padding-bottom: 8px;
+}
+
+.stats-routine-title,
+.stats-heading {
+  font-size: 18px;
+}
+
+.stats-section {
+  padding-top: 6px;
+}
+
+/* The medals on the Stats page only: the Earned badges dialog keeps its own. */
+#stats-panel .badges {
+  margin: 4px 0;
+}
+
+#stats-panel .badge {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  line-height: 32px;
+}
+
+#stats-panel .badge:before {
+  top: 26px;
+  width: 40px;
+  height: 20px;
+  background-size: 40px 20px;
+}
+
+#stats-panel .badge:after {
+  right: -9px;
+  bottom: -7px;
+  width: 18px;
+  height: 18px;
+  background-size: 10px 10px;
+}
+
+#stats-panel .badge-small-number {
+  font-size: 12px;
 }

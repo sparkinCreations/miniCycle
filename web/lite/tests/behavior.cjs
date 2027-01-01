@@ -2072,7 +2072,10 @@ test('standards: web Lite script is ES5 and the stylesheet stays inside the old-
         /Array\.(from|of)\b/, /\bPromise\b/, /\bfetch\(/, /\.dataset\b/, /\.remove\(\)/, /requestAnimationFrame/]
         .forEach((re) => { if (re.test(js)) problems.push(`script uses ${re.source}`); });
 
-    const css = fs.readFileSync(path.join(dir, 'miniCycle-lite-styles.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    // The Chrome Edition's own stylesheet (chrome/lite/popup.css, kept by hand) is
+    // held to the same floor: it is part of Lite, and the owner's rule is one rule.
+    const css = [path.join(dir, 'miniCycle-lite-styles.css'), path.join(dir, '..', '..', 'chrome', 'lite', 'popup.css')]
+        .map((file) => fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
     [[/var\(--/, 'a CSS custom property'], [/display:\s*(inline-)?grid/, 'grid'], [/(^|[\s;{])gap:/, 'flex gap'],
         [/(^|[\s;{])inset:/, 'inset'], [/\b(clamp|min|max)\(/, 'clamp()/min()/max()'], [/:(is|where|has)\(/, ':is/:where/:has'],
         [/position:\s*sticky/, 'position: sticky'], [/aspect-ratio/, 'aspect-ratio'],
@@ -2153,6 +2156,197 @@ test('standards: web Lite stylesheet keeps to its scheme (colours, corners, text
     assertEqual(low, [], 'buttons under 44px');
 });
 
+// Nothing said the routine's name could be changed where it stands (Dec 2026):
+// a small pencil shows in its card while the pointer is over it. CSS only, so
+// an old browser that lacks a piece of it simply shows no pencil.
+test('routine name: a small pencil shows while the pointer is over its card, and goes while the name is edited', async ({ open }) => {
+    const places = [
+        { where: 'web', opts: {} },
+        { where: 'web, dark', opts: { dark: true } },
+        { where: 'Chrome Edition popup', opts: { chrome: true, viewport: { width: 400, height: 600 } } },
+    ];
+    for (const { where, opts } of places) {
+        const { page } = await open(opts);
+        const look = () => page.evaluate(() => {
+            const title = document.getElementById('mini-cycle-title');
+            const card = title.parentNode.getBoundingClientRect();
+            const pencil = getComputedStyle(title, ':after');
+            const right = title.getBoundingClientRect().right - parseFloat(pencil.right);
+            return {
+                opacity: pencil.opacity,
+                picture: /^url\("data:image\/svg/.test(pencil.backgroundImage),
+                stroke: (pencil.backgroundImage.match(/stroke='%23([0-9a-f]{6})'/) || [])[1],
+                insideCard: right <= card.right && right - parseFloat(pencil.width) >= title.getBoundingClientRect().right,
+                cardWidth: Math.round(card.width),
+            };
+        });
+        const rest = await look();
+        assertEqual([rest.opacity, rest.picture], ['0', true], `${where}: no pencil at rest`);
+        await page.locator('.routine-head .title-card').hover();
+        await page.waitForTimeout(300);
+        const over = await look();
+        assertEqual([over.opacity, over.insideCard, over.cardWidth], ['1', true, rest.cardWidth], `${where}: the pencil shows, inside the card, and the card keeps its size`);
+        assertEqual(over.stroke, opts.dark ? 'e6efff' : '0b1f5c', `${where}: the pencil is the name's own colour`);
+        await page.locator('#mini-cycle-title').click();
+        await page.waitForTimeout(300);
+        assertEqual((await look()).opacity, '0', `${where}: the pencil goes while the name has focus`);
+        const stats = await page.evaluate(() => getComputedStyle(document.querySelector('.stats-title'), ':after').content);
+        assert(stats === 'none' || stats === 'normal', `${where}: the Stats heading cannot be edited, so it has no pencil (got ${stats})`);
+    }
+});
+
+// Full screen used to keep the brand and drop the routine's name (Dec 2026):
+// while working down a list, its name is the one worth the room.
+test('full screen: the routine\'s name takes the brand\'s place, on one line, clear of the buttons', async ({ open }) => {
+    const places = [
+        { where: 'web, phone', opts: { viewport: { width: 375, height: 812 } } },
+        { where: 'web, small phone', opts: { viewport: { width: 320, height: 568 } } },
+        { where: 'web, desktop, dark', opts: { dark: true }, fits: true },   // wide enough for the whole name
+        { where: 'Chrome Edition popup', opts: { chrome: true, viewport: { width: 400, height: 600 } } },
+    ];
+    const NAME = 'Saturday Morning Deep Clean Routine';
+    for (const { where, opts, fits } of places) {
+        const { page } = await open(Object.assign({ mode: 'manual-cycle' }, opts));
+        await page.evaluate((name) => {
+            const data = JSON.parse(localStorage.getItem('miniCycleLite'));
+            data.title = name;
+            localStorage.setItem('miniCycleLite', JSON.stringify(data));
+        }, NAME);
+        await page.reload();
+        await waitForReady(page);
+        const look = () => page.evaluate(() => {
+            const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+            const title = document.getElementById('mini-cycle-title');
+            const card = box('.routine-head .title-card');
+            const header = box('.lite-header');
+            const buttons = Array.prototype.filter.call(document.querySelectorAll('.header-actions .header-btn'), (b) => b.offsetWidth > 0)
+                .map((b) => b.getBoundingClientRect().left);
+            return {
+                brand: getComputedStyle(document.querySelector('.header-branding')).visibility,
+                inTopRow: card.height > 0 && card.top >= header.top && card.bottom <= header.bottom + 1,
+                clearOfButtons: card.right <= Math.min.apply(null, buttons) - 4,
+                oneLine: title.getBoundingClientRect().height < parseFloat(getComputedStyle(title).fontSize) * 1.8,
+                cut: title.scrollWidth > title.clientWidth,
+                name: title.textContent,
+            };
+        });
+        const before = await look();
+        assertEqual([before.brand, before.inTopRow], ['visible', false], `${where}: outside full screen the brand shows and the name has its own row`);
+
+        await page.locator('#focus-toggle').click();
+        await page.waitForTimeout(400);
+        assertEqual(await look(), { brand: 'hidden', inTopRow: true, clearOfButtons: true, oneLine: true, cut: !fits, name: NAME },
+            `${where}: in full screen the name is in the top row, on one line${fits ? '' : ', cut with dots'}`);
+
+        // It is still the name: the pencil shows, and a click edits it.
+        await page.locator('.routine-head .title-card').hover();
+        await page.waitForTimeout(300);
+        const pencil = await page.evaluate(() => {
+            const title = document.getElementById('mini-cycle-title');
+            const style = getComputedStyle(title, ':after');
+            const right = title.getBoundingClientRect().right - parseFloat(style.right);
+            return [style.opacity, right <= title.parentNode.getBoundingClientRect().right];
+        });
+        assertEqual(pencil, ['1', true], `${where}: the pencil shows inside the card`);
+        await page.locator('#mini-cycle-title').click();
+        assertEqual(await page.evaluate(() => document.activeElement.id), 'mini-cycle-title', `${where}: a click edits the name`);
+        await page.evaluate(() => document.activeElement.blur());
+
+        // Stats has no routine header, so the brand is back there.
+        await page.keyboard.press('ArrowRight');
+        await page.waitForTimeout(500);
+        assert((await getState(page)).statsShowing, `${where}: the arrow key opened Stats`);
+        assertEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.header-branding')).visibility), 'visible',
+            `${where}: on Stats in full screen the brand shows`);
+        await page.keyboard.press('ArrowLeft');
+        await page.waitForTimeout(500);
+
+        await page.locator('#focus-toggle').click();
+        await page.waitForTimeout(400);
+        const after = await look();
+        assertEqual([after.brand, after.inTopRow, after.name], ['visible', false, NAME], `${where}: leaving full screen puts both back`);
+    }
+});
+
+// A button that shows no word says what it does when the pointer rests on it
+// (Dec 2026). The browser's own tooltip, from the title attribute: nothing to
+// draw, and nothing an old browser can lack. Undo and Redo, the routine's
+// name and the Close buttons had none.
+test('tooltips: every button that shows no word has one, on the web and in the Chrome Edition popup', async ({ open }) => {
+    const places = [
+        { where: 'web, phone', opts: { viewport: { width: 375, height: 812 } } },
+        { where: 'Chrome Edition popup', opts: { chrome: true, viewport: { width: 400, height: 600 } } },
+    ];
+    for (const { where, opts } of places) {
+        const { page } = await open(Object.assign({ mode: 'manual-cycle' }, opts));
+        const tip = (sel) => page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getAttribute('title') : null; }, sel);
+
+        assertEqual(await tip('#mini-cycle-title'), 'Rename', `${where}: the routine's name`);
+        await checkTask(page, 0);
+        assertEqual([await tip('#undo-btn'), await tip('#redo-btn')], ['Undo', 'Nothing to redo'], `${where}: Undo and Redo after one step`);
+        await page.locator('#undo-btn').click();
+        assertEqual([await tip('#undo-btn'), await tip('#redo-btn')], ['Nothing to undo', 'Redo'], `${where}: ...and after undoing it`);
+
+        // Every button in the page, shown or not yet: one with no words of its own needs a tooltip.
+        const bare = await page.evaluate(() => Array.prototype.filter.call(document.querySelectorAll('button'), (b) => {
+            const clone = b.cloneNode(true);
+            Array.prototype.forEach.call(clone.querySelectorAll('svg, [aria-hidden="true"]'), (n) => n.parentNode.removeChild(n));
+            const words = clone.textContent.replace(/[^A-Za-z]/g, '');
+            return words.length < 2 && !b.getAttribute('title');
+        }).map((b) => b.id || b.className));
+        assertEqual(bare, [], `${where}: buttons with no word and no tooltip`);
+
+        // In full screen the name is on one line and may be cut short: its tooltip is the whole name.
+        const NAME = 'A long routine name as an example';
+        const nameTip = () => tip('#mini-cycle-title');
+        await page.locator('#mini-cycle-title').click();
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.type(NAME);
+        await page.keyboard.press('Enter');
+        assertEqual(await nameTip(), 'Rename', `${where}: outside full screen the name's tooltip still says Rename`);
+        await page.locator('#focus-toggle').click();
+        assertEqual(await nameTip(), NAME, `${where}: in full screen the tooltip is the whole name`);
+        await page.locator('#mini-cycle-title').click();
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.type('Evening');
+        await page.keyboard.press('Enter');
+        assertEqual(await nameTip(), 'Evening', `${where}: ...and follows a rename made there`);
+        await page.reload();
+        await waitForReady(page);
+        assertEqual(await nameTip(), 'Evening', `${where}: ...and is there when the page opens in full screen`);
+        await page.keyboard.press('ControlOrMeta+z');
+        assertEqual(await nameTip(), await page.evaluate(() => document.getElementById('mini-cycle-title').textContent),
+            `${where}: ...and matches the name after an undo`);
+        await page.locator('#focus-toggle').click();
+        assertEqual(await nameTip(), 'Rename', `${where}: leaving full screen puts Rename back`);
+
+        // The controls that do show a word say what the word does not.
+        // (This page is in Manual Cycle with four tasks, none checked after the undo above.)
+        const taskTip = (i) => page.evaluate((n) => document.querySelectorAll('#taskList .task-content')[n].getAttribute('title'), i);
+        assertEqual(await taskTip(0), 'Check off (hold to move)', `${where}: an unchecked task`);
+        await checkTask(page, 0);
+        assertEqual([await taskTip(0), await taskTip(1)], ['Uncheck (hold to move)', 'Check off (hold to move)'], `${where}: a checked task, and its neighbour`);
+        assertEqual(await tip('#mode-button'), 'Change mode', `${where}: the mode selector`);
+        assertEqual(await tip('#completeAll'), 'Checks every task; press again to reset the list and count a cycle', `${where}: Complete All in Manual Cycle`);
+        await page.locator('#completeAll').click();
+        assertEqual([await taskTip(3), await tip('#completeAll')], ['Uncheck (hold to move)', 'Resets the list and counts a cycle'],
+            `${where}: every task checked by the button, which is now Start New Cycle`);
+        await page.locator('#completeAll').click();
+        await page.waitForTimeout(400);
+        assertEqual([await taskTip(0), await tip('#completeAll')], ['Check off (hold to move)', 'Checks every task; press again to reset the list and count a cycle'],
+            `${where}: after the reset, which unchecks with no click on a task`);
+        assertEqual(await tip('#see-all-badges'), 'Shows every badge you have earned', `${where}: View all earned badges`);
+        await page.evaluate(() => localStorage.setItem('miniCycleLiteMode', 'todo-mode'));
+        await page.reload();
+        await waitForReady(page);
+        assertEqual(await tip('#completeAll'), 'Removes checked tasks from the list', `${where}: Clear Completed in To-Do`);
+
+        // ...and the task's own buttons, which the script builds.
+        const built = await page.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#taskList .task')[0].querySelectorAll('.task-btn'), (b) => b.getAttribute('title')));
+        assert(built.length === 6 && built.every(Boolean), `${where}: the six task buttons each have a tooltip (got ${JSON.stringify(built)})`);
+    }
+});
+
 // ─── Chrome Edition popup ───────────────────────────────────────────────
 
 // The popup is generated from web/lite/ (web/scripts/build-chrome-lite.cjs).
@@ -2182,6 +2376,151 @@ test('Chrome Edition: the new design in a 400x600 popup, with no inline script',
     await checkTask(page, 1);
     await page.locator('#completeAll').click();
     assertEqual(texts(await getState(page)), ['Make bed', 'Stretch', 'Review plan'], 'Clear Completed works in the popup');
+    assertEqual(errors, [], 'page errors');
+});
+
+// The popup is 600px tall, under the 620px the shared stylesheet pins the
+// header from, so until Dec 2026 its header scrolled away with the list.
+// chrome/lite/popup.css (kept by hand) now pins it at any height.
+test('Chrome Edition: the header stays while a long list scrolls in the popup', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 25; i++) tasks.push('Task ' + i);
+    const { page, errors } = await open({ chrome: true, viewport: { width: 400, height: 600 }, mode: 'manual-cycle', tasks });
+    const headerBox = () => page.locator('.lite-top').boundingBox();
+    const start = await headerBox();
+    const first = await page.locator('#taskList .task').nth(0).boundingBox();
+    assert(first.y >= start.y + start.height - 60, `at the top, the first task starts below the header (task ${first.y}, header ends ${start.y + start.height})`);
+    const dockTop = (await page.locator('.dock-inner').boundingBox()).y;
+    assert(dockTop - (start.y + start.height) >= 150, `the list keeps room between the header and the dock (${Math.round(dockTop - start.height)}px)`);
+
+    await page.evaluate(() => window.scrollTo(0, 500));
+    await page.waitForTimeout(150);
+    const after = await headerBox();
+    assertEqual([Math.round(after.y), Math.round(after.height)], [0, Math.round(start.height)], 'header is still at the top, the same size');
+    assert(await page.locator('#menu-button').isVisible(), 'menu button still reachable');
+
+    // A tap on the header's blue lands on the header, not on the task scrolled behind it.
+    const before = checkedPattern(await getState(page));
+    await page.mouse.click(300, 120);
+    assertEqual(checkedPattern(await getState(page)), before, 'no task was toggled through the header');
+
+    // ...and a task below the header still works.
+    const visible = await page.evaluate((limit) => {
+        const rows = document.querySelectorAll('#taskList .task');
+        for (let i = 0; i < rows.length; i++) if (rows[i].getBoundingClientRect().top > limit) return i;
+        return -1;
+    }, after.height + 10);
+    await page.locator('#taskList .task').nth(visible).locator('.task-text').click();
+    assertEqual((await getState(page)).tasks[visible].checked, true, 'a task below the header can be checked');
+
+    // Full screen changes the header's height: the page's top space follows it.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (let i = 0; i < 2; i++) {
+        await page.locator('#focus-toggle').click();
+        const gap = await page.evaluate(() => {
+            const top = document.querySelector('.lite-top').getBoundingClientRect();
+            const row = document.querySelector('#taskList .task').getBoundingClientRect();
+            return Math.round(row.top - top.bottom);
+        });
+        assert(gap >= -60 && gap <= 8, `first task sits just under the header after a full-screen toggle (gap ${gap}px)`);
+    }
+    assertEqual(errors, [], 'page errors');
+});
+
+// The popup's closer fit (the owner's decision, Dec 2026): the shared page's
+// phone sizes showed four tasks in the popup, six and a half in full screen,
+// and Stats needed a scroll. Web Lite keeps its sizes.
+test('Chrome Edition: the popup shows six tasks, nine in full screen, and all of Stats; only the bar\'s and a task\'s buttons are under 44px', async ({ open }) => {
+    const tasks = [];
+    for (let i = 1; i <= 12; i++) tasks.push('Task ' + i);
+    const { page, errors } = await open({ chrome: true, viewport: { width: 400, height: 600 }, mode: 'manual-cycle', tasks });
+    const rowsInView = () => page.evaluate(() => {
+        const top = document.querySelector('.lite-top').getBoundingClientRect().bottom;
+        const bottom = document.getElementById('mode-button').getBoundingClientRect().top;
+        return Array.prototype.filter.call(document.querySelectorAll('#taskList .task'), (row) => {
+            const box = row.getBoundingClientRect();
+            return box.top >= top - 1 && box.bottom <= bottom + 1;
+        }).length;
+    });
+    // In the popup the bar's four buttons are 40px and a task's own buttons 36px, by the owner's decision;
+    // every other button keeps Lite's 44px.
+    const lowButtons = () => page.evaluate(() => Array.prototype.filter.call(document.querySelectorAll('button'), (b) => {
+        const box = b.getBoundingClientRect();
+        return box.width > 0 && box.height > 0 && box.height < 44 && !b.parentNode.closest('.footer-nav-row') && !/\btask-btn\b/.test(b.className);
+    }).map((b) => (b.id || b.className) + ' ' + Math.round(b.getBoundingClientRect().height)));
+    const bar = await page.evaluate(() => ({
+        row: Math.round(document.querySelector('.footer-nav-row').getBoundingClientRect().height),
+        buttons: Array.prototype.map.call(document.querySelectorAll('.footer-nav-row button'), (b) => Math.round(b.getBoundingClientRect().height)),
+    }));
+    assertEqual(bar, { row: 48, buttons: [40, 40, 40, 40] }, 'the bar and its four buttons');
+
+    // A task's buttons are scaled with its row: the pill of actions fits inside the row it belongs to.
+    await page.locator('#taskList .task').nth(2).locator('.three-dots-btn').click();
+    await page.waitForTimeout(300);
+    const pill = await page.evaluate(() => {
+        const row = document.querySelectorAll('#taskList .task')[2];
+        const rowBox = row.getBoundingClientRect();
+        const menu = row.querySelector('.options-menu').getBoundingClientRect();
+        const dots = row.querySelector('.three-dots-btn').getBoundingClientRect();
+        const buttons = row.querySelectorAll('.options-menu .task-btn');
+        return {
+            shown: menu.height > 0,
+            insideRow: menu.top >= rowBox.top && menu.bottom <= rowBox.bottom,
+            besideDots: Math.round(dots.left - menu.right),
+            sizes: Array.prototype.map.call(buttons, (b) => Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height))
+                .filter((v, i, all) => all.indexOf(v) === i),
+            dots: Math.round(dots.width) + 'x' + Math.round(dots.height),
+            icon: Math.round(buttons[0].querySelector('svg').getBoundingClientRect().width),
+        };
+    });
+    assertEqual(pill, { shown: true, insideRow: true, besideDots: 0, sizes: ['36x36'], dots: '36x36', icon: 18 }, 'the pill of actions, open on the third task');
+    await page.keyboard.press('Escape');
+    await page.locator('.lite-header').click({ position: { x: 5, y: 5 } });
+    await page.waitForTimeout(200);
+
+    assert(await rowsInView() >= 6, `six whole tasks show between the header and the mode tab (got ${await rowsInView()})`);
+    assertEqual(await lowButtons(), [], 'Tasks: buttons under 44px');
+    const sizes = await page.evaluate(() => ({
+        row: Math.round(document.querySelector('#taskList .task').getBoundingClientRect().height),
+        text: getComputedStyle(document.querySelector('.task-text')).fontSize,
+        name: getComputedStyle(document.getElementById('mini-cycle-title')).fontSize,
+    }));
+    assertEqual(sizes, { row: 48, text: '18px', name: '20px' }, 'the popup\'s sizes');
+
+    await page.locator('#focus-toggle').click();
+    await page.waitForTimeout(400);
+    assert(await rowsInView() >= 9, `nine whole tasks show in full screen (got ${await rowsInView()})`);
+    assertEqual(await lowButtons(), [], 'full screen: buttons under 44px');
+    await page.locator('#focus-toggle').click();
+    await page.waitForTimeout(400);
+
+    await page.locator('.dot[data-view="stats"]').click();
+    await page.waitForTimeout(500);
+    const stats = await page.evaluate(() => {
+        const labels = document.querySelectorAll('#stats-panel .badge-label');
+        const medal = document.querySelector('#stats-panel .badge').getBoundingClientRect();
+        return {
+            scrolls: document.documentElement.scrollHeight > window.innerHeight,
+            rows: document.querySelectorAll('#stats-panel .badges').length,
+            lastLabelAboveBar: labels[labels.length - 1].getBoundingClientRect().bottom <= document.querySelector('.dock-inner').getBoundingClientRect().top,
+            medal: Math.round(medal.width),
+            total: getComputedStyle(document.querySelector('.stats-total-value')).fontSize,
+        };
+    });
+    assertEqual(stats, { scrolls: false, rows: 2, lastLabelAboveBar: true, medal: 40, total: '30px' }, 'Stats fits the popup with no scroll');
+    assertEqual(await lowButtons(), [], 'Stats: buttons under 44px');
+
+    // The Earned badges dialog keeps the full-size medals.
+    const seeAll = page.locator('#see-all-badges');
+    if (await seeAll.isVisible()) {
+        await seeAll.click();
+        await page.waitForTimeout(400);
+        const inDialog = await page.evaluate(() => {
+            const medal = document.querySelector('.all-badges .badge');
+            return medal ? Math.round(medal.getBoundingClientRect().width) : null;
+        });
+        assert(inDialog === null || inDialog === 46, `medals in the Earned badges dialog keep their size (got ${inDialog})`);
+    }
     assertEqual(errors, [], 'page errors');
 });
 

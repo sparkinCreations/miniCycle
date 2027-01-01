@@ -130,14 +130,15 @@ Last meaningful update: v2.116 (intentionally static thereafter)
              contenteditable="true"
              role="textbox"
              aria-label="Routine name"
+             title="Rename"
              aria-multiline="false"
              spellcheck="true"
              tabindex="0">My Tasks</div>
       </div>
       <!-- Undo / Redo: each shows only while it has a step to take -->
       <div class="undo-redo-slot">
-        <button id="undo-btn" class="undo-redo-btn" style="display: none;" aria-label="Undo last action" tabindex="0">Undo</button>
-        <button id="redo-btn" class="undo-redo-btn" style="display: none;" aria-label="Redo last undone action" tabindex="0">Redo</button>
+        <button id="undo-btn" class="undo-redo-btn" style="display: none;" aria-label="Undo last action" title="Undo" tabindex="0">Undo</button>
+        <button id="redo-btn" class="undo-redo-btn" style="display: none;" aria-label="Redo last undone action" title="Redo" tabindex="0">Redo</button>
       </div>
     </div>
     <div class="progress-block">
@@ -178,7 +179,7 @@ Last meaningful update: v2.116 (intentionally static thereafter)
     </div>
     <div class="main-menu-header">miniCycle lite</div>
     <div id="current-date" class="current-date"></div>
-    <button id="close-main-menu" class="close-btn menu-close-btn" aria-label="Close menu" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button id="close-main-menu" class="close-btn menu-close-btn" aria-label="Close menu" title="Close menu" tabindex="0"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
 
   <div class="main-menu-row">
@@ -291,9 +292,9 @@ Last meaningful update: v2.116 (intentionally static thereafter)
       </div>
 
       <div class="help-pager">
-        <button type="button" id="help-prev" class="help-pager-btn" aria-label="Previous help page"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <button type="button" id="help-prev" class="help-pager-btn" aria-label="Previous help page" title="Previous page"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
         <span id="help-page-count" class="help-page-count" aria-live="polite">1 of 4</span>
-        <button type="button" id="help-next" class="help-pager-btn" aria-label="Next help page"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
+        <button type="button" id="help-next" class="help-pager-btn" aria-label="Next help page" title="Next page"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
       </div>
     </div>
 
@@ -321,12 +322,12 @@ Last meaningful update: v2.116 (intentionally static thereafter)
     </div>
     <div class="dock-tabs">
       <div class="dock-tabs-left">
-        <button id="mode-button" class="mode-button dock-tab" aria-haspopup="true" aria-expanded="false" aria-controls="mode-menu" aria-label="Task completion mode">
+        <button id="mode-button" class="mode-button dock-tab" aria-haspopup="true" aria-expanded="false" aria-controls="mode-menu" aria-label="Task completion mode" title="Change mode">
           <span id="mode-button-icon" class="mode-button-icon"><svg class="icon" viewBox="0 0 64 64" width="26" height="26" fill="currentColor" aria-hidden="true"><g transform="rotate(100 32 32)"><path d="M38.8 13.2A20 20 0 1 1 19.1 16.7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M14.6 11.6L23.4 22L26.3 10.9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></g></svg></span>
           <span class="mode-button-prefix">Mode: </span><span id="mode-button-label">Auto Cycle</span><svg class="icon mode-button-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
         </button>
         <label for="mode-selector" class="sr-only">Task completion mode</label>
-        <select id="mode-selector" class="mode-selector dock-tab">
+        <select id="mode-selector" class="mode-selector dock-tab" title="Change mode">
           <option value="auto-cycle">Auto Cycle</option>
           <option value="manual-cycle">Manual Cycle</option>
           <option value="todo-mode">To-Do</option>
@@ -363,7 +364,7 @@ Last meaningful update: v2.116 (intentionally static thereafter)
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
       <h2 id="add-task-modal-title">Add Tasks</h2>
-      <button id="close-add-task-modal" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button id="close-add-task-modal" class="add-task-modal-close" aria-label="Close" title="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <div class="add-task-input-row">
@@ -402,7 +403,7 @@ Last meaningful update: v2.116 (intentionally static thereafter)
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
       <h2 id="edit-task-dialog-title">Edit Task</h2>
-      <button id="close-edit-task-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button id="close-edit-task-dialog" class="add-task-modal-close" aria-label="Close" title="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <label for="editTaskInput" class="sr-only">Task name</label>
@@ -430,7 +431,7 @@ Last meaningful update: v2.116 (intentionally static thereafter)
   <div class="add-task-modal-content confirm-dialog-content">
     <div class="add-task-modal-header">
       <h2 id="confirm-dialog-title">Are you sure?</h2>
-      <button id="close-confirm-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button id="close-confirm-dialog" class="add-task-modal-close" aria-label="Close" title="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <p id="confirm-dialog-message" class="confirm-dialog-message"></p>
@@ -449,7 +450,7 @@ Last meaningful update: v2.116 (intentionally static thereafter)
   <div class="add-task-modal-content badges-dialog-content">
     <div class="add-task-modal-header">
       <h2 id="badges-dialog-title">Earned badges</h2>
-      <button id="close-badges-dialog" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button id="close-badges-dialog" class="add-task-modal-close" aria-label="Close" title="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <h3 class="all-badges-heading"><svg class="icon heading-icon" viewBox="0 0 64 64" width="18" height="18" fill="currentColor" aria-hidden="true"><g transform="rotate(100 32 32)"><path d="M38.8 13.2A20 20 0 1 1 19.1 16.7" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M14.6 11.6L23.4 22L26.3 10.9Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></g></svg>Cycles completed badges <span id="all-cycle-badges-count" class="all-badges-count"></span></h3>
@@ -472,7 +473,7 @@ Last meaningful update: v2.116 (intentionally static thereafter)
   <div class="add-task-modal-content">
     <div class="add-task-modal-header">
       <h2 id="new-look-title">miniCycle lite has a new look</h2>
-      <button id="close-new-look" class="add-task-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button id="close-new-look" class="add-task-modal-close" aria-label="Close" title="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div class="add-task-modal-body">
       <p id="new-look-intro" class="new-look-intro">Your tasks and stats are just as you left them. A few things have moved:</p>
@@ -497,7 +498,7 @@ Last meaningful update: v2.116 (intentionally static thereafter)
   <div class="feedback-modal-content">
     <div class="feedback-modal-header">
       <h2 id="feedback-modal-title">Send Feedback</h2>
-      <button class="close-feedback-modal feedback-modal-close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="close-feedback-modal feedback-modal-close" aria-label="Close" title="Close"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <form id="feedback-form" action="https://api.web3forms.com/submit" method="POST">
       <!-- Web3Forms Access Key -->

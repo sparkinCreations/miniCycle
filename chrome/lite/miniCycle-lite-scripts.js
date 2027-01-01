@@ -130,6 +130,17 @@ function syncTopSpace() {
   main.style.paddingTop = pinned ? top.offsetHeight + 'px' : '';
 }
 
+// The routine name's tooltip. It says what a click does ("Rename"), except in
+// full screen: there the name is held to one line and a long one is cut
+// short, so the tooltip is the whole name (the owner's decision, Jan 2027).
+// Called wherever the name or full screen changes.
+function syncTitleTip() {
+  var title = document.getElementById('mini-cycle-title');
+  if (!title) return;
+  var name = title.textContent || '';
+  title.title = (name && hasClass(document.body, 'focus-mode')) ? name : 'Rename';
+}
+
 // ─── Accessibility helpers ───────────────────────────────────────────────────
 
 // True if an element can be seen and so can take focus (not display:none, not
@@ -558,7 +569,7 @@ function setupMobileInputOverlay() {
     '<div class="mobile-input-container">',
       '<div class="mobile-input-header">',
         '<span class="mobile-input-title">Add New Task</span>',
-        '<button id="mobile-input-cancel" class="mobile-cancel-btn" type="button" aria-label="Close">' + LITE_ICONS.close + '</button>',
+        '<button id="mobile-input-cancel" class="mobile-cancel-btn" type="button" aria-label="Close" title="Close">' + LITE_ICONS.close + '</button>',
       '</div>',
       '<div class="mobile-input-form">',
         '<input type="text" id="mobile-task-input" placeholder="Enter your task here..." maxlength="100" autocomplete="off">',
@@ -1011,7 +1022,8 @@ function updateHelpForMode(mode) {
 var COMPLETE_BUTTON_DESCRIPTIONS = {
   'manual-cycle': {
     label: 'Complete all tasks, then start a new cycle',
-    tooltip: 'Checks every task; press again to reset the list and count a cycle'
+    tooltip: 'Checks every task; press again to reset the list and count a cycle',
+    readyTooltip: 'Resets the list and counts a cycle'
   },
   'todo-mode': {
     label: 'Clear completed tasks',
@@ -1111,7 +1123,6 @@ function updateCompleteAllButtonText() {
   var description = COMPLETE_BUTTON_DESCRIPTIONS[mode === 'todo' ? 'todo-mode' : (mode === 'manual' ? 'manual-cycle' : mode)];
   if (description) {
     completeAllButton.setAttribute('aria-label', description.label);
-    completeAllButton.setAttribute('data-tooltip', description.tooltip);
   }
   
   // Manual Cycle with every task checked: the button is Start New Cycle. It
@@ -1126,6 +1137,11 @@ function updateCompleteAllButtonText() {
     removeClass(completeAllButton, 'starts-cycle');
   }
   _cycleButtonWasReady = readyToCycle;
+  // The tooltip says what this press will do: once every task is checked, the
+  // Manual Cycle button is Start New Cycle, and its words change with it.
+  if (description) {
+    completeAllButton.title = (readyToCycle && description.readyTooltip) ? description.readyTooltip : description.tooltip;
+  }
 
   if (totalTasks === 0) {
     completeAllButton.textContent = getEmptyButtonText(mode);
@@ -1880,6 +1896,7 @@ function loadMiniCycle() {
     if (titleElement && data.title) {
       titleElement.textContent = data.title;
     }
+    syncTitleTip();
 
     // Clear current tasks
     if (taskList) {
@@ -2158,6 +2175,7 @@ function updateSeeAllBadges() {
   button.appendChild(document.createTextNode('View all earned badges (' + earned + ')'));
   button.style.display = earned > 0 ? '' : 'none'; // nothing earned: nothing to view
   button.removeAttribute('aria-label');
+  button.title = 'Shows every badge you have earned';
 }
 
 // The badges changed (one for the first cycle, and milestones past 50) after
@@ -3712,6 +3730,11 @@ function setTaskCompleteClass(taskItem, isComplete) {
   } else if (!isComplete && hasClass) {
     taskItem.className = taskItem.className.replace(/(^|\s)task-complete(\s|$)/g, " ").replace(/^\s+|\s+$/g, "");
   }
+  // The tooltip over the checkbox and the task's text: what a click does now,
+  // and the one thing the row does not show, that it can be held and moved.
+  // Set here because this runs on every completion path (see updateProgressBar).
+  var content = taskItem.querySelector('.task-content');
+  if (content) content.title = isComplete ? 'Uncheck (hold to move)' : 'Check off (hold to move)';
 }
 
 function updateProgressBar() {
@@ -3817,6 +3840,7 @@ function setupBasicEventListeners() {
       if (takeOtherTabsListNow()) titleElement.textContent = typedTitle;
       autoSave();
       syncTopSpace();
+      syncTitleTip();
     });
     titleElement.addEventListener("keyup", enforceTitleLimit);
     titleElement.addEventListener("input", enforceTitleLimit);
@@ -4758,6 +4782,7 @@ function setupFocusToggle() {
   if (safeGetItem(FOCUS_MODE_KEY) === 'on') {
     addClass(document.body, 'focus-mode');
     btn.setAttribute('aria-pressed', 'true');
+    syncTitleTip();
   }
 
   btn.addEventListener('click', function() {
@@ -4769,6 +4794,7 @@ function setupFocusToggle() {
     }
     btn.setAttribute('aria-pressed', enable ? 'true' : 'false');
     syncTopSpace();
+    syncTitleTip();
     safeSetItem(FOCUS_MODE_KEY, enable ? 'on' : 'off');
 
   });
@@ -4890,6 +4916,8 @@ function updateUndoRedoButtons() {
     undoBtn.innerHTML = LITE_ICONS.undo + '<span class="undo-redo-word">Undo</span>' +
       (hasUndo ? '<span class="undo-redo-count">' + undoStack.length + '</span>' : '');
     undoBtn.setAttribute('aria-label', hasUndo ? 'Undo last action (' + countOf(undoStack.length, 'step') + ')' : 'Nothing to undo');
+    // The tooltip: in a narrow header the button is an arrow and a count, with no word.
+    undoBtn.title = hasUndo ? 'Undo' : 'Nothing to undo';
     if (undoBtn.parentNode) {
       if (anyStep) {
         addClass(undoBtn.parentNode, 'has-steps');
@@ -4905,6 +4933,7 @@ function updateUndoRedoButtons() {
     redoBtn.innerHTML = LITE_ICONS.redo + '<span class="undo-redo-word">Redo</span>' +
       (hasRedo ? '<span class="undo-redo-count">' + redoStack.length + '</span>' : '');
     redoBtn.setAttribute('aria-label', hasRedo ? 'Redo last undone action (' + countOf(redoStack.length, 'step') + ')' : 'Nothing to redo');
+    redoBtn.title = hasRedo ? 'Redo' : 'Nothing to redo';
   }
 }
 
