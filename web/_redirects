@@ -40,6 +40,11 @@ https://minicycle.app/docs/*  https://docs.minicycle.app/:splat  301!
 /lite                   /lite/miniCycle-lite.html     301
 /lite/                  /lite/miniCycle-lite.html     301
 
+# The old Lite 2.097, kept to look back at, is lite/old-version.html (unlisted:
+# see the headers in netlify.toml). "older-version" is the other way its
+# address gets typed; without this it falls to the 404 fallback below.
+/lite/older-version     /lite/old-version             301
+
 # The app (Nov 2026: moved from the root, which is now the product page).
 # /app is the address; the old app addresses lead to it. /minicycle is the
 # pretty URL Netlify gives miniCycle.html (and /miniCycle.html 301s to it), so

@@ -61,7 +61,9 @@ const SITE_PAGES = [
 
 // Files the published site must carry "noindex" for: fetched by editors and CI,
 // never meant to be search results.
-const NOINDEX_ROUTES = ['/schema/*', '/mcyc.schema.json'];
+// The last two are the old Lite 2.097 kept to look back at: unlisted on purpose,
+// so it must stay out of search and out of robots.txt (which would advertise it).
+const NOINDEX_ROUTES = ['/schema/*', '/mcyc.schema.json', '/lite/old-version', '/lite/v2.097/*'];
 
 const failures = [];
 let passed = 0;

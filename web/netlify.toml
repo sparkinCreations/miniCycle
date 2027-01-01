@@ -199,6 +199,28 @@
     Pragma = "no-cache"
     Expires = "0"
 
+# The old Lite 2.097, kept to look back at (Jan 2027): lite/old-version.html and
+# its files in lite/v2.097/. Not linked from anywhere and not in the sitemap;
+# noindex says that is intended. robots.txt must NOT name it: a blocked URL is
+# never fetched, so the header would never be seen, and the file itself would
+# advertise the address. The cache lines repeat "/lite/*" so that the rule that
+# matches last still carries them.
+[[headers]]
+  for = "/lite/old-version"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    Pragma = "no-cache"
+    Expires = "0"
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/lite/v2.097/*"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    Pragma = "no-cache"
+    Expires = "0"
+    X-Robots-Tag = "noindex, nofollow"
+
 # Where this was first measured.
 [[headers]]
   for = "/games/*"

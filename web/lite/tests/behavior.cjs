@@ -2579,4 +2579,85 @@ test('Chrome Edition: loads, checks a task, Try Full Version opens minicycleapp.
     assertEqual(opened, 'https://minicycleapp.com', 'Try Full Version target');
 });
 
+// ─── The old-version copy (lite/old-version.html + lite/v2.097/) ─────────────
+// Lite 2.097, kept to look back at, is served from the same site as the live
+// Lite and the full app. The 2.097 code saved its list under the very names the
+// live Lite uses, registered the site's service worker, set two flags the full
+// app reads and posted feedback to the live inbox. The copy must do none of it.
+
+test('old version: the copy has no page scripts, no service worker code, its own storage names, and is unlisted', async () => {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = path.join(__dirname, '..');
+    const read = (...parts) => fs.readFileSync(path.join(dir, ...parts), 'utf8');
+    const html = read('old-version.html');
+    const code = read('v2.097', 'scripts.js') + '\n' + read('v2.097', 'page.js');
+
+    // The site's script policy runs only the page scripts it has listed, and no inline handlers.
+    assert(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), 'a script is written into the page');
+    assert(!/\son[a-z]+\s*=\s*["']/i.test(html), 'an inline handler (onclick=, onerror=) is in the page');
+    assert(/<meta name="robots" content="noindex, nofollow">/.test(html), 'the page is not marked noindex');
+    assert(!/rel=["']manifest["']/.test(html), 'the page links a web app manifest (it would be installable)');
+    assert(!/web3forms|access_key/i.test(html + code), 'the feedback address or its key is still there');
+
+    ['serviceWorker', 'CLEAR_FULL_VERSION_CACHE', 'miniCycleForceFullVersion', 'miniCycleShouldUseLite_'].forEach((word) => {
+        assert(code.indexOf(word) === -1, `${word} is in the old copy's scripts`);
+    });
+    assert(/function switchToFullVersion\(\) \{[^}]*window\.location\.href = '\.\.\/app';\s*\}/.test(code), 'Try Full Version is not a plain link to the app');
+
+    // Every storage name it reads or writes is its own.
+    const names = [];
+    code.replace(/localStorage\.(?:getItem|setItem|removeItem)\(\s*(['"])([^'"]+)\1/g, (m, q, name) => { names.push(name); return m; });
+    assert(names.length > 20, `expected the storage calls to be found (got ${names.length})`);
+    const foreign = names.filter((name) => name.indexOf('oldLite2097_') !== 0);
+    assertEqual(foreign, [], 'storage names that are not the old copy\'s own');
+    assert(!/(['"])miniCycleLite[A-Za-z_]*\1/.test(code), 'a live Lite storage name is quoted in the old copy\'s scripts');
+
+    // Unlisted: nothing on the site points at it, and robots.txt does not name it.
+    [['..', 'sitemap.xml'], ['..', 'robots.txt'], ['miniCycle-lite.html'], ['..', 'pages', 'product.html'], ['..', 'miniCycle.html']].forEach((parts) => {
+        assert(!/old-version|v2\.097\//.test(read(...parts)), `${parts.join('/')} mentions the old version`);
+    });
+});
+
+test('old version: using it leaves everything the live Lite saved exactly as it was', async ({ open }) => {
+    const { page } = await open(); // the live Lite, with its seeded list
+    // Sorted by name: storage lists its keys in no fixed order.
+    const snapshot = () => page.evaluate(() => {
+        const names = [];
+        for (let i = 0; i < localStorage.length; i++) names.push(localStorage.key(i));
+        const all = {};
+        names.sort().forEach((key) => { all[key] = localStorage.getItem(key); });
+        return all;
+    });
+    const before = await snapshot();
+    assert(Object.keys(before).length > 3 && !Object.keys(before).some((k) => k.indexOf('oldLite2097_') === 0), 'fixture: the live Lite has saved its own data only');
+
+    await page.goto(new URL('old-version.html', page.url()).href);
+    await waitForReady(page);
+    assertEqual(await page.locator('#taskList .task').count(), 0, 'the old copy starts with its own, empty list');
+    assert(/2\.097/.test(await page.locator('#old-version-note').textContent()), 'the note says which version this is');
+    assertEqual(await page.locator('#old-version-note a').getAttribute('href'), 'miniCycle-lite.html', 'the note links to the current Lite');
+
+    // Use it: add a task, check it (Auto Cycle completes and resets), switch to dark.
+    await page.locator('#open-add-task-modal').click();
+    await page.locator('#modalTaskInput').fill('Old copy task');
+    await page.keyboard.press('Enter');
+    await page.locator('#done-adding-tasks').click();
+    await page.waitForFunction(() => document.querySelectorAll('#taskList .task').length === 1);
+    await page.evaluate(() => document.querySelector('#taskList .task input[type="checkbox"]').click());
+    await page.locator('#quick-dark-toggle').click();
+    await page.waitForFunction(() => localStorage.getItem('oldLite2097_miniCycleLiteCycles') === '1', null, { timeout: 8000 });
+
+    const after = await snapshot();
+    const own = Object.keys(after).filter((k) => k.indexOf('oldLite2097_') === 0);
+    assert(own.indexOf('oldLite2097_miniCycleLite') !== -1 && after.oldLite2097_miniCycleLite.indexOf('Old copy task') !== -1, 'the old copy saved its list under its own name');
+    assertEqual(after.oldLite2097_miniCycleLiteTheme, 'dark', 'and its theme');
+    const live = {};
+    Object.keys(after).forEach((k) => { if (own.indexOf(k) === -1) live[k] = after[k]; });
+    assertEqual(live, before, 'the live Lite\'s storage');
+
+    await page.locator('#old-version-note-close').click();
+    assertEqual(await page.locator('#old-version-note').count(), 0, 'the X hides the note');
+});
+
 module.exports = { tests };

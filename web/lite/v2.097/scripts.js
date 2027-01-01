@@ -1,0 +1,4984 @@
+/*
+ * miniCycle Lite 2.097 (Oct 2026): the old version, kept to look back at.
+ * Served at /lite/old-version. Not linked from anywhere, not indexed.
+ *
+ * This is the 2.097 script with three changes, so that it cannot touch the
+ * live Lite or the full app on the same site:
+ *   1. Every storage name starts with "oldLite2097_". The live Lite saves its
+ *      list under the same names the original used.
+ *   2. "Try Full Version" is a plain link to the current app.
+ *   3. The feedback form sends nothing.
+ * The unchanged original is the git tag lite-v2.097.
+ */
+// ================================================================================
+// 📱 miniCycle LITE - Static Fallback Version
+// ================================================================================
+//
+// PURPOSE:
+// This is a STATIC, FROZEN version of miniCycle designed for:
+//   • Older devices that cannot run the full ES6+ version
+//   • Slow connections where the full app takes too long to load
+//   • Users who want a simple, lightweight task manager with just the basics
+//
+// ⚠️  THIS VERSION IS NOT MEANT TO BE MAINTAINED OR UPDATED  ⚠️
+//
+// It exists as a permanent fallback that provides the core miniCycle concept
+// (routine tracking with auto-reset) without the advanced features.
+//
+// DO NOT:
+//   ✗ Add new features from the main app to this version
+//   ✗ Try to keep this in sync with the main app's modules
+//   ✗ Refactor to modern JavaScript (ES5 compatibility is intentional)
+//   ✗ Add npm dependencies or build steps
+//   ✗ Use arrow functions, const/let, async/await, or ES6+ features
+//
+// WHY ES5:
+// This code intentionally uses var, function expressions, and ES5 patterns
+// to ensure compatibility with older browsers (IE11, old Safari, etc.)
+// that don't support modern JavaScript.
+//
+// WHAT'S INCLUDED:
+//   • Basic task CRUD (add, edit, delete, toggle)
+//   • Three modes: Auto Cycle, Manual Cycle, To-Do
+//   • Simple undo/redo (4-item stack)
+//   • Dark mode toggle
+//   • Basic stats panel
+//   • LocalStorage persistence
+//
+// WHAT'S NOT INCLUDED (full app only):
+//   • Multiple cycles, Recurring tasks, Due dates, Reminders
+//   • Theme unlocks, Gamification, Import/export, Advanced settings
+//
+// Last meaningful update: v2.097 (intentionally static thereafter)
+// © 2026 sparkinCreations - https://sparkincreations.com
+// ================================================================================
+
+// ✅ Global Variables
+var hasInteracted = false;
+var undoStack = [];
+var redoStack = [];
+var UNDO_LIMIT = 4;
+var TASK_LIMIT = 100;
+var isBulkOperation = false; // Flag to prevent duplicate undo states during bulk actions
+
+// ✅ Core Element References (with null checks)
+var taskInput = null;
+var addTaskButton = null;
+var taskList = null;
+var progressBar = null;
+var completeAllButton = null;
+var menuButton = null;
+var menu = null;
+
+
+// ✅ Device Detection
+function detectDeviceCapabilities() {
+  var capabilities = {
+    isOldDevice: true,
+    supportsLocalStorage: typeof(Storage) !== "undefined",
+    supportsMutationObserver: typeof MutationObserver !== "undefined",
+    userAgent: navigator.userAgent
+  };
+
+  console.log('📱 Lite Mode - Device Capabilities:', capabilities);
+  return capabilities;
+}
+
+var deviceCapabilities = detectDeviceCapabilities();
+console.log('📱 miniCycle Lite Mode Activated for maximum compatibility!');
+
+
+
+
+var currentVersion = '2.097'; 
+
+// ✅ ADD version display function
+function showVersionInfo() {
+  console.log('📱 miniCycle Lite v' + currentVersion + ' - Optimized for maximum compatibility');
+  
+  // Add to footer or menu if you want to display it
+  var footerLinks = document.querySelector('.footer-links');
+  if (footerLinks) {
+    var versionElement = footerLinks.querySelector('.version-info');
+    if (!versionElement) {
+      var li = document.createElement('li');
+      li.className = 'version-info';
+      li.textContent = 'v' + currentVersion;
+      footerLinks.appendChild(li);
+    } else {
+      versionElement.textContent = 'v' + currentVersion;
+    }
+  }
+}
+
+// ✅ Detect redirects from full version boot failure and notify the user
+function checkFullVersionRedirect() {
+  try {
+    var search = window.location.search || '';
+    if (search.indexOf('mode=lite') === -1) return; // Not a redirect
+
+    var src = '';
+    var srcMatch = search.match(/src=([^&]*)/);
+    if (srcMatch) src = decodeURIComponent(srcMatch[1]);
+
+    var tip = ' You can create a task list here to get started. To try the full version again, tap Menu > Try Full Version.';
+    var message = '';
+    switch (src) {
+      case 'feature-gate':
+        var reasonsMatch = search.match(/reasons=([^&]*)/);
+        var reasons = reasonsMatch ? decodeURIComponent(reasonsMatch[1]).replace(/,/g, ', ') : '';
+        message = 'Your device was redirected to Lite mode because some features needed by the full version aren\'t available'
+          + (reasons ? ' (' + reasons + ')' : '')
+          + '. Lite mode is a lightweight version with one task list optimized for your device.' + tip;
+        break;
+      case 'load-timeout':
+        message = 'The full version took too long to load, so you\'ve been redirected to Lite mode. '
+          + 'This can happen on slower connections or older devices. '
+          + 'Lite mode is a simplified version with one task list that loads much faster.' + tip;
+        break;
+      case 'fallback':
+        message = 'The full version encountered a compatibility issue, so you\'ve been switched to Lite mode. '
+          + 'Lite mode is a standalone lightweight version with one task list — it doesn\'t share data with the full version.' + tip;
+        break;
+      case 'no-boot':
+        message = 'The full version didn\'t start properly, so you\'ve been redirected to Lite mode as a safety measure. '
+          + 'Lite mode is a standalone lightweight version with one task list.' + tip;
+        break;
+      default:
+        message = 'You\'ve been redirected to Lite mode — a standalone lightweight version with one task list.' + tip;
+    }
+
+    // Show notification after a short delay so the UI is ready
+    setTimeout(function() {
+      if (typeof window.showNotification === 'function') {
+        window.showNotification(message, 'info', 8000);
+      }
+    }, 1500);
+
+    // Clean the URL params so the notification doesn't repeat on refresh
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  } catch (e) {
+    // Fail silently on legacy browsers
+  }
+}
+
+// ✅ MODIFY your DOMContentLoaded to include mobile overlay
+document.addEventListener('DOMContentLoaded', function() {
+console.log('🚀 Initializing miniCycle Lite v' + currentVersion + '...');
+
+  // ✅ Detect iPhone for safe-area handling (notch/dynamic island)
+  if (/iPhone/.test(navigator.userAgent)) {
+    document.body.className += ' is-iphone';
+    console.log('📱 iPhone detected - applying safe-area adjustments');
+  }
+
+  // ✅ Initialize element references with null checks
+  initializeElements();
+  
+  // ✅ Only proceed if core elements exist
+  if (!taskInput || !taskList) {
+    console.error('❌ Required elements not found in DOM');
+    return;
+  }
+ 
+  // Initialize features
+  loadMiniCycle();
+  initializeDefaultViewState();
+  updateProgressBar();
+  setupBasicEventListeners();
+  setupModeSelector();
+  setupMenuSystem();
+  setupBasicTheme();
+  setupBasicSwipe();
+  setupTaskDragAndDrop(); // ✅ Drag-and-drop task reordering
+  setupStatsUpdating();
+  setupStatsMenuButton();
+  setupEnhancedNavigation(); 
+  updateNavigationState();
+  setupFeedbackModal();
+  setupFeedbackKeyboardSupport();
+  setupTryFullVersionButton();
+  setupMobileInputOverlay();
+  setupAddTaskModal(); // ✅ Add task modal system
+  setupEditTaskModal(); // ✅ Edit task modal (replaces prompt)
+  setupConfirmModal(); // ✅ Confirm modal (replaces confirm)
+  setupFocusToggle();
+
+  // ✅ Initial stats update
+  setTimeout(function() {
+    updateStats();
+  }, 1000);
+  
+  // ✅ Don't auto-focus input on mobile (let overlay handle it)
+  var isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  if (!isMobile && taskInput) {
+    taskInput.focus();
+  }
+  
+  // ✅ ADD: Initialize badge system
+  initializeBadgeSystem();
+
+  // ✅ Ensure undo/redo buttons are in correct state on load
+  updateUndoRedoButtons();
+
+  // ✅ Show version info
+  showVersionInfo();
+
+  // ✅ Notify users redirected from full version boot failure
+  checkFullVersionRedirect();
+
+  console.log('✅ miniCycle Lite v' + currentVersion + ' initialized successfully');
+});
+
+
+
+// ✅ NEW function to initialize badge system
+function initializeBadgeSystem() {
+  // ✅ Set initial badge states
+  setTimeout(function() {
+    var stats = calculateTaskStats();
+    updateProgressBadges(stats);
+  }, 1000);
+  
+  // ✅ If no lifetime stats exist, initialize to 0
+  if (getLifetimeCompletedTasks() === 0 && localStorage.getItem('oldLite2097_miniCycleLiteLifetimeCompleted') === null) {
+    try {
+      localStorage.setItem('oldLite2097_miniCycleLiteLifetimeCompleted', '0');
+      console.log('🏅 Initialized lifetime completed tasks counter');
+    } catch (e) {
+      console.warn('⚠️ Could not initialize lifetime stats:', e);
+    }
+  }
+  
+  // ✅ Drop the key the old double-counting cycle check left behind
+  // (updateCyclesCompleted no longer reads or writes it).
+  try {
+    localStorage.removeItem('oldLite2097_miniCycleLite_lastCompletionCheck');
+  } catch (e) { /* storage unavailable — nothing to clean */ }
+
+  console.log('🏅 Badge system initialized - Lifetime completed:', getLifetimeCompletedTasks());
+}
+
+
+// ✅ CORRECTED initializeElements function:
+function initializeElements() {
+  try {
+    taskInput = document.getElementById("taskInput");
+    addTaskButton = document.getElementById("addTask");
+    taskList = document.getElementById("taskList");
+    progressBar = document.getElementById("progressBar");
+    completeAllButton = document.getElementById("completeAll");
+    menuButton = document.getElementById("menu-button"); // ✅ Changed from querySelector
+    menu = document.querySelector(".menu-container");
+    
+    console.log('📋 Elements initialized:', {
+      taskInput: !!taskInput,
+      addTaskButton: !!addTaskButton,
+      taskList: !!taskList,
+      progressBar: !!progressBar,
+      completeAllButton: !!completeAllButton,
+      menuButton: !!menuButton,
+      menu: !!menu
+    });
+    
+  } catch (error) {
+    console.error('❌ Error initializing elements:', error);
+  }
+}
+
+// ✅ UPDATED: Set initial view state AND update navigation
+function initializeDefaultViewState() {
+  var statsPanel = document.getElementById("stats-panel");
+  var taskView = document.getElementById("task-view");
+  
+  if (statsPanel && taskView) {
+    // ✅ Set task view as active by default
+    addClass(taskView, 'show');
+    addClass(statsPanel, 'hide');
+    
+    // ✅ Remove any conflicting classes
+    removeClass(taskView, 'hide');
+    removeClass(statsPanel, 'show');
+    
+    // ✅ CRITICAL: Update navigation state to sync the dots
+    setTimeout(function() {
+      updateNavigationState();
+      
+      // ✅ Force update for mobile devices with extra delay
+      if (window.innerWidth <= 768) {
+        setTimeout(function() {
+          forceNavigationUpdate();
+        }, 100);
+      }
+    }, 50);
+    
+    console.log('🎯 Default view state initialized - Task view active, navigation updated');
+  } else {
+    console.warn('⚠️ Stats panel or task view not found during initialization');
+  }
+}
+
+
+// ✅ ADD: Mobile input overlay system
+var isMobileInputActive = false;
+var originalScrollPosition = 0;
+
+function setupMobileInputOverlay() {
+  var taskInput = document.getElementById('taskInput');
+  var addTaskButton = document.getElementById('addTask');
+  
+  if (!taskInput) {
+    console.log('⚠️ Task input not found - mobile overlay disabled');
+    return;
+  }
+  
+  // ✅ Detect if this is a mobile device
+  var isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+  var isSmallScreen = window.innerWidth < 768;
+  
+  if (!isMobile && !isSmallScreen) {
+    console.log('📱 Desktop detected - mobile input overlay disabled');
+    return;
+  }
+  
+  // ✅ Create mobile input overlay
+  var mobileOverlay = document.createElement('div');
+  mobileOverlay.id = 'mobile-input-overlay';
+  mobileOverlay.className = 'mobile-input-overlay hidden';
+  
+  mobileOverlay.innerHTML = [
+    '<div class="mobile-input-container">',
+      '<div class="mobile-input-header">',
+        '<span class="mobile-input-title">Add New Task</span>',
+        '<button id="mobile-input-cancel" class="mobile-cancel-btn" type="button">✕</button>',
+      '</div>',
+      '<div class="mobile-input-form">',
+        '<input type="text" id="mobile-task-input" placeholder="Enter your task here..." maxlength="100" autocomplete="off">',
+        '<div class="mobile-input-actions">',
+          '<button id="mobile-input-add" class="mobile-add-btn" type="button">Add Task</button>',
+        '</div>',
+      '</div>',
+    '</div>'
+  ].join('');
+  
+  document.body.appendChild(mobileOverlay);
+  
+  // ✅ Get mobile input elements
+  var mobileTaskInput = document.getElementById('mobile-task-input');
+  var mobileAddBtn = document.getElementById('mobile-input-add');
+  var mobileCancelBtn = document.getElementById('mobile-input-cancel');
+  
+  // ✅ Show mobile overlay when main input is focused
+  taskInput.addEventListener('focus', function() {
+    showMobileInputOverlay();
+  });
+  
+  // ✅ Also show on click for better mobile support
+  taskInput.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    showMobileInputOverlay();
+  });
+  
+  // ✅ Mobile overlay event handlers
+  if (mobileAddBtn) {
+    mobileAddBtn.addEventListener('click', function() {
+      addTaskFromMobileOverlay();
+    });
+  }
+  
+  if (mobileCancelBtn) {
+    mobileCancelBtn.addEventListener('click', function() {
+      hideMobileInputOverlay();
+    });
+  }
+  
+  if (mobileTaskInput) {
+    // ✅ Enter key to add task
+    mobileTaskInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' || e.keyCode === 13) {
+        e.preventDefault();
+        addTaskFromMobileOverlay();
+      }
+      
+      // ✅ Escape key to cancel
+      if (e.key === 'Escape' || e.keyCode === 27) {
+        e.preventDefault();
+        hideMobileInputOverlay();
+      }
+    });
+  }
+  
+  // ✅ Close overlay when clicking outside
+  mobileOverlay.addEventListener('click', function(e) {
+    if (e.target === mobileOverlay) {
+      hideMobileInputOverlay();
+    }
+  });
+  
+  console.log('📱 Mobile input overlay system initialized');
+  
+  // ✅ Helper functions
+  function showMobileInputOverlay() {
+    if (isMobileInputActive) return;
+    
+    isMobileInputActive = true;
+    
+    // ✅ Save current scroll position
+    originalScrollPosition = window.pageYOffset || document.documentElement.scrollTop;
+    
+    // ✅ Show overlay
+    removeClass(mobileOverlay, 'hidden');
+    addClass(mobileOverlay, 'visible');
+    
+    // ✅ Prevent body scrolling
+    addClass(document.body, 'mobile-input-active');
+    document.body.style.position = 'fixed';
+    document.body.style.top = '-' + originalScrollPosition + 'px';
+    document.body.style.width = '100%';
+    
+    // ✅ Copy any text from main input
+    if (taskInput.value.trim()) {
+      mobileTaskInput.value = taskInput.value.trim();
+    }
+    
+    // ✅ Focus mobile input with delay
+    setTimeout(function() {
+      try {
+        mobileTaskInput.focus();
+        mobileTaskInput.setSelectionRange(0, mobileTaskInput.value.length);
+      } catch (e) {
+        console.log('Mobile input focus failed - continuing anyway');
+      }
+    }, 300);
+    
+    console.log('📱 Mobile input overlay shown');
+  }
+  
+  function hideMobileInputOverlay() {
+    if (!isMobileInputActive) return;
+    
+    isMobileInputActive = false;
+    
+    // ✅ Hide overlay
+    addClass(mobileOverlay, 'hidden');
+    removeClass(mobileOverlay, 'visible');
+    
+    // ✅ Restore body scrolling
+    removeClass(document.body, 'mobile-input-active');
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.width = '';
+    
+    // ✅ Restore scroll position
+    window.scrollTo(0, originalScrollPosition);
+    
+    // ✅ Clear mobile input
+    mobileTaskInput.value = '';
+    
+    // ✅ Blur main input to prevent keyboard from staying open
+    if (taskInput) {
+      taskInput.blur();
+    }
+    
+    console.log('📱 Mobile input overlay hidden');
+  }
+  
+  function addTaskFromMobileOverlay() {
+    var taskText = mobileTaskInput.value.trim();
+    
+    if (!taskText) {
+      showNotification('Please enter a task', 'warning');
+      return;
+    }
+    
+    // ✅ Add the task using existing function
+    var cleanText = sanitizeInput(taskText);
+    if (cleanText.length === 0) {
+      showNotification('Invalid characters in task', 'warning');
+      return;
+    }
+    
+    // ✅ Check limits
+    if (taskList && taskList.children.length >= TASK_LIMIT) {
+      showNotification('Maximum tasks reached (' + TASK_LIMIT + ')', 'warning');
+      return;
+    }
+    
+    // ✅ Save undo state and add task
+    saveUndoState('add');
+    addTask(cleanText, false, true);
+    
+    // ✅ Success feedback
+    showNotification('Task added successfully!', 'success');
+    
+    // ✅ Hide overlay
+    hideMobileInputOverlay();
+    
+    console.log('📱 Task added from mobile overlay:', cleanText);
+  }
+}
+
+// ✅ ENHANCED setupModeSelector function with better mobile support:
+function setupModeSelector() {
+  // ✅ Get both selectors
+  var desktopSelect = document.getElementById('mode-selector');
+  var mobileSelect = document.getElementById('mobile-mode-selector');
+  
+  if (!desktopSelect && !mobileSelect) {
+    console.log('⚠️ No mode selectors found - using manual mode');
+    return;
+  }
+  
+  // ✅ Load saved mode preference
+  var savedMode = 'auto-cycle';
+  try {
+    savedMode = localStorage.getItem('oldLite2097_miniCycleLiteMode') || 'auto-cycle';
+  } catch (e) {
+    console.warn('⚠️ Could not read mode preference:', e);
+  }
+  
+  // ✅ Set initial values
+  if (desktopSelect) desktopSelect.value = savedMode;
+  if (mobileSelect) mobileSelect.value = savedMode;
+  updateHelpForMode(savedMode);
+  
+  // ✅ Create a unified change handler
+  function handleModeChange(newMode, sourceSelector) {
+    console.log('🎛️ Mode changing to:', newMode, 'from:', sourceSelector ? sourceSelector.id : 'unknown');
+    
+    // ✅ Save to localStorage
+    localStorage.setItem('oldLite2097_miniCycleLiteMode', newMode);
+
+    // ✅ Leaving Auto Cycle (or re-selecting it) during the completion
+    // celebration must not let the queued reset run.
+    cancelPendingAutoReset();
+    
+    // ✅ Sync both selectors
+    if (desktopSelect && desktopSelect !== sourceSelector) {
+      desktopSelect.value = newMode;
+    }
+    if (mobileSelect && mobileSelect !== sourceSelector) {
+      mobileSelect.value = newMode;
+    }
+    
+    // ✅ Update UI
+    updateCompleteAllButtonText();
+    checkCompleteAllButton();
+    updateHelpForMode(newMode);
+    
+    // ✅ Show feedback
+    showNotification('Mode changed to: ' + getModeDisplayName(newMode), 'info');
+    
+    console.log('✅ Mode successfully changed to:', newMode);
+  }
+  
+  // ✅ Enhanced event listeners with better mobile support
+  if (desktopSelect) {
+    desktopSelect.addEventListener('change', function(e) {
+      handleModeChange(e.target.value, desktopSelect);
+    });
+    
+    // ✅ Also listen for input event (better mobile support)
+    desktopSelect.addEventListener('input', function(e) {
+      handleModeChange(e.target.value, desktopSelect);
+    });
+  }
+  
+  if (mobileSelect) {
+    mobileSelect.addEventListener('change', function(e) {
+      e.preventDefault(); // ✅ Prevent default mobile behavior
+      handleModeChange(e.target.value, mobileSelect);
+    });
+    
+    // ✅ Enhanced mobile event handling
+    mobileSelect.addEventListener('input', function(e) {
+      e.preventDefault();
+      handleModeChange(e.target.value, mobileSelect);
+    });
+    
+    // ✅ Touch events for better mobile responsiveness
+    mobileSelect.addEventListener('touchend', function(e) {
+      // ✅ Delay to ensure value has changed
+      setTimeout(function() {
+        if (mobileSelect.value !== savedMode) {
+          handleModeChange(mobileSelect.value, mobileSelect);
+        }
+      }, 100);
+    });
+    
+    // ✅ Focus events for mobile keyboards
+    mobileSelect.addEventListener('blur', function(e) {
+      if (e.target.value !== savedMode) {
+        handleModeChange(e.target.value, mobileSelect);
+      }
+    });
+  }
+  
+  // ✅ Set initial button visibility and text
+  updateCompleteAllButtonText();
+  checkCompleteAllButton();
+  
+  console.log('✅ Mode selector initialized with enhanced mobile support:', savedMode);
+}
+
+
+// ✅ UPDATE the getModeDisplayName function to handle both formats
+function getModeDisplayName(mode) {
+  switch(mode) {
+    case 'auto':
+    case 'auto-cycle': 
+      return 'Auto Cycle';
+    case 'manual':
+    case 'manual-cycle': 
+      return 'Manual Cycle';
+    case 'todo':
+    case 'todo-mode': 
+      return 'To-Do Mode';
+    default: 
+      return 'Manual Cycle';
+  }
+}
+
+// ✅ Highlight the help popup's description of the mode in use
+function updateHelpForMode(mode) {
+  var helpWindow = document.getElementById('help-window');
+  if (!helpWindow) return;
+  var items = helpWindow.querySelectorAll('[data-help-mode]');
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].getAttribute('data-help-mode') === mode) {
+      addClass(items[i], 'help-mode-active');
+    } else {
+      removeClass(items[i], 'help-mode-active');
+    }
+  }
+}
+
+// ✅ The button's static aria-label/tooltip described Manual Cycle only, so
+// screen readers announced "Complete all tasks" even when it clears in To-Do
+var COMPLETE_BUTTON_DESCRIPTIONS = {
+  'manual-cycle': {
+    label: 'Complete all tasks, then start a new cycle',
+    tooltip: 'Checks every task; press again to reset the list and count a cycle'
+  },
+  'todo-mode': {
+    label: 'Clear completed tasks',
+    tooltip: 'Removes checked tasks from the list'
+  }
+};
+
+function updateCompleteAllButtonText() {
+  if (!completeAllButton || !taskList) return;
+  
+  var mode = getCurrentCycleMode();
+  
+  // ✅ Hide button completely in auto-cycle mode
+  if (mode === 'auto' || mode === 'auto-cycle') {
+    completeAllButton.style.display = 'none';
+    return;
+  }
+  
+  var totalTasks = taskList.children.length;
+  var completedTasks = 0;
+  
+  // Count completed tasks
+  for (var i = 0; i < taskList.children.length; i++) {
+    var checkbox = taskList.children[i].querySelector("input[type='checkbox']");
+    if (checkbox && checkbox.checked) {
+      completedTasks++;
+    }
+  }
+  
+  // ✅ Show button for manual and to-do modes
+  completeAllButton.style.display = 'block';
+
+  var description = COMPLETE_BUTTON_DESCRIPTIONS[mode === 'todo' ? 'todo-mode' : (mode === 'manual' ? 'manual-cycle' : mode)];
+  if (description) {
+    completeAllButton.setAttribute('aria-label', description.label);
+    completeAllButton.setAttribute('data-tooltip', description.tooltip);
+  }
+  
+  if (totalTasks === 0) {
+    completeAllButton.textContent = getEmptyButtonText(mode);
+    completeAllButton.disabled = true;
+  } else if (completedTasks === totalTasks) {
+    completeAllButton.textContent = getCompleteButtonText(mode);
+    completeAllButton.disabled = false;
+  } else {
+    completeAllButton.textContent = getIncompleteButtonText(mode, totalTasks - completedTasks);
+    completeAllButton.disabled = false;
+  }
+}
+
+// ✅ UPDATED button text functions for clearer to-do mode behavior
+function getEmptyButtonText(mode) {
+  switch(mode) {
+    case 'auto':
+    case 'auto-cycle':
+      return 'Complete All (Auto Reset)';
+    case 'manual':
+    case 'manual-cycle':
+      return 'Complete All (Manual)';
+    case 'todo':
+    case 'todo-mode':
+      return 'Clear Completed Tasks';
+    default:
+      return 'Complete All';
+  }
+}
+
+function getCompleteButtonText(mode) {
+  switch(mode) {
+    case 'auto':
+    case 'auto-cycle':
+      return 'Auto-Reset Active ⚡';
+    case 'manual':
+    case 'manual-cycle':
+      return 'Start New Cycle';
+    case 'todo':
+    case 'todo-mode':
+      return 'Clear Completed Tasks 🗑️';
+    default:
+      return 'All Complete!';
+  }
+}
+
+function getIncompleteButtonText(mode, remaining) {
+  switch(mode) {
+    case 'auto':
+    case 'auto-cycle':
+      return 'Complete All (' + remaining + ' left, auto-reset)';
+    case 'manual':
+    case 'manual-cycle':
+      return 'Complete All (' + remaining + ' left, manual)';
+    case 'todo':
+    case 'todo-mode':
+      return 'Clear Completed (' + (taskList.children.length - remaining) + ' checked)';
+    default:
+      return 'Complete All (' + remaining + ' left)';
+  }
+}
+
+
+// ✅ CORRECTED getCurrentCycleMode function:
+function getCurrentCycleMode() {
+  var modeSelect = document.getElementById('mode-selector') || document.getElementById('mobile-mode-selector');
+  if (modeSelect) {
+    return modeSelect.value;
+  }
+  
+  // ✅ Fallback: check localStorage for saved preference
+  var savedMode = localStorage.getItem('oldLite2097_miniCycleLiteMode');
+  return savedMode || 'auto-cycle'; // ✅ CHANGE from 'manual-cycle' to 'auto-cycle'
+}
+
+
+
+// ✅ ADD this function to trigger logo glow
+function triggerLogoGlow() {
+  var headerLogo = document.querySelector('.header-logo');
+  
+  if (headerLogo) {
+    // ✅ Remove existing glow class if present
+    removeClass(headerLogo, 'task-completed-glow');
+    
+    // ✅ Force reflow to ensure class removal takes effect
+    headerLogo.offsetHeight;
+    
+    // ✅ Add glow class
+    addClass(headerLogo, 'task-completed-glow');
+    
+    // ✅ Remove the class after animation completes
+    setTimeout(function() {
+      removeClass(headerLogo, 'task-completed-glow');
+    }, 500);
+    
+    console.log('✨ Logo glow triggered for task completion');
+  }
+}
+
+
+
+
+
+// ==========================================
+// 📝 CORE TASK MANAGEMENT (Fixed)
+// ==========================================
+
+function addTask(taskText, completed, shouldSave, dueDate, highPriority, isLoading) {
+  if (!taskList) {
+    console.error('❌ Task list element not found');
+    return;
+  }
+
+  // ✅ Validation
+  if (typeof taskText !== "string" || !taskText.trim()) {
+    console.warn("⚠ Cannot add empty task");
+    return;
+  }
+
+  var cleanText = sanitizeInput(taskText.trim());
+  if (cleanText.length > TASK_LIMIT) {
+    showNotification("Task too long (max " + TASK_LIMIT + " characters)", "warning");
+    return;
+  }
+
+  // ✅ Create task element FIRST
+  var taskItem = document.createElement("li");
+  taskItem.className = "task"; // ✅ IE-compatible
+  
+  var taskId = 'task-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+  taskItem.setAttribute('data-task-id', taskId); // ✅ IE-compatible
+
+  // ✅ Checkbox
+  var checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = completed || false;
+  
+  // ✅ IE-compatible event listener
+  checkbox.addEventListener("change", function(e) {
+    handleTaskCompletionChange(e);
+    updateProgressBar();
+    checkCompleteAllButton();
+    autoSave();
+  });
+
+  // ✅ Task text
+  var taskLabel = document.createElement("span");
+  taskLabel.className = "task-text";
+  taskLabel.textContent = cleanText;
+
+  // ✅ Enhanced Task options with three dots menu
+  var buttonContainer = document.createElement("div");
+  buttonContainer.className = "task-options";
+
+  // Options menu container
+  var optionsMenu = document.createElement("div");
+  optionsMenu.className = "options-menu hidden";
+
+    // ✅ UPDATED: Add tabindex for keyboard accessibility
+  // Move up button
+  var moveUpBtn = document.createElement("button");
+  moveUpBtn.className = "task-btn move-btn move-up-btn";
+  moveUpBtn.innerHTML = "↑";
+  moveUpBtn.title = "Move up";
+  moveUpBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
+  moveUpBtn.addEventListener("click", function(e) {
+    e.stopPropagation();
+    moveTaskUp(taskItem);
+  });
+  
+  // Move down button  
+  var moveDownBtn = document.createElement("button");
+  moveDownBtn.className = "task-btn move-btn move-down-btn";
+  moveDownBtn.innerHTML = "↓";
+  moveDownBtn.title = "Move down";
+  moveDownBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
+  moveDownBtn.addEventListener("click", function(e) {
+    e.stopPropagation();
+    moveTaskDown(taskItem);
+  });
+  
+  // Priority button
+  var priorityBtn = document.createElement("button");
+  priorityBtn.className = "task-btn priority-btn";
+  priorityBtn.innerHTML = "⚠️";
+  priorityBtn.title = "Toggle high priority";
+  priorityBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
+  priorityBtn.addEventListener("click", function(e) {
+    e.stopPropagation();
+    toggleTaskPriority(taskItem);
+  });
+  
+  // Edit button
+  var editBtn = document.createElement("button");
+  editBtn.className = "task-btn edit-btn";
+  editBtn.innerHTML = "✏️";
+  editBtn.title = "Edit task";
+  editBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
+  editBtn.addEventListener("click", function(e) {
+    e.stopPropagation();
+    editTask(taskItem);
+    hideTaskOptions(taskItem);
+  });
+  
+  // Delete button
+  var deleteBtn = document.createElement("button");
+  deleteBtn.className = "task-btn delete-btn";
+  deleteBtn.innerHTML = "🗑️";
+  deleteBtn.title = "Delete task";
+  deleteBtn.setAttribute('tabindex', '0'); // ✅ ADD THIS
+  deleteBtn.addEventListener("click", function(e) {
+    e.stopPropagation();
+    deleteTask(taskItem);
+  });
+  
+  // Three dots trigger
+  var threeDots = document.createElement("button");
+  threeDots.className = "task-btn three-dots-btn";
+  threeDots.innerHTML = "⋯";
+  threeDots.title = "Task options";
+  threeDots.setAttribute('aria-label', 'Task options');
+  threeDots.setAttribute('tabindex', '0'); // ✅ ADD THIS
+
+  // Assemble options menu
+  optionsMenu.appendChild(moveUpBtn);
+  optionsMenu.appendChild(moveDownBtn);
+  optionsMenu.appendChild(priorityBtn); 
+  optionsMenu.appendChild(editBtn);
+  optionsMenu.appendChild(deleteBtn);
+
+  buttonContainer.appendChild(threeDots);
+  buttonContainer.appendChild(optionsMenu);
+
+  // ✅ Priority indicator (red exclamation mark with emoji fallback)
+  var priorityIndicator = document.createElement("span");
+  priorityIndicator.className = "priority-indicator";
+  // Use Font Awesome with emoji fallback for older browsers
+  priorityIndicator.innerHTML = '<i class="fas fa-exclamation-circle" aria-hidden="true"></i><span class="priority-fallback">❗</span>';
+  priorityIndicator.title = "High Priority";
+
+  // ✅ Task content assembly
+  var taskContent = document.createElement("div");
+  taskContent.className = "task-content";
+  taskContent.appendChild(checkbox);
+  taskContent.appendChild(priorityIndicator);
+  taskContent.appendChild(taskLabel);
+
+  taskItem.appendChild(buttonContainer);
+  taskItem.appendChild(taskContent);
+
+  // ✅ MOVED: Set priority AFTER all elements are created
+  if (highPriority) {
+    addClass(taskItem, 'high-priority');
+    addClass(priorityIndicator, 'visible');
+    var priorityButton = taskItem.querySelector('.priority-btn');
+    if (priorityButton) {
+      priorityButton.innerHTML = "⚠️";
+      priorityButton.title = "Remove high priority";
+      addClass(priorityButton, 'active');
+    }
+  }
+
+  addKeyboardNavigationToTaskButtons(taskItem);
+
+  // ✅ Add to list
+  taskList.appendChild(taskItem);
+
+  // ✅ Setup enhanced interactions
+  setupEnhancedTaskInteraction(taskItem);
+  updateMoveButtonsVisibility();
+
+  // ✅ Update UI
+  updateProgressBar();
+  checkCompleteAllButton();
+  if (shouldSave !== false) autoSave();
+
+
+hideEmptyState();
+
+  console.log('✅ Task added:', cleanText);
+  return taskItem;
+}
+
+
+
+// ✅ ADD enhanced keyboard navigation for task buttons
+function addKeyboardNavigationToTaskButtons(taskItem) {
+  var taskButtons = taskItem.querySelectorAll('.task-btn');
+  
+  for (var i = 0; i < taskButtons.length; i++) {
+    (function(button, index) {
+      button.addEventListener('keydown', function(e) {
+        var key = e.key || e.keyCode;
+        
+        // ✅ Enter and Space activate button
+        if (key === 'Enter' || key === ' ' || key === 13 || key === 32) {
+          e.preventDefault();
+          button.click();
+          return;
+        }
+        
+        // ✅ Arrow keys for smooth navigation between buttons
+        if (key === 'ArrowRight' || key === 39) {
+          e.preventDefault();
+          var nextButton = taskButtons[index + 1];
+          if (nextButton) {
+            nextButton.focus();
+          }
+        } else if (key === 'ArrowLeft' || key === 37) {
+          e.preventDefault();
+          var prevButton = taskButtons[index - 1];
+          if (prevButton) {
+            prevButton.focus();
+          }
+        }
+        
+        // ✅ Escape closes the options menu
+        else if (key === 'Escape' || key === 27) {
+          e.preventDefault();
+          hideTaskOptions(taskItem);
+          // Focus back to three dots button
+          var threeDotsBtn = taskItem.querySelector('.three-dots-btn');
+          if (threeDotsBtn) {
+            threeDotsBtn.focus();
+          }
+        }
+      });
+    })(taskButtons[i], i);
+  }
+}
+
+
+
+
+
+
+// ✅ Replace your setupTaskInteraction function with this enhanced version:
+
+function setupEnhancedTaskInteraction(taskItem) {
+  if (!taskItem) return;
+  
+  var threeDots = taskItem.querySelector(".three-dots-btn");
+  var optionsMenu = taskItem.querySelector(".options-menu");
+  
+  // Three dots click handler
+  if (threeDots) {
+    threeDots.addEventListener("click", function(e) {
+      e.stopPropagation();
+      e.preventDefault();
+      
+      // Hide all other open menus first
+      hideAllTaskOptions();
+      
+      // Toggle this menu
+      if (optionsMenu) {
+        toggleClass(optionsMenu, 'hidden');
+        updateMoveButtonsVisibility();
+      }
+    });
+  }
+
+  // ✅ FIXED: Use a single unified event handler that works for both touch and mouse
+  var isTouch = false;
+  var touchStartTime = 0;
+  
+  // ✅ Detect if this is a touch device
+  var rowTouchX = 0;
+  var rowTouchY = 0;
+
+taskItem.addEventListener("touchstart", function(e) {
+  if (closestParent(e.target, ".task-options")) return;
+  isTouch = true;
+  touchStartTime = Date.now();
+  if (e.touches && e.touches.length > 0) {
+    rowTouchX = e.touches[0].clientX;
+    rowTouchY = e.touches[0].clientY;
+  }
+}, false); // ✅ Change from { passive: true } to false
+
+  taskItem.addEventListener("touchend", function(e) {
+    // Don't interfere with three dots menu
+    if (closestParent(e.target, ".task-options")) return;
+
+    var touchDuration = Date.now() - touchStartTime;
+
+    // ✅ A finger that moved was swiping between views or scrolling the
+    // list, not tapping — a quick flick across a row used to toggle it
+    var touch = e.changedTouches && e.changedTouches[0];
+    if (touch && (Math.abs(touch.clientX - rowTouchX) > TAP_MOVE_TOLERANCE ||
+                  Math.abs(touch.clientY - rowTouchY) > TAP_MOVE_TOLERANCE)) {
+      return;
+    }
+    
+    // ✅ Only handle tap if it's a short touch (not a long press)
+    if (touchDuration < 300) {
+      handleTaskToggle(e, taskItem);
+    }
+  });
+
+  // ✅ Mouse click handler - only fires if touch didn't handle it
+  taskItem.addEventListener("click", function(e) {
+    // Don't interfere with three dots menu or checkbox
+    if (closestParent(e.target, ".task-options") || e.target.type === "checkbox") return;
+    
+    // ✅ Only handle click if this wasn't a touch interaction
+    if (!isTouch) {
+      handleTaskToggle(e, taskItem);
+    }
+    
+    // ✅ Reset touch flag after a short delay
+    setTimeout(function() {
+      isTouch = false;
+    }, 100);
+  });
+
+  attachTaskDrag(taskItem); // ✅ Drag-and-drop reordering
+}
+
+// ✅ NEW: Unified function to handle task completion toggle
+function handleTaskToggle(e, taskItem) {
+  // ✅ Don't toggle if user clicked directly on the checkbox
+  if (e.target.type === "checkbox") return;
+  
+  var checkbox = taskItem.querySelector("input[type='checkbox']");
+  if (checkbox) {
+    checkbox.checked = !checkbox.checked;
+    triggerEvent(checkbox, "change");
+  }
+}
+
+// ✅ IE-compatible event triggering
+function triggerEvent(element, eventType) {
+  if (document.createEvent) {
+    var event = document.createEvent('Event');
+    event.initEvent(eventType, true, true);
+    element.dispatchEvent(event);
+  } else if (element.fireEvent) {
+    // IE8 and below
+    element.fireEvent('on' + eventType);
+  }
+}
+
+// ✅ Add these new functions for moving tasks:
+
+function moveTaskUp(taskItem) {
+  if (!taskItem || !taskList) return;
+  
+  var previousSibling = taskItem.previousElementSibling;
+  if (previousSibling) {
+    saveUndoState('move');
+    taskList.insertBefore(taskItem, previousSibling);
+    autoSave();
+    updateMoveButtonsVisibility();
+    showNotification("Task moved up", "info");
+  }
+}
+
+function moveTaskDown(taskItem) {
+  if (!taskItem || !taskList) return;
+  
+  var nextSibling = taskItem.nextElementSibling;
+  if (nextSibling) {
+    saveUndoState('move');
+    taskList.insertBefore(nextSibling, taskItem);
+    autoSave();
+    updateMoveButtonsVisibility();
+    showNotification("Task moved down", "info");
+  }
+}
+
+function updateMoveButtonsVisibility() {
+  if (!taskList) return;
+  
+  var taskItems = taskList.children;
+  var totalTasks = taskItems.length;
+  
+  // Hide move buttons if only one task
+  if (totalTasks <= 1) {
+    var allMoveButtons = taskList.querySelectorAll('.move-btn');
+    for (var i = 0; i < allMoveButtons.length; i++) {
+      allMoveButtons[i].style.display = 'none';
+    }
+    return;
+  }
+  
+  // Show move buttons and update visibility
+  for (var i = 0; i < taskItems.length; i++) {
+    var taskItem = taskItems[i];
+    var moveUpBtn = taskItem.querySelector('.move-up-btn');
+    var moveDownBtn = taskItem.querySelector('.move-down-btn');
+    
+    if (moveUpBtn && moveDownBtn) {
+      // Show both buttons first
+      moveUpBtn.style.display = 'inline-block';
+      moveDownBtn.style.display = 'inline-block';
+      
+      // Hide up button for first task
+      if (i === 0) {
+        moveUpBtn.style.display = 'none';
+      }
+      
+      // Hide down button for last task
+      if (i === taskItems.length - 1) {
+        moveDownBtn.style.display = 'none';
+      }
+    }
+  }
+}
+
+// ✅ ADD this priority toggle function
+function toggleTaskPriority(taskItem) {
+  if (!taskItem) {
+    console.error('❌ No task item provided to toggleTaskPriority');
+    return;
+  }
+
+  var isHighPriority = hasClass(taskItem, 'high-priority');
+
+  // ✅ Save undo state before changing priority
+  saveUndoState(isHighPriority ? 'removePriority' : 'setPriority');
+
+  var priorityBtn = taskItem.querySelector('.priority-btn');
+  var priorityIndicator = taskItem.querySelector('.priority-indicator');
+
+  if (isHighPriority) {
+    // ✅ Remove high priority
+    removeClass(taskItem, 'high-priority');
+    if (priorityIndicator) {
+      removeClass(priorityIndicator, 'visible');
+    }
+    if (priorityBtn) {
+      priorityBtn.innerHTML = "⚠️";
+      priorityBtn.title = "Mark as high priority";
+      removeClass(priorityBtn, 'active');
+    }
+    console.log('📝 Task priority removed');
+    showNotification('Priority removed', 'info');
+  } else {
+    // ✅ Add high priority
+    addClass(taskItem, 'high-priority');
+    if (priorityIndicator) {
+      addClass(priorityIndicator, 'visible');
+    }
+    if (priorityBtn) {
+      priorityBtn.innerHTML = "⚠️";
+      priorityBtn.title = "Remove high priority";
+      addClass(priorityBtn, 'active');
+    }
+    console.log('⚠️ Task marked as high priority');
+    showNotification('Marked as high priority', 'warning');
+  }
+
+  // ✅ Save changes
+  autoSave();
+}
+
+
+function hideTaskOptions(taskItem) {
+  var optionsMenu = taskItem.querySelector('.options-menu');
+  if (optionsMenu) {
+    addClass(optionsMenu, 'hidden');
+  }
+}
+
+function hideAllTaskOptions() {
+  var allOptionsMenus = document.querySelectorAll('.options-menu');
+  for (var i = 0; i < allOptionsMenus.length; i++) {
+    addClass(allOptionsMenus[i], 'hidden');
+  }
+}
+
+// ==========================================
+// 💾 ENHANCED DATA MANAGEMENT
+// ==========================================
+
+function autoSave() {
+  if (!taskList || !deviceCapabilities.supportsLocalStorage) {
+    console.warn('⚠ Cannot save - localStorage not supported');
+    return;
+  }
+
+  try {
+    var tasks = [];
+    var taskElements = taskList.children;
+    
+    for (var i = 0; i < taskElements.length; i++) {
+      var taskElement = taskElements[i];
+      var taskText = taskElement.querySelector(".task-text");
+      var checkbox = taskElement.querySelector("input[type='checkbox']");
+      
+      if (taskText && checkbox) {
+        tasks.push({
+          id: taskElement.getAttribute('data-task-id') || ('task-' + i),
+          text: taskText.textContent,
+          completed: checkbox.checked,
+          highPriority: hasClass(taskElement, 'high-priority')
+        });
+      }
+    }
+
+    var titleElement = document.getElementById("mini-cycle-title");
+    var miniCycleData = {
+      title: (titleElement ? titleElement.textContent : null) || "My Tasks",
+      tasks: tasks,
+      autoReset: true,
+      cycleCount: parseInt(localStorage.getItem("oldLite2097_miniCycleLiteCount"), 10) || 0,
+      lastSaved: new Date().getTime()
+    };
+
+    localStorage.setItem("oldLite2097_miniCycleLite", JSON.stringify(miniCycleData));
+    console.log('💾 Data saved:', tasks.length + ' tasks');
+    
+  } catch (error) {
+    console.error('❌ Error saving data:', error);
+    showNotification("⚠️ Failed to save data", "error");
+  }
+}
+
+function loadMiniCycle() {
+  if (!deviceCapabilities.supportsLocalStorage) {
+    console.warn('⚠ localStorage not supported');
+    return;
+  }
+
+  var savedData = localStorage.getItem("oldLite2097_miniCycleLite");
+  
+  if (!savedData) {
+    console.log('📱 No saved data found - starting fresh');
+    return;
+  }
+
+  try {
+    var data = JSON.parse(savedData);
+    
+    // Set title
+    var titleElement = document.getElementById("mini-cycle-title");
+    if (titleElement && data.title) {
+      titleElement.textContent = data.title;
+    }
+
+    // Clear current tasks
+    if (taskList) {
+      taskList.innerHTML = "";
+    }
+
+    // Load tasks
+    if (data.tasks && Array.isArray(data.tasks)) {
+      for (var i = 0; i < data.tasks.length; i++) {
+        var task = data.tasks[i];
+        if (task.text) {
+          // ✅ FIXED: Pass all task properties including highPriority
+          addTask(
+            task.text, 
+            task.completed, 
+            false, // Don't save during load
+            null, // No due date in lite
+            task.highPriority || false, // ✅ Pass highPriority state
+            true // Is loading
+          );
+        }
+      }
+    }
+
+    console.log('✅ Loaded ' + (data.tasks ? data.tasks.length : 0) + ' tasks');
+    
+  } catch (error) {
+    console.error('❌ Error loading data:', error);
+    showNotification("⚠️ Error loading saved data", "error");
+  }
+
+
+    // Show empty state if no tasks were loaded
+  setTimeout(function() {
+    if (!taskList || taskList.children.length === 0) {
+      showEmptyState();
+    }
+  }, 500);
+
+  updateProgressBar();
+  checkCompleteAllButton();
+}
+// ==========================================
+// 📊 FIXED STATS SYSTEM - CORRECTED VERSION
+// ==========================================
+
+// ✅ SINGLE, COMPREHENSIVE setupStatsUpdating function
+function setupStatsUpdating() {
+  // ✅ Use MutationObserver if available, fallback to event listeners + polling
+  if (deviceCapabilities.supportsMutationObserver && taskList) {
+    try {
+      var observer = new MutationObserver(function(mutations) {
+        setTimeout(updateStats, 50);
+      });
+      
+      observer.observe(taskList, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['checked']
+      });
+      
+      console.log('✅ MutationObserver active for stats updating');
+    } catch (error) {
+      console.warn('⚠ MutationObserver failed, using fallback methods');
+      setupEventBasedStatsUpdate();
+    }
+  } else {
+    console.log('📊 Using event-based stats updates (legacy compatibility)');
+    setupEventBasedStatsUpdate();
+  }
+  
+  // ✅ Also monitor checkbox changes directly
+  if (taskList) {
+    taskList.addEventListener('change', function(e) {
+      if (e.target.type === 'checkbox') {
+        setTimeout(updateStats, 100);
+      }
+    });
+  }
+  
+  // ✅ Initial stats update
+  setTimeout(updateStats, 500);
+  
+  console.log('✅ Stats updating system initialized');
+}
+
+function setupEventBasedStatsUpdate() {
+  // ✅ Enhanced fallback for older browsers
+  var lastTaskCount = 0;
+  var lastCompletedCount = 0;
+  
+  setInterval(function() {
+    try {
+    if (!taskList) return;
+
+    var currentTaskCount = taskList.children.length;
+    var currentCompletedCount = 0;
+
+    for (var i = 0; i < taskList.children.length; i++) {
+      var checkbox = taskList.children[i].querySelector("input[type='checkbox']");
+      if (checkbox && checkbox.checked) {
+        currentCompletedCount++;
+      }
+    }
+    
+    // Only update if something changed
+    if (currentTaskCount !== lastTaskCount || currentCompletedCount !== lastCompletedCount) {
+      updateStats();
+      lastTaskCount = currentTaskCount;
+      lastCompletedCount = currentCompletedCount;
+    }
+    } catch (err) {
+      console.warn('⚠️ Stats update error:', err);
+    }
+  }, 1000);
+}
+
+// ✅ CORRECTED updateStats function
+function updateStats() {
+  if (!taskList) {
+    console.warn('⚠️ Cannot update stats - taskList not found');
+    return;
+  }
+
+  var stats = calculateTaskStats();
+
+  // ✅ Update basic stats
+  updateStatElement('total-tasks', stats.total);
+  updateStatElement('completed-tasks', stats.completed);
+  updateStatElement('completion-rate', stats.completionRate + '%');
+
+  // ✅ Update tasks cleared in To-Do mode
+  updateStatElement('todo-deleted-tasks', getToDoDeletedTasks());
+
+  // ✅ Update progress badges
+  updateProgressBadges(stats);
+
+  // ✅ Update cleared badges (To-Do mode)
+  updateClearedBadges();
+
+  // ✅ Update cycles completed
+  updateCyclesCompleted(stats);
+
+  console.log('📊 Stats updated:', stats);
+}
+
+// ✅ CORRECTED updateStatElement with IE compatibility
+function updateStatElement(elementId, value) {
+  var element = document.getElementById(elementId);
+  if (element) {
+    // ✅ Add animation class for value changes (IE-compatible)
+    if (element.textContent !== value.toString()) {
+      addClass(element, 'stat-updating'); // Use IE-compatible helper
+      setTimeout(function() {
+        removeClass(element, 'stat-updating'); // Use IE-compatible helper
+      }, 300);
+    }
+    
+    element.textContent = value;
+    element.setAttribute('aria-live', 'polite');
+  } else {
+    console.warn('⚠️ Stat element not found:', elementId);
+  }
+}
+
+// ✅ Helper to get/set celebrated badges from localStorage
+function getCelebratedBadges() {
+  try {
+    var stored = localStorage.getItem('oldLite2097_miniCycleLite_celebratedBadges');
+    return stored ? JSON.parse(stored) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function setCelebratedBadge(milestone) {
+  try {
+    var celebrated = getCelebratedBadges();
+    if (celebrated.indexOf(milestone) === -1) {
+      celebrated.push(milestone);
+      localStorage.setItem('oldLite2097_miniCycleLite_celebratedBadges', JSON.stringify(celebrated));
+    }
+  } catch (e) {
+    console.warn('Could not save celebrated badge:', e);
+  }
+}
+
+// ✅ Helper to get/set celebrated CLEARED badges from localStorage
+function getCelebratedClearedBadges() {
+  try {
+    var stored = localStorage.getItem('oldLite2097_miniCycleLite_celebratedClearedBadges');
+    return stored ? JSON.parse(stored) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function setCelebratedClearedBadge(milestone) {
+  try {
+    var celebrated = getCelebratedClearedBadges();
+    if (celebrated.indexOf(milestone) === -1) {
+      celebrated.push(milestone);
+      localStorage.setItem('oldLite2097_miniCycleLite_celebratedClearedBadges', JSON.stringify(celebrated));
+    }
+  } catch (e) {
+    console.warn('Could not save celebrated cleared badge:', e);
+  }
+}
+
+// ✅ CORRECTED updateProgressBadges function - tracks CYCLES completed, not individual tasks
+function updateProgressBadges(stats) {
+  var badges = document.querySelectorAll('.badge[data-milestone]');
+
+  if (badges.length === 0) {
+    console.log('📅 No badges found in DOM');
+    return;
+  }
+
+  // ✅ Get cycles completed (not individual tasks)
+  var cyclesCompleted = getCyclesCompletedFromStorage();
+  var celebratedBadges = getCelebratedBadges();
+
+  console.log('🏅 Updating badges - Cycles completed:', cyclesCompleted);
+
+  for (var i = 0; i < badges.length; i++) {
+    var badge = badges[i];
+    var milestone = parseInt(badge.getAttribute('data-milestone'), 10);
+    var alreadyCelebrated = celebratedBadges.indexOf(milestone) !== -1;
+
+    if (cyclesCompleted >= milestone) {
+      // ✅ Achievement unlocked
+      removeClass(badge, 'locked');
+      addClass(badge, 'unlocked');
+      badge.setAttribute('aria-label', milestone + ' cycles milestone - ACHIEVED!');
+      badge.title = 'Achievement unlocked: ' + milestone + ' cycles completed!';
+
+      // ✅ Only show notification if not already celebrated
+      if (!alreadyCelebrated) {
+        addClass(badge, 'celebrating');
+
+        // ✅ Show celebration notification
+        setTimeout(function(milestoneValue) {
+          return function() {
+            showNotification('🏅 Achievement unlocked: ' + milestoneValue + ' cycles completed!', 'success');
+          };
+        }(milestone), 300);
+
+        // ✅ After celebration animation, mark as celebrated and save
+        setTimeout(function(badgeElement, milestoneValue) {
+          return function() {
+            removeClass(badgeElement, 'celebrating');
+            addClass(badgeElement, 'celebrated');
+            setCelebratedBadge(milestoneValue);
+          };
+        }(badge, milestone), 1000);
+
+        console.log('🎉 Badge unlocked:', milestone, 'cycles');
+      } else {
+        // Already celebrated, just mark as such
+        addClass(badge, 'celebrated');
+      }
+    } else {
+      // ✅ Still locked
+      removeClass(badge, 'unlocked');
+      removeClass(badge, 'celebrating');
+      removeClass(badge, 'celebrated');
+      addClass(badge, 'locked');
+      badge.setAttribute('aria-label', milestone + ' cycles milestone - ' + (milestone - cyclesCompleted) + ' cycles remaining');
+      badge.title = 'Complete ' + (milestone - cyclesCompleted) + ' more cycles to unlock this achievement';
+    }
+  }
+}
+
+// ✅ NEW updateClearedBadges function - tracks tasks cleared in To-Do mode
+function updateClearedBadges() {
+  var badges = document.querySelectorAll('.badge[data-cleared-milestone]');
+
+  if (badges.length === 0) {
+    console.log('🗑️ No cleared badges found in DOM');
+    return;
+  }
+
+  // ✅ Get tasks cleared count
+  var tasksCleared = getToDoDeletedTasks();
+  var celebratedClearedBadges = getCelebratedClearedBadges();
+
+  console.log('🗑️ Updating cleared badges - Tasks cleared:', tasksCleared);
+
+  for (var i = 0; i < badges.length; i++) {
+    var badge = badges[i];
+    var milestone = parseInt(badge.getAttribute('data-cleared-milestone'), 10);
+    var alreadyCelebrated = celebratedClearedBadges.indexOf(milestone) !== -1;
+
+    if (tasksCleared >= milestone) {
+      // ✅ Achievement unlocked
+      removeClass(badge, 'locked');
+      addClass(badge, 'unlocked');
+      badge.setAttribute('aria-label', milestone + ' tasks cleared milestone - ACHIEVED!');
+      badge.title = 'Achievement unlocked: ' + milestone + ' tasks cleared!';
+
+      // ✅ Only show notification if not already celebrated
+      if (!alreadyCelebrated) {
+        addClass(badge, 'celebrating');
+
+        // ✅ Show celebration notification
+        setTimeout(function(milestoneValue) {
+          return function() {
+            showNotification('🗑️ Achievement unlocked: ' + milestoneValue + ' tasks cleared!', 'success');
+          };
+        }(milestone), 300);
+
+        // ✅ After celebration animation, mark as celebrated and save
+        setTimeout(function(badgeElement, milestoneValue) {
+          return function() {
+            removeClass(badgeElement, 'celebrating');
+            addClass(badgeElement, 'celebrated');
+            setCelebratedClearedBadge(milestoneValue);
+          };
+        }(badge, milestone), 1000);
+
+        console.log('🎉 Cleared badge unlocked:', milestone, 'tasks');
+      } else {
+        // Already celebrated, just mark as such
+        addClass(badge, 'celebrated');
+      }
+    } else {
+      // ✅ Still locked
+      removeClass(badge, 'unlocked');
+      removeClass(badge, 'celebrating');
+      removeClass(badge, 'celebrated');
+      addClass(badge, 'locked');
+      badge.setAttribute('aria-label', milestone + ' tasks cleared milestone - ' + (milestone - tasksCleared) + ' tasks remaining');
+      badge.title = 'Clear ' + (milestone - tasksCleared) + ' more tasks to unlock this achievement';
+    }
+  }
+}
+
+// ✅ REMOVE the lifetime task tracking functions since we don't need them anymore
+// Remove: getLifetimeCompletedTasks(), incrementLifetimeCompletedTasks()
+// ✅ MODIFY your handleTaskCompletionChange function to include logo glow:
+function handleTaskCompletionChange(event) {
+  var checkbox = event.target;
+
+  // ✅ Save undo state (skip if bulk operation). This runs on "change", AFTER
+  // the browser has toggled the box, so a plain snapshot already holds the new
+  // state and undo restored it unchanged. Flip this task back to record the
+  // state from before the click.
+  if (!isBulkOperation) {
+    var tasksBefore = getCurrentTasksState();
+    var taskItem = closestParent(checkbox, '.task');
+    var taskIndex = taskItem ? Array.prototype.indexOf.call(taskList.children, taskItem) : -1;
+    if (taskIndex !== -1 && tasksBefore[taskIndex]) {
+      tasksBefore[taskIndex].completed = !checkbox.checked;
+    }
+    saveUndoState(checkbox.checked ? 'complete' : 'uncomplete', tasksBefore);
+  }
+
+  // ✅ Any uncheck (direct or bulk) means the list is no longer complete:
+  // a reset scheduled by the last check must not fire.
+  if (checkbox && !checkbox.checked) {
+    cancelPendingAutoReset();
+  }
+
+  // ✅ If task was just completed (checked), trigger logo glow
+  if (checkbox && checkbox.checked) {
+    triggerLogoGlow();
+    
+    // ✅ Also increment lifetime completed tasks
+    incrementLifetimeCompletedTasks(1);
+  } else if (checkbox && !isBulkOperation) {
+    // ✅ A direct uncheck takes back the completion it counted, so
+    // check → uncheck → check counts once, not twice. Bulk unchecks
+    // (Uncheck All) are skipped: those tasks really were completed.
+    incrementLifetimeCompletedTasks(-1);
+  }
+  
+  // ✅ Check if we're in auto-cycle mode and all tasks are now complete
+  var cycleMode = getCurrentCycleMode();
+  
+  if (cycleMode === 'auto' || cycleMode === 'auto-cycle') {
+    // ✅ Small delay to ensure DOM is updated
+    setTimeout(function() {
+      checkForAutoReset();
+    }, 100);
+  }
+  
+  console.log('✅ Task completion changed');
+}
+
+
+// ✅ ENHANCED incrementCycleCount to trigger badge updates
+function incrementCycleCount() {
+  var currentCycles = getCyclesCompletedFromStorage();
+  var newCycleCount = currentCycles + 1;
+  
+  saveCyclesCompletedToStorage(newCycleCount);
+  
+  // ✅ Update badges when cycle count changes
+  setTimeout(function() {
+    var stats = calculateTaskStats();
+    updateProgressBadges(stats);
+    updateStats();
+  }, 100);
+  
+  console.log('🎯 Cycle count incremented to:', newCycleCount);
+  
+  return newCycleCount;
+}
+
+// ✅ NEW function to track lifetime completed tasks across cycles
+function getLifetimeCompletedTasks() {
+  try {
+    var lifetimeCount = localStorage.getItem('oldLite2097_miniCycleLiteLifetimeCompleted');
+    return lifetimeCount ? parseInt(lifetimeCount, 10) : 0;
+  } catch (e) {
+    console.warn('⚠️ Could not read lifetime completed tasks:', e);
+    return 0;
+  }
+}
+
+// ✅ NEW function to increment lifetime completed tasks
+function incrementLifetimeCompletedTasks(count) {
+  if (typeof count !== 'number') count = 1;
+  try {
+    var currentLifetime = getLifetimeCompletedTasks();
+    var newLifetime = Math.max(0, currentLifetime + count); // count may be -1 (uncheck)
+    localStorage.setItem('oldLite2097_miniCycleLiteLifetimeCompleted', newLifetime.toString());
+    console.log('📈 Lifetime completed tasks updated:', newLifetime);
+    return newLifetime;
+  } catch (e) {
+    console.warn('⚠️ Could not save lifetime completed tasks:', e);
+    return getLifetimeCompletedTasks();
+  }
+}
+
+// ✅ NEW function to get tasks deleted via Complete All in To-Do mode
+function getToDoDeletedTasks() {
+  try {
+    var deletedCount = localStorage.getItem('oldLite2097_miniCycleLiteToDoDeleted');
+    return deletedCount ? parseInt(deletedCount, 10) : 0;
+  } catch (e) {
+    console.warn('⚠️ Could not read to-do deleted tasks:', e);
+    return 0;
+  }
+}
+
+// ✅ NEW function to increment tasks deleted via Complete All in To-Do mode
+function incrementToDoDeletedTasks(count) {
+  count = count || 1;
+  try {
+    var currentDeleted = getToDoDeletedTasks();
+    var newDeleted = currentDeleted + count;
+    localStorage.setItem('oldLite2097_miniCycleLiteToDoDeleted', newDeleted.toString());
+    console.log('🗑️ To-Do deleted tasks updated:', newDeleted);
+    return newDeleted;
+  } catch (e) {
+    console.warn('⚠️ Could not save to-do deleted tasks:', e);
+    return getToDoDeletedTasks();
+  }
+}
+
+// ✅ NEW function to reset all statistics
+function resetAllStats() {
+  try {
+    // Reset cycles completed
+    localStorage.setItem('oldLite2097_miniCycleLiteCycles', '0');
+
+    // Reset lifetime completed tasks
+    localStorage.setItem('oldLite2097_miniCycleLiteLifetimeCompleted', '0');
+
+    // Reset tasks cleared in To-Do mode
+    localStorage.setItem('oldLite2097_miniCycleLiteToDoDeleted', '0');
+
+    // Reset celebrated badges (so they can be earned again)
+    localStorage.setItem('oldLite2097_miniCycleLite_celebratedBadges', '[]');
+    localStorage.setItem('oldLite2097_miniCycleLite_celebratedClearedBadges', '[]');
+
+    console.log('📊 All statistics have been reset');
+
+    // Update the UI
+    updateStats();
+
+  } catch (e) {
+    console.error('❌ Could not reset statistics:', e);
+    showNotification('Failed to reset statistics', 'error');
+  }
+}
+
+// ✅ ENHANCED deleteCompletedTasks to handle lifetime stats properly
+function deleteCompletedTasks() {
+  if (!taskList) return;
+
+  var taskItems = Array.prototype.slice.call(taskList.children); // Convert to array
+  var deletedCount = 0;
+
+  // ✅ Remove completed tasks from DOM (lifetime stats already counted when tasks were completed)
+  for (var i = 0; i < taskItems.length; i++) {
+    var taskItem = taskItems[i];
+    var checkbox = taskItem.querySelector("input[type='checkbox']");
+
+    if (checkbox && checkbox.checked) {
+      taskList.removeChild(taskItem);
+      deletedCount++;
+    }
+  }
+
+  console.log('🗑️ Deleted ' + deletedCount + ' completed tasks');
+
+  // ✅ Track tasks deleted via Complete All in To-Do mode
+  if (deletedCount > 0) {
+    incrementToDoDeletedTasks(deletedCount);
+  }
+
+  // ✅ Show empty state if all tasks were deleted
+  if (taskList.children.length === 0) {
+    showEmptyState();
+  }
+
+  updateProgressBar();
+  checkCompleteAllButton();
+  autoSave();
+
+  return deletedCount;
+}
+
+// ✅ ADD function to manually recalculate lifetime stats (for migration or debugging)
+function recalculateLifetimeStats() {
+  var cyclesCompleted = getCyclesCompletedFromStorage();
+  var currentCompleted = 0;
+  
+  // Add current session completed tasks
+  if (taskList) {
+    for (var i = 0; i < taskList.children.length; i++) {
+      var checkbox = taskList.children[i].querySelector("input[type='checkbox']");
+      if (checkbox && checkbox.checked) {
+        currentCompleted++;
+      }
+    }
+  }
+  
+  // Estimate based on cycles (rough calculation)
+  var estimatedLifetime = Math.max(getLifetimeCompletedTasks(), cyclesCompleted * 5 + currentCompleted);
+  
+  try {
+    localStorage.setItem('oldLite2097_miniCycleLiteLifetimeCompleted', estimatedLifetime.toString());
+    console.log('🔄 Recalculated lifetime stats:', estimatedLifetime);
+  } catch (e) {
+    console.warn('⚠️ Could not save recalculated stats:', e);
+  }
+  
+  return estimatedLifetime;
+}
+
+// ✅ ENHANCED calculateTaskStats function
+function calculateTaskStats() {
+  if (!taskList) {
+    return {
+      total: 0,
+      completed: 0,
+      incomplete: 0,
+      completionRate: 0,
+      tasksCreatedToday: 0,
+      tasksCompletedToday: 0
+    };
+  }
+  
+  var taskItems = taskList.children;
+  var total = taskItems.length;
+  var completed = 0;
+  var tasksCreatedToday = 0;
+  var tasksCompletedToday = 0;
+  
+  // ✅ Get today's date for filtering
+  var today = new Date();
+  var todayString = today.toDateString();
+  
+  for (var i = 0; i < taskItems.length; i++) {
+    var taskItem = taskItems[i];
+    var checkbox = taskItem.querySelector("input[type='checkbox']");
+    
+    if (checkbox && checkbox.checked) {
+      completed++;
+    }
+    
+    // ✅ Try to get creation date from task ID (if available)
+    var taskId = taskItem.getAttribute('data-task-id');
+    if (taskId) {
+      var timestamp = taskId.split('-')[1];
+      if (timestamp && !isNaN(timestamp)) {
+        var taskDate = new Date(parseInt(timestamp));
+        if (taskDate.toDateString() === todayString) {
+          tasksCreatedToday++;
+          if (checkbox && checkbox.checked) {
+            tasksCompletedToday++;
+          }
+        }
+      }
+    }
+  }
+  
+  var completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
+  
+  return {
+    total: total,
+    completed: completed,
+    incomplete: total - completed,
+    completionRate: completionRate,
+    tasksCreatedToday: tasksCreatedToday,
+    tasksCompletedToday: tasksCompletedToday
+  };
+}
+
+// ✅ ENHANCED updateCyclesCompleted function
+function updateCyclesCompleted(stats) {
+  // ✅ Display only. Cycles are counted in exactly one place, incrementCycleCount(),
+  // which every reset path calls. This function used to ALSO count a cycle whenever
+  // it saw every task checked, so each completed cycle was counted twice
+  // (measured: one auto cycle took the count from 7 to 9).
+  updateStatElement('mini-cycle-count', getCyclesCompletedFromStorage());
+}
+
+// ✅ ENHANCED storage functions with better error handling
+function getCyclesCompletedFromStorage() {
+  if (!deviceCapabilities.supportsLocalStorage) {
+    console.warn('⚠️ localStorage not supported');
+    return 0;
+  }
+  
+  try {
+    var stored = localStorage.getItem('oldLite2097_miniCycleLiteCycles');
+    var parsed = stored ? parseInt(stored, 10) : 0;
+    return isNaN(parsed) ? 0 : parsed;
+  } catch (e) {
+    console.warn('⚠️ Could not read cycles from storage:', e);
+    return 0;
+  }
+}
+
+function saveCyclesCompletedToStorage(cycles) {
+  if (!deviceCapabilities.supportsLocalStorage) {
+    console.warn('⚠️ localStorage not supported');
+    return;
+  }
+  
+  try {
+    localStorage.setItem('oldLite2097_miniCycleLiteCycles', cycles.toString());
+  } catch (e) {
+    console.warn('⚠️ Could not save cycles to storage:', e);
+  }
+}
+
+// ✅ Add stats menu button functionality (unchanged but with error handling)
+function setupStatsMenuButton() {
+  var statsBtn = document.getElementById('show-stats');
+  if (statsBtn) {
+    statsBtn.addEventListener('click', function() {
+      try {
+        showStatsPanel();
+        closeMenu();
+      } catch (e) {
+        console.error('⚠️ Error showing stats panel:', e);
+      }
+    });
+  } else {
+    console.log('📊 Stats button not found - menu integration disabled');
+  }
+}
+
+// ✅ REMOVE this duplicate function - it's redundant with the enhanced updateStatElement
+/*
+function updateStatsDOM(totalTasks, completedTasks, completionRate, cycleCount) {
+  // This function is now handled by updateStatElement calls in updateStats()
+}
+*/
+// ==========================================
+// 🔄 ENHANCED SWIPE SUPPORT
+// ==========================================
+
+// ✅ Swipe / drag between Tasks and Stats
+// SWIPE_MIN_DISTANCE: how far a finger/mouse must travel to switch views.
+// TAP_MOVE_TOLERANCE: movement beyond this is a gesture, never a tap — so
+// swiping or scrolling across a task row doesn't also toggle that task.
+var SWIPE_MIN_DISTANCE = 40;
+var TAP_MOVE_TOLERANCE = 10;
+var _suppressNextClick = false;
+
+// Controls a drag must not start on — everything else (task rows, both
+// panels, the background) can start a swipe.
+var SWIPE_EXCLUDED_SELECTOR =
+  'button, input, textarea, select, a, [contenteditable="true"], ' +
+  '.add-task-modal, .feedback-modal, .menu-container, .task-options';
+
+function setupBasicSwipe() {
+  var statsPanel = document.getElementById("stats-panel");
+  var taskView = document.getElementById("task-view");
+
+  if (!statsPanel || !taskView) {
+    console.log('📱 Swipe disabled - required elements not found');
+    return;
+  }
+
+  // ✅ Read the current view from the DOM. A private flag here used to go
+  // stale whenever the Tasks/Stats pill or the arrows switched views, so a
+  // swipe back from Stats was ignored after using them.
+  function isStatsShowing() {
+    return hasClass(statsPanel, 'show');
+  }
+
+  function isExcludedStart(target) {
+    return !!(target && target.nodeType === 1 && closestParent(target, SWIPE_EXCLUDED_SELECTOR));
+  }
+
+  // Returns true if the movement was a view-switching swipe.
+  function handleSwipe(differenceX, differenceY) {
+    // A task being dragged to a new position is never a swipe
+    if (_taskDragActive) return false;
+
+    // Must travel far enough, and more sideways than up/down (so scrolling
+    // the list never switches views)
+    if (Math.abs(differenceX) <= SWIPE_MIN_DISTANCE || differenceY >= Math.abs(differenceX)) {
+      return false;
+    }
+    if (differenceX > 0 && !isStatsShowing()) {
+      showStatsPanel(); // Swipe/drag left - show stats
+      return true;
+    }
+    if (differenceX < 0 && isStatsShowing()) {
+      showTaskView(); // Swipe/drag right - show tasks
+      return true;
+    }
+    return false;
+  }
+
+  // ✅ Touch
+  var touchStartX = 0;
+  var touchStartY = 0;
+  var touchTracking = false;
+
+  document.addEventListener("touchstart", function(e) {
+    touchTracking = false;
+    if (!e.touches || e.touches.length !== 1) return;
+    if (isExcludedStart(e.target)) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    touchTracking = true;
+  }, false);
+
+  document.addEventListener("touchend", function(e) {
+    if (!touchTracking || !e.changedTouches || e.changedTouches.length === 0) return;
+    touchTracking = false;
+    handleSwipe(
+      touchStartX - e.changedTouches[0].clientX,
+      Math.abs(touchStartY - e.changedTouches[0].clientY)
+    );
+  }, false);
+
+  // ✅ Desktop mouse drag
+  var mouseStartX = 0;
+  var mouseStartY = 0;
+  var isMouseDragging = false;
+
+  document.addEventListener('mousedown', function(e) {
+    if (e.button !== undefined && e.button !== 0) return; // Left button only
+    if (isExcludedStart(e.target)) return;
+    mouseStartX = e.clientX;
+    mouseStartY = e.clientY;
+    isMouseDragging = true;
+  }, false);
+
+  document.addEventListener('mousemove', function(e) {
+    if (!isMouseDragging) return;
+    // Once it's clearly a drag, stop it from selecting text along the way
+    if (Math.abs(e.clientX - mouseStartX) > TAP_MOVE_TOLERANCE) {
+      try {
+        if (window.getSelection) window.getSelection().removeAllRanges();
+      } catch (err) {}
+    }
+  }, false);
+
+  document.addEventListener('mouseup', function(e) {
+    if (!isMouseDragging) return;
+    isMouseDragging = false;
+
+    var differenceX = mouseStartX - e.clientX;
+    var differenceY = Math.abs(mouseStartY - e.clientY);
+
+    // A drag that started on a task row and ended on it would otherwise
+    // fire that row's click and toggle the task
+    if (Math.abs(differenceX) > TAP_MOVE_TOLERANCE || differenceY > TAP_MOVE_TOLERANCE) {
+      _suppressNextClick = true;
+      setTimeout(function() { _suppressNextClick = false; }, 0);
+    }
+
+    handleSwipe(differenceX, differenceY);
+  }, false);
+
+  // ✅ Capture phase, so it runs before the task row's own click handler
+  document.addEventListener('click', function(e) {
+    if (_suppressNextClick) {
+      _suppressNextClick = false;
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
+
+  // ✅ Cancel drag if mouse leaves window
+  document.addEventListener('mouseleave', function() {
+    isMouseDragging = false;
+  }, false);
+
+  console.log('✅ Swipe support initialized (touch + mouse drag)');
+}
+
+// ==========================================
+// ↕️ DRAG-AND-DROP TASK REORDERING
+// ==========================================
+// Mouse: press a task and move up/down to pick it up (sideways stays a
+//        swipe to Stats).
+// Touch: long-press a task to pick it up — moving before then is a scroll
+//        or a swipe, and a quick tap still toggles it.
+// Rows reorder live as the task passes their midpoints; the list scrolls
+// itself near its top/bottom edge. One drop = one undo step.
+
+var TASK_DRAG_LONG_PRESS_MS = 350; // Touch hold before a task lifts
+var TASK_DRAG_START_DISTANCE = 6;  // Mouse movement before a press becomes a drag
+var TASK_DRAG_EDGE = 40;           // Auto-scroll zone at the list's top/bottom (px)
+
+var _taskDragActive = false;   // Read by the swipe handler
+var _taskDrag = null;          // { item, startTasks, startIndex, lastY, scrollTimer }
+var _taskDragPending = null;   // Mouse press waiting to become a drag
+var _taskDragHoldTimer = null; // Touch long-press timer
+
+function getTaskIndex(taskItem) {
+  return Array.prototype.indexOf.call(taskList.children, taskItem);
+}
+
+function startTaskDrag(taskItem, clientY) {
+  if (!taskList || taskList.children.length < 2) return;
+
+  _taskDragActive = true;
+  _taskDrag = {
+    item: taskItem,
+    startTasks: getCurrentTasksState(), // Pre-move snapshot for undo
+    startIndex: getTaskIndex(taskItem),
+    lastY: clientY,
+    scrollTimer: null
+  };
+
+  hideAllTaskOptions();
+  addClass(taskItem, 'task-dragging');
+  addClass(document.body, 'task-drag-active');
+
+  // ✅ Light haptic tick where supported (Android)
+  try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
+
+  // ✅ Keep scrolling/reordering while the pointer rests near an edge
+  _taskDrag.scrollTimer = setInterval(taskDragAutoScroll, 20);
+}
+
+function moveTaskDrag(clientY) {
+  if (!_taskDrag) return;
+  _taskDrag.lastY = clientY;
+  reorderDraggedTask(clientY);
+}
+
+// Place the dragged row before the first other row whose midpoint is below the pointer.
+function reorderDraggedTask(clientY) {
+  var dragged = _taskDrag.item;
+  var rows = taskList.children;
+
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    if (row === dragged) continue;
+    var rect = row.getBoundingClientRect();
+    if (clientY < rect.top + rect.height / 2) {
+      if (dragged.nextSibling !== row) {
+        taskList.insertBefore(dragged, row);
+      }
+      return;
+    }
+  }
+
+  if (taskList.lastChild !== dragged) {
+    taskList.appendChild(dragged);
+  }
+}
+
+function taskDragAutoScroll() {
+  if (!_taskDrag) return;
+  var container = closestParent(taskList, '.task-list-container');
+  if (!container) return;
+
+  var rect = container.getBoundingClientRect();
+  var y = _taskDrag.lastY;
+  var step = 0;
+
+  if (y < rect.top + TASK_DRAG_EDGE) {
+    step = -Math.ceil((rect.top + TASK_DRAG_EDGE - y) / 4);
+  } else if (y > rect.bottom - TASK_DRAG_EDGE) {
+    step = Math.ceil((y - (rect.bottom - TASK_DRAG_EDGE)) / 4);
+  }
+
+  if (step !== 0) {
+    container.scrollTop += step;
+    reorderDraggedTask(y);
+  }
+}
+
+function endTaskDrag() {
+  if (!_taskDrag) return;
+
+  var drag = _taskDrag;
+  _taskDrag = null;
+  clearInterval(drag.scrollTimer);
+  removeClass(drag.item, 'task-dragging');
+  removeClass(document.body, 'task-drag-active');
+
+  if (getTaskIndex(drag.item) !== drag.startIndex) {
+    saveUndoState('move', drag.startTasks);
+    autoSave();
+    updateMoveButtonsVisibility();
+  }
+
+  // ✅ Cleared after this event finishes bubbling, so the swipe handler's
+  // own touchend/mouseup for this same gesture still sees the drag
+  setTimeout(function() { _taskDragActive = false; }, 0);
+}
+
+function cancelTaskDragHold() {
+  if (_taskDragHoldTimer) {
+    clearTimeout(_taskDragHoldTimer);
+    _taskDragHoldTimer = null;
+  }
+}
+
+// ✅ Per-row: touch long-press + mouse press
+function attachTaskDrag(taskItem) {
+  var holdX = 0;
+  var holdY = 0;
+
+  taskItem.addEventListener('touchstart', function(e) {
+    if (!e.touches || e.touches.length !== 1) return;
+    if (closestParent(e.target, '.task-options')) return;
+    holdX = e.touches[0].clientX;
+    holdY = e.touches[0].clientY;
+    cancelTaskDragHold();
+    _taskDragHoldTimer = setTimeout(function() {
+      _taskDragHoldTimer = null;
+      startTaskDrag(taskItem, holdY);
+    }, TASK_DRAG_LONG_PRESS_MS);
+  }, false);
+
+  // Non-passive so a lifted task can stop the list from scrolling. Old
+  // browsers read the object as useCapture=true, which on the row itself
+  // changes nothing.
+  taskItem.addEventListener('touchmove', function(e) {
+    var touch = e.touches && e.touches[0];
+    if (!touch) return;
+
+    if (_taskDrag && _taskDrag.item === taskItem) {
+      e.preventDefault();
+      moveTaskDrag(touch.clientY);
+      return;
+    }
+
+    // Moved before the long-press finished: it's a scroll or a swipe
+    if (_taskDragHoldTimer &&
+        (Math.abs(touch.clientX - holdX) > TAP_MOVE_TOLERANCE ||
+         Math.abs(touch.clientY - holdY) > TAP_MOVE_TOLERANCE)) {
+      cancelTaskDragHold();
+    }
+  }, { passive: false });
+
+  var endTouch = function() {
+    cancelTaskDragHold();
+    if (_taskDrag && _taskDrag.item === taskItem) endTaskDrag();
+  };
+  taskItem.addEventListener('touchend', endTouch, false);
+  taskItem.addEventListener('touchcancel', endTouch, false);
+
+  // ✅ No long-press menu/callout while holding or dragging a task
+  taskItem.addEventListener('contextmenu', function(e) {
+    if (_taskDrag || _taskDragHoldTimer) e.preventDefault();
+  }, false);
+
+  taskItem.addEventListener('mousedown', function(e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (closestParent(e.target, '.task-options')) return;
+    _taskDragPending = { item: taskItem, x: e.clientX, y: e.clientY };
+  }, false);
+}
+
+// ✅ Once: document-level mouse tracking (the pointer leaves the row while dragging)
+function setupTaskDragAndDrop() {
+  document.addEventListener('mousemove', function(e) {
+    if (_taskDrag) {
+      e.preventDefault();
+      moveTaskDrag(e.clientY);
+      return;
+    }
+    if (!_taskDragPending) return;
+
+    var dx = Math.abs(e.clientX - _taskDragPending.x);
+    var dy = Math.abs(e.clientY - _taskDragPending.y);
+    if (dy > TASK_DRAG_START_DISTANCE && dy > dx) {
+      var item = _taskDragPending.item;
+      _taskDragPending = null;
+      startTaskDrag(item, e.clientY);
+    } else if (dx > TASK_DRAG_START_DISTANCE) {
+      _taskDragPending = null; // Sideways: leave it to the swipe handler
+    }
+  }, false);
+
+  document.addEventListener('mouseup', function() {
+    _taskDragPending = null;
+    endTaskDrag();
+  }, false);
+
+  document.addEventListener('mouseleave', function() {
+    _taskDragPending = null;
+    endTaskDrag();
+  }, false);
+}
+
+// ✅ Global showTaskView function (must be outside setupBasicSwipe)
+function showTaskView() {
+  var statsPanel = document.getElementById("stats-panel");
+  var taskView = document.getElementById("task-view");
+
+  if (statsPanel && taskView) {
+    // ✅ IE-compatible class management
+    removeClass(statsPanel, 'show');
+    addClass(statsPanel, 'hide');
+    removeClass(taskView, 'hide');
+    addClass(taskView, 'show');
+
+    updateNavigationState();
+    forceNavigationUpdate();
+
+    console.log('📝 Task view shown');
+  }
+}
+
+// ✅ Add these missing functions to your script
+
+// ==========================================
+// 🛡️ INPUT SANITIZATION & VALIDATION
+// ==========================================
+
+function sanitizeInput(input) {
+  if (typeof input !== 'string') return '';
+  
+  // Remove dangerous characters but keep emoji and international text
+  return input
+    .replace(/[<>"]/g, '') // Remove HTML/script dangerous chars (apostrophes are safe with textContent)
+    .replace(/^\s+|\s+$/g, '') // Trim whitespace
+    .substring(0, TASK_LIMIT); // Enforce length limit
+}
+
+// ==========================================
+// 📝 MISSING TASK MANAGEMENT FUNCTIONS
+// ==========================================
+
+function deleteTask(taskItem) {
+  if (!taskItem || !taskList) return;
+
+  var taskText = taskItem.querySelector('.task-text');
+
+  // ✅ Confirm before deleting
+  showConfirmModal({
+    title: 'Delete task?',
+    message: taskText ? '\u201C' + taskText.textContent + '\u201D will be removed. You can undo this.' : '',
+    confirmText: 'Delete',
+    danger: true
+  }, function() {
+    removeTaskConfirmed(taskItem);
+  });
+}
+
+function removeTaskConfirmed(taskItem) {
+  // ✅ The task may have gone while the confirm was open
+  if (!taskItem || !taskList || !taskList.contains(taskItem)) return;
+
+  // Save state for undo
+  saveUndoState('delete');
+
+  // Remove from DOM
+  taskList.removeChild(taskItem);
+
+  // Update UI
+  updateProgressBar();
+  checkCompleteAllButton();
+  autoSave();
+
+  // ✅ ADD: Show empty state if no tasks remain
+  if (taskList.children.length === 0) {
+    setTimeout(showEmptyState, 100); // Small delay to ensure DOM is updated
+  }
+
+  showNotification("Task deleted", "info");
+}
+
+function editTask(taskItem) {
+  if (!taskItem) return;
+  if (!taskItem.querySelector('.task-text')) return;
+  openEditTaskModal(taskItem);
+}
+
+// ==========================================
+// ❓ CONFIRM MODAL (replaces the browser confirm)
+// ==========================================
+// Callback-based, because a modal can't block like confirm() does:
+//   showConfirmModal({ title, message, confirmText, cancelText, danger }, onConfirm)
+// onConfirm runs only if the user confirms; cancel/Escape/overlay do nothing.
+// danger: red confirm button, and focus starts on Cancel so a stray Enter
+// can't trigger a destructive action.
+
+var _confirmModalCallback = null;
+var _confirmModalPreviousFocus = null;
+
+function setupConfirmModal() {
+  var modal = document.getElementById('confirm-dialog');
+  if (!modal) {
+    console.log('⚠️ Confirm modal not found');
+    return;
+  }
+
+  var overlay = modal.querySelector('.add-task-modal-overlay');
+  var closeBtn = document.getElementById('close-confirm-dialog');
+  var cancelBtn = document.getElementById('confirm-dialog-cancel');
+  var okBtn = document.getElementById('confirm-dialog-ok');
+
+  if (closeBtn) closeBtn.addEventListener('click', function() { closeConfirmModal(false); });
+  if (cancelBtn) cancelBtn.addEventListener('click', function() { closeConfirmModal(false); });
+  if (overlay) overlay.addEventListener('click', function() { closeConfirmModal(false); });
+  if (okBtn) okBtn.addEventListener('click', function() { closeConfirmModal(true); });
+
+  // ✅ Escape cancels; Tab/Shift+Tab stays inside the modal
+  modal.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      e.preventDefault();
+      closeConfirmModal(false);
+      return;
+    }
+    if (e.key === 'Tab' || e.keyCode === 9) {
+      var focusable = modal.querySelectorAll('button:not([disabled])');
+      if (focusable.length === 0) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
+}
+
+function showConfirmModal(options, onConfirm) {
+  options = options || {};
+  var modal = document.getElementById('confirm-dialog');
+  var title = document.getElementById('confirm-dialog-title');
+  var message = document.getElementById('confirm-dialog-message');
+  var okBtn = document.getElementById('confirm-dialog-ok');
+  var cancelBtn = document.getElementById('confirm-dialog-cancel');
+
+  // ✅ Markup missing (shouldn't happen) — fall back to the browser dialog
+  if (!modal || !title || !message || !okBtn || !cancelBtn) {
+    var ok = false;
+    try { ok = confirm((options.title ? options.title + '\n\n' : '') + (options.message || '')); } catch (e) {}
+    if (ok && typeof onConfirm === 'function') onConfirm();
+    return;
+  }
+
+  _confirmModalCallback = typeof onConfirm === 'function' ? onConfirm : null;
+  _confirmModalPreviousFocus = document.activeElement;
+
+  title.textContent = options.title || 'Are you sure?';
+  message.textContent = options.message || '';
+  message.style.display = options.message ? '' : 'none';
+  okBtn.textContent = options.confirmText || 'OK';
+  cancelBtn.textContent = options.cancelText || 'Cancel';
+  if (options.danger) {
+    addClass(okBtn, 'modal-danger-btn');
+  } else {
+    removeClass(okBtn, 'modal-danger-btn');
+  }
+
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+
+  var focusTarget = options.danger ? cancelBtn : okBtn;
+  setTimeout(function() {
+    try { focusTarget.focus(); } catch (e) {}
+  }, 50);
+}
+
+function closeConfirmModal(confirmed) {
+  var modal = document.getElementById('confirm-dialog');
+  if (!modal || modal.style.display === 'none') return;
+
+  var callback = _confirmModalCallback;
+  _confirmModalCallback = null;
+
+  modal.style.display = 'none';
+  document.body.style.overflow = '';
+
+  if (_confirmModalPreviousFocus && _confirmModalPreviousFocus.focus) {
+    try { _confirmModalPreviousFocus.focus(); } catch (e) {}
+  }
+  _confirmModalPreviousFocus = null;
+
+  // ✅ Run after the modal is gone, so the action's own UI (notifications,
+  // the empty state) isn't hidden behind it
+  if (confirmed && callback) {
+    callback();
+  }
+}
+
+// ==========================================
+// ✏️ EDIT TASK MODAL (replaces the browser prompt)
+// ==========================================
+
+var _editingTaskItem = null;
+var _editTaskModalPreviousFocus = null;
+var EDIT_TASK_MAX_LENGTH = 100; // Matches the input's maxlength and the Add Tasks input
+
+function setupEditTaskModal() {
+  var modal = document.getElementById('edit-task-dialog');
+  if (!modal) {
+    console.log('⚠️ Edit task modal not found');
+    return;
+  }
+
+  var input = document.getElementById('editTaskInput');
+  var overlay = modal.querySelector('.add-task-modal-overlay');
+  var closeBtn = document.getElementById('close-edit-task-dialog');
+  var cancelBtn = document.getElementById('cancel-edit-task');
+  var saveBtn = document.getElementById('save-edit-task');
+
+  if (closeBtn) closeBtn.addEventListener('click', function() { closeEditTaskModal(); });
+  if (cancelBtn) cancelBtn.addEventListener('click', function() { closeEditTaskModal(); });
+  if (overlay) overlay.addEventListener('click', function() { closeEditTaskModal(); });
+  if (saveBtn) saveBtn.addEventListener('click', function() { saveEditTaskModal(); });
+
+  if (input) {
+    input.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' || e.keyCode === 13) {
+        e.preventDefault();
+        saveEditTaskModal();
+      }
+    });
+    // 'input' covers typing and paste; 'keyup' covers browsers without it
+    input.addEventListener('input', updateEditTaskCharCount);
+    input.addEventListener('keyup', updateEditTaskCharCount);
+  }
+
+  // ✅ Escape closes; Tab/Shift+Tab stays inside the modal
+  modal.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      e.preventDefault();
+      closeEditTaskModal();
+      return;
+    }
+    if (e.key === 'Tab' || e.keyCode === 9) {
+      var focusable = modal.querySelectorAll('input:not([type="hidden"]), button:not([disabled])');
+      if (focusable.length === 0) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
+}
+
+function openEditTaskModal(taskItem) {
+  var modal = document.getElementById('edit-task-dialog');
+  var input = document.getElementById('editTaskInput');
+  if (!modal || !input) return;
+
+  _editingTaskItem = taskItem;
+  _editTaskModalPreviousFocus = document.activeElement;
+
+  input.value = taskItem.querySelector('.task-text').textContent;
+  updateEditTaskCharCount();
+
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+
+  // ✅ Focus with the text selected, so typing replaces it and an arrow key
+  // drops the cursor in to tweak it (after the open animation starts)
+  setTimeout(function() {
+    try {
+      input.focus();
+      input.select();
+    } catch (e) {}
+  }, 100);
+}
+
+function closeEditTaskModal() {
+  var modal = document.getElementById('edit-task-dialog');
+  if (!modal) return;
+
+  modal.style.display = 'none';
+  document.body.style.overflow = '';
+  _editingTaskItem = null;
+
+  // ✅ Restore focus to whatever opened the modal
+  if (_editTaskModalPreviousFocus && _editTaskModalPreviousFocus.focus) {
+    try { _editTaskModalPreviousFocus.focus(); } catch (e) {}
+  }
+  _editTaskModalPreviousFocus = null;
+}
+
+function saveEditTaskModal() {
+  var input = document.getElementById('editTaskInput');
+  var taskItem = _editingTaskItem;
+
+  // ✅ The task may have gone while the modal was open (e.g. an auto reset in To-Do mode)
+  if (!input || !taskItem || !taskList || !taskList.contains(taskItem)) {
+    closeEditTaskModal();
+    return;
+  }
+
+  var cleanText = sanitizeInput(input.value);
+  if (cleanText === '') {
+    showNotification('Task name can\'t be empty', 'warning');
+    try { input.focus(); } catch (e) {}
+    return;
+  }
+
+  var taskText = taskItem.querySelector('.task-text');
+  if (taskText && cleanText !== taskText.textContent) {
+    saveUndoState('edit');
+    taskText.textContent = cleanText;
+    autoSave();
+    showNotification('Task updated', 'success');
+  }
+
+  closeEditTaskModal();
+}
+
+function updateEditTaskCharCount() {
+  var input = document.getElementById('editTaskInput');
+  var counter = document.getElementById('edit-task-char-count');
+  if (!input || !counter) return;
+
+  var length = input.value.length;
+  counter.textContent = length + ' / ' + EDIT_TASK_MAX_LENGTH;
+  if (length >= EDIT_TASK_MAX_LENGTH - 10) {
+    addClass(counter, 'edit-task-char-count-warn');
+  } else {
+    removeClass(counter, 'edit-task-char-count-warn');
+  }
+}
+
+
+
+
+// ✅ ADD this new function to check for auto reset
+var pendingAutoResetTimer = null;
+
+function cancelPendingAutoReset() {
+  if (pendingAutoResetTimer) {
+    clearTimeout(pendingAutoResetTimer);
+    pendingAutoResetTimer = null;
+  }
+}
+
+// ✅ True only while EVERY task is checked and the mode is Auto Cycle —
+// the condition an automatic reset is for. Read from the DOM and the live
+// mode, so a pending reset can confirm the world has not changed under it.
+function allTasksCompleteInAutoMode() {
+  if (!taskList || taskList.children.length === 0) return false;
+  for (var i = 0; i < taskList.children.length; i++) {
+    var cb = taskList.children[i].querySelector("input[type='checkbox']");
+    if (!cb || !cb.checked) return false;
+  }
+  var mode = getCurrentCycleMode();
+  return mode === 'auto' || mode === 'auto-cycle';
+}
+
+function checkForAutoReset() {
+  if (!taskList) return;
+  
+  var totalTasks = taskList.children.length;
+  var completedTasks = 0;
+  
+  // Count completed tasks
+  for (var i = 0; i < taskList.children.length; i++) {
+    var checkbox = taskList.children[i].querySelector("input[type='checkbox']");
+    if (checkbox && checkbox.checked) {
+      completedTasks++;
+    }
+  }
+  
+  // ✅ If all tasks are complete in auto mode, trigger automatic reset
+  if (totalTasks > 0 && completedTasks === totalTasks) {
+    var cycleMode = getCurrentCycleMode();
+    
+    if (cycleMode === 'auto' || cycleMode === 'auto-cycle') {
+      // ✅ One reset per completion: every checkbox change schedules a check,
+      // so without this guard a fast double event could queue two resets.
+      if (pendingAutoResetTimer) return;
+
+      console.log('🔄 Auto-cycle mode: All tasks complete, triggering automatic reset...');
+      
+      // ✅ Brief celebration before reset
+      showNotification('🎉 All tasks complete! Auto-resetting...', 'success');
+
+      // ✅ Auto reset after short delay for user feedback
+      pendingAutoResetTimer = setTimeout(function() {
+        pendingAutoResetTimer = null;
+        // ✅ Re-check before acting: the 1.5 s celebration is long enough to
+        // uncheck a task or switch mode, and a reset + cycle count after
+        // either would be a cycle that was not completed. Undo/redo, a
+        // direct uncheck and a mode change also cancel this timer, but the
+        // timer is the last line of defence.
+        if (!allTasksCompleteInAutoMode()) {
+          console.log('⏭️ Auto-reset skipped: list no longer complete in Auto Cycle mode');
+          return;
+        }
+        resetAllTasks();
+        incrementCycleCount();
+        showCycleCompletionAnimation();
+        showNotification('🔄 New cycle started automatically!', 'info');
+      }, 1500); // 1.5 second delay for user to see completion
+    }
+  }
+}
+
+
+
+function checkCompleteAllButton() {
+  if (!completeAllButton || !taskList) {
+    console.log('⚠️ Complete all button or task list not found');
+    return;
+  }
+  
+  var cycleMode = getCurrentCycleMode();
+  
+  // ✅ Hide button completely in auto-cycle mode
+  if (cycleMode === 'auto' || cycleMode === 'auto-cycle') {
+    completeAllButton.style.display = 'none';
+    console.log('🔄 Auto-cycle mode: Complete All button hidden');
+    return;
+  }
+  
+  var totalTasks = taskList.children.length;
+  var completedTasks = 0;
+  
+  for (var i = 0; i < taskList.children.length; i++) {
+    var checkbox = taskList.children[i].querySelector("input[type='checkbox']");
+    if (checkbox && checkbox.checked) {
+      completedTasks++;
+    }
+  }
+  
+  console.log('📊 Tasks:', totalTasks, 'Completed:', completedTasks);
+  
+  // ✅ Show the button for manual and to-do modes
+  completeAllButton.style.display = 'block';
+  
+  if (totalTasks === 0) {
+    completeAllButton.textContent = getEmptyButtonText(cycleMode);
+    completeAllButton.disabled = true;
+  } else if (completedTasks === totalTasks) {
+    completeAllButton.textContent = getCompleteButtonText(cycleMode);
+    completeAllButton.disabled = false;
+  } else {
+    completeAllButton.textContent = getIncompleteButtonText(cycleMode, totalTasks - completedTasks);
+    completeAllButton.disabled = false;
+  }
+}
+
+// ✅ IE-compatible class toggle (classList is IE10+)
+function setTaskCompleteClass(taskItem, isComplete) {
+  var hasClass = /(^|\s)task-complete(\s|$)/.test(taskItem.className);
+  if (isComplete && !hasClass) {
+    taskItem.className += " task-complete";
+  } else if (!isComplete && hasClass) {
+    taskItem.className = taskItem.className.replace(/(^|\s)task-complete(\s|$)/g, " ").replace(/^\s+|\s+$/g, "");
+  }
+}
+
+function updateProgressBar() {
+  if (!progressBar || !taskList) return;
+  
+  var totalTasks = taskList.children.length;
+  var completedTasks = 0;
+  
+  for (var i = 0; i < taskList.children.length; i++) {
+    var checkbox = taskList.children[i].querySelector("input[type='checkbox']");
+    var isComplete = !!(checkbox && checkbox.checked);
+    if (isComplete) {
+      completedTasks++;
+    }
+    // ✅ Mirror completion onto the row so CSS can style it (no :has() on old browsers).
+    // Lives here because every completion path ends in updateProgressBar(), including
+    // the auto-cycle reset, which unchecks silently without a change event.
+    setTaskCompleteClass(taskList.children[i], isComplete);
+  }
+
+  var percentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+  progressBar.style.width = percentage + "%";
+}
+
+// ==========================================
+// 🎮 EVENT LISTENERS SETUP
+// ==========================================
+
+var _basicListenersSetup = false;
+
+// ✅ CORRECTED setupBasicEventListeners function (remove the duplicate setupModeSelector call):
+function setupBasicEventListeners() {
+  if (_basicListenersSetup) {
+    console.warn('⚠️ setupBasicEventListeners called more than once — skipping');
+    return;
+  }
+  _basicListenersSetup = true;
+  // Add task button
+  if (addTaskButton) {
+    addTaskButton.addEventListener("click", function() {
+      handleAddTask();
+    });
+  }
+  
+  // Task input enter key
+  if (taskInput) {
+    taskInput.addEventListener("keypress", function(e) {
+      if (e.key === "Enter" || e.keyCode === 13) {
+        handleAddTask();
+      }
+    });
+  }
+  
+  // Complete all button
+  if (completeAllButton) {
+    completeAllButton.addEventListener("click", function() {
+      handleCompleteAll();
+    });
+  }
+  
+  // Title editing
+  var titleElement = document.getElementById("mini-cycle-title");
+  if (titleElement) {
+    titleElement.addEventListener("blur", function() {
+      autoSave();
+    });
+    
+    titleElement.addEventListener("keypress", function(e) {
+      if (e.key === "Enter" || e.keyCode === 13) {
+        titleElement.blur();
+      }
+    });
+  }
+  
+  // ✅ Dark mode toggle button
+  var darkToggle = document.getElementById('quick-dark-toggle');
+  if (darkToggle) {
+    darkToggle.addEventListener('click', function() {
+      toggleTheme();
+    });
+    
+    // ✅ Keyboard activation
+    darkToggle.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter' || e.keyCode === 13 || e.key === ' ' || e.keyCode === 32) {
+        e.preventDefault();
+        toggleTheme();
+      }
+    });
+  }
+
+  // ✅ Close task options when clicking outside
+  document.addEventListener('click', function(e) {
+    if (!closestParent(e.target, '.task-options')) {
+      hideAllTaskOptions();
+    }
+  });
+
+  // ✅ Setup quick help toggle
+  var helpToggle = document.getElementById('quick-help-toggle');
+  var helpWindow = document.getElementById('help-window');
+  document.addEventListener('click', function(e) {
+    if (helpToggle && helpWindow && e.target === helpToggle) {
+      if (helpWindow.style.display === "block") {
+        helpWindow.style.display = "none";
+      } else {
+        helpWindow.style.display = "block";
+      }
+    } else if (helpWindow && !closestParent(e.target, '#help-window') && e.target !== helpToggle) {
+      helpWindow.style.display = "none";
+    }
+});
+  
+  console.log('✅ Basic event listeners setup complete');
+
+  // ✅ ADD: Undo/Redo button handlers
+  var undoBtn = document.getElementById('undo-btn');
+  var redoBtn = document.getElementById('redo-btn');
+  
+  if (undoBtn) {
+    undoBtn.addEventListener('click', function() {
+      performUndo();
+    });
+    
+    // Keyboard support
+    undoBtn.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' || e.keyCode === 13 || e.key === ' ' || e.keyCode === 32) {
+        e.preventDefault();
+        performUndo();
+      }
+    });
+  }
+  
+  if (redoBtn) {
+    redoBtn.addEventListener('click', function() {
+      performRedo();
+    });
+    
+    // Keyboard support
+    redoBtn.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' || e.keyCode === 13 || e.key === ' ' || e.keyCode === 32) {
+        e.preventDefault();
+        performRedo();
+      }
+    });
+  }
+  
+  // ✅ Global keyboard shortcuts
+  document.addEventListener('keydown', function(e) {
+    // Ctrl+Z for undo
+    if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      performUndo();
+    }
+    
+    // Ctrl+Y or Ctrl+Shift+Z for redo
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))) {
+      e.preventDefault();
+      performRedo();
+    }
+  });
+  
+  console.log('✅ Undo/Redo event listeners setup complete');
+}
+
+// ✅ CORRECTED handleAddTask function (remove nested function):
+function handleAddTask() {
+  if (!taskInput) return;
+  
+  var taskText = taskInput.value.trim();
+  
+  if (taskText) {
+    // ✅ Add input sanitization before adding task
+    var cleanText = sanitizeInput(taskText);
+    
+    if (cleanText.length === 0) {
+      showNotification("Invalid characters in task", "warning");
+      return;
+    }
+    
+    if (cleanText.length > TASK_LIMIT) {
+      showNotification("Task too long (max " + TASK_LIMIT + " characters)", "warning");
+      return;
+    }
+    
+    // ✅ Check task limit
+    if (taskList && taskList.children.length >= TASK_LIMIT) {
+      showNotification("Maximum tasks reached (" + TASK_LIMIT + ")", "warning");
+      return;
+    }
+    
+    // ✅ Save undo state before adding
+    saveUndoState('add');
+    
+    // Add the task
+    addTask(cleanText, false, true);
+    
+    // Clear input and focus
+    taskInput.value = "";
+    
+    // ✅ IE-compatible focus with error handling
+    try {
+      taskInput.focus();
+    } catch (e) {
+      console.log('Focus failed - continuing anyway');
+    }
+    
+    // ✅ Success feedback
+    showNotification("Task added", "success");
+    
+  } else {
+    showNotification("Please enter a task", "warning");
+    
+    // ✅ Focus input even when empty (better UX)
+    try {
+      taskInput.focus();
+    } catch (e) {
+      console.log('Focus failed - continuing anyway');
+    }
+  }
+}
+
+// ✅ MODIFY your handleCompleteAll function to trigger glow for multiple completions:
+function handleCompleteAll() {
+  if (!taskList) return;
+
+  // ✅ Set bulk operation flag - this is ONE undo action
+  isBulkOperation = true;
+  saveUndoState('completeAll');
+
+  var totalTasks = taskList.children.length;
+  var completedTasks = 0;
+  var checkboxes = taskList.querySelectorAll("input[type='checkbox']");
+
+  // Count completed tasks
+  for (var i = 0; i < checkboxes.length; i++) {
+    if (checkboxes[i].checked) {
+      completedTasks++;
+    }
+  }
+
+  var cycleMode = getCurrentCycleMode();
+
+  if (completedTasks === totalTasks && totalTasks > 0) {
+    // ✅ All tasks are complete - trigger glow for cycle completion
+    triggerLogoGlow();
+    handleAllTasksComplete(cycleMode);
+  } else {
+    // ✅ Some tasks incomplete - behavior depends on mode
+    if (cycleMode === 'todo' || cycleMode === 'todo-mode') {
+      if (completedTasks > 0) {
+        deleteCompletedTasks();
+        showNotification("Completed tasks cleared! 🗑️", "success");
+      } else {
+        showNotification("No completed tasks to clear", "info");
+      }
+    } else {
+      // ✅ Complete all remaining tasks and trigger glow
+      var tasksToComplete = 0;
+      for (var i = 0; i < checkboxes.length; i++) {
+        if (!checkboxes[i].checked) {
+          checkboxes[i].checked = true;
+          triggerEvent(checkboxes[i], "change");
+          tasksToComplete++;
+        }
+      }
+
+      // ✅ Trigger glow if we completed tasks. No lifetime increment here: each
+      // triggered "change" above already counted its task in
+      // handleTaskCompletionChange (adding tasksToComplete again doubled it).
+      if (tasksToComplete > 0) {
+        triggerLogoGlow();
+      }
+
+      if (cycleMode !== 'auto' && cycleMode !== 'auto-cycle') {
+        showNotification("All tasks completed! 🎉", "success");
+      }
+    }
+  }
+
+  updateProgressBar();
+  updateCompleteAllButtonText();
+  autoSave();
+
+  // ✅ Reset bulk operation flag
+  isBulkOperation = false;
+}
+
+// ✅ CORRECTED handleAllTasksComplete function
+function handleAllTasksComplete(mode) {
+  if (!taskList) return;
+  
+  var completedTaskCount = taskList.children.length;
+  
+  switch(mode) {
+    case 'auto':
+    case 'auto-cycle':
+      // ✅ Auto mode - reset automatically
+      resetAllTasks();
+      incrementCycleCount();
+      showCycleCompletionAnimation();
+      showNotification('🔄 Cycle completed! Tasks reset automatically.', 'success');
+      break;
+      
+    case 'manual':
+    case 'manual-cycle':
+      // ✅ MANUAL CYCLE: Reset tasks when user clicks "Start New Cycle"
+      resetAllTasks();
+      incrementCycleCount();
+      showCycleCompletionAnimation();
+      showNotification('🔄 New cycle started! All tasks have been reset.', 'success');
+      break;
+      
+    case 'todo':
+    case 'todo-mode':
+      // ✅ TO-DO MODE: Delete all completed tasks
+      deleteCompletedTasks();
+      showNotification('🗑️ Completed tasks cleared!', 'success');
+      break;
+      
+    default:
+      console.warn('Unknown cycle mode:', mode);
+      // Default to manual behavior
+      resetAllTasks();
+      incrementCycleCount();
+      showNotification('🔄 New cycle started!', 'success');
+  }
+  
+  // ✅ Update UI after handling completion
+  updateProgressBar();
+  updateCompleteAllButtonText();
+  autoSave();
+}
+
+
+// ✅ MODIFY your resetAllTasks function to trigger glow for cycle completion:
+function resetAllTasks() {
+  if (!taskList) return;
+  
+  var taskItems = taskList.children;
+  var resetCount = 0;
+  
+  // ✅ Trigger glow for cycle completion
+  if (taskItems.length > 0) {
+    triggerLogoGlow();
+  }
+  
+  // ✅ Uncheck all tasks (but don't decrement lifetime counter - they were already completed)
+  for (var i = 0; i < taskItems.length; i++) {
+    var checkbox = taskItems[i].querySelector("input[type='checkbox']");
+    if (checkbox && checkbox.checked) {
+      checkbox.checked = false;
+      // ✅ Don't trigger change event to avoid affecting lifetime counter
+      resetCount++;
+    }
+  }
+  
+  console.log('🔄 Reset ' + resetCount + ' tasks for new cycle');
+  
+  updateProgressBar();
+  checkCompleteAllButton();
+  autoSave();
+  
+  return resetCount;
+}
+
+// ✅ ADD cycle completion animation:
+function showCycleCompletionAnimation() {
+  var animation = document.createElement('div');
+  animation.className = 'cycle-complete-animation';
+  animation.innerHTML = '<br><span style="font-size: 50px;">✔</span>';
+  animation.style.cssText = [
+    'position: fixed',
+    'top: 50%',
+    'left: 50%',
+    'transform: translate(-50%, -50%)',
+    'background: rgba(76, 175, 80, 0.95)',
+    'color: black',
+    'padding: 0px 35px 35px 35px',
+    'border-radius: 10px',
+    'z-index: 2000',
+    'font-size: 24px',
+    'text-align: center',
+    'box-shadow: 0 4px 20px rgba(0,0,0,0.3)',
+    'animation: bounceIn 0.5s ease'
+  ].join(';');
+  
+  document.body.appendChild(animation);
+  
+  // Auto remove after 2 seconds
+  setTimeout(function() {
+    if (animation.parentNode) {
+      animation.parentNode.removeChild(animation);
+    }
+  }, 2000);
+}
+
+// ==========================================
+// 🎨 THEME & UI FUNCTIONS
+// ==========================================
+
+// ✅ UPDATED setupBasicTheme function to set correct toggle icon
+function setupBasicTheme() {
+  var darkToggle = document.getElementById('quick-dark-toggle');
+  
+  // Apply saved theme or default
+  var savedTheme = localStorage.getItem('oldLite2097_miniCycleLiteTheme') || 'default';
+  var isDarkMode = savedTheme === 'dark';
+  
+  // ✅ Apply theme class
+  if (isDarkMode) {
+    addClass(document.body, 'dark-mode');
+  } else {
+    removeClass(document.body, 'dark-mode');
+  }
+  
+  // ✅ Set correct toggle icon based on current theme
+  if (darkToggle) {
+    if (isDarkMode) {
+      darkToggle.textContent = '☀️'; // Sun emoji for dark mode (click to go light)
+      darkToggle.setAttribute('aria-label', 'Switch to light mode');
+      darkToggle.setAttribute('title', 'Switch to light mode');
+    } else {
+      darkToggle.textContent = '🌙'; // Moon emoji for light mode (click to go dark)
+      darkToggle.setAttribute('aria-label', 'Switch to dark mode');
+      darkToggle.setAttribute('title', 'Switch to dark mode');
+    }
+  }
+  
+  console.log('🎨 Theme applied:', savedTheme, 'Toggle icon set for:', isDarkMode ? 'dark mode' : 'light mode');
+}
+
+// ✅ UPDATED toggleTheme function with proper ARIA labels
+function toggleTheme() {
+  var isDark = hasClass(document.body, 'dark-mode');
+  var darkToggle = document.getElementById('quick-dark-toggle');
+
+  if (isDark) {
+    // ✅ Switching to light mode
+    removeClass(document.body, 'dark-mode');
+    localStorage.setItem('oldLite2097_miniCycleLiteTheme', 'default');
+    if (darkToggle) {
+      darkToggle.textContent = '🌙'; // Moon emoji for light mode
+      darkToggle.setAttribute('aria-label', 'Switch to dark mode');
+      darkToggle.setAttribute('title', 'Switch to dark mode');
+    }
+  } else {
+    // ✅ Switching to dark mode
+    addClass(document.body, 'dark-mode');
+    localStorage.setItem('oldLite2097_miniCycleLiteTheme', 'dark');
+    if (darkToggle) {
+      darkToggle.textContent = '☀️'; // Sun emoji for dark mode
+      darkToggle.setAttribute('aria-label', 'Switch to light mode');
+      darkToggle.setAttribute('title', 'Switch to light mode');
+    }
+  }
+  
+  showNotification('Theme changed to ' + (isDark ? 'light' : 'dark') + ' mode', 'info');
+}
+// ==========================================
+// 📱 MENU SYSTEM
+// ==========================================
+
+// ✅ CORRECTED setupMenuSystem function:
+function setupMenuSystem() {
+  if (!menuButton || !menu) {
+    console.log('📱 Menu system disabled - elements not found');
+    console.log('MenuButton:', !!menuButton, 'Menu:', !!menu);
+    return;
+  }
+  
+  // Menu toggle
+  menuButton.addEventListener("click", function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleMenu();
+  });
+  
+  // Close button inside menu (corrected ID)
+  var closeBtn = document.getElementById('close-main-menu');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeMenu();
+    });
+  }
+  
+  // Close menu when clicking outside
+  document.addEventListener("click", function(e) {
+    if (!menu.contains(e.target) && !menuButton.contains(e.target)) {
+      closeMenu();
+    }
+  });
+  
+  // Escape key to close menu
+  document.addEventListener("keydown", function(e) {
+    if (e.key === "Escape" || e.keyCode === 27) {
+      closeMenu();
+    }
+  });
+  
+  // Setup menu button handlers
+  setupMenuButtons();
+  
+  console.log('✅ Menu system initialized successfully');
+}
+
+
+// ✅ ADD: Try Full Version functionality
+function setupTryFullVersionButton() {
+  var tryFullVersionBtn = document.getElementById('try-full-version');
+  
+  if (tryFullVersionBtn) {
+    tryFullVersionBtn.addEventListener('click', function() {
+      handleTryFullVersion();
+    });
+    
+    // ✅ ES5-compatible keyboard support
+    tryFullVersionBtn.addEventListener('keydown', function(e) {
+      var keyCode = e.keyCode || e.which;
+      if (keyCode === 13 || keyCode === 32) { // Enter or Space
+        e.preventDefault();
+        handleTryFullVersion();
+      }
+    });
+    
+    console.log('✅ Try Full Version button initialized');
+  }
+}
+
+// ✅ UPDATED handleTryFullVersion function
+function handleTryFullVersion() {
+  // ✅ Confirm before switching
+  showConfirmModal({
+    title: '🚀 Switch to Full Version?',
+    message: 'This opens the current miniCycle. The list in this old copy stays here.',
+    confirmText: 'Switch'
+  }, switchToFullVersion);
+}
+
+function switchToFullVersion() {
+  // Old-version copy: the button is a plain link to the current app. The
+  // original set two flags the live app reads and asked its service worker
+  // to clear the full version's files; neither belongs in a reference copy.
+  window.location.href = '../app';
+}
+
+// ✅ MODIFY your existing DOMContentLoaded section to include the new button:
+// Add this line to your initialization:
+
+function toggleMenu() {
+  if (!menu) return;
+  
+  var isVisible = hasClass(menu, 'visible');
+  if (isVisible) {
+    closeMenu();
+  } else {
+    openMenu();
+  }
+}
+
+function openMenu() {
+  if (!menu) return;
+
+  addClass(menu, 'visible');
+  updateCurrentDate();
+}
+
+function closeMenu() {
+  if (!menu) return;
+
+  removeClass(menu, 'visible');
+}
+
+function setupMenuButtons() {
+  // Delete all tasks
+  var deleteAllBtn = document.getElementById('delete-all-mini-cycle-tasks');
+  if (deleteAllBtn) {
+    deleteAllBtn.addEventListener('click', function() {
+      showConfirmModal({
+        title: 'Delete all tasks?',
+        message: 'Every task in this list will be removed. You can undo this.',
+        confirmText: 'Delete All',
+        danger: true
+      }, function() {
+        deleteAllTasks();
+        closeMenu();
+      });
+    });
+  }
+
+    // ✅ ADD THIS: Clear completed tasks
+  var clearCompletedBtn = document.getElementById('clear-mini-cycle-tasks');
+  if (clearCompletedBtn) {
+    clearCompletedBtn.addEventListener('click', function() {
+      showConfirmModal({
+        title: 'Uncheck all tasks?',
+        message: 'All completed tasks will be marked as not done. Your stats stay the same.',
+        confirmText: 'Uncheck All'
+      }, function() {
+        clearCompletedTasks();
+        closeMenu();
+      });
+    });
+  }
+  
+  // ✅ Reset all stats
+  var resetStatsBtn = document.getElementById('reset-all-stats');
+  if (resetStatsBtn) {
+    resetStatsBtn.addEventListener('click', function() {
+      showConfirmModal({
+        title: 'Reset all statistics?',
+        message: 'This clears cycles completed, tasks completed, tasks cleared, and all badge progress. This can\'t be undone.',
+        confirmText: 'Reset Stats',
+        danger: true
+      }, function() {
+        resetAllStats();
+        closeMenu();
+        showNotification('📊 All statistics have been reset', 'success');
+      });
+    });
+  }
+
+  // Notification toggle
+  var notifBtn = document.getElementById('toggle-notifications');
+  var notifLabel = document.getElementById('toggle-notifications-label');
+  if (notifBtn && notifLabel) {
+    // Set initial label from saved preference
+    var notifPref = localStorage.getItem('oldLite2097_miniCycleLiteNotifications');
+    var isOff = notifPref === 'off';
+    notifLabel.textContent = 'Notifications: ' + (isOff ? 'Off' : 'On');
+
+    notifBtn.addEventListener('click', function() {
+      var currentlyOff = localStorage.getItem('oldLite2097_miniCycleLiteNotifications') === 'off';
+      if (currentlyOff) {
+        localStorage.removeItem('oldLite2097_miniCycleLiteNotifications');
+        notifLabel.textContent = 'Notifications: On';
+        // Briefly re-enable to show confirmation
+        showNotification('Notifications turned on', 'success');
+      } else {
+        // Show message before disabling
+        showNotification('Notifications turned off', 'info');
+        setTimeout(function() {
+          localStorage.setItem('oldLite2097_miniCycleLiteNotifications', 'off');
+          notifLabel.textContent = 'Notifications: Off';
+        }, 500);
+      }
+    });
+  }
+
+  // Exit mini cycle
+  var exitBtn = document.getElementById('exit-mini-cycle');
+  if (exitBtn) {
+    exitBtn.addEventListener('click', function() {
+      showConfirmModal({
+        title: 'Exit miniCycle?',
+        message: 'Your data is saved.',
+        confirmText: 'Exit'
+      }, function() {
+        try { window.close(); } catch (e) {}
+      });
+    });
+  }
+
+  // Stats button
+  var statsBtn = document.getElementById('show-stats');
+  if (statsBtn) {
+    statsBtn.addEventListener('click', function() {
+      showStatsPanel();
+      closeMenu();
+    });
+  }
+}
+
+function deleteAllTasks() {
+  if (!taskList) return;
+  
+  saveUndoState('deleteAll');
+  taskList.innerHTML = '';
+
+
+    // ✅ ADD: Show empty state after clearing all tasks
+  setTimeout(showEmptyState, 100);
+
+  updateProgressBar();
+  checkCompleteAllButton();
+  autoSave();
+  showNotification('All tasks deleted', 'info');
+}
+
+function updateCurrentDate() {
+  var dateElement = document.getElementById('current-date');
+  if (dateElement) {
+    var now = new Date();
+    var dateString = now.toLocaleDateString();
+    dateElement.textContent = dateString;
+  }
+}
+
+
+
+
+// ✅ REPLACE the clearCompletedTasks function with this:
+
+function clearCompletedTasks() {
+  if (!taskList) return;
+
+  var taskItems = taskList.children;
+  var uncheckedCount = 0;
+
+  // ✅ Set bulk operation flag - this is ONE undo action
+  isBulkOperation = true;
+  saveUndoState('clearCompleted');
+
+  // ✅ Find all completed tasks and uncheck them
+  for (var i = 0; i < taskItems.length; i++) {
+    var taskItem = taskItems[i];
+    var checkbox = taskItem.querySelector("input[type='checkbox']");
+
+    if (checkbox && checkbox.checked) {
+      checkbox.checked = false; // ✅ Uncheck instead of delete
+      uncheckedCount++;
+
+      // ✅ Trigger change event to update any listeners
+      triggerEvent(checkbox, "change");
+    }
+  }
+
+  // ✅ Reset bulk operation flag
+  isBulkOperation = false;
+
+  // ✅ Update UI and save
+  updateProgressBar();
+  checkCompleteAllButton();
+  autoSave();
+
+  if (uncheckedCount > 0) {
+    showNotification('Unchecked ' + uncheckedCount + ' completed task' + (uncheckedCount === 1 ? '' : 's'), 'success');
+  } else {
+    showNotification('No completed tasks to uncheck', 'info');
+  }
+
+  console.log('🔄 Unchecked ' + uncheckedCount + ' completed tasks');
+}
+// ==========================================
+// 🔔 NOTIFICATION SYSTEM
+// ==========================================
+// Note: This function is overwritten by the inline mc-toast system in HTML
+// This serves as a fallback if the inline script doesn't load
+
+function showNotification(message, type) {
+  console.log('🔔 ' + (type || 'info').toUpperCase() + ':', message);
+}
+
+// ==========================================
+// 🎯 FOCUS MODE
+// ==========================================
+// Toggle a class on <body> that hides chrome and gives the task list
+// more room. CSS handles all visibility (including swapping the
+// expand/collapse SVG icons via body.focus-mode selectors).
+var FOCUS_MODE_KEY = 'oldLite2097_miniCycleLiteFocusMode';
+
+function setupFocusToggle() {
+  var btn = document.getElementById('focus-toggle');
+  if (!btn) return;
+
+  // Restore saved state
+  try {
+    if (localStorage.getItem(FOCUS_MODE_KEY) === 'on') {
+      addClass(document.body, 'focus-mode');
+      btn.setAttribute('aria-pressed', 'true');
+    }
+  } catch (e) { /* ignore */ }
+
+  btn.addEventListener('click', function() {
+    var enable = !hasClass(document.body, 'focus-mode');
+    if (enable) {
+      addClass(document.body, 'focus-mode');
+    } else {
+      removeClass(document.body, 'focus-mode');
+    }
+    btn.setAttribute('aria-pressed', enable ? 'true' : 'false');
+    try { localStorage.setItem(FOCUS_MODE_KEY, enable ? 'on' : 'off'); } catch (e) {}
+
+    if (typeof showNotification === 'function') {
+      showNotification(
+        enable ? '🎯 Focus view on' : '↩️ Focus view off',
+        'info',
+        1500
+      );
+    }
+  });
+}
+
+// ==========================================
+// 🎉 ANIMATIONS
+// ==========================================
+
+function showCompleteAllAnimation() {
+  var animation = document.createElement('div');
+  animation.className = 'lite-complete-animation';
+  animation.textContent = '🎉';
+  
+  document.body.appendChild(animation);
+  
+  setTimeout(function() {
+    if (animation.parentNode) {
+      animation.parentNode.removeChild(animation);
+    }
+  }, 2000);
+}
+
+// ==========================================
+// ↩️ UNDO/REDO SYSTEM
+// ==========================================
+// tasksOverride: optional pre-change task snapshot, for callers that run
+// after the DOM has already changed (see handleTaskCompletionChange).
+function saveUndoState(action, tasksOverride) {
+  if (undoStack.length >= UNDO_LIMIT) {
+    undoStack.shift(); // Remove oldest
+  }
+  
+  var state = {
+    action: action,
+    timestamp: Date.now(),
+    tasks: tasksOverride || getCurrentTasksState(),
+    stats: getStatsState()
+  };
+  
+  undoStack.push(state);
+  redoStack = []; // Clear redo stack
+  updateUndoRedoButtons(); // ✅ This should show the buttons
+  
+  console.log('💾 Undo state saved:', action, 'Stack size:', undoStack.length);
+}
+
+// ✅ Stats live in their own localStorage keys, outside the task list, so a
+// tasks-only snapshot let undo restore the checkboxes while the cycle count,
+// lifetime completions and To-Do cleared count kept their new values.
+// Celebrated-badge lists are included so undoing past a milestone lets it be
+// celebrated again when it is genuinely re-earned.
+var UNDO_STATS_KEYS = [
+  'oldLite2097_miniCycleLiteCycles',
+  'oldLite2097_miniCycleLiteLifetimeCompleted',
+  'oldLite2097_miniCycleLiteToDoDeleted',
+  'oldLite2097_miniCycleLite_celebratedBadges',
+  'oldLite2097_miniCycleLite_celebratedClearedBadges'
+];
+
+function getStatsState() {
+  var stats = {};
+  try {
+    for (var i = 0; i < UNDO_STATS_KEYS.length; i++) {
+      stats[UNDO_STATS_KEYS[i]] = localStorage.getItem(UNDO_STATS_KEYS[i]);
+    }
+  } catch (e) {
+    console.warn('⚠️ Could not read stats for undo:', e);
+  }
+  return stats;
+}
+
+function restoreStatsState(stats) {
+  if (!stats) return; // Snapshot from before stats were tracked
+  try {
+    for (var i = 0; i < UNDO_STATS_KEYS.length; i++) {
+      var key = UNDO_STATS_KEYS[i];
+      if (stats[key] === null || stats[key] === undefined) {
+        localStorage.removeItem(key);
+      } else {
+        localStorage.setItem(key, stats[key]);
+      }
+    }
+  } catch (e) {
+    console.warn('⚠️ Could not restore stats for undo:', e);
+  }
+  updateStats();
+}
+
+function getCurrentTasksState() {
+  if (!taskList) return [];
+
+  var tasks = [];
+  var taskElements = taskList.children;
+
+  for (var i = 0; i < taskElements.length; i++) {
+    var taskElement = taskElements[i];
+    var taskText = taskElement.querySelector(".task-text");
+    var checkbox = taskElement.querySelector("input[type='checkbox']");
+
+    if (taskText && checkbox) {
+      tasks.push({
+        text: taskText.textContent,
+        completed: checkbox.checked,
+        highPriority: hasClass(taskElement, 'high-priority')
+      });
+    }
+  }
+
+  return tasks;
+}
+
+function updateUndoRedoButtons() {
+  var undoBtn = document.getElementById('undo-btn');
+  var redoBtn = document.getElementById('redo-btn');
+  
+  if (undoBtn) {
+    if (undoStack.length > 0) {
+      undoBtn.style.display = 'block'; // ✅ Show button
+      undoBtn.disabled = false;
+      undoBtn.textContent = 'Undo (' + undoStack.length + ')';
+    } else {
+      undoBtn.style.display = 'none'; // ✅ Hide when no actions
+      undoBtn.disabled = true;
+    }
+  }
+  
+  if (redoBtn) {
+    if (redoStack.length > 0) {
+      redoBtn.style.display = 'block'; // ✅ Show button
+      redoBtn.disabled = false;
+      redoBtn.textContent = 'Redo (' + redoStack.length + ')';
+    } else {
+      redoBtn.style.display = 'none'; // ✅ Hide when no actions
+      redoBtn.disabled = true;
+    }
+  }
+  
+  console.log('🔄 Undo/Redo buttons updated - Undo:', undoStack.length, 'Redo:', redoStack.length);
+}
+
+
+// ✅ ADD these missing functions:
+
+function performUndo() {
+  if (undoStack.length === 0) {
+    showNotification('Nothing to undo', 'info');
+    return;
+  }
+  
+  // ✅ An auto-cycle reset may still be waiting out its celebration delay;
+  // undoing the final check must cancel it, or it fires after the undo.
+  cancelPendingAutoReset();
+
+  // Save current state to redo stack
+  var currentState = {
+    action: 'redo',
+    timestamp: Date.now(),
+    tasks: getCurrentTasksState(),
+    stats: getStatsState()
+  };
+  redoStack.push(currentState);
+  
+  // Get previous state
+  var previousState = undoStack.pop();
+  
+  // Restore previous state
+  restoreTasksState(previousState.tasks);
+  restoreStatsState(previousState.stats);
+  
+  // Update UI
+  updateUndoRedoButtons();
+  updateProgressBar();
+  checkCompleteAllButton();
+  autoSave();
+  
+  showNotification('Undid: ' + previousState.action, 'success');
+  console.log('↩️ Undo performed:', previousState.action);
+}
+
+function performRedo() {
+  if (redoStack.length === 0) {
+    showNotification('Nothing to redo', 'info');
+    return;
+  }
+  
+  cancelPendingAutoReset();
+
+  // Save current state to undo stack
+  var currentState = {
+    action: 'undo',
+    timestamp: Date.now(),
+    tasks: getCurrentTasksState(),
+    stats: getStatsState()
+  };
+  undoStack.push(currentState);
+  
+  // Get next state
+  var nextState = redoStack.pop();
+  
+  // Restore next state
+  restoreTasksState(nextState.tasks);
+  restoreStatsState(nextState.stats);
+  
+  // Update UI
+  updateUndoRedoButtons();
+  updateProgressBar();
+  checkCompleteAllButton();
+  autoSave();
+  
+  showNotification('Redid action', 'success');
+  console.log('↪️ Redo performed');
+}
+
+function restoreTasksState(tasksData) {
+  if (!taskList || !Array.isArray(tasksData)) return;
+
+  // Clear current tasks
+  taskList.innerHTML = '';
+
+  // Restore tasks
+  for (var i = 0; i < tasksData.length; i++) {
+    var task = tasksData[i];
+    if (task.text) {
+      // Pass highPriority as 5th argument (dueDate is 4th, pass null)
+      addTask(task.text, task.completed, false, null, task.highPriority);
+    }
+  }
+
+  // Update empty state visibility
+  if (tasksData.length > 0) {
+    hideEmptyState();
+  } else {
+    showEmptyState();
+  }
+
+  console.log('🔄 Restored', tasksData.length, 'tasks from state');
+}
+// ==========================================
+// 💬 FEEDBACK MODAL SYSTEM (ES5 Compatible)
+// ==========================================
+
+// ✅ FIXED setupFeedbackModal function - handle button click instead of form submit
+function setupFeedbackModal() {
+  var openFeedbackBtn = document.getElementById('open-feedback-modal');
+  var feedbackModal = document.getElementById('feedback-modal');
+  var closeFeedbackBtns = document.querySelectorAll('.close-feedback-modal');
+  var submitButton = document.getElementById('submit-feedback'); // ✅ Get submit button directly
+  var thankYouMessage = document.getElementById('thank-you-message');
+  
+  if (!openFeedbackBtn || !feedbackModal) {
+    console.log('💬 Feedback modal elements not found - skipping setup');
+    return;
+  }
+  
+  // ✅ Open feedback modal
+  openFeedbackBtn.addEventListener('click', function() {
+    openFeedbackModal();
+    closeMenu(); // Close main menu if open
+  });
+  
+  // ✅ Close feedback modal handlers
+  for (var i = 0; i < closeFeedbackBtns.length; i++) {
+    closeFeedbackBtns[i].addEventListener('click', function() {
+      closeFeedbackModal();
+    });
+  }
+  
+  // ✅ Close on background click
+  feedbackModal.addEventListener('click', function(e) {
+    if (e.target === feedbackModal) {
+      closeFeedbackModal();
+    }
+  });
+  
+  // ✅ Close on Escape key
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      if (feedbackModal.style.display === 'flex') {
+        closeFeedbackModal();
+      }
+    }
+  });
+  
+  // ✅ FIXED: Handle submit button click instead of form submit
+  if (submitButton) {
+    submitButton.addEventListener('click', function(e) {
+      e.preventDefault();
+      handleFeedbackSubmission(e);
+    });
+  }
+  
+  console.log('✅ Feedback modal system initialized');
+}
+
+// ✅ Open feedback modal function
+function openFeedbackModal() {
+  var feedbackModal = document.getElementById('feedback-modal');
+  var feedbackText = document.getElementById('feedback-text');
+  var thankYouMessage = document.getElementById('thank-you-message');
+  var feedbackForm = document.getElementById('feedback-form');
+  
+  if (feedbackModal) {
+    // ✅ Reset modal state
+    if (thankYouMessage) thankYouMessage.style.display = 'none';
+    if (feedbackForm) feedbackForm.style.display = 'block';
+    
+    // ✅ Show modal
+    feedbackModal.style.display = 'flex';
+    
+    // ✅ Focus on textarea for better UX
+    if (feedbackText) {
+      setTimeout(function() {
+        try {
+          feedbackText.focus();
+        } catch (e) {
+          console.log('Focus failed - continuing anyway');
+        }
+      }, 100);
+    }
+    
+    console.log('💬 Feedback modal opened');
+  }
+}
+
+// ✅ Close feedback modal function
+function closeFeedbackModal() {
+  var feedbackModal = document.getElementById('feedback-modal');
+  
+  if (feedbackModal) {
+    feedbackModal.style.display = 'none';
+    console.log('💬 Feedback modal closed');
+  }
+}
+
+// ✅ ENHANCED handleFeedbackSubmission to handle button clicks
+function handleFeedbackSubmission(e) {
+  if (e && e.preventDefault) {
+    e.preventDefault();
+  }
+  
+  var feedbackForm = document.getElementById('feedback-form');
+  var submitButton = document.getElementById('submit-feedback');
+  var thankYouMessage = document.getElementById('thank-you-message');
+  var feedbackText = document.getElementById('feedback-text');
+  
+  if (!feedbackForm) {
+    console.error('Feedback form not found');
+    return;
+  }
+  
+  // Old-version copy: nothing is sent.
+  showNotification('Feedback is turned off in this old copy.', 'info');
+  return;
+  
+  // ✅ Validate input
+  var messageText = feedbackText ? feedbackText.value.trim() : '';
+  if (!messageText) {
+    showNotification('Please enter your feedback before submitting', 'warning');
+    return;
+  }
+  
+  // ✅ Show loading state
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = 'Submitting...';
+    console.log('🔄 Submit button disabled, showing loading state');
+  }
+  
+  // ✅ Create form data (ES5 compatible)
+  var formData;
+  try {
+    formData = new FormData(feedbackForm);
+  } catch (fdError) {
+    console.error('❌ Failed to create form data:', fdError);
+    handleFeedbackError();
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = 'Submit';
+    }
+    return;
+  }
+
+  // ✅ Add additional data to match full version
+  formData.append('subject', 'miniCycle Lite Feedback');
+  formData.append('user_agent', navigator.userAgent);
+  formData.append('timestamp', new Date().toISOString());
+  formData.append('app_version', 'miniCycle Lite v1.0');
+
+  console.log('📤 Sending feedback to:', feedbackForm.action);
+
+  // ✅ Submit using XMLHttpRequest (ES5 compatible)
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', feedbackForm.action, true);
+  
+  xhr.onreadystatechange = function() {
+    try {
+      console.log('📡 XHR State:', xhr.readyState, 'Status:', xhr.status);
+
+      if (xhr.readyState === 4) {
+        // ✅ Reset button state
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = 'Submit';
+        }
+
+        if (xhr.status === 200) {
+          console.log('✅ Feedback submitted successfully');
+          // ✅ Success - hide form and show thank you message
+          if (feedbackForm) feedbackForm.style.display = 'none';
+          if (thankYouMessage) {
+            thankYouMessage.style.display = 'block';
+            thankYouMessage.textContent = 'Thank you for your feedback!';
+          }
+
+          // ✅ Clear the form for next time
+          if (feedbackText) feedbackText.value = '';
+          var emailInput = document.querySelector('input[name="email"]');
+          if (emailInput) emailInput.value = '';
+
+          // ✅ Show success notification
+          showNotification('Feedback sent successfully! Thank you!', 'success');
+
+          // ✅ Auto-close modal after 3 seconds
+          setTimeout(function() {
+            closeFeedbackModal();
+            // Reset form display for next time
+            if (feedbackForm) feedbackForm.style.display = 'block';
+            if (thankYouMessage) thankYouMessage.style.display = 'none';
+          }, 3000);
+        } else {
+          console.error('❌ Feedback submission failed with status:', xhr.status);
+          // ✅ Error
+          handleFeedbackError();
+        }
+      }
+    } catch (xhrError) {
+      console.error('❌ Error in XHR callback:', xhrError);
+      handleFeedbackError();
+    }
+  };
+  
+  xhr.onerror = function() {
+    console.error('❌ Network error during feedback submission');
+    // ✅ Network error
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = 'Submit';
+    }
+    handleFeedbackError();
+  };
+  
+  // ✅ Send the form data
+  try {
+    xhr.send(formData);
+    console.log('📤 Feedback data sent via XHR');
+  } catch (error) {
+    console.error('❌ Failed to submit feedback:', error);
+    handleFeedbackError();
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = 'Submit';
+    }
+  }
+}
+
+// ✅ Handle successful feedback submission
+function handleFeedbackSuccess() {
+  var feedbackForm = document.getElementById('feedback-form');
+  var thankYouMessage = document.getElementById('thank-you-message');
+  var feedbackText = document.getElementById('feedback-text');
+  
+  // ✅ Hide form and show thank you message
+  if (feedbackForm) feedbackForm.style.display = 'none';
+  if (thankYouMessage) {
+    thankYouMessage.style.display = 'block';
+    thankYouMessage.textContent = '';
+    thankYouMessage.appendChild(document.createTextNode('Thank you for your feedback!'));
+    thankYouMessage.appendChild(document.createElement('br'));
+    thankYouMessage.appendChild(document.createTextNode('We appreciate your input.'));
+  }
+  
+  // ✅ Clear the form for next time
+  if (feedbackText) feedbackText.value = '';
+  
+  // ✅ Show success notification
+  showNotification('Feedback sent successfully! Thank you!', 'success');
+  
+  // ✅ Auto-close modal after 3 seconds
+  setTimeout(function() {
+    closeFeedbackModal();
+  }, 3000);
+  
+  console.log('✅ Feedback submitted successfully');
+}
+
+// ✅ Handle feedback submission error
+function handleFeedbackError() {
+  showNotification('Failed to send feedback. Please try again later.', 'error');
+
+  var feedbackForm = document.getElementById('feedback-form');
+  var thankYouMessage = document.getElementById('thank-you-message');
+
+  // Hide the form so the error block has its own space (mirrors success path).
+  // Same handler as the Chrome Edition; the .feedback-error-block styles were
+  // already in miniCycle-lite-polish.css but nothing on the web side used them.
+  if (feedbackForm) feedbackForm.style.display = 'none';
+
+  if (thankYouMessage) {
+    thankYouMessage.className = 'feedback-error-block';
+    thankYouMessage.style.display = 'block';
+    thankYouMessage.style.color = ''; // clear any prior inline color
+    thankYouMessage.innerHTML =
+      '<div class="feedback-error-icon">⚠️</div>' +
+      '<div class="feedback-error-title">Failed to send feedback</div>' +
+      '<div class="feedback-error-body">Please try again later or contact support.</div>';
+  }
+
+  console.error('❌ Failed to submit feedback');
+}
+
+// ✅ Add keyboard support for feedback modal
+function setupFeedbackKeyboardSupport() {
+  var feedbackText = document.getElementById('feedback-text');
+  
+  if (feedbackText) {
+    // ✅ Ctrl+Enter to submit (like many apps)
+    feedbackText.addEventListener('keydown', function(e) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || e.keyCode === 13)) {
+        e.preventDefault();
+        var submitButton = document.getElementById('submit-feedback');
+        if (submitButton && !submitButton.disabled) {
+          submitButton.click();
+        }
+      }
+    });
+  }
+}
+
+// ==========================================
+// 📊 STATS PANEL FUNCTIONS
+// ==========================================
+
+
+
+
+
+// ✅ Enhanced navigation setup function (ES5 compliant):
+function setupEnhancedNavigation() {
+  var slideLeft = document.getElementById('slide-left');
+  var slideRight = document.getElementById('slide-right');
+  var dots = document.querySelectorAll('.navigation-dots .dot');
+  
+  // ✅ Slide arrow handlers
+  if (slideRight) {
+    slideRight.addEventListener('click', function() {
+      showStatsPanel();
+      updateNavigationState();
+    });
+    
+    // ✅ ES5-compatible keyboard support
+    slideRight.addEventListener('keydown', function(e) {
+      var keyCode = e.keyCode || e.which;
+      if (keyCode === 13 || keyCode === 32) { // Enter or Space
+        e.preventDefault();
+        showStatsPanel();
+        updateNavigationState();
+      }
+    });
+  }
+  
+  if (slideLeft) {
+    slideLeft.addEventListener('click', function() {
+      showTaskView();
+      updateNavigationState();
+    });
+    
+    // ✅ ES5-compatible keyboard support
+    slideLeft.addEventListener('keydown', function(e) {
+      var keyCode = e.keyCode || e.which;
+      if (keyCode === 13 || keyCode === 32) { // Enter or Space
+        e.preventDefault();
+        showTaskView();
+        updateNavigationState();
+      }
+    });
+  }
+  
+  // ✅ Navigation dots handlers (ES5 compliant)
+  for (var i = 0; i < dots.length; i++) {
+    // ✅ Use IIFE to capture dot variable properly
+    (function(dot) {
+      dot.addEventListener('click', function() {
+        var view = dot.getAttribute('data-view');
+        if (view === 'tasks') {
+          showTaskView();
+        } else if (view === 'stats') {
+          showStatsPanel();
+        }
+        updateNavigationState();
+      });
+      
+      // ✅ ES5-compatible keyboard support for dots
+      dot.addEventListener('keydown', function(e) {
+        var keyCode = e.keyCode || e.which;
+        if (keyCode === 13 || keyCode === 32) { // Enter or Space
+          e.preventDefault();
+          var view = dot.getAttribute('data-view');
+          if (view === 'tasks') {
+            showTaskView();
+          } else if (view === 'stats') {
+            showStatsPanel();
+          }
+          updateNavigationState();
+        }
+      });
+    })(dots[i]);
+  }
+  
+  console.log('✅ Enhanced navigation initialized');
+}
+
+// ✅ ENHANCED updateNavigationState function with better mobile detection
+function updateNavigationState() {
+  var statsPanel = document.getElementById("stats-panel");
+  var taskView = document.getElementById("task-view");
+  var slideLeft = document.getElementById('slide-left');
+  var slideRight = document.getElementById('slide-right');
+  var dots = document.querySelectorAll('.navigation-dots .dot');
+  
+  // ✅ IMPROVED: Use multiple methods to determine current view
+  var isStatsView = false;
+  var isTaskView = false;
+  
+  if (statsPanel && taskView) {
+    // ✅ Method 1: Check computed styles (more reliable)
+    var statsDisplay = window.getComputedStyle ? 
+      window.getComputedStyle(statsPanel).display : 
+      statsPanel.currentStyle.display;
+      
+    var taskDisplay = window.getComputedStyle ? 
+      window.getComputedStyle(taskView).display : 
+      taskView.currentStyle.display;
+    
+    // ✅ Method 2: Check classes
+    var statsHasShow = hasClass(statsPanel, 'show');
+    var taskHasShow = hasClass(taskView, 'show');
+    
+    // ✅ Method 3: Check visibility and opacity
+    var statsVisible = statsPanel.style.display !== 'none' && 
+      statsPanel.offsetWidth > 0 && 
+      statsPanel.offsetHeight > 0;
+    var taskVisible = taskView.style.display !== 'none' && 
+      taskView.offsetWidth > 0 && 
+      taskView.offsetHeight > 0;
+    
+    // ✅ Method 4: Check z-index or position for mobile
+    var statsZIndex = parseInt(window.getComputedStyle ? 
+      window.getComputedStyle(statsPanel).zIndex : 
+      statsPanel.currentStyle.zIndex) || 0;
+    var taskZIndex = parseInt(window.getComputedStyle ? 
+      window.getComputedStyle(taskView).zIndex : 
+      taskView.currentStyle.zIndex) || 0;
+    
+    // ✅ COMBINED LOGIC: Use multiple indicators to determine active view
+    isStatsView = (
+      statsHasShow || 
+      (statsVisible && !hasClass(statsPanel, 'hide')) ||
+      (statsDisplay !== 'none' && !hasClass(statsPanel, 'hide'))
+    ) && !hasClass(statsPanel, 'hide');
+    
+    isTaskView = (
+      taskHasShow || 
+      (taskVisible && !hasClass(taskView, 'hide')) ||
+      (taskDisplay !== 'none' && !hasClass(taskView, 'hide'))
+    ) && !hasClass(taskView, 'hide');
+    
+    // ✅ FALLBACK: If both or neither are detected as active, default to task view
+    if ((!isStatsView && !isTaskView) || (isStatsView && isTaskView)) {
+      console.log('🔄 Navigation state unclear - checking transform positions...');
+      
+      // Check transform positions as final fallback
+      var statsTransform = window.getComputedStyle ? 
+        window.getComputedStyle(statsPanel).transform : '';
+      var taskTransform = window.getComputedStyle ? 
+        window.getComputedStyle(taskView).transform : '';
+      
+      // If stats panel is translated off-screen to the right, task view is active
+      if (statsTransform.indexOf('translate') !== -1 && statsTransform.indexOf('200%') !== -1) {
+        isTaskView = true;
+        isStatsView = false;
+      }
+      // If task view is translated off-screen to the left, stats view is active  
+      else if (taskTransform.indexOf('translate') !== -1 && taskTransform.indexOf('-200%') !== -1) {
+        isStatsView = true;
+        isTaskView = false;
+      }
+      // Default to task view
+      else {
+        isTaskView = true;
+        isStatsView = false;
+      }
+    }
+  }
+  
+  // ✅ DEBUG: Log the detection results
+  console.log('🎯 Navigation State Detection:', {
+    isStatsView: isStatsView,
+    isTaskView: isTaskView,
+    statsClasses: statsPanel ? statsPanel.className : 'not found',
+    taskClasses: taskView ? taskView.className : 'not found',
+    isMobile: window.innerWidth <= 768
+  });
+  
+  // ✅ Update slide arrows visibility and states
+  if (slideLeft && slideRight) {
+    if (isStatsView) {
+      // On stats view - show slideLeft (now on RIGHT side), hide slideRight
+      slideLeft.style.display = 'block';
+      slideRight.style.display = 'none';
+      slideLeft.setAttribute('aria-pressed', 'false');
+      slideLeft.setAttribute('aria-label', 'Go back to tasks');
+    } else {
+      // On task view - show slideRight (now on LEFT side), hide slideLeft
+      slideRight.style.display = 'block';
+      slideLeft.style.display = 'none';
+      slideRight.setAttribute('aria-pressed', 'false');
+      slideRight.setAttribute('aria-label', 'View statistics');
+    }
+  }
+  
+  // ✅ ENHANCED: Update navigation dots with better mobile handling
+  for (var i = 0; i < dots.length; i++) {
+    var dot = dots[i];
+    var view = dot.getAttribute('data-view');
+    
+    // ✅ Clear all existing states first
+    removeClass(dot, 'active');
+    removeClass(dot, 'inactive');
+    
+    if ((view === 'stats' && isStatsView) || (view === 'tasks' && isTaskView)) {
+      // ✅ Active dot
+      addClass(dot, 'active');
+      dot.setAttribute('aria-selected', 'true');
+      dot.setAttribute('tabindex', '0');
+      dot.setAttribute('aria-label', view + ' view - currently active');
+      
+      // ✅ MOBILE: Force visual update
+      if (window.innerWidth <= 768) {
+        dot.style.backgroundColor = '#424242';
+        dot.style.transform = 'scale(1.3)';
+      }
+    } else {
+      // ✅ Inactive dot
+      addClass(dot, 'inactive');
+      dot.setAttribute('aria-selected', 'false');
+      dot.setAttribute('tabindex', '-1');
+      dot.setAttribute('aria-label', view + ' view - click to activate');
+      
+      // ✅ MOBILE: Force visual reset
+      if (window.innerWidth <= 768) {
+        dot.style.backgroundColor = 'rgba(255, 255, 255, 0.5)';
+        dot.style.transform = 'scale(1)';
+      }
+    }
+  }
+  
+  // ✅ MOBILE-SPECIFIC: Force a repaint
+  if (window.innerWidth <= 768) {
+    setTimeout(function() {
+      // Force browser repaint by accessing offsetHeight
+      for (var i = 0; i < dots.length; i++) {
+        dots[i].offsetHeight;
+      }
+    }, 10);
+  }
+  
+  console.log('🎯 Navigation state updated - Stats view:', isStatsView, 'Task view:', isTaskView);
+}
+// ✅ ENHANCED forceNavigationUpdate function
+function forceNavigationUpdate() {
+  setTimeout(function() {
+    updateNavigationState();
+    
+    // ✅ MOBILE: Force visual updates by directly manipulating styles
+    if (window.innerWidth <= 768) {
+      var dots = document.querySelectorAll('.navigation-dots .dot');
+      for (var i = 0; i < dots.length; i++) {
+        var dot = dots[i];
+        var view = dot.getAttribute('data-view');
+        
+        // ✅ Force remove all classes first
+        removeClass(dot, 'active');
+        removeClass(dot, 'inactive');
+        
+        // ✅ Determine if this dot should be active
+        var shouldBeActive = false;
+        if (view === 'stats') {
+          var statsPanel = document.getElementById("stats-panel");
+          shouldBeActive = statsPanel && hasClass(statsPanel, 'show');
+        } else if (view === 'tasks') {
+          var taskView = document.getElementById("task-view");
+          shouldBeActive = taskView && hasClass(taskView, 'show');
+        }
+        
+        // ✅ Apply the correct state with forced styles
+        if (shouldBeActive) {
+          addClass(dot, 'active');
+          // ✅ FORCE the visual update
+          dot.style.backgroundColor = '#424242';
+          dot.style.transform = 'scale(1.3)';
+        } else {
+          addClass(dot, 'inactive');
+          // ✅ FORCE the visual reset
+          dot.style.backgroundColor = 'rgba(255, 255, 255, 0.5)';
+          dot.style.transform = 'scale(1)';
+        }
+      }
+      
+      // ✅ Triple-check with extra delay on mobile
+      setTimeout(function() {
+        updateNavigationState();
+      }, 100);
+    }
+  }, 50);
+}
+
+
+// ✅ showStatsPanel function:
+function showStatsPanel() {
+  var statsPanel = document.getElementById("stats-panel");
+  var taskView = document.getElementById("task-view");
+  
+  if (statsPanel && taskView) {
+    // ✅ IE-compatible class management
+    removeClass(statsPanel, 'hide');
+    addClass(statsPanel, 'show');
+    removeClass(taskView, 'show');
+    addClass(taskView, 'hide');
+    
+    updateStats();
+    
+    // ✅ Use the enhanced update function
+    forceNavigationUpdate();
+    
+    console.log('📊 Stats panel shown');
+  }
+}
+
+// ==========================================
+// 🔧 UTILITY FUNCTIONS
+// ==========================================
+
+// IE-compatible closest() polyfill
+function closestParent(element, selector) {
+  if (element.closest) return element.closest(selector);
+  var el = element;
+  while (el && el !== document) {
+    var matches = el.matches || el.msMatchesSelector || el.webkitMatchesSelector;
+    if (matches && matches.call(el, selector)) return el;
+    el = el.parentElement || el.parentNode;
+  }
+  return null;
+}
+
+// IE-compatible classList toggle
+function toggleClass(element, className) {
+  if (hasClass(element, className)) {
+    removeClass(element, className);
+  } else {
+    addClass(element, className);
+  }
+}
+
+// IE-compatible classList methods
+function addClass(element, className) {
+  if (element.classList) {
+    element.classList.add(className);
+  } else {
+    element.className += ' ' + className;
+  }
+}
+
+function removeClass(element, className) {
+  if (element.classList) {
+    element.classList.remove(className);
+  } else {
+    element.className = element.className.replace(new RegExp('(^|\\b)' + className.split(' ').join('|') + '(\\b|$)', 'gi'), ' ');
+  }
+}
+
+function hasClass(element, className) {
+  if (element.classList) {
+    return element.classList.contains(className);
+  } else {
+    return new RegExp('(^| )' + className + '( |$)', 'gi').test(element.className);
+  }
+}
+
+// ==========================================
+// 🚀 ENHANCED ERROR HANDLING
+// ==========================================
+
+window.addEventListener('error', function(e) {
+  console.error('💥 JavaScript Error:', e.error);
+  showNotification('An error occurred. Please refresh the page.', 'error');
+});
+
+// ==========================================
+// 📱 BACK BUTTON HANDLER
+// ==========================================
+
+
+// ✅ ADD this function to show enhanced empty state
+function showEmptyState() {
+  if (!taskList) return;
+
+  // ✅ Only show empty state if there are truly no tasks
+  if (taskList.children.length > 0) return;
+
+  // ✅ Check if empty state already exists - prevent duplicates
+  var existingEmptyState = document.getElementById('empty-state');
+  if (existingEmptyState) {
+    console.log('🎨 Empty state already exists, skipping');
+    return;
+  }
+
+  // ✅ Create empty state container
+  var emptyState = document.createElement('div');
+  emptyState.id = 'empty-state';
+  emptyState.className = 'empty-state';
+  
+  emptyState.innerHTML = [
+    '<div class="empty-state-content">',
+      '<div class="empty-state-icon">📱</div>',
+      '<h3 class="empty-state-title">Welcome to miniCycle Lite!</h3>',
+      '<p class="empty-state-subtitle">The lightweight version optimized for your device</p>',
+      
+      '<div class="empty-state-features">',
+        '<div class="feature-item">',
+          '<span class="feature-icon">⚡</span>',
+          '<span class="feature-text">Fast & Lightweight</span>',
+        '</div>',
+        '<div class="feature-item">',
+          '<span class="feature-icon">🔄</span>',
+          '<span class="feature-text">Three Cycle Modes</span>',
+        '</div>',
+        '<div class="feature-item">',
+          '<span class="feature-icon">🏅</span>',
+          '<span class="feature-text">Achievement Badges</span>',
+        '</div>',
+        '<div class="feature-item">',
+          '<span class="feature-icon">📊</span>',
+          '<span class="feature-text">Progress Tracking</span>',
+        '</div>',
+      '</div>',
+      
+      '<div class="lite-version-info">',
+        '<p class="lite-info-text">',
+          '<span class="info-icon">ℹ️</span>',
+          'You may have been automatically redirected here if the full version couldn\'t load on your device. ',
+          'This Lite version includes all core features and is optimized for speed and compatibility.',
+        '</p>',
+      '</div>',
+
+      '<div class="quick-tips">',
+        '<h4>💡 Quick Tips:</h4>',
+        '<ul class="tips-list">',
+          '<li>Swipe left/right to navigate between tasks and stats</li>',
+          '<li>Press and hold a task, then drag it to reorder</li>',
+          '<li>Tap the three dots (⋯) on tasks for more options</li>',
+          '<li>Use the Menu button to access settings and send feedback</li>',
+          '<li>Toggle dark mode with the 🌙 button</li>',
+        '</ul>',
+      '</div>',
+      
+    '</div>'
+  ].join('');
+  
+  // ✅ Insert empty state before the task list
+  if (!taskList.parentNode) return;
+  taskList.parentNode.insertBefore(emptyState, taskList);
+  
+  console.log('🎨 Empty state shown for lite version');
+}
+
+// ✅ ADD function to hide empty state
+function hideEmptyState() {
+  // ✅ Remove ALL empty states (in case duplicates exist)
+  var emptyStates = document.querySelectorAll('#empty-state, .empty-state');
+  for (var i = 0; i < emptyStates.length; i++) {
+    if (emptyStates[i] && emptyStates[i].parentNode) {
+      emptyStates[i].parentNode.removeChild(emptyStates[i]);
+    }
+  }
+  if (emptyStates.length > 0) {
+    console.log('🎨 Empty state(s) hidden:', emptyStates.length);
+  }
+}
+
+setTimeout(function() {
+  try { showEmptyState(); } catch (e) { console.warn('⚠️ Empty state error:', e); }
+}, 1000);
+
+// ============================================
+// LOADING SPINNER CONTROL
+// ============================================
+
+// Hide initial app loader when app is ready
+setTimeout(function() {
+  try {
+    var appLoader = document.getElementById('app-loader');
+    if (appLoader) {
+      addClass(appLoader, 'fade-out');
+      setTimeout(function() {
+        if (appLoader) appLoader.style.display = 'none';
+      }, 500);
+    }
+  } catch (e) { console.warn('⚠️ App loader error:', e); }
+}, 500);
+
+/**
+ * Shows the loading overlay with optional custom message (ES5 compatible)
+ * @param {string} message - Custom loading message (optional)
+ */
+window.showLoader = function(message) {
+  var msg = message || 'Processing...';
+  var overlay = document.getElementById('loading-overlay');
+  var textElement = overlay ? overlay.querySelector('.loading-spinner-text') : null;
+
+  if (overlay) {
+    if (textElement && msg) {
+      textElement.textContent = msg;
+    }
+    addClass(overlay, 'active');
+  }
+};
+
+/**
+ * Hides the loading overlay (ES5 compatible)
+ */
+window.hideLoader = function() {
+  var overlay = document.getElementById('loading-overlay');
+  if (overlay) {
+    removeClass(overlay, 'active');
+  }
+};
+
+/**
+ * Wraps an operation with loading indicator (ES5 compatible, no async/await)
+ * @param {Function} callback - Function to execute
+ * @param {string} message - Loading message to display
+ */
+window.withLoader = function(callback, message) {
+  var msg = message || 'Processing...';
+  try {
+    window.showLoader(msg);
+    var result = callback();
+    return result;
+  } finally {
+    window.hideLoader();
+  }
+};
+
+console.log('🎉 miniCycle Lite fully initialized with enhanced compatibility!');
+
+// ==========================================
+// ➕ ADD TASK MODAL SYSTEM
+// ==========================================
+
+var pendingModalTasks = [];
+
+function setupAddTaskModal() {
+  var openModalBtn = document.getElementById('open-add-task-modal');
+  var modal = document.getElementById('add-task-modal');
+  var closeModalBtn = document.getElementById('close-add-task-modal');
+  var overlay = modal ? modal.querySelector('.add-task-modal-overlay') : null;
+  var modalInput = document.getElementById('modalTaskInput');
+  var modalAddBtn = document.getElementById('modalAddTask');
+  var doneBtn = document.getElementById('done-adding-tasks');
+  var addedTasksList = document.getElementById('added-tasks-list');
+  var tasksAddedCount = document.getElementById('tasks-added-count');
+
+  if (!openModalBtn || !modal) {
+    console.log('⚠️ Add task modal elements not found');
+    return;
+  }
+
+  console.log('✅ Setting up add task modal');
+
+  // ✅ Open modal
+  openModalBtn.addEventListener('click', function() {
+    openAddTaskModal();
+  });
+
+  // ✅ Close modal - X button
+  if (closeModalBtn) {
+    closeModalBtn.addEventListener('click', function() {
+      closeAddTaskModal(true);
+    });
+  }
+
+  // ✅ Close modal - overlay click
+  if (overlay) {
+    overlay.addEventListener('click', function() {
+      closeAddTaskModal(true);
+    });
+  }
+
+  // ✅ Done button - close and add tasks
+  if (doneBtn) {
+    doneBtn.addEventListener('click', function() {
+      closeAddTaskModal(true);
+    });
+  }
+
+  // ✅ Add task button in modal
+  if (modalAddBtn) {
+    modalAddBtn.addEventListener('click', function() {
+      addTaskToModalList();
+    });
+  }
+
+  // ✅ Enter key to add task in modal
+  if (modalInput) {
+    modalInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' || e.keyCode === 13) {
+        e.preventDefault();
+        addTaskToModalList();
+      }
+
+      // ✅ Escape key to close
+      if (e.key === 'Escape' || e.keyCode === 27) {
+        e.preventDefault();
+        closeAddTaskModal(true);
+      }
+    });
+  }
+
+  // ✅ Focus trap for accessibility — Tab/Shift+Tab stays inside modal
+  modal.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      closeAddTaskModal(true);
+      return;
+    }
+    if (e.key === 'Tab' || e.keyCode === 9) {
+      var focusable = modal.querySelectorAll('input:not([type="hidden"]), button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (focusable.length === 0) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else {
+        if (document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    }
+  });
+}
+
+var _addTaskModalPreviousFocus = null;
+
+function openAddTaskModal() {
+  var modal = document.getElementById('add-task-modal');
+  var modalInput = document.getElementById('modalTaskInput');
+  var addedTasksList = document.getElementById('added-tasks-list');
+  var tasksAddedCount = document.getElementById('tasks-added-count');
+
+  if (!modal) return;
+
+  // ✅ Save current focus for restoration on close
+  _addTaskModalPreviousFocus = document.activeElement;
+
+  // ✅ Reset state
+  pendingModalTasks = [];
+  if (addedTasksList) addedTasksList.innerHTML = '';
+  if (tasksAddedCount) tasksAddedCount.textContent = '';
+  if (modalInput) modalInput.value = '';
+
+  // ✅ Show modal
+  modal.style.display = 'flex';
+
+  // ✅ Focus input after animation
+  setTimeout(function() {
+    if (modalInput) {
+      try { modalInput.focus(); } catch (e) {}
+    }
+  }, 100);
+
+  // ✅ Prevent body scroll
+  document.body.style.overflow = 'hidden';
+
+  console.log('📝 Add task modal opened');
+}
+
+function closeAddTaskModal(addTasks) {
+  var modal = document.getElementById('add-task-modal');
+  var modalInput = document.getElementById('modalTaskInput');
+
+  if (!modal) return;
+
+  // ✅ Add pending tasks to the actual task list
+  if (addTasks && pendingModalTasks.length > 0) {
+    saveUndoState('add');
+
+    for (var i = 0; i < pendingModalTasks.length; i++) {
+      addTask(pendingModalTasks[i], false, false);
+    }
+
+    // ✅ Save after all tasks added
+    autoSave();
+
+    // ✅ Show success notification
+    var count = pendingModalTasks.length;
+    var message = count === 1 ? 'Task added!' : count + ' tasks added!';
+    showNotification(message, 'success');
+
+    // ✅ Hide empty state if it was showing
+    hideEmptyState();
+
+    console.log('✅ Added ' + count + ' tasks from modal');
+  }
+
+  // ✅ Reset state
+  pendingModalTasks = [];
+
+  // ✅ Hide modal
+  modal.style.display = 'none';
+
+  // ✅ Restore body scroll
+  document.body.style.overflow = '';
+
+  // ✅ Clear input
+  if (modalInput) modalInput.value = '';
+
+  // ✅ Restore focus to the element that opened the modal
+  if (_addTaskModalPreviousFocus && _addTaskModalPreviousFocus.focus) {
+    try { _addTaskModalPreviousFocus.focus(); } catch (e) {}
+    _addTaskModalPreviousFocus = null;
+  }
+
+  console.log('📝 Add task modal closed');
+}
+
+function addTaskToModalList() {
+  var modalInput = document.getElementById('modalTaskInput');
+  var addedTasksList = document.getElementById('added-tasks-list');
+  var tasksAddedCount = document.getElementById('tasks-added-count');
+
+  if (!modalInput) return;
+
+  var taskText = modalInput.value.trim();
+
+  if (!taskText) {
+    showNotification('Please enter a task', 'warning');
+    return;
+  }
+
+  // ✅ Check task limit
+  var currentTasks = taskList ? taskList.children.length : 0;
+  if (currentTasks + pendingModalTasks.length >= TASK_LIMIT) {
+    showNotification('Maximum ' + TASK_LIMIT + ' tasks allowed', 'warning');
+    return;
+  }
+
+  // ✅ Clean the text
+  var cleanText = taskText.replace(/\s+/g, ' ').substring(0, 100);
+
+  // ✅ Check for duplicates in pending list
+  for (var i = 0; i < pendingModalTasks.length; i++) {
+    if (pendingModalTasks[i].toLowerCase() === cleanText.toLowerCase()) {
+      showNotification('Task already in list', 'warning');
+      return;
+    }
+  }
+
+  // ✅ Add to pending list
+  pendingModalTasks.push(cleanText);
+
+  // ✅ Create visual item in modal
+  if (addedTasksList) {
+    var taskItem = document.createElement('div');
+    taskItem.className = 'modal-added-task-item';
+    taskItem.setAttribute('role', 'listitem');
+
+    var taskSpan = document.createElement('span');
+    taskSpan.className = 'modal-task-text';
+    taskSpan.textContent = cleanText;
+
+    var removeBtn = document.createElement('button');
+    removeBtn.className = 'modal-task-remove';
+    removeBtn.innerHTML = '&times;';
+    removeBtn.setAttribute('aria-label', 'Remove task');
+    removeBtn.setAttribute('data-index', pendingModalTasks.length - 1);
+
+    removeBtn.addEventListener('click', function() {
+      var index = parseInt(this.getAttribute('data-index'), 10);
+      removeTaskFromModalList(index, this.parentNode);
+    });
+
+    taskItem.appendChild(taskSpan);
+    taskItem.appendChild(removeBtn);
+    addedTasksList.appendChild(taskItem);
+
+    // ✅ Scroll to bottom of list
+    addedTasksList.scrollTop = addedTasksList.scrollHeight;
+  }
+
+  // ✅ Update count
+  updateModalTaskCount();
+
+  // ✅ Clear input and refocus
+  modalInput.value = '';
+  modalInput.focus();
+
+  console.log('📝 Task added to modal list: ' + cleanText);
+}
+
+function removeTaskFromModalList(index, element) {
+  // ✅ Remove from array
+  if (index >= 0 && index < pendingModalTasks.length) {
+    pendingModalTasks.splice(index, 1);
+  }
+
+  // ✅ Remove visual element
+  if (element && element.parentNode) {
+    element.parentNode.removeChild(element);
+  }
+
+  // ✅ Reindex remaining remove buttons
+  var addedTasksList = document.getElementById('added-tasks-list');
+  if (addedTasksList) {
+    var items = addedTasksList.querySelectorAll('.modal-task-remove');
+    for (var i = 0; i < items.length; i++) {
+      items[i].setAttribute('data-index', i);
+    }
+  }
+
+  // ✅ Update count
+  updateModalTaskCount();
+
+  console.log('📝 Task removed from modal list');
+}
+
+function updateModalTaskCount() {
+  var tasksAddedCount = document.getElementById('tasks-added-count');
+  if (!tasksAddedCount) return;
+
+  var count = pendingModalTasks.length;
+  if (count === 0) {
+    tasksAddedCount.textContent = '';
+  } else if (count === 1) {
+    tasksAddedCount.textContent = '1 task ready to add';
+  } else {
+    tasksAddedCount.textContent = count + ' tasks ready to add';
+  }
+}
+
+// End of miniCycle-lite-scripts.js
