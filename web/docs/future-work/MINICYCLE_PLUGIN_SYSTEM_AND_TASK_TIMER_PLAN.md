@@ -225,7 +225,7 @@ This **extends** miniCycle's existing `{ schemaVersion, miniCycleData, backupMet
 ### Import / export distinction
 
 - **Full installation backup:** Includes all plugin metadata, sessions, pending data, and compatible versions.
-- **Individual `.mcyc` routine export:** Existing importer copies a fixed task field set. For v1, **do not imply routine exports include plugin history**. Either keep them explicitly core-only with a clear UI explanation, or design an explicit, versioned per-routine plugin export format in a separate phase.
+- **Individual `.mcyc` routine export:** Existing importer copies a fixed task field set. For v1, **do not imply routine exports include plugin history**. Either keep them explicitly core-only with a clear UI explanation, or design an explicit, versioned per-routine plugin export format in a separate phase. **Done Jan 2027, the second way:** a file that carries history carries the routine's part of each plugin's per-routine stores under a root `plugins` key, each with its `dataVersion` (`docs/reference/MCYC_FILE_FORMAT.md`, Plugin Data Object).
 - **Rescue-screen export:** Must preserve plugin data through the format normalization path, even if a plugin cannot be loaded.
 - **Automatic/manual/session backups:** Must retain plugin data even when the related plugin is disabled or unavailable.
 

@@ -36,6 +36,10 @@
  *   PLUGIN_STORAGE limits.
  * - A restore never wipes plugin data it does not replace
  *   (preparePluginsForRestore).
+ * - A routine file (.mcyc) carries a plugin's data FOR THAT ROUTINE only when
+ *   the file carries the routine's history, and only the parts its catalog
+ *   entry names (`routineData`): exportRoutinePluginData writes them,
+ *   replaceRoutinePluginData files them under the imported routine's id.
  * - Plugin data is not part of the undo signature (buildSnapshotSignature):
  *   Undo is for routine edits, and a recorded time is not undone by
  *   unchecking a task (plan §4 "Task uncheck / undo").
@@ -382,6 +386,246 @@ export function removePluginNamespace(state, pluginId) {
     if (Object.keys(next).length === 0) delete state.plugins;
     else state.plugins = next;
     return true;
+}
+
+// ---------------------------------------------------------------------------
+// A routine's plugin data in a routine file (.mcyc) — Jan 2027
+// ---------------------------------------------------------------------------
+//
+// A plugin keeps what it recorded for a routine inside its own `data`, in
+// stores keyed by routine id (Task Timer: data.cycles[routineId], ...). Its
+// catalog entry names those stores (`routineData`, other/pluginCatalog.js), and
+// that is all these two functions need: no plugin code runs, so a routine's
+// data travels whether or not the plugin is added, on either device.
+//
+// In the file (root key `plugins`, beside `history`):
+//
+//   plugins: { <pluginId>: { dataVersion: <integer>, data: { <store>: <that routine's part> } } }
+//
+// It is the owner's record of what they did, as `history` is, so a file has it
+// only where it has history: a download, or a share sent with Include Full
+// History (utils/mcycPayload.js). An import takes it only with progress
+// (cycleImportManager), and gives the routine a new id, which is why the part
+// is lifted out of the store on the way out and filed under the new id on the
+// way in.
+
+/** @returns {boolean} True for a plain `{}` object (not an array, not null) */
+const isPlainRecord = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+const ownKey = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+
+/** Why replaceRoutinePluginData left a plugin's part of a file out. */
+export const ROUTINE_PLUGIN_DATA_SKIPPED = Object.freeze({
+    UNKNOWN: 'unknown',     // this version has no such plugin, or it keeps nothing per routine
+    UNREADABLE: 'unreadable', // not the shape above, or not plain JSON
+    VERSION: 'version',     // written by another data version than this device holds or reads
+    SIZE: 'size'            // with it, plugin data would pass PLUGIN_STORAGE.MAX_BYTES
+});
+
+/**
+ * Whether the user ever added a plugin: it is on, it is shown in a routine, or
+ * it was used at a version. A namespace alone does not say so since Jan 2027:
+ * importing a routine file that carries a plugin's data stores it for a plugin
+ * the user never added (replaceRoutinePluginData), turned off and never used.
+ * @param {Object|null|undefined} state
+ * @param {string} pluginId
+ * @returns {boolean}
+ */
+export function wasPluginEverAdded(state, pluginId) {
+    const ns = getPluginNamespace(state, pluginId);
+    if (!ns) return false;
+    return ns.requestedEnabled === true
+        || (Array.isArray(ns.enabledRoutineIds) && ns.enabledRoutineIds.length > 0)
+        || typeof ns.lastUsedPluginVersion === 'string';
+}
+
+/**
+ * The stores a catalog entry keeps per routine. A store name is held to the
+ * plugin-id rule: safe as an object key.
+ * @param {Object|null} entry - A pluginCatalog.js entry
+ * @returns {string[]}
+ */
+function routineStoresOf(entry) {
+    const list = entry && Array.isArray(entry.routineData) ? entry.routineData : [];
+    return list.filter(isValidPluginId);
+}
+
+/**
+ * A routine's part of a store is a list or a record (Task Timer: a list of
+ * cycles, a record of the cycle in progress). null, undefined and an empty one
+ * are nothing to carry.
+ * @returns {boolean}
+ */
+const isEmptyRoutinePart = (value) => value === null || value === undefined
+    || (typeof value === 'object' && Object.keys(value).length === 0);
+
+/** @returns {boolean} True for a part that can be stored: a list or a record, of plain JSON */
+const isRoutinePart = (value) => !!value && typeof value === 'object' && isJsonSafe(value);
+
+/**
+ * What the plugins hold for one routine, ready for a routine file, or null
+ * when they hold nothing. A copy: nothing in it is the live document.
+ * @param {Object|null|undefined} state
+ * @param {string} routineId
+ * @param {ReadonlyArray<Object>} catalog - pluginCatalog.js FIRST_PARTY_PLUGINS
+ * @returns {Object|null} `{ <pluginId>: { dataVersion, data: { <store>: part } } }`
+ */
+export function exportRoutinePluginData(state, routineId, catalog) {
+    if (typeof routineId !== 'string' || !routineId) return null;
+    const out = {};
+    for (const entry of Array.isArray(catalog) ? catalog : []) {
+        const stores = routineStoresOf(entry);
+        const ns = stores.length > 0 ? getPluginNamespace(state, entry.id) : null;
+        if (!ns || !isPlainRecord(ns.data)) continue;
+        const parts = {};
+        for (const store of stores) {
+            const byRoutine = ownKey(ns.data, store) ? ns.data[store] : null;
+            if (!isPlainRecord(byRoutine) || !ownKey(byRoutine, routineId)) continue;
+            const part = byRoutine[routineId];
+            if (!isEmptyRoutinePart(part) && isRoutinePart(part)) parts[store] = JSON.parse(JSON.stringify(part));
+        }
+        if (Object.keys(parts).length === 0) continue;
+        out[entry.id] = { dataVersion: Number.isInteger(ns.dataVersion) && ns.dataVersion >= 1 ? ns.dataVersion : 1, data: parts };
+    }
+    return Object.keys(out).length > 0 ? out : null;
+}
+
+/**
+ * One plugin's part of a file's `plugins` section, checked.
+ * @returns {{dataVersion: number, parts: Object}|null} Null when it is not
+ *   usable; `parts` is empty when the entry is well-formed and holds nothing
+ */
+function readRoutineFilePart(filePart, stores) {
+    if (!isPlainRecord(filePart) || !isPlainRecord(filePart.data)) return null;
+    const dataVersion = filePart.dataVersion === undefined ? 1 : filePart.dataVersion;
+    if (!Number.isInteger(dataVersion) || dataVersion < 1) return null;
+    const parts = {};
+    for (const store of stores) {
+        const part = ownKey(filePart.data, store) ? filePart.data[store] : null;
+        if (isEmptyRoutinePart(part)) continue;
+        // One store that is there and cannot be stored (not a list or record,
+        // not plain JSON, a prototype key inside it) makes the whole entry
+        // unreadable: half a routine's times would read as all of them.
+        if (!isRoutinePart(part)) return null;
+        parts[store] = JSON.parse(JSON.stringify(part));
+    }
+    return { dataVersion, parts };
+}
+
+/**
+ * Make the plugins' data for `routineId` what an import says it is. Call
+ * inside the AppState.update() producer that writes the imported routine.
+ *
+ * For every catalog plugin that keeps data per routine, whatever it held under
+ * this id goes first: a routine written under an id is a new routine, so what
+ * was recorded for the one it replaced (an import's Replace) went with it —
+ * whether or not the plugin is added here. Then the file's part, when there is
+ * one, is filed under the id. A plugin never added on this device gets a
+ * namespace that is not turned on, so its data waits for the user to add it.
+ *
+ * A part is left out, and named in `skipped`, when it cannot be read, was
+ * written by another data version than this device holds (or a newer one than
+ * this version reads), or would take plugin data past PLUGIN_STORAGE limits.
+ * Never throws.
+ *
+ * @param {Object} state - The live document handed to the producer
+ * @param {string} routineId - The imported routine's id on this device
+ * @param {*} fileSection - The file's `plugins` root key; null to bring nothing
+ *   (no such key, or an import as a template)
+ * @param {ReadonlyArray<Object>} catalog - pluginCatalog.js FIRST_PARTY_PLUGINS
+ * @returns {{written: string[], skipped: Array<{id: string, reason: string}>}}
+ */
+export function replaceRoutinePluginData(state, routineId, fileSection, catalog) {
+    const result = { written: [], skipped: [] };
+    if (!state || typeof state !== 'object' || typeof routineId !== 'string' || !routineId) return result;
+    const entries = Array.isArray(catalog) ? catalog : [];
+    const file = isPlainRecord(fileSection) ? fileSection : {};
+    const skip = (id, reason) => result.skipped.push({ id: String(id).slice(0, 64), reason });
+
+    unknownRoutineFileIds(file, entries).forEach(id => skip(id, ROUTINE_PLUGIN_DATA_SKIPPED.UNKNOWN));
+
+    for (const entry of entries) {
+        const stores = routineStoresOf(entry);
+        if (stores.length === 0 || !isValidPluginId(entry.id)) continue;
+        const ns = getPluginNamespace(state, entry.id);
+        const taken = takeRoutineFilePart(file, entry, stores, ns);
+        if (taken.reason) skip(entry.id, taken.reason);
+        if (taken.untouchable) continue;
+
+        const { data: cleared, changed } = withoutRoutine(ns ? ns.data : null, stores, routineId);
+        const base = ns || { requestedEnabled: false, enabledRoutineIds: [], lastUsedPluginVersion: null, dataVersion: taken.part ? taken.part.dataVersion : 1 };
+        if (taken.part) {
+            if (setPluginNamespace(state, entry.id, { ...base, data: withRoutine(cleared, taken.part.parts, routineId) })) {
+                result.written.push(entry.id);
+                continue;
+            }
+            skip(entry.id, ROUTINE_PLUGIN_DATA_SKIPPED.SIZE);
+        }
+        // Nothing to bring (or it did not fit): what the old routine had still goes.
+        if (changed) setPluginNamespace(state, entry.id, { ...base, data: cleared });
+    }
+    return result;
+}
+
+/** The ids in a file's `plugins` section that no catalog plugin with per-routine stores answers to. */
+function unknownRoutineFileIds(file, entries) {
+    return Object.keys(file).filter(id => {
+        const entry = isValidPluginId(id) ? entries.find(item => item && item.id === id) : null;
+        return !entry || routineStoresOf(entry).length === 0;
+    });
+}
+
+/**
+ * What a file brings for one plugin, judged against what the device holds.
+ * @param {Object} file - The file's `plugins` section (a plain record)
+ * @param {Object} entry - The plugin's catalog entry
+ * @param {string[]} stores - Its per-routine stores
+ * @param {Object|null} ns - The device's namespace for it
+ * @returns {{part: ({dataVersion: number, parts: Object}|null), reason: (string|null), untouchable: boolean}}
+ *   `untouchable`: the device's data for this plugin must be left exactly as it is
+ */
+function takeRoutineFilePart(file, entry, stores, ns) {
+    const inFile = ownKey(file, entry.id);
+    // A namespace whose data is not a record is not ours to reshape, and data
+    // from a newer plugin than this version reads is left alone (the
+    // catalog's rule for dataVersion).
+    const hasData = !!ns && ns.data !== null && ns.data !== undefined;
+    if (ns && ((hasData && !isPlainRecord(ns.data)) || ns.dataVersion > entry.dataVersion)) {
+        return { part: null, reason: inFile ? ROUTINE_PLUGIN_DATA_SKIPPED.VERSION : null, untouchable: true };
+    }
+    if (!inFile) return { part: null, reason: null, untouchable: false };
+    const part = readRoutineFilePart(file[entry.id], stores);
+    if (!part) return { part: null, reason: ROUTINE_PLUGIN_DATA_SKIPPED.UNREADABLE, untouchable: false };
+    if (Object.keys(part.parts).length === 0) return { part: null, reason: null, untouchable: false };
+    const versionFits = ns ? part.dataVersion === ns.dataVersion : part.dataVersion <= entry.dataVersion;
+    return versionFits
+        ? { part, reason: null, untouchable: false }
+        : { part: null, reason: ROUTINE_PLUGIN_DATA_SKIPPED.VERSION, untouchable: false };
+}
+
+/**
+ * A copy of a plugin's data with one routine's part taken out of each store.
+ * @returns {{data: Object, changed: boolean}}
+ */
+function withoutRoutine(data, stores, routineId) {
+    const copy = isPlainRecord(data) ? JSON.parse(JSON.stringify(data)) : {};
+    let changed = false;
+    for (const store of stores) {
+        if (isPlainRecord(copy[store]) && ownKey(copy[store], routineId)) {
+            delete copy[store][routineId];
+            changed = true;
+        }
+    }
+    return { data: copy, changed };
+}
+
+/** A copy of a plugin's data with a routine's parts filed in their stores. */
+function withRoutine(data, parts, routineId) {
+    const copy = JSON.parse(JSON.stringify(data));
+    for (const store of Object.keys(parts)) {
+        if (!isPlainRecord(copy[store])) copy[store] = {};
+        copy[store][routineId] = parts[store];
+    }
+    return copy;
 }
 
 /**

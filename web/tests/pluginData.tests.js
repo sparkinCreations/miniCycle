@@ -20,7 +20,11 @@ import {
     setPluginNamespace,
     removePluginNamespace,
     listPluginIdsWithData,
-    preparePluginsForRestore
+    preparePluginsForRestore,
+    exportRoutinePluginData,
+    replaceRoutinePluginData,
+    wasPluginEverAdded,
+    ROUTINE_PLUGIN_DATA_SKIPPED
 } from '../modules/utils/pluginData.js';
 import { PLUGIN_STORAGE } from '../modules/core/constants.js';
 
@@ -330,6 +334,216 @@ export async function runPluginDataTests(resultsDiv, isPartOfSuite = false) {
         const tasks = JSON.parse(result.miniCycleData).data.routine.r.tasks;
         if (tasks[0].plugins?.taskTimer?.countdownSeconds !== 60) throw new Error('a valid section was dropped');
         if ('plugins' in tasks[1]) throw new Error('a broken section was kept');
+    });
+
+    // === A ROUTINE'S PLUGIN DATA IN A ROUTINE FILE ===
+    resultsDiv.innerHTML += '<h4 class="test-section">📄 Routine Files</h4>';
+
+    // A catalog as pluginCatalog.js shapes it: one plugin that keeps two
+    // stores per routine, one that keeps nothing per routine.
+    const ROUTINE_CATALOG = [
+        { id: 'taskTimer', dataVersion: 1, routineData: ['cycles', 'open'] },
+        { id: 'sampleButton', dataVersion: 1 }
+    ];
+    const timesDocument = () => sampleDocument({
+        taskTimer: {
+            requestedEnabled: true, enabledRoutineIds: ['routine-a'], lastUsedPluginVersion: '1.1.0', dataVersion: 1,
+            data: {
+                running: { routineId: 'routine-a', startedAt: 5 },
+                cycles: { 'routine-a': [{ elapsedMs: 60000, cycleNumber: 1 }], 'routine-b': [{ elapsedMs: 1000, cycleNumber: 9 }] },
+                open: { 'routine-a': { elapsedMs: 30000, tasks: { t1: 'Stretch' }, segments: [] } },
+                buttons: { 'routine-a': { countdown: true } },
+                modeNoteSeen: true
+            }
+        }
+    });
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+    await test('routine file: only the stores the catalog names, only that routine, as a copy', () => {
+        const doc = timesDocument();
+        const out = exportRoutinePluginData(doc, 'routine-a', ROUTINE_CATALOG);
+        const expected = { taskTimer: { dataVersion: 1, data: {
+            cycles: [{ elapsedMs: 60000, cycleNumber: 1 }],
+            open: { elapsedMs: 30000, tasks: { t1: 'Stretch' }, segments: [] }
+        } } };
+        if (!same(out, expected)) throw new Error(`exported ${JSON.stringify(out)}`);
+        out.taskTimer.data.cycles[0].elapsedMs = 1;
+        if (doc.plugins.taskTimer.data.cycles['routine-a'][0].elapsedMs !== 60000) throw new Error('the export is the live document');
+    });
+
+    await test('routine file: nothing to carry gives null, so the file gains no key', () => {
+        if (exportRoutinePluginData(timesDocument(), 'routine-none', ROUTINE_CATALOG) !== null) throw new Error('a routine with no data');
+        if (exportRoutinePluginData(sampleDocument(), 'routine-a', ROUTINE_CATALOG) !== null) throw new Error('a document with no plugins');
+        if (exportRoutinePluginData(timesDocument(), 'routine-a', [{ id: 'taskTimer', dataVersion: 1 }]) !== null) throw new Error('a plugin that names no stores');
+        if (exportRoutinePluginData(timesDocument(), '', ROUTINE_CATALOG) !== null) throw new Error('no routine id');
+        if (exportRoutinePluginData(null, 'routine-a', ROUTINE_CATALOG) !== null) throw new Error('no document');
+        const empty = timesDocument();
+        empty.plugins.taskTimer.data.cycles['routine-a'] = [];
+        empty.plugins.taskTimer.data.open['routine-a'] = {};
+        if (exportRoutinePluginData(empty, 'routine-a', ROUTINE_CATALOG) !== null) throw new Error('empty parts were carried');
+    });
+
+    await test('routine file: a plugin that is not added still sends and receives its data', () => {
+        const from = timesDocument();
+        from.plugins.taskTimer.requestedEnabled = false;
+        const file = exportRoutinePluginData(from, 'routine-a', ROUTINE_CATALOG);
+        const to = sampleDocument();
+        const result = replaceRoutinePluginData(to, 'routine-new', file, ROUTINE_CATALOG);
+        if (!same(result, { written: ['taskTimer'], skipped: [] })) throw new Error(`result ${JSON.stringify(result)}`);
+        const ns = to.plugins.taskTimer;
+        if (ns.requestedEnabled !== false || ns.enabledRoutineIds.length !== 0) throw new Error('an import must not add the plugin');
+        if (ns.dataVersion !== 1) throw new Error(`dataVersion ${ns.dataVersion}`);
+        if (!same(ns.data, { cycles: { 'routine-new': [{ elapsedMs: 60000, cycleNumber: 1 }] }, open: { 'routine-new': { elapsedMs: 30000, tasks: { t1: 'Stretch' }, segments: [] } } })) {
+            throw new Error(`filed as ${JSON.stringify(ns.data)}`);
+        }
+        file.taskTimer.data.cycles[0].elapsedMs = 2;
+        if (ns.data.cycles['routine-new'][0].elapsedMs !== 60000) throw new Error('the document holds the file\'s own objects');
+    });
+
+    await test('routine file: an import replaces what was under the id and touches nothing else', () => {
+        const doc = timesDocument();
+        const before = JSON.parse(JSON.stringify(doc.plugins.taskTimer));
+        const file = { taskTimer: { dataVersion: 1, data: { cycles: [{ elapsedMs: 5, cycleNumber: 3 }] } } };
+        const result = replaceRoutinePluginData(doc, 'routine-a', file, ROUTINE_CATALOG);
+        if (!same(result.written, ['taskTimer'])) throw new Error(`result ${JSON.stringify(result)}`);
+        const data = doc.plugins.taskTimer.data;
+        if (!same(data.cycles['routine-a'], [{ elapsedMs: 5, cycleNumber: 3 }])) throw new Error('the file\'s cycles are not there');
+        if ('routine-a' in data.open) throw new Error('the old routine\'s cycle in progress stayed');
+        if (!same(data.cycles['routine-b'], before.data.cycles['routine-b'])) throw new Error('another routine changed');
+        if (!same(data.running, before.data.running) || !same(data.buttons, before.data.buttons) || data.modeNoteSeen !== true) throw new Error('a store the catalog does not name changed');
+        if (doc.plugins.taskTimer.requestedEnabled !== true || doc.plugins.taskTimer.lastUsedPluginVersion !== '1.1.0') throw new Error('the namespace\'s own fields changed');
+    });
+
+    await test('routine file: with nothing to bring, a replaced routine\'s data still goes; a new id changes nothing', () => {
+        const doc = timesDocument();
+        const result = replaceRoutinePluginData(doc, 'routine-a', null, ROUTINE_CATALOG);
+        if (!same(result, { written: [], skipped: [] })) throw new Error(`result ${JSON.stringify(result)}`);
+        const data = doc.plugins.taskTimer.data;
+        if ('routine-a' in data.cycles || 'routine-a' in data.open) throw new Error('the old routine\'s data stayed');
+        if (!('routine-b' in data.cycles)) throw new Error('another routine\'s data went');
+        const untouched = timesDocument();
+        const bytes = JSON.stringify(untouched);
+        replaceRoutinePluginData(untouched, 'routine-new', null, ROUTINE_CATALOG);
+        if (JSON.stringify(untouched) !== bytes) throw new Error('a new routine with no plugin data changed the document');
+        const none = sampleDocument();
+        replaceRoutinePluginData(none, 'routine-new', null, ROUTINE_CATALOG);
+        if ('plugins' in none) throw new Error('a section was created for nothing');
+    });
+
+    await test('routine file: what cannot be taken is left out and named', () => {
+        const reasons = (result) => result.skipped.map(s => `${s.id}:${s.reason}`).join();
+        const R = ROUTINE_PLUGIN_DATA_SKIPPED;
+
+        let doc = sampleDocument();
+        let result = replaceRoutinePluginData(doc, 'r', { futurePlugin: { dataVersion: 1, data: { x: [1] } }, sampleButton: { dataVersion: 1, data: { x: [1] } } }, ROUTINE_CATALOG);
+        if (reasons(result) !== `futurePlugin:${R.UNKNOWN},sampleButton:${R.UNKNOWN}` || 'plugins' in doc) throw new Error(`unknown: ${reasons(result)}`);
+
+        for (const broken of ['text', [], { dataVersion: 1 }, { dataVersion: 0, data: { cycles: [1] } }, { dataVersion: 1.5, data: { cycles: [1] } }, { dataVersion: 1, data: 'x' }]) {
+            doc = sampleDocument();
+            result = replaceRoutinePluginData(doc, 'r', { taskTimer: broken }, ROUTINE_CATALOG);
+            if (reasons(result) !== `taskTimer:${R.UNREADABLE}` || 'plugins' in doc) throw new Error(`unreadable ${JSON.stringify(broken)}: ${reasons(result)}`);
+        }
+
+        // Newer than this version reads, on a device without the plugin's data.
+        doc = sampleDocument();
+        result = replaceRoutinePluginData(doc, 'r', { taskTimer: { dataVersion: 2, data: { cycles: [1] } } }, ROUTINE_CATALOG);
+        if (reasons(result) !== `taskTimer:${R.VERSION}` || 'plugins' in doc) throw new Error(`newer: ${reasons(result)}`);
+
+        // Another data version than this device holds.
+        doc = timesDocument();
+        doc.plugins.taskTimer.dataVersion = 2;
+        let bytes = JSON.stringify(doc);
+        result = replaceRoutinePluginData(doc, 'routine-a', { taskTimer: { dataVersion: 1, data: { cycles: [1] } } }, [{ id: 'taskTimer', dataVersion: 2, routineData: ['cycles', 'open'] }]);
+        if (reasons(result) !== `taskTimer:${R.VERSION}`) throw new Error(`other version: ${reasons(result)}`);
+        if ('routine-a' in doc.plugins.taskTimer.data.cycles) throw new Error('the replaced routine\'s data should still go');
+
+        // Data on this device from a newer plugin than this version reads: left alone entirely.
+        doc = timesDocument();
+        doc.plugins.taskTimer.dataVersion = 5;
+        bytes = JSON.stringify(doc);
+        result = replaceRoutinePluginData(doc, 'routine-a', { taskTimer: { dataVersion: 1, data: { cycles: [1] } } }, ROUTINE_CATALOG);
+        if (reasons(result) !== `taskTimer:${R.VERSION}` || JSON.stringify(doc) !== bytes) throw new Error('newer data on the device was touched');
+
+        // Too large: the part is left out, the rest of the plugin's data stays.
+        doc = timesDocument();
+        const huge = { taskTimer: { dataVersion: 1, data: { cycles: [{ note: 'x'.repeat(PLUGIN_STORAGE.MAX_BYTES) }] } } };
+        result = replaceRoutinePluginData(doc, 'routine-a', huge, ROUTINE_CATALOG);
+        if (reasons(result) !== `taskTimer:${R.SIZE}`) throw new Error(`too large: ${reasons(result)}`);
+        if ('routine-a' in doc.plugins.taskTimer.data.cycles || !('routine-b' in doc.plugins.taskTimer.data.cycles)) throw new Error('too large: wrong data kept');
+    });
+
+    await test('routine file: a hostile file cannot set a prototype or name a store of its own', () => {
+        const file = JSON.parse('{"taskTimer":{"dataVersion":1,"data":{"cycles":[{"__proto__":{"polluted":true}}],"running":{"routineId":"x"},"__proto__":{"open":{"a":1}}}},"__proto__":{"taskTimer":{}}}');
+        const doc = sampleDocument();
+        const result = replaceRoutinePluginData(doc, 'routine-new', file, ROUTINE_CATALOG);
+        if (({}).polluted !== undefined) throw new Error('Object.prototype was polluted');
+        if (result.written.length !== 0 || 'plugins' in doc) throw new Error(`a part with a prototype key was taken: ${JSON.stringify(doc.plugins)}`);
+        // The timer's own entry is named, so the import can say times were left
+        // out (until this was pinned, only the root's "__proto__" id was).
+        if (!result.skipped.some(s => s.id === 'taskTimer' && s.reason === ROUTINE_PLUGIN_DATA_SKIPPED.UNREADABLE)) {
+            throw new Error(`the unusable entry was dropped without being named: ${JSON.stringify(result.skipped)}`);
+        }
+        // A store the catalog does not name is never written, whatever the file says.
+        const extra = sampleDocument();
+        replaceRoutinePluginData(extra, 'routine-new', { taskTimer: { dataVersion: 1, data: { cycles: [{ elapsedMs: 1 }], running: { routineId: 'x' }, buttons: { a: 1 } } } }, ROUTINE_CATALOG);
+        if (Object.keys(extra.plugins.taskTimer.data).join() !== 'cycles') throw new Error(`stores written: ${Object.keys(extra.plugins.taskTimer.data)}`);
+        // An id that is not a routine id is refused outright.
+        const noId = sampleDocument();
+        if (replaceRoutinePluginData(noId, '', { taskTimer: { dataVersion: 1, data: { cycles: [1] } } }, ROUTINE_CATALOG).written.length !== 0 || 'plugins' in noId) throw new Error('an empty routine id was accepted');
+    });
+
+    await test('routine file: one store that cannot be stored leaves the whole entry out, named; an empty one is nothing', () => {
+        const deep = {};
+        let level = deep;
+        for (let i = 0; i < PLUGIN_STORAGE.MAX_DEPTH + 2; i++) { level.next = {}; level = level.next; }
+        for (const [why, bad] of [['a word where a list belongs', 'hello'], ['a number', 7], ['nested too deep', [deep]], ['a prototype key inside', [JSON.parse('{"constructor":{"a":1}}')]]]) {
+            const doc = timesDocument();
+            const before = JSON.stringify(doc.plugins.taskTimer.data.cycles['routine-b']);
+            const result = replaceRoutinePluginData(doc, 'routine-new', { taskTimer: { dataVersion: 1, data: { cycles: [{ elapsedMs: 5 }], open: bad } } }, ROUTINE_CATALOG);
+            if (result.written.length !== 0 || result.skipped.map(s => `${s.id}:${s.reason}`).join() !== `taskTimer:${ROUTINE_PLUGIN_DATA_SKIPPED.UNREADABLE}`) {
+                throw new Error(`${why}: ${JSON.stringify(result)}`);
+            }
+            if ('routine-new' in doc.plugins.taskTimer.data.cycles) throw new Error(`${why}: half the entry was filed`);
+            if (JSON.stringify(doc.plugins.taskTimer.data.cycles['routine-b']) !== before) throw new Error(`${why}: another routine changed`);
+        }
+        // Nothing in a store is not an error: the entry is read, and brings the rest.
+        const doc = sampleDocument();
+        const result = replaceRoutinePluginData(doc, 'routine-new', { taskTimer: { dataVersion: 1, data: { cycles: [{ elapsedMs: 5 }], open: null } } }, ROUTINE_CATALOG);
+        if (!same(result, { written: ['taskTimer'], skipped: [] }) || Object.keys(doc.plugins.taskTimer.data).join() !== 'cycles') throw new Error(`an empty store: ${JSON.stringify(result)}`);
+        // And a stored word is not exported as a routine's part.
+        const odd = timesDocument();
+        odd.plugins.taskTimer.data.open['routine-a'] = 'hello';
+        if ('open' in exportRoutinePluginData(odd, 'routine-a', ROUTINE_CATALOG).taskTimer.data) throw new Error('a word was exported as a part');
+    });
+
+    await test('routine file: data filed by an import does not count as having added the plugin', () => {
+        const doc = sampleDocument();
+        if (wasPluginEverAdded(doc, 'taskTimer')) throw new Error('no namespace at all');
+        replaceRoutinePluginData(doc, 'routine-new', { taskTimer: { dataVersion: 1, data: { cycles: [{ elapsedMs: 5 }] } } }, ROUTINE_CATALOG);
+        if (!doc.plugins.taskTimer) throw new Error('the import filed nothing');
+        if (wasPluginEverAdded(doc, 'taskTimer')) throw new Error('an import alone reads as added');
+        if (!wasPluginEverAdded(timesDocument(), 'taskTimer')) throw new Error('a plugin that is on');
+        const removed = timesDocument();
+        removed.plugins.taskTimer.requestedEnabled = false;
+        removed.plugins.taskTimer.enabledRoutineIds = [];
+        if (!wasPluginEverAdded(removed, 'taskTimer')) throw new Error('added once and removed: the version it was used at says so');
+    });
+
+    await test('routine file: the builder adds plugin data with history and a document, and never without', async () => {
+        const { buildMcycPayload } = await import('../modules/utils/mcycPayload.js');
+        const { ensureTimerData, startTask, finishCycle, END_REASON } = await import('../modules/other/taskTimerModel.js');
+        const data = ensureTimerData({});
+        startTask(data, { routineId: 'routine-a', taskId: 't1', text: 'Stretch', now: 1000 });
+        finishCycle(data, { routineId: 'routine-a', now: 61000, reason: END_REASON.CYCLE_COMPLETED, cycleNumber: 1 });
+        const doc = sampleDocument({ taskTimer: { requestedEnabled: true, enabledRoutineIds: [], lastUsedPluginVersion: '1.1.0', dataVersion: 1, data } });
+        const routine = doc.data.routine['routine-a'];
+        const withTimes = buildMcycPayload('routine-a', routine, { includeHistory: true, state: doc });
+        if (!withTimes.plugins || !Array.isArray(withTimes.plugins.taskTimer.data.cycles) || withTimes.plugins.taskTimer.data.cycles.length !== 1) {
+            throw new Error(`a download should carry the real catalog's stores: ${JSON.stringify(withTimes.plugins)}`);
+        }
+        if ('plugins' in buildMcycPayload('routine-a', routine, { includeHistory: false, state: doc })) throw new Error('a share without history carried the times');
+        if ('plugins' in buildMcycPayload('routine-a', routine, { includeHistory: true })) throw new Error('no document, yet a plugins key');
+        if ('plugins' in buildMcycPayload('routine-a', routine, { includeHistory: true, state: sampleDocument() })) throw new Error('nothing recorded, yet a plugins key');
     });
 
     // === SUMMARY ===

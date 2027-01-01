@@ -1254,6 +1254,10 @@ export async function runPluginControllerTests(resultsDiv) {
         // Added once and removed: the namespace is kept, and they know the plugin.
         const removed = returningDocument(doc => { doc.plugins = { [SAMPLE]: { requestedEnabled: false, enabledRoutineIds: [], dataVersion: 1, lastUsedPluginVersion: '1.0.0', data: null } }; });
         if (due(removed) !== null) throw new Error('offered to someone who added it before');
+        // Its data arrived in an imported routine file (utils/pluginData.js
+        // replaceRoutinePluginData): stored, never added, so still news to them.
+        const imported = returningDocument(doc => { doc.plugins = { [SAMPLE]: { requestedEnabled: false, enabledRoutineIds: [], dataVersion: 1, lastUsedPluginVersion: null, data: { cycles: { r: [{ elapsedMs: 5 }] } } } }; });
+        if (due(imported)?.id !== SAMPLE) throw new Error('data from an imported file hid the announcement');
         if (findPluginToAnnounce(returningDocument(), [sampleEntry]) !== null) throw new Error('a plugin without `announce` was offered');
         // Several due: the newest one.
         const older = { ...sampleEntry, id: 'olderOne', announce: { since: SINCE - DAY } };

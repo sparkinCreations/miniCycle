@@ -43,7 +43,9 @@ export const PLUGIN_EVENT = Object.freeze({
     ROUTINE_REMOVED: 'routineRemoved',
     // A routine written over in place: same id, a new createdAt (an import's
     // Replace, cycleImportManager). Its tasks are a different list now, so no
-    // task events are derived for it; a plugin drops what it held for the old one.
+    // task events are derived for it. What a plugin recorded for the old one in
+    // the stores its catalog entry names (`routineData`) is already replaced,
+    // in the import's own write; a plugin drops whatever else it held for it.
     ROUTINE_REPLACED: 'routineReplaced',
     ROUTINE_SWITCHED: 'routineSwitched',
     // Sent only to the plugin they are about (derivePluginVisibilityEvents).

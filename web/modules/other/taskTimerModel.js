@@ -120,7 +120,7 @@ export const END_REASON = Object.freeze({
     ALL_TASKS_COMPLETED: 'all_tasks_completed',
     MODE_CHANGED: 'mode_changed',
     CYCLE_UNDONE: 'cycle_undone',
-    ROUTINE_REPLACED: 'routine_replaced',
+    ROUTINE_REPLACED: 'routine_replaced',   // not written since Jan 2027 (forgetReplacedRoutine drops the run); kept so its label still resolves
     TASK_CLEARED: 'task_cleared',
     PLUGIN_DISABLED: 'plugin_disabled',
     INTERRUPTED: 'interrupted'
@@ -200,13 +200,30 @@ export function migrateTimerData(data, _fromVersion) {
 }
 
 /** @param {Object} data @param {string} routineId @returns {Object} The open cycle timing, created if missing */
+/**
+ * A record's segments with anything that is not a segment left out. Stored
+ * data is only held to "plain JSON" on the way in (a backup, and since Jan
+ * 2027 a routine file someone else wrote), so a list can hold a null or a
+ * string; the writers below read a segment's fields, and one bad entry would
+ * stop every later completion in that routine.
+ * @param {*} segments
+ * @returns {Array<Object>} The same array when there is nothing to leave out
+ */
+function realSegments(segments) {
+    if (!Array.isArray(segments)) return [];
+    return segments.every(isPlainObject) ? segments : segments.filter(isPlainObject);
+}
+
+/** @returns {number} When a segment ended, or 0 for one with no usable start */
+const segmentEnd = (segment) => (isTime(segment.startedAt) ? segment.startedAt + (isTime(segment.elapsedMs) ? segment.elapsedMs : 0) : 0);
+
 function openFor(data, routineId, now) {
     if (!own(data.open, routineId) || !isPlainObject(data.open[routineId])) {
         data.open[routineId] = { startedAt: now, elapsedMs: 0, tasks: {}, segments: [] };
     }
     const open = data.open[routineId];
     if (!isPlainObject(open.tasks)) open.tasks = {};
-    if (!Array.isArray(open.segments)) open.segments = [];
+    open.segments = realSegments(open.segments);
     if (!isTime(open.elapsedMs)) open.elapsedMs = 0;
     if (!isTime(open.startedAt)) open.startedAt = now;
     return open;
@@ -219,7 +236,7 @@ function todoFor(data, routineId) {
     }
     const todo = data.todo[routineId];
     if (!isPlainObject(todo.tasks)) todo.tasks = {};
-    if (!Array.isArray(todo.segments)) todo.segments = [];
+    todo.segments = realSegments(todo.segments);
     return todo;
 }
 
@@ -393,7 +410,7 @@ export function finishCycle(data, { routineId, now, reason, cycleNumber = null, 
     const open = openFor(data, routineId, now);
     delete data.open[routineId];
 
-    const lastEnd = open.segments.reduce((latest, s) => Math.max(latest, (s.startedAt || 0) + (s.elapsedMs || 0)), open.startedAt);
+    const lastEnd = open.segments.reduce((latest, s) => Math.max(latest, segmentEnd(s)), open.startedAt);
     if (!own(data.cycles, routineId) || !Array.isArray(data.cycles[routineId])) data.cycles[routineId] = [];
     const list = data.cycles[routineId];
     if (list.some(c => c && c.startedAt === open.startedAt)) return false;
@@ -468,26 +485,28 @@ function completeJustResetCycle(data, { routineId, now, cycleNumber }) {
 }
 
 /**
- * The routine was replaced by an import: what was timed for the old one —
- * its cycles, its cycle in progress, its To-Do times — goes with it, as its
- * history does. A run in it stops first.
+ * The routine was written over by an import's Replace. Its times — the cycle
+ * in progress, the finished cycles, the To-Do times — were already replaced
+ * WITH it, in the import's own write: the old routine's dropped and the
+ * file's, when it carries some, put in their place (utils/pluginData.js
+ * replaceRoutinePluginData; these are the stores the catalog names in
+ * `routineData`). So they are left alone here. Until Jan 2027 this dropped
+ * them itself, which would now delete what had just arrived.
+ *
+ * What is left is this device's: a run in the old routine is dropped unfiled
+ * (its task is gone, and filing it would add the old routine's time to the
+ * new one's cycle in progress), and the routine starts again on the default
+ * buttons with every Timer at full length.
  * @param {Object} data
  * @param {string} routineId
- * @param {number} now
  * @returns {boolean} True when something was dropped
  */
-export function forgetRoutine(data, routineId, now) {
+export function forgetReplacedRoutine(data, routineId) {
     ensureTimerData(data);
     let changed = false;
     if (data.running && data.running.routineId === routineId) {
-        stopRoutine(data, { now, reason: END_REASON.ROUTINE_REPLACED });
+        data.running = null;
         changed = true;
-    }
-    for (const store of [data.open, data.cycles, data.todo, data.todoDone]) {
-        if (own(store, routineId)) {
-            delete store[routineId];
-            changed = true;
-        }
     }
     // The routine's button choice goes with it (a replaced routine starts on the defaults).
     if (isPlainObject(data.buttons) && own(data.buttons, routineId)) {
@@ -1404,7 +1423,7 @@ const EVENT_HANDLERS = Object.freeze({
     pluginShown: (ctx, event) => !showsAnyButton(ctx.data, event.routineId)
         && setButtonShown(ctx.data, event.routineId, TIMER_BUTTON.STOPWATCH, true),
 
-    routineReplaced: (ctx, event) => forgetRoutine(ctx.data, event.routineId, ctx.timeOf(event))
+    routineReplaced: (ctx, event) => forgetReplacedRoutine(ctx.data, event.routineId)
 });
 
 // ---------------------------------------------------------------------------

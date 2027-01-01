@@ -19,7 +19,7 @@
 
 import {
     TIMER_DATA_VERSION, END_REASON, RUN_MODE,
-    elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle, forgetRoutine,
+    elapsedBetween, ensureTimerData, migrateTimerData, startTask, pauseTask, stopRoutine, startClock, finishCycle, reopenCycle, forgetReplacedRoutine,
     closeInterrupted, checkpoint, deleteHistory, clearOpenCycle, clearAllTimes, fileTodoTask, applyEvents,
     restoreTodoTask, markModeNoteSeen, hasSeenModeNote, isButtonShown, setButtonShown, showsAnyButton, TIMER_BUTTON,
     countdownSecondsOf, withCountdownSeconds, withCountdownShown, hasCountdown, isCountdownRunning, countdownResults, isTimedCycle, isCountdownStarted, getCountdownSpent, getCountdownRemaining,
@@ -1271,6 +1271,20 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(document.activeElement, historyButton, 'focus back on History');
     });
 
+    await test('the Times tab still draws when a finished cycle has no date and a Timer result that is not one (a hand-written file)', async () => {
+        const world = await worldWithHistory();
+        await world.appState.update(state => {
+            state.plugins.taskTimer.data.cycles[R].push(
+                { elapsedMs: MINUTE, cycleNumber: 8, endReason: 'cycle_completed' },
+                { startedAt: 'last week', closedAt: 9e15, elapsedMs: MINUTE, cycleNumber: 9, timers: { ghost: null } }
+            );
+        }, true);
+        await world.settle();
+        world.stripButton('history').click();
+        if (!world.times()) throw new Error('the Times tab is empty: one entry without a usable date stopped the whole list');
+        equal(world.times().querySelectorAll(`.${DOM_CLASSES.TASK_TIMER_CYCLE}`).length, 4, 'this cycle, the real finished one and both hand-written ones');
+    });
+
     await test('a checkpoint save while the Times tab is open keeps the entries the user opened and closed', async () => {
         const world = await worldWithHistory();
         world.stripButton('history').click();
@@ -1548,7 +1562,7 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(hasSeenModeNote(ensureTimerData(data)), true, 'kept');
     });
 
-    await test('a routine replaced by an import: one routineReplaced event, and the timer forgets the old routine', () => {
+    await test('a routine replaced by an import: one routineReplaced event; the timer drops its run there and leaves the times to the import', () => {
         const before = createDocument();
         before.data.routine[R].createdAt = 100;
         const after = structuredClone(before);
@@ -1569,11 +1583,58 @@ export async function runTaskTimerTests(resultsDiv) {
         startTask(data, { routineId: 'routine-b', taskId: 'task-9', now: T0 + 3 * MINUTE });
         stopRoutine(data, { now: T0 + 4 * MINUTE });
         startTask(data, { routineId: R, taskId: 'task-2', now: T0 + 5 * MINUTE });
+        // The import's own write replaced the routine's times before this event
+        // is delivered (utils/pluginData.js replaceRoutinePluginData): whatever is
+        // under the id now came with the file, so the timer must leave it there.
+        // Until Jan 2027 it dropped them here, which deleted times a file brought.
+        const openBefore = JSON.stringify(data.open[R]);
+        const cyclesBefore = JSON.stringify(data.cycles[R]);
+        setButtonShown(data, R, TIMER_BUTTON.COUNTDOWN, true);
         applyEvents(data, events(T0 + 6 * MINUTE, 'user', { type: 'routineReplaced', mode: 'auto' }), T0);
-        equal(data.running, null, 'the run in it stopped');
-        equal(hasOpenTiming(data, R) || listCycles(data, R).length > 0, false, 'its times are gone');
+        equal(data.running, null, 'the run in the old routine is dropped');
+        equal(JSON.stringify(data.open[R]), openBefore, 'and not filed: the cycle in progress is exactly what was there');
+        equal(JSON.stringify(data.cycles[R]), cyclesBefore, 'the finished cycles are left to the import');
+        equal(isButtonShown(data, R, TIMER_BUTTON.COUNTDOWN), false, 'the routine is back on the default buttons');
         equal(hasOpenTiming(data, 'routine-b'), true, 'another routine keeps its times');
-        equal(forgetRoutine(data, R, T0 + 7 * MINUTE), false, 'nothing left to forget');
+        equal(forgetReplacedRoutine(data, R), false, 'nothing of this device left to drop');
+    });
+
+    await test('model: a cycle in progress from a hand-written file (a null, a word for a time) still files when the cycle completes', () => {
+        // Stored data is only held to "plain JSON" on the way in. Until Jan 2027
+        // one entry that was not a segment made every later completion throw.
+        const data = ensureTimerData({});
+        data.open[R] = { startedAt: T0, elapsedMs: 0, tasks: { 'task-1': 'One' }, segments: [
+            null, 'text', { taskId: 'task-1', startedAt: 'yesterday', elapsedMs: 5000, endReason: 'manual_pause' },
+            { taskId: 'task-1', startedAt: T0, elapsedMs: MINUTE, endReason: 'manual_pause' }
+        ] };
+        equal(finishCycle(data, { routineId: R, now: T0 + 2 * MINUTE, reason: END_REASON.CYCLE_COMPLETED, cycleNumber: 3 }), true, 'filed');
+        const [record] = listCycles(data, R);
+        equal(record.segments.length, 2, 'only real segments are kept');
+        equal(Number.isFinite(record.endedAt) && record.endedAt >= T0 + MINUTE, true, `a real end time (${record.endedAt})`);
+        // The To-Do list's keeper repairs its list the same way.
+        data.todo[R] = { tasks: { 'todo-1': 'Kept' }, segments: [null, { taskId: 'todo-1', startedAt: T0, elapsedMs: MINUTE, endReason: 'manual_pause' }] };
+        equal(fileTodoTask(data, { routineId: R, taskId: 'todo-1', now: T0 + 3 * MINUTE, reason: END_REASON.TASK_COMPLETED }), true, 'a To-Do task files past a null');
+    });
+
+    await test('catalog: every store Task Timer sends with a routine is one the model keeps per routine', async () => {
+        const { FIRST_PARTY_PLUGINS } = await import('../modules/other/pluginCatalog.js');
+        const entry = FIRST_PARTY_PLUGINS.find(item => item.id === 'taskTimer');
+        const stores = entry.routineData;
+        equal(Array.isArray(stores) && stores.length > 0, true, 'the entry names its per-routine stores');
+        // One routine with something in every kind of store, so a renamed or
+        // new store is noticed: it would be missing from the file.
+        const data = ensureTimerData({});
+        startTask(data, { routineId: R, taskId: 'task-1', text: 'One', now: T0 });
+        finishCycle(data, { routineId: R, now: T0 + MINUTE, reason: END_REASON.CYCLE_COMPLETED, cycleNumber: 1 });
+        startTask(data, { routineId: R, taskId: 'task-2', text: 'Two', now: T0 + 2 * MINUTE });
+        pauseTask(data, { now: T0 + 3 * MINUTE });
+        startTask(data, { routineId: R, taskId: 'todo-1', text: 'Kept', now: T0 + 4 * MINUTE, mode: 'todo' });
+        pauseTask(data, { now: T0 + 5 * MINUTE });
+        startTask(data, { routineId: R, taskId: 'todo-2', text: 'Left', now: T0 + 6 * MINUTE, mode: 'todo' });
+        pauseTask(data, { now: T0 + 7 * MINUTE });
+        fileTodoTask(data, { routineId: R, taskId: 'todo-2', now: T0 + 8 * MINUTE, reason: END_REASON.TASK_COMPLETED });
+        const perRoutine = Object.keys(data).filter(key => data[key] && typeof data[key] === 'object' && !Array.isArray(data[key]) && R in data[key]);
+        equal(perRoutine.sort().join(), [...stores].sort().join(), 'the stores holding this routine\'s times are exactly the ones the catalog names');
     });
 
     await test('plugin events: the last task checked off and a mode change are told once, with the mode', () => {
@@ -2219,7 +2280,7 @@ export async function runTaskTimerTests(resultsDiv) {
         setButtonShown(data, R, TIMER_BUTTON.COUNTDOWN, false);
         equal(showsAnyButton(data, R), false, 'none left');
         equal(isButtonShown({ buttons: { [R]: { stopwatch: 'yes' } } }, R, TIMER_BUTTON.STOPWATCH), true, 'a damaged choice reads as the default');
-        forgetRoutine(data, R, T0);
+        forgetReplacedRoutine(data, R);
         equal(data.buttons[R], undefined, 'a replaced routine starts on the defaults');
     });
 
@@ -2479,7 +2540,7 @@ export async function runTaskTimerTests(resultsDiv) {
         checkpoint(data, T0 + 2 * MINUTE);
         closeInterrupted(data);
         equal(isCountdownRunning(data, R, 'task-1'), true, 'the Stopwatch run closed at its checkpoint; the Timer counts on');
-        forgetRoutine(data, R, T0);
+        forgetReplacedRoutine(data, R);
         equal(isCountdownStarted(data, R, 'task-1'), false, 'replaced routine');
         armCountdown(data, { routineId: R, taskId: 'task-1', now: T0 });
         equal(clearAllTimes(data), true, 'cleared');

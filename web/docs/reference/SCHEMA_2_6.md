@@ -1,7 +1,7 @@
 # miniCycle Schema 2.6 Documentation
 
 **Version**: See [PROJECT_STATS.md](../PROJECT_STATS.md)
-**Last verified:** Nov 10 2026 · `plugins` section added Dec 7 2026 · plugin `settings` added Dec 12 2026
+**Last verified:** Nov 10 2026 · `plugins` section added Dec 7 2026 · plugin `settings` added Dec 12 2026 · a routine's plugin data in `.mcyc` added Jan 1 2027
 
 Schema 2.6 (shipped with v2.573, Sep 19 2026): routines keyed by a generated id under `data.routine`, priority as a level, one `autoClear` map. Checked field by field against `createInitialSchemaData()`, `schemaMigration26.js` and the modules that write each field.
 
@@ -727,8 +727,17 @@ Rules (`modules/utils/pluginData.js`):
   (`notify.restorePluginDataSkipped`).
 - **Not in undo.** Plugin data is outside `buildSnapshotSignature()` on purpose: undo
   is for routine edits, and a recorded time is not rolled back by unchecking a task.
-- **Not in `.mcyc`.** A routine file stays core-only; plugin data travels in full
-  backups.
+- **In `.mcyc`, per routine, with history only (Jan 2027).** A plugin names the
+  stores inside its `data` that are keyed by routine id (`routineData` in its catalog
+  entry; Task Timer: `open`, `cycles`, `todo`, `todoDone`). A routine file that
+  carries history (a download, or a share with Include Full History) carries that
+  routine's part of each under a root `plugins` key; "Import with Progress" files it
+  under the imported routine's new id, in the same `AppState.update()` as the
+  routine, and a Replace drops the replaced routine's part first
+  (`exportRoutinePluginData` / `replaceRoutinePluginData` in `utils/pluginData.js`;
+  file shape in [MCYC_FILE_FORMAT.md](./MCYC_FILE_FORMAT.md), Plugin Data Object).
+  No plugin code runs on either side, so the data travels with the plugin off. Until
+  then a routine file was core-only and plugin data travelled only in full backups.
 
 ## Undo Snapshots — new state surfaces must join the signature
 
@@ -810,7 +819,8 @@ this.deps.AppState.update(state => {
 A `.mcyc` file holds **one routine**, not this whole document: a flat object with the
 routine's fields (`title`, `tasks`, `recurringTemplates`, `taskOptionButtons`, …) built
 by `buildMcycPayload()` (`utils/mcycPayload.js`). Tasks and templates inside it use
-the shapes above. Settings, progress and achievements never travel in a `.mcyc`; a
+the shapes above. Settings, progress and achievements never travel in a `.mcyc`; of
+the `plugins` section only the routine's own part does, and only with its history. A
 full backup file does carry the whole document. See
 [MCYC_FILE_FORMAT.md](./MCYC_FILE_FORMAT.md).
 

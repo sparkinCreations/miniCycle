@@ -192,8 +192,9 @@ export function setupExportButton() {
                 if (!confirmed) return;
 
                 // Backup-for-self semantics: includeHistory true — the owner's
-                // own restore should carry the event log and cleared tasks.
-                const miniCycleData = buildMcycPayload(activeCycle, cycle, { includeHistory: true });
+                // own restore should carry the event log and cleared tasks, and
+                // with `state` what plugins recorded for the routine (its times).
+                const miniCycleData = buildMcycPayload(activeCycle, cycle, { includeHistory: true, state });
 
                 exportMiniCycleData(miniCycleData, cycleName);
             }

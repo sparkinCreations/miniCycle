@@ -146,7 +146,14 @@ function el(tag, className, text) {
 }
 
 /** "Dec 28, 1:30 PM" or "Dec 28, 13:30" — the Time Format setting's clock (utils/timeFormat.js). */
+/**
+ * A record's time as a date with its time, or nothing when the record has no
+ * usable one: Intl throws on an invalid date, and a record can come from a
+ * routine file or backup someone wrote by hand (one such entry would leave
+ * the whole Times tab empty).
+ */
 function formatWhen(timestamp) {
+    if (typeof timestamp !== 'number' || !Number.isFinite(new Date(timestamp).getTime())) return '';
     return formatDateTime(timestamp, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
@@ -1792,7 +1799,7 @@ export function createTaskTimer(host, env = {}) {
         // Timers on tasks the Stopwatch did not time and the cycle's list does
         // not name: their own rows, so every Timer's result is shown.
         const shownIds = new Set([...rows.map(r => r.taskId), ...untimed.map(t => t.taskId)]);
-        const timerOnly = Object.keys(timers).filter(id => !shownIds.has(id));
+        const timerOnly = Object.keys(timers).filter(id => !shownIds.has(id) && !!timers[id] && typeof timers[id] === 'object');
         if (rows.length === 0 && untimed.length === 0 && timerOnly.length === 0) {
             details.appendChild(el('p', DOM_CLASSES.TASK_TIMER_CYCLE_EMPTY, getLabel('plugin.taskTimerNoTaskTimes')));
         } else {

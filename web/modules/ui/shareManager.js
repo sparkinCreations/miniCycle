@@ -151,7 +151,7 @@ export async function shareCurrentRoutine() {
         includeHistory = (choice === 'history');
     }
 
-    const miniCycleData = buildMcycPayload(activeCycle, cycle, { includeHistory });
+    const miniCycleData = buildMcycPayload(activeCycle, cycle, { includeHistory, state });
 
     const cycleName = cycle.title || activeCycle;
     // Share targets (messaging apps, share sheets) reject or mangle unknown

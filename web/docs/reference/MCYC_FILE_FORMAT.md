@@ -1,6 +1,6 @@
 # .mcyc File Format Documentation
 
-**Last verified:** Nov 10 2026
+**Last verified:** Nov 10 2026 · root `plugins` key (a routine's plugin data, such as its Task Timer times) added Jan 1 2027
 
 Format 2.6 shipped with app v2.573 on September 19, 2026 (priority as a level, one `autoClear` map; every 2.5 spelling still imports).
 
@@ -77,6 +77,7 @@ Two consequences worth stating plainly for anyone changing the importer:
 - [Schema Reference](#schema-reference)
   - [Task Object](#task-object)
   - [Cycle Object](#cycle-object)
+  - [Plugin Data Object](#plugin-data-object-jan-2027)
   - [Settings Object](#settings-object)
   - [Recurring Settings](#recurring-settings)
 - [Examples](#examples)
@@ -107,10 +108,11 @@ The app writes `.mcyc` files from three places — **Share** and **Download** in
 main menu's Routine Actions section, and the download action in the routine
 switcher. Since v2.343 all three use one payload builder, `buildMcycPayload()`
 (`modules/utils/mcycPayload.js`); they differ in exactly one way:
-whether `history` and `clearedTasks` are included. **Share asks the sender** at
-share time ("Routine Only" vs "Include Full History", v2.345 — routine-only listed
-first; see Security & Privacy below). Both download paths always include them
-(backup semantics).
+whether `history` and `clearedTasks` are included — and with them `plugins`, what
+plugins recorded for the routine (Task Timer's times; Jan 2027). **Share asks the
+sender** at share time ("Routine Only" vs "Include Full History", v2.345 —
+routine-only listed first; see Security & Privacy below). Both download paths always
+include them (backup semantics).
 
 ### Method 1: Export from miniCycle (Recommended)
 
@@ -212,6 +214,7 @@ each of them (see [Cycle Object](#cycle-object) for the shapes):
 | `createdAt` | number\|null | When the routine was created. Written on export; the importer stamps its own time instead |
 | `history` | object\|null | Activity log. Present only in downloads and in shares sent with "Include Full History" |
 | `clearedTasks` | object\|null | Cleared-task records. Same rule as `history` |
+| `plugins` | object | What plugins recorded for this routine, such as its Task Timer times. Same rule as `history`, and absent when nothing was recorded. See [Plugin Data Object](#plugin-data-object-jan-2027) |
 
 ---
 
@@ -309,7 +312,7 @@ Every task in the `tasks` array uses this structure:
 | `dueDate` | string\|null | No | `null` | ISO 8601 date string. The app stores and exports a plain date (`"YYYY-MM-DD"`); a full timestamp is accepted and cut to its date. Anything else imports as `null` |
 | `dueTime` | string\|null | No | `null` | Due time of day, `"HH:MM"` 24-hour local time (e.g. `"15:30"`), only meaningful beside a `dueDate`. Written since Oct 2026, kept as its own key so `dueDate` stays a plain date: a reader that predates it ignores the key and treats the task as date-only (notification at 9:00, overdue from the next day). Malformed values, or a time with no date, import as `null`. Not in the immutable 2.6 schema file; the schema's open task object accepts it. |
 | `priority` | string\|null | No | `null` | Priority LEVEL: `"high"`, `"medium"`, `"low"` or `null`. The app shows it as the reader's theme colour for that level — no colour travels in the file. *(2.5 spelling, still accepted: `highPriority` + `priorityColor`; a swatch colour of any theme names its level, any other hex its colour family; ignored when `priority` is present.)* |
-| `plugins` | object | No | absent | Plugins' per-task values, one key per plugin id, e.g. `{"taskTimer": {"countdownSeconds": 1500}}` (Task Timer's countdown length, 25:00). Written since Dec 2026, only when the task has some. A reader that predates it builds its tasks field by field and ignores the key; a device without the plugin keeps it on import. Imported through `normalizeTaskPlugins` (valid plugin ids, plain JSON, at most `PLUGIN_STORAGE.MAX_TASK_BYTES` serialized); anything else is dropped. Recorded times are NOT in a task: they are the plugin's data and travel only in a routine shared with its history. Not in the immutable 2.6 schema file; the schema's open task object accepts it. |
+| `plugins` | object | No | absent | Plugins' per-task values, one key per plugin id, e.g. `{"taskTimer": {"countdownSeconds": 1500}}` (Task Timer's countdown length, 25:00). Written since Dec 2026, only when the task has some. A reader that predates it builds its tasks field by field and ignores the key; a device without the plugin keeps it on import. Imported through `normalizeTaskPlugins` (valid plugin ids, plain JSON, at most `PLUGIN_STORAGE.MAX_TASK_BYTES` serialized); anything else is dropped. Recorded times are NOT in a task: they are the plugin's data and travel in the file's root `plugins` key, only in a file that carries the routine's history ([Plugin Data Object](#plugin-data-object-jan-2027)). Not in the immutable 2.6 schema file; the schema's open task object accepts it. |
 | `remindersEnabled` | boolean | No | `false` | Enable reminders for this task |
 | `recurring` | boolean | No | `false` | Is this a recurring task? |
 | `recurringSettings` | object | No | `{}` | Recurring configuration (see below) |
@@ -368,6 +371,7 @@ shares with it:
 | `theme` | string | No | Vocabulary theme identifier (default: `"classic"`) |
 | `history` | object | No | Per-routine activity log (v1.685+) |
 | `clearedTasks` | object | No | Cleared tasks tracking (To-Do mode + cycle reset auto-removes) (v1.685+) |
+| `plugins` | object | No | What plugins recorded for the routine (Jan 2027). Not the same key as a task's `plugins` |
 
 ### History Object (v1.685+)
 
@@ -450,6 +454,89 @@ legacy alias when reading old files).
 | `priority` / `hadDueDate` / `dueDate` / `dueTime` / `remindersEnabled` / `autoClear` / `recurring` / `recurringSettings` / `clearedInMode` | various | Full metadata `_buildClearedEntry()` records, so **Recreate** rebuilds the task with settings intact. Since v2.342 the importer preserves all of these (validated) rather than dropping them |
 | `totalCleared` | number | Lifetime count of cleared tasks (persists through prune) |
 | `autoPruneEnabled` | boolean | Whether to auto-remove entries older than 90 days |
+
+---
+
+### Plugin Data Object (Jan 2027)
+
+What plugins recorded **for this routine**: today, its Task Timer times. It is the
+owner's record of what they did, as `history` is, so it follows the same rule both
+ways: written by the two download paths and by a Share sent with "Include Full
+History", never by a "Routine Only" share; read by "Import with Progress", never by
+"Use as Template". The key is absent when no plugin holds anything for the routine,
+so a file from someone who never added a plugin is unchanged.
+
+This is the root key. A task's own `plugins` key (see [Task Object](#task-object))
+is separate: it holds a task's plugin *settings*, such as a Timer's length, and
+travels in every file.
+
+```json
+{
+  "plugins": {
+    "taskTimer": {
+      "dataVersion": 1,
+      "data": {
+        "cycles": [
+          {
+            "startedAt": 1798761600000, "endedAt": 1798761660000, "closedAt": 1798761660000,
+            "elapsedMs": 60000, "endReason": "cycle_completed", "cycleNumber": 1,
+            "tasks": { "task-1": "Stretch" },
+            "segments": [ { "taskId": "task-1", "startedAt": 1798761600000, "elapsedMs": 60000, "endReason": "task_completed" } ]
+          }
+        ],
+        "open": {
+          "startedAt": 1798761700000, "elapsedMs": 30000,
+          "tasks": { "task-1": "Stretch" },
+          "segments": [ { "taskId": "task-1", "startedAt": 1798761700000, "elapsedMs": 30000, "endReason": "manual_pause" } ]
+        }
+      }
+    }
+  }
+}
+```
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `<pluginId>` | object | One entry per plugin that holds something for the routine |
+| `dataVersion` | integer | The version of the plugin's data the entry was written from (`1` when absent) |
+| `data` | object | One key per **store** the plugin keeps per routine, holding that routine's part of it. The plugin's catalog entry names the stores (`routineData` in `modules/other/pluginCatalog.js`); Task Timer's are `open` (the cycle in progress), `cycles` (finished cycles), `todo` (To-Do tasks still in the list) and `todoDone` (To-Do tasks that left it). Their shapes are the plugin's own (`modules/other/taskTimerModel.js`, "Shape") |
+
+**Writing** (`exportRoutinePluginData()` in `modules/utils/pluginData.js`): the part
+is lifted out of each store by routine id, so nothing of another routine and nothing
+of the device (a timer running now, which timer buttons the routine shows) is in the
+file. It is written whether or not the plugin is added. A timer that is running
+when the file is written is not in it: only the time already recorded is, so stop
+the timer first to have the file carry everything.
+
+**Reading** (`replaceRoutinePluginData()`, called inside the import's one
+`AppState.update()`): the part is filed under the imported routine's new id. Task ids
+inside it keep matching because the importer keeps a file's task ids; a task whose
+id the importer had to replace (an unsafe id) or that was cut by the 150-task limit
+keeps its time in the cycle's total and in History, by name, but not on its row. Only stores the
+catalog names are read; everything else in `data` is ignored. A plugin the device
+never added gets its data stored but is **not** turned on: the times show once the
+user adds it and it is shown in that routine. On a **Replace**, what the plugin held for the replaced routine is
+dropped first, whether or not the file brings anything.
+
+An entry is left out, the routine still imports, and the user is told
+(`notify.importPluginDataSkipped`) when:
+
+- the plugin id is not one this version has, or the plugin keeps nothing per routine;
+- the entry is not the shape above, or one of its stores is not a list or object
+  of plain JSON (the whole entry is then left out, not half of it);
+- its `dataVersion` is newer than this version reads, or differs from the data the
+  device already holds for that plugin;
+- with it, plugin data would pass `PLUGIN_STORAGE.MAX_BYTES` (1 MB for the whole
+  `plugins` section of the stored document).
+
+The contents of a store are not checked field by field on import. The plugin reads
+them defensively: an entry that is not a record is ignored, and a record with no
+usable date is listed without one.
+
+**Compatibility.** A store name that has been written keeps importing, like any key
+in this format: renaming one needs a new `dataVersion` and a reader for the old name.
+A reader that predates the key ignores it. It is not in the immutable 2.6 schema file;
+that schema's open root object accepts it.
 
 ---
 
@@ -863,9 +950,10 @@ Every path below ends in the same function, `processImportedData()`
 how to import it:
 
 - **Use as Template** — tasks come in unchecked, due dates are cleared, the cycle
-  count starts at 0 and no history or cleared-task records are imported.
-- **Import with Progress** — completion state, due dates, cycle count, history and
-  cleared tasks are kept as the file has them.
+  count starts at 0 and no history, cleared-task records or plugin data (recorded
+  times) are imported.
+- **Import with Progress** — completion state, due dates, cycle count, history,
+  cleared tasks and plugin data are kept as the file has them.
 
 The imported routine always gets a new generated id and becomes the open routine. A
 title that is already in use is made unique.
@@ -1286,7 +1374,7 @@ capability by key presence, not by a version stamp.
 ## Security & Privacy
 
 **Safe:**
-- ✅ A `.mcyc` file contains one routine: its tasks and settings, plus its history and cleared-task records when those were included. No app settings, progress or other routines
+- ✅ A `.mcyc` file contains one routine: its tasks and settings, plus its history, cleared-task records and recorded times when those were included. No app settings, progress or other routines
 - ✅ No personal information required
 - ✅ No network requests
 - ✅ Stored locally in browser
@@ -1294,11 +1382,12 @@ capability by key presence, not by a version stamp.
 **Sharing:**
 - ✅ Since v2.345, **Share asks the sender** what leaves the device: "Routine
   Only" (structure — tasks, settings, recurring templates) or "Include Full
-  History" (also the event log + cleared-task records). Routine-only is listed
+  History" (also the event log + cleared-task records + what plugins recorded
+  for the routine, such as its Task Timer times). Routine-only is listed
   first and is the fallback default. (v2.342–v2.344 stripped unconditionally;
   before v2.342 shares silently included everything)
-- ⚠️ **Downloads are different**: both download paths keep history and cleared
-  tasks (they exist for your own restore) — review before handing one to someone else
+- ⚠️ **Downloads are different**: both download paths keep history, cleared
+  tasks and recorded times (they exist for your own restore) — review before handing one to someone else
 - ⚠️ Task text itself always travels — review content before sharing
 - ⚠️ Use descriptive but generic names
 

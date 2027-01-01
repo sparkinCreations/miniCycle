@@ -254,6 +254,100 @@ export async function runCycleImportManagerTests(resultsDiv) {
         if (!notifications.some(n => /replaced/i.test(n.msg))) throw new Error(`notice: ${JSON.stringify(notifications)}`);
     });
 
+    // ── Task Timer's times in a routine file (Jan 2027) ──────────────────────
+    // A file that carries history carries what plugins recorded for the routine
+    // (utils/mcycPayload.js); the import files it under the routine's new id, in
+    // the same write as the routine (utils/pluginData.js replaceRoutinePluginData).
+    // Built with the real model and the real file builder, so the test fails if
+    // either side stops agreeing on the shape.
+    async function timedRoutineFile() {
+        const { buildMcycPayload } = await import('../modules/utils/mcycPayload.js');
+        const model = await import('../modules/other/taskTimerModel.js');
+        const data = model.ensureTimerData({});
+        model.startTask(data, { routineId: 'routine-src', taskId: 't1', text: 'Stretch', now: 1000 });
+        model.finishCycle(data, { routineId: 'routine-src', now: 61000, reason: model.END_REASON.CYCLE_COMPLETED, cycleNumber: 1 });
+        model.startTask(data, { routineId: 'routine-src', taskId: 't1', text: 'Stretch', now: 100000 });
+        model.pauseTask(data, { now: 130000 });
+        model.stopRoutine(data, { now: 130000 });
+        const source = {
+            data: { routine: { 'routine-src': { id: 'routine-src', title: 'Timed', cycleCount: 1, tasks: [{ id: 't1', text: 'Stretch', completed: false }], history: { events: [], maxEvents: 100 } } } },
+            plugins: { taskTimer: { requestedEnabled: true, enabledRoutineIds: ['routine-src'], lastUsedPluginVersion: '1.1.0', dataVersion: 1, data } }
+        };
+        const file = buildMcycPayload('routine-src', source.data.routine['routine-src'], { includeHistory: true, state: source });
+        return { file: JSON.parse(JSON.stringify(file)), model };
+    }
+
+    await test('times: a downloaded routine imported with progress brings its times, under its new id', async () => {
+        const { file, model } = await timedRoutineFile();
+        if (!file.plugins) throw new Error('the download carries no plugin data');
+        const { state } = await runImport(file);
+        const id = state.appState.activeRoutineId;
+        if (id === 'routine-src') throw new Error('an import generates a fresh id');
+        const ns = state.plugins && state.plugins.taskTimer;
+        if (!ns) throw new Error('no timer data was filed');
+        if (ns.requestedEnabled !== false) throw new Error('an import must not add the plugin');
+        const cycles = model.listCycles(ns.data, id);
+        if (cycles.length !== 1 || cycles[0].elapsedMs !== 60000 || cycles[0].cycleNumber !== 1) throw new Error(`finished cycles: ${JSON.stringify(cycles)}`);
+        if (model.getCycleElapsed(ns.data, id, 999999) !== 30000) throw new Error(`cycle in progress: ${model.getCycleElapsed(ns.data, id, 999999)}`);
+        if (model.getTaskElapsed(ns.data, id, 't1', 999999) !== 30000) throw new Error('the task\'s time did not follow its id');
+        if (JSON.stringify(ns.data).includes('routine-src')) throw new Error('the old routine id is still in the data');
+        if (ns.data.running !== null && ns.data.running !== undefined) throw new Error('a file must never start a timer');
+    });
+
+    await test('times: an import as a template brings none, and a file without them imports as before', async () => {
+        const { file } = await timedRoutineFile();
+        const asTemplate = await runImport(file, { mode: 'template' });
+        if ('plugins' in asTemplate.state) throw new Error('a template import filed times');
+        delete file.plugins;
+        const plain = await runImport(file);
+        if ('plugins' in plain.state) throw new Error('a file without plugin data created a section');
+        await new Promise(resolve => setTimeout(resolve, 600));
+        if (plain.notifications.some(n => n.type === 'warning')) throw new Error(`a warning for nothing: ${JSON.stringify(plain.notifications)}`);
+    });
+
+    await test('times: a Replace drops the old routine\'s times and files the file\'s in their place', async () => {
+        const { file, model } = await timedRoutineFile();
+        file.name = 'Morning';
+        file.title = 'Morning';
+        const old = model.ensureTimerData({});
+        model.startTask(old, { routineId: 'routine-old', taskId: 'old-1', text: 'Old', now: 5000 });
+        model.finishCycle(old, { routineId: 'routine-old', now: 905000, reason: model.END_REASON.CYCLE_COMPLETED, cycleNumber: 7 });
+        model.startTask(old, { routineId: 'routine-other', taskId: 'o-1', text: 'Other', now: 5000 });
+        model.stopRoutine(old, { now: 15000 });
+        // runImport builds its own state, so the timer data rides in on the seed:
+        // a getter on the routines map would be wrong; patch the state after boot.
+        const seeded = seedMorning();
+        const realUpdate = [];
+        const { state } = await (async () => {
+            const result = await runImport(file, { seedCycles: seeded, sameName: 'cancel' });   // builds the state, changes nothing
+            result.state.plugins = { taskTimer: { requestedEnabled: true, enabledRoutineIds: ['routine-old'], lastUsedPluginVersion: '1.1.0', dataVersion: 1, data: old } };
+            realUpdate.push(result.state);
+            return result;
+        })();
+        // Same state object, now with plugin data, through the Replace path.
+        mod.setCycleImportManagerDependencies({
+            AppState: { isReady: () => true, get: () => state, update: (fn) => { fn(state); }, reload: () => {} },
+            showChoiceModal: ({ choices, callback }) => callback(choices.some(c => c.value === 'replace') ? 'replace' : 'progress')
+        });
+        await mod.processImportedData(JSON.stringify(file));
+        const data = state.plugins.taskTimer.data;
+        const cycles = model.listCycles(data, 'routine-old');
+        if (cycles.length !== 1 || cycles[0].cycleNumber !== 1 || cycles[0].elapsedMs !== 60000) throw new Error(`the replaced routine's cycles: ${JSON.stringify(cycles)}`);
+        if (!model.hasOpenTiming(data, 'routine-other')) throw new Error('another routine\'s times went');
+        if (state.plugins.taskTimer.requestedEnabled !== true) throw new Error('the plugin was turned off');
+    });
+
+    await test('times: a file whose plugin data cannot be taken still imports the routine, and says so', async () => {
+        const { file } = await timedRoutineFile();
+        file.plugins.taskTimer.dataVersion = 99;
+        const { state, notifications } = await runImport(file);
+        if (importedCycle(state).tasks.length !== 1) throw new Error('the routine did not import');
+        if ('plugins' in state) throw new Error('data from a newer version was filed');
+        await new Promise(resolve => setTimeout(resolve, 600));
+        const warned = notifications.filter(n => n.type === 'warning');
+        if (warned.length !== 1 || !/left out/i.test(warned[0].msg)) throw new Error(`notice: ${JSON.stringify(notifications)}`);
+    });
+
     await test('same name: Keep both imports a numbered copy, as before, and offers the numbered name', async () => {
         const { state, choicesSeen, backups } = await runImport(morningFile, { seedCycles: seedMorning(), sameName: 'keep' });
         const titles = Object.values(state.data.routine).map(r => r.title).sort();
