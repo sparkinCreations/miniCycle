@@ -509,7 +509,8 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
     margin: 0;
     font-size: var(--font-size-sm);
     font-weight: 600;
-    color: var(--theme-input-placeholder);
+    /* The placeholder grey read 4.3:1 here and 2.5-3.1:1 under an unlockable theme (Jan 2027). */
+    color: var(--theme-text-muted-strong);
     text-transform: uppercase;
     letter-spacing: 0.3px;
 }
@@ -1061,7 +1062,9 @@ body.show-three-dots-enabled .task-list-container:has(> #taskList > .task:first-
 .plugin-intro-position {
     margin: 0;
     font-size: var(--font-size-xs);
-    opacity: 0.75;
+    /* A colour, not opacity 0.75 (4.45:1 on the default panel, Jan 2027); the
+       tip archive's counter is the same text. */
+    color: var(--theme-text-muted-strong);
 }
 
 .plugin-intro-dots {

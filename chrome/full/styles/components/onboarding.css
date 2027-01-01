@@ -791,7 +791,11 @@ body.onboarding-active .onboarding-placeholder {
    which only sets border-color, still draws one. */
 .miniCycle-prompt-box {
     background: var(--pref-modal-bg, var(--theme-modal-glass-bg, var(--theme-modal-bg, var(--color-white))));
-    color: var(--pref-modal-text, var(--theme-modal-text, var(--theme-text-on-surface)));
+    /* The dark-aware token (themes-modal.css), not --pref-modal-text itself:
+       dark mode turns this box dark, and an unlockable theme's text colour is
+       drawn for a light one. Its mode choices and secondary buttons inherit
+       this colour and read 1.0-1.4:1 under a theme in dark mode (Jan 2027). */
+    color: var(--modal-text-effective);
     padding: var(--space-6-25);
     border-radius: var(--modal-radius);
     border: 1px solid transparent;

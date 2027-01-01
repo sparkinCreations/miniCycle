@@ -16,6 +16,11 @@
   --color-primary: #4c79ff;
   --color-primary-light: #74c0fc;
   --color-primary-dark: #3a5fc7;
+  /* Brand blue for WORDS on a window's see-through panel (Jan 2027): New,
+     Import and Browse in Switch Routine were --color-primary-dark, 3.8:1 on
+     the default panel and 3.2:1 on the darkest colour preset's. This one is
+     5.0:1 there. --color-primary-dark stays the fill that carries white text. */
+  --color-primary-ink: #23409e;
   --color-accent: #007BFF;
 
   /* ═══════════════════════════════════════════════════════════════════════════

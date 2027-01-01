@@ -411,8 +411,7 @@ export class DailyResetManager {
                 <h2 id="${DOM_IDS.AUTO_UNCHECK_TIME_TITLE}" class="miniCycle-prompt-title"><span class="icon" aria-hidden="true">${getIcon('clock')}</span> ${title}</h2>
                 <p class="miniCycle-prompt-message">${message}</p>
                 <input type="time" class="miniCycle-prompt-input auto-uncheck-time-input"
-                       value="${formatTimeInput(s.hour, s.minute)}"
-                       aria-label="${title}" />
+                       value="${formatTimeInput(s.hour, s.minute)}" />
                 <div class="miniCycle-prompt-buttons">
                     <button type="button" class="btn btn-secondary miniCycle-btn-cancel">${getLabel('button.cancel')}</button>
                     <button type="button" class="btn btn-primary miniCycle-btn-confirm">${getLabel('button.save')}</button>
@@ -424,6 +423,13 @@ export class DailyResetManager {
         overlay.showModal();
 
         const input = overlay.querySelector('.auto-uncheck-time-input');
+        // Named here, not in the markup above: the title carries its own
+        // quotation marks around the routine's name, and inside aria-label="…"
+        // the first one ended the attribute. The field was announced as
+        // "Auto-uncheck time for" and the name's words became stray attributes
+        // (Jan 2027). setAttribute needs no escaping, so it takes the plain name.
+        // Before enhanceTimeInput, which copies this name to its own group.
+        input.setAttribute('aria-label', getLabel('modal.autoUncheckTimeTitle', { vars: { name } }));
         const cancelBtn = overlay.querySelector('.miniCycle-btn-cancel');
         const confirmBtn = overlay.querySelector('.miniCycle-btn-confirm');
         // Follows Settings → Display → Time Format (native under Automatic);

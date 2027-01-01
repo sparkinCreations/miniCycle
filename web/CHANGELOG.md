@@ -1,3 +1,14 @@
+## [2.763] - 2027-01-01
+- feat(timer): a routine's recorded times travel in its .mcyc file
+- test(journey): the Time Format journey selects all with Cmd on a Mac
+- fix(a11y): the auto-uncheck time box is named in full for screen readers
+- fix(contrast): readable text under colour presets, dark mode and the four unlockable themes
+- fix(settings): no 'No listeners found' warning for the time format setting
+- fix(lite): no 'Stat element not found' warnings when a stat is not on screen
+- feat(lite): a closer fit for the Chrome Edition popup, the name in full screen, tooltips
+- chore(platforms): rebuild the platform builds at 2.762 (no version bump)
+
+
 ## [2.762] - 2026-12-31
 - Recurring uncheck notice: 'Recurring task unchecked as scheduled'; intro names More options
 - Theme-switch journey: skip the screen-reader live region

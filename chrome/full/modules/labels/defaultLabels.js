@@ -1091,6 +1091,9 @@ export const DEFAULT_LABELS = deepFreeze({
         restoreStorageFailed:    'The restore could not be saved — storage is full. Nothing was changed. Export a backup, free some space, then try again.',
         restorePartialSettings:  'Your routines were restored, but some display settings could not be saved — storage is nearly full. Free some space and restore the file again to bring them back.',
         restorePluginDataSkipped: 'Your routines were restored. Some plugin data in this backup could not be read, so it was left out — plugin data already on this device was kept.',
+        // A routine file's plugin data (its Task Timer times) that an import
+        // could not take: unreadable, from another version, or too large.
+        importPluginDataSkipped: 'The routine was imported, but the plugin data in this file (such as its recorded times) could not be added and was left out.',
         factoryResetComplete:    'Factory Reset Complete. Reloading...',
         factoryResetFinishing:   'Finishing the reset...',
         factoryResetCancelled:   'Factory reset cancelled.',
@@ -1582,7 +1585,7 @@ export const DEFAULT_LABELS = deepFreeze({
         shareRoutineOnly:         'Routine Only',
         shareRoutineOnlyDesc:     'Tasks and settings — no history or cleared-task records. Best for sharing with others.',
         shareWithHistory:         'Include Full History',
-        shareWithHistoryDesc:     'Also sends this routine\'s cycle history and cleared-task records from your device',
+        shareWithHistoryDesc:     'Also sends this routine\'s cycle history, cleared-task records and recorded times from your device',
         orStartFromSample:        'or start from a sample',
         chooseSample:             'Choose a Sample',
         autoUncheckTimeTitle:     'Auto-uncheck time for "{name}"',

@@ -26,14 +26,14 @@
 .storage-bar-label {
     font-size: 0.75rem;
     font-weight: 600;
-    color: var(--color-gray-500);
+    color: var(--theme-text-muted-strong);   /* gray-500 read 2.9:1 on the window's panel (Jan 2027) */
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
 
 .storage-bar-hint {
     font-size: var(--font-size-xs);
-    color: var(--color-gray-600);
+    color: var(--theme-text-muted-strong);
     font-weight: 400;
 }
 

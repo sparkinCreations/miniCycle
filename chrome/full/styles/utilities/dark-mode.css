@@ -700,7 +700,7 @@ body.dark-mode .cycle-item-edit-input {
 }
 
 body.dark-mode .cycle-item-size {
-    color: var(--dark-text-dim);
+    color: var(--dark-text-subdued);   /* dim read 3.6:1 on the current routine's row (Jan 2027) */
     background: var(--dark-overlay-light);
 }
 

@@ -19,6 +19,18 @@
  *   nameKey        defaultLabels.js key for its name
  *   descriptionKey defaultLabels.js key for the one-line description
  *   devOnly        listed only on the local dev server (see isDevHost)
+ *   routineData    optional: the stores inside the plugin's `data` that are
+ *                  keyed by routine id and hold what it recorded FOR that
+ *                  routine (Task Timer's times). Naming them is all it takes
+ *                  for that record to travel with the routine: into a routine
+ *                  file that carries history, and out of one under the
+ *                  imported routine's new id, with no plugin code running
+ *                  (utils/pluginData.js exportRoutinePluginData,
+ *                  replaceRoutinePluginData). A store name is written into
+ *                  .mcyc files, so one that has shipped keeps importing: a
+ *                  rename needs a new dataVersion and a reader for the old name
+ *                  (MCYC_FILE_FORMAT.md, Compatibility commitment). Leave out
+ *                  what belongs to the device and not to the routine's record.
  *   announce       optional `{ since }` (a time in ms). Offer the plugin once,
  *                  in its introduction a moment after launch, to people whose
  *                  document was created before `since` and who have never
@@ -98,6 +110,12 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
         announce: Object.freeze({ since: Date.UTC(2026, 11, 20) }),
         // Once added, a default task button (the user's call, Dec 2026).
         defaultButton: true,
+        // The times of a routine (taskTimerModel.js, "Shape"): its cycle in
+        // progress, its finished cycles, its To-Do tasks still in the list and
+        // the ones that left it. Not `running` (one run, app-wide, of this
+        // device), `countdowns` (where each Timer stands right now) or
+        // `buttons` (which timer buttons the routine shows here).
+        routineData: Object.freeze(['open', 'cycles', 'todo', 'todoDone']),
         // It posts system notifications (the Timer's "Time's up"), so the
         // Reminders window says so under System Notifications, the switch
         // they follow (basicPluginSystem.scheduleSystemNotice).

@@ -493,7 +493,11 @@ body.focus-mode .task-timer-strip {
     padding: var(--space-2) var(--space-3-75);
     border-radius: var(--radius-2xl);
     border: 1px solid var(--pref-panel-border);
-    background: var(--pref-panel-bg);
+    /* The Help window's colours belong on the page, not on a window's light
+       panel: under an unlockable theme its white words read 3.2-3.8:1 here
+       (Jan 2027). So the theme's page colour goes behind the panel colour, as
+       in the app. No theme or preset: nothing is behind it (transparent). */
+    background: linear-gradient(var(--pref-panel-bg), var(--pref-panel-bg)), var(--pref-app-bg, transparent);
     color: var(--pref-panel-text, var(--help-window-text));
     font-size: var(--font-size-sm);
 }

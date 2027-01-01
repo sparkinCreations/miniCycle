@@ -30,7 +30,7 @@ import { createDIModule, required, optional } from '../core/diBase.js';
 import { DOM_SELECTORS, UI_TIMEOUTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getActiveRoutineId } from '../utils/cycleMode.js';
-import { getPluginNamespace } from '../utils/pluginData.js';
+import { wasPluginEverAdded } from '../utils/pluginData.js';
 import { listAvailablePlugins, PLUGIN_RESULT } from '../other/pluginCatalog.js';
 import { describePluginIntroProblem } from './pluginIntroRegistry.js';
 import { pluginIntroDialog } from './pluginIntroDialog.js';
@@ -90,8 +90,9 @@ export function findPluginToAnnounce(state, catalog = listAvailablePlugins()) {
     const due = catalog.filter(entry => {
         const since = entry.announce ? entry.announce.since : null;
         if (typeof since !== 'number' || !Number.isFinite(since) || startedAt >= since) return false;
-        // A namespace means it was added at some point (Remove keeps it): they know it.
-        return !wasSeen(entry.id) && !getPluginNamespace(state, entry.id);
+        // Added at some point (Remove keeps the namespace): they know it. Data
+        // that only arrived in an imported routine file is not that.
+        return !wasSeen(entry.id) && !wasPluginEverAdded(state, entry.id);
     });
     if (due.length === 0) return null;
     return due.reduce((newest, entry) => (entry.announce.since > newest.announce.since ? entry : newest));

@@ -532,7 +532,7 @@ input.routine-search-input:focus {
 .cycle-item-size {
     font-size: var(--font-size-xs);
     font-weight: normal;
-    color: var(--theme-text-muted);
+    color: var(--theme-text-muted-strong);   /* muted was 4.0:1 on the chip (Jan 2027) */
     background: var(--overlay-light);
     padding: var(--space-0-5) var(--space-1-5);
     border-radius: var(--radius-sm);
@@ -540,7 +540,7 @@ input.routine-search-input:focus {
 }
 
 .mini-cycle-switch-item.selected .cycle-item-size {
-    color: var(--theme-text-muted);
+    color: var(--theme-text-muted-strong);
     background: var(--overlay-light);
 }
 
@@ -761,8 +761,10 @@ input.routine-search-input:focus {
     box-shadow: var(--shadow-sm);
 }
 
+/* One step darker than Browse's Open (.rb-open-btn, large text): this one is
+   16px, and white on the old gradient's light end read 4.2:1 (Jan 2027). */
 .mini-cycle-switch-btn.open-btn {
-    background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-dark) 100%);
+    background: linear-gradient(135deg, var(--color-primary-dark) 0%, var(--color-primary-ink) 100%);
     color: var(--color-white);
 }
 
@@ -826,7 +828,7 @@ input.routine-search-input:focus {
     border: 1px solid var(--color-primary);
     cursor: pointer;
     background: transparent;
-    color: var(--color-primary-dark);
+    color: var(--color-primary-ink);
     transition: all var(--transition-fast) ease;
 }
 
@@ -1467,7 +1469,7 @@ input.routine-search-input:focus {
     border: 1px solid var(--border-blue-subtle-hover);
     border-radius: var(--radius-full);
     background: var(--color-blue-pale);
-    color: var(--color-primary-dark);
+    color: var(--color-primary-ink);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold);
     cursor: pointer;

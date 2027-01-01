@@ -316,7 +316,7 @@ export class RoutineSwitcherActions {
             destructive: false,
             callback: (confirmed) => {
                 if (!confirmed) return;
-                const exportData = this._buildExportPayload(cycleKey, cycleData);
+                const exportData = this._buildExportPayload(cycleKey, cycleData, currentState);
                 if (typeof this.m.deps.exportMiniCycleData === 'function') {
                     this.m.deps.exportMiniCycleData(exportData, cycleName);
                 }
@@ -335,11 +335,14 @@ export class RoutineSwitcherActions {
      * is a one-word change here.
      * @param {string} cycleKey - The cycle key/ID
      * @param {Object} cycle - The cycle data from AppState
+     * @param {Object|null} [state] - The document it came from: with it, what
+     *   plugins recorded for the routine (its times) goes into the file with
+     *   its history (utils/mcycPayload.js)
      * @returns {Object} Export-ready data object
      * @private
      */
-    _buildExportPayload(cycleKey, cycle) {
-        return buildMcycPayload(cycleKey, cycle, { includeHistory: true });
+    _buildExportPayload(cycleKey, cycle, state = null) {
+        return buildMcycPayload(cycleKey, cycle, { includeHistory: true, state });
     }
 
     /**

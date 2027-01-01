@@ -28,7 +28,8 @@ import { getRoutines, setActiveRoutineId } from '../utils/cycleMode.js';
 import { GlobalUtils } from '../utils/globalUtils.js';
 import { isPriorityLevel, getLegacyPriorityLevel, getLevelForColor, collectSwatchSets } from '../utils/priorityLevel.js';
 import { THEME_DEFINITIONS } from '../labels/themes.js';
-import { taskPluginFields } from '../utils/pluginData.js';
+import { taskPluginFields, replaceRoutinePluginData } from '../utils/pluginData.js';
+import { FIRST_PARTY_PLUGINS } from '../other/pluginCatalog.js';
 
 // Every theme's swatches, so a 2.5 file's colour — picked under any theme — maps
 // to its level (utils/priorityLevel.js).
@@ -901,6 +902,8 @@ export async function processImportedData(fileContent) {
         importedData.cycleCount = 0;
         importedData.history = null;
         importedData.clearedTasks = null;
+        // What plugins recorded for the routine (its times) is progress too.
+        importedData.plugins = null;
     }
 
     // Security: Always sanitize cycle title, with or without DataValidator
@@ -1195,8 +1198,15 @@ export async function processImportedData(fileContent) {
         };
     }
 
+    // What plugins recorded for the routine (Task Timer's times), when the file
+    // carries it: filed under the routine's id here, in the same write as the
+    // routine. Run for every import: it also drops what a plugin held for a
+    // routine this one replaces (utils/pluginData.js replaceRoutinePluginData).
+    let pluginData = { written: [], skipped: [] };
+
     // ✅ Create imported cycle via AppState.update() - use title as storage key (consistent with app)
     appState.update(state => {
+        pluginData = replaceRoutinePluginData(state, cycleId, importedData.plugins, FIRST_PARTY_PLUGINS);
         getRoutines(state)[cycleId] = {
             id: cycleId,
             title: finalCycleTitle,
@@ -1273,9 +1283,18 @@ export async function processImportedData(fileContent) {
             _deps.loadMiniCycle();
             _deps.hideLoader?.();
             _deps.showNotification(importMessage, messageType, UI_TIMEOUTS.NOTIFICATION_EXTENDED);
+            // Said apart from the message above, which is about the routine:
+            // the routine is in, and some of what the file held is not.
+            if (pluginData.skipped.length > 0) {
+                _deps.showNotification(getLabel('notify.importPluginDataSkipped'), 'warning', UI_TIMEOUTS.NOTIFICATION_PERSISTENT);
+            }
         }, 400);
     } else {
         // Fallback: full page reload if loadMiniCycle not wired
+        if (pluginData.skipped.length > 0) {
+            importMessage = `${importMessage} ${getLabel('notify.importPluginDataSkipped')}`;
+            messageType = 'warning';
+        }
         try {
             localStorage.setItem('miniCycle_importNotification', JSON.stringify({ message: importMessage, type: messageType }));
             localStorage.setItem('miniCycle_importReloading', 'true');

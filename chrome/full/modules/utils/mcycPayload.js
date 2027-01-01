@@ -18,7 +18,8 @@
 import { getPriorityLevel } from './priorityLevel.js';
 import { DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
 import { getAutoClearSettings } from './cycleMode.js';
-import { taskPluginFields } from './pluginData.js';
+import { taskPluginFields, exportRoutinePluginData } from './pluginData.js';
+import { FIRST_PARTY_PLUGINS } from '../other/pluginCatalog.js';
 
 /**
  * Build a .mcyc export/share payload from a cycle record.
@@ -29,9 +30,14 @@ import { taskPluginFields } from './pluginData.js';
  *   true  = backup-for-self semantics (Settings export, routine download);
  *   false = share-with-others semantics (shareManager) — never send the
  *           owner's event log or cleared-task names to another person (C-06).
+ * @param {Object|null} [options.state] - The document the routine came from.
+ *   With includeHistory, what plugins recorded for this routine (Task Timer's
+ *   times) goes in too, under `plugins`: it is the owner's record of what they
+ *   did, so it travels exactly where history does (Jan 2027). Without a state
+ *   the file is as it was before.
  * @returns {Object} JSON-serializable .mcyc payload
  */
-export function buildMcycPayload(cycleKey, cycle, { includeHistory }) {
+export function buildMcycPayload(cycleKey, cycle, { includeHistory, state = null }) {
     const payload = {
         name: cycleKey,
         title: cycle.title || 'New Routine',
@@ -91,6 +97,10 @@ export function buildMcycPayload(cycleKey, cycle, { includeHistory }) {
     if (includeHistory) {
         payload.history = cycle.history || null;
         payload.clearedTasks = cycle.clearedTasks || null;
+        // Only when a plugin holds something for this routine, so a file from
+        // a device without plugins has no such key. An older reader ignores it.
+        const plugins = exportRoutinePluginData(state, cycleKey, FIRST_PARTY_PLUGINS);
+        if (plugins) payload.plugins = plugins;
     }
 
     return payload;
