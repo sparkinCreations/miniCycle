@@ -424,7 +424,7 @@ miniCycle-main.js (entrypoint)
 
 - `routineLoader.js` - Loads and renders the active routine from AppState (tasks, UI state, theme)
 - `routineManager.js` - Routine creation and management (also fetches the first-run and sample routines from `examples/`)
-- `routineCopy.js` - The one definition of a routine copy (Duplicate)
+- `routineCopy.js` - The one definition of a routine copy (Duplicate), and of the plugin set-up it takes along (`copyRoutinePluginSetup`)
 - `routineSwitcher.js` - Routine switching with modal UI (facade; statically imports the `routineSwitcher*`, `routineBrowser*` and `modePicker.js` modules)
 - `routineSwitcherActions.js` - Switcher delete / duplicate / download / rename
 - `routineSwitcherListTransforms.js` - Pure sort/filter transforms for the switcher list

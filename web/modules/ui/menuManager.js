@@ -30,7 +30,7 @@ import { toggleSectionExpanded, setSectionExpanded, isSectionExpanded, collapseA
 import { getRoutines, getRoutine, setActiveRoutineId, getActiveRoutineId, getActiveRoutine } from '../utils/cycleMode.js';
 import { applyTaskStatusLabel } from '../task/taskUtils.js';
 import { scrollBehavior } from '../utils/motionPreference.js';
-import { buildRoutineCopy } from '../routine/routineCopy.js';
+import { buildRoutineCopy, copyRoutinePluginSetup } from '../routine/routineCopy.js';
 
 // ============================================================================
 // DYNAMIC IMPORTS (loaded at init time with version cache-busting)
@@ -774,6 +774,8 @@ export class MenuManager {
                 // ✅ Update through state system
                 AppState.update(state => {
                     getRoutines(state)[copy.id] = copy;
+                    // Its set-up with each plugin (which timer buttons it shows), not what they recorded.
+                    copyRoutinePluginSetup(state, activeCycle, copy.id);
                     setActiveRoutineId(state, copy.id);
                     state.metadata.totalRoutinesCreated = (state.metadata.totalRoutinesCreated || 0) + 1;
 

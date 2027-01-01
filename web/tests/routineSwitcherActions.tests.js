@@ -226,6 +226,29 @@ export async function runRoutineSwitcherActionsTests(resultsDiv) {
         cleanupDom();
     });
 
+    await test('the duplicate keeps the timer buttons the original shows, not its recorded times', async () => {
+        // Until Jan 2027 the copy went back to the default buttons, so the
+        // Timers its tasks carried were never drawn (routineCopy.js
+        // copyRoutinePluginSetup, pluginCatalog.js routineSetup).
+        const { instance, state, cycleKeys } = setup({ cycles: { a: { id: 'a', title: 'Alpha', tasks: [] } }, selectedKey: 'a' });
+        state.plugins = { taskTimer: { requestedEnabled: true, enabledRoutineIds: ['a'], lastUsedPluginVersion: '1.1.0', dataVersion: 1, data: {
+            buttons: { a: { stopwatch: false, countdown: true } },
+            cycles: { a: [{ startedAt: 1, endedAt: 2, elapsedMs: 1 }] }
+        } } };
+        instance.duplicateMiniCycle();
+        await settle(600);
+        const copyKey = cycleKeys().find(k => k !== 'a');
+        const data = state.plugins.taskTimer.data;
+        if (!copyKey) throw new Error('no copy');
+        if (JSON.stringify(data.buttons[copyKey]) !== JSON.stringify({ stopwatch: false, countdown: true })) {
+            throw new Error(`the copy's buttons: ${JSON.stringify(data.buttons[copyKey])}`);
+        }
+        if (data.buttons[copyKey] === data.buttons.a) throw new Error('the copy shares the original\'s record');
+        if (Object.prototype.hasOwnProperty.call(data.cycles, copyKey)) throw new Error('the copy took the original\'s times');
+        if (data.cycles.a.length !== 1) throw new Error('the original lost its times');
+        cleanupDom();
+    });
+
     await test('nothing selected: duplicate notifies and adds nothing', async () => {
         const { instance, calls, cycleKeys } = setup({ cycles: TWO, selectedKey: null });
         instance.duplicateMiniCycle();

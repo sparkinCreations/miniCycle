@@ -644,6 +644,21 @@ export async function runTaskTimerTests(resultsDiv) {
         equal(FIRST_PARTY_PLUGINS[0].id, TASK_TIMER_ID, 'listed first');
     });
 
+    await test('a duplicate takes the routine\'s button choice and nothing it recorded (catalog routineSetup)', () => {
+        // routineCopy.js copyRoutinePluginSetup copies exactly these keys of the
+        // data to the copy: they must be where the button choice lives, and never
+        // a store of times.
+        const entry = getCatalogEntry(TASK_TIMER_ID, { devHost: false });
+        equal(JSON.stringify(entry.routineSetup), JSON.stringify(['buttons']), 'routineSetup');
+        const data = ensureTimerData({});
+        setButtonShown(data, 'r', TIMER_BUTTON.COUNTDOWN, true);
+        const written = Object.keys(data).filter(key => data[key] && typeof data[key] === 'object' && Object.prototype.hasOwnProperty.call(data[key], 'r'));
+        equal(JSON.stringify(written), JSON.stringify(entry.routineSetup), 'the keys a button choice writes');
+        for (const recorded of ['open', 'cycles', 'todo', 'todoDone', 'countdowns', 'running']) {
+            if (entry.routineSetup.includes(recorded)) throw new Error(`${recorded} would be copied`);
+        }
+    });
+
     // === FOOTER REGISTRY ===
     resultsDiv.innerHTML += '<h4 class="test-section">🧱 Routine footer</h4>';
 

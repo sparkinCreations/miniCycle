@@ -705,7 +705,7 @@ Core Paths"): add an allowlist to any of those paths and that group fails.
 | `lastUsedPluginVersion` | string \| null | Plugin version that last wrote the namespace |
 | `dataVersion` | integer ≥ 1 | The plugin's own data version. A third, independent stamp: not the document's `schemaVersion`, not a task's `schemaVersion` |
 | `settings` | `{ [settingId]: boolean }` | **Optional.** The plugin's on/off settings, as the user left them. Absent until one is changed; a setting not stored reads as the default in the plugin's catalog entry. Only boolean values under valid ids are kept, at most `PLUGIN_STORAGE.MAX_SETTINGS` (`normalizePluginSettings`). Written by `PluginController.setSetting`, read by the plugin through `host.getSetting(id, fallback)` |
-| `data` | any JSON | Owned by the plugin; nothing else reads it |
+| `data` | any JSON | Owned by the plugin; nothing else reads it. One exception, by name: the per-routine maps the plugin's catalog entry lists as `routineSetup` (Task Timer: `buttons`) are copied, entry for the original's id → entry for the copy's, when a routine is duplicated (`copyPluginRoutineData`, Jan 2027). What the plugin recorded stays with the original |
 
 Rules (`modules/utils/pluginData.js`):
 

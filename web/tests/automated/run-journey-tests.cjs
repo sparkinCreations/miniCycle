@@ -7765,6 +7765,94 @@ async function journeyTimerCountdown(browser, baseURL) {
     return { name: 'the Timer counts down, resets, and travels with its task', failures };
 }
 
+// A duplicate is a fresh routine (routine/routineCopy.js): no cycles, no
+// History, and none of the original's recorded times. But how the routine is
+// SET UP travels, the timer's buttons included: until Jan 2027 the copy went
+// back to the default buttons (Stopwatch on, Timer off), so the Timers its
+// tasks carried were there and never drawn (renderCountdownNote draws only
+// where the routine shows the Timer).
+async function journeyDuplicateKeepsTimerButtons(browser, baseURL) {
+    const { failures, record } = makeRecorder();
+    const { context, page } = await openFresh(browser, baseURL);
+    const until = (test) => page.waitForFunction(test, null, { timeout: 8000 }).then(() => true, () => false);
+    try {
+        const doc = await page.evaluate(() => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            Object.assign(d.settings, { focusModeActive: false, onboardingCompleted: true, guidedTourStep: 'done', taskTabIntroduced: true,
+                pluginAnnouncementsSeen: { taskTimer: true }, pluginIntrosSeen: { taskTimer: true } });
+            const id = d.appState.activeRoutineId;
+            const r = d.data.routine[id];
+            r.title = 'Workout';
+            r.autoReset = false; r.deleteCheckedTasks = false; r.recurringTemplates = {};
+            r.tasks = [['dt1', 'Stretch'], ['dt2', 'Plank']].map(([tid, text]) => (
+                { id: tid, text, completed: false, priority: null, remindersEnabled: false, recurring: false, recurringSettings: {}, autoClear: { cycle: false, todo: true }, schemaVersion: 2 }));
+            r.tasks[1].plugins = { taskTimer: { countdownOn: true, countdownSeconds: 90 } };
+            const done = Date.now() - 3600000;
+            d.plugins = { taskTimer: { requestedEnabled: true, enabledRoutineIds: [id], lastUsedPluginVersion: '1.1.0', dataVersion: 1, data: {
+                // Timer only in this routine: the Stopwatch off, the Timer on.
+                buttons: { [id]: { stopwatch: false, countdown: true } },
+                cycles: { [id]: [{ startedAt: done - 600000, endedAt: done, closedAt: done, elapsedMs: 600000, endReason: 'cycle_completed', cycleNumber: 1,
+                    tasks: { dt1: 'Stretch' }, segments: [{ taskId: 'dt1', startedAt: done - 600000, elapsedMs: 600000, endReason: 'task_completed' }] }] }
+            } } };
+            return JSON.stringify(d);
+        });
+        await reloadWithSeed(page, doc);
+        await bootApp(page);
+        const original = await page.evaluate(() => JSON.parse(localStorage.getItem('miniCycleData')).appState.activeRoutineId);
+        await page.waitForSelector('#taskList .task[data-task-id="dt2"] .task-timer-countdown', { state: 'attached', timeout: 10000 });
+        record('the original shows the Timer on its task', true, '');
+
+        // Main menu → Duplicate Routine → Save Copy.
+        await openMenu(page).catch(() => {});
+        await page.waitForTimeout(300);
+        await page.evaluate(() => document.getElementById('save-as-mini-cycle')?.click());
+        await page.waitForSelector('.miniCycle-prompt-dialog .miniCycle-btn-confirm', { timeout: 8000 });
+        await clickEl(page, '.miniCycle-prompt-dialog .miniCycle-btn-confirm');
+        const opened = await until((orig) => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            return d.appState.activeRoutineId !== orig;
+        });
+        const after = await page.evaluate((orig) => {
+            const d = JSON.parse(localStorage.getItem('miniCycleData'));
+            const copyId = d.appState.activeRoutineId;
+            const ns = d.plugins.taskTimer;
+            return {
+                copyId,
+                title: d.data.routine[copyId]?.title,
+                buttons: ns.data.buttons?.[copyId] ?? null,
+                originalButtons: ns.data.buttons?.[orig] ?? null,
+                copyCycles: ns.data.cycles?.[copyId] ?? null,
+                originalCycles: (ns.data.cycles?.[orig] || []).length,
+                shownInCopy: ns.enabledRoutineIds.includes(copyId),
+                timerTask: d.data.routine[copyId]?.tasks.find(t => t.text === 'Plank')?.plugins?.taskTimer ?? null
+            };
+        }, original);
+        record('Duplicate Routine opens the copy', opened && after.copyId !== original, JSON.stringify(after));
+        record('the copy keeps the original\'s timer buttons (Stopwatch off, Timer on)',
+            after.buttons?.stopwatch === false && after.buttons?.countdown === true, JSON.stringify(after.buttons));
+        record('…and the original keeps its own', after.originalButtons?.stopwatch === false && after.originalButtons?.countdown === true, JSON.stringify(after.originalButtons));
+        record('the copy has none of the original\'s recorded times, and the original keeps them',
+            after.copyCycles === null && after.originalCycles === 1, JSON.stringify({ copy: after.copyCycles, original: after.originalCycles }));
+        record('the task\'s Timer travels with it', after.timerTask?.countdownOn === true && after.timerTask?.countdownSeconds === 90, JSON.stringify(after.timerTask));
+        record('the timer shows in the copy', after.shownInCopy, JSON.stringify(after));
+
+        const rows = await page.evaluate(() => {
+            const plank = [...document.querySelectorAll('#taskList .task')].find(t => t.querySelector('.task-text')?.textContent.includes('Plank'));
+            const countdown = plank && plank.querySelector('.task-timer-countdown .task-timer-time');
+            return {
+                countdown: countdown ? countdown.textContent : null,
+                stopwatchButtons: document.querySelectorAll('#taskList [data-plugin-option="taskTimer.playPause"]').length
+            };
+        });
+        record('on screen the copy\'s task shows its Timer at 1:30, and no Stopwatch buttons',
+            rows.countdown === '1:30' && rows.stopwatchButtons === 0, JSON.stringify(rows));
+        record('no starved dependencies', page.__diWarnings.length === 0, `DI warnings: ${page.__diWarnings.join(' | ')}`);
+    } finally {
+        await context.close();
+    }
+    return { name: 'duplicating a routine keeps its timer buttons, not its times', failures };
+}
+
 async function journeyTimerStartsNextTask(browser, baseURL) {
     const { failures, record } = makeRecorder();
     const { context, page } = await openFresh(browser, baseURL);
@@ -10705,6 +10793,7 @@ const JOURNEYS = [
     { name: 'the recurring dialog fits its frame at phone, tablet and desktop widths', fn: journeyRecurringDialogFitsFrame },
     { name: 'the timer starts the next task when its task is checked off, and the Task card agrees', fn: journeyTimerStartsNextTask },
     { name: 'the Timer counts down, resets, and travels with its task', fn: journeyTimerCountdown },
+    { name: 'duplicating a routine keeps its timer buttons, not its times', fn: journeyDuplicateKeepsTimerButtons },
     { name: 'Time Format: Automatic follows the device, 12- and 24-hour show and take every time that way', fn: journeyTimeFormatEverywhere },
     { name: 'pre-2.5 leftovers are never migrated or deleted', fn: journeyLegacyLeftoversUntouched },
     { name: 'priority levels follow the theme', fn: journeyPriorityLevelsFollowTheme },

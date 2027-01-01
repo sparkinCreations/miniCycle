@@ -8,12 +8,22 @@
  * Cleared Tasks (cycles completed in a routine that had never been used).
  * Both now build the copy here.
  *
- * Pure: no DI, no DOM, no state access — the caller stores the result.
+ * Plugins keep what they know about a routine in their own data, keyed by its
+ * id, so the copy's new id leaves all of it behind — right for what a plugin
+ * recorded (Task Timer's times), wrong for how the routine is set up with it
+ * (which timer buttons it shows). copyRoutinePluginSetup carries the set-up
+ * over, in the same AppState.update() that stores the copy.
+ *
+ * Pure: no DI, no DOM, no storage access — buildRoutineCopy returns the copy
+ * for the caller to store, and copyRoutinePluginSetup writes only into the
+ * document an AppState.update() producer hands it.
  *
  * @module routine/routineCopy
  */
 
 import { GlobalUtils } from '../utils/globalUtils.js';
+import { copyPluginRoutineData, getPluginNamespace } from '../utils/pluginData.js';
+import { FIRST_PARTY_PLUGINS } from '../other/pluginCatalog.js';
 
 /**
  * Build a fresh routine from `original`, named `title`.
@@ -73,4 +83,34 @@ export function buildRoutineCopy(original, title, { now = Date.now(), makeId = (
     }
 
     return copy;
+}
+
+/**
+ * Give the copy the original's set-up with each plugin: the per-routine
+ * entries a catalog entry lists as `routineSetup` (pluginCatalog.js), such as
+ * which of Task Timer's buttons the routine shows. What a plugin recorded
+ * there is not set-up and stays with the original (no times, as no History).
+ * A plugin's data written by a newer build (a higher dataVersion than this
+ * build reads) is left alone, as everywhere else. Call inside the same
+ * AppState.update() that stores the copy, so the two are one change.
+ *
+ * Whether the plugin SHOWS in the copy is not copied: a duplicate is a new
+ * routine, which shows every added default-button plugin (pluginController.js
+ * watchNewRoutines).
+ *
+ * @param {Object} state - The live document handed to the producer
+ * @param {string} fromRoutineId - The original's id
+ * @param {string} toRoutineId - The copy's id
+ * @param {{catalog?: ReadonlyArray<Object>}} [options] - Replace the catalog (tests)
+ * @returns {string[]} Ids of the plugins whose set-up was copied
+ */
+export function copyRoutinePluginSetup(state, fromRoutineId, toRoutineId, { catalog = FIRST_PARTY_PLUGINS } = {}) {
+    const copied = [];
+    for (const entry of catalog) {
+        if (!entry || !Array.isArray(entry.routineSetup) || entry.routineSetup.length === 0) continue;
+        const ns = getPluginNamespace(state, entry.id);
+        if (!ns || (Number.isInteger(entry.dataVersion) && ns.dataVersion > entry.dataVersion)) continue;
+        if (copyPluginRoutineData(state, entry.id, entry.routineSetup, fromRoutineId, toRoutineId)) copied.push(entry.id);
+    }
+    return copied;
 }

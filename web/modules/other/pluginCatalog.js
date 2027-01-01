@@ -33,6 +33,15 @@
  *                  Task Buttons turns it back on. Removing the plugin ends that
  *                  (pluginController.js). Without it the button shows only
  *                  where the user turns it on.
+ *   routineSetup   optional keys of the plugin's `data` that map a routine id
+ *                  to how that routine is SET UP with the plugin (Task Timer:
+ *                  `buttons`, which of its task buttons the routine shows). A
+ *                  duplicate of the routine gets a copy of each
+ *                  (routine/routineCopy.js copyRoutinePluginSetup); what the
+ *                  plugin RECORDED for the routine (Task Timer's times) is not
+ *                  listed and stays with the original, as History does. Until
+ *                  Jan 2027 a copy went back to the defaults, and the Timers its
+ *                  tasks carried were never drawn.
  *   settings       optional settings the user can change, once the plugin is
  *                  added: [{ id, labelKey, descriptionKey, default, place }],
  *                  each a switch, or with `type: 'length'`, `min`, `max` and
@@ -98,6 +107,9 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
         announce: Object.freeze({ since: Date.UTC(2026, 11, 20) }),
         // Once added, a default task button (the user's call, Dec 2026).
         defaultButton: true,
+        // Which of its buttons a routine shows (taskTimerModel isButtonShown)
+        // travels with a duplicate; its times do not.
+        routineSetup: Object.freeze(['buttons']),
         // It posts system notifications (the Timer's "Time's up"), so the
         // Reminders window says so under System Notifications, the switch
         // they follow (basicPluginSystem.scheduleSystemNotice).

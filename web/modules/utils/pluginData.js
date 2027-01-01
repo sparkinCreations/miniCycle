@@ -385,6 +385,42 @@ export function removePluginNamespace(state, pluginId) {
 }
 
 /**
+ * Give one routine a copy of another's per-routine entries in a plugin's data:
+ * for each of `keys`, `data[key][fromRoutineId]` is copied to
+ * `data[key][toRoutineId]`. The plugin's catalog entry names the keys
+ * (pluginCatalog.js `routineSetup`) — only it knows its data, which stays
+ * opaque here. What a duplicate of a routine takes with it (routine/routineCopy.js
+ * copyRoutinePluginSetup). Call inside an AppState.update().
+ *
+ * Changes nothing for a plugin without a namespace, data that is not a plain
+ * object, a key whose map has no entry for `fromRoutineId`, or a write that
+ * setPluginNamespace refuses (the PLUGIN_STORAGE limits).
+ * @param {Object} state - The live document handed to the producer
+ * @param {string} pluginId
+ * @param {ReadonlyArray<string>} keys - Keys of the plugin's data that map routine id → entry
+ * @param {string} fromRoutineId
+ * @param {string} toRoutineId
+ * @returns {boolean} True when something was copied
+ */
+export function copyPluginRoutineData(state, pluginId, keys, fromRoutineId, toRoutineId) {
+    const isKey = (key) => typeof key === 'string' && key.length > 0 && !FORBIDDEN_KEYS.includes(key);
+    if (!Array.isArray(keys) || !isKey(fromRoutineId) || !isKey(toRoutineId) || fromRoutineId === toRoutineId) return false;
+    const ns = getPluginNamespace(state, pluginId);
+    const data = ns && ns.data;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+    const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+    let next = null;
+    for (const key of keys) {
+        if (!isKey(key) || !own(data, key)) continue;
+        const byRoutine = data[key];
+        if (!byRoutine || typeof byRoutine !== 'object' || Array.isArray(byRoutine) || !own(byRoutine, fromRoutineId)) continue;
+        next = next || { ...data };
+        next[key] = { ...byRoutine, [toRoutineId]: structuredClone(byRoutine[fromRoutineId]) };
+    }
+    return !!next && setPluginNamespace(state, pluginId, { ...ns, data: next });
+}
+
+/**
  * Prepare a document that is about to replace the current one (a restore).
  *
  * - The backup has no `plugins` section (made before plugins, or by a device

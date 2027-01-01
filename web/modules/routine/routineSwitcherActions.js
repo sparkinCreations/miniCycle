@@ -44,7 +44,7 @@ import { UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, LIMIT
 import { getLabel } from '../labels/labelResolver.js';
 import { buildMcycPayload } from '../utils/mcycPayload.js';
 import { getActiveRoutineId, getRoutine, getRoutines, setActiveRoutineId } from '../utils/cycleMode.js';
-import { buildRoutineCopy } from './routineCopy.js';
+import { buildRoutineCopy, copyRoutinePluginSetup } from './routineCopy.js';
 import { setIconText } from '../utils/icons.js';
 
 export class RoutineSwitcherActions {
@@ -391,6 +391,8 @@ export class RoutineSwitcherActions {
         // ✅ Update through state system
         this.m.deps.AppState.update(state => {
             getRoutines(state)[copyKey] = copiedCycle;
+            // Its set-up with each plugin (which timer buttons it shows), not what they recorded.
+            copyRoutinePluginSetup(state, cycleKey, copyKey);
             state.metadata.totalRoutinesCreated = (state.metadata.totalRoutinesCreated || 0) + 1;
         }, true); // immediate save
 

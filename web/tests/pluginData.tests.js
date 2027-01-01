@@ -276,6 +276,53 @@ export async function runPluginDataTests(resultsDiv, isPartOfSuite = false) {
         if (buildFactoryResetMessage(sampleDocument(choicesOnly)) !== plain) throw new Error('a plugin with nothing saved changed the question');
     });
 
+    // === A DUPLICATE'S SET-UP (copyPluginRoutineData, Jan 2027) ===
+    await test('copyPluginRoutineData: copies the named per-routine entries, a copy not a share, and nothing else', async () => {
+        const { copyPluginRoutineData } = await import('../modules/utils/pluginData.js');
+        const state = sampleDocument({ taskTimer: { requestedEnabled: true, enabledRoutineIds: ['a'], lastUsedPluginVersion: '1.1.0', dataVersion: 1, data: {
+            buttons: { a: { stopwatch: false, countdown: true } }, cycles: { a: [{ elapsedMs: 5 }] } } } });
+        if (!copyPluginRoutineData(state, 'taskTimer', ['buttons'], 'a', 'b')) throw new Error('nothing copied');
+        const data = getPluginNamespace(state, 'taskTimer').data;
+        if (JSON.stringify(data.buttons.b) !== JSON.stringify({ stopwatch: false, countdown: true })) throw new Error(`copy: ${JSON.stringify(data.buttons.b)}`);
+        if (data.buttons.b === data.buttons.a) throw new Error('the copy shares the original\'s record');
+        if (Object.prototype.hasOwnProperty.call(data.cycles, 'b')) throw new Error('an unnamed key was copied');
+        if (JSON.stringify(getPluginNamespace(state, 'taskTimer').enabledRoutineIds) !== '["a"]') throw new Error('visibility changed');
+    });
+
+    await test('copyPluginRoutineData: no namespace, no entry, odd data or unsafe ids change nothing', async () => {
+        const { copyPluginRoutineData } = await import('../modules/utils/pluginData.js');
+        const bare = sampleDocument();
+        if (copyPluginRoutineData(bare, 'taskTimer', ['buttons'], 'a', 'b') || 'plugins' in bare) throw new Error('wrote into a document without plugins');
+        const ns = (data) => sampleDocument({ taskTimer: { requestedEnabled: true, enabledRoutineIds: [], lastUsedPluginVersion: '1.1.0', dataVersion: 1, data } });
+        const cases = [
+            [ns({ buttons: { x: { countdown: true } } }), ['buttons'], 'a', 'b', 'no entry for the original'],
+            [ns(null), ['buttons'], 'a', 'b', 'null data'],
+            [ns({ buttons: [1] }), ['buttons'], 'a', 'b', 'an array map'],
+            [ns({ buttons: { a: {} } }), ['buttons'], 'a', '__proto__', 'a prototype target'],
+            [ns({ buttons: { a: {} } }), ['buttons'], 'a', 'a', 'the same routine'],
+            [ns({ buttons: { a: {} } }), 'buttons', 'a', 'b', 'keys not a list']
+        ];
+        for (const [state, keys, from, to, label] of cases) {
+            const before = JSON.stringify(state);
+            if (copyPluginRoutineData(state, 'taskTimer', keys, from, to) || JSON.stringify(state) !== before) throw new Error(`${label}: changed`);
+        }
+    });
+
+    await test('copyRoutinePluginSetup: follows the catalog, and leaves data from a newer build alone', async () => {
+        const { copyRoutinePluginSetup } = await import('../modules/routine/routineCopy.js');
+        const make = (dataVersion) => sampleDocument({ taskTimer: { requestedEnabled: false, enabledRoutineIds: [], lastUsedPluginVersion: '1.1.0', dataVersion,
+            data: { buttons: { a: { countdown: true } } } } });
+        const state = make(1);
+        // The real catalog: Task Timer lists `buttons`. Removed plugins keep their choice too.
+        if (JSON.stringify(copyRoutinePluginSetup(state, 'a', 'b')) !== '["taskTimer"]') throw new Error('Task Timer\'s set-up was not copied');
+        if (getPluginNamespace(state, 'taskTimer').data.buttons.b?.countdown !== true) throw new Error('not in the copy');
+        const newer = make(99);
+        if (copyRoutinePluginSetup(newer, 'a', 'b').length !== 0 || getPluginNamespace(newer, 'taskTimer').data.buttons.b) throw new Error('newer data was written');
+        const none = make(1);
+        const catalog = [{ id: 'taskTimer', dataVersion: 1 }];
+        if (copyRoutinePluginSetup(none, 'a', 'b', { catalog }).length !== 0) throw new Error('an entry without routineSetup copied something');
+    });
+
     // === A TASK'S PLUGIN SECTION (task.plugins, Dec 2026) ===
     await test('task.plugins: kept only as plain JSON under valid plugin ids, within the size cap', async () => {
         const { normalizeTaskPlugins, taskPluginFields, getTaskPluginData, setTaskPluginData } = await import('../modules/utils/pluginData.js');
