@@ -396,14 +396,10 @@ body.high-contrast:not(.dark-mode) #dark-mode-section {
     border-top: 2px solid var(--color-neutral-cccccc);
 }
 
-body.high-contrast:not(.dark-mode) #dark-mode-section .custom-checkbox {
+body.high-contrast:not(.dark-mode) #dark-mode-section .settings-option {
     background: var(--color-black-a5);
     border: 1px solid var(--color-neutral-cccccc);
-    border-radius: 8px;
-}
-
-body.high-contrast:not(.dark-mode) #dark-mode-section .custom-checkbox .checkmark {
-    border: 2px solid var(--color-neutral-555555);
+    border-radius: var(--radius-md);
 }
 
 /* --- Personalization (Preferences) Modal --- */
@@ -948,14 +944,10 @@ body.high-contrast.dark-mode #dark-mode-section {
     border-top: 2px solid var(--color-neutral-666666);
 }
 
-body.high-contrast.dark-mode #dark-mode-section .custom-checkbox {
+body.high-contrast.dark-mode #dark-mode-section .settings-option {
     background: var(--color-white-a6);
     border: 1px solid var(--color-neutral-666666);
-    border-radius: 8px;
-}
-
-body.high-contrast.dark-mode #dark-mode-section .custom-checkbox .checkmark {
-    border: 2px solid var(--color-neutral-888888);
+    border-radius: var(--radius-md);
 }
 
 /* --- Personalization (Preferences) Modal --- */
@@ -1353,6 +1345,33 @@ body.high-contrast *:focus-visible {
     outline-offset: 2px;
 }
 
+/* A ▾ on Settings' dropdowns (Font Size, Time Format), so a box that shows
+   the current choice reads as one you can open (Dec 2026; they had none,
+   select's appearance being off). A <select> has no ::after, so its wrapper
+   carries it; the mask takes the text colour, for dark mode and the themes. */
+.settings-select-wrap {
+    position: relative;
+    display: block;
+}
+
+.settings-select-wrap .settings-select {
+    padding-right: calc(var(--space-3) * 2 + 0.75em);
+}
+
+.settings-select-wrap::after {
+    content: '';
+    position: absolute;
+    right: var(--space-3);
+    top: 50%;
+    width: 0.75em;
+    height: 0.75em;
+    transform: translateY(-50%);
+    background-color: var(--theme-input-text, var(--color-neutral-333333));
+    -webkit-mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3e%3c/svg%3e") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath d='M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3e%3c/svg%3e") center / contain no-repeat;
+    pointer-events: none;
+}
+
 /* =============================================================================
    HIGH CONTRAST — RECURRING PANEL (Light Mode)
    ============================================================================= */
@@ -1428,10 +1447,6 @@ body.high-contrast:not(.dark-mode) .recurring-empty-state {
     color: var(--color-neutral-333333);
 }
 
-body.high-contrast:not(.dark-mode) .add-recurring-task-btn {
-    border: 2px dashed var(--color-neutral-333333);
-    color: var(--color-black);
-}
 
 body.high-contrast:not(.dark-mode) .select-all-add-recurring-btn {
     color: var(--color-black);
@@ -1440,10 +1455,6 @@ body.high-contrast:not(.dark-mode) .select-all-add-recurring-btn {
 
 body.high-contrast:not(.dark-mode) .recurring-remove-btn {
     color: var(--color-red-cc0000);
-}
-
-body.high-contrast:not(.dark-mode) #toggle-check-all {
-    border: 1px solid var(--color-neutral-333333);
 }
 
 /* =============================================================================
@@ -1521,10 +1532,6 @@ body.high-contrast.dark-mode .recurring-empty-state {
     color: var(--color-neutral-cccccc);
 }
 
-body.high-contrast.dark-mode .add-recurring-task-btn {
-    border: 2px dashed var(--color-neutral-aaaaaa);
-    color: var(--color-white);
-}
 
 body.high-contrast.dark-mode .select-all-add-recurring-btn {
     color: var(--color-cyan-66ccff);
@@ -1533,10 +1540,6 @@ body.high-contrast.dark-mode .select-all-add-recurring-btn {
 
 body.high-contrast.dark-mode .recurring-remove-btn {
     color: var(--color-red-ff4444);
-}
-
-body.high-contrast.dark-mode #toggle-check-all {
-    border: 1px solid var(--color-neutral-aaaaaa);
 }
 
 /* =============================================================================

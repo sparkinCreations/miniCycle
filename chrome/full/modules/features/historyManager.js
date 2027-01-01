@@ -20,13 +20,9 @@ import { parseDateAsLocal } from '../recurring/recurringDateUtils.js';
 import {  } from '../utils/styleValidators.js';
 import { getActiveRoutineId, getAutoClearSettings, getRoutine } from '../utils/cycleMode.js';
 import { landOnTasks } from '../utils/landOnTasks.js';
+import { createHistoryEvent, appendHistoryEvent } from '../utils/historyEvents.js';
 import { getHistoryTabsForRoutine, showHistoryTab, refreshHistoryTab, hideHistoryTab } from './historyTabRegistry.js';
-
-// ============================================================================
-// CONSTANTS
-// ============================================================================
-
-const MAX_EVENTS = 100;
+import { formatTimeOfDay } from '../utils/timeFormat.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION
@@ -105,7 +101,10 @@ export class HistoryManager {
             'task_deleted': 'history.taskDeleted',
             'task_edited': 'history.taskEdited',
             'recurring_tasks_removed': 'history.recurringTasksRemoved',
+            'recurring_tasks_returned': 'history.recurringTasksReturned',
+            'recurring_tasks_unchecked': 'history.recurringTasksUnchecked',
             'tasks_removed_on_reset': 'history.tasksRemovedOnReset',
+            'tasks_auto_unchecked': 'history.tasksAutoUnchecked',
             'task_priority_set': 'history.taskPrioritySet',
             'task_priority_removed': 'history.taskPriorityRemoved',
             'task_priority_color_changed': 'history.taskPriorityColorChanged',
@@ -157,29 +156,11 @@ export class HistoryManager {
             details._taskNoun = getLabel('noun.task', { count: details.count });
         }
 
-        const event = {
-            id: `evt-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-            type,
-            timestamp: Date.now(),
-            details
-        };
+        const event = createHistoryEvent(type, details);
 
         this.deps.AppState.update(s => {
-            const cycle = getRoutine(s, activeCycleId);
-            if (!cycle) return;
-
-            // Initialize history if needed
-            if (!cycle.history) {
-                cycle.history = { events: [], maxEvents: MAX_EVENTS };
-            }
-
-            // Add event at the beginning (newest first)
-            cycle.history.events.unshift(event);
-
-            // Trim to max events
-            if (cycle.history.events.length > MAX_EVENTS) {
-                cycle.history.events = cycle.history.events.slice(0, MAX_EVENTS);
-            }
+            // Newest first, kept within LIMITS.HISTORY_MAX_EVENTS (utils/historyEvents.js).
+            appendHistoryEvent(getRoutine(s, activeCycleId), event);
         }, true);
 
     }
@@ -870,7 +851,7 @@ export class HistoryManager {
         const isSelected = this.selectedTasks.has(entry.id);
         const date = new Date(entry.clearedAt);
         const dateStr = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-        const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const timeStr = formatTimeOfDay(date, { hour: '2-digit', minute: '2-digit' });
 
         return `
             <div class="cleared-entry ${isSelected ? 'selected' : ''} ${this.isRecreateMode ? 'selectable' : ''}"
@@ -1055,7 +1036,10 @@ export class HistoryManager {
             'task_deleted': '🗑️',
             'task_edited': '✏️',
             'recurring_tasks_removed': '🔁',
-            'tasks_removed_on_reset': '🧹',
+            'recurring_tasks_returned': '🔁',
+            'recurring_tasks_unchecked': '🔁',
+            'tasks_removed_on_reset': getSvgIcon('broom-color'),   // an SVG: 🧹 is an empty box on older devices
+            'tasks_auto_unchecked': '⏰',
             'task_priority_set': '⚠️',
             'task_priority_removed': '➖',
             'task_priority_color_changed': '🎨',
@@ -1073,7 +1057,10 @@ export class HistoryManager {
             'task_deleted': getLabel('history.taskDeleted'),
             'task_edited': getLabel('history.taskEdited'),
             'recurring_tasks_removed': getLabel('history.recurringTasksRemoved'),
+            'recurring_tasks_returned': getLabel('history.recurringTasksReturned'),
+            'recurring_tasks_unchecked': getLabel('history.recurringTasksUnchecked'),
             'tasks_removed_on_reset': getLabel('history.tasksRemovedOnReset'),
+            'tasks_auto_unchecked': getLabel('history.tasksAutoUnchecked'),
             'task_priority_set': getLabel('history.taskPrioritySet'),
             'task_priority_removed': getLabel('history.taskPriorityRemoved'),
             'task_priority_color_changed': getLabel('history.taskPriorityColorChanged'),
@@ -1084,12 +1071,24 @@ export class HistoryManager {
 
         const eventDate = new Date(event.timestamp);
         const dateStr = eventDate.toLocaleDateString([], { month: 'short', day: 'numeric' });
-        const timeStr = eventDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const timeStr = formatTimeOfDay(eventDate, { hour: '2-digit', minute: '2-digit' });
         const time = `${dateStr} ${timeStr}`;
 
         let detailText = '';
         if (event.details) {
-            if (event.details.cycleCount !== undefined) {
+            if (event.type === 'tasks_auto_unchecked' && event.details.uncheckedCount !== undefined) {
+                // Type-specific, so first (the priority-dot lesson below). The
+                // daily auto-uncheck writes this itself (dailyResetManager), with
+                // its words snapshotted in the routine's theme.
+                const count = event.details.uncheckedCount;
+                detailText = this._escapeHtml(getLabel('history.autoUncheckedDetail', {
+                    vars: {
+                        count,
+                        taskWord: event.details._taskNoun || getLabel('noun.task', { count }),
+                        time: event.details.time || ''
+                    }
+                }));
+            } else if (event.details.cycleCount !== undefined) {
                 const cycleNoun = this._escapeHtml(event.details._cycleNoun) || getLabel('noun.cycle', { count: 1 });
                 const capitalized = cycleNoun.charAt(0).toUpperCase() + cycleNoun.slice(1);
                 detailText = `${capitalized} #${event.details.cycleCount}`;

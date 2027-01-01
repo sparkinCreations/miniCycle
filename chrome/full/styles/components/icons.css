@@ -22,8 +22,9 @@
     height: 100%;
 }
 
-/* Support both fill-based and stroke-based SVG icons */
-.icon svg path {
+/* Support both fill-based and stroke-based SVG icons. Not the full-colour ones
+   (icons.js 'broom-color', 'soap-color'), which carry their own fills. */
+.icon svg:not([data-full-color]) path {
     fill: currentColor;  /* Default for fill-based icons */
 }
 
@@ -38,6 +39,15 @@
 .icon svg[fill="none"] path {
     fill: none;
     stroke: currentColor;
+}
+
+/* A theme's or a milestone's drawn badge beside its name (utils/themeIcon.js):
+   a size up from the text, as the emoji it replaced looked, since the drawing
+   leaves a margin inside its square. */
+.icon.theme-icon {
+    width: 1.3em;
+    height: 1.3em;
+    vertical-align: -0.3em;
 }
 
 /* =============================================================================
@@ -100,13 +110,13 @@ button .icon:only-child,
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 14px;
-    height: 14px;
+    width: var(--task-option-icon);
+    height: var(--task-option-icon);
 }
 
 .task-btn .icon svg {
-    width: 14px;
-    height: 14px;
+    width: var(--task-option-icon);
+    height: var(--task-option-icon);
     overflow: visible;
 }
 

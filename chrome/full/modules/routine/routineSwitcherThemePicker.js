@@ -41,13 +41,13 @@
  * @see {@link file://docs/archive/LARGE_MODULE_SPLITS_PLAN.md} - why this split
  */
 
-import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS } from '../core/constants.js';
+import { UI_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, THEME_PICKER_ORDER } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getRoutine } from '../utils/cycleMode.js';
+import { themeChipElement, themeNotice } from '../utils/themeIcon.js';
 
-// Render order for the chips. Kept verbatim from the parent: the picker shows
-// themes in a fixed order rather than however getUnlockedThemeIds() returns them.
-const THEME_RENDER_ORDER = ['classic', 'habit-tracker', 'fitness', 'scholar', 'cleaning'];
+// Render order for the chips: THEME_PICKER_ORDER (constants.js), shared with
+// the Create New Routine window's picker.
 
 /**
  * Toggle the picker open or closed for a routine.
@@ -106,28 +106,16 @@ export function openThemePicker(deps, cycleKey) {
 
     // Chips container (bordered area)
     const chipsContainer = document.createElement('div');
-    chipsContainer.className = 'theme-picker-chips';
+    chipsContainer.className = DOM_CLASSES.THEME_PICKER_CHIPS;
 
     // Build a chip for each unlocked theme only
-    THEME_RENDER_ORDER.forEach(id => {
+    THEME_PICKER_ORDER.forEach(id => {
         if (!unlocked.has(id)) return; // hide locked themes entirely
 
         const def = vtm.getThemeDefinition(id);
         if (!def) return;
 
-        const isCurrent = id === currentThemeId;
-
-        const chip = document.createElement('button');
-        chip.className = 'theme-chip';
-        chip.setAttribute('role', 'radio');
-        chip.setAttribute('aria-checked', String(isCurrent));
-        chip.setAttribute('title', def.description);
-
-        const icon = def.icons?.celebrate ?? (id === 'classic' ? '✨' : '');
-        chip.innerHTML = [
-            icon ? `<span class="theme-chip-icon" aria-hidden="true">${icon}</span>` : '',
-            `<span class="theme-chip-name">${def.name}</span>`
-        ].join('');
+        const chip = themeChipElement(def, id, id === currentThemeId);
 
         const handler = (e) => {
             e.stopPropagation();
@@ -162,11 +150,8 @@ export function selectTheme(deps, cycleKey, themeId, def) {
 
     const success = vtm.setRoutineTheme(cycleKey, themeId);
     if (success) {
-        const icon = def.icons?.celebrate ?? '🎨';
-        deps.showNotification(
-            `${icon} ${getLabel('notify.themeApplied', { vars: { name: def.name } })}`,
-            'success', UI_TIMEOUTS.NOTIFICATION_LONG
-        );
+        const notice = themeNotice(def, getLabel('notify.themeApplied', { vars: { name: def.name } }), def.icons?.celebrate ?? '🎨');
+        deps.showNotification(notice.message, 'success', UI_TIMEOUTS.NOTIFICATION_LONG, { icon: notice.icon });
         deps.logHistoryEvent?.('theme_changed', { themeName: def.name, themeId });
         // refreshThemeLabels handles all label updates + applies vocab theme color preset
         deps.refreshThemeLabels?.();

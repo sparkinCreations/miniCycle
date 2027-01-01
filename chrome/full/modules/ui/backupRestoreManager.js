@@ -32,6 +32,7 @@ import { validateStatePayloadString } from '../utils/dataRecovery.js';
 // data unless the backup carries its own (pure module, no DI).
 import { describePluginsInBackup, listPluginIdsWithData, preparePluginsForRestore } from '../utils/pluginData.js';
 import { listAvailablePlugins } from '../other/pluginCatalog.js';
+import { formatDateTime } from '../utils/timeFormat.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -411,7 +412,7 @@ async function canReloadAfterRestore() {
  * The reset has just unregistered the service worker and emptied the caches,
  * so a reload is a cold network load; offline it is a blank page, and
  * `navigator.onLine` is not to be trusted for that (it reports online on iOS
- * with no connectivity — see UI_TIMEOUTS.SW_READY_WAIT). So: a native or
+ * with no connectivity — see BOOT_TIMEOUTS.SW_READY_WAIT). So: a native or
  * desktop shell serves the page from its own bundle and can always reload;
  * on the web, actually fetch something small and uncached and let the answer
  * decide. `version.js` is the file every load requests anyway.
@@ -767,7 +768,7 @@ async function shareBackupNative(AppState, fileName, defaultName) {
             AppState.update(state => {
                 if (!state.settings) state.settings = {};
                 state.settings.lastFileBackupTimestamp = Date.now();
-            });
+            }, false, { system: true });
             return 'saved';
         }
     }
@@ -789,7 +790,7 @@ function markBackupSaved(AppState) {
     AppState.update(state => {
         if (!state.settings) state.settings = {};
         state.settings.lastFileBackupTimestamp = Date.now();
-    });
+    }, false, { system: true });
 }
 
 /**
@@ -1228,7 +1229,7 @@ async function processRestoreData(fileContent, options = {}) {
                 try {
                     const BackupManager = _deps.BackupManager?.();
                     if (BackupManager) {
-                        await BackupManager.createManualBackup(`Pre-Restore Safety Backup ${new Date().toLocaleString()}`);
+                        await BackupManager.createManualBackup(getLabel('diagBackup.nameSafety', { vars: { date: formatDateTime(new Date()) } }));
                         safetyBackupOk = true;
                     }
                 } catch (backupErr) {
@@ -1343,7 +1344,7 @@ function autoBackupKindLabel(item) {
 
 function formatSnapshotDate(timestamp) {
     try {
-        return new Date(timestamp).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        return formatDateTime(timestamp);
     } catch {
         return new Date(timestamp).toString();
     }
@@ -1834,7 +1835,7 @@ export async function restorePreMigrationCopy() {
     try {
         const BackupManager = _deps.BackupManager?.();
         if (BackupManager) {
-            await BackupManager.createManualBackup(`Pre-Restore Safety Backup ${new Date().toLocaleString()}`);
+            await BackupManager.createManualBackup(getLabel('diagBackup.nameSafety', { vars: { date: formatDateTime(new Date()) } }));
             safetyBackupOk = true;
         }
     } catch (backupErr) {

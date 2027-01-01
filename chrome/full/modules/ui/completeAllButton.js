@@ -30,10 +30,7 @@ export function renderCompleteAllButton(btn, isToDoMode, label) {
 
     let glyph;
     if (isToDoMode) {
-        glyph = document.createElement('span');
-        glyph.className = `${DOM_CLASSES.ACTION_GLYPH} ${DOM_CLASSES.ACTION_GLYPH_BROOM}`;
-        glyph.setAttribute('aria-hidden', 'true');
-        glyph.textContent = '🧹';
+        glyph = createIconElement('broom-color', `${DOM_CLASSES.ACTION_GLYPH} ${DOM_CLASSES.ACTION_GLYPH_BROOM}`);
     } else {
         glyph = createIconElement('mode-auto', `${DOM_CLASSES.ACTION_GLYPH} ${DOM_CLASSES.ACTION_GLYPH_CYCLE}`);
     }

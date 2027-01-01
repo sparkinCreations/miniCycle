@@ -126,7 +126,7 @@ export class TaskButtons {
             { class: "set-due-date", iconClass: "fas fa-calendar-alt", show: visibleOptions.dueDate ?? false },
             { class: "enable-task-reminders", iconClass: "fas fa-bell", show: visibleOptions.reminders ?? false, toggle: true },
             { class: "delete-btn", iconClass: "fas fa-trash", show: visibleOptions.delete ?? true },
-            { class: "delete-when-complete-btn", icon: "🧹", show: visibleOptions.deleteWhenComplete ?? false, toggle: true }
+            { class: "delete-when-complete-btn", svgIcon: "broom-color", show: visibleOptions.deleteWhenComplete ?? false, toggle: true }
         ];
 
         buttons.forEach(buttonConfig => {
@@ -242,7 +242,7 @@ export class TaskButtons {
      * @returns {HTMLButtonElement} The button element
      */
     createTaskButton(buttonConfig, taskContext, buttonContainer) {
-        const { class: btnClass, icon, iconClass, toggle = false, show } = buttonConfig;
+        const { class: btnClass, icon, iconClass, svgIcon, toggle = false, show } = buttonConfig;
         const { assignedTaskId, currentCycle, settings, remindersEnabled, recurring, hasPriority, deleteWhenComplete } = taskContext;
 
         const button = document.createElement("button");
@@ -269,6 +269,9 @@ export class TaskButtons {
                 };
                 button.textContent = fallbackText[iconName] || '?';
             }
+        } else if (svgIcon) {
+            // An icon by its ICONS name (the full-colour broom for Clear on Reset).
+            button.appendChild(createIconElement(svgIcon));
         } else if (icon) {
             button.textContent = icon;
         }
@@ -503,16 +506,6 @@ export class TaskButtons {
             const currentlyActive = button.classList.contains(DOM_CLASSES.DELETE_WHEN_COMPLETE_ACTIVE);
             const newState = !currentlyActive;
 
-            if (isRecurring && !newState) {
-                const routine = getActiveRoutine(this.deps.AppState?.get?.());
-                this.deps.showNotification?.(
-                    getLabel('notify.recurringKeptOnReset', { vars: { clearOption: clearOptionName(getAutoClearMode(routine)) } }),
-                    "info",
-                    UI_TIMEOUTS.NOTIFICATION_LONG,
-                    { icon: 'lock' }
-                );
-            }
-
             if (!this.deps.AppState?.isReady?.()) {
                 console.error('❌ AppState not available for delete-when-complete toggle');
                 this.deps.showNotification?.(getLabel('notify.featureUnavailable'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
@@ -576,18 +569,64 @@ export class TaskButtons {
                 }
             }
 
-            const kept = !newState && currentMode === 'todo';
-            let message;
-            if (newState) {
-                message = getLabel('notify.taskRemovedOnReset');
-            } else {
-                message = kept
-                    ? getLabel('notify.taskKeptOnComplete')
-                    : getLabel('notify.taskRemainOnReset');
-            }
-            this.deps.showNotification?.(message, "info", UI_TIMEOUTS.NOTIFICATION_SHORT, kept ? { icon: 'lock' } : undefined);
+            this._announceAutoClearToggle(task, getRoutine(state, activeCycleId), newState, currentMode);
         };
         safeAdd(button, "click", button._deleteWhenCompleteClickHandler);
+    }
+
+    /**
+     * The notice after a task's Clear on Reset / Marked for Clearing toggle.
+     *
+     * A recurring task kept on the list is unchecked each time it is due again
+     * (recurringSettings.uncheckWhenDue, Dec 2026), and the notice says so. With
+     * that switched off the pin holds its schedule (the watcher never spawns a
+     * template whose instance is still there — recurringTemplate.
+     * getRecurringPauseState), so for one the notice says paused / resumed, and
+     * is the only notice: until Dec 2026 the paused one was stacked over the
+     * generic "Task will remain in list on reset", and turning the option back
+     * on never said it resumed.
+     * @param {Object|undefined} task - The task, read from state after the write
+     * @param {Object|null} routine - Its routine
+     * @param {boolean} cleared - The option's new value
+     * @param {'cycle'|'todo'|undefined} mode
+     * @private
+     */
+    _announceAutoClearToggle(task, routine, cleared, mode) {
+        // Since Dec 2026 a pin pauses only a task whose Uncheck when due is off
+        // (recurringTemplate.getRecurringPauseState): with it on, the pinned
+        // task stays and is unchecked on schedule, so there is no pause to name.
+        if (task?.recurring === true && task.recurringSettings?.uncheckWhenDue !== false) {
+            const unpinnedKey = mode === 'todo' ? 'notify.recurringUnpinnedTodo' : 'notify.recurringUnpinned';
+            this.deps.showNotification?.(
+                getLabel(cleared ? unpinnedKey : 'notify.recurringPinnedUnchecks'),
+                'info',
+                UI_TIMEOUTS.NOTIFICATION_LONG,
+                { icon: cleared ? 'repeat' : 'lock' }
+            );
+            return;
+        }
+        if (task?.recurring === true) {
+            const resumedKey = mode === 'todo' ? 'notify.recurringResumedUnpinnedTodo' : 'notify.recurringResumedUnpinned';
+            this.deps.showNotification?.(
+                cleared
+                    ? getLabel(resumedKey)
+                    : getLabel('notify.recurringPausedPinned', { vars: { clearOption: clearOptionName(getAutoClearMode(routine)) } }),
+                'info',
+                UI_TIMEOUTS.NOTIFICATION_LONG,
+                { icon: cleared ? 'play' : 'pause' }
+            );
+            return;
+        }
+        const kept = !cleared && mode === 'todo';
+        let message;
+        if (cleared) {
+            message = getLabel('notify.taskRemovedOnReset');
+        } else {
+            message = kept
+                ? getLabel('notify.taskKeptOnComplete')
+                : getLabel('notify.taskRemainOnReset');
+        }
+        this.deps.showNotification?.(message, "info", UI_TIMEOUTS.NOTIFICATION_SHORT, kept ? { icon: 'lock' } : undefined);
     }
 
     /**

@@ -411,10 +411,15 @@ export class OnboardingManager {
             message,
             'info',
             UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
-            { hint: [
-                { message: getLabel('notify.focusViewExitHint'), icon: 'compress', iconLabel: getLabel('focusMode.exitAria') },
-                { message: getLabel('notify.focusViewDragHint'), icon: 'drag-handle' }
-            ] }
+            {
+                // Marked so the Help window's Task tab tip waits until it is
+                // gone: one thing talking at a time (Dec 2026, the owner's call).
+                className: DOM_CLASSES.FOCUS_FIRST_RUN_NOTICE,
+                hint: [
+                    { message: getLabel('notify.focusViewExitHint'), icon: 'compress', iconLabel: getLabel('focusMode.exitAria') },
+                    { message: getLabel('notify.focusViewDragHint'), icon: 'drag-handle' }
+                ]
+            }
         );
     }
 
@@ -453,7 +458,28 @@ export class OnboardingManager {
         this._homeViewWelcomeShown = true;
 
         this.deps.markTourWelcomeShown?.();
-        this.deps.showNotification?.(
+        // It comes a moment after leaving Focus View, so a window may already
+        // be open (Create New Routine from the menu): wait until it closes
+        // rather than arrive on top of it.
+        this._stopHomeViewWelcomeWatch();
+        if (document.querySelector(DOM_SELECTORS.OPEN_DIALOG) && typeof MutationObserver === 'function') {
+            this._homeViewWelcomeWatch = new MutationObserver(() => {
+                if (document.querySelector(DOM_SELECTORS.OPEN_DIALOG)) return;
+                this._stopHomeViewWelcomeWatch();
+                this._postHomeViewWelcome();
+            });
+            this._homeViewWelcomeWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+            return;
+        }
+        this._postHomeViewWelcome();
+    }
+
+    /**
+     * Post the welcome notice itself (see _showHomeViewWelcomeNotification).
+     * @private
+     */
+    _postHomeViewWelcome() {
+        this._homeViewWelcomeNotice = this.deps.showNotification?.(
             getLabel('homeView.welcomeNotification'),
             'info',
             UI_TIMEOUTS.NOTIFICATION_OVERLAY,
@@ -461,7 +487,12 @@ export class OnboardingManager {
                 className: 'notification-titled',
                 actionButton: {
                     label: getLabel('homeView.startBlankRoutineButton'),
-                    onClick: () => this.deps.createNewMiniCycle?.()
+                    onClick: () => {
+                        // The welcome is gone, and with it Start Tour: offer
+                        // the tour again once the new routine's window closes.
+                        this._offerTourWhenWindowsClose();
+                        this.deps.createNewMiniCycle?.();
+                    }
                 },
                 secondaryActionButton: {
                     label: getLabel('homeView.startTourButton'),
@@ -469,6 +500,131 @@ export class OnboardingManager {
                 }
             }
         );
+        this._closeHomeViewWelcomeUnderDialogs();
+    }
+
+    /**
+     * The welcome notice sits above windows, as every notice does, so a window
+     * opened while it shows (Create New Routine from the menu, the routine
+     * switcher) had its top, name box included, covered by it (Dec 2026). The
+     * notice has done its job once the user opens a window: close it then.
+     * Watches only while the notice is on screen; destroy() stops it too.
+     * @private
+     */
+    _closeHomeViewWelcomeUnderDialogs() {
+        const notice = this._homeViewWelcomeNotice;
+        this._stopHomeViewWelcomeWatch();
+        if (!notice || typeof MutationObserver !== 'function') return;
+        this._homeViewWelcomeWatch = new MutationObserver(() => {
+            if (!notice.isConnected) {
+                this._stopHomeViewWelcomeWatch();
+                return;
+            }
+            if (document.querySelector(DOM_SELECTORS.OPEN_DIALOG)) this._dismissHomeViewWelcome();
+        });
+        this._homeViewWelcomeWatch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+    }
+
+    /** @private */
+    _stopHomeViewWelcomeWatch() {
+        this._homeViewWelcomeWatch?.disconnect();
+        this._homeViewWelcomeWatch = null;
+    }
+
+    /**
+     * Close the welcome notice now: through its own button (stops its timers),
+     * then removed straight away, as _dismissFocusViewFirstRunNotice does.
+     * @private
+     */
+    _dismissHomeViewWelcome() {
+        const notice = this._homeViewWelcomeNotice;
+        this._homeViewWelcomeNotice = null;
+        this._stopHomeViewWelcomeWatch();
+        if (!notice) return;
+        notice.querySelector(DOM_SELECTORS.CLOSE_BTN)?.click();
+        notice.remove();
+        // Closed for the window, not by the user: Start Tour went with it.
+        this._offerTourWhenWindowsClose();
+    }
+
+    /**
+     * The welcome's Start Tour, offered again on its own (Dec 2026, the
+     * owner's call). The welcome closes when a window opens over it (Create
+     * New Routine from the menu) and when its own Create New Routine is
+     * pressed; it also cancels guidedTourManager's later tour offer
+     * (markTourWelcomeShown), so until now creating a routine first meant the
+     * tour was never offered at all. Once every window has closed, the tour
+     * offer shows by itself. A welcome closed with its × or left to time out
+     * stays gone. Waits for a window to open first when none is open yet (the
+     * create window opens a moment after the button), but not for ever.
+     * @returns {void}
+     * @private
+     */
+    _offerTourWhenWindowsClose() {
+        this._stopTourOfferWatch();
+        let sawWindow = !!document.querySelector(DOM_SELECTORS.OPEN_DIALOG);
+        const offer = () => {
+            this._stopTourOfferWatch();
+            this._postTourOffer();
+        };
+        if (typeof MutationObserver !== 'function') return;
+        const anyWindowOpen = () => !!document.querySelector(DOM_SELECTORS.OPEN_DIALOG);
+        this._tourOfferWatch = new MutationObserver(() => {
+            if (anyWindowOpen()) {
+                sawWindow = true;
+                if (this._tourOfferSettle) clearTimeout(this._tourOfferSettle);
+                this._tourOfferSettle = null;
+                return;
+            }
+            if (!sawWindow || this._tourOfferSettle) return;
+            // One window often closes just before the next opens.
+            this._tourOfferSettle = setTimeout(() => {
+                this._tourOfferSettle = null;
+                if (!anyWindowOpen()) offer();
+            }, UI_TIMEOUTS.HOME_VIEW_TOUR_OFFER_SETTLE);
+        });
+        this._tourOfferWatch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+        if (!sawWindow) {
+            this._tourOfferTimer = setTimeout(() => {
+                this._tourOfferTimer = null;
+                if (!sawWindow) offer();
+            }, UI_TIMEOUTS.HOME_VIEW_TOUR_OFFER_WINDOW_WAIT);
+        }
+    }
+
+    /**
+     * Post the tour offer: the tour's own question with the welcome's Start
+     * Tour button. Not in Focus View, where the tour has nothing to show.
+     * @returns {void}
+     * @private
+     */
+    _postTourOffer() {
+        if (this.deps.AppState?.get?.()?.settings?.focusModeActive) return;
+        this.deps.showNotification?.(
+            getLabel('tour.welcomeMessage'),
+            'info',
+            UI_TIMEOUTS.NOTIFICATION_OVERLAY,
+            {
+                actionButton: {
+                    label: getLabel('homeView.startTourButton'),
+                    onClick: () => this.deps.startGuidedTour?.()
+                }
+            }
+        );
+    }
+
+    /** @private */
+    _stopTourOfferWatch() {
+        this._tourOfferWatch?.disconnect();
+        this._tourOfferWatch = null;
+        if (this._tourOfferTimer) {
+            clearTimeout(this._tourOfferTimer);
+            this._tourOfferTimer = null;
+        }
+        if (this._tourOfferSettle) {
+            clearTimeout(this._tourOfferSettle);
+            this._tourOfferSettle = null;
+        }
     }
 
     /**
@@ -605,7 +761,7 @@ export class OnboardingManager {
             `<h3>${getLabel('onboarding.step2Title')}</h3>
              <p>${getLabel('onboarding.step2Desc')}</p>
              <div class="onboarding-cycle-animation" aria-hidden="true">
-               <svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Animation showing three tasks being completed and resetting as a cycle">
+               <svg viewBox="0 0 160 120" xmlns="http://www.w3.org/2000/svg">
                  <!-- Task 1 -->
                  <line class="cycle-anim-divider" x1="0" y1="30" x2="160" y2="30" />
                  <circle class="cycle-anim-checkbox cycle-anim-checkbox-1" cx="14" cy="15" r="7" />
@@ -679,8 +835,8 @@ export class OnboardingManager {
                 <button id="${DOM_IDS.ONBOARDING_SKIP}" class="onboarding-skip">${getLabel('onboarding.skip')} <span class="close-glyph" aria-hidden="true">${getIcon('times')}</span></button>
                 <div id="${DOM_IDS.ONBOARDING_STEP_CONTENT}"></div>
                 <div class="onboarding-controls">
-                    <button id="${DOM_IDS.ONBOARDING_PREV}" class="hidden"><span aria-hidden="true">⬅</span> ${getLabel('onboarding.back')}</button>
-                    <button id="${DOM_IDS.ONBOARDING_NEXT}">${getLabel('onboarding.next')} <span aria-hidden="true">➡</span></button>
+                    <button id="${DOM_IDS.ONBOARDING_PREV}" class="${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.HIDDEN}"><span aria-hidden="true">⬅</span> ${getLabel('onboarding.back')}</button>
+                    <button id="${DOM_IDS.ONBOARDING_NEXT}" class="${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_PRIMARY}">${getLabel('onboarding.next')} <span aria-hidden="true">➡</span></button>
                 </div>
                 <span class="onboarding-step-indicator"></span>
             </div>
@@ -842,7 +998,7 @@ export class OnboardingManager {
         } else if (appState?.isReady?.()) {
             appState.update(state => {
                 state.settings.onboardingCompleted = true;
-            }, true);
+            }, true, { system: true });
         } else {
             console.warn('⚠️ AppState not ready - onboarding flag not persisted');
         }
@@ -1157,6 +1313,11 @@ export class OnboardingManager {
 
         // A first-run landing still waiting to put the cursor in Add task.
         this._stopAddTaskFocusWait();
+
+        // The Home View welcome's watch for windows opening over it, and the
+        // tour offer's wait for them to close.
+        this._stopHomeViewWelcomeWatch();
+        this._stopTourOfferWatch();
 
         // First-run welcome banner — remove DOM + listener if still mounted
         this._hideFirstRunWelcome?.();

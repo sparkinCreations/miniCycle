@@ -20,7 +20,8 @@
 
 import { createDIModule, required, optional } from '../core/diBase.js';
 import { getDefaultPriorityLevel, getLevelColor } from '../utils/priorityLevel.js';
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, FONT_SIZE, DEFAULT_PRIORITY_SWATCHES, ROUTINE_OPEN_VIEW, EVENTS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, UI_TIMEOUTS, FONT_SIZE, DEFAULT_PRIORITY_SWATCHES, ROUTINE_OPEN_VIEW, TIME_FORMAT, EVENTS } from '../core/constants.js';
+import { getStoredTimeFormat, applyTimeFormat, isTimeFormat } from '../utils/timeFormat.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { isValidHex, normalizeFontSize } from '../utils/styleValidators.js';
 import { loadPanelVisibility } from './panelVisibilityHelpers.js';
@@ -31,6 +32,9 @@ import { getRoutine, getActiveRoutineId, getActiveRoutine, getRoutineOpenView } 
 import { getIcon } from '../utils/icons.js';
 // The resets plugins offer in Reset Options (Task Timer's Clear Timer History).
 import { getPluginResets, getPluginReset } from './pluginResetRegistry.js';
+// Where an added plugin's switch is offered; Settings → Plugins draws the SETTINGS ones.
+import { PLUGIN_RESULT, PLUGIN_SETTING_PLACES, PLUGIN_SETTING_TYPES } from '../other/pluginCatalog.js';
+import { openCountdownDialog, formatLength } from './countdownDialog.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -61,7 +65,10 @@ const di = createDIModule('SettingsUIManager', {
     startGuidedTour: optional(null),
     trackAction: optional(null),
     showSettingsTourNotification: optional(null),
-    hasActiveNotifications: optional(null)
+    hasActiveNotifications: optional(null),
+    // Accessor for the plugin controller (other/pluginController.js), a later
+    // phase: read only when the modal opens, for added plugins' switches.
+    pluginController: optional(null)
 });
 
 /** @type {{AppState: Object, showNotification: Function, safeAddEventListener: Function, hideMainMenu: Function|null, setupDarkModeToggle: Function|null, setupQuickDarkToggle: Function|null, updateMoveArrowsVisibility: Function|null, toggleHoverTaskOptions: Function|null, refreshTaskListUI: Function|null, organizeCompletedTasks: Function|null, resetDefaultRecurringSettings: Function|null, trackAction: Function|null}} */
@@ -130,6 +137,171 @@ function renderPluginResets() {
     container.hidden = parts.length === 0;
 }
 
+/**
+ * The added plugins' settings offered in Settings → Plugins
+ * (PLUGIN_SETTING_PLACES.SETTINGS): Task Timer's Default Timer Length,
+ * Timer Also Starts the Stopwatch, Start the Next Task Automatically. None
+ * while no plugin is added.
+ * @returns {Array<{plugin: Object, setting: Object}>}
+ */
+function getSettingsPluginSettings() {
+    const controller = _deps.pluginController?.();
+    if (!controller) return [];
+    const routineId = getActiveRoutineId(_deps.AppState().get());
+    const found = [];
+    controller.listPlugins(routineId).forEach(plugin => {
+        if (!plugin.added) return;
+        plugin.settings.forEach(setting => {
+            if (setting.place === PLUGIN_SETTING_PLACES.SETTINGS) found.push({ plugin, setting });
+        });
+    });
+    return found;
+}
+
+/**
+ * Draw the added plugins' settings into Settings → Plugins, from the stored
+ * choices, as the app's own switches are drawn (a toggle, its name and the
+ * line under it; a length, a button showing it). The whole Plugins section
+ * is hidden while there is none. Built with
+ * textContent: the names are labels, but nothing here needs HTML.
+ */
+function renderPluginSettings() {
+    const group = document.getElementById(DOM_IDS.SETTINGS_PLUGIN_GROUP);
+    const host = document.getElementById(DOM_IDS.SETTINGS_PLUGIN_SETTINGS);
+    if (!group || !host) return;
+    const rows = [];
+    let lastGroup = null;
+    getSettingsPluginSettings().forEach(({ plugin, setting }) => {
+        // A plugin's settings of one part (Task Timer's Timer, or both parts)
+        // under a small heading of that part's name (catalog `groupKey`).
+        const group = setting.groupKey ? `${plugin.id}:${setting.groupKey}` : null;
+        if (group && group !== lastGroup) rows.push(pluginGroupHeading(setting));
+        lastGroup = group;
+        rows.push(pluginSettingRow(plugin, setting));
+    });
+    host.replaceChildren(...rows);
+    group.hidden = rows.length === 0;
+}
+
+/** The small heading over a plugin's settings of one part: its icon, if any, and name. */
+function pluginGroupHeading(setting) {
+    const heading = document.createElement('h4');
+    heading.className = DOM_CLASSES.SETTINGS_PLUGIN_SUBHEADING;
+    if (setting.groupIcon) {
+        const icon = document.createElement('span');
+        icon.className = DOM_CLASSES.ICON;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = getIcon(setting.groupIcon);
+        heading.appendChild(icon);
+    }
+    heading.appendChild(document.createTextNode(getLabel(setting.groupKey)));
+    return heading;
+}
+
+/** One plugin setting's row: a switch, or for a length a button showing it. */
+function pluginSettingRow(plugin, setting) {
+    const id = `settings-plugin-${plugin.id}-${setting.id}`.replace(/[^A-Za-z0-9_-]/g, '-');
+        if (setting.type === PLUGIN_SETTING_TYPES.LENGTH) return pluginLengthRow(plugin, setting, id);
+        const row = document.createElement('label');
+        row.className = DOM_CLASSES.SETTINGS_OPTION;
+        const toggle = document.createElement('span');
+        toggle.className = DOM_CLASSES.TOGGLE_SWITCH;
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.id = id;
+        input.name = id;
+        input.checked = setting.value === true;
+        input.dataset.pluginId = plugin.id;
+        input.dataset.pluginSetting = setting.id;
+        input.setAttribute('aria-describedby', `${id}-desc`);
+        const slider = document.createElement('span');
+        slider.className = DOM_CLASSES.TOGGLE_SLIDER;
+        toggle.append(input, slider);
+        row.append(toggle, settingText(setting, id));
+        return row;
+}
+
+/** A setting's name and the line under it, stacked (.settings-option-text). */
+function settingText(setting, id) {
+    const text = document.createElement('span');
+    text.className = DOM_CLASSES.SETTINGS_OPTION_TEXT;
+    const name = document.createElement('span');
+    name.textContent = getLabel(setting.labelKey);
+    const desc = document.createElement('span');
+    desc.className = DOM_CLASSES.SETTINGS_DESC;
+    desc.id = `${id}-desc`;
+    desc.textContent = getLabel(setting.descriptionKey);
+    text.append(name, desc);
+    return text;
+}
+
+/**
+ * A plugin's length setting (Task Timer's Default Timer Length): in the
+ * switch's place, a button that shows the length and opens the Edit timer
+ * window (onPluginLengthClick); then its name and line, as a switch has.
+ */
+function pluginLengthRow(plugin, setting, id) {
+    const row = document.createElement('div');
+    row.className = `${DOM_CLASSES.SETTINGS_OPTION} ${DOM_CLASSES.SETTINGS_OPTION_LENGTH}`;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.id = id;
+    button.className = `${DOM_CLASSES.BTN} ${DOM_CLASSES.BTN_SECONDARY} ${DOM_CLASSES.BTN_SM}`;
+    button.dataset.pluginId = plugin.id;
+    button.dataset.pluginSettingLength = setting.id;
+    const time = formatLength(setting.value);
+    button.textContent = time;
+    button.setAttribute('aria-label', getLabel('settings.pluginLengthAria', { vars: { name: getLabel(setting.labelKey), time } }));
+    button.setAttribute('aria-describedby', `${id}-desc`);
+    row.append(button, settingText(setting, id));
+    return row;
+}
+
+/**
+ * A length setting's button: the Edit timer window, at its length now. The
+ * chosen length is stored (pluginController.setSetting) and the row redrawn;
+ * focus goes back to the redrawn button.
+ * @param {Event} event
+ */
+async function onPluginLengthClick(event) {
+    const button = event.target instanceof Element ? event.target.closest(DOM_SELECTORS.PLUGIN_SETTING_LENGTH_BUTTON) : null;
+    if (!button) return;
+    const { pluginId, pluginSettingLength: settingId } = button.dataset;
+    const found = getSettingsPluginSettings().find(({ plugin, setting }) => plugin.id === pluginId && setting.id === settingId);
+    if (!found) return;
+    const { setting } = found;
+    const seconds = await openCountdownDialog({ taskText: getLabel(setting.labelKey), seconds: setting.value, hintKey: setting.hintKey || undefined });
+    if (seconds === null) return;
+    const controller = _deps.pluginController?.();
+    const wanted = Math.min(Math.max(seconds, setting.min), setting.max);
+    const result = controller ? await controller.setSetting(pluginId, settingId, wanted) : PLUGIN_RESULT.NOT_SAVED;
+    if (result !== PLUGIN_RESULT.OK) {
+        _deps.showNotification(getLabel('notify.pluginNotSaved'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
+        return;
+    }
+    renderPluginSettings();
+    document.getElementById(button.id)?.focus({ preventScroll: true });
+}
+
+/**
+ * Store a plugin switch the user flipped. The plugin hears about it as a
+ * state change (pluginController.setSetting). If it could not be stored, the
+ * switch goes back and says so.
+ * @param {Event} event
+ */
+async function onPluginSettingChange(event) {
+    const input = event.target instanceof Element ? event.target.closest(DOM_SELECTORS.PLUGIN_SETTING_INPUT) : null;
+    if (!input) return;
+    const wanted = input.checked;
+    const controller = _deps.pluginController?.();
+    const result = controller
+        ? await controller.setSetting(input.dataset.pluginId, input.dataset.pluginSetting, wanted)
+        : PLUGIN_RESULT.NOT_SAVED;
+    if (result === PLUGIN_RESULT.OK) return;
+    input.checked = !wanted;
+    _deps.showNotification(getLabel('notify.pluginNotSaved'), 'error', UI_TIMEOUTS.NOTIFICATION_LONG);
+}
+
 /** A plugin's reset: ask with its wording, then let the plugin do it. */
 function onPluginResetClick(event) {
     const button = event.target instanceof Element ? event.target.closest(DOM_SELECTORS.PLUGIN_RESET_BUTTON) : null;
@@ -169,6 +341,7 @@ function onPluginResetClick(event) {
  * @private - Only for testing purposes
  */
 export function _resetForTesting() {
+    _openSettings = null;
     _initialized.settingsMenu = false;
     _initialized.moveArrowsToggle = false;
     _initialized.threeDotsToggle = false;
@@ -184,6 +357,7 @@ export function _resetForTesting() {
     _initialized.highContrastToggle = false;
     _initialized.fontSizeSelect = false;
     _initialized.routineOpenViewRadios = false;
+    _initialized.timeFormatSelect = false;
     _initialized.singleKeyShortcutsToggle = false;
     _initialized.confirmUncheckedCycleToggle = false;
     _initialized.soundEffectsToggle = false;
@@ -191,6 +365,7 @@ export function _resetForTesting() {
     _initialized.scrollToNewTaskToggle = false;
     _initialized.scrollOnLoadToggle = false;
     _initialized.notificationsToggle = false;
+    _initialized.newRoutineBarToggles = false;
 }
 
 // ============================================================================
@@ -213,6 +388,7 @@ const _initialized = {
     highContrastToggle: false,
     fontSizeSelect: false,
     routineOpenViewRadios: false,
+    timeFormatSelect: false,
     singleKeyShortcutsToggle: false,
     confirmUncheckedCycleToggle: false,
     soundEffectsToggle: false,
@@ -220,7 +396,55 @@ const _initialized = {
     scrollToNewTaskToggle: false,
     scrollOnLoadToggle: false,
     notificationsToggle: false,
+    newRoutineBarToggles: false,
 };
+
+/** The open handler setupSettingsMenu() built; null until it has run. */
+let _openSettings = null;
+
+/**
+ * Open Settings, optionally on one section: expanded (the others closed when
+ * sections are exclusive), in view, focus on its header — the Plugins
+ * window's Settings button. Its plugin switches are scrolled into view too.
+ * @param {Object} [options]
+ * @param {string} [options.section] - One of SETTINGS_SECTIONS
+ * @returns {boolean} False when the modal could not be opened
+ */
+export function openSettingsModal({ section } = {}) {
+    if (!_openSettings) return false;
+    _openSettings();
+    if (section) revealSettingsSection(section);
+    return true;
+}
+
+function revealSettingsSection(name) {
+    const target = document.querySelector(DATA_SELECTORS.settingsSectionByName(name));
+    if (!target) return;
+    setSectionExpanded(target, true, {
+        siblings: [...document.querySelectorAll(DOM_SELECTORS.SETTINGS_SECTION_COLLAPSIBLE)],
+        headerSelector: DOM_SELECTORS.SETTINGS_SECTION_HEADER,
+        exclusive: usesExclusiveSections(_deps.AppState().get()?.settings)
+    });
+    saveSettingsCollapsedStates();
+    const header = target.querySelector(DOM_SELECTORS.SETTINGS_SECTION_HEADER);
+    header?.focus({ preventScroll: true, focusVisible: false });
+    // Scrolled once the section has opened: while it animates its content is
+    // still short, and the plugins' switches would be left below the fold.
+    // Once, on the first of transitionend or the fallback (0ms transitions
+    // under reduced motion fire no transitionend).
+    const plugins = target.querySelector(`#${DOM_IDS.SETTINGS_PLUGIN_GROUP}:not([hidden])`);
+    let scrolled = false;
+    let fallback = null;
+    const reveal = () => {
+        if (scrolled) return;
+        scrolled = true;
+        clearTimeout(fallback);
+        target.removeEventListener('transitionend', reveal);
+        (plugins || target).scrollIntoView({ block: 'nearest' });
+    };
+    target.addEventListener('transitionend', reveal);
+    fallback = setTimeout(reveal, UI_TIMEOUTS.TRANSITION_FALLBACK);
+}
 
 function replaceStoredEventListener(element, event, key, handler, options) {
     if (!element) return;
@@ -266,7 +490,7 @@ export function setupSettingsMenu() {
     const isNativeDialog = typeof settingsModal.showModal === 'function';
 
     const openSettings = (event) => {
-        event.stopPropagation();
+        event?.stopPropagation();
         // Retry any toggle whose setup could not finish earlier.
         //
         // settingsManager.init() calls initAllToggles() exactly ONCE, gated on
@@ -290,8 +514,10 @@ export function setupSettingsMenu() {
         // Re-entrant via setupSettingsMenu(), which is already latched by the time
         // this handler can run, so that call returns immediately.
         initAllToggles();
-        // Plugins come and go while the app runs: draw their resets afresh.
+        // Plugins come and go while the app runs: draw their resets and
+        // switches afresh.
         renderPluginResets();
+        renderPluginSettings();
         // Re-apply section state on every open, not just at setup. In accordion
         // mode the modal must open fully collapsed each time; setting it up once
         // meant the second open still showed whatever was left expanded.
@@ -325,6 +551,13 @@ export function setupSettingsMenu() {
 
     if (openSettingsBtn) {
         replaceStoredEventListener(openSettingsBtn, "click", "__miniCycleSettingsOpenClickHandler", openSettings);
+    }
+    _openSettings = openSettings;
+
+    const pluginSettings = document.getElementById(DOM_IDS.SETTINGS_PLUGIN_SETTINGS);
+    if (pluginSettings) {
+        safeAddEventListener(pluginSettings, 'change', onPluginSettingChange);
+        safeAddEventListener(pluginSettings, 'click', onPluginLengthClick);
     }
 
     const pluginResets = document.getElementById(DOM_IDS.PLUGIN_RESET_OPTIONS);
@@ -515,7 +748,7 @@ function saveSettingsCollapsedStates(sections) {
     _deps.AppState.update(state => {
         if (!state.settings) state.settings = {};
         state.settings.settingsCollapsedSections = collapsedStates;
-    });
+    }, false, { system: true });
 }
 
 /**
@@ -955,6 +1188,50 @@ export function setupScrollToNewTaskToggle() {
 }
 
 /**
+ * The two "Open the Add Task Bar on New Routines" toggles (Dec 2026): one for
+ * a routine created in Home View (settings.newRoutineInputBarHome) and one for
+ * Focus View (settings.newRoutineInputBarFocus), both on by default.
+ * routineManager reads them when it creates a routine. Synced on every open,
+ * wired once (as setupScrollToNewTaskToggle).
+ * @returns {void}
+ */
+export function setupNewRoutineBarToggles() {
+    const safeAddEventListener = _deps.safeAddEventListener;
+    if (!safeAddEventListener) return;
+    const toggles = [
+        { el: document.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME), key: 'newRoutineInputBarHome', fallback: true },
+        { el: document.getElementById(DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS), key: 'newRoutineInputBarFocus', fallback: true }
+    ].filter((t) => t.el);
+    if (toggles.length === 0) return;
+
+    const AppState = _deps.AppState();
+    const settings = AppState?.isReady?.() ? (AppState.get()?.settings || {}) : {};
+    toggles.forEach(({ el, key, fallback }) => {
+        el.checked = typeof settings[key] === 'boolean' ? settings[key] : fallback;
+    });
+
+    if (_initialized.newRoutineBarToggles) return;
+    _initialized.newRoutineBarToggles = true;
+
+    toggles.forEach(({ el, key }) => {
+        el._changeHandler = async () => {
+            const enabled = el.checked;
+            const appState = _deps.AppState();
+            if (!appState?.isReady?.()) {
+                _deps.showNotification(getLabel('notify.settingSaveFailed'), 'error');
+                el.checked = !enabled;
+                return;
+            }
+            await appState.update((state) => {
+                if (!state.settings) state.settings = {};
+                state.settings[key] = enabled;
+            }, true);
+        };
+        safeAddEventListener(el, 'change', el._changeHandler);
+    });
+}
+
+/**
  * Setup scroll on load toggle
  */
 export function setupScrollOnLoadToggle() {
@@ -1148,7 +1425,12 @@ export function setupDebugModeToggle() {
     // developer tool, so it is only offered while Debug Mode is on (Nov 2026:
     // a review called out developer tools shown to everyday users).
     const diagnosticsBtn = document.getElementById(DOM_IDS.OPEN_TESTING_MODAL);
-    const syncDiagnosticsButton = (on) => { if (diagnosticsBtn) diagnosticsBtn.hidden = !on; };
+    // Its description goes with it (the one its aria-describedby names).
+    const diagnosticsDesc = diagnosticsBtn ? document.getElementById(diagnosticsBtn.getAttribute('aria-describedby') || '') : null;
+    const syncDiagnosticsButton = (on) => {
+        if (diagnosticsBtn) diagnosticsBtn.hidden = !on;
+        if (diagnosticsDesc) diagnosticsDesc.hidden = !on;
+    };
     syncDiagnosticsButton(debugEnabled);
 
     debugModeToggle._changeHandler = () => {
@@ -1440,13 +1722,19 @@ export async function syncCurrentSettingsToStorage() {
         return;
     }
 
+    // A resync run on every menu open, not a user action: the toggles' own
+    // change handlers save the user's choices. Nothing to write when they
+    // already agree, and never an undo step — after a reload that step cleared
+    // Redo every time the menu opened (Dec 2026 review).
+    const routine = getActiveRoutine(AppState.get());
+    if (routine.autoReset === toggleAutoReset.checked && routine.deleteCheckedTasks === deleteCheckedTasks.checked) return;
     await AppState.update(state => {
         const cycle = getRoutine(state, activeCycle);
         if (cycle) {
             cycle.autoReset = toggleAutoReset.checked;
             cycle.deleteCheckedTasks = deleteCheckedTasks.checked;
         }
-    }, true);
+    }, true, { system: true });
 }
 
 /**
@@ -1682,6 +1970,63 @@ export function setupRoutineOpenViewRadios() {
     });
 }
 
+/** AppState subscription key: the applied Time Format follows the stored one. */
+const TIME_FORMAT_SUBSCRIBER_KEY = 'settingsUIManager.timeFormat';
+
+/**
+ * A stored Time Format that changed under the page — a restore, an import,
+ * another tab's save — is applied here too, and the task list's times redrawn.
+ * One function for the life of the module, so subscribing again is harmless.
+ * @param {Object} newState
+ */
+function followStoredTimeFormat(newState) {
+    if (applyTimeFormat(getStoredTimeFormat(newState))) _deps.refreshTaskListUI?.();
+}
+
+/**
+ * Display → Time Format: a dropdown showing the current choice, like Font
+ * Size (Dec 2026; three radio cards until the owner asked for this). The
+ * choice is applied to <html> (utils/timeFormat.js), which every shown time
+ * and time box reads; the head's pre-paint reader applies it before the first
+ * render. Wired once, the stored value re-read on every call (initAllToggles
+ * runs on each Settings open), so it never shows a stale choice.
+ */
+export function setupTimeFormatSelect() {
+    const select = document.getElementById(DOM_IDS.TIME_FORMAT_SELECT);
+    const state = currentSettings() ? _deps.AppState().get() : null;
+    if (state) applyTimeFormat(getStoredTimeFormat(state));
+    if (select && state) select.value = getStoredTimeFormat(state);
+
+    if (_initialized.timeFormatSelect || !select) return;
+    const safeAddEventListener = _deps.safeAddEventListener;
+    if (!safeAddEventListener) {
+        console.error('SettingsUIManager: safeAddEventListener dependency not injected');
+        return;
+    }
+    _initialized.timeFormatSelect = true;
+    // Off first: subscribe() appends, and a test reset can bring this back here.
+    _deps.AppState().unsubscribe(TIME_FORMAT_SUBSCRIBER_KEY, followStoredTimeFormat);
+    _deps.AppState().subscribe(TIME_FORMAT_SUBSCRIBER_KEY, followStoredTimeFormat);
+
+    select._changeHandler = async () => {
+        const format = isTimeFormat(select.value) ? select.value : TIME_FORMAT.AUTO;
+        const AppState = _deps.AppState();
+        if (!AppState.isReady()) {
+            _deps.showNotification(getLabel('notify.settingSaveFailed'), 'error');
+            select.value = TIME_FORMAT.AUTO;
+            return;
+        }
+        await AppState.update(next => {
+            if (!next.settings) next.settings = {};
+            // Absent means Automatic: a user who goes back to it stores nothing.
+            if (format === TIME_FORMAT.AUTO) delete next.settings.timeFormat;
+            else next.settings.timeFormat = format;
+        }, true);
+        if (applyTimeFormat(format)) _deps.refreshTaskListUI?.();
+    };
+    safeAddEventListener(select, 'change', select._changeHandler);
+}
+
 /**
  * Setup notifications toggle
  * When disabled, showNotification() silently skips all notifications.
@@ -1762,6 +2107,7 @@ export function initAllToggles() {
     setupOneSectionAtATimeToggle();
     setupScrollToNewTaskToggle();
     setupScrollOnLoadToggle();
+    setupNewRoutineBarToggles();
     setupDebugModeToggle();
     setupResetRecurringButton();
     setupResetAchievementProgressButton();
@@ -1771,6 +2117,7 @@ export function initAllToggles() {
     setupHighContrastToggle();
     setupFontSizeSelect();
     setupRoutineOpenViewRadios();
+    setupTimeFormatSelect();
     setupSingleKeyShortcutsToggle();
     setupConfirmUncheckedCycleToggle();
     setupSoundEffectsToggle();

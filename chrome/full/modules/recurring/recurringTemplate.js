@@ -32,6 +32,7 @@
 import { DEFAULT_RECURRING_DELETE_SETTINGS } from '../core/constants.js';
 import { isPriorityLevel, getPriorityLevel } from '../utils/priorityLevel.js';
 import { autoClearFields, getAutoClear } from '../utils/cycleMode.js';
+import { normalizeTaskPlugins, taskPluginFields } from '../utils/pluginData.js';
 
 /** Schema stamp for template records. Bump only alongside a migration. */
 export const RECURRING_TEMPLATE_SCHEMA_VERSION = 2;
@@ -41,11 +42,13 @@ export const RECURRING_TEMPLATE_SCHEMA_VERSION = 2;
  * instance is in the list and set NOT to clear in the current mode (the 📌
  * state you get by switching off "Clear on Reset" / "Marked for Clearing").
  *
- * A pinned instance never leaves the list, and the watcher never spawns a
- * template whose instance is already there, so pinning already stops the
- * schedule. This makes that visible. It is DERIVED, never stored: unpinning
- * ends it with nothing to clear, and it follows the per-mode autoClear key, so
- * a task pinned in a cycle mode is not pinned in To-Do unless set there too.
+ * A pinned instance never leaves the list. Until Dec 2026 that always stopped
+ * its schedule, since the watcher never spawns a template whose instance is
+ * there; now the watcher unchecks it when due instead (uncheckWhenDue), and
+ * only a task with that switched off is held — see getRecurringPauseState.
+ * It is DERIVED, never stored: unpinning ends it with nothing to clear, and it
+ * follows the per-mode autoClear key, so a task pinned in a cycle mode is not
+ * pinned in To-Do unless set there too.
  *
  * @param {Object|null|undefined} routine
  * @param {string} templateId - the template's id, which its instance shares
@@ -64,8 +67,10 @@ export function isRecurringPinned(routine, templateId) {
  *              reads as a normal pause; unpin, and it stays paused until the
  *              user resumes it.
  *   'pinned' — not paused by the user, but pinned to the list (see
- *              isRecurringPinned). Unpinning ends it on its own; the resume
- *              control is shown inactive, because there is no pause to undo.
+ *              isRecurringPinned) with Uncheck when due switched off, so the
+ *              pin holds the schedule. Unpinning ends it on its own; the
+ *              resume control is shown inactive, because there is no pause to
+ *              undo. With Uncheck when due on (the default) a pin is not a pause.
  *   null     — neither.
  *
  * Resuming a 'manual' pause while pinned clears the user's pause; the panel
@@ -78,7 +83,11 @@ export function isRecurringPinned(routine, templateId) {
 export function getRecurringPauseState(routine, template) {
     if (!template) return null;
     if (template.paused === true) return 'manual';
-    return isRecurringPinned(routine, template.id) ? 'pinned' : null;
+    // Dec 2026 (the owner's call): a pin no longer pauses. A pinned task is
+    // unchecked when due (recurringWatcher); only one with Uncheck when due
+    // switched off still has its schedule held by the pin, as before.
+    const holdsSchedule = template.recurringSettings?.uncheckWhenDue === false;
+    return holdsSchedule && isRecurringPinned(routine, template.id) ? 'pinned' : null;
 }
 
 /**
@@ -101,6 +110,7 @@ export function getRecurringPauseState(routine, template) {
  * @param {string|null} [fields.dueTime=null] - "HH:MM"; only kept beside a dueDate
  * @param {'high'|'medium'|'low'|null} [fields.priority=null] - Priority level
  * @param {boolean} [fields.remindersEnabled=false]
+ * @param {Object|null} [fields.plugins=null] - Plugins' per-task values (task.plugins), carried to the tasks it brings back
  * @param {Object|null} [fields.autoClear=null] - Per-mode clear map; defaults to the recurring preset
  * @param {number} [fields.occurrenceCount=0]
  * @param {number|null} [fields.lastTriggeredTimestamp=null]
@@ -117,6 +127,7 @@ export function buildRecurringTemplate({
     dueTime = null,
     priority = null,
     remindersEnabled = false,
+    plugins = null,
     autoClear = null,
     occurrenceCount = 0,
     lastTriggeredTimestamp = null,
@@ -144,6 +155,7 @@ export function buildRecurringTemplate({
         dueTime: dueDate ? (dueTime || null) : null,
         priority: isPriorityLevel(priority) ? priority : null,
         remindersEnabled,
+        ...taskPluginFields({ plugins }),
         ...autoClearFields({ settings: autoClear, defaults: DEFAULT_RECURRING_DELETE_SETTINGS }),
         occurrenceCount,
         lastTriggeredTimestamp,
@@ -167,7 +179,7 @@ export function buildRecurringTemplate({
  * Pure: mutates the draft routine inside an AppState.update producer.
  * @param {Object|null|undefined} routine - draft routine
  * @param {string} taskId
- * @param {{text?: string, dueDate?: string|null, dueTime?: string|null, priority?: string|null, remindersEnabled?: boolean}} fields
+ * @param {{text?: string, dueDate?: string|null, dueTime?: string|null, priority?: string|null, remindersEnabled?: boolean, plugins?: Object|null}} fields
  * @param {{dryRun?: boolean}} [options] - dryRun only reports whether anything differs
  * @returns {boolean} true when a template exists and at least one field differed
  */
@@ -190,6 +202,18 @@ export function syncTemplateFromTask(routine, taskId, fields, { dryRun = false }
     }
     if ('priority' in fields) put('priority', isPriorityLevel(fields.priority) ? fields.priority : null);
     if ('remindersEnabled' in fields) put('remindersEnabled', fields.remindersEnabled === true);
+    // Plugins' per-task values (Dec 2026, Task Timer's countdown length):
+    // compared as data, written as the checked section or removed.
+    if ('plugins' in fields) {
+        const next = normalizeTaskPlugins(fields.plugins);
+        if (JSON.stringify(normalizeTaskPlugins(template.plugins)) !== JSON.stringify(next)) {
+            if (!dryRun) {
+                if (next) template.plugins = next;
+                else delete template.plugins;
+            }
+            changed = true;
+        }
+    }
     return changed;
 }
 
@@ -213,7 +237,8 @@ export function healTemplatesFromTasks(routine, { dryRun = false } = {}) {
             dueDate: task.dueDate,
             dueTime: task.dueTime,
             priority: getPriorityLevel(task),
-            remindersEnabled: task.remindersEnabled === true
+            remindersEnabled: task.remindersEnabled === true,
+            plugins: task.plugins || null
         }, { dryRun });
         if (differed) healed++;
     }

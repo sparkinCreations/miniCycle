@@ -37,6 +37,9 @@ export const PLUGIN_EVENT = Object.freeze({
     CYCLE_UNCOMPLETED: 'cycleUncompleted',
     // The routine moved between Auto Cycle, Manual Cycle and To-Do (utils/cycleMode.js getCycleMode).
     ROUTINE_MODE_CHANGED: 'routineModeChanged',
+    // The routine's vocabulary theme changed (routine.theme): its words did too
+    // ("cycle" → "check-in"), so a plugin redraws what it labelled with them.
+    ROUTINE_THEME_CHANGED: 'routineThemeChanged',
     ROUTINE_REMOVED: 'routineRemoved',
     // A routine written over in place: same id, a new createdAt (an import's
     // Replace, cycleImportManager). Its tasks are a different list now, so no
@@ -99,9 +102,21 @@ function allCompleted(tasks) {
 }
 
 /**
+ * A task's name, for the events that end its part in a cycle (taskRemoved,
+ * taskUncompleted): the Task Timer lists the tasks a cycle did, timed or not
+ * (Dec 2026). Plain text, never markup.
+ * @param {Object} task
+ * @returns {string}
+ */
+function taskText(task) {
+    return typeof task?.text === 'string' ? task.text : '';
+}
+
+/**
  * Emit one routine's task and cycle events, in the documented order:
  * taskRemoved → taskCompleted / taskUncompleted → taskAdded →
- * allTasksCompleted → cycleCompleted / cycleUncompleted → routineModeChanged.
+ * allTasksCompleted → cycleCompleted / cycleUncompleted → routineModeChanged
+ * → routineThemeChanged.
  * Each of them carries `mode`: the routine's mode after the update.
  * @param {string} routineId
  * @param {Object} before - The routine before the update
@@ -117,7 +132,7 @@ function diffRoutine(routineId, before, after, emit) {
 
     for (const [taskId, task] of oldTasks) {
         if (!newTasks.has(taskId)) {
-            emitHere(PLUGIN_EVENT.TASK_REMOVED, { routineId, taskId, wasCompleted: task.completed === true });
+            emitHere(PLUGIN_EVENT.TASK_REMOVED, { routineId, taskId, wasCompleted: task.completed === true, text: taskText(task) });
         }
     }
 
@@ -127,7 +142,7 @@ function diffRoutine(routineId, before, after, emit) {
         const was = prev.completed === true;
         const is = task.completed === true;
         if (!was && is) emitHere(PLUGIN_EVENT.TASK_COMPLETED, { routineId, taskId });
-        else if (was && !is) emitHere(PLUGIN_EVENT.TASK_UNCOMPLETED, { routineId, taskId });
+        else if (was && !is) emitHere(PLUGIN_EVENT.TASK_UNCOMPLETED, { routineId, taskId, text: taskText(task) });
     }
 
     for (const taskId of newTasks.keys()) {
@@ -150,6 +165,14 @@ function diffRoutine(routineId, before, after, emit) {
     if (mode !== fromMode) {
         emitHere(PLUGIN_EVENT.ROUTINE_MODE_CHANGED, { routineId, fromMode });
     }
+
+    // The stored values, not the resolved theme: a routine without its own
+    // theme follows settings.defaultTheme, and only a change to the routine's
+    // own is this routine's event (Dec 2026 review: the timer strip kept the
+    // old theme's word until something else redrew it).
+    if (after.theme !== before.theme) {
+        emitHere(PLUGIN_EVENT.ROUTINE_THEME_CHANGED, { routineId, fromTheme: before.theme ?? null });
+    }
 }
 
 /**
@@ -171,8 +194,9 @@ function wasReplaced(before, after) {
  *      (a routine written over in place gives routineReplaced instead):
  *      taskRemoved → taskCompleted / taskUncompleted → taskAdded →
  *      allTasksCompleted → cycleCompleted / cycleUncompleted → routineModeChanged
+ *      → routineThemeChanged
  *      (each with `mode`, the routine's mode after the update;
- *      routineModeChanged also has `fromMode`)
+ *      routineModeChanged also has `fromMode`, routineThemeChanged `fromTheme`)
  *   2. routineRemoved, for each routine that no longer exists
  *   3. routineSwitched, if the active routine changed
  *

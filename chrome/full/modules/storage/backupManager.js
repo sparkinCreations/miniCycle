@@ -16,6 +16,8 @@
 import { createDIModule, required } from '../core/diBase.js';
 import { STORAGE_KEYS, INTERVALS, APP_VERSION, SCHEMA, BACKUP_TRIGGERS } from '../core/constants.js';
 import { getRoutines } from '../utils/cycleMode.js';
+import { getLabel } from '../labels/labelResolver.js';
+import { formatDateTime } from '../utils/timeFormat.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -429,7 +431,7 @@ class BackupManager {
             const timestamp = Date.now();
             const backup = this._buildBackupRecord(currentState, 'manual', {
                 id: `manual_${timestamp}`,
-                name: name || `Manual Backup ${new Date().toLocaleString()}`,
+                name: name || getLabel('diagBackup.nameManual', { vars: { date: formatDateTime(timestamp) } }),
                 timestamp
             });
 

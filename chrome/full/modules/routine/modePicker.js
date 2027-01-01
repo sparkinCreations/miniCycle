@@ -21,7 +21,8 @@
  */
 
 import { createIconElement } from '../utils/icons.js';
-import { DOM_CLASSES, DOM_SELECTORS } from '../core/constants.js';
+import { DOM_CLASSES, DOM_SELECTORS, LABEL_BINDING } from '../core/constants.js';
+import { bindLabel } from '../labels/labelBinding.js';
 
 /** Mode value → its icon in the ICONS registry. */
 export const MODE_PICKER_ICONS = Object.freeze({
@@ -41,19 +42,23 @@ export class ModePicker {
      *   ICONS name (default: the mode icons by mode value); null draws none
      * @param {(label: string) => string} [opts.getButtonAria] - the button's
      *   accessible name for the current label (default: the label itself)
-     * @param {(mode: string) => string} [opts.getItemTitle] - an option's
-     *   tooltip (what picking it does); none when omitted
+     * @param {(mode: string) => ({key: string, themeWords?: boolean}|null)} [opts.getItemTitleLabel] -
+     *   an option's tooltip (what picking it does), as the label that draws it:
+     *   bound (labels/labelBinding.js), so a theme switch re-resolves it. It
+     *   was a finished string until Dec 2026, and kept the previous theme's
+     *   words ("Tasks automatically reset…" under Habit Tracker) until a
+     *   reload. None when omitted
      * @param {(open: boolean) => void} [opts.onOpenChange] - told each time the
      *   menu opens or closes, by any route
      */
-    constructor({ select, button, menu, getModeLabel, getModeIcon, getButtonAria, getItemTitle, onOpenChange }) {
+    constructor({ select, button, menu, getModeLabel, getModeIcon, getButtonAria, getItemTitleLabel, onOpenChange }) {
         this.select = select;
         this.button = button;
         this.menu = menu;
         this.getModeLabel = getModeLabel;
         this.getModeIcon = getModeIcon || ((mode) => MODE_PICKER_ICONS[mode] || MODE_PICKER_ICONS['auto-cycle']);
         this.getButtonAria = getButtonAria || ((label) => label);
-        this.getItemTitle = getItemTitle || null;
+        this.getItemTitleLabel = getItemTitleLabel || null;
         this.onOpenChange = onOpenChange || null;
         this._listeners = [];
         this._restoreValue = null;
@@ -117,9 +122,14 @@ export class ModePicker {
         for (const item of this._items()) {
             const text = item.querySelector(`.${DOM_CLASSES.QUICK_ACTION_TEXT}`);
             if (text) text.textContent = this.getModeLabel(item.dataset.mode);
-            const title = this.getItemTitle?.(item.dataset.mode);
-            if (title) item.title = title;
+            this._bindTitle(item, item.dataset.mode);
         }
+    }
+
+    /** An item's tooltip, as a bound label (see getItemTitleLabel). */
+    _bindTitle(item, value) {
+        const label = typeof this.getItemTitleLabel === 'function' ? this.getItemTitleLabel(value) : null;
+        if (label && typeof label.key === 'string') bindLabel(item, LABEL_BINDING.TITLE, label.key, { themeWords: label.themeWords === true });
     }
 
     _items() {
@@ -136,8 +146,7 @@ export class ModePicker {
             item.setAttribute('aria-checked', 'false');
             item.tabIndex = -1;
             item.dataset.mode = option.value;
-            const title = this.getItemTitle?.(option.value);
-            if (title) item.title = title;
+            this._bindTitle(item, option.value);
             const text = document.createElement('span');
             text.className = DOM_CLASSES.QUICK_ACTION_TEXT;
             text.textContent = this.getModeLabel(option.value);

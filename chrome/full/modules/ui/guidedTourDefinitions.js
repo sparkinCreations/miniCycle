@@ -30,7 +30,7 @@
  * otherwise silently stop a step from ever being skipped.
  */
 
-import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, DATA_SELECTORS, SETTINGS_SECTIONS } from '../core/constants.js';
 
 /**
  * Every built-in tour, as [tourId, definition] pairs.
@@ -240,6 +240,11 @@ export const TOUR_DEFINITIONS = Object.freeze([
     ['menu', {
         stateKey: 'menuTourStep',
         completeKey: 'menuTour.complete',
+        // The menu is not a dialog, so its tour runs on the page (no
+        // containerSelector). Its PROMPT goes inside the menu, under the header
+        // row: in the page's notification spot it sat over the menu's title and
+        // first row, and stayed on screen after the menu closed (Dec 2026 review).
+        promptContainer: { selector: '#' + DOM_IDS.MAIN_MENU, afterSelector: '#' + DOM_IDS.MAIN_MENU_HEADER_ROW },
         steps: [
             {
                 targetType: 'selector',
@@ -276,37 +281,37 @@ export const TOUR_DEFINITIONS = Object.freeze([
         steps: [
             {
                 targetType: 'selector',
-                target: DATA_SELECTORS.settingsSectionByName('display'),
+                target: DATA_SELECTORS.settingsSectionByName(SETTINGS_SECTIONS.DISPLAY),
                 messageKey: 'settingsTour.step1',
                 position: 'auto'
             },
             {
                 targetType: 'selector',
-                target: DATA_SELECTORS.settingsSectionByName('accessibility'),
+                target: DATA_SELECTORS.settingsSectionByName(SETTINGS_SECTIONS.ACCESSIBILITY),
                 messageKey: 'settingsTour.step2',
                 position: 'auto'
             },
             {
                 targetType: 'selector',
-                target: DATA_SELECTORS.settingsSectionByName('behavior'),
+                target: DATA_SELECTORS.settingsSectionByName(SETTINGS_SECTIONS.BEHAVIOR),
                 messageKey: 'settingsTour.step3',
                 position: 'auto'
             },
             {
                 targetType: 'selector',
-                target: DATA_SELECTORS.settingsSectionByName('data'),
+                target: DATA_SELECTORS.settingsSectionByName(SETTINGS_SECTIONS.DATA),
                 messageKey: 'settingsTour.step4',
                 position: 'auto'
             },
             {
                 targetType: 'selector',
-                target: DATA_SELECTORS.settingsSectionByName('reset'),
+                target: DATA_SELECTORS.settingsSectionByName(SETTINGS_SECTIONS.RESET),
                 messageKey: 'settingsTour.step5',
                 position: 'auto'
             },
             {
                 targetType: 'selector',
-                target: DATA_SELECTORS.settingsSectionByName('advanced'),
+                target: DATA_SELECTORS.settingsSectionByName(SETTINGS_SECTIONS.ADVANCED),
                 messageKey: 'settingsTour.step6',
                 position: 'auto'
             }

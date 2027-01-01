@@ -56,7 +56,7 @@
        5. boot-failure failsafe
        6. version-mismatch check + cache-clear interstitial
        7. modulepreload injection (map-aware, bare hashed URLs)
-       8. pre-paint settings reader (single parse — dark mode / a11y / app bg)
+       8. pre-paint settings reader (single parse — dark mode / a11y / time format / app bg)
        9. ES2020 syntax canary (the one post-ES5 block; alone; sets a flag)
       10. ES3 feature gate  ← must be last of the PRE-GATE sequence, alone in its block
       11. 60s load-timeout failsafe (INLINE on purpose — a load-failure net
@@ -96,7 +96,7 @@
 
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="status-bar-style-meta">
 
-<meta name="app-version" content="2.723">
+<meta name="app-version" content="2.762">
 
 <!-- CSP is served via HTTP header in netlify.toml (production) -->
 <!-- No <meta> CSP tag needed — Netlify headers handle it, and omitting it here allows local HTTP dev servers -->
@@ -149,17 +149,17 @@
          light mode / full motion / default background on every load.
      ═══════════════════════════════════════════════════════════════════════════ -->
 
-<link rel="preload" href="styles/main.css?v=2.723" as="style">
-<link rel="preload" href="styles/base/variables.css?v=2.723" as="style">
-<link rel="preload" href="styles/base/reset.css?v=2.723" as="style">
-<link rel="preload" href="styles/layout/app-container.css?v=2.723" as="style">
-<link rel="preload" href="styles/layout/header.css?v=2.723" as="style">
-<link rel="preload" href="styles/components/task-list.css?v=2.723" as="style">
+<link rel="preload" href="styles/main.css?v=2.762" as="style">
+<link rel="preload" href="styles/base/variables.css?v=2.762" as="style">
+<link rel="preload" href="styles/base/reset.css?v=2.762" as="style">
+<link rel="preload" href="styles/layout/app-container.css?v=2.762" as="style">
+<link rel="preload" href="styles/layout/header.css?v=2.762" as="style">
+<link rel="preload" href="styles/components/task-list.css?v=2.762" as="style">
 
 <!-- Async CSS loading - doesn't block render, app starts with inline critical CSS -->
-<link rel="stylesheet" href="styles/main.css?v=2.723" media="print" id="async-main-css">
+<link rel="stylesheet" href="styles/main.css?v=2.762" media="print" id="async-main-css">
 <script src="ext-boot/02.js"></script>
-<noscript><link rel="stylesheet" href="styles/main.css?v=2.723"></noscript>
+<noscript><link rel="stylesheet" href="styles/main.css?v=2.762"></noscript>
 <!-- [chrome-ext build] removed PWA manifest link -->
 
 <!-- ═══════════════════════════════════════════════════════════════════════════
@@ -170,7 +170,7 @@
      ═══════════════════════════════════════════════════════════════════════════ -->
 
 <!-- version.js MUST load synchronously BEFORE modulepreloads to set globalThis.APP_VERSION -->
-<script src="./version.js?v=2.723"></script>
+<script src="./version.js?v=2.762"></script>
 
 <!-- Build version = the version baked into THIS HTML document (the meta tag
      above). It is the honest "what am I actually running" signal. By contrast,
@@ -278,7 +278,7 @@
      'feature-gate'. Keep the gate in its own block. (Fixed Jul 2026.)
      ═══════════════════════════════════════════════════════════════════════════ -->
 <script src="ext-boot/10.js"></script>
-    <script src="boot-sw.js?v=2.723" defer></script>
+    <script src="boot-sw.js?v=2.762" defer></script>
 
 
 
@@ -599,7 +599,7 @@
                     <button id="clear-mini-cycle-tasks" title="Uncheck all tasks in this routine"><i class="fas fa-eraser"></i>Uncheck All</button>
                     <button id="delete-all-mini-cycle-tasks" title="Delete all tasks in this routine"><i class="fas fa-trash"></i>Delete All</button>
                     <button id="open-reminders-modal" title="Configure reminders and notifications"><i class="fas fa-bell"></i>Reminders</button>
-                    <button id="menu-toggle-input-bar" title="Show or hide the task input bar"><i class="fas fa-edit"></i><span id="menu-toggle-input-bar-text">Add Tasks</span></button>
+                    <button id="menu-toggle-input-bar" title="Open the add-task bar and start typing"><i class="fas fa-edit"></i><span id="menu-toggle-input-bar-text">Add Tasks</span></button>
                     <button id="menu-task-options" title="Customize task option buttons"><span class="icon-text">+/-</span>Task Options</button>
                     <button id="open-recurring-panel" title="Manage recurring tasks"><i class="fas fa-repeat"></i>Recurring</button>
                 </div>
@@ -778,14 +778,20 @@
                 <p id="reminders-bell-note" class="settings-warning reminders-bell-note">Reminders only cover tasks with the 🔔 button on.</p>
         
                 <label class="settings-option">
-                    <input type="checkbox" id="enableReminders" name="enableReminders" />
-                    Enable Reminders
+                    <span class="toggle-switch">
+                        <input type="checkbox" id="enableReminders" name="enableReminders" />
+                        <span class="toggle-slider"></span>
+                    </span>
+                    <span class="settings-option-text"><span>Enable Reminders</span></span>
                 </label>
                 <p id="reminders-next-summary" class="reminders-next-summary" aria-live="polite" hidden></p>
                 <div id="frequency-section">
-                    <label>
-                        <input type="checkbox" id="indefiniteCheckbox" name="indefiniteCheckbox" />
-                        Remind Indefinitely?
+                    <label class="settings-option">
+                        <span class="toggle-switch">
+                            <input type="checkbox" id="indefiniteCheckbox" name="indefiniteCheckbox" />
+                            <span class="toggle-slider"></span>
+                        </span>
+                        <span class="settings-option-text"><span>Remind Indefinitely?</span></span>
                     </label>
                     <div id="repeat-count-row">
                         <label for="repeatCount">Number of Times:</label>
@@ -808,9 +814,13 @@
         
                 <div>
                     <label class="settings-option">
-                        <input type="checkbox" id="dueDatesReminders" name="dueDatesReminders" />
-                        Enable Due Date Notifications
+                        <span class="toggle-switch">
+                            <input type="checkbox" id="dueDatesReminders" name="dueDatesReminders" />
+                            <span class="toggle-slider"></span>
+                        </span>
+                        <span class="settings-option-text"><span>Enable Due Date Notifications</span></span>
                     </label>
+                    <p id="due-dates-button-note" class="settings-warning reminders-switch-note">Also adds the due-date button to this routine's tasks.</p>
                     <details id="due-dates-note" class="settings-warning-details">
                         <summary class="settings-warning-summary">How these differ from task reminders</summary>
                         <p id="due-dates-note-text" class="settings-warning">Due-date notices are banners inside the app: one when miniCycle opens with overdue tasks, and one when you set a due date that is within three days. They cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the schedule below and never reach the system notification center. Only task reminders do that.</p>
@@ -818,9 +828,15 @@
                 </div>
                 <div>
                     <label class="settings-option">
-                        <input type="checkbox" id="browserNotifications" name="browserNotifications" />
-                        Browser Notifications
+                        <span class="toggle-switch">
+                            <input type="checkbox" id="browserNotifications" name="browserNotifications" />
+                            <span class="toggle-slider"></span>
+                        </span>
+                        <span class="settings-option-text"><span id="browser-notifications-name">Browser Notifications</span></span>
                     </label>
+                    <!-- Shown while a plugin that posts system notifications is
+                         added (Task Timer): reminders.js syncPluginNoticeNote. -->
+                    <p id="reminders-timer-note" class="settings-warning reminders-timer-note" hidden></p>
                     <details id="privacyNoticeDetails" class="settings-warning-details">
                         <summary class="settings-warning-summary">Privacy Notice</summary>
                         <p id="privacy-notice-text" class="settings-warning">Task names will appear in your device&#39;s notification center and may be visible to others. Ensure notifications are enabled for your browser in your OS settings.</p>
@@ -990,10 +1006,12 @@
       <hr class="theme-divider" />
 
       <div id="dark-mode-section">
-        <label class="custom-checkbox">
-          <input type="checkbox" id="darkModeToggleThemes" name="darkModeToggleThemes">
-          <span class="checkmark"></span>
-          Dark Mode <i class="fas fa-moon"></i>
+        <label class="settings-option">
+            <span class="toggle-switch">
+                <input type="checkbox" id="darkModeToggleThemes" name="darkModeToggleThemes">
+                <span class="toggle-slider"></span>
+            </span>
+            <span class="settings-option-text"><span>Dark Mode <i class="fas fa-moon" aria-hidden="true"></i></span></span>
         </label>
       </div>
   
@@ -1214,9 +1232,12 @@
         <div id="focus-task-alldone" class="focus-task-alldone hidden">
             <div id="focus-task-alldone-text" class="focus-task-alldone-text"></div>
             <div id="focus-task-alldone-hint" class="focus-task-alldone-hint"></div>
+            <button type="button" id="focus-task-alldone-action" class="btn btn-primary focus-task-alldone-action hidden"></button>
         </div>
         <div id="focus-task-celebration" class="focus-task-celebration hidden">
+            <div id="focus-task-celebration-mark" class="focus-task-celebration-mark" aria-hidden="true"></div>
             <div id="focus-task-celebration-text" class="focus-task-celebration-text"></div>
+            <div id="focus-task-celebration-summary" class="focus-task-celebration-summary"></div>
         </div>
     </div>
 </section>
@@ -1229,6 +1250,8 @@
         <label for="taskInput" class="visually-hidden" data-label-key="action.addTaskInputLabel">Add a new task</label>
         <input type="text" id="taskInput" name="taskInput" class="taskInput" placeholder="Enter a task..." title="Type a task and press Add or Enter" data-label-title-key="action.addTaskTitle" tabindex="-1">
         <button id="addTaskBtn" title="Add task" tabindex="-1" data-label-key="action.addTaskButton" data-label-title-key="action.addTask">Add</button>
+        <!-- Hides the bar: the same switch as the menus' "Hide Add Task Bar" (modeManager). -->
+        <button type="button" id="hide-task-input-btn" class="task-input-hide-btn" tabindex="-1" aria-label="Hide Add Task Bar" title="Hide Add Task Bar" data-label-aria-key="nav.hideAddTaskBar" data-label-title-key="nav.hideAddTaskBar"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="task-card-group" class="task-card-group">
     <div class="task-card">
@@ -1295,7 +1318,7 @@
                  CSS in focus-mode.css shows exactly one via body.focus-mode ×
                  body.input-bar-visible. The two focus variants are injected at
                  runtime by focusMode.js. -->
-            <div class="empty-state-hint">Press the <strong>+<span class="hint-actions-word"> Actions</span></strong> button to open the task bar and add your first task</div>
+            <div class="empty-state-hint">Press the <button type="button" class="empty-hint-plus-btn" aria-label="+ Quick actions" aria-controls="quick-actions-menu">+<span class="hint-actions-word"> Actions</span></button> button to open the task bar and add your first task</div>
             <div class="empty-state-hint-visible">Type your first task in the bar above and press Add</div>
             <!-- Completion variant: replaces the text + hint above when the routine
                  HAS tasks and all of them are complete. With the completed-tasks
@@ -1305,6 +1328,15 @@
                  by completedTasksManager.updateCount(); re-themed by themeManager. -->
             <div class="empty-state-alldone-text">All tasks complete!</div>
             <div class="empty-state-alldone-hint">Use the cycle button to start again</div>
+        </div>
+
+        <!-- Search / filter with no match (Dec 2026): shown by ui/taskSearch.js
+             while a search or filter hides every row of #taskList. After
+             #empty-state, never between it and the list: its show rule is
+             .task-list:empty + .empty-state. Text is set at runtime. -->
+        <div id="task-search-empty" class="task-search-empty" hidden>
+            <p class="task-search-empty-text"></p>
+            <button type="button" class="task-search-empty-clear">Clear search</button>
         </div>
 
         <!-- Recurring Info Link - shown when recurring templates exist -->
@@ -1484,7 +1516,7 @@
      ═══════════════════════════════════════════════════════════════════════════ -->
 
 <!-- Boot File Split (Dec 2025): Load via entrypoint which orchestrates all boot files -->
- <script type="module" src="miniCycle-main.js?v=2.723"></script>
+ <script type="module" src="miniCycle-main.js?v=2.762"></script>
 
 <script src="ext-boot/13.js"></script>
    <!-- [chrome-ext build] removed inline script: late lite-version fallback redirect -->

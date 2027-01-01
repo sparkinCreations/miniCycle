@@ -127,7 +127,11 @@ export function recordActionUsage(AppState, actionId) {
         if (qa.recent.length > MAX_RECENT) {
             qa.recent = qa.recent.slice(0, MAX_RECENT);
         }
-    });
+    // system: bookkeeping, not an undo step. Undo snapshots do not hold
+    // settings.quickActions, so as a step it reverted nothing — and after a
+    // reload (empty Undo stack, nothing to dedup against) it wiped Redo:
+    // opening Stats records a use, and Redo was gone (Dec 2026 review).
+    }, false, { system: true });
 }
 
 /**

@@ -51,10 +51,10 @@
 
 import { createDIModule, required, optional } from '../core/diBase.js';
 import { applyTaskStatusLabel } from './taskUtils.js';
-import { TASK_TIMEOUTS, UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, MILESTONES, LIMITS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
+import { TASK_TIMEOUTS, UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, MILESTONES, LIMITS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS, EVENTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
-import { themeWordVars } from '../labels/themeWords.js';
-import { areAllTasksComplete, autoClearFields, clearsCountTowardAchievements, getActiveRoutine, getActiveRoutineId, getAutoClear, getAutoClearMode, getAutoClearSettings, getCycleMode, getRoutine, getRoutines } from '../utils/cycleMode.js';
+import { cycleCompletionMessage } from '../labels/themeWords.js';
+import { areAllTasksComplete, autoClearFields, clearsCountTowardAchievements, getActiveRoutine, getActiveRoutineId, getAutoClear, getAutoClearMode, getAutoClearSettings, getCycleMode, getRoutine, getRoutines, tasksRemovedOnReset } from '../utils/cycleMode.js';
 import { replayAnimationClass } from '../utils/motionPreference.js';
 import { priorityFields } from '../utils/priorityLevel.js';
 import { renderDueDateChip } from '../utils/dueDateUtils.js';
@@ -1031,6 +1031,13 @@ export async function deleteCompletedTasksImpl(activeCycleId, cycleData, taskLis
         completeAllButton: true
     });
 
+    // Tell Focus View's Task card (it shows the clear in place of the badge).
+    if (taskIdsToDelete.length > 0) {
+        document.dispatchEvent(new CustomEvent(EVENTS.TASKS_CLEARED, {
+            detail: { routineId: activeCycleId, count: taskIdsToDelete.length }
+        }));
+    }
+
     // Show clear animation for To-Do mode
     const showClearAnimation = deps.showClearAnimation || _deps.showClearAnimation;
     if (typeof showClearAnimation === 'function') {
@@ -1188,14 +1195,18 @@ export async function handleCompleteAllTasksImpl(resetTasksFn, deps = {}) {
                 : 0;
 
             if (hasDueDates || unchecked > 0) {
-                const messageVars = { ...themeWordVars(), count: unchecked, total: tasks.length };
-                const uncheckedKey = hasDueDates ? 'modal.uncheckedCycleMessageDue' : 'modal.uncheckedCycleMessage';
+                const message = cycleCompletionMessage({
+                    removed: tasksRemovedOnReset(cycleData, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS).length,
+                    unchecked,
+                    total: tasks.length,
+                    hasDueDates
+                });
                 mergedDeps.showConfirmationModal({
                     // No title icon, on purpose (Dec 2026): the check mark it had
                     // contradicted "Not Everything Is Checked", and the title is long
                     // enough to share its line with the corner logo already.
                     title: getLabel(unchecked > 0 ? 'modal.uncheckedCycleTitle' : 'modal.resetTasksTitle'),
-                    message: unchecked > 0 ? getLabel(uncheckedKey, { vars: messageVars }) : getLabel('modal.resetTasksMessage'),
+                    message,
                     confirmText: getLabel('modal.resetTasksConfirm'),
                     cancelText: getLabel('button.cancel'),
                     callback: async (confirmed) => {

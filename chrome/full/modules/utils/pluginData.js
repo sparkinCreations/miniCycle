@@ -13,8 +13,9 @@
  *       dataVersion: number,           // the plugin's own data version (≥ 1) — independent of
  *                                      // the document's schemaVersion and the task stamp
  *       data: <any JSON>,              // opaque to everything but the plugin
- *       settings?: { <id>: boolean }   // the user's on/off choices for this plugin; absent
- *                                      // until one is changed (pluginCatalog.js lists them)
+ *       settings?: { <id>: boolean|number }  // the user's choices for this plugin: on/off, or
+ *                                      // a length in seconds; absent until one is changed
+ *                                      // (pluginCatalog.js lists them and their ranges)
  *     }
  *   }
  *
@@ -115,10 +116,16 @@ export function normalizePluginNamespace(ns) {
     return normalized;
 }
 
+/** A value a plugin setting may store: on or off, or a whole number of seconds (a length, Dec 2026). */
+const isSettingValue = (value) => typeof value === 'boolean'
+    || (Number.isInteger(value) && value >= 0 && value <= PLUGIN_STORAGE.MAX_SETTING_NUMBER);
+
 /**
- * A plugin's on/off settings as they may be stored: `{ settingId: boolean }`.
+ * A plugin's settings as they may be stored: `{ settingId: boolean|number }`.
  * Anything else in the map is dropped (a setting id is a short identifier, a
- * value is true or false), and at most PLUGIN_STORAGE.MAX_SETTINGS are kept.
+ * value is true or false or a whole number up to
+ * PLUGIN_STORAGE.MAX_SETTING_NUMBER), and at most PLUGIN_STORAGE.MAX_SETTINGS
+ * are kept. Each setting's own range is the catalog's (pluginController).
  * Which settings a plugin offers, and their defaults, are in pluginCatalog.js;
  * a stored id the catalog no longer lists is kept and simply never read.
  * @param {*} settings
@@ -131,7 +138,7 @@ export function normalizePluginSettings(settings) {
     for (const id of Object.keys(settings)) {
         if (kept >= PLUGIN_STORAGE.MAX_SETTINGS) break;
         // A setting id is held to the same rule as a plugin id: safe as an object key.
-        if (!isValidPluginId(id) || typeof settings[id] !== 'boolean') continue;
+        if (!isValidPluginId(id) || !isSettingValue(settings[id])) continue;
         out[id] = settings[id];
         kept++;
     }
@@ -143,16 +150,91 @@ export function normalizePluginSettings(settings) {
  * @param {Object|null|undefined} state
  * @param {string} pluginId
  * @param {string} settingId
- * @param {boolean} [fallback=false] - The setting's default (pluginCatalog.js)
- * @returns {boolean}
+ * @param {boolean|number} [fallback=false] - The setting's default (pluginCatalog.js)
+ * @returns {boolean|number}
  */
 export function getPluginSetting(state, pluginId, settingId, fallback = false) {
     const ns = getPluginNamespace(state, pluginId);
     const settings = ns && ns.settings && typeof ns.settings === 'object' ? ns.settings : null;
-    if (settings && Object.prototype.hasOwnProperty.call(settings, settingId) && typeof settings[settingId] === 'boolean') {
+    if (settings && Object.prototype.hasOwnProperty.call(settings, settingId) && isSettingValue(settings[settingId])) {
         return settings[settingId];
     }
-    return fallback === true;
+    return typeof fallback === 'number' ? fallback : fallback === true;
+}
+
+/**
+ * A task's plugin section (`task.plugins`, Dec 2026): what a plugin keeps ON A
+ * TASK, as part of how the routine is set up — Task Timer's countdown length:
+ *
+ *   task.plugins = { <pluginId>: <plain JSON> }
+ *
+ * Unlike a plugin's namespace (its running data: times, history), this travels
+ * with the task wherever the task goes: recurring templates and the tasks they
+ * bring back, .mcyc files, duplicates, imports, backups. It is optional and
+ * additive: a task without it is complete, an older version (or a device
+ * without the plugin) carries it untouched or skips it, and nothing core reads
+ * it. A plugin writes only its own key, through host.updateTaskData().
+ *
+ * @param {*} value
+ * @returns {Object|null} The section kept (valid plugin ids, plain JSON, within
+ *   PLUGIN_STORAGE.MAX_TASK_BYTES), or null when there is nothing to keep
+ */
+export function normalizeTaskPlugins(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const out = {};
+    let kept = 0;
+    for (const id of Object.keys(value)) {
+        if (kept >= PLUGIN_STORAGE.MAX_NAMESPACES || !isValidPluginId(id)) continue;
+        const data = value[id];
+        if (data === undefined || data === null || !isJsonSafe(data)) continue;
+        out[id] = JSON.parse(JSON.stringify(data));
+        kept++;
+    }
+    if (kept === 0) return null;
+    return JSON.stringify(out).length <= PLUGIN_STORAGE.MAX_TASK_BYTES ? out : null;
+}
+
+/**
+ * `{ plugins }` to spread into a task (or template) built from `source`, or
+ * nothing when `source` has no section to carry — so a task never gains an
+ * empty key.
+ * @param {Object|null|undefined} source - a task or template
+ * @returns {Object}
+ */
+export function taskPluginFields(source) {
+    const plugins = normalizeTaskPlugins(source && source.plugins);
+    return plugins ? { plugins } : {};
+}
+
+/**
+ * @param {Object|null|undefined} task
+ * @param {string} pluginId
+ * @returns {*} That plugin's value on the task, or null
+ */
+export function getTaskPluginData(task, pluginId) {
+    const plugins = task && task.plugins && typeof task.plugins === 'object' ? task.plugins : null;
+    return plugins && isValidPluginId(pluginId) && Object.prototype.hasOwnProperty.call(plugins, pluginId)
+        ? plugins[pluginId] : null;
+}
+
+/**
+ * Set (or with null, remove) one plugin's value on a task, in place.
+ * @param {Object} task
+ * @param {string} pluginId
+ * @param {*} data - plain JSON, or null to remove it
+ * @returns {boolean} False when it could not be kept (not plain JSON, over the size)
+ */
+export function setTaskPluginData(task, pluginId, data) {
+    if (!task || typeof task !== 'object' || !isValidPluginId(pluginId)) return false;
+    const next = { ...(normalizeTaskPlugins(task.plugins) || {}) };
+    if (data === null || data === undefined) delete next[pluginId];
+    else if (isJsonSafe(data)) next[pluginId] = JSON.parse(JSON.stringify(data));
+    else return false;
+    const kept = normalizeTaskPlugins(next);
+    if (data !== null && data !== undefined && (!kept || !Object.prototype.hasOwnProperty.call(kept, pluginId))) return false;
+    if (kept) task.plugins = kept;
+    else delete task.plugins;
+    return true;
 }
 
 /**

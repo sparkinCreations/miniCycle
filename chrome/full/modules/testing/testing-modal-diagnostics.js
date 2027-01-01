@@ -23,6 +23,7 @@ import {
     safeAddEventListenerById
 } from './testing-modal-core.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { formatDateTime } from '../utils/timeFormat.js';
 
 // ==========================================
 // BUTTON SETUP
@@ -426,7 +427,7 @@ export function showAppInfo() {
     const unknown = getLabel('diagTools.unknown');
     const version = globalThis.APP_VERSION || unknown;
     const dataLastModified = metadata.lastModified
-        ? new Date(metadata.lastModified).toLocaleString()
+        ? formatDateTime(metadata.lastModified)
         : unknown;
 
     appendToTestResults(`- ${getLabel('diagTools.appVersion', { vars: { version } })}\n`);
@@ -521,7 +522,7 @@ export function showBootTiming() {
     // placed in a rollout timeline (July 14 lesson: an Android trace arrived
     // unidentifiable mid-rollout). Time = when the trace was captured, local.
     out.push(`⏱️ ${getLabel('diagTools.bootTimingVersion', { vars: { version: globalThis.APP_VERSION || '?', cache: globalThis.CACHE_VERSION || '?' } })}`);
-    out.push(new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }));
+    out.push(formatDateTime(new Date()));
     out.push('═'.repeat(RULE_W));
     out.push(`${getLabel('diagTools.bootInteractive').padEnd(15)}${ms(timing.interactiveSinceNavigation_ms).padStart(8)}  ${sincePageOpen}`);
     out.push(`${getLabel('diagTools.bootStarted').padEnd(15)}${ms(timing.bootStartSinceNavigation_ms).padStart(8)}`);

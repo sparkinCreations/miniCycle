@@ -212,42 +212,21 @@ body.dark-mode {
     text-align: left;
 }
 
-#dark-mode-section .custom-checkbox {
-    display: flex;
-    align-items: center;
+/* Dark Mode is an on/off setting that takes effect at once, so it is the
+   same toggle row as Dark Mode in Settings (.settings-option + .toggle-switch,
+   settings.css); until Dec 2026 it was a checkbox here and a switch there.
+   This only pads the row and gives it the hover the theme rows have. */
+#dark-mode-section .settings-option {
+    margin: 0;
     padding: var(--space-3) var(--space-3-5);
-    background: transparent;
     border-radius: var(--radius-10);
-    transition: all var(--transition-fast) ease;
+    transition: background var(--transition-fast) ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
-    #dark-mode-section .custom-checkbox:hover {
+    #dark-mode-section .settings-option:hover {
         background: var(--overlay-faint);
     }
-}
-
-/* Dark mode checkbox - visible empty state */
-#dark-mode-section .custom-checkbox .checkmark {
-    width: var(--space-4-5);
-    height: var(--space-4-5);
-    border: 2px solid var(--overlay-strong);
-    border-radius: var(--radius-sm);
-    margin-right: var(--space-2-5);
-    background: var(--color-white);
-    flex-shrink: 0;
-}
-
-#dark-mode-section .custom-checkbox input:checked + .checkmark {
-    background-color: var(--theme-accent, var(--color-primary));
-    border-color: var(--theme-accent, var(--color-primary));
-}
-
-#dark-mode-section .custom-checkbox input:checked + .checkmark::after {
-    left: 4px;
-    top: 0;
-    width: 5px;
-    height: 9px;
 }
 
 .theme-locked {

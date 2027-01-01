@@ -122,7 +122,7 @@ export const DEFAULT_LABELS = deepFreeze({
         deleteAllMenu:        'Delete All',
         deleteAllTitle:       'Delete all tasks in this routine',
         clearCompletedTasks:  'Clear Completed Tasks',
-        markTaskComplete:     'Mark task "{name}" as complete',
+        markTaskComplete:     'Mark {taskOne} "{name}" as complete',   // theme nouns: a screen reader said "task" under Habit Tracker until Dec 2026
         taskItemLabel:        '{name}, {status}',
         taskItemRecurring:    '{name}, {status}, recurring',
         searchTasks:          'Search {taskWord}',
@@ -241,8 +241,12 @@ export const DEFAULT_LABELS = deepFreeze({
         pluginNotAdded:           'Not added',
         pluginShowInRoutine:      'Show in this routine',
         pluginHowItWorks:         'How it works',
+        // A plugin's settings live where the app's own of their kind are:
+        // Settings for what it does, Personalization → Layout for what shows.
         pluginSettings:           'Settings',
-        pluginSettingsAria:       'Open {name} settings in Personalization',
+        pluginSettingsAria:       'Open {name} settings in Settings',
+        pluginLayout:             'Layout',
+        pluginLayoutAria:         'Open {name} layout settings in Personalization',
         pluginIntroPosition:      '{current} of {total}',
         // The introduction as an offer, shown once to a returning user who has
         // not added the plugin (ui/pluginAnnouncement.js): the line under the
@@ -270,8 +274,71 @@ export const DEFAULT_LABELS = deepFreeze({
         // History, the Timer Strip setting) keep the plain words (Dec 2026).
         taskTimerDescription:     'Track elapsed time for your routine and individual {taskWord}.',
         // The task button.
-        taskTimerStart:           'Start timer',
-        taskTimerPause:           'Pause timer',
+        // The Stopwatch (Dec 2026: the timer's one button until the countdown
+        // Timer came; it said "Start timer").
+        taskTimerStart:           'Start stopwatch',
+        taskTimerPause:           'Pause stopwatch',
+        // The timer's task buttons as Customize Task Buttons lists them, per routine.
+        taskTimerStopwatch:       'Stopwatch',
+        taskTimerStopwatchDescription: 'Times a {taskOne} as you do it: press play and it counts up.',
+        taskTimerTimer:           'Timer',
+        taskTimerTimerDescription: 'Press the hourglass on a {taskOne} to give it a countdown with its own play button, and get told when time is up.',
+        taskTimerAddTimer:        'Add timer',
+        taskTimerRemoveTimer:     'Remove timer',
+        // With it, how to change it later: the time itself edits it (Dec 2026).
+        taskTimerAdded:           { touch: 'Timer added to \u201C{name}\u201D: {time}. Tap the time to change it.', pointer: 'Timer added to \u201C{name}\u201D: {time}. Click the time to change it.' },
+        taskTimerAddedChange:     'Change timer settings',
+        taskTimerRemoveTitle:     'Remove the timer?',
+        taskTimerRemoveMessage:   'The timer on \u201C{name}\u201D has started. Remove it? Its length is kept if you add it again.',
+        taskTimerRemoveConfirm:   'Remove',
+        taskTimerDefaultLength:   'Default Timer Length',
+        taskTimerDefaultLengthDescription: 'The length a Timer starts at when you add it. Each {taskOne} can have its own.',
+        taskTimerDefaultLengthHint: 'Timers you add from now on start at this length. The ones you already added keep theirs.',
+        // The Timer's task button, and its time under the task's name ("Time left on
+        // this task, 4:12"); past zero it counts on ("+0:42", "Over time on this task").
+        taskTimerCountdownStart:  'Start timer',
+        taskTimerCountdownPause:  'Pause timer',
+        taskTimerCountdownLeft:   'Time left on this {taskOne}',
+        taskTimerCountdownOver:   'Over time on this {taskOne}',
+        // Its time edits it at full length (the button that did, Edit timer,
+        // went in Dec 2026, the owner's call; the name stays for the dialog,
+        // the time's tooltip and its aria-label), Reset once it has
+        // started — running or paused.
+        taskTimerEditTimer:       'Edit timer',
+        taskTimerEditTimerAria:   'Edit timer: {time}',   // the countdown's time, the control that edits it before it starts
+        taskTimerReset:           'Reset',
+        taskTimerResetAria:       'Reset the timer to {time}',
+        // The Edit timer dialog. Quick choices, then Hours / Minutes / Seconds boxes
+        // (type, or pick from the list).
+        taskTimerSetTitle:        'Edit timer',
+        taskTimerSetQuick:        'Quick choices',
+        taskTimerMinutesShort:    '{n} min',
+        taskTimerHourShort:       '1 hr',
+        taskTimerHours:           'Hours',
+        taskTimerMinutes:         'Minutes',
+        taskTimerSeconds:         'Seconds',
+        taskTimerSetSave:         'Set',
+        taskTimerSetTooShort:     'Choose a length longer than 0:00.',
+        // Under the boxes: when the timer goes back to this length.
+        taskTimerSetHintCycle:    'The timer goes back to this length when the {cycleOne} resets, or when you press Reset.',
+        taskTimerSetHintTodo:     'The timer goes back to this length when you press Reset.',
+        // At 0:00 (once): the notice in the app, and the system notification that
+        // reaches a locked phone or a closed app. The timer counts on past zero.
+        taskTimerTimesUp:         'Time\'s up for "{name}" ({time}). The timer keeps counting until you check it off or pause it.',
+        taskTimerTimesUpTitle:    'Time\'s up',
+        // Once, to someone who had the timer before it had two buttons (version 1.1.0).
+        // Once, the first time a Timer starts with System Notifications off
+        // (taskTimerPlugin.hintAtSystemNotices). The switch's name is a
+        // platform variant (reminders.browserNotifications).
+        taskTimerNoticeHint: {
+            browser:   'To get a notification when a Timer reaches 0:00 while miniCycle is in the background, turn on Browser Notifications in Reminders.',
+            app:       'To get a notification when a Timer reaches 0:00 while your phone is locked, turn on System Notifications in Reminders.',
+            desktop:   'To get a notification when a Timer reaches 0:00 while miniCycle is in the background, turn on System Notifications in Reminders.'
+        },
+        // Its button (Dec 2026): opens the Reminders window, where the switch is.
+        taskTimerNoticeHintReminders: 'Reminders',
+        taskTimerStopwatchNote:   'Task Timer\'s play button is now called the Stopwatch. There is also a Timer that counts down for each {taskOne}: turn it on in Customize Task Buttons.',
+        taskTimerTimesUpBody:     '"{name}": your {time} timer is up.',
         // The strip at the bottom of the routine card.
         taskTimerStripAria:       'Task Timer',
         taskTimerCycleTime:       '{cycleTitle} time',
@@ -279,6 +346,7 @@ export const DEFAULT_LABELS = deepFreeze({
         // cycle finished without the timer leaves the strip on the one before; "Last
         // cycle took" read as the one just finished (review, Dec 2026).
         taskTimerLastCycleTook:   'Last timed {cycleOne} took {time}',
+        taskTimerCelebrationTime: '{time} timed',   // the cycle-complete card's summary, beside "2 tasks done"
         taskTimerPaused:          'Paused',
         taskTimerStop:            'Stop',
         taskTimerStopAria:        'Stop the routine timer',
@@ -286,7 +354,10 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerResume:          'Resume',
         taskTimerResumeAria:      'Resume the {cycleOne} time',
         // To-Do mode has no cycle clock: the time on the tasks still in the list.
-        taskTimerTotal:           'Total',
+        // To-Do mode's running time (Help window, Timer Strip): the {taskWord}
+        // in the list. It was "Total" until Dec 2026; the owner found that did
+        // not say what it counts (taskTimerTodoExplain says it in History).
+        taskTimerTotal:           'Time on your list',
         taskTimerHistory:         'History',
         taskTimerHistoryAria:     'Open timer history',
         taskTimerInterrupted:     'The timer was still running when miniCycle closed.',
@@ -305,23 +376,46 @@ export const DEFAULT_LABELS = deepFreeze({
         // named for the thing like its neighbours there (Help Window, Quick Actions).
         taskTimerShowStrip:            'Timer Strip',
         taskTimerShowStripDescription: 'Show the cycle time in a strip under your tasks instead of in the Help window.',
+        // Settings → Plugins (Dec 2026). Off by default.
+        // Settings → Plugins: headings over Task Timer's settings by part.
+        taskTimerGroupTimer:               'Timer',
+        taskTimerGroupBoth:                'Stopwatch and Timer',
+        taskTimerLinkStopwatch:            'Timer Also Starts the Stopwatch',
+        // Once, the first time a Timer starts its Stopwatch (the notice and its button).
+        taskTimerLinkNote:                 'By default, the Timer\'s buttons also start and pause the Stopwatch, but the Stopwatch\'s buttons don\'t affect the Timer. Change this in Settings → Plugins.',
+        taskTimerLinkNoteSettings:         'Settings',
+        // {setting} is taskTimerStartNext, the switch's own name; {taskOne} the theme's word.
+        taskTimerStartNextTip:             'Tip: to start the next {taskOne} by itself when you check this one off, turn on {setting} in Settings → Plugins.',
+        taskTimerStartNextTipSettings:     'Settings',
+        taskTimerLinkStopwatchDescription: 'The Timer\'s buttons also start and pause the Stopwatch, so the time is saved in History. The Stopwatch\'s buttons don\'t affect the Timer.',
+        taskTimerStartNext:            'Start the Next Task Automatically',
+        taskTimerStartNextDescription: 'When you check off the {taskOne} being timed, the next unchecked {taskOne} starts: its Stopwatch, and its Timer if it has one. A Timer on its own skips to the next {taskOne} with a Timer.',
         // Its introduction (ui/pluginIntroRegistry.js), shown once when it is added and
         // from its How it works button. The diagrams' sample tasks are illustrations.
         taskTimerIntroTimeTitle:  'Time a step',
         // The first slide says how THIS user opens a task's buttons (taskTimerPlugin
         // introOpenButtonsKey): the three dots when they are on, else hover with a
         // mouse, else a long press. A tap on a task completes it, so never "tap the task".
-        taskTimerIntroTimeBodyThreeDots: { touch: 'Tap ⋮ on a {taskOne} to open its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.', pointer: 'Click ⋮ on a {taskOne} to open its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.' },
-        taskTimerIntroTimeBodyHover:     'Hover over a {taskOne} to show its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.',
-        taskTimerIntroTimeBodyLongPress: 'Long-press a {taskOne} to open its buttons, and press the play button. In Focus View\'s Task panel it is the Start timer button below the arrows, and the time then shows there beside a pause button. On the list, a {taskOne}\'s time shows under its name. Pause stops it, and starting another {taskOne} switches to that one.',
+        // Short since Dec 2026 (the owner: "not so wordy"): what to press and
+        // what happens. The details (Default Timer Length, Timer Also Starts the
+        // Stopwatch, where each setting is) are in the user manual.
+        taskTimerIntroTimeBodyThreeDots: { touch: 'Tap ⋮ on a {taskOne} and press play. Its time shows under its name; pause stops it, and starting another {taskOne} switches to it. In Focus View, use the clock button below the arrows.', pointer: 'Click ⋮ on a {taskOne} and press play. Its time shows under its name; pause stops it, and starting another {taskOne} switches to it. In Focus View, use the clock button below the arrows.' },
+        taskTimerIntroTimeBodyHover:     'Hover over a {taskOne} and press play. Its time shows under its name; pause stops it, and starting another {taskOne} switches to it. In Focus View, use the clock button below the arrows.',
+        taskTimerIntroTimeBodyLongPress: 'Long-press a {taskOne} and press play. Its time shows under its name; pause stops it, and starting another {taskOne} switches to it. In Focus View, use the clock button below the arrows.',
+        // The Timer's slide (the countdown). Cycle modes start it again every cycle;
+        // To-Do mode has no cycle, so only Reset does.
+        taskTimerIntroTimerTitle: 'Count down with the Timer',
+        taskTimerIntroTimerBody:  'Turn on the Timer in Customize Task Buttons, then press the hourglass on a {taskOne}. Press play to start it, or its time to change it. At 0:00 it dings, then keeps counting until you check the {taskOne} off. It starts over each {cycleOne}.',
+        taskTimerIntroTimerBodyTodo: 'Turn on the Timer in Customize Task Buttons, then press the hourglass on a {taskOne}. Press play to start it, or its time to change it. At 0:00 it dings, then keeps counting until you check the {taskOne} off. Reset starts it over.',
         // The second slide follows the open routine's mode (taskTimerPlugin introCycleKeys).
         taskTimerIntroCycleTitle: 'The {cycleOne} clock',
-        taskTimerIntroCycleBody:  'Your first Start also starts the {cycleOne} clock. It keeps counting between {taskWord}, and pauses when you press Stop, check off the last {taskOne}, or switch modes. Resume continues it. It shows in the Help window; to see it in a strip under your routine instead, turn on Timer Strip in Personalization → Layout.',
+        // "Your first Start" until Dec 2026: no button is called Start.
+        taskTimerIntroCycleBody:  'Your first Stopwatch also starts the {cycleOne} clock. It pauses when you press Stop, check off the last {taskOne}, or switch modes, and Resume continues it. It shows in the Help window, or under your routine with Timer Strip (Personalization → Layout).',
         taskTimerIntroTodoTitle:  '{taskTitle} times in To-Do',
-        taskTimerIntroTodoBody:   'To-Do mode has no {cycleOne} clock. Each {taskOne} keeps its own time, and the Help window shows the Total for the {taskWord} in your list. Clearing a {taskOne} moves its time to History. Your {cycleOne} time waits, paused, until you switch back to a cycle mode.',
+        taskTimerIntroTodoBody:   'To-Do mode has no {cycleOne} clock. Each {taskOne} keeps its own time, and the Help window shows Time on your list. A cleared {taskOne}\'s time moves to History.',
         taskTimerIntroTimesTitle: 'Your times',
-        taskTimerIntroTimesBody:  'Each finished {cycleOne} is saved with its total and every {taskOne}\'s time. Open History and choose the Times tab.',
-        taskTimerIntroTimesBodyTodo: 'Your To-Do {taskOne} times are kept in History, in the Times tab: the {taskWord} still in your list, then the ones you cleared.',
+        taskTimerIntroTimesBody:  'Each finished {cycleOne} is saved with its total and every {taskOne}\'s time. See them in History → Times.',
+        taskTimerIntroTimesBodyTodo: 'Your To-Do {taskOne} times are saved in History → Times: the {taskWord} in your list, then the ones you cleared.',
         taskTimerIntroSampleTask:  'Morning stretch',
         taskTimerIntroSampleTask2: 'Make coffee',
         taskTimerIntroSampleCycle: '{cycleTitle} 3',
@@ -342,6 +436,12 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerDeleteMessage:   'This deletes the saved {cycleOne} times, and the times of To-Do {taskWord} that were cleared, for this routine. It cannot be undone.',
         taskTimerCyclesSection:   '{cycles}',
         taskTimerTodoSection:     'To-Do {taskWord}',
+        // History: how a task's Timer went ({length} its length, {time} left or over).
+        taskTimerResultLeft:      'Timer {length} \u00B7 {time} left',
+        taskTimerResultOver:      'Timer {length} \u00B7 {time} over',
+        taskTimerTimersOnly:      'Timers only',
+        taskTimerTodoInfoAria:    'What Time on your list counts',
+        taskTimerTodoExplain:     'Time on your list adds up the time of the {taskWord} still in your list, timed by the Stopwatch or by a Timer that starts it. A {taskOne} you clear or delete stays here with its time, but no longer counts toward it.',
         taskTimerClearCycle:      'Clear this {cycleOne}\'s time',
         taskTimerClearCycleTitle: 'Clear this {cycleOne}\'s time?',
         taskTimerClearCycleMessage: 'This sets this {cycleOne}\'s time and its {taskOne} times back to zero. Finished {cycleWord} and To-Do times are kept. It cannot be undone.',
@@ -355,21 +455,27 @@ export const DEFAULT_LABELS = deepFreeze({
         taskTimerClearAllMessage: 'Every routine\'s cycle times and task times are deleted, and a running timer stops. This cannot be undone.',
         taskTimerClearedAll:      'Timer history cleared.',
         // Why a timing ended (taskTimerModel.js END_REASON).
-        taskTimerReasonManualPause:     'Paused',
+        // A task row's reason is what the TIMER did, not the task: a checked
+        // task beside a bare "Paused" read as unfinished (Dec 2026 feedback).
+        taskTimerReasonManualPause:     'Stopwatch paused',
         taskTimerReasonTaskCompleted:   'Completed',
-        taskTimerReasonSwitchedTask:    'Switched {taskOne}',
+        taskTimerReasonSwitchedTask:    'Stopwatch moved to another {taskOne}',
         taskTimerReasonTaskDeleted:     '{taskTitle} deleted',
-        taskTimerReasonRoutineStopped:  'Stopped',
+        taskTimerReasonRoutineStopped:  'Stopwatch stopped',
         taskTimerReasonRoutineSwitched: 'Switched routine',
         taskTimerReasonRoutineReset:    'Reset',
         taskTimerReasonRoutineDeleted:  'Routine deleted',
         taskTimerReasonCycleCompleted:  '{cycleTitle} completed',
-        taskTimerReasonPluginDisabled:  'Timer turned off',
+        taskTimerReasonPluginDisabled:  'Task Timer turned off',
         taskTimerReasonInterrupted:     'App closed',
         taskTimerReasonAllTasksCompleted: 'All {taskWord} done',
         taskTimerReasonModeChanged:     'Mode changed',
         taskTimerReasonCycleUndone:     '{cycleTitle} undone',
         taskTimerReasonRoutineReplaced: 'Routine replaced',
+        // Timing coverage in History → Times: a finished cycle that did tasks
+        // with no timer running says how many were timed, and lists the rest.
+        taskTimerCoverage:              '{timed} of {total} {noun} timed',
+        taskTimerNotTimed:              'Not timed',
         taskTimerReasonTaskCleared:     'Cleared',
         // Notifications.
         taskTimerTaskDone:        'That {taskOne} is already checked off.',
@@ -487,6 +593,10 @@ export const DEFAULT_LABELS = deepFreeze({
         selectFirst:        'Select a routine first to change its theme.',
         modified:            'Modified',
         created:             'Created',
+        // The enlarged preview's line under the routine name. Built in English in
+        // the template until Dec 2026, so it ignored the routine's theme words.
+        previewMeta:         { one: '{count} {taskOne} · {completed} completed', other: '{count} {taskWord} · {completed} completed' },
+        previewMetaDated:    { one: '{count} {taskOne} · {completed} completed · {dateLabel}: {date}', other: '{count} {taskWord} · {completed} completed · {dateLabel}: {date}' },
         tasksPreviewLabel:   'Tasks',
         noCyclesFound:       'No routines found',
         noModeRoutinesFound: 'No {mode} routines found',
@@ -499,8 +609,8 @@ export const DEFAULT_LABELS = deepFreeze({
 
     stats: {
         // Static buttons in miniCycle.html (data-label-*-key; themeManager's label sweep)
-        milestoneBadgeAria: '{count} cycles milestone',
-        milestoneBadgeAriaCleared: '{count} cleared tasks milestone',   // To-Do mode (statsPanelRewards.updateBadgeLabels)
+        milestoneBadgeAria: '{count} {cycleWord} milestone',
+        milestoneBadgeAriaCleared: '{count} cleared {taskWord} milestone',   // To-Do mode (statsPanelRewards.updateBadgeLabels)
         title:              'Stats',
         currentRoutine:     'Current Routine',
         completion:         '{completed} of {total} {taskWord}',
@@ -509,6 +619,8 @@ export const DEFAULT_LABELS = deepFreeze({
         // the count says what was done, and the routine line under it counts
         // the clears (statsPanel.updateStatsPanel).
         completionTodo:     '{completed} of {total} {taskWord} completed',
+        noTasksRemaining:   'No {taskWord} remaining',   // an empty list after a clear (any mode), in place of "0 of 0"
+        noTasksYet:         'No {taskWord} yet',         // an empty list that never had a clear
         cyclesCompleted:    '{count} {cycleWord} completed',
         clearedTasks:       '{count} {taskWord} cleared',   // worded like cyclesCompleted (was "{count} Cleared {taskWord}" until Dec 2026)
         // ── REWARD VOCABULARY — keep these three distinct ──────────────────
@@ -539,8 +651,6 @@ export const DEFAULT_LABELS = deepFreeze({
         allRoutines:        'All Routines:',
         allRoutinesValue:   '{count} {cycleWord}',
         progressToNext:     'Progress to next badge',
-        progressCleared:    '{current} of {next} cleared {taskWord} to next badge',
-        progressCycles:     '{current} of {next} {cycleWord} to next badge',
         // The cleared figure is the BADGE counter (userProgress.totalTasksCompleted),
         // not every clear: since v2.626 only To-Do clears add to it, while each
         // routine's own "Cleared tasks" line counts clears in every mode. Saying so
@@ -552,6 +662,9 @@ export const DEFAULT_LABELS = deepFreeze({
         allBadgesUnlocked:  'All badges unlocked!',
         clearedToMilestone: 'Next badge: {remaining} more cleared {taskWord}',
         cyclesToMilestone:  'Next badge: {remaining} more {cycleWord}',
+        // Badges unlock on an OR: the other path too, once the user has used it.
+        clearedOrCyclesToMilestone: 'Next badge: {remaining} more cleared {taskWord} or {other} more {cycleWord}',
+        cyclesOrClearedToMilestone: 'Next badge: {remaining} more {cycleWord} or {other} more cleared {taskWord}',
         history:            'History'
     },
 
@@ -576,6 +689,10 @@ export const DEFAULT_LABELS = deepFreeze({
         dragToSpin:      'drag to spin',
         badgeTooltip:    '{name}: {cycles} cycles OR {tasks} cleared tasks',
         badgeUnlocks:    'Unlocks {reward}',
+        // The two joined, for a badge with a reward. Its parts are label-valued
+        // vars (labels/labelBinding.js): the tooltip is bound to the badge, so
+        // a theme switch re-resolves badgeTooltip's nouns (Dec 2026).
+        badgeTooltipWithReward: '{tooltip} - {unlocks}',
         badgeTapHint:    { touch: 'Tap a badge to see more info', pointer: 'Click a badge to see more info' },
         threshold:       '{cycles} cycles or {tasks} cleared tasks',
         description:     'Complete {cycles} cycles or {tasks} cleared tasks',
@@ -613,11 +730,12 @@ export const DEFAULT_LABELS = deepFreeze({
         priorityMedium:         'Medium',
         priorityLow:            'Low',
         priorityColorSaved:     'Priority color saved',
-        taskInputShown:         'Add tasks using the input bar. Press + to hide it when you\'re done.',
+        taskInputShown:         'Add tasks using the input bar. Press × on the bar to hide it when you\'re done.',
         taskInputHidden:        'Task input hidden. Press + to show it again.',
-        // Focus-mode variants — the + button is hidden in focus mode, so
-        // the user toggles via the ⋯ menu in the top-right corner instead.
-        taskInputShownFocus:    'Add tasks using the input bar. Press the ⋯ menu above to hide it when you\'re done.',
+        // Focus-mode variants — the + button is hidden in focus mode, so a
+        // hidden bar comes back through the ⋯ menu in the top-right corner.
+        // Both "shown" variants name the × on the bar itself (Dec 2026).
+        taskInputShownFocus:    'Add tasks using the input bar. Press × on the bar to hide it when you\'re done.',
         taskInputHiddenFocus:   'Task input hidden. Press the ⋯ menu above to show it again.',
         // Shown once when a first-run user lands in Focus View after choosing
         // "Create My First Routine" / "Load a Sample Routine". Says what the screen is
@@ -626,7 +744,6 @@ export const DEFAULT_LABELS = deepFreeze({
         focusViewFirstRun:      'We\'ve started you in Focus View, a simpler screen with fewer distractions.',
         // The same tip on Done at the end of Show How Cycles Work, whose slides
         // already said why the app opened here: just where they are.
-        focusViewTourDone:      'You\'re in {focusName}, which shows just your tasks.',
         // The second half of that tip, shown under a divider with the drag-handle
         // icon (onboardingManager passes it as the notification's `hint`): toasts
         // are draggable and the position persists. It was one sentence of the
@@ -657,13 +774,26 @@ export const DEFAULT_LABELS = deepFreeze({
         saveCancelled:          'Save cancelled.',
         noRoutineToSave:        'No routine found to save.',
         // {clearOption}: the option that unpins it in this mode (themeWords.clearOptionName).
-        recurringKeptOnReset:   'This recurring task is pinned to your list in every mode, and paused. Turn {clearOption} back on to resume.',
+        // A recurring task's Clear on Reset / Marked for Clearing switched off
+        // (pinned: its schedule stops) and back on.
+        recurringPausedPinned:  'Recurring paused. This {taskOne} stays on your list until you turn {clearOption} back on.',
+        recurringResumedUnpinned: 'Recurring resumed. This {taskOne} clears on reset and comes back on its schedule.',
+        recurringResumedUnpinnedTodo: 'Recurring resumed. This {taskOne} is cleared when you press Clear, then comes back on its schedule.',
+        // Dec 2026: with Uncheck when due on (recurringSettings.uncheckWhenDue,
+        // the default) a pin no longer pauses the schedule. The three above are
+        // for a task with it off, where the pin still holds it.
+        recurringPinnedUnchecks: 'This {taskOne} stays on your list, and is unchecked each time it is due again.',
+        recurringUnpinned:       'This {taskOne} clears on reset, and comes back on its schedule.',
+        recurringUnpinnedTodo:   'This {taskOne} is cleared when you press Clear, then comes back on its schedule.',
         taskRemovedOnReset:     'Task will be removed on reset',
         taskKeptOnComplete:     'Task will be kept on complete (pinned)',
         taskRemainOnReset:      'Task will remain in list on reset',
 
         // Mode notifications
         modeSwitched:           'Switched to {mode}',
+        // Under the first mode switch's notice (modeManager): from then on
+        // Create New Routine offers the mode (offersRoutineMode).
+        modeChoiceOffered:       'New routines can now start in any mode: pick it in Create New Routine.',
         createRoutineUnavailable: 'Create routine not available',
 
         // Cycle/routine notifications
@@ -685,27 +815,45 @@ export const DEFAULT_LABELS = deepFreeze({
         onlyOneRoutineToStep:   'Only one routine so far: create another to switch between them',
 
         // Recurring notifications
-        recurringDisabled:      'Recurring disabled for this task',
-        recurringTurnedOff:     'Recurring turned off for this task.',
-        recurringPaused:        'Recurring paused for this task.',
+        recurringDisabled:      'Recurring disabled for this {taskOne}',
+        recurringTurnedOff:     'Recurring turned off for this {taskOne}.',
+        recurringPaused:        'Recurring paused for this {taskOne}.',
         recurringResumed:       'Recurring resumed — the next occurrence is scheduled from now.',
         recurringUnpinToResume: 'Pinned to your list, so it will not recur. Turn {clearOption} back on to resume.',
-        recurringRemoveFailed:  'Failed to remove task',
-        recurringNoTasksSelected: 'No tasks selected',
+        recurringRemoveFailed:  'Failed to remove {taskOne}',
+        recurringNoTasksSelected: 'No {taskWord} selected',
         recurringNoActiveCycle: 'No active routine',
         recurringAdded:         'Added {count} {taskWord} to recurring (daily by default)',
         recurringMissedAdded:   'Added {count} missed recurring {taskWord}',
         // The same, naming them when there are few enough to read out (LIMITS.RECURRING_NAMED_MAX).
         recurringMissedAddedNamed: 'Added missed recurring {taskWord}: {names}',
+        // A recurring task still in the list when its next time came, unchecked
+        // (recurringSettings.uncheckWhenDue, Dec 2026): named when few, counted
+        // when many. Catch-up names both groups in one notice (recurringScheduleBoth).
+        // "unchecked" after the noun reads as what the app did, not as "not done
+        // yet", and "as scheduled" says why (the owner's wording, Dec 2026).
+        recurringUncheckedNamed: 'Recurring {taskWord} unchecked as scheduled: {names}',
+        recurringUnchecked:     '{count} recurring {taskWord} unchecked as scheduled',
+        recurringScheduleBoth:  '{first} · {second}',
+        // Once, to a returning user (recurringUncheckIntro): under the first such
+        // notice, or in the ⓘ note of the next task they make recurring.
+        // {moreOptions} is the recurring form's fold button (recurring.showAdvanced),
+        // passed in so the notice names the button as it is labelled.
+        recurringUncheckIntro:  'New: recurring {taskWord} still in your list are now unchecked when they are due again. To turn this off for one, open its recurring settings and look under {moreOptions}.',
+        // …and, if they had pinned one to hold it, that a pin no longer does.
+        recurringPinIntro:      'Pinning a recurring {taskOne} no longer pauses it. To pause one, use its pause switch in the Recurring panel.',
+        // The same news in the recurring notification's ⓘ note, after its explanation.
+        recurringUncheckIntroOff: 'This is new. To turn it off for a {taskOne}, open its recurring settings and look under {moreOptions}.',
+        recurringTipWithUncheckIntro: '{explanation} {intro}',
         recurringCountFinished: '"{taskName}" has completed all {count} scheduled occurrences',
         recurringEndDateFinished: '"{taskName}" reached its end date — final occurrence delivered',
         recurringLimitBlocked:  '{count} recurring {taskWord} couldn\'t spawn — task list full ({limit} limit). Complete or delete tasks to allow more.',
-        recurringAddFailed:     'Failed to add tasks',
+        recurringAddFailed:     'Failed to add {taskWord}',
         specificDatesLimit:     'You can add up to {limit} specific dates.',
         recurringDefaultSaved:  'Default recurring settings saved!',
         recurringNoActiveFound: 'No active routine found.',
         recurringDataNotFound:  'Active routine data not found.',
-        recurringNoChecked:     'No tasks checked to apply settings.',
+        recurringNoChecked:     'No {taskWord} checked to apply settings.',
 
         // History & progress notifications
         historyCleared:         'History cleared',
@@ -776,8 +924,8 @@ export const DEFAULT_LABELS = deepFreeze({
         unknownNotification:    'Unknown notification',
 
         // Recurring notification
-        recurringTipExplanation: 'Recurring tasks are removed on cycle reset and will reappear on their schedule',
-        recurringInfoAria:      'How recurring tasks work',   // the recurring popup's ⓘ
+        recurringTipExplanation: 'Recurring {taskWord} are removed when a {cycleOne} resets and come back on their schedule. One still in the list is unchecked when it is due again.',
+        recurringInfoAria:      'How recurring {taskWord} work',   // the recurring popup's ⓘ
         recurringStatus:         'Recurring set to {frequency} ({pattern})',
         changeSettings:          'Change Settings',
         moreOptions:             'More Options',
@@ -995,7 +1143,7 @@ export const DEFAULT_LABELS = deepFreeze({
         importNameCollision:     'Name "{original}" already exists. Imported as "{name}".',
         importReplaced:          '"{name}" was replaced by the imported routine. The one before is in Settings → Automatic Backups.',
         importReplaceBackupFailed: 'A backup could not be saved first, so "{name}" was not replaced.',
-        importWithRecurring:     '"{name}" imported with {count} recurring task(s)!',
+        importWithRecurring:     '"{name}" imported with {count} recurring {taskWord}!',
         importOfflineReopen:     'Close and reopen the app to see your changes',
         importLoading:           'Loading routines...',
 
@@ -1011,6 +1159,7 @@ export const DEFAULT_LABELS = deepFreeze({
         damagedDataHeld:         'Your saved data was damaged, and storage was too full to keep a copy before repairing it. Changes are not being saved until you save a copy of the damaged data.',
         damagedDataSaved:        'Copy saved. Your changes are being saved again.',
         multiTabConflict:        'Data updated from another tab. Your unsaved changes were overwritten.',
+        multiTabOverwritten:     'Another tab saved at the same moment, so your last change was replaced. Make it again if you still need it.',
         dataClearedElsewhere:    'All data was cleared in another tab. Refresh this tab to continue.',
         stateUpdateFailed:       'State update failed',
 
@@ -1020,7 +1169,7 @@ export const DEFAULT_LABELS = deepFreeze({
         arrowToggleFailed:       'Failed to toggle arrow visibility',
 
         // Recurring (additional)
-        taskSetRecurring:        'Task set to recurring ({frequency})',
+        taskSetRecurring:        '{taskTitle} set to recurring ({frequency})',
         recurringInitFailed:     'Recurring feature initialization failed',
 
         // Reminder notifications
@@ -1070,7 +1219,7 @@ export const DEFAULT_LABELS = deepFreeze({
         deviceNeverChecked:      'Never',
 
         // Milestone/unlock notifications
-        milestoneAchieved:       'You\'ve completed {count} cycles for "{name}"! Keep going!',
+        milestoneAchieved:       '{count} {cycleWord} completed across all your routines! Keep going!',   // the all-routines total; names no routine
         gameUnlocked:            'Game Unlocked! \'Whack-a-Order\' is now available in the Games menu.',
 
         // Keyboard shortcut notifications
@@ -1094,7 +1243,7 @@ export const DEFAULT_LABELS = deepFreeze({
         // Recurring panel notifications
         taskLoadFailed:          'Unable to load tasks. Please try again.',
         noRoutineLoaded:         'No routine loaded.',
-        allTasksRecurring:       'All tasks are already recurring.',
+        allTasksRecurring:       'All {taskWord} are already recurring.',
         taskLoadError:           'Error loading tasks.',
 
         // History panel notifications
@@ -1245,13 +1394,20 @@ export const DEFAULT_LABELS = deepFreeze({
         undoHistoryUnavailable:  'Undo history unavailable',
 
         // Reminder notifications
-        reminderEnabled:         'Task reminders enabled!',
+        // Reminders and due-date notices are separate switches in one window,
+        // and a new user may know only one of them: each notice says what it
+        // turned on, which button it put on the tasks, and that the other
+        // does not depend on it (Dec 2026).
+        reminderEnabled:         'Reminders on. Turn on the bell button on each {taskOne} you want reminded about.',
         testsAllPassed:          'All {count} tests passed!',
         testsModulesFailed:      '{count} module(s) have failures',
         testsModulesTimedOut:    '{count} module(s) timed out (incomplete) — re-run',
         testsBackgrounded:       'Run was backgrounded — re-run with the tab focused',
         testsRequireNetwork:     'Tests require a network connection — test files are always fetched fresh. Reconnect and try again.',
-        reminderDisabled:        'Task reminders disabled.',
+        reminderDisabled:        'Reminders off. Due dates and their notices are not affected.',
+        dueDateNoticesOnButtonAdded: 'Due-date notices on. Your {taskWord} now have a due-date button: give one a date, and miniCycle tells you when it is due soon or overdue. No reminder needed.',
+        dueDateNoticesOn:        'Due-date notices on: miniCycle tells you when a {taskOne} with a due date is due soon or overdue. No reminder needed.',
+        dueDateNoticesOff:       'Due-date notices off. Your due dates and the due-date button stay.',
         taskReminderDisabled:    'Reminder disabled for task.',
 
         // Recurring settings notifications
@@ -1295,6 +1451,12 @@ export const DEFAULT_LABELS = deepFreeze({
         uncheckedCycleTitle:      'Not Everything Is Checked',
         uncheckedCycleMessage:    'Still unchecked: {count} of {total}.\n\nComplete this {cycleOne} anyway?',
         uncheckedCycleMessageDue: 'Still unchecked: {count} of {total}.\n\nAll assigned due dates will be cleared.\n\nComplete this {cycleOne} anyway?',
+        // The same messages when the reset will REMOVE tasks set to Clear on
+        // Reset (themeWords.cycleCompletionMessage): that line comes first.
+        cycleRemovesTasks:        { one: '{count} {taskOne} marked {clearOption} will be removed.', other: '{count} {taskWord} marked {clearOption} will be removed.' },
+        resetTasksMessageRemoves: '{removal}\n\nThe rest will reset to incomplete, and all assigned due dates will be cleared.\n\nProceed?',
+        uncheckedCycleMessageRemoves:    'Still unchecked: {count} of {total}.\n\n{removal}\n\nComplete this {cycleOne} anyway?',
+        uncheckedCycleMessageDueRemoves: 'Still unchecked: {count} of {total}.\n\n{removal}\n\nAll assigned due dates will be cleared.\n\nComplete this {cycleOne} anyway?',
         resetProgressTitle: 'Reset Routine Progress',
         resetProgressConfirm: 'Reset',
         clearHistoryTitle:  'Clear History',
@@ -1381,7 +1543,16 @@ export const DEFAULT_LABELS = deepFreeze({
         createRoutineMessage:     'Enter a name to get started:',
         createRoutinePlaceholder: 'e.g., Morning Routine',
         firstRoutineName:         'My First Routine',
+        // Filled in (and selected) every time a routine is created, so Create
+        // works straight away; " (2)" is added when the name is taken.
+        newRoutineName:           'New Routine',
         newRoutineTitle:          'Create New Routine',
+        // The mode radios under the name (shown once the user has a routine;
+        // a first routine is always Auto Cycle). Named for screen readers only.
+        newRoutineModeLegend:     'Mode',
+        // The palette button for the new routine's theme (once one is
+        // unlocked): names the theme chosen, Classic until another is picked.
+        newRoutineThemeButton:    'Theme: {name}',
         newRoutineMessage:        'What would you like to name it?',
         newRoutinePlaceholder:    'e.g., Daily Routine',
         liteVersionMessage:       'Try the Lite version? It works great on older devices and slower connections.',
@@ -1469,7 +1640,18 @@ export const DEFAULT_LABELS = deepFreeze({
         noFrequentActions:    'No frequent actions yet',
         recurringScheduled:   '{count} {taskWord} set to recurring',
         recurringScheduledOne: '1 {taskOne} set to recurring',
-        viewRecurring:        'View recurring settings'
+        viewRecurring:        'View recurring settings',
+        // In the list while a search or filter hides every row (Dec 2026):
+        // until then the list was just blank and read as an empty routine.
+        // {query} is the user's own text: set with textContent, never innerHTML.
+        searchNoMatch:        'No {taskWord} match \u201C{query}\u201D',
+        filterNoMatch:        'No {taskWord} match this filter',
+        // Every match is checked off and in the Completed list below.
+        searchOnlyCompleted:  'Only completed {taskWord} match \u2014 see Completed below',
+        // The message's button: a search clears its text and the filter with
+        // it; a filter alone goes back to All.
+        searchNoMatchClear:   'Clear search',
+        filterNoMatchClear:   'Show all {taskWord}'
     },
 
     // ========================================================================
@@ -1483,8 +1665,18 @@ export const DEFAULT_LABELS = deepFreeze({
         addToRecurring:       'Add {taskTitle} to Recurring',
         addToRecurringShort:  'Add to Recurring',
         changeSettings:       'Change Recurring Settings',
-        showAdvanced:         'Show Advanced Options',
-        hideAdvanced:         'Hide Advanced Options',
+        // The quiet line that opens / closes the secondary options (Dec 2026:
+        // was a "Show / Hide Advanced Options" button; the chevron is CSS).
+        showAdvanced:         'More options',
+        hideAdvanced:         'Fewer options',
+        // Monthly's one choice (was two checkboxes), and what an empty pick means.
+        monthlyRepeatOn:      'Repeat on',
+        monthlyOnDays:        'Day(s) of the month',
+        monthlyOnPattern:     'A weekday pattern, like the 2nd Tuesday',
+        hintNoWeekday:        'Pick no day to repeat every week from today.',
+        hintNoWeekdayBiweekly: 'Pick no day to repeat every two weeks from today.',
+        hintNoMonthDay:       'Pick no day to repeat on the same date each month.',
+        hintNoMonth:          'Pick no month to repeat once a year from today.',
         specificDates:        'Specific date(s)',
         specificTime:         'Choose specific time',
         indefinitely:         'Recur indefinitely',
@@ -1494,6 +1686,10 @@ export const DEFAULT_LABELS = deepFreeze({
         endDate:              'End date:',
         repeat:               'Repeat:',
         setAsDefault:         'Set these recurring settings as default',
+        // Under More options (Dec 2026, the owner's wording): a task still in the list when
+        // its next time comes is unchecked (recurringSettings.uncheckWhenDue, on
+        // unless turned off; Set as Default carries it to new recurring tasks).
+        uncheckWhenDue:       'Uncheck recurring {taskWord} still in the list when due',
         removeFromRecurring:  'Remove from Recurring',
         pauseRecurring:       'Pause recurring',
         resumeRecurring:      'Resume recurring',
@@ -1648,7 +1844,8 @@ export const DEFAULT_LABELS = deepFreeze({
         weekly:   'Weekly',
         biweekly: 'Biweekly',
         monthly:  'Monthly',
-        yearly:   'Yearly'
+        yearly:   'Yearly',
+        specificDates: 'On specific dates'   // the Repeat list's last choice (Dec 2026)
     },
 
     // ========================================================================
@@ -1766,7 +1963,7 @@ export const DEFAULT_LABELS = deepFreeze({
         taskOptionsTitle:        'Add or remove task option buttons',
         recurring:               'Recurring',
         recurringTitle:          'Manage recurring tasks',
-        inputBarTitle:           'Show or hide the task input bar',
+        inputBarTitle:           'Open the add-task bar and start typing',
         enterFocusView:          'Focus View',
         enterFocusViewTitle:     'Hide chrome and focus on the task list',
         modeRadioGroupAria:      'Switch routine mode',
@@ -1792,10 +1989,12 @@ export const DEFAULT_LABELS = deepFreeze({
 
     settings: {
         title:                'Settings',
+        pluginLengthAria:     '{name}: {time}. Change',
         display:              'Display',
         showCompleted:        'Show Completed in Dropdown',
         darkMode:             'Dark Mode',
         behavior:             'Behavior',
+        plugins:              'Plugins',   // the section with the added plugins' settings; hidden while none is added
         scrollToNew:          'Scroll to New Task',
         scrollToLast:         'Scroll to Last Task on Load',
         dataManagement:       'Data Management',
@@ -1859,6 +2058,12 @@ export const DEFAULT_LABELS = deepFreeze({
         // Which view the routine button (and every other way to open routines)
         // shows. New users get Browse when touch is their main input, the List
         // otherwise (createInitialSchemaData); everyone else keeps the List.
+        // Display → Time Format (Dec 2026): how every time in the app is written and typed.
+        timeFormat:           'Time Format',
+        timeFormatAuto:       'Automatic',
+        timeFormat12:         '12-hour',
+        timeFormat24:         '24-hour',
+        timeFormatDesc:       'How times are shown and typed everywhere in miniCycle. Automatic follows your phone or computer.',
         routineOpenView:      'When you open routines, show',
         routineOpenViewDesc:  'The list for searching and managing routines, or Browse to flip through them one at a time. The other is always one tap away.',
         routineOpenViewList:  'List',
@@ -1884,6 +2089,29 @@ export const DEFAULT_LABELS = deepFreeze({
         reducedMotionDesc:      'Turns off most animations and movement.',
         highContrastDesc:       'Stronger colors and borders, for easier reading.',
         scrollToNewDesc:        'After you add a task, the list scrolls to show it.',
+        // The descriptions under the buttons and the Font Size list, which had
+        // none (Dec 2026); every other Settings control already had one.
+        addRemoveTaskButtonsDesc: 'Choose which buttons the tasks in this routine show, such as priority, due date and reminders.',
+        fontSizeDesc:           'Makes the text throughout the app smaller or larger.',
+        backupAllDesc:          'Saves every routine, your settings, progress and achievements in one file. Keep it somewhere safe; it is also how you move to a new device.',
+        restoreAllDesc:         'Replaces everything here with a backup file you saved. A safety backup is saved first.',
+        autoBackupsDesc:        'miniCycle also saves a copy on this device by itself. See the newest copies and put one back.',
+        diagnosticsDesc:        'Checks the app and your data, repairs problems, and builds a report to send if you need help.',
+        checkUpdatesDesc:       'Looks for a newer version of miniCycle and loads it.',
+        tryLiteDesc:            'A simpler version for older devices and slow connections. It keeps its own routines.',
+        factoryResetDesc:       'Deletes every routine, setting, achievement and backup on this device and starts fresh. This cannot be undone.',
+        // A new routine's Add Task bar, per view (Dec 2026), on in both by
+        // default. Home View opens it later from + Actions; Focus View from ⋯.
+        // One item, a switch per view (named by homeView.name / focusMode.enter).
+        newRoutineBar:          'Open the Add Task Bar on New Routines',
+        newRoutineBarDesc:      'A routine you create in that view starts with its bar open. Off, open it with Add Tasks in + Actions in Home View, or from the ⋯ menu in Focus View.',
+        // Headings inside Behavior (Dec 2026: nine items in one run).
+        groupRoutines:          'Routines',
+        groupTaskList:          'Task List',
+        groupSoundsMessages:    'Sounds & Messages',
+        groupKeyboard:          'Keyboard',
+        // The plugins' own switches that change what they do (Task Timer's
+        // Start the Next Task Automatically), shown once a plugin is added.
         scrollToLastDesc:       'Opening a routine scrolls its list to the last task.',
         enableNotificationsDesc: 'The short messages that confirm what you did. Error messages always show.',
         singleKeyShortcutsDesc: 'When you are not typing: M menu, S Settings, [ ] previous or next routine, ? shortcut list. Off by default because screen readers and voice control use single keys.',
@@ -1902,6 +2130,7 @@ export const DEFAULT_LABELS = deepFreeze({
         ariaToggleDisplay:    'Toggle Display settings',
         ariaToggleAccessibility: 'Toggle Accessibility settings',
         ariaToggleBehavior:   'Toggle Behavior settings',
+        ariaTogglePlugins:    'Toggle Plugins settings',
         ariaToggleData:       'Toggle Data Management settings',
         ariaToggleReset:      'Toggle Reset Options settings',
         ariaToggleAdvanced:   'Toggle Advanced settings'
@@ -1976,7 +2205,7 @@ export const DEFAULT_LABELS = deepFreeze({
         welcomeMessage:  'First time here? Take a quick tour of the reminder settings!',
         startButton:     'Start Tour',
         step1:           'This is the master switch — turn reminders on or off for all your tasks.',
-        step2:           'Get notified when a task\'s due date is approaching.',
+        step2:           'Get notified when a task\'s due date is approaching. Turning this on adds the due-date button to your tasks; it works without reminders.',
         step3:           { browser: 'Enable browser notifications to get alerts even when the app isn\'t in focus.', app: 'Enable system notifications to get alerts even when the app isn\'t in focus.' },
         step4:           'Customize how often you\'re reminded — choose the interval and repeat count.',
         complete:        'You\'re all set! Configure reminders to stay on top of your tasks.'
@@ -2034,7 +2263,7 @@ export const DEFAULT_LABELS = deepFreeze({
         step1:           { touch: 'Tap a task to see its current schedule. Checked tasks will receive the new settings when you apply.', pointer: 'Click a task to see its current schedule. Checked tasks will receive the new settings when you apply.' },
         step2:           'This summary shows the schedule for the selected task.',
         step3:           'Choose how often this task repeats — daily, weekly, monthly, and more.',
-        step4:           'Expand advanced options for fine-tuned scheduling.',
+        step4:           'More options: when it ends, unchecking it when it is due again, and saving these settings as your default.',
         step5:           'Apply your changes — only checked tasks will be updated.',
         complete:        { touch: 'You\'re all set! Select tasks, customize the schedule, and tap Apply.', pointer: 'You\'re all set! Select tasks, customize the schedule, and click Apply.' }
     },
@@ -2178,7 +2407,7 @@ export const DEFAULT_LABELS = deepFreeze({
     // Focus task panel — one-task-at-a-time card inside focus view
     // (FOCUS_TASK_VIEW_PLAN Phase 1)
     focusTask: {
-        panelAria:        'Current task',
+        panelAria:        'Current {taskOne}',
         position:         '{current} of {total}',
         completeTask:     'Complete task',
         uncompleteTask:   'Mark incomplete',
@@ -2191,6 +2420,13 @@ export const DEFAULT_LABELS = deepFreeze({
         // view (taskUI.checkCompleteAllButton) and focus mode (CSS). This hint
         // describes what happens instead of instructing.
         allDoneHintAuto:  'This routine resets automatically',
+        // The finished cycle's summary on the card, in place of the green check
+        // badge while the Task tab is on screen (Dec 2026). {noun} is the
+        // theme's word for task(s), counted. To-Do mode has no cycles to number.
+        summaryCycle:       '{cycleTitle} {count}',
+        summaryDone:        '{count} {noun} done',
+        summaryCleared:     '{count} cleared',
+        summaryClearedTodo: '{count} {noun} cleared',
         dueLabel:         'Due {date}',
         // Reset indicators. Wording is mode-neutral on purpose: 'clear' only
         // ever arises in cycle mode, and 'keep' arises in both, so neither
@@ -2201,6 +2437,17 @@ export const DEFAULT_LABELS = deepFreeze({
 
     // The due-date line under a task and the picker it opens (dueDateUtils.js,
     // dueDates.js). A task stores dueDate and, separately, an optional dueTime.
+    // A time of day typed in boxes (ui/timeField.js) when Time Format is 12- or
+    // 24-hour, and the number boxes it is made of (ui/numberCombo.js). Dec 2026.
+    timeField: {
+        hour:           'Hour',
+        minute:         'Minute',
+        period:         'AM or PM',
+        am:             'AM',
+        pm:             'PM',
+        showChoices:    'Show {name} choices'
+    },
+
     dueDate: {
         today:           'Today',
         tomorrow:        'Tomorrow',
@@ -2231,6 +2478,7 @@ export const DEFAULT_LABELS = deepFreeze({
         browseRoutines: 'Browse routines',
         createRoutine:  'Create new routine',
         toggleDarkMode: 'Toggle dark mode',
+        themes:         'Themes',
         uncheckAll:     'Uncheck all',
         deleteAll:      'Delete all',
         welcomeScreen:  'Welcome Screen',
@@ -2462,7 +2710,6 @@ export const DEFAULT_LABELS = deepFreeze({
         // Shown once, after Skip, to a user who skipped before the slide that
         // explains Focus View. The button described is the exit control under
         // the routine list (same description as focusMode.exitMovedNotice).
-        skippedInFocusView: 'You\'re in {focusName}, which shows just your tasks. To open {homeName}, use the button with inward-pointing brackets just under your list.',
         pauseAria:         'Pause welcome slides',
         playAria:          'Resume welcome slides',
         replayAria:        'Replay welcome slides',
@@ -2510,7 +2757,7 @@ export const DEFAULT_LABELS = deepFreeze({
         exportData:     'Export Data',
         taskOrderGame:  'Task Order Game',
         userManual:     'User Manual',
-        toggleInput:    'Toggle Task Input',
+        toggleInput:    'Add {tasks}',
         taskOptions:    'Task Options',
         // One tip, on the first switch between the three views (it was one per
         // view, so the first three switches each raised a notification).
@@ -2536,7 +2783,8 @@ export const DEFAULT_LABELS = deepFreeze({
         vocabThemeSection:  'Routine Theme',
         vocabThemeApplied:  '{name} applied',
         vocabThemeHint:     'Complete more cycles or clear tasks in To-Do mode to unlock more themes',
-        vocabThemeHintNext: 'Next: {emoji} {name} — complete {cycles} cycles or clear {tasks} tasks to unlock'
+        // The badge is drawn in front of this (themeManager), not an emoji in it.
+        vocabThemeHintNext: 'Next: {name} — complete {cycles} cycles or clear {tasks} tasks to unlock'
     },
 
     // ========================================================================
@@ -2794,11 +3042,23 @@ export const DEFAULT_LABELS = deepFreeze({
             extension: 'With Browser Notifications on, reminders and due-date notices arrive even when the side panel is closed, as long as Chrome is running. With it off, they show only while the panel is open.'
         },
         bellNote:        'Reminders only cover tasks with the 🔔 button on.',
+        // Under the notifications switch while Task Timer is added (its catalog
+        // systemNoticeNoteKey): the Timer's notice follows the same switch.
+        timerNote:       {
+            browser:   'Also used by the Task Timer: a notification when a Timer reaches 0:00 while miniCycle is in the background. The tab must stay open.',
+            app:       'Also used by the Task Timer: a notification when a Timer reaches 0:00 while your phone is locked or miniCycle is closed.',
+            desktop:   'Also used by the Task Timer: a notification when a Timer reaches 0:00 while the miniCycle window is in the background. The window must stay open.',
+            extension: 'Also used by the Task Timer: a notification when a Timer reaches 0:00, even with the side panel closed, as long as Chrome is running.'
+        },
         // Folded under Enable Due Date Notifications. Describes dueDates.js as it
         // is: remindOverdueTasks runs once after boot (afterApp hook) and after a
         // task is added; the due-soon banner comes from the due-date picker when
         // the date is within three days; both are in-app banners via
         // showNotification, never the Notification API or the native series.
+        // Under the due-date switch, always shown (Dec 2026, the owner's call:
+        // "Enable Due Date Notifications" reads as a notification setting, and
+        // the button it adds was only said inside the folded note below).
+        dueDatesButtonNote: 'Also adds the due-date button to this routine\'s {taskWord}.',
         dueDatesNoteSummary: 'How these differ from task reminders',
         dueDatesNote:    {
             browser: 'Due-date notices cover every task with a due date, no 🔔 needed, and setting a first due date switches them on. They do not follow the reminder schedule. You get a banner when miniCycle opens with overdue tasks and when you set a due date within three days; with Browser Notifications on, you also get one at the task\'s due time (9:00 on the due day if it has none) while miniCycle is open in a tab.',
@@ -2816,6 +3076,7 @@ export const DEFAULT_LABELS = deepFreeze({
         nextDate:         'Next reminder {date} at {time}',
         nextMinuteUnit:   { one: 'minute', other: 'minutes' },
         nextHourUnit:     { one: 'hour', other: 'hours' },
+        nextDayUnit:      { one: 'day', other: 'days' },
         summaryTasks:     '{count} {taskWord} flagged',
         summarySent:      '{sent} of {total} sent',
         summaryNoTasks:   'No tasks have the 🔔 on yet, so nothing will fire.',
@@ -2933,8 +3194,15 @@ export const DEFAULT_LABELS = deepFreeze({
         taskAdded:            'Task Added',
         taskDeleted:          'Task Deleted',
         taskEdited:           'Task Edited',
-        recurringTasksRemoved: 'Recurring Tasks Removed',
+        recurringTasksRemoved: 'Recurring {tasks} Removed',
+        recurringTasksReturned: { one: 'Recurring {taskTitle} Returned', other: 'Recurring {tasks} Returned' },   // the schedule brought it back (recurringWatcher)
+        // Still in the list when due again, so the schedule unchecked it (recurringWatcher, Dec 2026)
+        recurringTasksUnchecked: { one: 'Recurring {taskTitle} Unchecked', other: 'Recurring {tasks} Unchecked' },
         tasksRemovedOnReset:  'Tasks Removed on Reset',
+        // The daily auto-uncheck (dailyResetManager): a scheduled action, logged so
+        // it can be found after its notice is gone (Dec 2026).
+        tasksAutoUnchecked:   'Tasks Auto-Unchecked',
+        autoUncheckedDetail:  '{count} {taskWord} unchecked at {time}, as scheduled',
         taskPrioritySet:           'Priority Assigned',
         taskPriorityRemoved:       'Priority Removed',
         taskPriorityColorChanged:  'Priority Color Changed',
@@ -2944,7 +3212,7 @@ export const DEFAULT_LABELS = deepFreeze({
         recreate:             'Recreate',
         clearedTotal:         'cleared total',
         showingRecent:        'Showing last {count} ({days} days)',
-        recurringNote:        'Cleared tasks set to recur are not included in this list. They will reappear in your routine on their schedule.',
+        recurringNote:        'Cleared {taskWord} set to recur are not included in this list. They will reappear in your routine on their schedule.',
         viewRecurring:        'View recurring settings'
     },
 
@@ -3170,6 +3438,7 @@ export const DEFAULT_LABELS = deepFreeze({
 
     help: {
         welcome:           'Welcome to miniCycle!',
+        welcomeBack:       'Welcome back to miniCycle!',   // a returning user: the app opened on saved data
         // {tasks} "Habits", {taskWord} "habits", {taskOne} "habit", {cycleOne}
         // "check-in", {completeButton} / {clearButton}: the active theme's words,
         // filled by labels/themeWords.js (helpWindowManager passes them).
@@ -3191,6 +3460,10 @@ export const DEFAULT_LABELS = deepFreeze({
         clearedPartSeparator: '·',   // set between spaces by the renderer
         addFirstTask:      'Add your first task to get started!',
         allComplete:       'All {taskWord} complete!',
+        // After allComplete in Manual Cycle / To-Do: the button to press, by the
+        // name it has on screen ({button}: Home View's, or Focus View's round one).
+        allCompleteNextCycle: { touch: 'Tap {button} to start the next {cycleOne}', pointer: 'Click {button} to start the next {cycleOne}' },
+        allCompleteNextTodo:  { touch: 'Tap {button} to clear them', pointer: 'Click {button} to clear them' },
         tasksRemaining:    '{remaining} {taskWord} remaining',
         clearFirst:        'Clear your first completed {taskOne}!',
         completeFirst:     'Complete your first {cycleOne}!',
@@ -3217,7 +3490,24 @@ export const DEFAULT_LABELS = deepFreeze({
         // Rotating tips (helpWindowManager): shown now and then while the user is
         // idle. The rest of the pool is the "helpWindow" list in loading-tips.json.
         tipRecall:         { touch: 'Missed a message? Tap here to see the last one again.', pointer: 'Missed a message? Click here to see the last one again.' },
-        tipDragNotifications: 'You can drag a notification anywhere, and miniCycle remembers the spot.'
+        tipDragNotifications: 'You can drag a notification anywhere, and miniCycle remembers the spot.',
+        // Offered only where they are true: helpWindowManager's
+        // LABEL_ROTATING_TIPS says on which device, setting and view.
+        tipTaskButtonsThreeDots: { touch: 'Tap ⋮ on a {taskOne} for its buttons: edit, priority, delete and more.', pointer: 'Click ⋮ on a {taskOne} for its buttons: edit, priority, delete and more.' },
+        tipTaskButtonsHover:     'Hover over a {taskOne} to show its buttons: edit, priority, delete and more.',
+        tipTaskButtonsLongPress: 'Long-press a {taskOne} to show its buttons: edit, priority, delete and more.',
+        tipIconNames:            'Not sure what an icon does? Press and hold it to see its name without using it.',
+        tipSearch:               { touch: 'Long list? Tap the search button to filter it down to the {taskWord} you need.', pointer: 'Long list? Click the search button to filter it down to the {taskWord} you need.' },
+        tipTaskTimer:            'See how long your routine takes: add the Task Timer from the menu, under Rewards & Extras, then Plugins.',
+        tipFocusShortcut:        '{focusKeys} turns Focus View on or off.',
+        tipUndoShortcuts:        'Made a mistake? {undoKeys} undoes and {redoKeys} redoes, up to {steps} steps in each routine.',
+        tipFocusMove:            { touch: 'On the Task tab, swipe up or down on the card, or use ‹ ›, to look at other {taskWord}.', pointer: 'On the Task tab, use ‹ › to look at other {taskWord}.' },
+        tipFocusLeave:           { touch: 'The ✕ in the top-left corner takes you back to Home View.', pointer: 'Press Esc twice, or the ✕ in the top-left corner, to go back to Home View.' },
+        tipFocusMenu:            'Everything for Focus View is in the ⋯ menu at the top right: routines, dark mode, themes and more.',
+        tipFocusTaskTab:         { touch: 'The Task tab shows one {taskOne} at a time. Tap here to open it.', pointer: 'The Task tab shows one {taskOne} at a time. Click here to open it.' },
+        // Once, the first time the Task tab is there (Focus View, after the
+        // first-run introduction), unless the user opens it first. A tap opens it.
+        noticeTaskTab:           { touch: 'Try the Task tab: it shows one {taskOne} at a time. Tap here to open it.', pointer: 'Try the Task tab: it shows one {taskOne} at a time. Click here to open it.' }
     },
 
     // ========================================================================
@@ -3230,7 +3520,6 @@ export const DEFAULT_LABELS = deepFreeze({
     icons: {
         // Cycle/task state — lens-overridable
         cycleComplete:  '✔',
-        clearComplete:  '🧹',
         celebrate:      '🎉',
         milestoneTrail: '🚀',
 
@@ -3895,8 +4184,8 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'stats.history',
     'stats.allRoutines',
     'stats.allRoutinesValue',
-    'stats.progressCleared',
-    'stats.progressCycles',
+    'stats.clearedOrCyclesToMilestone',
+    'stats.cyclesOrClearedToMilestone',
     'stats.globalDisplay',
     'stats.allRoutinesInfo',
     'stats.progressCircleAria',
@@ -4078,6 +4367,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'modal.createRoutineMessage',
     'modal.createRoutinePlaceholder',
     'modal.firstRoutineName',
+    'modal.newRoutineName',
     'modal.newRoutineTitle',
     'modal.newRoutineMessage',
     'modal.newRoutinePlaceholder',
@@ -4374,7 +4664,6 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
 
     // Icons
     'icons.cycleComplete',
-    'icons.clearComplete',
     'icons.celebrate',
     'icons.milestoneTrail',
     'icons.themeOcean',
@@ -4402,6 +4691,7 @@ export const LENS_SENSITIVE_KEYS = Object.freeze(new Set([
     'empty.recurringScheduled',
     'empty.recurringScheduledOne',
     'recurring.panelHint',
+    'recurring.uncheckWhenDue',      // More options: "Uncheck recurring {taskWord} still in the list when due"
     'recurring.ariaTaskList',
     'recurring.ariaAvailableTasks',
     'recurring.emptyState',

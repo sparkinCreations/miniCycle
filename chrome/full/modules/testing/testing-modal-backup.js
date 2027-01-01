@@ -20,6 +20,7 @@ import { getLabel } from '../labels/labelResolver.js';
 // Pure, DI-free — shared with the production file-restore path so the testing
 // modal's IDB restore applies the SAME structural validation before writing.
 import { validateStatePayloadString } from '../utils/dataRecovery.js';
+import { formatDateTime } from '../utils/timeFormat.js';
 
 const LITE_STORAGE_KEYS = Object.freeze([
     STORAGE_KEYS.LITE_DATA,
@@ -99,7 +100,7 @@ export async function listAvailableBackups() {
             if (test && test.length > 0) {
                 appendToTestResults(`${getLabel('diagBackup.groupTest')}\n`);
                 test.forEach(backup => {
-                    const date = new Date(backup.timestamp).toLocaleString();
+                    const date = formatDateTime(backup.timestamp);
                     const size = (backup.metadata.size / 1024).toFixed(2);
                     const routines = backup.metadata.cycleCount || '?';
                     appendToTestResults(`  - ${getLabel('diagBackup.entryRoutines', { count: routines, vars: { date, size, count: routines } })}\n`);
@@ -111,7 +112,7 @@ export async function listAvailableBackups() {
             if (session && session.length > 0) {
                 appendToTestResults(`${getLabel('diagBackup.groupSession')}\n`);
                 session.forEach(backup => {
-                    const date = new Date(backup.timestamp).toLocaleString();
+                    const date = formatDateTime(backup.timestamp);
                     const size = (backup.metadata.size / 1024).toFixed(2);
                     const routines = backup.metadata.cycleCount || '?';
                     appendToTestResults(`  - ${getLabel('diagBackup.entryRoutines', { count: routines, vars: { date, size, count: routines } })}\n`);
@@ -123,7 +124,7 @@ export async function listAvailableBackups() {
             if (auto.length > 0) {
                 appendToTestResults(`${getLabel('diagBackup.groupAuto')}\n`);
                 auto.forEach(backup => {
-                    const date = new Date(backup.timestamp).toLocaleString();
+                    const date = formatDateTime(backup.timestamp);
                     const size = (backup.metadata.size / 1024).toFixed(2);
                     appendToTestResults(`  - ${getLabel('diagBackup.entryVersion', { vars: { date, size, version: backup.metadata.schemaVersion } })}\n`);
                     totalBackups++;
@@ -134,7 +135,7 @@ export async function listAvailableBackups() {
             if (manual.length > 0) {
                 appendToTestResults(`${getLabel('diagBackup.groupManual')}\n`);
                 manual.forEach(backup => {
-                    const date = new Date(backup.timestamp).toLocaleString();
+                    const date = formatDateTime(backup.timestamp);
                     const size = (backup.metadata.size / 1024).toFixed(2);
                     appendToTestResults(`  - ${getLabel('diagBackup.entryNamed', { vars: { name: backup.name, date, size } })}\n`);
                     totalBackups++;
@@ -168,7 +169,7 @@ export async function listAvailableBackups() {
 
         legacyBackups.forEach(key => {
             const timestamp = key.replace(/^miniCycle_backup_/, '');
-            const date = new Date(parseInt(timestamp)).toLocaleString();
+            const date = formatDateTime(parseInt(timestamp, 10));
             const backupValue = deps.safeLocalStorageGet(key, "");
             const size = (backupValue.length / 1024).toFixed(2);
             appendToTestResults(`  - ${getLabel('diagBackup.entryLegacy', { vars: { date, size, badge: getLabel('diagBackup.badgeManual') } })}\n`);
@@ -205,7 +206,7 @@ export async function restoreFromBackup() {
                         type: 'indexeddb-test',
                         timestamp: backup.timestamp,
                         id: backup.timestamp,
-                        name: getLabel('diagBackup.nameTest', { vars: { date: new Date(backup.timestamp).toLocaleString() } }),
+                        name: getLabel('diagBackup.nameTest', { vars: { date: formatDateTime(backup.timestamp) } }),
                         size: backup.metadata.size,
                         data: null,
                         metadata: backup.metadata
@@ -219,7 +220,7 @@ export async function restoreFromBackup() {
                         type: 'indexeddb-session',
                         timestamp: backup.timestamp,
                         id: backup.timestamp,
-                        name: getLabel('diagBackup.nameSession', { vars: { date: new Date(backup.timestamp).toLocaleString() } }),
+                        name: getLabel('diagBackup.nameSession', { vars: { date: formatDateTime(backup.timestamp) } }),
                         size: backup.metadata.size,
                         data: null,
                         metadata: backup.metadata
@@ -232,7 +233,7 @@ export async function restoreFromBackup() {
                     type: 'indexeddb-auto',
                     timestamp: backup.timestamp,
                     id: backup.timestamp,
-                    name: getLabel('diagBackup.nameAuto', { vars: { date: new Date(backup.timestamp).toLocaleString() } }),
+                    name: getLabel('diagBackup.nameAuto', { vars: { date: formatDateTime(backup.timestamp) } }),
                     size: backup.metadata.size,
                     data: null,
                     metadata: backup.metadata
@@ -337,7 +338,7 @@ export async function restoreFromBackup() {
 
         backupItem.innerHTML = `
             <div class="backup-item-date">
-                ${date.toLocaleString()} ${typeLabel}${latestLabel}
+                ${formatDateTime(date)} ${typeLabel}${latestLabel}
             </div>
             <div class="backup-item-details">
                 ${getLabel('diagBackup.sizeKb', { vars: { size } })} - ${storageLabel}
@@ -383,7 +384,7 @@ export async function restoreFromBackup() {
     restoreBtn.addEventListener("click", async () => {
         if (!selectedBackup) return;
 
-        const backupDate = new Date(selectedBackup.timestamp).toLocaleString();
+        const backupDate = formatDateTime(selectedBackup.timestamp);
         const backupType = selectedBackup.type.includes('test') ? getLabel('diagBackup.badgeTest') :
                            selectedBackup.type.includes('session') ? getLabel('diagBackup.badgeSession') :
                            selectedBackup.type.includes('auto') ? getLabel('diagBackup.badgeAuto') : getLabel('diagBackup.badgeManual');
@@ -412,7 +413,7 @@ export async function restoreFromBackup() {
                     appendToTestResults(`${getLabel('diagBackup.safetyCreating')}\n`);
                     try {
                         if (deps.backupManager) {
-                            await deps.backupManager.createManualBackup(getLabel('diagBackup.nameSafety', { vars: { date: new Date().toLocaleString() } }));
+                            await deps.backupManager.createManualBackup(getLabel('diagBackup.nameSafety', { vars: { date: formatDateTime(new Date()) } }));
                             appendToTestResults(`${getLabel('diagBackup.safetyCreated')}\n`);
                         }
                     } catch (backupErr) {
@@ -567,7 +568,7 @@ export async function createManualBackup() {
         return;
     }
 
-    const defaultName = getLabel('diagBackup.nameManual', { vars: { date: new Date().toLocaleString() } });
+    const defaultName = getLabel('diagBackup.nameManual', { vars: { date: formatDateTime(new Date()) } });
     const backupName = prompt(getLabel('diagBackup.namePrompt'), defaultName);
 
     if (!backupName) {

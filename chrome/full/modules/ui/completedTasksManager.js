@@ -132,7 +132,7 @@ export class CompletedTasksManager {
             AppState.update(state => {
                 if (!state.settings) state.settings = {};
                 state.settings.completedTasksExpanded = isVisible;
-            }, true);
+            }, true, { system: true });
         }
 
     }

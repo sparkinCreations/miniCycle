@@ -18,6 +18,7 @@
 import { getPriorityLevel } from './priorityLevel.js';
 import { DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
 import { getAutoClearSettings } from './cycleMode.js';
+import { taskPluginFields } from './pluginData.js';
 
 /**
  * Build a .mcyc export/share payload from a cycle record.
@@ -69,7 +70,11 @@ export function buildMcycPayload(cycleKey, cycle, { includeHistory }) {
                 recurring: task.recurring || false,
                 recurringSettings: settings,
                 autoClear: autoClearMap,
-                schemaVersion: task.schemaVersion || 2
+                schemaVersion: task.schemaVersion || 2,
+                // Added Dec 2026: plugins' per-task values (Task Timer's countdown
+                // length), only when the task has some. An older reader builds its
+                // tasks field by field and simply never reads this key.
+                ...taskPluginFields(task)
             };
         }),
         autoReset: cycle.autoReset || false,

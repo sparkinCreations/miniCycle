@@ -48,12 +48,15 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS } from '../core/constants.js';
+import { UI_TIMEOUTS, TASK_TIMEOUTS, DOM_IDS, DOM_CLASSES, DOM_SELECTORS, APP_VERSION, SOUNDS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS, LABEL_BINDING } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLabel, getIcon } from '../labels/labelResolver.js';
+import { bindLabel, unbindLabel } from '../labels/labelBinding.js';
+import { themeNotice, cycleCompleteMarkHtml, clearMarkHtml } from '../utils/themeIcon.js';
 import { announce } from '../utils/announce.js';
 import { applyTaskStatusLabel } from '../task/taskUtils.js';
-import { areAllTasksComplete, getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { areAllTasksComplete, getActiveRoutine, getActiveRoutineId, getRoutine, tasksRemovedOnReset } from '../utils/cycleMode.js';
+import { cycleCompletionMessage } from '../labels/themeWords.js';
 
 // ============================================================================
 // DYNAMIC IMPORTS (loaded at init time with version cache-busting)
@@ -124,12 +127,21 @@ export function showCompletionAnimation() {
     // and its tasks go), so it is the clear sound there, as on the Clear button.
     deps.playSound?.(getActiveRoutine(state)?.deleteCheckedTasks === true ? SOUNDS.CLEAR : SOUNDS.RESET);
     if (state?.settings?.disableCompletionToast) return;
+    // On Focus View's Task tab the card itself celebrates: it glows and shows
+    // the cycle's summary (focusTaskPanel._celebrate), so the badge would only
+    // cover it (Dec 2026). The card's text is read out by announce() below.
+    if (isTaskCardOnScreen()) {
+        announce(getLabel('notify.cycleComplete'));
+        return;
+    }
 
     const animation = document.createElement("div");
     animation.classList.add(DOM_CLASSES.COMPLETE_ANIMATION);
     animation.setAttribute('role', 'status');
     animation.setAttribute('aria-live', 'assertive');
-    animation.innerHTML = `<span aria-hidden="true">${getIcon('cycleComplete')}</span>`;
+    // A theme may draw its cycle-complete mark (Cleaning's soap: 🧼 is an empty
+    // box on older devices); otherwise its emoji, or the default ✔.
+    animation.innerHTML = `<span aria-hidden="true">${cycleCompleteMarkHtml()}</span>`;
 
     document.body.appendChild(animation);
     centerOnRoutineCard(animation);
@@ -140,6 +152,16 @@ export function showCompletionAnimation() {
     setTimeout(() => {
         animation.remove();
     }, UI_TIMEOUTS.CYCLE_CELEBRATION_BADGE);
+}
+
+/**
+ * Is Focus View's Task tab (the one-task card) what the user is looking at?
+ * Its card celebrates a finished cycle on its own (focusTaskPanel).
+ * @returns {boolean}
+ */
+function isTaskCardOnScreen() {
+    const panel = document.getElementById(DOM_IDS.FOCUS_TASK_PANEL);
+    return document.body.classList.contains(DOM_CLASSES.FOCUS_MODE) && !!panel?.classList.contains(DOM_CLASSES.SHOW);
 }
 
 /**
@@ -175,11 +197,18 @@ export function centerOnRoutineCard(badge) {
  */
 export function showClearAnimation() {
     di.resolve().playSound?.(SOUNDS.CLEAR);
+    // On Focus View's Task tab the card shows the clear itself (focusTaskPanel,
+    // EVENTS.TASKS_CLEARED), as it does a finished cycle.
+    if (isTaskCardOnScreen()) {
+        announce(getLabel('accessibility.tasksCleared'));
+        return;
+    }
     const animation = document.createElement("div");
     animation.classList.add(DOM_CLASSES.CLEAR_ANIMATION);
     animation.setAttribute('role', 'status');
     animation.setAttribute('aria-live', 'assertive');
-    animation.innerHTML = `<span aria-hidden="true">${getIcon('clearComplete')}</span>`;
+    // The full-colour broom SVG: the 🧹 emoji is an empty box on older devices.
+    animation.innerHTML = `<span aria-hidden="true">${clearMarkHtml()}</span>`;
 
     document.body.appendChild(animation);
     centerOnRoutineCard(animation);
@@ -242,31 +271,36 @@ export function showMilestoneCelebrationOverlay(iconKey, headingKey, subtitleKey
 
 /**
  * Checks if a milestone level has been reached and shows a message.
- * @param {string} miniCycleName - The name of the cycle
- * @param {number} cycleCount - The current cycle count
+ * @param {number} cycleCount - Cycles completed across ALL routines
  */
-function checkForMilestone(miniCycleName, cycleCount) {
-    const milestoneLevels = [10, 25, 50, 100, 200, 500, 1000];
-
-    if (milestoneLevels.includes(cycleCount)) {
-        showMilestoneMessage(miniCycleName, cycleCount);
+function checkForMilestone(cycleCount) {
+    if (MILESTONES.ANNOUNCED_CYCLE_COUNTS.includes(cycleCount)) {
+        showMilestoneMessage(cycleCount);
     }
 }
 
 /**
  * Displays a milestone achievement message.
- * @param {string} miniCycleName - The name of the cycle
- * @param {number} cycleCount - The number of cycles completed
+ *
+ * The count is the total across every routine (userProgress.cyclesCompleted),
+ * so the message says so and names no routine. Until Dec 2026 it read
+ * 'You've completed 25 cycles for "routine-17…"': the active routine's id
+ * where its name should be, and the all-routines total as if it were that
+ * routine's own count. A theme unlocked at the same moment has its own
+ * notice (notify.themeUnlocked), so it is not repeated here.
+ * @param {number} cycleCount - Cycles completed across all routines
  */
-function showMilestoneMessage(miniCycleName, cycleCount) {
-    const labelText = getLabel('notify.milestoneAchieved', { vars: { count: cycleCount, name: miniCycleName } });
+function showMilestoneMessage(cycleCount) {
+    const labelText = getLabel('notify.milestoneAchieved', {
+        vars: { count: cycleCount, cycleWord: getLabel('noun.cycle', { count: cycleCount }) }
+    });
 
     const milestonePopup = document.createElement("div");
     milestonePopup.classList.add(DOM_CLASSES.MILESTONE_ANIMATION);
     milestonePopup.setAttribute('role', 'status');
     milestonePopup.setAttribute('aria-live', 'assertive');
 
-    // Separate emojis from screen-reader text (use DOM methods to avoid XSS from routine name)
+    // Emojis kept out of what a screen reader says.
     const leadEmoji = document.createElement('span');
     leadEmoji.setAttribute('aria-hidden', 'true');
     leadEmoji.textContent = getIcon('celebrate') + ' ';
@@ -279,18 +313,16 @@ function showMilestoneMessage(miniCycleName, cycleCount) {
 
     document.body.appendChild(milestonePopup);
 
-    // Automatically remove the message after 3 seconds
     setTimeout(() => {
         milestonePopup.remove();
-    }, 3000);
+    }, UI_TIMEOUTS.NOTIFICATION_LONG);
 }
 
 /**
  * Handles milestone unlocks (themes, games) based on global cycle count.
- * @param {string} miniCycleName - The name of the cycle
- * @param {number} globalCyclesCompleted - Total cycles completed across all cycles
+ * @param {number} globalCyclesCompleted - Total cycles completed across all routines
  */
-function handleMilestoneUnlocks(miniCycleName, globalCyclesCompleted) {
+function handleMilestoneUnlocks(globalCyclesCompleted) {
 
     if (!deps.AppState.isReady()) {
         console.error('❌ AppState not ready for milestone unlocks');
@@ -304,7 +336,7 @@ function handleMilestoneUnlocks(miniCycleName, globalCyclesCompleted) {
     }
 
     // Show milestone achievement message based on global cycles
-    checkForMilestone(miniCycleName, globalCyclesCompleted);
+    checkForMilestone(globalCyclesCompleted);
 
     // Game unlock based on GLOBAL cycle count
     if (globalCyclesCompleted >= MILESTONES.TASK_ORDER_GAME) {
@@ -388,7 +420,7 @@ export function incrementCycleCount(miniCycleName, savedMiniCycles, completionSp
     const vtm = deps.vocabThemeManager;
     const beforeUnlocked = vtm?.getUnlockedThemeIds ? new Set(vtm.getUnlockedThemeIds()) : null;
 
-    handleMilestoneUnlocks(activeCycle, globalCyclesCompleted);
+    handleMilestoneUnlocks(globalCyclesCompleted);
 
     // First cycle celebration overlay (one-time only for truly new users)
     // Guard: globalCyclesCompleted must be exactly 1 AND the celebration must not have
@@ -483,12 +515,14 @@ export function incrementCycleCount(miniCycleName, savedMiniCycles, completionSp
             combined.forEach(themeId => {
                 const def = vtm.getThemeDefinition?.(themeId);
                 const name = def?.name ?? themeId;
-                const icon = def?.icons?.celebrate ?? '🎨';
+                // The theme's drawn badge as the notification's icon (themeIcon.js).
+                const notice = themeNotice(def, getLabel('notify.themeUnlocked', { vars: { name } }), def?.icons?.celebrate ?? '🎨');
                 deps.showNotification(
-                    `${icon} ${getLabel('notify.themeUnlocked', { vars: { name } })}`,
+                    notice.message,
                     'success',
                     6000,
                     {
+                        icon: notice.icon,
                         actionButton: {
                             label: getLabel('action.openThemesModal'),
                             onClick: () => document.getElementById(DOM_IDS.OPEN_THEMES_PANEL)?.click()
@@ -558,15 +592,23 @@ export function animateProgressBarEmpty() {
 function describeProgress(progressBar, done, total) {
     const track = progressBar.parentElement;
     if (total <= 0) {
+        unbindLabel(progressBar, LABEL_BINDING.VALUETEXT);
         progressBar.removeAttribute('aria-valuetext');
-        track?.removeAttribute('title');
+        if (track) {
+            unbindLabel(track, LABEL_BINDING.TITLE);
+            track.removeAttribute('title');
+        }
         return;
     }
-    const text = getLabel('accessibility.routineProgress', {
-        vars: { done, total, taskWord: getLabel('noun.task', { count: total }), percent: Math.round((done / total) * 100) }
-    });
-    progressBar.setAttribute('aria-valuetext', text);
-    track?.setAttribute('title', text);
+    // Bound (labels/labelBinding.js): "1 of 2 habits done" names the theme's
+    // noun, so a theme switch re-resolves it. The noun is a label-valued var
+    // (singular or plural for the total), never the resolved word.
+    const label = {
+        vars: { done, total, percent: Math.round((done / total) * 100) },
+        labelVars: { taskWord: { key: 'noun.task', count: total } }
+    };
+    bindLabel(progressBar, LABEL_BINDING.VALUETEXT, 'accessibility.routineProgress', label);
+    if (track) bindLabel(track, LABEL_BINDING.TITLE, 'accessibility.routineProgress', label);
 }
 
 /**
@@ -654,13 +696,26 @@ export function checkMiniCycle(options = {}) {
             // Check if any tasks have due dates that will be cleared on reset
             const hasDueDates = tasks.some(task => task.dueDate);
 
-            // Show warning modal if due dates exist (guard prevents double-modal)
-            if (hasDueDates && deps.showConfirmationModal && !_showingDueDateModal) {
+            // The prompt for this completion is already up — a second call for
+            // the same tap (Focus View's Task card checks after its 'change'
+            // runs the list's check). Its answer decides. Falling through here
+            // (until Dec 2026) scheduled the no-due-date reset below, which
+            // fired under the open prompt: the cycle completed and its due
+            // dates were gone before the user chose, so Cancel did nothing.
+            if (hasDueDates && _showingDueDateModal) return;
+
+            // Show warning modal if due dates exist
+            if (hasDueDates && deps.showConfirmationModal) {
                 _showingDueDateModal = true;
                 deps.showConfirmationModal({
                     title: getLabel('modal.resetTasksTitle'),
                     icon: 'check-circle',
-                    message: getLabel('modal.resetTasksMessage'),
+                    // Names the tasks the reset removes too, as Manual Cycle's does.
+                    message: cycleCompletionMessage({
+                        removed: tasksRemovedOnReset(freshCycleData, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS).length,
+                        total: tasks.length,
+                        hasDueDates
+                    }),
                     confirmText: getLabel('modal.resetTasksConfirm'),
                     cancelText: getLabel('button.cancel'),
                     callback: (confirmed) => {
@@ -705,6 +760,8 @@ export function checkMiniCycle(options = {}) {
             const expectedCycleId = activeCycleId;
             setTimeout(() => {
                 // ✅ FIX: Verify cycle hasn't changed and autoReset still enabled during delay
+                // A due-date prompt opened meanwhile owns the completion.
+                if (_showingDueDateModal) return;
                 const freshState = deps.AppState.get();
 
                 // Only validate if we can read fresh state (backwards compatible with tests)

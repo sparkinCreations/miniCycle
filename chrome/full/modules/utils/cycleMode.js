@@ -42,6 +42,33 @@ export function getCycleMode(cycle) {
 }
 
 /**
+ * The stored fields of a mode: the inverse of getCycleMode, for writing a
+ * routine in a mode (a new routine created in Manual Cycle or To-Do). Spread
+ * into the routine so the stored names stay in this file.
+ * @param {'auto'|'manual'|'todo'} mode - Anything else is Auto Cycle
+ * @returns {{autoReset: boolean, deleteCheckedTasks: boolean}}
+ */
+export function modeFields(mode) {
+    if (mode === 'todo') return { autoReset: false, deleteCheckedTasks: true };
+    if (mode === 'manual') return { autoReset: false, deleteCheckedTasks: false };
+    return { autoReset: true, deleteCheckedTasks: false };
+}
+
+/**
+ * Whether Create New Routine offers the mode: once the user has switched a
+ * mode (settings.modeSwitched, recorded by modeManager), or already has a
+ * routine in Manual Cycle or To-Do (users from before the flag existed).
+ * Never before a first routine exists.
+ * @param {Object|null} state
+ * @returns {boolean}
+ */
+export function offersRoutineMode(state) {
+    const routines = Object.values(getRoutines(state) || {});
+    if (routines.length === 0) return false;
+    return state?.settings?.modeSwitched === true || routines.some(r => getCycleMode(r) !== 'auto');
+}
+
+/**
  * Whether tasks cleared from this routine count toward the cleared-task total
  * that achievements read (`userProgress.totalTasksCompleted`).
  *
@@ -322,6 +349,22 @@ export function routineHasTasks(routine) {
  */
 export function areAllTasksComplete(routine) {
     return routineHasTasks(routine) && routine.tasks.every(task => task?.completed === true);
+}
+
+/**
+ * The tasks a cycle reset will REMOVE from the list: those set to Clear on
+ * Reset in the routine's mode. Recurring tasks are left out — a removed
+ * occurrence comes back on its schedule, so the reset does not lose it (the
+ * reset itself treats them apart, taskCycleReset.resetTasks). For the
+ * Complete Cycle confirmation, which until Dec 2026 warned that due dates
+ * would be cleared and never that tasks would be removed.
+ * @param {Object|null|undefined} routine
+ * @param {Object} defaults - DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS
+ * @returns {Object[]}
+ */
+export function tasksRemovedOnReset(routine, defaults) {
+    const tasks = Array.isArray(routine?.tasks) ? routine.tasks : [];
+    return tasks.filter(task => task && task.recurring !== true && getAutoClear(task, routine, defaults));
 }
 
 /**

@@ -11,7 +11,12 @@
 
 import { createDIModule, optional } from '../core/diBase.js';
 import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
-import { getPluginNamespace, getPluginSetting, isValidPluginId, setPluginNamespace } from '../utils/pluginData.js';
+import { getPluginNamespace, getPluginSetting, isValidPluginId, setPluginNamespace, getTaskPluginData, setTaskPluginData } from '../utils/pluginData.js';
+import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
+import { EXTENSION_NOTIFICATIONS, NOTICE_REPLAY_ACTIONS, SETTINGS_SECTIONS, SOUND_FILES, SYSTEM_NOTIFICATIONS } from '../core/constants.js';
+import { isNativeApp, scheduleNativePluginNotice, cancelNativePluginNotice } from '../platform/capacitorBridge.js';
+import { canScheduleExtensionNotifications, scheduleExtensionNotifications, cancelExtensionNotifications } from '../platform/extensionBridge.js';
+import { postSystemNotification } from '../utils/systemNotifications.js';
 import { registerTaskOption, refreshTaskOption } from '../task/taskOptionRegistry.js';
 import { registerRoutineFooter, renderRoutineFooters } from '../ui/routineFooterRegistry.js';
 import { registerHistoryTab, refreshHistoryTab, getHistoryTab } from '../features/historyTabRegistry.js';
@@ -35,7 +40,17 @@ const di = createDIModule('BasicPluginSystem', {
     // (Task Timer's "keep running, or stop at 1:36 PM?").
     showChoiceModal: optional(null),
     // For host.openHistoryTab(): the History modal, opened on a plugin's tab.
-    openHistoryModal: optional(null)
+    openHistoryModal: optional(null),
+    // Settings on a section (settingsManager): host.openPluginSettings, a
+    // plugin notice's way to Settings → Plugins.
+    openSettingsModal: optional(null),
+    // The Reminders window (reminders.js): a plugin notice's way to the
+    // System Notifications switch (host.notify opensReminders).
+    openRemindersModal: optional(null),
+    // For host.playSound() / prepareSound(): features/soundEffects (later
+    // phase; it follows Settings → Sound effects). Task Timer's ding at 0:00.
+    playSound: optional(null),
+    prepareSound: optional(null)
 });
 
 export const setBasicPluginSystemDependencies = di.setDependencies;
@@ -289,6 +304,148 @@ class MiniCyclePlugin {
     }
 }
 
+// ---------------------------------------------------------------------------
+// A plugin's scheduled system notice (host.scheduleSystemNotice)
+// ---------------------------------------------------------------------------
+
+/** The page timer of the notice on the web and desktop app (one, app-wide). */
+let pageNoticeTimer = null;
+/** The plugin whose notice is pending: a cancel from another leaves it. */
+let noticeOwner = null;
+/** That notice, kept while the switch is off so turning it on can hand it over. */
+let pendingNotice = null;
+/** Each plugin's cleanup that drops its notice when it is disabled. */
+const noticeDisposers = new WeakMap();
+
+function clearPageNotice() {
+    if (pageNoticeTimer !== null) clearTimeout(pageNoticeTimer);
+    pageNoticeTimer = null;
+}
+
+/**
+ * Open Settings on its Plugins section, where the added plugins' settings
+ * are: host.openPluginSettings, and the button of a notice that says
+ * opensPluginSettings (host.notify).
+ * @returns {boolean} False when Settings is not available
+ */
+function openPluginSettings() {
+    const open = di.resolve().openSettingsModal;
+    if (typeof open !== 'function') return false;
+    return open({ section: SETTINGS_SECTIONS.PLUGINS }) !== false;
+}
+
+/**
+ * Open the Reminders window, where the System Notifications switch is: the
+ * button of a notice that says opensReminders (host.notify).
+ * @returns {boolean} False when Reminders is not available
+ */
+function openReminders() {
+    const open = di.resolve().openRemindersModal;
+    if (typeof open !== 'function') return false;
+    open();
+    return true;
+}
+
+/**
+ * The user's System Notifications switch (Reminders window,
+ * state.customReminders.browserNotifications). One switch for everything
+ * that reaches the notification center: a plugin's notice carries a task
+ * name, which the switch's privacy notice is about. Until Dec 2026 a Timer
+ * notice looked only at the permission, so someone who had turned the
+ * switch off could still get one on their lock screen.
+ * @returns {boolean}
+ */
+function systemNoticesOn() {
+    const AppState = di.resolve().AppState;
+    const state = AppState && typeof AppState.get === 'function' ? AppState.get() : null;
+    return !!(state && state.customReminders && state.customReminders.browserNotifications === true);
+}
+
+/** Hand the pending notice to whatever delivers it here. */
+async function deliverPendingNotice() {
+    const notice = pendingNotice;
+    if (!notice) return false;
+    const { at, title, body } = notice;
+    if (isNativeApp()) return scheduleNativePluginNotice({ at, title, body });
+    if (canScheduleExtensionNotifications()) {
+        return scheduleExtensionNotifications({
+            kind: EXTENSION_NOTIFICATIONS.KINDS.PLUGIN, items: [{ at, title, body }],
+            maxCount: 1, tag: SYSTEM_NOTIFICATIONS.TAG_PLUGIN
+        });
+    }
+    clearPageNotice();
+    if (typeof Notification === 'undefined' || typeof document === 'undefined') return false;
+    pageNoticeTimer = setTimeout(() => {
+        pageNoticeTimer = null;
+        if (!document.hidden || Notification.permission !== 'granted' || !systemNoticesOn()) return;
+        postSystemNotification({ title, body, tag: SYSTEM_NOTIFICATIONS.TAG_PLUGIN })
+            .catch(error => console.warn('Plugin notice not shown:', error));
+    }, Math.max(0, at - Date.now()));
+    return true;
+}
+
+/** Take back a notice already handed over (the notice itself stays pending). */
+async function withdrawNotice() {
+    clearPageNotice();
+    if (isNativeApp()) await cancelNativePluginNotice();
+    else if (canScheduleExtensionNotifications()) await cancelExtensionNotifications(EXTENSION_NOTIFICATIONS.KINDS.PLUGIN);
+}
+
+/**
+ * Hand a notice to whatever delivers it here (see host.scheduleSystemNotice),
+ * while the System Notifications switch is on. Off, it is kept, and handed
+ * over if the switch is turned on before it is due (syncSystemNoticeSwitch).
+ * Never throws: a notice that cannot be scheduled is simply not shown.
+ * @returns {Promise<boolean>} True when it was handed over
+ */
+async function scheduleSystemNotice(plugin, { at, title, body } = {}) {
+    if (!Number.isFinite(at) || typeof title !== 'string') return false;
+    noticeOwner = plugin;
+    pendingNotice = { at, title, body: body || '' };
+    const disposer = noticeDisposers.get(plugin);
+    if (!disposer || !plugin._disposers.includes(disposer)) {
+        const fresh = () => { cancelSystemNotice(plugin); };
+        noticeDisposers.set(plugin, fresh);
+        plugin.addDisposer(fresh);
+    }
+    try {
+        if (!systemNoticesOn()) {
+            await withdrawNotice();
+            return false;
+        }
+        return await deliverPendingNotice();
+    } catch (error) {
+        console.warn('Plugin notice not scheduled:', error);
+        return false;
+    }
+}
+
+async function cancelSystemNotice(plugin) {
+    if (noticeOwner !== plugin) return;
+    noticeOwner = null;
+    pendingNotice = null;
+    try {
+        await withdrawNotice();
+    } catch (error) {
+        console.warn('Plugin notice not cancelled:', error);
+    }
+}
+
+/**
+ * The switch changed: off takes back a notice already handed over, on hands
+ * over one still to come. Called by the host's state listener.
+ * @param {boolean} on
+ */
+async function syncSystemNoticeSwitch(on) {
+    if (!pendingNotice) return;
+    try {
+        if (!on) await withdrawNotice();
+        else if (pendingNotice.at > Date.now()) await deliverPendingNotice();
+    } catch (error) {
+        console.warn('Plugin notice not updated for the notifications switch:', error);
+    }
+}
+
 /**
  * Plugin Manager — registers, enables, disables, and coordinates plugins.
  * Manages lifecycle and event hook dispatch for all registered plugins.
@@ -465,6 +622,57 @@ class PluginManager {
             },
 
             /**
+             * This plugin's value ON A TASK (task.plugins[pluginId], utils/pluginData.js):
+             * part of how the routine is set up, so it travels with the task —
+             * templates, .mcyc files, duplicates. Task Timer's countdown length.
+             * @param {string} routineId
+             * @param {string} taskId
+             * @returns {*} The value, or null when the task has none (or is gone)
+             */
+            getTaskData: (routineId, taskId) => {
+                const routine = getRoutine(readState(), routineId);
+                const task = Array.isArray(routine?.tasks) ? routine.tasks.find(t => t && t.id === taskId) : null;
+                return getTaskPluginData(task, pluginId);
+            },
+
+            /**
+             * Change this plugin's value on one task. `producer` receives a COPY of
+             * the value (null when there is none) and returns the new one, or null
+             * to remove it. Only this plugin's own key is written, and a recurring
+             * task's template follows, so the task comes back with it. Nothing is
+             * written when the plugin is not turned on here, the task is gone, the
+             * producer throws, or the value is not plain JSON within
+             * PLUGIN_STORAGE.MAX_TASK_BYTES. Like updateData, not an Undo step.
+             * @param {string} routineId
+             * @param {string} taskId
+             * @param {Function} producer
+             * @returns {Promise<boolean>} True when the value was written
+             */
+            updateTaskData: async (routineId, taskId, producer) => {
+                const AppState = getAppState();
+                if (!AppState || typeof AppState.update !== 'function' || typeof producer !== 'function') return false;
+                let written = false;
+                await AppState.update(state => {
+                    if (!getPluginNamespace(state, pluginId)) return;
+                    const routine = getRoutine(state, routineId);
+                    const task = Array.isArray(routine?.tasks) ? routine.tasks.find(t => t && t.id === taskId) : null;
+                    if (!task) return;
+                    let next;
+                    try {
+                        const current = getTaskPluginData(task, pluginId);
+                        next = producer(current === null ? null : JSON.parse(JSON.stringify(current)));
+                    } catch (error) {
+                        console.error(`Plugin ${pluginId}: task data update failed`, error);
+                        return;
+                    }
+                    written = setTaskPluginData(task, pluginId, next === undefined ? null : next);
+                    if (written) syncTemplateFromTask(routine, taskId, { plugins: task.plugins || null });
+                    else console.warn(`Plugin ${pluginId}: task data was not saved (invalid or over the size limit)`);
+                }, true, PLUGIN_WRITE);
+                return written;
+            },
+
+            /**
              * Add a button to every task of the routines this plugin is shown
              * in. Removed automatically when the plugin is disabled.
              * @param {Object} definition - See task/taskOptionRegistry.js (pluginId is filled in)
@@ -518,6 +726,14 @@ class PluginManager {
              * @param {string} tabId
              * @returns {boolean} False when the tab is not this plugin's or the modal is not available
              */
+            /**
+             * Open Settings on its Plugins section, where the added plugins'
+             * settings are: a notice's button that points at one of this
+             * plugin's settings.
+             * @returns {boolean} False when Settings is not available
+             */
+            openPluginSettings: () => openPluginSettings(),
+
             openHistoryTab: (tabId) => {
                 const tab = getHistoryTab(tabId);
                 const open = di.resolve().openHistoryModal;
@@ -598,6 +814,12 @@ class PluginManager {
                 const ns = getPluginNamespace(readState(), pluginId);
                 return !!ns && ns.requestedEnabled === true
                     && Array.isArray(ns.enabledRoutineIds) && ns.enabledRoutineIds.includes(routineId);
+            },
+
+            /** @returns {string|null} The plugin version that last wrote this plugin's data (lastUsedPluginVersion), or null */
+            getLastUsedVersion: () => {
+                const ns = getPluginNamespace(readState(), pluginId);
+                return ns ? ns.lastUsedPluginVersion : null;
             },
 
             /** @returns {number|null} The `dataVersion` of the stored data, or null when the plugin was never added */
@@ -682,14 +904,78 @@ class PluginManager {
             }),
 
             /**
+             * Play one of the app's sounds (SOUNDS), when Settings → Sound
+             * effects is on. `prepareSound` readies one, from inside a tap,
+             * to be played later without one (features/soundEffects.js).
+             * @param {string} name
+             */
+            playSound: (name) => {
+                const play = di.resolve().playSound;
+                if (typeof play === 'function' && Object.prototype.hasOwnProperty.call(SOUND_FILES, name)) play(name);
+            },
+            prepareSound: (name) => {
+                const prepare = di.resolve().prepareSound;
+                if (typeof prepare === 'function' && Object.prototype.hasOwnProperty.call(SOUND_FILES, name)) prepare(name);
+            },
+
+            /**
+             * Schedule this plugin's system notice — the OS / browser
+             * notification that reaches the user with the app locked, in the
+             * background or closed (Task Timer: "Time's up"). One at a time,
+             * app-wide: a new one replaces it, and it goes when the plugin is
+             * disabled. Like reminders, it uses the permission the user
+             * already gave and asks for none: the phone apps hand it to the
+             * OS, the Chrome extension to its alarms, the web and desktop app
+             * keep a page timer that posts it only if the page is hidden at
+             * that moment (in front, the plugin's own notice covers it).
+             * Only while the user's System Notifications switch (Reminders)
+             * is on: off, it is kept and handed over if the switch is turned
+             * on before it is due.
+             * @param {{at: number, title: string, body: string}} notice - texts through getLabel()
+             * @returns {Promise<boolean>} True when it is scheduled
+             */
+            scheduleSystemNotice: (notice) => scheduleSystemNotice(plugin, notice),
+
+            /** Drop this plugin's scheduled system notice. @returns {Promise<void>} */
+            cancelSystemNotice: () => cancelSystemNotice(plugin),
+
+            /** @returns {boolean} True while the System Notifications switch (Reminders) is on */
+            areSystemNoticesOn: () => systemNoticesOn(),
+
+            /**
              * Show a notification. `message` must already be through getLabel().
              * `duration` (a UI_TIMEOUTS value) is for a message that takes longer
              * to read; without it the notification keeps the app's usual time.
+             * `action` puts one button on it ({ label, onClick }, the label
+             * through getLabel()): Task Timer's "Timer added … Change". Only
+             * those two reach the notification system. A button that opens
+             * Settings on Plugins says so instead ({ label, opensPluginSettings:
+             * true }, no onClick), and one that opens the Reminders window
+             * says { label, opensReminders: true }: the host opens it, and because that is data
+             * rather than a function, the notice keeps its button when a reload
+             * cuts it off and it comes back (NOTICE_REPLAY_ACTIONS). A notice
+             * with any other button does not come back.
              */
-            notify: (message, type = 'info', duration) => {
+            notify: (message, type = 'info', duration, action) => {
                 const show = di.resolve().showNotification;
                 if (typeof show !== 'function') return;
-                if (typeof duration === 'number') show(message, type, duration);
+                const label = action && typeof action.label === 'string' ? action.label : null;
+                let button = null;
+                if (label && action.opensPluginSettings === true) {
+                    button = {
+                        actionButton: { label, onClick: () => openPluginSettings() },
+                        replayAction: { type: NOTICE_REPLAY_ACTIONS.OPEN_SETTINGS, section: SETTINGS_SECTIONS.PLUGINS }
+                    };
+                } else if (label && action.opensReminders === true) {
+                    button = {
+                        actionButton: { label, onClick: () => openReminders() },
+                        replayAction: { type: NOTICE_REPLAY_ACTIONS.OPEN_REMINDERS }
+                    };
+                } else if (label && typeof action.onClick === 'function') {
+                    button = { actionButton: { label, onClick: () => action.onClick() } };
+                }
+                if (button) show(message, type, typeof duration === 'number' ? duration : null, button);
+                else if (typeof duration === 'number') show(message, type, duration);
                 else show(message, type);
             }
         });
@@ -843,6 +1129,9 @@ class PluginManager {
      * @private
      */
     _onStateChange(newState, oldState, meta) {
+        const noticesWere = !!(oldState && oldState.customReminders && oldState.customReminders.browserNotifications === true);
+        const noticesAre = !!(newState && newState.customReminders && newState.customReminders.browserNotifications === true);
+        if (noticesWere !== noticesAre) syncSystemNoticeSwitch(noticesAre);
         let events;
         try {
             events = derivePluginEvents(oldState, newState, {

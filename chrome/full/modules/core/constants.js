@@ -196,6 +196,7 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTIFICATION_FADE: 300,        // 300ms - Notification removal animation
     MODAL_ANIMATION: 500,          // 500ms - Modal open/close animation
     CLEAR_ANIMATION: 600,          // 600ms - Cycle clear animation duration
+    LOGO_FLASH: 300,               // 300ms - The task-check logo flash (uiEffects.triggerLogoBackground); header.css's glow runs for --transition-normal, the same 300ms
     BG_HIGHLIGHT_RESET: 800,       // 800ms - Background highlight reset
     PAGE_RELOAD: 1000,             // 1000ms - Page reload after data operation
     SESSION_BACKUP_DELAY: 1000,    // 1000ms - Session backup delay after boot
@@ -209,9 +210,21 @@ export const UI_TIMEOUTS = Object.freeze({
     NOTIFICATION_SLOW: 5000,       // 5000ms - Slow notification (critical errors, init failures)
     NOTIFICATION_EXTRA_LONG: 6000, // 6000ms - Extra-long notification (migration, milestones)
     NOTIFICATION_PERSISTENT: 8000, // 8000ms - Near-persistent notification (data loss warnings)
+    TASK_TIMER_START_NEXT_TIP: 10000, // 10000ms - Task Timer plugin: the one-time tip, the first time a Stopwatch is started with its own button, that Start the Next Task Automatically exists, with a Settings button. One long sentence, read once
+    NOTICE_REPLAY: 10000,          // 10000ms - A notification a page reload cut off (an update reload, most often) shows again for this long once the app is back up (notifications.replayInterruptedNotices)
+    NOTICE_REPLAY_WINDOW: 30000,   // 30000ms - How old a saved interrupted notification may be and still come back: the reload follows at once, so an older one is from an earlier visit in the same tab and is dropped
+    TASK_TIMER_LINK_NOTE: 10000, // 10000ms - Task Timer plugin: the one-time notification the first time a Timer starts its Stopwatch (Timer Also Starts the Stopwatch), with a Settings button. Three short sentences, read once
+    TASK_TIMER_NOTICE_HINT: 10000, // 10000ms - Task Timer plugin: the one-time notification when a Timer is started with System Notifications off, saying where to turn them on for a notice at 0:00, with a Reminders button to that switch. One long sentence, read once, and long enough to reach the button (as the other one-time tips with a button)
+    TASK_TIMER_STOPWATCH_NOTE: 9000, // 9000ms - Task Timer plugin: the one-time notification to someone who had the timer before 1.1.0, saying its button is now the Stopwatch and that a Timer counts down. Two sentences, read once
+    TASK_TIMER_ADDED: 6000,        // 6000ms - Task Timer plugin: "Timer added" after the hourglass gives a task its Timer, with a Change button that opens Edit timer. Its only sign the tap worked, and long enough to reach the button
+    TASK_TIMER_TIMES_UP: 8000,     // 8000ms - Task Timer plugin: the "Time's up" notification when a countdown reaches 0:00. It says the timer keeps counting, so it stays as long as the mode note
     TASK_TIMER_MODE_NOTE: 8000,    // 8000ms - Task Timer plugin: the one-time notification saying To-Do mode and the cycle modes keep separate times. Two sentences (three when a To-Do task was stopped by the switch), read once, so it stays longer than an ordinary notification
     PLUGIN_ANNOUNCEMENT_DELAY: 1500, // 1500ms - After the app is on screen, how long ui/pluginAnnouncement.js waits before offering a new plugin to a returning user: launch notifications and dialogs (an update, a restore) get there first, and the routine is drawn before anything covers it
     NOTIFICATION_OVERLAY: 10000,   // 10000ms - Overlay/celebration auto-dismiss
+    RECURRING_UNCHECK_INTRO: 12000, // 12000ms - the same notice the first time it unchecks for a returning user, with one or two lines under it saying this is new (and that a pin no longer pauses). Read once, with more to read
+    RECURRING_SCHEDULE_NOTICE: 6000, // 6000ms - recurringWatcher: recurring tasks the schedule brought back and/or unchecked because they were due again (catch-up names both groups; the live watch only the unchecked ones). Two short named lists, read once
+    HOME_VIEW_TOUR_OFFER_SETTLE: 600, // 600ms - …and how long no window must be open before the offer shows: one window often closes just before the next opens (the menu, then Create New Routine), and the offer must not land on the second
+    HOME_VIEW_TOUR_OFFER_WINDOW_WAIT: 3000, // 3000ms - The Home View welcome's Create New Routine button: how long onboardingManager waits for the create window to open before offering the tour anyway (it opens at once; this only catches a create that opened no window)
     ROUTINE_BROWSER_WHEEL_QUIET: 250, // 250ms - Browse Routines: a wheel/trackpad gesture moves ONE routine; further wheel events are ignored until they pause this long (a trackpad flick fires dozens)
     ROUTINE_STEP_WALK_IDLE: 10000, // ms - Alt+Shift+[ / ]: presses this close together keep walking the recent order as it was at the first press; after a pause the walk starts again from the order as it is then
     // Deleting a routine (routineSwitcherActions.deleteRoutine, behind the list and Browse):
@@ -223,7 +236,7 @@ export const UI_TIMEOUTS = Object.freeze({
     FOCUS_EXIT_DOUBLE_ESCAPE: 1500, // 1500ms - In Focus View, a second Escape within this leaves the view; also how long the "press again" hint stays up
     NOTIFICATION_RESUME_MIN: 1000, // 1000ms - Minimum time after hover/interaction before auto-dismiss
     CELEBRATION_DELAY: 1800,       // 1800ms - Delay before showing celebration overlay (lets reset animation play first)
-    FOCUS_TASK_CELEBRATION: 2000,  // 2000ms - Focus task panel cycle-complete card celebration before showing task 1 (FOCUS_TASK_VIEW_PLAN D5)
+    FOCUS_TASK_CELEBRATION: 3000,  // 3000ms - Focus task panel cycle-complete card (title + the cycle's summary: number, tasks done, cleared) before showing task 1; a tap ends it sooner (FOCUS_TASK_VIEW_PLAN D5). Was 2000 for the title alone
     TOOLTIP_HIDE: 3000,            // 3000ms - Tooltip auto-hide delay
     HELP_TIP: 10000,               // 10s - A one-line Help-window tip (customizer, Focus View exit, a rotating tip) replaces the status line this long
     HELP_NOTICE: 6000,             // 6s - A first-use notice in the Help window ("works offline", "install") stays this long before the status line returns
@@ -308,6 +321,33 @@ export const PREFERENCES_SECTIONS = Object.freeze({
     LAYOUT: 'desktop-layout'       // Layout: Show Help Window and the plugins' switches (PLUGIN_SETTING_PLACES.LAYOUT)
 });
 
+/**
+ * Settings' sections by their data-section name: every section's name, its
+ * header's data-toggle and its content's id (settings-section-<name>) in
+ * modalTemplates.js, the guided tour's Settings steps, and opening the modal
+ * on one (settingsUIManager.openSettingsModal({ section })).
+ * @constant {Object}
+ */
+// What the button of a notification that comes back after a reload does
+// (notifications.replayInterruptedNotices). A button's own onClick cannot
+// survive the reload, so a notice that wants its button back names one of
+// these in options.replayAction ({ type, section }); a notice with a button
+// and no replayAction does not come back (an Undo would undo the wrong thing).
+export const NOTICE_REPLAY_ACTIONS = Object.freeze({
+    OPEN_SETTINGS: 'openSettings', // open Settings on replayAction.section (a SETTINGS_SECTIONS value)
+    OPEN_REMINDERS: 'openReminders' // open the Reminders window (where the System Notifications switch is)
+});
+
+export const SETTINGS_SECTIONS = Object.freeze({
+    DISPLAY: 'display',            // Display
+    ACCESSIBILITY: 'accessibility',// Accessibility
+    BEHAVIOR: 'behavior',          // Behavior: the app's own behaviour switches
+    PLUGINS: 'plugins',            // Plugins: the added plugins' settings (PLUGIN_SETTING_PLACES.SETTINGS); hidden while none is added
+    DATA: 'data',                  // Data Management
+    RESET: 'reset',                // Reset Options
+    ADVANCED: 'advanced'           // Advanced
+});
+
 // ============================================================================
 // DEBOUNCE / INTERVALS (milliseconds)
 // ============================================================================
@@ -324,7 +364,8 @@ export const DEBOUNCE = Object.freeze({
     UNDO_MIN_INTERVAL: 300,        // 300ms - Minimum interval between undo snapshots
     CONCURRENT_MOD_CONFLICT: 1000, // 1s - Threshold for concurrent modification detection
     DUE_DATE_NOTIFY_SYNC: 250,     // 250ms - Coalesce a burst of state writes before re-planning the due-date system notifications
-    SEARCH_RESULT_ANNOUNCE: 500    // 500ms - Wait for typing to settle before announcing a result count. Announcing per keystroke makes a screen reader unusable while typing
+    SEARCH_RESULT_ANNOUNCE: 500,   // 500ms - Wait for typing to settle before announcing a result count. Announcing per keystroke makes a screen reader unusable while typing
+    TASK_SEARCH_VIEW_SAVE: 400     // 400ms - Wait for typing to pause before saving the routine's search (taskSearch): one save per pause, not per letter
 });
 
 /**
@@ -352,6 +393,14 @@ export const INTERVALS = Object.freeze({
  * Used by reminders system for scheduling intervals
  * @constant {Object}
  */
+/**
+ * The Repeat list's "On specific dates" choice (Dec 2026). Not a frequency:
+ * picking it ticks the hidden #recur-specific-dates box, which the form's
+ * builder and loader read, and the saved schedule keeps the last real
+ * frequency (recurringPanelSetup.js, recurringPanelForm.js).
+ */
+export const RECUR_SPECIFIC_DATES_CHOICE = 'specific-dates';
+
 export const FREQUENCY_MS = Object.freeze({
     minutes: 60000,
     hours: 3600000,
@@ -368,6 +417,7 @@ export const SYSTEM_NOTIFICATIONS = Object.freeze({
     ICON: './assets/images/logo/taskcycle_logo_blackandwhite_transparent.png',
     TAG_REMINDER: 'minicycle-reminder',
     TAG_DUE_DATE: 'minicycle-due-date',
+    TAG_PLUGIN: 'minicycle-plugin',     // a plugin's scheduled notice (Task Timer's "Time's up")
     // A notice of the same kind posted this recently came from another open
     // tab firing for the same moment: leave it, rather than alert twice.
     SAME_MOMENT_MS: 5000
@@ -386,8 +436,9 @@ export const SYSTEM_NOTIFICATIONS = Object.freeze({
  * @constant {Object}
  */
 export const EXTENSION_NOTIFICATIONS = Object.freeze({
-    // The two sets of scheduled notifications. Each is replaced wholesale.
-    KINDS: Object.freeze({ REMINDER: 'reminder', DUE_DATE: 'dueDate' }),
+    // The sets of scheduled notifications. Each is replaced wholesale.
+    // PLUGIN (Dec 2026): a plugin's one scheduled notice (Task Timer's "Time's up").
+    KINDS: Object.freeze({ REMINDER: 'reminder', DUE_DATE: 'dueDate', PLUGIN: 'plugin' }),
     ALARM_PREFIX: 'minicycle:',
     STORAGE_PREFIX: 'minicycleNotify:',
     // How long a moment that has come due keeps its words through a re-plan by
@@ -477,13 +528,28 @@ export const LAYOUT_CHANGES = Object.freeze({
     FOCUS_EXIT_MOVED_AT: Date.UTC(2026, 9, 10)  // v2.594: the × to leave Focus View moved from the top-left corner to under the routine list, bottom right (866ee77f)
 });
 
+/**
+ * The task bar's one-time notifications (settings.taskInputNoticesSeen, the
+ * owner's call Dec 2026): showing the bar is taught once, in whichever view it
+ * happens first (Home and Focus say the same words), and hiding it once per
+ * view, because the button that brings it back differs (+ / the ⋯ menu).
+ * Turning Tour Prompts on clears them all. — modeManager, guidedTourManager
+ */
+export const TASK_INPUT_NOTICE = Object.freeze({
+    SHOWN: 'shown',
+    HIDDEN_HOME: 'hiddenHome',
+    HIDDEN_FOCUS: 'hiddenFocus',
+});
+
 export const LIMITS = Object.freeze({
     PLUGIN_INTRO_MAX_SLIDES: 5,    // A plugin's introduction is short: at most this many slides (ui/pluginIntroRegistry.js)
+    NEW_ROUTINE_MAX_AGE_MS: 60 * 1000, // A routine that first appears in a state change counts as just created (not restored) when its createdAt is this recent — pluginController shows a default-button plugin in it
     FEEDBACK_COOLDOWN_MS: 60 * 1000,               // A second feedback submission within this long of the last is held back ("please wait") — modalManager
     FEEDBACK_DUPLICATE_WINDOW_MS: 24 * 60 * 60 * 1000, // The same message + rating + email again within this long is not re-sent ("already received")
     MAX_TIMEOUT_MS: 2147483647,    // Largest setTimeout delay (~24.8 days). Above this the delay overflows a signed 32-bit int and the timer fires IMMEDIATELY — clamp and re-arm for anything longer (reminders.js scheduleNextReminder)
     UNDO_STACK: 20,                // Max items in undo/redo stack
-    TASK_INPUT_NOTICE_SHOWS: 4,    // Times the "Task input shown / hidden" notification appears before it goes quiet (settings.taskInputNoticeCount); turning Tour Prompts on starts the count again (the user's call, Nov 2026) — modeManager, guidedTourManager
+    NOTICE_REPLAY_MAX: 3,          // At most this many notifications on screen at a reload come back after it (notifications.replayInterruptedNotices); the newest are kept
+    TASK_INPUT_NOTICE_SHOWS: 4,    // LEGACY: until Dec 2026 the task bar's "shown / hidden" notification shared one count (settings.taskInputNoticeCount) and stopped at this many. Data at or past it reads as every TASK_INPUT_NOTICE already seen, so nobody is taught again after the update — modeManager
     HELP_CUSTOMIZER_TIP_RETIRE_USES: 2, // Times the customizer is opened from a task's +/- button before the Help window stops showing its "Press the +/- button" tip (settings.customizerOpenCount). Twice, not once: one open can be an accident (MJ, Dec 2026)
     HELP_ROTATING_TIP_RETIRE_USES: 2,  // A rotating Help-window tip about an action stops once that action has been used this many times (settings.quickActions.counts)
     HELP_ROTATING_TIP_MAX_SHOWS: 3,    // ...and any rotating tip stops after it has been shown this many times (settings.helpTipShows)
@@ -494,6 +560,8 @@ export const LIMITS = Object.freeze({
     ROUTINE_BROWSER_TILE_TASKS: 4, // Browse Routines grid: tasks a tile shows before "+N more"
     ROUTINE_BROWSER_TILE_TASKS_PHONE: 3, // …on a phone (BREAKPOINTS.BROWSE_PHONE_MAX), where the tiles are narrow and a longer list made the grid too long (the user, Oct 2026)
     MAX_SPECIFIC_DATES: 366,       // Max specificDates entries per recurring task (a year of dailies). Shared by BOTH producers — the .mcyc importer (which truncates) and the panel's Add button (which refuses and notifies). Was import-only, so the panel had no cap at all and the two disagreed
+    TASK_SEARCH_QUERY_MAX: 200,     // A routine's saved search text is kept to this many characters (taskSearch, appState.routineViews)
+    TASK_SEARCH_MIN_TASKS: 3,       // The task search button shows once the open routine has this many tasks (taskSearch), and the Help window's search tip waits for the same
     RECURRING_SEARCH_THRESHOLD: 5,  // Show the recurring panel's search only once the list is long enough to scroll past. Below this a search box is chrome, not help — the whole list is already on screen
     DYNAMIC_CACHE_ENTRIES: 100,    // Max entries in service worker dynamic cache
     NORMALIZATION_CACHE: 50,       // Max entries in recurring settings normalization cache
@@ -532,6 +600,7 @@ export const LIMITS = Object.freeze({
     // uncapped, against a ~5MB localStorage quota. Counts are always exact; only
     // the name list is truncated, and the renderer says "+N more".
     HISTORY_EVENT_TASK_NAMES: 12,
+    HISTORY_MAX_EVENTS: 100,              // events kept per routine in History → Events; the oldest go first (utils/historyEvents.js)
     LAYOUT_DRAG_THRESHOLD: 5,             // px - Task View Layout: pointer travel before drag starts (forgive hover jitter)
     LAYOUT_DOCK_GAP: 20,                  // px - Task View Layout: vertical gap between an anchor element and its docked dependent
     LAYOUT_KEY_STEP: 10,                  // px - Task View Layout: how far one arrow key press moves a draggable (Shift = 1px)
@@ -543,6 +612,9 @@ export const LIMITS = Object.freeze({
     TASK_TIMER_MAX_SEGMENT_MS: 86400000,  // 24h - Task Timer plugin: the longest time one run may record. Guards against a device clock that jumped forward; a longer run is saved as this
     TASK_TIMER_COUNT_FOLLOWS_RESET_MS: 5000,  // 5s - Task Timer plugin: how long after a reset a raised cycle count still belongs to it. The app writes the two a few milliseconds apart; this allows for a slow device and no more
     TASK_TIMER_TASK_NAME_MAX: 80,         // chars - Task Timer plugin: longest task name kept in a timing record
+    TASK_TIMER_COUNTDOWN_DEFAULT_S: 300,  // 5 min - Task Timer plugin: the Default Timer Length setting until the user changes it: the length a task's Timer starts at when the hourglass adds it
+    TASK_TIMER_COUNTDOWN_MAX_S: 86399,    // 23:59:59 - Task Timer plugin: the longest countdown the Edit timer dialog accepts (its Hours box goes to 23)
+    TASK_TIMER_DING_LATE_MS: 5000,        // 5s - Task Timer plugin: past 0:00 by more than this when the app sees it (it was in the background), the notice still shows but the ding is left out: the system notification already alerted
     TASK_TIMER_TODO_HISTORY_MAX: 200,     // Task Timer plugin: To-Do times kept per routine for tasks that left the list (History → Times, To-Do section); the oldest go first
     NATIVE_REMINDER_SCHEDULE_MAX: 24      // Max future reminder occurrences pre-scheduled as native notifications (iOS caps pending local notifications at 64 app-wide)
 });
@@ -628,6 +700,38 @@ export const MEDIA_QUERIES = Object.freeze({
 // ============================================================================
 
 /**
+ * Settings → Display → Time Format. The stored values of `settings.timeFormat`
+ * (absent = Automatic). Read through utils/timeFormat.js, which every time the
+ * app shows or takes goes through: Automatic follows the phone or computer,
+ * the other two set it for the whole app (Dec 2026).
+ */
+export const TIME_FORMAT = Object.freeze({
+    AUTO: 'auto',   // the device's own 12- or 24-hour clock
+    H12:  '12h',    // 1:30 PM
+    H24:  '24h'     // 13:30
+});
+
+/**
+ * Where a bound label lives on its element (labels/labelBinding.js). For each
+ * thing a label can be — the text, the accessible name, the tooltip, the
+ * placeholder, a progress bar's spoken value — the dataset key of its label
+ * key, of its options (JSON: count, vars, labelVars, themeWords) and the
+ * attribute it is written to (none: the text). The key names are the ones
+ * miniCycle.html's static markup has carried since Nov 2026 (data-label-key,
+ * data-label-aria-key, …), so those elements are bound already.
+ */
+export const LABEL_BINDING = Object.freeze({
+    TEXT:        Object.freeze({ key: 'labelKey', args: 'labelArgs', attr: null }),
+    ARIA:        Object.freeze({ key: 'labelAriaKey', args: 'labelAriaArgs', attr: 'aria-label' }),
+    TITLE:       Object.freeze({ key: 'labelTitleKey', args: 'labelTitleArgs', attr: 'title' }),
+    PLACEHOLDER: Object.freeze({ key: 'labelPlaceholderKey', args: 'labelPlaceholderArgs', attr: 'placeholder' }),
+    VALUETEXT:   Object.freeze({ key: 'labelValuetextKey', args: 'labelValuetextArgs', attr: 'aria-valuetext' })
+});
+
+/** document.documentElement.dataset key that carries the applied TIME_FORMAT (pre-paint reader + settingsUIManager). */
+export const TIME_FORMAT_DATASET_KEY = 'timeFormat';
+
+/**
  * Settings → "When you open routines, show". The stored values of
  * `settings.routineOpenView`; read it through cycleMode.getRoutineOpenView(),
  * which also decides what an absent value means (the list).
@@ -677,7 +781,7 @@ export const KEYBOARD_SHORTCUTS = Object.freeze({
     OPEN_ROUTINE:     'KeyO',   // open the routine switcher
     NEXT_MODE:        'KeyM',   // Auto Cycle → Manual Cycle → To-Do → Auto Cycle
     FOCUS_VIEW:       'KeyF',   // Focus View on / off
-    TOGGLE_INPUT_BAR: 'KeyI',   // show / hide the add-task input bar
+    TOGGLE_INPUT_BAR: 'KeyI',   // Add Tasks: opens the bar (Focus View: show / hide)
     USER_MANUAL:      'KeyU',   // open the user manual
     PREVIOUS_ROUTINE: 'BracketLeft',    // the routine used before this one (Recent order)
     NEXT_ROUTINE:     'BracketRight',   // the other way, wrapping from the newest to the oldest
@@ -759,6 +863,10 @@ export const GESTURE = Object.freeze({
  */
 export const MILESTONES = Object.freeze({
     TASK_ORDER_GAME: 100,       // global cycles → unlock Task Order game
+    // Global cycle counts that get the "N cycles completed across all your
+    // routines!" message (cycleCompletion.checkForMilestone). Not the badge
+    // tiers: 10, 200, 500 and 1000 have a message and no badge.
+    ANNOUNCED_CYCLE_COUNTS: Object.freeze([10, 25, 50, 100, 200, 500, 1000]),
 
     // One-time celebration overlay thresholds (>= so backup restores past
     // the threshold still trigger once — see cycleCompletion/taskCycleReset)
@@ -767,12 +875,15 @@ export const MILESTONES = Object.freeze({
     CELEBRATE_TASKS_500: 500,   // total tasks completed
 
     // Full milestone definitions (5 tiers: 5, 25, 50, 75, 100)
-    // Emojis match vocab theme celebrate icons: 🔥 💪 📚 🧹 👑
+    // Emojis match vocab theme celebrate icons: 🔥 💪 📚 🧹 👑. `icon` is the
+    // drawn badge (icons.js), shown wherever there is room for markup; the
+    // emoji stays for plain text (🧹 included only where an icon cannot go).
     TIERS: Object.freeze([
         {
             id: 'milestone-5',
             name: 'Habit Tracker',
             emoji: '🔥',
+            icon: 'badge-habit',
             cycles: 5,
             tasks: 5,
             reward: 'habit-tracker',
@@ -783,6 +894,7 @@ export const MILESTONES = Object.freeze({
             id: 'milestone-25',
             name: 'Fitness',
             emoji: '💪',
+            icon: 'badge-fitness',
             cycles: 25,
             tasks: 125,
             reward: 'fitness',
@@ -793,6 +905,7 @@ export const MILESTONES = Object.freeze({
             id: 'milestone-50',
             name: 'Scholar',
             emoji: '📚',
+            icon: 'badge-scholar',
             cycles: 50,
             tasks: 250,
             reward: 'scholar',
@@ -803,6 +916,7 @@ export const MILESTONES = Object.freeze({
             id: 'milestone-75',
             name: 'Cleaning',
             emoji: '🧹',
+            icon: 'badge-cleaning',
             cycles: 75,
             tasks: 375,
             reward: 'cleaning',
@@ -813,6 +927,7 @@ export const MILESTONES = Object.freeze({
             id: 'milestone-100',
             name: 'Crowned',
             emoji: '👑',
+            icon: 'badge-crowned',
             cycles: 100,
             tasks: 500,
             reward: 'whack-a-order',
@@ -939,6 +1054,11 @@ export const STORAGE_KEYS = Object.freeze({
     // that finishes a restore (backupRestoreManager.finishRestore), shown once the
     // reloaded app is up. Session-only, so it can never surface in a later visit.
     RESTORE_NOTICE_SESSION: 'miniCycle_restoreNotice',
+    // sessionStorage: the notifications on screen when the page went away
+    // (pagehide), shown again once the reloaded app is up, then dropped
+    // (notifications.replayInterruptedNotices). Session-only and aged out after
+    // UI_TIMEOUTS.NOTICE_REPLAY_WINDOW, so a later visit never sees them.
+    NOTICE_REPLAY_SESSION: 'miniCycle_noticeReplay',
     // Flag of the retired one-time "miniCycle moved to /app" redirect (2.663–2.687,
     // removed at MJ's request). Nothing writes it now; uiBoot deletes it at boot.
     MOVED_TO_APP_NOTICE: 'miniCycle_movedToAppNotice',
@@ -955,6 +1075,14 @@ export const STORAGE_KEYS = Object.freeze({
 });
 
 /**
+ * Task Timer's Edit timer dialog: the quick choices above its Hours / Minutes /
+ * Seconds boxes, in seconds (5, 10, 15, 25, 45 minutes and 1 hour).
+ * ui/countdownDialog.js. The default length is LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S.
+ * @constant {ReadonlyArray<number>}
+ */
+export const TASK_TIMER_COUNTDOWN_PRESETS = Object.freeze([300, 600, 900, 1500, 2700, 3600]);
+
+/**
  * Limits for plugin-owned data — the optional `plugins` section of the state
  * document (utils/pluginData.js, SCHEMA_2_6.md "Plugins"). Checked when a
  * plugin writes and when a backup's section is restored; never used to trim
@@ -963,8 +1091,10 @@ export const STORAGE_KEYS = Object.freeze({
 export const PLUGIN_STORAGE = Object.freeze({
     MAX_NAMESPACES: 50,            // Plugin ids accepted in one document
     MAX_DEPTH: 32,                 // Nesting depth allowed inside one plugin's data
-    MAX_SETTINGS: 20,              // On/off settings kept for one plugin (its `settings` map; pluginCatalog.js lists the ones a plugin offers)
-    MAX_BYTES: 1024 * 1024         // Serialized size of the whole section. Every AppState save rewrites the document, so this bounds what plugins add to each save; also keeps it well inside the ~5 MB localStorage quota
+    MAX_SETTINGS: 20,              // Settings kept for one plugin (its `settings` map; pluginCatalog.js lists the ones a plugin offers)
+    MAX_SETTING_NUMBER: 604800,    // 7 days in seconds - the largest number a plugin setting may store (a length: Task Timer's Default Timer Length is at most 23:59:59); each setting's own range is the catalog's
+    MAX_BYTES: 1024 * 1024,        // Serialized size of the whole section. Every AppState save rewrites the document, so this bounds what plugins add to each save; also keeps it well inside the ~5 MB localStorage quota
+    MAX_TASK_BYTES: 2048           // Serialized size of one task's `plugins` section (every plugin's per-task values together; Task Timer's countdown length). A task is copied into templates, .mcyc files and undo snapshots, so this stays small
 });
 
 /**
@@ -1003,11 +1133,13 @@ export const LOCK_NAMES = Object.freeze({ RECURRING_SPAWN: 'minicycle:recurring-
  */
 export const SOUNDS = Object.freeze({
     CLEAR: 'clear',   // To-Do mode clears: the Clear button (cycleCompletion.showClearAnimation), or the last task checked (showCompletionAnimation in To-Do mode)
-    RESET: 'reset'    // a cycle completes and the routine resets (cycleCompletion.showCompletionAnimation, cycle modes)
+    RESET: 'reset',   // a cycle completes and the routine resets (cycleCompletion.showCompletionAnimation, cycle modes)
+    TIMER: 'timer'    // a Task Timer countdown reaches 0:00 (other/taskTimerPlugin.js, through the plugin host's playSound)
 });
 export const SOUND_FILES = Object.freeze({
     [SOUNDS.CLEAR]: 'assets/sounds/clear.mp3',
-    [SOUNDS.RESET]: 'assets/sounds/reset.mp3'
+    [SOUNDS.RESET]: 'assets/sounds/reset.mp3',
+    [SOUNDS.TIMER]: 'assets/sounds/timer.mp3'
 });
 
 /**
@@ -1042,6 +1174,11 @@ export const EVENTS = Object.freeze({
      *  changes, including reset. body.dataset.taskSort carries the new value;
      *  focusTaskPanel re-renders so the Task tab browses the same order. */
     TASK_SORT_CHANGED: 'app:taskSortChanged',
+    /** Dispatched on document by taskCycleReset.deleteCompletedTasksImpl after
+     *  To-Do mode's Clear removed tasks: detail = { routineId, count }.
+     *  Focus View's Task card shows the clear (focusTaskPanel), as it shows a
+     *  finished cycle; the To-Do mode list never clears by itself. */
+    TASKS_CLEARED: 'tasks:cleared',
     FOCUS_MODE_ACTIVATED: 'focusMode:activated',
     FOCUS_MODE_DEACTIVATED: 'focusMode:deactivated',
     /** Dispatched on document by panelCarousel after a panel becomes active:
@@ -1055,6 +1192,7 @@ export const EVENTS = Object.freeze({
         event; this is for state only its owner can see. */
     UI_ESCAPE_RESET: 'ui:escapeReset',
     ROUTINE_BROWSER_CLOSED: 'routines:browserClosed', // routineBrowser's dialog closed: notifications held while Browse was on screen show now
+    TIME_FORMAT_CHANGED: 'app:timeFormatChanged', // on document, by utils/timeFormat.applyTimeFormat when the applied Time Format changes (detail.format): time boxes swap and shown times redraw
     ROUTINE_OPEN_VIEW_CHANGED: 'routines:openViewChanged', // routineSwitcher when settings.routineOpenView changes (detail.view 'list' | 'browse'): Quick Actions and the Focus View menu relabel their open-routines entry
     /** Dispatched on document by the undo wrapper just before it captures the
         pre-write snapshot for a user action. A module holding coalesced writes
@@ -1179,6 +1317,7 @@ export const DOM_CLASSES = Object.freeze({
     TASK_NOTE: 'task-note',   // a plugin's short note on a task row (task/taskNoteRegistry.js)
     TASK_NOTES: 'task-notes', // the line under a task's name that holds its plugin notes (task/taskNoteRegistry.js)
     FOCUS_TASK_PLUGIN_BTN: 'focus-task-plugin-btn', // a plugin's task button on the Focus View Task panel card, drawn with its label (task/taskOptionRegistry.js)
+    FOCUS_TASK_PLUGIN_ACTIONS_SEVERAL: 'focus-task-plugin-actions--several', // that row holding two buttons with times (Task Timer's Stopwatch and Timer): drawn smaller, to share one line
     FOCUS_TASK_PLUGIN_ITEM: 'focus-task-plugin-item', // one plugin button on that card, with the slot for its note when it has one (ui/focusTaskPanel.js)
     FOCUS_TASK_PLUGIN_NOTE: 'focus-task-plugin-note', // that slot: the button's note is drawn here, beside it, instead of under the task's name
     PLUGIN_OPTION_LABEL: 'plugin-option-label',   // the visible label of a labelled plugin task button (task/taskOptionRegistry.js)
@@ -1207,6 +1346,7 @@ export const DOM_CLASSES = Object.freeze({
     PLUGINS_WINDOW_SHOW: 'plugins-window-show',   /* the "Show in this routine" switch row */
     PLUGINS_WINDOW_ACTIONS: 'plugins-window-actions',
     TOGGLE_SWITCH: 'toggle-switch',
+    SPECIFIC_DATE_ENTRY: 'specific-date-entry',   // one date row in the recurring form (its date, its remove button); the class forms.css, recurring.css and accessibility.css style
     TOGGLE_SLIDER: 'toggle-slider',
     BTN_COMPACT: 'btn-compact',
     THREE_DOTS_BTN: 'three-dots-btn',
@@ -1215,6 +1355,13 @@ export const DOM_CLASSES = Object.freeze({
     // ---- Task State ----
     RECURRING: 'recurring',
     VISUALLY_HIDDEN: 'visually-hidden',  // on screen for assistive tech only (helpers.css)
+    ROUTINE_CREATION_MODES: 'routine-creation-modes',   // the creation dialog's Auto Cycle / Manual Cycle / To-Do radios (shown once a routine exists)
+    ROUTINE_CREATION_MODE: 'routine-creation-mode',     // one of those radios with its name
+    ROUTINE_CREATION_THEME: 'routine-creation-theme',   // the creation dialog's theme choice: palette button + chips (once a theme is unlocked)
+    ROUTINE_CREATION_THEME_BTN: 'routine-creation-theme-btn',
+    LOAD_SAMPLE_BTN: 'load-sample-btn',               // the creation dialog's Load Sample (under Cancel / Create; placement only, .btn.btn-secondary draws it)
+    SAMPLE_LIST_MORE: 'sample-list--more',            // the sample list has more below: its bottom edge fades, the cue that it scrolls (routineManager)
+    SAMPLE_BACK_BTN: 'sample-back-btn',               // the sample list's Back, in its header's corner (placement only, .btn.btn-secondary draws it)
     ANNOUNCE_REGION: 'announce-region', // the hidden live region announce() keeps inside an open modal dialog
     HIGH_PRIORITY: 'high-priority',
     KEPT_TASK: 'kept-task',
@@ -1268,6 +1415,7 @@ export const DOM_CLASSES = Object.freeze({
 
     // ---- Animation ----
     LOGO_SPIN: 'logo-spin',
+    LOGO_FLASH: 'logo-flash',                 // the task-check flash: a glowing disc of the checkbox colour behind the logo (uiEffects.triggerLogoBackground, header.css)
     COMPLETE_ANIMATION: 'mini-cycle-complete-animation',
     CLEAR_ANIMATION: 'mini-cycle-clear-animation',
     MILESTONE_ANIMATION: 'mini-cycle-milestone',
@@ -1309,6 +1457,7 @@ export const DOM_CLASSES = Object.freeze({
     FIRST_RUN_WELCOME: 'first-run-welcome',
     FIRST_RUN_WELCOME_VISIBLE: 'first-run-welcome--visible',
     FIRST_RUN_WELCOME_ACTIVE: 'first-run-welcome-active',
+    FOCUS_FIRST_RUN_NOTICE: 'focus-first-run-notice',   // the one Focus View notice every first run shows (onboardingManager); the Help window's Task tab tip waits while it is up
     FIRST_RUN_WELCOME_MESSAGE: 'first-run-welcome__message',
     FIRST_RUN_WELCOME_MESSAGE_FADING: 'first-run-welcome__message--fading',
     FIRST_RUN_WELCOME_TITLE_FADING: 'first-run-welcome__title--fading',
@@ -1392,6 +1541,36 @@ export const DOM_CLASSES = Object.freeze({
     ACHIEVEMENTS_BACK_BTN: 'achievements-back-btn',
     // Settings' full-width row layout; the look comes from .btn + a role.
     SETTINGS_BTN: 'settings-btn',
+    // A number box you type in or pick from a list (ui/numberCombo.js), and the
+    // time of day made of them (ui/timeField.js) when Time Format is 12- or 24-hour.
+    // The question-dialog frame (utils/notifications.js showChoiceModal, styles/components/modals.css)
+    MINI_MODAL_DIALOG: 'mini-modal-dialog',
+    MINI_MODAL_BOX: 'mini-modal-box',
+    MINI_MODAL_HEADER: 'mini-modal-header',
+    MINI_MODAL_BODY: 'mini-modal-body',
+    MINI_MODAL_BUTTONS: 'mini-modal-buttons',
+    // Task Timer's Edit timer dialog (ui/countdownDialog.js, styles/components/task-timer.css)
+    COUNTDOWN_DIALOG: 'countdown-dialog',
+    COUNTDOWN_TASK: 'countdown-task',               // the task's name under the title
+    COUNTDOWN_CHIPS: 'countdown-chips',             // the quick choices
+    COUNTDOWN_CHIP: 'countdown-chip',
+    COUNTDOWN_FIELDS: 'countdown-fields',           // Hours / Minutes / Seconds
+    COUNTDOWN_FIELD: 'countdown-field',
+    COUNTDOWN_FIELD_LABEL: 'countdown-field-label',
+    COUNTDOWN_ERROR: 'countdown-error',             // "Choose a length longer than 0:00."
+    COUNTDOWN_HINT: 'countdown-hint',               // when the timer goes back to this length
+    NUMBER_COMBO: 'number-combo',
+    NUMBER_COMBO_INPUT: 'number-combo-input',
+    NUMBER_COMBO_TOGGLE: 'number-combo-toggle',
+    NUMBER_COMBO_LIST: 'number-combo-list',
+    NUMBER_COMBO_LIST_UP: 'number-combo-list--up',     // opened above the box: no room below
+    NUMBER_COMBO_OPTION: 'number-combo-option',
+    TIME_FIELD: 'time-field',
+    TIME_FIELD_SEPARATOR: 'time-field-separator',
+    PLUGIN_OPTION_BOX: 'plugin-option-box',     // Customize Task Buttons: a plugin's box holding a row per button it offers
+    SETTINGS_OPTION: 'settings-option',         // a setting's row: its switch, then its name and line
+    SETTINGS_OPTION_TEXT: 'settings-option-text',   // …the name and the line, stacked
+    SETTINGS_OPTION_LENGTH: 'settings-option--length', // …a plugin's length setting: a button showing the length (it opens Edit timer), then the name and line
     SETTINGS_DESC: 'settings-desc',             // a setting's explanation line
     SETTINGS_BTN_DESC: 'settings-btn-desc',     // …under a Settings button (Reset Options)
     PLUGIN_RESET_OPTIONS: 'plugin-reset-options',   // Reset Options: where the plugins' own resets are drawn
@@ -1447,6 +1626,23 @@ export const DOM_CLASSES = Object.freeze({
     // (plusButtonHintHtml). Hidden whenever the header button shows the + alone,
     // so the hint names the button the user can actually see.
     HINT_ACTIONS_WORD: 'hint-actions-word',
+    // The drawn badge inside a Stats panel milestone badge (statsPanelRewards; stats-panel.css)
+    BADGE_ART: 'badge-art',
+    // A theme's or milestone's drawn icon beside its name (utils/themeIcon.js; icons.css .icon.theme-icon)
+    THEME_ICON: 'theme-icon',
+    // ...in a theme picker chip (routineSwitcherThemePicker; routine-switcher.css)
+    THEME_CHIP_ICON: 'theme-chip-icon',
+    THEME_CHIP: 'theme-chip',                 // one theme to pick (themeIcon.themeChipElement): the switcher's picker, the Create New Routine window
+    THEME_CHIP_NAME: 'theme-chip-name',
+    THEME_PICKER_CHIPS: 'theme-picker-chips',  // the bordered row the chips sit in
+    // On .focus-task-card while it celebrates a finished cycle: the green glow
+    // (focus-task-panel.css; a still green edge under reduced motion).
+    FOCUS_TASK_CARD_CELEBRATING: 'focus-task-card--celebrating',
+    // ...and when what it celebrates is a To-Do clear: the clear badge's broom and blue (on the card and its mark)
+    FOCUS_TASK_CELEBRATION_CLEAR: 'focus-task-celebration--clear',
+    // The "+ Actions" chip in Home View's empty-state hint is a real button: it
+    // opens the header's + Actions menu (modeManager.setupQuickActionsButton).
+    EMPTY_HINT_PLUS_BTN: 'empty-hint-plus-btn',
     // Set on <html> by headerLayoutManager while the header's "+ Actions" button
     // shows its icon alone (its label is hidden by a container query that
     // depends on the header's width AND the Font Size setting, so CSS elsewhere
@@ -1519,6 +1715,8 @@ export const DOM_CLASSES = Object.freeze({
     RECURRING_ITEM_ACTIONS: 'recurring-item-actions',   /* a Recurring panel row's badge and buttons, kept together (recurring.css) */
     TASK_SEARCH_BTN_FILTERING: 'task-search-btn--filtering',   /* the search button while a collapsed search, filter or sort is still on (ui/taskSearch.js) */
     TASK_SEARCH_COUNT: 'task-search-count',                    /* its "6 of 12", shown while it is a pill (task-list.css) */
+    TASK_SEARCH_EMPTY_TEXT: 'task-search-empty-text',          /* the list's "No tasks match" line (DOM_IDS.TASK_SEARCH_EMPTY) */
+    TASK_SEARCH_EMPTY_CLEAR: 'task-search-empty-clear',        /* …and its Clear search / Show all button */
     TASK_TIMER_STRIP: 'task-timer-strip',          /* Task Timer plugin: its strip in the routine footer */
     TASK_TIMER_STRIP_RUNNING: 'task-timer-strip--running',
     TASK_TIMER_STRIP_ASKING: 'task-timer-strip--asking',   /* …while it asks what to do with an interrupted run */
@@ -1526,6 +1724,11 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_LINE_ASKING: 'task-timer-line--asking',   /* …while it asks what to do with an interrupted run */
     TASK_TIMER_NOTE: 'task-timer-note',            /* Task Timer plugin: a task's elapsed time on its row */
     TASK_TIMER_NOTE_RUNNING: 'task-timer-note--running',   /* …while that task is the one being timed */
+    TASK_TIMER_COUNTDOWN: 'task-timer-countdown',          /* …the Timer's countdown note: time left, play / pause, then Edit timer / Reset */
+    TASK_TIMER_COUNTDOWN_OVER: 'task-timer-countdown--over',   /* …past zero ("+0:42") */
+    TASK_TIMER_COUNTDOWN_BTN: 'task-timer-countdown-btn',  /* its Reset button, shown once the Timer has started */
+    TASK_TIMER_COUNTDOWN_EDIT: 'task-timer-countdown-edit', /* its time while not started: the button that edits it (dotted underline) */
+    TASK_TIMER_COUNTDOWN_PLAY: 'task-timer-countdown-play', /* …and its play / pause button (the hourglass only adds or removes the Timer) */
     // Task Timer plugin: the parts of its strip, its Help window line and its
     // Times tab in the History modal (other/taskTimerPlugin.js builds them;
     // styles/components/task-timer.css).
@@ -1542,6 +1745,11 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_HISTORY_LIST: 'task-timer-history-list',   /* the list of cycle timings */
     TASK_TIMER_HISTORY_EMPTY: 'task-timer-history-empty',
     TASK_TIMER_HISTORY_TOOLS: 'task-timer-history-tools',   /* Show older and Delete history */
+    TASK_TIMER_HISTORY_NOTE: 'task-timer-history-note',
+    TASK_TIMER_HISTORY_ICON: 'task-timer-history-icon',   /* History: the clock (Stopwatch) or hourglass (Timer) beside a time */
+    TASK_TIMER_HISTORY_TIME: 'task-timer-history-time',   /* History: a Stopwatch time with its clock icon */
+    SETTINGS_PLUGIN_SUBHEADING: 'settings-plugin-subheading',   /* Settings → Plugins: the heading over one part's settings (Task Timer's Timer) */
+    TASK_TIMER_TASK_COUNTDOWN: 'task-timer-task-countdown',   /* History: under a task's name, how its Timer went ("Timer 5:00 · 1:12 left") */   /* under the To-Do section's title: what Time on your list counts */
     TASK_TIMER_HISTORY_HINT: 'task-timer-history-hint',   /* "Tap a cycle to see each task's time", over the list */
     TASK_TIMER_HISTORY_SECTION: 'task-timer-history-section',   /* "Cycles" / "To-Do tasks", once the tab has both kinds of time */
     TASK_TIMER_TODO_LIST: 'task-timer-todo-list',   /* the To-Do section's task times */
@@ -1551,12 +1759,14 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_CYCLE_HEADING: 'task-timer-cycle-heading',
     TASK_TIMER_CYCLE_TITLE: 'task-timer-cycle-title',
     TASK_TIMER_CYCLE_WHEN: 'task-timer-cycle-when',
+    TASK_TIMER_CYCLE_COVERAGE: 'task-timer-cycle-coverage',   // "1 of 2 tasks timed" under a cycle's title (History → Times)
     TASK_TIMER_CYCLE_TOTAL: 'task-timer-cycle-total',
     TASK_TIMER_CYCLE_NOTE: 'task-timer-cycle-note',   /* why the timing ended, when it was not a completed cycle */
     TASK_TIMER_CYCLE_EMPTY: 'task-timer-cycle-empty',   /* a cycle with no task times */
     TASK_TIMER_TASK_LIST: 'task-timer-task-list',   /* a cycle's task times */
     TASK_TIMER_TASK_ROW: 'task-timer-task-row',
     TASK_TIMER_TASK_REASON: 'task-timer-task-reason',
+    TASK_TIMER_TASK_UNTIMED: 'task-timer-task-untimed',       // a task the cycle did with no timer running ("Not timed")
     // Task Timer's introduction diagrams (mock-ups of the real parts, drawn with theme tokens; task-timer.css)
     TASK_TIMER_INTRO_TASK: 'task-timer-intro-task',   /* a task with its buttons open: the bar above, the row below */
     TASK_TIMER_INTRO_BAR: 'task-timer-intro-bar',   /* the task's button bar, the pause button marked */
@@ -1568,12 +1778,15 @@ export const DOM_CLASSES = Object.freeze({
     TASK_TIMER_INTRO_STOP: 'task-timer-intro-stop',
     TASK_TIMER_INTRO_TIMES: 'task-timer-intro-times',   /* a finished cycle in the Times tab */
     PLUGIN_TASK_BTN: 'plugin-task-btn',   /* a task option drawn from a plugin's definition (task/taskOptionRegistry.js) */
+    PLUGIN_TASK_BTN_MARKED: 'plugin-task-btn--marked',   /* …that draws its markIcon before its icon (the two-icon standard; unused since Dec 2026) */
+    PLUGIN_TASK_BTN_MARK: 'plugin-task-btn-mark',        /* that small icon */
     PRIORITY_ACTIVE: 'priority-active',
 
     // ---- Mode Buttons ----
     AUTO_CYCLE_MODE: 'auto-cycle-mode',
     MANUAL_CYCLE_MODE: 'manual-cycle-mode',
     TODO_MODE_MODE: 'todo-mode-mode',
+    FOCUS_TASK_ALLDONE_ACTION: 'focus-task-alldone-action',   /* that button: placed by focus-task-panel.css, drawn by .btn.btn-primary, its glyph sized with Home View's (buttons.css) */
     ACTION_PLAYING: 'is-acting',   /* Complete Cycle / Clear button: its glyph's press animation is running */
     ACTION_GLYPH: 'action-glyph',   /* the Complete Cycle / Clear button's glyph (ui/completeAllButton.js); the press animation targets it */
     ACTION_GLYPH_BROOM: 'action-glyph-broom',   /* …the To-Do 🧹 */
@@ -1708,12 +1921,15 @@ export const DOM_IDS = Object.freeze({
     TASK_SEARCH_CLEAR: 'task-search-clear',
     TASK_SEARCH_INPUT_ROW: 'task-search-input-row',
     TASK_FILTER_SORT_ROW: 'task-filter-sort-row',
+    TASK_SEARCH_EMPTY: 'task-search-empty',          // the list's "No tasks match" message while a search or filter hides every row
 
     // ---- Menu ----
     MENU_BUTTON: 'menu-button',   // the ☰ in the header (also class .menu-button — DOM_SELECTORS.MENU_BUTTON)
     APP_CONTAINER: 'app-container',       // <main tabindex=-1>: the last-resort focus target after a dialog closes
     CLOSE_MAIN_MENU: 'close-main-menu',
     MAIN_MENU_TITLE: 'main-menu-mini-cycle-title',
+    MAIN_MENU: 'main-menu',                       // <nav> the main menu (.menu-container)
+    MAIN_MENU_HEADER_ROW: 'main-menu-header-row', // its first row: routine title, date, About — a tour prompt goes below it
     CURRENT_DATE: 'current-date',
     MENU_TASK_OPTIONS: 'menu-task-options',
     MENU_ENTER_FOCUS_VIEW: 'menu-enter-focus-view',
@@ -1728,6 +1944,7 @@ export const DOM_IDS = Object.freeze({
     ROUTINE_LIST_EXPAND_BTN: 'routine-list-expand-btn', // Open Routine: the list heading's Expand / Collapse
     SWITCH_BROWSE_BTN: 'switch-browse-btn',          // Open Routine's top-right corner → Browse Routines
     ROUTINE_OPEN_VIEW_GROUP: 'routine-open-view-group', // Settings → When you open routines, show: List / Browse (radios)
+    TIME_FORMAT_SELECT: 'time-format-select',           // Settings → Display → Time Format: Automatic / 12-hour / 24-hour (a dropdown, like Font Size)
     SHORTCUTS_MODAL: 'shortcuts-modal',
     SHORTCUTS_MODAL_TITLE: 'shortcuts-modal-title',
     CLOSE_SHORTCUTS_BTN: 'close-shortcuts-btn',     // the Shortcuts modal's Close bar
@@ -1781,6 +1998,9 @@ export const DOM_IDS = Object.freeze({
     TOGGLE_COMPLETED_DROPDOWN: 'toggle-completed-dropdown',
     TOGGLE_SCROLL_TO_NEW_TASK: 'toggle-scroll-to-new-task',
     TOGGLE_SCROLL_ON_LOAD: 'toggle-scroll-on-load',
+    // Settings → Behavior: whether a routine created in Home View / Focus View starts with its Add Task bar open (settings.newRoutineInputBarHome / ...Focus)
+    TOGGLE_NEW_ROUTINE_BAR_HOME: 'toggle-new-routine-bar-home',
+    TOGGLE_NEW_ROUTINE_BAR_FOCUS: 'toggle-new-routine-bar-focus',
     TOGGLE_SINGLE_KEY_SHORTCUTS: 'toggle-single-key-shortcuts',   // Settings → Behavior → Single-Key Shortcuts
     TOGGLE_CONFIRM_UNCHECKED_CYCLE: 'toggle-confirm-unchecked-cycle',   // Settings → Behavior → Ask before completing with unchecked tasks
     TOGGLE_SOUND_EFFECTS: 'toggle-sound-effects',   // Settings → Behavior → Sound effects (settings.soundEffects)
@@ -1812,6 +2032,9 @@ export const DOM_IDS = Object.freeze({
     RESET_TASK_VIEW_LAYOUT: 'reset-task-view-layout',
     // Settings → Reset Options: the resets plugins register (ui/pluginResetRegistry.js)
     PLUGIN_RESET_OPTIONS: 'plugin-reset-options',
+    // Settings → Plugins: added plugins' switches (PLUGIN_SETTING_PLACES.SETTINGS), and the section around them (hidden while none is added)
+    SETTINGS_PLUGIN_SETTINGS: 'settings-plugin-settings',
+    SETTINGS_PLUGIN_GROUP: 'settings-plugin-group',
 
     // ---- Lite Version ----
     TRY_LITE_VERSION: 'try-lite-version',
@@ -1850,6 +2073,8 @@ export const DOM_IDS = Object.freeze({
     REMINDERS_WEB_NOTE: 'reminders-web-note',
     REMINDERS_WEB_NOTE_TEXT: 'reminders-web-note-text',
     REMINDERS_BELL_NOTE: 'reminders-bell-note',
+    REMINDERS_TIMER_NOTE: 'reminders-timer-note',   // under the notifications switch: what else it covers (Task Timer)
+    DUE_DATES_BUTTON_NOTE: 'due-dates-button-note', // under the due-date switch: it also adds the due-date button to the routine's tasks
     DUE_DATES_NOTE: 'due-dates-note',
     DUE_DATES_NOTE_TEXT: 'due-dates-note-text',
     REMINDERS_NEXT_SUMMARY: 'reminders-next-summary',
@@ -1942,6 +2167,7 @@ export const DOM_IDS = Object.freeze({
     FREQUENCY_SECTION: 'frequency-section',
     REPEAT_COUNT_ROW: 'repeat-count-row',
     BROWSER_NOTIFICATIONS: 'browserNotifications',
+    BROWSER_NOTIFICATIONS_NAME: 'browser-notifications-name', // its name beside the switch: platform wording (Browser vs System)
     PRIVACY_NOTICE_DETAILS: 'privacyNoticeDetails',
     PRIVACY_NOTICE_TEXT: 'privacy-notice-text',   // its text: platform wording (browser vs app)
 
@@ -2066,9 +2292,12 @@ export const DOM_IDS = Object.freeze({
     RECUR_FREQUENCY_MENU: 'recur-frequency-menu',
     RECUR_FREQUENCY_CONTAINER: 'recur-frequency-container',
     SET_DEFAULT_RECURRING_CONTAINER: 'set-default-recurring-container',
+    RECUR_UNCHECK_WHEN_DUE_CONTAINER: 'recur-uncheck-when-due-container', // More options: its switch, shown with the other options under that fold
+    RECUR_UNCHECK_WHEN_DUE: 'recur-uncheck-when-due',   // recurringSettings.uncheckWhenDue: a task still in the list is unchecked when due
     SET_DEFAULT_RECURRING: 'set-default-recurring',
     TOGGLE_CHECK_ALL: 'toggle-check-all',
-    TOGGLE_ADVANCED_SETTINGS: 'toggle-advanced-settings',
+    TOGGLE_ADVANCED_SETTINGS: 'toggle-advanced-settings',   // the "More options" line (was Show Advanced Options)
+    RECUR_MORE_OPTIONS: 'recur-more-options',               // …what it opens: ends, uncheck when due, set as default
     APPLY_RECURRING_SETTINGS: 'apply-recurring-settings',
     CANCEL_RECURRING_SETTINGS: 'cancel-recurring-settings',
     RECURRING_TOGGLE_ACTIONS: 'recurring-toggle-actions',
@@ -2121,7 +2350,6 @@ export const DOM_IDS = Object.freeze({
     YEARLY_SPECIFIC_MONTHS: 'yearly-specific-months',
     YEARLY_SPECIFIC_DAYS_LABEL: 'yearly-specific-days-label',
     YEARLY_DAYS_FOR_MONTH_LABEL: 'yearly-days-for-month-label',
-    YEARLY_APPLY_ALL: 'yearly-apply-all',
     YEARLY_APPLY_ALL_LABEL: 'yearly-apply-all-label',
     BIWEEKLY_SPECIFIC_DAYS: 'biweekly-specific-days',
     BIWEEKLY_DAY_CONTAINER: 'biweekly-day-container',
@@ -2200,10 +2428,14 @@ export const DOM_IDS = Object.freeze({
     FOCUS_TASK_ALLDONE: 'focus-task-alldone',
     FOCUS_TASK_ALLDONE_TEXT: 'focus-task-alldone-text',
     FOCUS_TASK_ALLDONE_HINT: 'focus-task-alldone-hint',
+    FOCUS_TASK_ALLDONE_ACTION: 'focus-task-alldone-action',   // the finished card's Complete Cycle / Clear Completed Tasks button (Manual Cycle, To-Do)
     FOCUS_TASK_CELEBRATION: 'focus-task-celebration',
     FOCUS_TASK_CELEBRATION_TEXT: 'focus-task-celebration-text',
+    FOCUS_TASK_CELEBRATION_MARK: 'focus-task-celebration-mark',         // the green check (or the theme's mark) above it, as the Home View badge draws it
+    FOCUS_TASK_CELEBRATION_SUMMARY: 'focus-task-celebration-summary',   // the cycle's summary under the title (focusTaskPanel._celebrate)
     QUICK_ACTIONS_MENU: 'quick-actions-menu',
     TOGGLE_TASK_INPUT_BTN: 'toggle-task-input-btn',
+    HIDE_TASK_INPUT_BTN: 'hide-task-input-btn',     // the × inside the add-task bar
     CREATE_ROUTINE_BTN: 'create-routine-btn',
     TOGGLE_TASK_INPUT_TEXT: 'toggle-task-input-text',
     APP_SUBTITLE: 'app-subtitle',
@@ -2280,6 +2512,8 @@ export const DOM_IDS = Object.freeze({
     // ---- Sample Creation Dialog ----
     SAMPLE_CREATION_INPUT: 'sample-creation-input',
     ROUTINE_CREATION_TITLE: 'routine-creation-title',   // <h2> naming the creation dialog's name view (aria-labelledby)
+    ROUTINE_CREATION_MODE_LEGEND: 'routine-creation-mode-legend',
+    ROUTINE_CREATION_THEMES: 'routine-creation-themes',   // the creation dialog's row of theme chips (its palette button's aria-controls)   // the creation dialog's hidden "Mode" name for its mode radios
     SAMPLE_CREATION_TITLE: 'sample-creation-title',     // <h2> naming the sample-picker view; the dialog's label follows the active view
     SAMPLE_CREATION_GRID: 'sample-creation-grid',
 
@@ -2287,6 +2521,8 @@ export const DOM_IDS = Object.freeze({
     //      these dialogs announced only as "dialog") ----
     PROMPT_TITLE: 'miniCycle-prompt-title',             // showPromptModal's <h2>
     MINI_MODAL_TITLE: 'mini-modal-title',               // prefix: showConfirmationModal / showChoiceModal add a per-dialog number
+    COUNTDOWN_DIALOG_TITLE: 'countdown-dialog-title',   // Task Timer's Edit timer dialog title (ui/countdownDialog.js); one open at a time
+    TASK_TIMER_TODO_INFO: 'task-timer-todo-info',   // History → Times: the To-Do section's ⓘ note (what Time on your list counts)
     EDIT_TASK_TITLE: 'edit-task-title',                 // Rename Task prompt (taskCRUD)
     EDIT_TASK_INPUT: 'edit-task-input',
     RENAME_ROUTINE_TITLE: 'rename-routine-title',       // Rename Routine prompt (routineSwitcherActions)
@@ -2336,6 +2572,8 @@ export const DOM_SELECTORS = Object.freeze({
     // shown alongside whichever hint CSS picks; blacked out in all-tasks-complete.
     EMPTY_STATE_PITCH: '.empty-state-pitch',
     EMPTY_STATE_HINT: '.empty-state-hint',
+    FOCUS_FIRST_RUN_NOTICE: '.notification.focus-first-run-notice',   // that notice on screen (helpWindowManager._maybeIntroduceTaskTab)
+    FOCUS_TASK_DOT: '.focus-task-dot',   // Focus View's Task tab in the Task | Routine | Stats switcher (the Help window's Task tab tips open it)
     EMPTY_STATE_HINT_VISIBLE: '.empty-state-hint-visible',
     // Shown INSTEAD of the text/hint pair above when body carries
     // DOM_CLASSES.ALL_TASKS_COMPLETE — see task-list.css.
@@ -2352,6 +2590,7 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_NOTES: '.task-notes',               // the notes line under a task's name (task/taskNoteRegistry.js)
     // Where plugin notes are drawn: every task row, and the Focus View Task panel card while it shows a task
     TASK_NOTE_HOST: '.task[data-task-id], .focus-task-card[data-task-id]',
+    TASK_TIMER_COUNTDOWN_ACTION: '[data-task-timer-countdown]',   // Task Timer: a countdown's buttons: play / pause, Edit timer / Reset (their data-task-timer-countdown says which)
     TASK_NOTE_SLOT: '[data-task-note-slot]',   // in a note host, the element the notes line goes INTO (the card's indicators row under the name); rows put it after .task-content
     TASK_NOTE_SLOT_FOR: '[data-task-note-slot-for]', // in a note host, a slot for ONE note (dataset.taskNoteSlotFor = its id): the note goes there on its own, not into the notes line
     FOCUS_TASK_CARD: '#focus-task-panel .focus-task-card',
@@ -2376,6 +2615,7 @@ export const DOM_SELECTORS = Object.freeze({
     // themselves (a <select>'s type-to-pick, listboxes, menus, sliders).
     SINGLE_KEY_SKIP: 'select, [role="listbox"], [role="menu"], [role="menubar"], [role="combobox"], [role="slider"], [role="spinbutton"]',
     ROUTINE_OPEN_VIEW_RADIO: '#routine-open-view-group input[type="radio"]',   // Settings → When you open routines, show
+    TIME_INPUT: 'input[type="time"]',                                          // a native time box (ui/timeField.js makes it follow Time Format)
     MODE_RADIO_OPTION: '.mode-radio-option',
     MODE_RADIO_LABEL: '.mode-radio-label',
     MODE_RADIO_INPUT: 'input[type="radio"]',
@@ -2430,6 +2670,7 @@ export const DOM_SELECTORS = Object.freeze({
     ROUTINE_SWITCHER_RIGHT: '.routine-switcher-right',
     SWITCH_BUTTONS: '.switch-buttons',
     PREVIEW_REVIEW_CLOSE: '.preview-review-close',
+    PREVIEW_REVIEW_META: '.preview-review-meta',   // the enlarged routine preview's count line (textContent, routineSwitcherPreview.js)
 
     // ---- Progress ----
     PROGRESS_CONTAINER: '.progress-container',
@@ -2557,6 +2798,9 @@ export const DOM_SELECTORS = Object.freeze({
 
     // ---- Native Dialogs ----
     OPEN_DIALOG: 'dialog[open]',
+    // Every element with a bound label (LABEL_BINDING, labels/labelBinding.js)
+    BOUND_LABEL: '[data-label-key], [data-label-aria-key], [data-label-title-key], [data-label-placeholder-key], [data-label-valuetext-key]',
+    THEME_CHIP: '.theme-chip',   // a theme chip (themeIcon.themeChipElement)
 
     // ---- Confirmation Dialogs ----
     BTN_CONFIRM: '.btn-confirm',
@@ -2651,11 +2895,13 @@ export const DOM_SELECTORS = Object.freeze({
     TASK_OPTION_ITEM: '.task-option-item',
     TASK_OPTION_ITEM_SELECTED: '.task-option-item.selected',
     PLUGIN_OPTION_ITEM: '.task-option-item.plugin-option-item',   /* a plugin's row in the customizer */
+    PLUGIN_CHOICE_ITEM: '.task-option-item.plugin-choice-item',   /* one of a plugin's buttons, a row in its box (Task Timer's Stopwatch / Timer) */
     PLUGIN_WINDOW_ACTION: '[data-plugin-action]',   /* a button on a Plugins window card (ui/pluginsWindow.js) */
     PLUGIN_WINDOW_TOGGLE: '[data-plugin-toggle]',   /* a card's "Show in this routine" switch */
     PLUGIN_WINDOW_CONTROL: 'button, input',         /* a card's first control, for focus after a redraw */
     PLUGIN_RESET_BUTTON: '[data-plugin-reset]',     /* a plugin's button in Settings → Reset Options (settingsUIManager) */
-    PLUGIN_SETTING_INPUT: 'input[data-plugin-setting]',           /* a plugin setting's switch (Personalization → Layout) */
+    PLUGIN_SETTING_INPUT: 'input[data-plugin-setting]',           /* a plugin setting's switch (Personalization → Layout, Settings → Plugins) */
+    PLUGIN_SETTING_LENGTH_BUTTON: 'button[data-plugin-setting-length]', /* a plugin's length setting's button (Settings → Plugins): shows the length, opens Edit timer */
     TASK_OPTION_PREVIEW: '.task-option-preview',
     OPTION_CHECKBOX: '.option-checkbox',
     OPTION_CHECKBOX_CONTAINER: '.option-checkbox-container',
@@ -2704,13 +2950,26 @@ export const DOM_SELECTORS = Object.freeze({
  * Replaces magic template literal selectors scattered across modules
  * @constant {Object}
  */
+/**
+ * The order theme chips are drawn in, wherever a routine's theme is picked
+ * (the routine switcher, the Create New Routine window): a fixed order, not
+ * however getUnlockedThemeIds() returns them. Only unlocked ones are drawn.
+ * @constant {string[]}
+ */
+export const THEME_PICKER_ORDER = Object.freeze(['classic', 'habit-tracker', 'fitness', 'scholar', 'cleaning']);
+
 export const DATA_SELECTORS = Object.freeze({
     // CSS.escape like cycleByKey below: task ids can originate from imported
     // .mcyc files and legacy-data repairs, and an unescaped quote or bracket
     // in an id turns querySelector into a thrown DOMException at every call site.
     taskById: (id) => `.task[data-task-id="${CSS.escape(id)}"]`,
     recurringTaskById: (id) => `.recurring-task-item[data-task-id="${CSS.escape(id)}"]`,
+    // ANY element with the id: the Focus View task card carries it too and comes
+    // first in the document. For a task row use taskById; use this only inside a
+    // container that holds just one kind (a list's own querySelector).
     elementByTaskId: (id) => `[data-task-id="${CSS.escape(id)}"]`,
+    // A built-in button's checkbox in the task-options customizer (taskOptionsCustomizer data-option).
+    taskOptionCheckbox: (key) => `input[type="checkbox"][data-option="${CSS.escape(key)}"]`,
     // A plugin-supplied task option button, by its registered option id
     // (task/taskOptionRegistry.js). Escaped for the same reason as the ids above.
     // A plugin task button anywhere: the task rows' icon buttons and the Focus View Task panel's labelled one

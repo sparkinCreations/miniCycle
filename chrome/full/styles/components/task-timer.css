@@ -118,10 +118,80 @@ body.focus-mode .task-timer-strip {
     font-weight: var(--font-weight-bold);
 }
 
+/* The Timer's countdown, on a task the hourglass gave one: the time left
+   (which edits it before it starts), its play / pause, then once started
+   Reset (a compact .btn.btn-secondary.btn-sm, which this only places). Past zero it counts on,
+   in bold: the colour stays the row's own, which every theme already reads at
+   contrast. */
+.task-timer-countdown {
+    gap: var(--space-1-5);
+}
+
+.task-timer-countdown-btn {
+    margin-left: var(--space-1);
+}
+
+/* Its play / pause: an icon .btn.btn-secondary.btn-icon, drawn at the small
+   icon size (the tap area stays --btn-touch-target). The hourglass among the
+   task's buttons only adds or removes the Timer (Dec 2026). */
+.task-timer-countdown-play {
+    --btn-icon-size: var(--btn-icon-size-small);
+}
+
+/* On a task row (the Task panel sets the same size in focus-task-panel.css): both
+   drawn at --btn-row-control-size, the circle and Reset alike. */
+.task .task-timer-countdown-play {
+    --btn-icon-size: var(--btn-row-control-size);
+}
+
+.task .task-timer-countdown-btn {
+    --btn-compact-height: var(--btn-row-control-size);
+}
+
+.task-timer-countdown--over .task-timer-time {
+    font-weight: var(--font-weight-bold);
+}
+
 /* Digits that do not shift as they change. */
 .task-timer-time {
     font-variant-numeric: tabular-nums;
     font-weight: var(--font-weight-semibold);
+}
+
+/* The countdown's time before the Timer starts: the control that edits it
+   (Dec 2026, the owner's call: no Edit timer button; tap the 5:00). Not a
+   .btn: an inline text control, so it clears the browser's (and the mobile
+   `button` rule's) box and type and keeps the time's own; a dotted underline
+   in the row's text colour says it can be pressed, as a phone has no hover.
+   28px tall for the tap, like the row's other controls. */
+.task-timer-countdown-edit {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--btn-row-control-size);
+    margin: 0;
+    padding: 0 var(--space-0-5);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    cursor: pointer;
+    text-decoration: underline dotted;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+
+@media (hover: hover) {
+    .task-timer-countdown-edit:hover {
+        background: var(--overlay-light);
+    }
+}
+
+.task-timer-countdown-edit:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 .task-timer-task {
@@ -222,12 +292,47 @@ body.focus-mode .task-timer-strip {
 }
 
 .task-timer-cycle-when,
+.task-timer-cycle-coverage,
 .task-timer-cycle-note,
 .task-timer-task-reason,
+.task-timer-task-countdown,
 .task-timer-cycle-empty,
 .task-timer-history-empty {
     font-size: var(--font-size-sm);
     color: var(--modal-text-muted-effective);
+}
+
+/* How a task's Timer went ("Timer 5:00 · 1:12 left"): the row's last line. */
+.task-timer-task-row .task-timer-task-countdown {
+    display: block;
+    order: 3;
+    flex: 1 0 100%;
+}
+
+/* Which clock a History time is from: a clock beside a Stopwatch time, an
+   hourglass before a Timer's result (Dec 2026). */
+.task-timer-history-time {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1);
+    flex: 0 0 auto;
+}
+
+.task-timer-history-icon {
+    display: inline-flex;
+    width: 0.85em;
+    height: 0.85em;
+    margin-right: var(--space-1);
+    opacity: 0.75;
+}
+
+.task-timer-history-time .task-timer-history-icon {
+    margin-right: 0;
+}
+
+.task-timer-history-icon svg {
+    width: 100%;
+    height: 100%;
 }
 
 .task-timer-task-list {
@@ -242,20 +347,39 @@ body.focus-mode .task-timer-strip {
 
 .task-timer-task-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-2);
 }
 
+/* A History row in up to three lines (Dec 2026): the name with its
+   Stopwatch time on the right; under it, why the timing ended ("Stopwatch
+   paused"); then how its Timer went. Kept on one line, the longer reasons
+   squeezed the name to "Make …" and cut the Timer line on a phone. The DOM
+   order stays name, reason, time, Timer. */
 .task-timer-task-row .task-timer-task-name {
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.task-timer-task-row .task-timer-history-time {
+    order: 1;
 }
 
 .task-timer-task-row .task-timer-task-reason {
-    flex: 0 0 auto;
+    order: 2;
+    flex: 1 0 100%;
 }
 
 .task-timer-cycle-empty {
     margin: var(--space-2) 0 0;
+}
+
+/* A task the cycle did with no timer: muted, so the timed rows lead. */
+.task-timer-task-row.task-timer-task-untimed .task-timer-task-name {
+    color: var(--modal-text-muted-effective);
 }
 
 .task-timer-history-empty {
@@ -349,6 +473,14 @@ body.focus-mode .task-timer-strip {
 }
 
 /* The button the slide is about: the play / pause button, as it looks while timing. */
+/* A button with two icons, as on the rows (task-options.css
+   .plugin-task-btn--marked): kept for when one has them again. The Stopwatch
+   and Timer buttons did until Dec 2026; now each has one. */
+.task-timer-intro-button.plugin-task-btn--marked {
+    width: 40px;
+    gap: var(--space-0-5);
+}
+
 .task-timer-intro-button.active {
     background: var(--btn-primary-bg);
     color: var(--btn-primary-text);
@@ -424,6 +556,18 @@ body.focus-mode .task-timer-strip {
     margin: var(--space-2) 0 0 auto;
 }
 
+/* Under the To-Do section's title, opened by its ⓘ (the shared .info-btn):
+   what Time on your list counts (Dec 2026). */
+.task-timer-history-note {
+    margin: 0 0 var(--space-2);
+    font-size: var(--font-size-sm);
+    color: var(--modal-text-muted-effective);
+}
+
+.task-timer-history-note[hidden] {
+    display: none;
+}
+
 /* "Tap a cycle to see each task's time", over the list (Dec 2026). */
 .task-timer-history-hint {
     margin: 0 0 var(--space-2);
@@ -433,4 +577,64 @@ body.focus-mode .task-timer-strip {
 
 .task-timer-history-hint[hidden] {
     display: none;
+}
+
+/* -----------------------------------------------------------------------------
+   The Edit timer dialog (ui/countdownDialog.js): the question-dialog frame
+   (.mini-modal-box, modals.css) with the task's name, the quick choices in
+   three columns, then Hours / Minutes / Seconds boxes (ui/numberCombo.js,
+   forms.css draws them). The buttons are the button system's; this only
+   places them.
+   ----------------------------------------------------------------------------- */
+.countdown-task {
+    margin-bottom: var(--space-4);
+    overflow-wrap: anywhere;
+}
+
+.countdown-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+}
+
+.countdown-chip {
+    width: 100%;
+    min-width: 0;
+}
+
+.countdown-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+    text-align: left;
+}
+
+.countdown-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.countdown-field-label {
+    font-weight: var(--font-weight-semibold);
+}
+
+.countdown-field .number-combo {
+    width: 100%;
+}
+
+.countdown-error {
+    min-height: 0;
+    margin-top: var(--space-2);
+    font-weight: var(--font-weight-semibold);
+}
+
+.countdown-error:empty {
+    display: none;
+}
+
+.countdown-dialog .countdown-hint {
+    margin-top: var(--space-3);
 }

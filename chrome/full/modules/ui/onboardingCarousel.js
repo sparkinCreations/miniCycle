@@ -519,6 +519,19 @@ export class OnboardingCarousel {
     }
 
     /**
+     * The notice that ends the walkthrough in Focus View: the Create / Sample
+     * landing's own (where you are, the exit button's icon, the drag tip), so
+     * every first run says it the same way (Dec 2026, the owner's call: three
+     * wordings had grown up, and "shows just your tasks" was not true).
+     * Shown by Done, by "Create your own routine" on the last slide, and by a
+     * Skip before the slide that explains Focus View.
+     * @private
+     */
+    _showFocusViewDoneTip() {
+        this.m._showFocusViewFirstRunNotice(getLabel('notify.focusViewFirstRun'));
+    }
+
+    /**
      * The corner Skip/Done button. The first run opens in Focus View, and the
      * one line that says so is on the second slide — so a user who pressed
      * Skip before it was shown was left in a stripped-down view with no word
@@ -549,21 +562,13 @@ export class OnboardingCarousel {
         // Create / Sample landing shows — the exit button's icon and the drag
         // tip — which this path never had (the user's call, Nov 2026).
         if (pressedDone && !replay && inFocusView) {
-            this.m._showFocusViewFirstRunNotice(getLabel('notify.focusViewTourDone', {
-                vars: { focusName: getLabel('focusMode.enter') }
-            }));
+            this._showFocusViewDoneTip();
             return;
         }
 
-        if (missedExplainer) {
-            this.m.deps.showNotification(
-                getLabel('firstRunWelcome.skippedInFocusView', {
-                    vars: { focusName: getLabel('focusMode.enter'), homeName: getLabel('homeView.name') }
-                }),
-                'info',
-                UI_TIMEOUTS.NOTIFICATION_PERSISTENT
-            );
-        }
+        // The same notice as Done (it also goes when Focus View is left,
+        // which Skip's own plain notice never did).
+        if (missedExplainer) this._showFocusViewDoneTip();
     }
 
     /**
@@ -594,7 +599,13 @@ export class OnboardingCarousel {
         btn.textContent = getLabel('firstRunWelcome.createRoutineCta');
 
         const handler = () => {
+            // The other way off the last slide, so it leaves the same tip as
+            // Done (missing until Dec 2026: a review found this exit skipped it).
+            // Read before the hide, which clears the replay flag.
+            const replay = !!this.m._firstRunWelcomeReplay;
+            const inFocusView = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
             this._hideFirstRunWelcome({ persist: true });
+            if (!replay && inFocusView) this._showFocusViewDoneTip();
             this.m.deps.showCycleCreationModal?.();
         };
         btn.addEventListener('click', handler);

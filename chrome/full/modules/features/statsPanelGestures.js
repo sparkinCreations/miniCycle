@@ -145,9 +145,10 @@ export class StatsPanelGestures {
      * Persist the active panel. Debounced (not immediate) — this fires on every
      * swipe and does not need to hit disk synchronously.
      *
-     * Does not create an undo entry: buildSnapshotSignature covers per-cycle data
-     * plus settings.taskViewLayout, so a change to settings.activePanelId leaves
-     * the signature identical and the dedup check skips it.
+     * Not an undo step ({ system: true }). Undo snapshots do not hold
+     * settings.activePanelId, so as a step it reverted nothing; the dedup check
+     * that used to skip it compares against the last snapshot, and after a
+     * reload there is none, so it was pushed and cleared Redo (Dec 2026 review).
      * @private
      */
     _persistActivePanel(id) {
@@ -158,7 +159,7 @@ export class StatsPanelGestures {
         AppState.update(state => {
             if (!state.settings) state.settings = {};
             state.settings.activePanelId = id;
-        });
+        }, false, { system: true });
     }
 
     /** Panel-specific side effects when the focus task panel becomes active. */

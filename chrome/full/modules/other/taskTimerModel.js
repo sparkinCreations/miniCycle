@@ -20,21 +20,59 @@
  *       [routineId]: { startedAt, elapsedMs, tasks: { [taskId]: text }, segments: [segment] }
  *     },
  *     cycles: {                  // finished cycle timings, oldest first
- *       [routineId]: [{ startedAt, endedAt, closedAt, elapsedMs, endReason, cycleNumber, tasks, segments }]
+ *       [routineId]: [{ startedAt, endedAt, closedAt, elapsedMs, endReason, cycleNumber, tasks, segments, doneTasks?,
+ *                       timers?, timersOnly? }]   // timers: { [taskId]: { lengthS, spentMs } }, how each
+ *                                                // Timer of the cycle went; timersOnly: no Stopwatch time
  *     },
  *     todo: {                    // To-Do mode: times of tasks still in the list, per routine
  *       [routineId]: { tasks: { [taskId]: text }, segments: [segment] }
  *     },
  *     todoDone: {                // To-Do times of tasks that left the list, oldest first
- *       [routineId]: [{ taskId, text, startedAt, endedAt, closedAt, elapsedMs, endReason }]
+ *       [routineId]: [{ taskId, text, startedAt, endedAt, closedAt, elapsedMs, endReason, timer?, timersOnly? }]
  *     },
- *     modeNoteSeen: true         // optional: the user has been told that To-Do mode and the
+ *     modeNoteSeen: true,        // optional: the user has been told that To-Do mode and the
  *                                // cycle modes keep separate times (see markModeNoteSeen)
+ *     stopwatchNoteSeen: true,   // optional: told the button is now the Stopwatch (markStopwatchNoteSeen)
+ *     noticeHintSeen: true,      // optional: told how to get the Timer's notification at 0:00 (markNoticeHintSeen)
+ *     linkNoteSeen: true,        // optional: told a Timer starts its Stopwatch too (markLinkNoteSeen)
+ *     startNextTipSeen: true,    // optional: told Start the Next Task Automatically exists (markStartNextTipSeen)
+ *     buttons: {                 // optional: which of the timer's task buttons a routine
+ *       [routineId]: { stopwatch?: boolean, countdown?: boolean }   // shows (TIMER_BUTTON);
+ *     },                         // absent = the default, Stopwatch on and Timer off
+ *     countdowns: {              // optional: the Timer (countdown) of each task that has
+ *       [routineId]: {           // started one; absent = at full length
+ *         [taskId]: { spentMs, armedAt, alerted?, lengthS?, firstAt?, text? }   // armedAt: when it last started
+ *       }                        // counting down, null while stopped; alerted: the user
+ *                                // was told it reached 0:00 (once, until Reset)
+ *     }
  *   }
  *
+ *   THE COUNTDOWN runs on its own clock, apart from the Stopwatch: here it
+ *   counts down and nothing else, and adds to no time in History. Whether
+ *   Timer ▶ also starts the task's Stopwatch is the plugin's setting (Timer
+ *   Also Starts the Stopwatch, on by default: taskTimerPlugin.js
+ *   toggleCountdown); until Dec 2026 the countdown was armed over the task's
+ *   timing, so the two could not be parted. One Timer counts at a
+ *   time: starting one pauses any other (armCountdown). Its pause, checking
+ *   its task off, a routine switch, a mode change and the plugin hidden there
+ *   pause it (pauseCountdown). Whether a task HAS a Timer, and its
+ *   length, are not here: they are part of how the routine is set up, so they
+ *   are on the task (task.plugins.taskTimer = { countdownOn, countdownSeconds },
+ *   utils/pluginData.js; hasCountdown, withCountdownShown) and travel with it.
+ *   The hourglass button adds a Timer to one task at the Default Timer Length
+ *   and takes it off again, keeping the length (Dec 2026: until then every
+ *   task showed one, at 5:00). Checking or unchecking a task
+ *   leaves the countdown where it is; Reset puts it back to full length, and
+ *   so does the end of a cycle (every task's) or the task leaving the list.
+ *
+ *   A finished cycle's `doneTasks` ({ [taskId]: text }) is every task the cycle
+ *   did, timed or not, from the reset that ended it, so History can say "1 of 2
+ *   tasks timed" and list the rest as Not timed. It arrived in Dec 2026 without
+ *   a version bump: a record without it says nothing about coverage.
+ *
  *   running.mode is 'todo' for a task timed in To-Do mode, absent (or
- *   'cycle') otherwise. `todo`, `todoDone` and `modeNoteSeen` arrived in Dec 2026
- *   without a version bump: a document without them reads as having none.
+ *   'cycle') otherwise. `todo`, `todoDone`, `modeNoteSeen` and `buttons` arrived in
+ *   Dec 2026 without a version bump: a document without them reads as having none.
  *
  *   segment = { taskId: string|null, startedAt, elapsedMs, endReason }
  *             taskId null = a run of the routine clock itself
@@ -335,22 +373,32 @@ export function startClock(data, { routineId, now }) {
  * @param {number} args.now
  * @param {string} args.reason - `cycle_completed`, `routine_reset` or `routine_deleted`
  * @param {number|null} [args.cycleNumber] - The routine's cycle count after a completion
+ * @param {Object|null} [args.doneTasks] - { [taskId]: text }: the tasks the reset unchecked or cleared
  * @returns {boolean} True when a cycle timing was filed
  */
-export function finishCycle(data, { routineId, now, reason, cycleNumber = null }) {
+export function finishCycle(data, { routineId, now, reason, cycleNumber = null, doneTasks = null }) {
     ensureTimerData(data);
     if (cycleRunOf(data, routineId)) stopRoutine(data, { now, reason });
-    if (!own(data.open, routineId)) return false;
+    // How the cycle's Timers went goes with it (Dec 2026). A cycle that only
+    // used Timers (the Stopwatch hidden, or not started with them) is filed
+    // too, marked timersOnly: it has no time of its own to show.
+    const timers = countdownResults(data, routineId, now);
+    const hasTimers = Object.keys(timers).length > 0;
+    const withTimers = hasTimers ? { timers } : {};
+    if (!own(data.open, routineId) || openFor(data, routineId, now).segments.length === 0) {
+        if (own(data.open, routineId)) delete data.open[routineId];
+        return hasTimers && fileTimersOnlyCycle(data, { routineId, now, reason, cycleNumber, doneTasks, timers });
+    }
 
     const open = openFor(data, routineId, now);
     delete data.open[routineId];
-    if (open.segments.length === 0) return false;
 
     const lastEnd = open.segments.reduce((latest, s) => Math.max(latest, (s.startedAt || 0) + (s.elapsedMs || 0)), open.startedAt);
     if (!own(data.cycles, routineId) || !Array.isArray(data.cycles[routineId])) data.cycles[routineId] = [];
     const list = data.cycles[routineId];
     if (list.some(c => c && c.startedAt === open.startedAt)) return false;
     list.push({
+        ...withTimers,
         startedAt: open.startedAt,
         endedAt: lastEnd,
         elapsedMs: open.elapsedMs,
@@ -358,9 +406,35 @@ export function finishCycle(data, { routineId, now, reason, cycleNumber = null }
         endReason: reason,
         cycleNumber: Number.isInteger(cycleNumber) ? cycleNumber : null,
         tasks: open.tasks,
-        segments: open.segments
+        segments: open.segments,
+        ...(isPlainObject(doneTasks) && Object.keys(doneTasks).length > 0 ? { doneTasks: { ...doneTasks } } : {})
     });
     return true;
+}
+
+/** A finished cycle that only used Timers: no Stopwatch time, so `elapsedMs` 0 and `timersOnly`. */
+function fileTimersOnlyCycle(data, { routineId, now, reason, cycleNumber, doneTasks, timers }) {
+    const startedAt = firstCountdownStart(data, routineId) ?? now;
+    if (!own(data.cycles, routineId) || !Array.isArray(data.cycles[routineId])) data.cycles[routineId] = [];
+    const list = data.cycles[routineId];
+    if (list.some(c => c && c.startedAt === startedAt)) return false;
+    list.push({
+        startedAt, endedAt: now, elapsedMs: 0, closedAt: now, endReason: reason,
+        cycleNumber: Number.isInteger(cycleNumber) ? cycleNumber : null,
+        tasks: {}, segments: [], timers, timersOnly: true,
+        ...(isPlainObject(doneTasks) && Object.keys(doneTasks).length > 0 ? { doneTasks: { ...doneTasks } } : {})
+    });
+    return true;
+}
+
+/**
+ * True when a finished cycle has a time of its own (the Stopwatch timed it),
+ * not only Timer results: what "Last timed cycle took" and the finish line read.
+ * @param {Object|null} record
+ * @returns {boolean}
+ */
+export function isTimedCycle(record) {
+    return isPlainObject(record) && record.timersOnly !== true && isTime(record.elapsedMs);
 }
 
 /**
@@ -415,7 +489,12 @@ export function forgetRoutine(data, routineId, now) {
             changed = true;
         }
     }
-    return changed;
+    // The routine's button choice goes with it (a replaced routine starts on the defaults).
+    if (isPlainObject(data.buttons) && own(data.buttons, routineId)) {
+        delete data.buttons[routineId];
+        changed = true;
+    }
+    return clearCountdowns(data, routineId) || changed;
 }
 
 /**
@@ -530,7 +609,9 @@ export function clearOpenCycle(data, routineId) {
 export function clearAllTimes(data) {
     ensureTimerData(data);
     const had = !!data.running
-        || [data.open, data.cycles, data.todo, data.todoDone].some(store => Object.keys(store).length > 0);
+        || [data.open, data.cycles, data.todo, data.todoDone].some(store => Object.keys(store).length > 0)
+        || (isPlainObject(data.countdowns) && Object.keys(data.countdowns).length > 0);
+    delete data.countdowns;
     data.running = null;
     data.open = {};
     data.cycles = {};
@@ -548,25 +629,39 @@ export function clearAllTimes(data) {
  * @param {string} args.taskId
  * @param {number} args.now
  * @param {string} args.reason - `task_cleared`, `task_deleted` or `routine_deleted`
- * @returns {boolean} True when a time was filed
+ * @param {string} [args.text] - Its name, for a Timer filed alone (no To-Do time to carry it)
+ * @param {boolean} [args.timerAlone=false] - File a Timer's result even with no To-Do time (To-Do mode)
+ * @returns {boolean} True when a time (or a Timer's result) was filed
  */
-export function fileTodoTask(data, { routineId, taskId, now, reason }) {
+export function fileTodoTask(data, { routineId, taskId, now, reason, text: givenText = '', timerAlone = false }) {
     ensureTimerData(data);
-    if (!own(data.todo, routineId) || !isPlainObject(data.todo[routineId])) return false;
-    const todo = todoFor(data, routineId);
+    // How its Timer went goes with it (Dec 2026), even with no Stopwatch time.
+    const timer = own(countdownResults(data, routineId, now), taskId) ? countdownResults(data, routineId, now)[taskId] : null;
+    const hasTodo = own(data.todo, routineId) && isPlainObject(data.todo[routineId]);
+    if (!hasTodo && !timer) return false;
+    const todo = hasTodo ? todoFor(data, routineId) : { tasks: {}, segments: [] };
     const mine = todo.segments.filter(s => s && s.taskId === taskId);
-    const text = own(todo.tasks, taskId) ? String(todo.tasks[taskId]) : '';
-    todo.segments = todo.segments.filter(s => !(s && s.taskId === taskId));
-    delete todo.tasks[taskId];
-    if (todo.segments.length === 0) delete data.todo[routineId];
-    if (mine.length === 0) return false;
+    const text = own(todo.tasks, taskId) ? String(todo.tasks[taskId]) : String(givenText || '');
+    if (hasTodo) {
+        todo.segments = todo.segments.filter(s => !(s && s.taskId === taskId));
+        delete todo.tasks[taskId];
+        if (todo.segments.length === 0) delete data.todo[routineId];
+    }
+    if (mine.length === 0 && !(timer && timerAlone)) return false;
+    if (mine.length === 0) {
+        if (!own(data.todoDone, routineId) || !Array.isArray(data.todoDone[routineId])) data.todoDone[routineId] = [];
+        const done = data.todoDone[routineId];
+        done.push({ taskId, text, startedAt: now, endedAt: now, closedAt: now, elapsedMs: 0, endReason: reason, timer, timersOnly: true });
+        if (done.length > LIMITS.TASK_TIMER_TODO_HISTORY_MAX) done.splice(0, done.length - LIMITS.TASK_TIMER_TODO_HISTORY_MAX);
+        return true;
+    }
 
     const elapsedMs = mine.reduce((sum, s) => sum + (isTime(s.elapsedMs) ? s.elapsedMs : 0), 0);
     const startedAt = mine.reduce((first, s) => Math.min(first, isTime(s.startedAt) ? s.startedAt : first), now);
     const endedAt = mine.reduce((last, s) => Math.max(last, (s.startedAt || 0) + (s.elapsedMs || 0)), startedAt);
     if (!own(data.todoDone, routineId) || !Array.isArray(data.todoDone[routineId])) data.todoDone[routineId] = [];
     const list = data.todoDone[routineId];
-    list.push({ taskId, text, startedAt, endedAt, closedAt: now, elapsedMs, endReason: reason });
+    list.push({ taskId, text, startedAt, endedAt, closedAt: now, elapsedMs, endReason: reason, ...(timer ? { timer } : {}) });
     if (list.length > LIMITS.TASK_TIMER_TODO_HISTORY_MAX) list.splice(0, list.length - LIMITS.TASK_TIMER_TODO_HISTORY_MAX);
     return true;
 }
@@ -629,6 +724,405 @@ export function hasSeenModeNote(data) {
 }
 
 /**
+ * The user who had the timer before it had two buttons has been told, once,
+ * that its button is now the Stopwatch and that a Timer counts down (version
+ * 1.1.0, Dec 2026; taskTimerPlugin.js). Kept like modeNoteSeen.
+ * @param {Object} data
+ * @returns {boolean} True when it was not marked before
+ */
+export function markStopwatchNoteSeen(data) {
+    ensureTimerData(data);
+    if (data.stopwatchNoteSeen === true) return false;
+    data.stopwatchNoteSeen = true;
+    return true;
+}
+
+/** @param {Object|null} data @returns {boolean} True when the Stopwatch note has been shown */
+export function hasSeenStopwatchNote(data) {
+    return isPlainObject(data) && data.stopwatchNoteSeen === true;
+}
+
+/**
+ * The user who started a Timer with System Notifications off has been told,
+ * once, that turning it on in Reminders brings a notification at 0:00 with
+ * the app in the background (Dec 2026; taskTimerPlugin.js). Kept like
+ * stopwatchNoteSeen.
+ * @param {Object} data
+ * @returns {boolean} True when it was not marked before
+ */
+export function markNoticeHintSeen(data) {
+    ensureTimerData(data);
+    if (data.noticeHintSeen === true) return false;
+    data.noticeHintSeen = true;
+    return true;
+}
+
+/** @param {Object|null} data @returns {boolean} True when the notification hint has been shown */
+export function hasSeenNoticeHint(data) {
+    return isPlainObject(data) && data.noticeHintSeen === true;
+}
+
+/**
+ * The user whose Timer started its Stopwatch (Timer Also Starts the
+ * Stopwatch) has been told, once, that the two go together, that the
+ * Stopwatch's own buttons leave the Timer alone, and where to change it
+ * (Dec 2026, the owner's call; taskTimerPlugin.js). Kept like noticeHintSeen.
+ * @param {Object} data
+ * @returns {boolean} True when it was not marked before
+ */
+export function markLinkNoteSeen(data) {
+    ensureTimerData(data);
+    if (data.linkNoteSeen === true) return false;
+    data.linkNoteSeen = true;
+    return true;
+}
+
+/** @param {Object|null} data @returns {boolean} True when the link note has been shown */
+export function hasSeenLinkNote(data) {
+    return isPlainObject(data) && data.linkNoteSeen === true;
+}
+
+/**
+ * The user who started a Stopwatch with its own button has been told, once,
+ * that Start the Next Task Automatically exists and where to turn it on
+ * (Dec 2026, the owner's call; taskTimerPlugin.js). Kept like linkNoteSeen.
+ * @param {Object} data
+ * @returns {boolean} True when it was not marked before
+ */
+export function markStartNextTipSeen(data) {
+    ensureTimerData(data);
+    if (data.startNextTipSeen === true) return false;
+    data.startNextTipSeen = true;
+    return true;
+}
+
+/** @param {Object|null} data @returns {boolean} True when the Start-next tip has been shown */
+export function hasSeenStartNextTip(data) {
+    return isPlainObject(data) && data.startNextTipSeen === true;
+}
+
+/**
+ * The timer's task buttons, each chosen per routine in Customize Task Buttons
+ * (Dec 2026): the Stopwatch, on by default — the one button the timer had —
+ * and the Timer (a countdown), off until the user turns it on.
+ */
+export const TIMER_BUTTON = Object.freeze({ STOPWATCH: 'stopwatch', COUNTDOWN: 'countdown' });
+const TIMER_BUTTON_DEFAULTS = Object.freeze({ [TIMER_BUTTON.STOPWATCH]: true, [TIMER_BUTTON.COUNTDOWN]: false });
+
+/**
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @param {string} button - a TIMER_BUTTON value
+ * @returns {boolean} Whether the routine shows that button (its default when never chosen)
+ */
+export function isButtonShown(data, routineId, button) {
+    const fallback = own(TIMER_BUTTON_DEFAULTS, button) ? TIMER_BUTTON_DEFAULTS[button] : false;
+    const buttons = isPlainObject(data) && isPlainObject(data.buttons) ? data.buttons : null;
+    const record = buttons && typeof routineId === 'string' && own(buttons, routineId) && isPlainObject(buttons[routineId])
+        ? buttons[routineId] : null;
+    return record && typeof record[button] === 'boolean' ? record[button] : fallback;
+}
+
+/**
+ * Choose whether a routine shows one of the timer's buttons.
+ * @param {Object} data
+ * @param {string} routineId
+ * @param {string} button - a TIMER_BUTTON value
+ * @param {boolean} shown
+ * @returns {boolean} True when the choice changed
+ */
+export function setButtonShown(data, routineId, button, shown) {
+    ensureTimerData(data);
+    if (!own(TIMER_BUTTON_DEFAULTS, button) || typeof routineId !== 'string' || !routineId) return false;
+    if (isButtonShown(data, routineId, button) === (shown === true)) return false;
+    if (!isPlainObject(data.buttons)) data.buttons = {};
+    const record = own(data.buttons, routineId) && isPlainObject(data.buttons[routineId]) ? data.buttons[routineId] : {};
+    record[button] = shown === true;
+    data.buttons[routineId] = record;
+    return true;
+}
+
+/** @param {Object|null} data @param {string} routineId @returns {boolean} True when the routine shows any of the timer's buttons */
+export function showsAnyButton(data, routineId) {
+    return Object.values(TIMER_BUTTON).some(button => isButtonShown(data, routineId, button));
+}
+
+// ---------------------------------------------------------------------------
+// The countdown (the Timer button) — see THE COUNTDOWN in the header
+// ---------------------------------------------------------------------------
+
+/** A countdown length that can be used: whole seconds, 1 to LIMITS.TASK_TIMER_COUNTDOWN_MAX_S. */
+export function isCountdownLength(seconds) {
+    return Number.isInteger(seconds) && seconds >= 1 && seconds <= LIMITS.TASK_TIMER_COUNTDOWN_MAX_S;
+}
+
+/**
+ * A task's countdown length, in seconds, from what the task stores
+ * (task.plugins.taskTimer, utils/pluginData.js getTaskPluginData). Anything
+ * unusable — absent, not a whole number, out of range — is `fallback`: the
+ * Default Timer Length setting where the plugin reads it.
+ * @param {*} taskValue - The timer's value on the task, or null
+ * @param {number} [fallback=LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S]
+ * @returns {number}
+ */
+export function countdownSecondsOf(taskValue, fallback = LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S) {
+    const seconds = isPlainObject(taskValue) ? taskValue.countdownSeconds : undefined;
+    if (isCountdownLength(seconds)) return seconds;
+    return isCountdownLength(fallback) ? fallback : LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S;
+}
+
+/**
+ * True when the task has a Timer: the hourglass button added one (`countdownOn`).
+ * A task stored before Dec 2026, when every task showed one, has a Timer if
+ * the user set its length (`countdownSeconds` with no `countdownOn`): those
+ * keep theirs, the ones left at the default lose it.
+ * @param {*} taskValue - The timer's value on the task, or null
+ * @returns {boolean}
+ */
+export function hasCountdown(taskValue) {
+    if (!isPlainObject(taskValue)) return false;
+    if (typeof taskValue.countdownOn === 'boolean') return taskValue.countdownOn;
+    return isCountdownLength(taskValue.countdownSeconds);
+}
+
+/**
+ * The timer's value on a task with its Timer added or taken off. Taken off,
+ * the length stays, so adding it again brings back the length the user set;
+ * added with none set, it starts at `seconds` (the Default Timer Length) and
+ * keeps that, so a later change of the default leaves it alone.
+ * @param {*} taskValue - The current value (may carry other keys, kept)
+ * @param {boolean} on
+ * @param {number} [seconds] - The length for a task that has none
+ * @returns {Object} The new value
+ */
+export function withCountdownShown(taskValue, on, seconds) {
+    const next = isPlainObject(taskValue) ? { ...taskValue } : {};
+    next.countdownOn = on === true;
+    if (next.countdownOn && !isCountdownLength(next.countdownSeconds)) next.countdownSeconds = countdownSecondsOf(null, seconds);
+    return next;
+}
+
+/**
+ * The timer's value on a task after Edit timer: the length, stored as chosen
+ * (whole seconds, kept in range), on a task that has its Timer.
+ * @param {*} taskValue - The current value (may carry other keys, kept)
+ * @param {number} seconds
+ * @returns {Object|null} The new value, or null when `seconds` is no number
+ */
+export function withCountdownSeconds(taskValue, seconds) {
+    const whole = Math.round(Number(seconds));
+    if (!Number.isFinite(whole)) return isPlainObject(taskValue) ? { ...taskValue } : null;
+    return { ...(isPlainObject(taskValue) ? taskValue : {}), countdownOn: true,
+        countdownSeconds: Math.min(Math.max(whole, 1), LIMITS.TASK_TIMER_COUNTDOWN_MAX_S) };
+}
+
+/** The stored countdown of one task, or null. Read only: it may be the live stored data. */
+function countdownOf(data, routineId, taskId) {
+    const routines = isPlainObject(data) && isPlainObject(data.countdowns) ? data.countdowns : null;
+    const tasks = routines && own(routines, routineId) && isPlainObject(routines[routineId]) ? routines[routineId] : null;
+    return tasks && own(tasks, taskId) && isPlainObject(tasks[taskId]) ? tasks[taskId] : null;
+}
+
+/** A countdown's used time and arm, damaged values read as none. */
+const spentOf = (entry) => (isTime(entry.spentMs) ? entry.spentMs : 0);
+const armOf = (entry) => (isTime(entry.armedAt) ? entry.armedAt : null);
+/** A countdown's entry as written: its time, its arm, and whether 0:00 was announced. */
+const countdownEntry = (entry, spentMs, armedAt) => ({
+    spentMs, armedAt,
+    ...(entry && entry.alerted === true ? { alerted: true } : {}),
+    // Its length when it started (Edit timer is only offered before then), and
+    // when it first did: how the Timer went is filed with the cycle
+    // (countdownResults), and a cycle of Timers only is keyed by firstAt.
+    ...(entry && isCountdownLength(entry.lengthS) ? { lengthS: entry.lengthS } : {}),
+    ...(entry && isTime(entry.firstAt) ? { firstAt: entry.firstAt } : {}),
+    ...(entry && typeof entry.text === 'string' && entry.text ? { text: entry.text.slice(0, LIMITS.TASK_TIMER_TASK_NAME_MAX) } : {})
+});
+
+/** True once the user was told this countdown reached 0:00 (it stays so until Reset). */
+export function isCountdownAlerted(data, routineId, taskId) {
+    const entry = countdownOf(data, routineId, taskId);
+    return !!entry && entry.alerted === true;
+}
+
+/**
+ * Remember that the user was told the countdown reached 0:00, so the ding and
+ * the notice come once — not again after a pause, a reload, or in another tab.
+ * @returns {boolean} True when it changed
+ */
+export function markCountdownAlerted(data, { routineId, taskId }) {
+    const entry = countdownOf(data, routineId, taskId);
+    if (!entry || entry.alerted === true) return false;
+    data.countdowns[routineId][taskId] = { ...countdownEntry(entry, spentOf(entry), armOf(entry)), alerted: true };
+    return true;
+}
+
+/** True while the task's countdown is counting down (armed). The Stopwatch has nothing to do with it. */
+export function isCountdownRunning(data, routineId, taskId) {
+    const entry = countdownOf(data, routineId, taskId);
+    return !!entry && armOf(entry) !== null;
+}
+
+/**
+ * The countdown counting down, if one is: one at a time (armCountdown).
+ * @param {Object|null} data
+ * @returns {{routineId: string, taskId: string}|null}
+ */
+export function getRunningCountdown(data) {
+    const routines = isPlainObject(data) && isPlainObject(data.countdowns) ? data.countdowns : null;
+    if (!routines) return null;
+    for (const routineId of Object.keys(routines)) {
+        const tasks = isPlainObject(routines[routineId]) ? routines[routineId] : null;
+        if (!tasks) continue;
+        for (const taskId of Object.keys(tasks)) {
+            if (isPlainObject(tasks[taskId]) && armOf(tasks[taskId]) !== null) return { routineId, taskId };
+        }
+    }
+    return null;
+}
+
+/** True once the countdown has started (running or stopped part-way): Set reads Reset then. */
+export function isCountdownStarted(data, routineId, taskId) {
+    return !!countdownOf(data, routineId, taskId);
+}
+
+/**
+ * Time the countdown has used, including the stretch counting now.
+ * @returns {number} Milliseconds
+ */
+export function getCountdownSpent(data, routineId, taskId, now) {
+    const entry = countdownOf(data, routineId, taskId);
+    if (!entry) return 0;
+    if (armOf(entry) === null) return spentOf(entry);
+    return spentOf(entry) + elapsedBetween(armOf(entry), now);
+}
+
+/**
+ * What the countdown shows: time left, or past zero how far over (negative).
+ * @param {Object|null} data
+ * @param {string} routineId
+ * @param {string} taskId
+ * @param {number} seconds - The task's length (countdownSecondsOf)
+ * @param {number} now
+ * @returns {number} Milliseconds left; below 0 once time is up
+ */
+export function getCountdownRemaining(data, routineId, taskId, seconds, now) {
+    return seconds * 1000 - getCountdownSpent(data, routineId, taskId, now);
+}
+
+/**
+ * Start (or continue) a task's countdown: Timer ▶. The Stopwatch is not
+ * touched. Any other countdown counting is paused first: one at a time.
+ * @param {Object} data
+ * @param {Object} args
+ * @param {string} args.routineId
+ * @param {string} args.taskId
+ * @param {number} args.now
+ * @param {number} [args.seconds] - Its length, kept for History (countdownResults)
+ * @param {string} [args.text] - The task's name, for a Timer History shows without a Stopwatch time
+ * @returns {boolean} True when it started counting down
+ */
+export function armCountdown(data, { routineId, taskId, now, seconds, text }) {
+    if (!isPlainObject(data) || !isTime(now) || typeof routineId !== 'string' || !routineId
+        || typeof taskId !== 'string' || !taskId) return false;
+    if (isCountdownRunning(data, routineId, taskId)) return false;
+    pauseCountdowns(data, now);
+    if (!isPlainObject(data.countdowns)) data.countdowns = {};
+    if (!own(data.countdowns, routineId) || !isPlainObject(data.countdowns[routineId])) data.countdowns[routineId] = {};
+    const entry = countdownOf(data, routineId, taskId);
+    const kept = { ...(entry || {}),
+        ...(isCountdownLength(seconds) && !(entry && isCountdownLength(entry.lengthS)) ? { lengthS: seconds } : {}),
+        ...(entry && isTime(entry.firstAt) ? {} : { firstAt: now }),
+        ...(typeof text === 'string' && text ? { text } : {}) };
+    data.countdowns[routineId][taskId] = countdownEntry(kept, entry ? spentOf(entry) : 0, now);
+    return true;
+}
+
+/**
+ * How each of a routine's Timers went, for History: its length and the time
+ * it used (past its length when it ran over). Only Timers that started and
+ * whose length was kept (countdowns started before Dec 2026 have none).
+ * @param {Object} data
+ * @param {string} routineId
+ * @param {number} now - Counted to here for one still counting
+ * @returns {Object} { [taskId]: { lengthS, spentMs, text? } }, empty when none
+ */
+export function countdownResults(data, routineId, now) {
+    const out = {};
+    const tasks = isPlainObject(data) && isPlainObject(data.countdowns) && own(data.countdowns, routineId)
+        && isPlainObject(data.countdowns[routineId]) ? data.countdowns[routineId] : null;
+    if (!tasks) return out;
+    for (const taskId of Object.keys(tasks)) {
+        const entry = isPlainObject(tasks[taskId]) ? tasks[taskId] : null;
+        if (!entry || !isCountdownLength(entry.lengthS)) continue;
+        const spentMs = spentOf(entry) + (armOf(entry) === null ? 0 : elapsedBetween(armOf(entry), now));
+        if (spentMs > 0) out[taskId] = { lengthS: entry.lengthS, spentMs, ...(typeof entry.text === 'string' && entry.text ? { text: entry.text } : {}) };
+    }
+    return out;
+}
+
+/** The earliest start among a routine's Timers (firstAt), or null. */
+function firstCountdownStart(data, routineId) {
+    const tasks = isPlainObject(data.countdowns) && own(data.countdowns, routineId) && isPlainObject(data.countdowns[routineId])
+        ? data.countdowns[routineId] : {};
+    let first = null;
+    for (const entry of Object.values(tasks)) {
+        if (isPlainObject(entry) && isTime(entry.firstAt) && (first === null || entry.firstAt < first)) first = entry.firstAt;
+    }
+    return first;
+}
+
+/**
+ * Pause a task's countdown, keeping what it used: Timer ⏸, or its task
+ * checked off.
+ * @param {Object} data
+ * @param {{routineId: string, taskId: string, now: number}} args
+ * @returns {boolean} True when it was counting
+ */
+export function pauseCountdown(data, { routineId, taskId, now }) {
+    const entry = countdownOf(data, routineId, taskId);
+    if (!entry || armOf(entry) === null || !isTime(now)) return false;
+    data.countdowns[routineId][taskId] = countdownEntry(entry, spentOf(entry) + elapsedBetween(armOf(entry), now), null);
+    return true;
+}
+
+/**
+ * Pause the countdown counting, if any: every routine's, or only
+ * `routineId`'s (its mode changed, the plugin was hidden there), or every one
+ * but `keepRoutineId`'s (a switch to that routine).
+ * @returns {boolean} True when one was paused
+ */
+function pauseCountdowns(data, now, { routineId = null, keepRoutineId = null } = {}) {
+    const running = getRunningCountdown(data);
+    if (!running || (routineId !== null && running.routineId !== routineId)
+        || (keepRoutineId !== null && running.routineId === keepRoutineId)) return false;
+    return pauseCountdown(data, { ...running, now });
+}
+
+/**
+ * Reset: the task's countdown back to full length, stopped, whether it was
+ * counting or not.
+ * @param {Object} data
+ * @param {{routineId: string, taskId: string}} args
+ * @returns {boolean} True when there was one to reset
+ */
+export function resetCountdown(data, { routineId, taskId }) {
+    if (!countdownOf(data, routineId, taskId)) return false;
+    const tasks = data.countdowns[routineId];
+    delete tasks[taskId];
+    if (Object.keys(tasks).length === 0) delete data.countdowns[routineId];
+    if (Object.keys(data.countdowns).length === 0) delete data.countdowns;
+    return true;
+}
+
+/** Every countdown of a routine back to full length (a cycle's end, the routine gone). */
+function clearCountdowns(data, routineId) {
+    if (!isPlainObject(data.countdowns) || !own(data.countdowns, routineId)) return false;
+    delete data.countdowns[routineId];
+    if (Object.keys(data.countdowns).length === 0) delete data.countdowns;
+    return true;
+}
+
+/**
  * Apply the plugin events of ONE AppState update (pluginEvents.js) to the
  * timer. They are taken together because the reason a cycle's timing ends
  * depends on the whole update: tasks unchecked by a reset with the cycle count
@@ -662,11 +1156,27 @@ export function hasSeenModeNote(data) {
  * @param {Object} data
  * @param {Array<Object>} events - In the order the host delivered them
  * @param {number} now - Used only for an event that carries no `occurredAt`
+ * START THE NEXT TASK (Settings → Start the Next Task Automatically). When
+ * `nextTask` names the task to time after one, and the user checks that one
+ * off while it is being timed (`source: 'user'`), what was running goes
+ * straight on to the next task. The Stopwatch: the finished task is closed as
+ * completed and the next one starts at the same moment, in the same run — no
+ * pause between them, even under the hidden-clock rule. The Timer: its
+ * countdown pauses and the next task's starts, where the routine shows the
+ * Timer button (`nextTask.countdown`), with its Stopwatch when the two are
+ * linked (`nextTask.linked`, Timer Also Starts the Stopwatch). Each goes on
+ * only if it was the one running. Which task is next is the plugin's to decide
+ * (utils/routineView.js nextOpenTaskInView); the model only applies it.
+ *
+ * @param {Object} data
+ * @param {Array<Object>} events - In the order the host delivered them
+ * @param {number} now - Used only for an event that carries no `occurredAt`
  * @param {Object} [options]
  * @param {boolean} [options.clockFollowsTask=false]
+ * @param {{routineId: string, afterTaskId: string, taskId: string, text?: string, countdown?: boolean, linked?: boolean}|null} [options.nextTask=null]
  * @returns {boolean} True when the data changed
  */
-export function applyEvents(data, events, now, { clockFollowsTask = false } = {}) {
+export function applyEvents(data, events, now, { clockFollowsTask = false, nextTask = null } = {}) {
     ensureTimerData(data);
     const list = (Array.isArray(events) ? events : []).filter(e => e && e.source !== PLUGIN_EVENT_SOURCE.EXTERNAL);
     if (list.length === 0) return false;
@@ -675,13 +1185,18 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
     // update" means here, so events that queued up from two updates are not
     // mistaken for one.
     const updateKey = (event) => `${event.routineId}@${event.occurredAt}`;
+    const completedCycles = new Set(list.filter(e => e.type === 'cycleCompleted').map(updateKey));
     const ctx = {
         data,
         clockFollowsTask,
+        nextTask,
         updateKey,
-        completedCycles: new Set(list.filter(e => e.type === 'cycleCompleted').map(updateKey)),
+        completedCycles,
         // Updates that unchecked or removed a task: what a completion does to its routine.
         taskChanges: new Set(list.filter(e => e.type === 'taskUncompleted' || e.type === 'taskRemoved').map(updateKey)),
+        // Per update, the tasks a cycle did: the ones its reset unchecked or
+        // cleared (a checked task removed). Filed with the cycle as doneTasks.
+        doneTasks: doneTasksByUpdate(list, updateKey, completedCycles),
         resetHandled: new Set(),
         timeOf: (event) => (isTime(event.occurredAt) ? event.occurredAt : now)
     };
@@ -691,6 +1206,31 @@ export function applyEvents(data, events, now, { clockFollowsTask = false } = {}
         if (handle) changed = handle(ctx, event) || changed;
     }
     return changed;
+}
+
+/**
+ * { updateKey: { [taskId]: text } } for the tasks each reset took through:
+ * unchecked by the reset, or removed while checked (Clear on Reset). A Redo
+ * of a completion unchecks its tasks with source `undo`, in the same update
+ * as its cycleCompleted: those count too, or the redone cycle would list
+ * none of the tasks it unchecked.
+ * @param {Array<Object>} list
+ * @param {(event: Object) => string} updateKey
+ * @param {Set<string>} completedCycles - Updates that completed a cycle
+ * @returns {Map<string, Object>}
+ */
+function doneTasksByUpdate(list, updateKey, completedCycles) {
+    const byUpdate = new Map();
+    for (const e of list) {
+        const unchecked = e.type === 'taskUncompleted' && (e.source === PLUGIN_EVENT_SOURCE.RESET
+            || (e.source === PLUGIN_EVENT_SOURCE.UNDO && completedCycles.has(updateKey(e))));
+        const done = unchecked || (e.type === 'taskRemoved' && e.wasCompleted === true);
+        if (!done || typeof e.taskId !== 'string') continue;
+        const key = updateKey(e);
+        if (!byUpdate.has(key)) byUpdate.set(key, {});
+        byUpdate.get(key)[e.taskId] = typeof e.text === 'string' ? e.text : '';
+    }
+    return byUpdate;
 }
 
 /** True when the run in progress is timing this event's task. */
@@ -710,6 +1250,27 @@ function endRunningTask(ctx, event, reason) {
         : closeTask(data, ctx.timeOf(event), reason);
 }
 
+/**
+ * The task the Stopwatch was timing was checked off and the next one starts:
+ * close it as completed, then time the next from the same moment. The run
+ * (and in a cycle mode the cycle clock) carries on, so nothing is paused
+ * between the two.
+ */
+function startNextTask(ctx, event, next) {
+    const at = ctx.timeOf(event);
+    closeTask(ctx.data, at, END_REASON.TASK_COMPLETED);
+    startTask(ctx.data, { routineId: event.routineId, taskId: next.taskId, text: next.text, now: at, mode: event.mode });
+    return true;
+}
+
+/** The task to go on to when this checked-off one was timed (Start the Next Task Automatically), or null. */
+function nextTaskAfter(ctx, event) {
+    const next = ctx.nextTask;
+    return next && event.source === PLUGIN_EVENT_SOURCE.USER && next.routineId === event.routineId
+        && next.afterTaskId === event.taskId && typeof next.taskId === 'string' && next.taskId !== event.taskId
+        ? next : null;
+}
+
 /** Stop the run in progress when it is in this routine. */
 function stopRunIn(ctx, event, reason) {
     const { data } = ctx;
@@ -721,7 +1282,38 @@ const inTodoMode = (event) => event.mode === TODO_MODE;
 
 /** Each plugin event's effect on the timer (applyEvents). Each returns true when the data changed. */
 const EVENT_HANDLERS = Object.freeze({
-    taskCompleted: (ctx, event) => runningTaskIs(ctx.data, event) && endRunningTask(ctx, event, END_REASON.TASK_COMPLETED),
+    // The Stopwatch and the Timer each stop for a task checked off, and each
+    // goes on to the next task (when the setting is on) only if it was the
+    // one running. The Stopwatch never starts a Timer; a Timer starts the
+    // next task's Stopwatch only when they are linked (next.linked).
+    taskCompleted: (ctx, event) => {
+        const { data } = ctx;
+        const timed = runningTaskIs(data, event);
+        const counting = isCountdownRunning(data, event.routineId, event.taskId);
+        if (!timed && !counting) return false;
+        const at = ctx.timeOf(event);
+        const next = nextTaskAfter(ctx, event);
+        if (counting) pauseCountdown(data, { routineId: event.routineId, taskId: event.taskId, now: at });
+        if (timed) {
+            if (next) startNextTask(ctx, event, next);
+            else endRunningTask(ctx, event, END_REASON.TASK_COMPLETED);
+        }
+        // The next task's Timer starts too when it has one, where the routine
+        // shows the Timer button (next.countdown, from the plugin), whichever
+        // clock was timing this task (the owner's call, Dec 2026: Start the
+        // Next Task moves on what you were timing, and the next task's Timer
+        // is part of it). With Timer Also Starts the Stopwatch (next.linked),
+        // the Timer brings its Stopwatch, as a press of it would. A Timer
+        // counting on another task is left alone: one counts at a time, and
+        // starting this one would pause it.
+        if (next && next.countdown === true && (counting || getRunningCountdown(data) === null)) {
+            armCountdown(data, { routineId: event.routineId, taskId: next.taskId, now: at, seconds: next.seconds, text: next.text });
+            if (next.linked === true && !timed) {
+                startTask(data, { routineId: event.routineId, taskId: next.taskId, text: next.text, now: at, mode: event.mode });
+            }
+        }
+        return true;
+    },
 
     // A task that Undo brings back takes its To-Do time off the history.
     taskAdded: (ctx, event) => event.source === PLUGIN_EVENT_SOURCE.UNDO
@@ -730,25 +1322,40 @@ const EVENT_HANDLERS = Object.freeze({
     taskRemoved: (ctx, event) => {
         const ended = runningTaskIs(ctx.data, event) && endRunningTask(ctx, event, END_REASON.TASK_DELETED);
         // A checked-off task that goes was cleared; one still open was deleted.
+        // Filed first, with how its Timer went (in To-Do mode even a Timer
+        // alone is filed: there is no cycle to carry it).
         const filed = fileTodoTask(ctx.data, {
             routineId: event.routineId, taskId: event.taskId, now: ctx.timeOf(event),
-            reason: event.wasCompleted === true ? END_REASON.TASK_CLEARED : END_REASON.TASK_DELETED
+            reason: event.wasCompleted === true ? END_REASON.TASK_CLEARED : END_REASON.TASK_DELETED,
+            text: typeof event.text === 'string' ? event.text : '', timerAlone: inTodoMode(event)
         });
-        return ended || filed;
+        // Cleared, deleted, or taken off by a reset: a task that comes back
+        // (recurring, Undo) starts at full length. One a cycle's reset takes
+        // off keeps its Timer until the cycle is filed with it (the reset
+        // then puts every Timer back: taskUncompleted / cycleCompleted).
+        const byCycleReset = event.source === PLUGIN_EVENT_SOURCE.RESET && !inTodoMode(event);
+        const reset = !byCycleReset && resetCountdown(ctx.data, { routineId: event.routineId, taskId: event.taskId });
+        return ended || filed || reset;
     },
 
     // Unchecking by hand or by Undo leaves recorded time alone.
+    // A cycle's reset puts every Timer of the routine back to full length.
     taskUncompleted: (ctx, event) => {
         const key = ctx.updateKey(event);
-        if (event.source !== PLUGIN_EVENT_SOURCE.RESET || inTodoMode(event) || ctx.completedCycles.has(key) || ctx.resetHandled.has(key)) return false;
+        if (event.source !== PLUGIN_EVENT_SOURCE.RESET || inTodoMode(event)) return false;
+        if (ctx.completedCycles.has(key) || ctx.resetHandled.has(key)) return clearCountdowns(ctx.data, event.routineId);
         ctx.resetHandled.add(key);
-        return finishCycle(ctx.data, { routineId: event.routineId, now: ctx.timeOf(event), reason: END_REASON.ROUTINE_RESET });
+        const filed = finishCycle(ctx.data, { routineId: event.routineId, now: ctx.timeOf(event), reason: END_REASON.ROUTINE_RESET, doneTasks: ctx.doneTasks.get(key) || null });
+        return clearCountdowns(ctx.data, event.routineId) || filed;
     },
 
     allTasksCompleted: (ctx, event) => !!cycleRunOf(ctx.data, event.routineId)
         && stopRoutine(ctx.data, { now: ctx.timeOf(event), reason: END_REASON.ALL_TASKS_COMPLETED }),
 
-    routineModeChanged: (ctx, event) => stopRunIn(ctx, event, END_REASON.MODE_CHANGED),
+    routineModeChanged: (ctx, event) => {
+        const paused = pauseCountdowns(ctx.data, ctx.timeOf(event), { routineId: event.routineId });
+        return stopRunIn(ctx, event, END_REASON.MODE_CHANGED) || paused;
+    },
 
     // Only Undo reopens: History's Reset Routine Progress also lowers the count.
     cycleUncompleted: (ctx, event) => event.source === PLUGIN_EVENT_SOURCE.UNDO && !inTodoMode(event)
@@ -760,8 +1367,9 @@ const EVENT_HANDLERS = Object.freeze({
         // a Redo of a completion unchecks or removes tasks in the same update.
         if (event.source === PLUGIN_EVENT_SOURCE.UNDO && !ctx.taskChanges.has(ctx.updateKey(event))) return false;
         const completion = { routineId: event.routineId, now: ctx.timeOf(event), cycleNumber: event.cycleCount };
-        return finishCycle(ctx.data, { ...completion, reason: END_REASON.CYCLE_COMPLETED })
+        const filed = finishCycle(ctx.data, { ...completion, reason: END_REASON.CYCLE_COMPLETED, doneTasks: ctx.doneTasks.get(ctx.updateKey(event)) || null })
             || completeJustResetCycle(ctx.data, completion);
+        return clearCountdowns(ctx.data, event.routineId) || filed;
     },
 
     routineRemoved: (ctx, event) => {
@@ -774,13 +1382,27 @@ const EVENT_HANDLERS = Object.freeze({
         for (const taskId of taskIds) {
             todoFiled = fileTodoTask(data, { routineId: event.routineId, taskId, now: ctx.timeOf(event), reason: END_REASON.ROUTINE_DELETED }) || todoFiled;
         }
-        return stopped || filed || todoFiled;
+        return clearCountdowns(data, event.routineId) || stopped || filed || todoFiled;
     },
 
-    routineSwitched: (ctx, event) => !!ctx.data.running && ctx.data.running.routineId !== event.toRoutineId
-        && stopRoutine(ctx.data, { now: ctx.timeOf(event), reason: END_REASON.ROUTINE_SWITCHED }),
+    // A Timer left counting in the routine being left would ding over another one.
+    routineSwitched: (ctx, event) => {
+        const paused = pauseCountdowns(ctx.data, ctx.timeOf(event), { keepRoutineId: event.toRoutineId });
+        const stopped = !!ctx.data.running && ctx.data.running.routineId !== event.toRoutineId
+            && stopRoutine(ctx.data, { now: ctx.timeOf(event), reason: END_REASON.ROUTINE_SWITCHED });
+        return stopped || paused;
+    },
 
-    pluginHidden: (ctx, event) => stopRunIn(ctx, event, END_REASON.PLUGIN_DISABLED),
+    pluginHidden: (ctx, event) => {
+        const paused = pauseCountdowns(ctx.data, ctx.timeOf(event), { routineId: event.routineId });
+        return stopRunIn(ctx, event, END_REASON.PLUGIN_DISABLED) || paused;
+    },
+
+    // Shown in a routine whose buttons were all turned off (the last one
+    // unchecked hides the plugin there): the Stopwatch comes back, so showing
+    // it again is never a timer with no button.
+    pluginShown: (ctx, event) => !showsAnyButton(ctx.data, event.routineId)
+        && setButtonShown(ctx.data, event.routineId, TIMER_BUTTON.STOPWATCH, true),
 
     routineReplaced: (ctx, event) => forgetRoutine(ctx.data, event.routineId, ctx.timeOf(event))
 });
@@ -961,6 +1583,22 @@ export function summarizeTasks(record) {
         row.endReason = segment.endReason || '';
     }
     return [...byTask.values()];
+}
+
+/**
+ * How much of a finished cycle was timed: of the tasks it did (doneTasks) and
+ * the tasks it timed, how many were timed, and the ones that were not. Null
+ * for a record that predates doneTasks: it cannot say.
+ * @param {Object} record - A finished cycle
+ * @returns {{ timed: number, total: number, untimed: Array<{ taskId: string, text: string }> }|null}
+ */
+export function cycleCoverage(record) {
+    if (!record || !isPlainObject(record.doneTasks)) return null;
+    const timedIds = new Set(summarizeTasks(record).map(row => row.taskId));
+    const untimed = Object.keys(record.doneTasks)
+        .filter(id => !timedIds.has(id))
+        .map(id => ({ taskId: id, text: String(record.doneTasks[id] || '') }));
+    return { timed: timedIds.size, total: timedIds.size + untimed.length, untimed };
 }
 
 /**

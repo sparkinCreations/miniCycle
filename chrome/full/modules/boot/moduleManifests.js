@@ -124,7 +124,10 @@ export const MODULE_MANIFESTS = {
         path: '../utils/notifications.js',
         phase: PHASES.CORE_UTILS,
         requires: ['appInit', 'GlobalUtils'],
-        optionalDeps: ['applyRecurringToTask', 'openRecurringSettingsPanelForTask', 'updateRecurringPanel', 'vocabThemeManager'],
+        // openSettingsModal / openRemindersModal: the button of a notice that
+        // came back after a reload (NOTICE_REPLAY_ACTIONS). Both load later, so
+        // featureBoot hands over wrappers read only when that button is pressed.
+        optionalDeps: ['applyRecurringToTask', 'openRecurringSettingsPanelForTask', 'updateRecurringPanel', 'vocabThemeManager', 'openSettingsModal', 'openRemindersModal'],
         provides: ['showNotification', 'showConfirmationModal', 'showPromptModal'],
         api: 'utils'
     },
@@ -145,7 +148,7 @@ export const MODULE_MANIFESTS = {
         path: '../features/themeManager.js',
         phase: PHASES.THEME_VISUAL,
         requires: ['appInit', 'showNotification', 'getModal'],
-        optionalDeps: ['vocabThemeManager', 'checkCompleteAllButton', 'updateStatsPanel', 'updateMainMenuHeader', 'updateHelpWindow', 'refreshFocusActionButton', 'refreshTaskPriorityColors', 'applyCustomColors', 'logHistoryEvent', 'hideMainMenu'],
+        optionalDeps: ['vocabThemeManager', 'checkCompleteAllButton', 'updateStatsPanel', 'updateMainMenuHeader', 'updateHelpWindow', 'refreshFocusActionButton', 'refreshTaskPriorityColors', 'applyCustomColors', 'logHistoryEvent', 'hideMainMenu', 'updateRecurringInfoLink'],
         provides: ['updateThemeColor', 'setupDarkModeToggle', 'setupQuickDarkToggle', 'setupThemesPanel', 'renderVocabThemes'],
         provideInstance: 'themeManager',
         api: 'features',
@@ -364,6 +367,9 @@ export const MODULE_MANIFESTS = {
         phase: PHASES.TASK_MANAGEMENT,
         requires: ['appInit', 'AppState', 'showNotification', 'showConfirmationModal', 'getModal'],
         optionalDeps: ['hideMainMenu', 'refreshTaskListUI', 'trackAction', 'updateUndoRedoButtons', 'showRemindersTourNotification'],
+        // pluginController is Phase 7 and only read when the modal opens
+        // (the Task Timer line under the notifications switch).
+        lazyRequires: ['pluginController'],
         provides: ['startReminders', 'stopReminders', 'updateReminderButtons', 'setupReminderButtonHandler', 'loadRemindersSettings'],
         api: 'features',
         provideInstance: 'reminderManager',
@@ -438,7 +444,8 @@ export const MODULE_MANIFESTS = {
         path: '../routine/routineManager.js',
         phase: PHASES.CYCLE,
         requires: ['appInit', 'AppState', 'showNotification', 'showPromptModal', 'updateMainMenuHeader'],
-        optionalDeps: ['helpWindowManager', 'refreshThemeLabels', 'onCycleCreated', 'syncModeFromToggles', 'updateRecurringInfoLink', 'loadMiniCycle', 'DEFAULT_TASK_OPTION_BUTTONS', 'checkCompleteAllButton', 'completeInitialSetup', 'hideMainMenu', 'updateProgressBar'],
+        optionalDeps: ['helpWindowManager', 'refreshThemeLabels', 'vocabThemeManager', 'onCycleCreated', 'syncModeFromToggles', 'updateRecurringInfoLink', 'loadMiniCycle', 'DEFAULT_TASK_OPTION_BUTTONS', 'checkCompleteAllButton', 'completeInitialSetup', 'hideMainMenu', 'updateProgressBar'],
+        lazyRequires: ['showTaskView', 'statsPanelManager'],  // statsPanel is a later phase; used only once the user creates a routine
         provides: ['showCycleCreationModal', 'createNewMiniCycle', 'preloadGettingStartedCycle', 'preloadInitialRunCycle'],
         api: 'cycle',
         after: ['menuManager']  // Needs hideMainMenu and updateMainMenuHeader from menuManager
@@ -499,7 +506,10 @@ export const MODULE_MANIFESTS = {
         // (`deps.utils.showChoiceModal = …`) during the early notifications init,
         // which is why the depMappings route resolves but nothing declares it.
         optionalDeps: ['clearAllUndoHistory', 'closeUndoIndexedDB', 'initUndoIndexedDB', 'loadMiniCycle', 'showLoader', 'hideLoader', 'closeAllModals', 'hasActiveNotifications', 'hideMainMenu', 'BackupManager', 'BackupFolder', 'StoragePersistence', 'DataValidator', 'calculateNextOccurrence', 'disableDebug', 'enableDebug', 'isDebug', 'handleTaskListMovement', 'organizeCompletedTasks', 'onCycleCreated', 'refreshTaskListUI', 'resetDefaultRecurringSettings', 'setupDarkModeToggle', 'setupQuickDarkToggle', 'showChoiceModal', 'showConfirmationModal', 'showPromptModal', 'showSettingsTourNotification', 'startGuidedTour', 'enableTourPrompts', 'toggleHoverTaskOptions', 'updateCompletedTasksCount', 'updateHelpWindow', 'updateMoveArrowsVisibility', 'updateProgressBar', 'updateStatsPanel', 'vocabThemeManager'],
-        provides: ['syncCurrentSettingsToStorage', 'exportMiniCycleData', 'downloadBackupFile', 'saveBackupFileAs', 'shareCurrentRoutine'],
+        // pluginController is Phase 7 and only read when the modal opens
+        // (added plugins' switches in Settings → Plugins).
+        lazyRequires: ['pluginController'],
+        provides: ['syncCurrentSettingsToStorage', 'exportMiniCycleData', 'downloadBackupFile', 'saveBackupFileAs', 'shareCurrentRoutine', 'openSettingsModal'],
         provideInstance: 'settingsManager',
         api: 'ui',
         after: ['menuManager', 'themeManager', 'undoRedoManager']
@@ -587,9 +597,10 @@ export const MODULE_MANIFESTS = {
         path: '../ui/uiEffects.js',
         phase: PHASES.THEME_VISUAL, // Must load before TASK_MANAGEMENT so triggerLogoBackground is available
         requires: [],
-        // No optionalDeps — getLogoTimeoutId/setLogoTimeoutId were removed (April 2026):
-        // they're internal-state hooks not flowed through depMappings; uiEffects
-        // manages timeout IDs internally now.
+        // No optionalDeps. The flash's timer is the module's own (Dec 2026); the
+        // getLogoTimeoutId/setLogoTimeoutId hooks it used before were removed
+        // from here in April 2026 but kept as no-op defaults, so the timer was
+        // never cleared and a quick second check cut the flash short.
         optionalDeps: [],
         provides: ['triggerLogoBackground', 'triggerLogoScan'],
         api: 'ui'
@@ -611,8 +622,8 @@ export const MODULE_MANIFESTS = {
     taskSearch: {
         path: '../ui/taskSearch.js',
         phase: PHASES.UI_MANAGERS,
-        // AppState + vocabThemeManager: the Priority chip and sort read the level from state
-        requires: ['appInit', 'AppState', 'vocabThemeManager'],
+        // AppState: the Priority chip and sort read the level from state (utils/routineView.js)
+        requires: ['appInit', 'AppState'],
         provides: ['initTaskSearch', 'updateSearchVisibility', 'resetSearch', 'reapplyActiveFilter'],
         api: 'ui',
         after: ['taskDOM']
@@ -726,7 +737,7 @@ export const MODULE_MANIFESTS = {
         path: '../routine/routineLoader.js',
         phase: PHASES.UI_MANAGERS,
         requires: ['appInit', 'AppState'],
-        optionalDeps: ['helpWindowManager', 'refreshThemeLabels', 'syncModeFromToggles', 'updateRecurringInfoLink', 'addTask', 'catchUpMissedRecurringTasks', 'checkCompleteAllButton', 'completedTasksManager', 'createInitialSchemaData', 'startReminders', 'syncAllTasksWithMode', 'taskToAddTaskOptions', 'TaskRenderer', 'updateMainMenuHeader', 'updateProgressBar', 'updateSearchVisibility', 'updateStatsPanel', 'updateThemeColor'],
+        optionalDeps: ['helpWindowManager', 'refreshThemeLabels', 'syncModeFromToggles', 'updateRecurringInfoLink', 'addTask', 'catchUpMissedRecurringTasks', 'checkCompleteAllButton', 'checkMiniCycle', 'completedTasksManager', 'createInitialSchemaData', 'startReminders', 'syncAllTasksWithMode', 'taskToAddTaskOptions', 'TaskRenderer', 'updateMainMenuHeader', 'updateProgressBar', 'updateSearchVisibility', 'updateStatsPanel', 'updateThemeColor'],
         provides: ['loadMiniCycle'],
         api: 'cycle',
         after: ['taskCore']
@@ -758,7 +769,7 @@ export const MODULE_MANIFESTS = {
     focusMode: {
         path: '../ui/focusMode.js',
         phase: PHASES.UI_MANAGERS,
-        optionalDeps: ['showNotification', 'safeAddEventListener', 'AppState', 'clearAllTasks', 'deleteAllTasks', 'switchMiniCycle', 'createNewMiniCycle', 'ensureModuleLoaded', 'showTaskView', 'showFocusExitTip'],
+        optionalDeps: ['showNotification', 'safeAddEventListener', 'AppState', 'clearAllTasks', 'deleteAllTasks', 'switchMiniCycle', 'createNewMiniCycle', 'ensureModuleLoaded', 'showTaskView', 'showFocusExitTip', 'vocabThemeManager'],
         provides: ['activateFocusMode'],
         provideInstance: 'focusMode',
         api: 'ui',
@@ -836,12 +847,13 @@ export const MODULE_MANIFESTS = {
     },
 
     // Short sounds when a cycle resets and when To-Do clears (settings.soundEffects).
-    // cycleCompletion plays them from its two animations through `playSound`.
+    // cycleCompletion plays them from its two animations through `playSound`;
+    // the plugin host plays Task Timer's ding (and readies it, `prepareSound`).
     soundEffects: {
         path: '../features/soundEffects.js',
         phase: PHASES.FEATURES,
         requires: ['AppState'],
-        provides: ['playSound'],
+        provides: ['playSound', 'prepareSound'],
         api: 'features',
         optional: true
     },
@@ -934,7 +946,9 @@ export const MODULE_MANIFESTS = {
         path: '../ui/pluginsWindow.js',
         phase: PHASES.FEATURES,
         requires: ['AppState', 'showNotification', 'safeAddEventListener'],
-        optionalDeps: ['pluginController', 'preferencesManager', 'hideMainMenu'],
+        // openSettingsModal / preferencesManager: a card's Settings and Layout
+        // buttons open the place its plugin's switches are (PLUGIN_SETTING_PLACES).
+        optionalDeps: ['pluginController', 'preferencesManager', 'openSettingsModal', 'hideMainMenu'],
         provides: [],
         provideInstance: 'pluginsWindow',
         api: 'ui',
@@ -990,7 +1004,7 @@ export const MODULE_MANIFESTS = {
         path: '../other/basicPluginSystem.js',
         phase: PHASES.TESTING,
         requires: ['appInit', 'AppState', 'showNotification'],
-        optionalDeps: ['AppGlobalState', 'showConfirmationModal', 'showChoiceModal', 'openHistoryModal'],
+        optionalDeps: ['AppGlobalState', 'showConfirmationModal', 'showChoiceModal', 'openHistoryModal', 'openSettingsModal', 'openRemindersModal', 'playSound', 'prepareSound'],
         provides: ['pluginManager'],
         api: 'plugins',
         optional: true,

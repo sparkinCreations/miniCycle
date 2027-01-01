@@ -377,6 +377,13 @@
     font-size: 40px;
 }
 
+/* The drawn badge (icons.js 'badge-*') a size up from the old emoji: the coin
+   is where its detail shows. */
+.badge-coin-emoji .icon.theme-icon {
+    width: 1.45em;
+    height: 1.45em;
+}
+
 /* Contextual tap animations mirror the grid badges — played once on modal open.
    Drag-to-spin (set inline via transform) takes over after this completes. */
 .badge-coin.animate-tap[data-milestone="5"] {

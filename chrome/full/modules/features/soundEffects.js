@@ -16,6 +16,12 @@
  * Playback is best-effort and silent on failure: a browser that blocks audio
  * (no gesture yet, no audio device) just skips the sound.
  *
+ * SOUNDS.TIMER (Task Timer's ding at 0:00) is the one sound that does NOT
+ * follow a tap: it plays when a countdown runs out. iPhone and iPad play a
+ * media element without a gesture only after that same element was started
+ * during one, so the Timer's play button calls prepare(SOUNDS.TIMER) first:
+ * a muted start and stop, inside the tap, that leaves the element allowed.
+ *
  * On iPhone and iPad the page's audio session is set to "ambient" where the
  * browser supports it (navigator.audioSession, Safari 16.4+): the sounds then
  * mix with music the user is playing instead of pausing it, and obey the
@@ -70,7 +76,7 @@ export class SoundEffects {
 
     /**
      * Play one of SOUNDS when sound effects are on. Never throws.
-     * @param {string} name - SOUNDS.CLEAR | SOUNDS.RESET
+     * @param {string} name - one of SOUNDS
      * @returns {void}
      */
     play(name) {
@@ -88,6 +94,40 @@ export class SoundEffects {
             }
         } catch (error) {
             console.warn('🔊 Sound effect not played (non-critical):', error?.message || error);
+        }
+    }
+
+    /**
+     * Ready a sound to be played later without a tap (see the module header):
+     * call it from inside one. Starts the element muted and stops it at once.
+     * Nothing happens with sound effects off. Never throws.
+     * @param {string} name - one of SOUNDS
+     * @returns {void}
+     */
+    prepare(name) {
+        try {
+            if (!this.isEnabled()) return;
+            const audio = this._element(name);
+            if (!audio || audio.dataset.prepared === 'true') return;
+            audio.muted = true;
+            const started = audio.play();
+            const settle = () => {
+                audio.pause();
+                audio.currentTime = 0;
+                audio.muted = false;
+            };
+            if (started && typeof started.then === 'function') {
+                started.then(() => {
+                    settle();
+                    audio.dataset.prepared = 'true';
+                }, () => {
+                    audio.muted = false;   // blocked or no audio device: try again on the next tap
+                });
+            } else {
+                settle();
+            }
+        } catch (error) {
+            console.warn('🔊 Sound effect not prepared (non-critical):', error?.message || error);
         }
     }
 
@@ -144,6 +184,16 @@ export const soundEffects = new SoundEffects();
  */
 export function playSound(name) {
     soundEffects.play(name);
+}
+
+/**
+ * Ready a sound to play later without a tap (the manifest's `prepareSound`).
+ * See SoundEffects.prepare.
+ * @param {string} name - one of SOUNDS
+ * @returns {void}
+ */
+export function prepareSound(name) {
+    soundEffects.prepare(name);
 }
 
 /**

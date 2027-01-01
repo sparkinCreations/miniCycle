@@ -201,7 +201,8 @@ body.all-tasks-complete .empty-state-hint-focus-visible {
 }
 
 .empty-state-hint strong,
-.empty-state-hint-visible strong {
+.empty-state-hint-visible strong,
+.empty-hint-plus-btn {
     /* A tint of the line's own colour, so the chip shows under navy, black or
        white text alike (a white chip vanished behind white-on-light). */
     background: var(--overlay-white-light);
@@ -209,6 +210,30 @@ body.all-tasks-complete .empty-state-hint-focus-visible {
     padding: 2px var(--space-2);
     border-radius: var(--radius-sm);
     font-weight: 600;
+}
+
+/* The "+ Actions" chip opens the + Actions menu (modeManager). It is inline
+   text that is also a button, so it takes the line's own type and colour. */
+.empty-hint-plus-btn {
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    border: none;
+    margin: 0;
+    line-height: inherit;
+    cursor: pointer;
+    transition: background-color var(--transition-fast);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .empty-hint-plus-btn:hover {
+        background: color-mix(in srgb, currentColor 22%, transparent);
+    }
+}
+
+.empty-hint-plus-btn:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 /* Focus View dims the page under the card, so there the default is white. */
@@ -242,6 +267,74 @@ body.dark-mode .empty-state-hint-focus,
 body.dark-mode .empty-state-hint-focus-visible,
 body.dark-mode .empty-state-alldone-hint {
     color: var(--color-white-a70);
+}
+
+/* ── Search / filter with no match ───────────────────────────────────────────
+   #task-search-empty (ui/taskSearch.js syncNoMatch): every row hidden by a
+   search or a filter. Same surface as #empty-state, so the same inks: the
+   readable colour for the list's frost, white in Focus View and on a photo,
+   the white family in dark mode. Clear search / Show all are words, like the
+   recurring line and "+ Actions": the routine box has no buttons of its own,
+   so they take the recurring line's colours (RECURRING INFO LINK, below,
+   lists them in its rules) and show only while the search bar is closed
+   (taskSearch.js syncNoMatchClear). Until Dec 2026 they were a
+   .btn.btn-primary. */
+.task-search-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-5) var(--space-4);
+    text-align: center;
+    color: var(--empty-state-ink, var(--color-navy-deep));
+}
+
+.task-search-empty[hidden] {
+    display: none;
+}
+
+.task-search-empty-text {
+    margin: 0;
+    max-width: 280px;
+    font-size: var(--font-size-md);
+    font-weight: var(--font-weight-semibold);
+    line-height: 1.4;
+    /* The query is the user's own text and can be one long word. */
+    overflow-wrap: anywhere;
+}
+
+body.focus-mode .task-search-empty {
+    color: var(--empty-state-ink-focus, var(--color-white));
+}
+
+body.has-bg-image:not(.dark-mode) .task-search-empty-text {
+    color: var(--color-white);
+    text-shadow: var(--text-shadow-photo);
+}
+
+body.dark-mode .task-search-empty {
+    color: var(--color-white-a90);
+}
+
+.task-search-empty-clear {
+    margin: 0;
+    padding: var(--space-2) var(--space-4);
+    border: none;
+    background: none;
+    font: inherit;
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+    text-underline-offset: 3px;
+}
+
+.task-search-empty-clear[hidden] {
+    display: none;
+}
+
+.task-search-empty-clear:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
 }
 
 /* "+ Actions" names the header button as it looks. When the header shows the
@@ -283,21 +376,29 @@ body.dark-mode .empty-state-alldone-hint {
 /* An underline, not a brighter colour: the ink is already the readable one.
    Pointer devices only, so a tap on a phone does not leave it underlined. */
 @media (hover: hover) {
-    .recurring-info-link:hover {
+    .recurring-info-link:hover,
+    .task-search-empty-clear:hover {
         text-decoration: underline;
     }
 }
 
-body.focus-mode .recurring-info-link {
+.task-search-empty-clear {
+    color: var(--empty-state-ink, var(--color-navy-deep));
+}
+
+body.focus-mode .recurring-info-link,
+body.focus-mode .task-search-empty-clear {
     color: var(--empty-state-ink-focus, var(--color-white));
 }
 
-body.has-bg-image:not(.dark-mode) .recurring-info-link {
+body.has-bg-image:not(.dark-mode) .recurring-info-link,
+body.has-bg-image:not(.dark-mode) .task-search-empty-clear {
     color: var(--color-white);
     text-shadow: var(--text-shadow-photo);
 }
 
-body.dark-mode .recurring-info-link {
+body.dark-mode .recurring-info-link,
+body.dark-mode .task-search-empty-clear {
     color: var(--color-white-a70);
 }
 
@@ -488,6 +589,12 @@ body.onboarding-active .complete-all-and-help-window-container {
     max-width: calc(100% - var(--task-text-indent));
 }
 
+/* With the ⋯ button shown, the notes wrap before its column instead of
+   running under it (Dec 2026: a Timer's Edit button sat beneath the dots). */
+body.show-three-dots-enabled .task .task-notes {
+    max-width: calc(100% - var(--task-text-indent) - var(--task-three-dots-width));
+}
+
 /* =============================================================================
    DUE DATE
    The line under a task that reads "Today" or "Fri · 3:00 PM" (a button: a tap
@@ -638,14 +745,20 @@ dialog.due-date-picker-overlay[open] {
    TASK INDICATORS
    ============================================================================= */
 
-/* Task marked for clearing on reset (Cycle mode) */
+/* Task marked for clearing on reset (Cycle mode). The full-colour broom as a
+   data: URI (icons.js 'broom-color'; icons.tests.js keeps the copies the same):
+   the 🧹 emoji is an empty box on older devices, and a pseudo-element cannot
+   hold inline SVG. 1em square, so it follows the task's text size. */
 .task.show-delete-indicator::after {
-    content: "🧹";
+    content: "";
     position: absolute;
     right: 40px;
     top: 50%;
     transform: translateY(-50%);
     font-size: var(--font-size-base);
+    width: 1em;
+    height: 1em;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='rotate(38 32 34)'%3E%3Crect x='29' y='1' width='6' height='32' rx='3' fill='%239a5b2a'/%3E%3Crect x='29' y='1' width='2.6' height='31' rx='1.3' fill='%23c98a4b'/%3E%3Cpath d='M22 38h20l7 20.5c-2.4 2.2-5.2 2.3-7.4.4-2.2 2-5.4 2-7.6 0-2.2 2-5.4 2-7.6 0-2.2 1.9-5 1.8-7.4-.4z' fill='%23f4c542'/%3E%3Cpath d='M27.5 38.5l-6.6 20.2c1 .4 2 .5 3 .3l5.6-20.5zM34.5 38.5l3 21c1 .3 2 .3 3 0l-3-21z' fill='%23d9a226'/%3E%3Cpath d='M22 38h20l1.6 4.6H20.4z' fill='%23e3ad2f'/%3E%3Crect x='21' y='31' width='22' height='8.5' rx='2.6' fill='%23d8443b'/%3E%3Crect x='21' y='31' width='22' height='3' rx='1.5' fill='%23ef6a5f'/%3E%3Crect x='21' y='36.6' width='22' height='1.6' fill='%23a82e27'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
     opacity: 0.7;
     pointer-events: none;
 }

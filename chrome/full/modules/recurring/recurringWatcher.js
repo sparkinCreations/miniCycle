@@ -28,6 +28,10 @@ import { getLabel } from '../labels/labelResolver.js';
 import { autoClearFields, getActiveRoutineId, getAutoClearSettings, getRoutine } from '../utils/cycleMode.js';
 import { priorityFields } from '../utils/priorityLevel.js';
 import { announce } from '../utils/announce.js';
+import { createHistoryEvent, appendHistoryEvent } from '../utils/historyEvents.js';
+import { taskPluginFields } from '../utils/pluginData.js';
+import { isRecurringPinned } from './recurringTemplate.js';
+import { computeUncheckIntro, ensureUncheckIntro, markUncheckIntroSaid, readUncheckIntro } from './recurringUncheckIntro.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -265,6 +269,19 @@ function isCountExhausted(template) {
 }
 
 /**
+ * Whether a template's task, when its next time comes while it is still in
+ * the list, is unchecked rather than left as it is (Dec 2026, the owner's
+ * call): recurringSettings.uncheckWhenDue, the form's "Uncheck recurring
+ * tasks still in the list when due" (Advanced). Missing reads as on — every
+ * template from before the switch existed, and the built-in default.
+ * @param {Object} template
+ * @returns {boolean}
+ */
+function unchecksWhenDue(template) {
+    return template?.recurringSettings?.uncheckWhenDue !== false;
+}
+
+/**
  * Build the template update after a spawn, enforcing count limits.
  * Increments occurrenceCount and nullifies nextScheduledOccurrence when exhausted.
  * @param {Object} template - Recurring template (not mutated)
@@ -326,6 +343,8 @@ function buildRecurringInstance(template) {
         dueTime: template.dueDate ? (template.dueTime || null) : null,
         ...priorityFields(template),
         remindersEnabled: template.remindersEnabled === true,
+        // Plugins' per-task values come back with the task (Task Timer's countdown length).
+        ...taskPluginFields(template),
         recurring: true,
         id: template.id,
         recurringSettings: template.recurringSettings || {},
@@ -379,12 +398,12 @@ function buildRecurringInstance(template) {
  * @param {Date} now
  * @param {(template: Object, tasks: Array) => boolean} [extraEligibility] - optional
  *   extra per-template gate, given the task list read under the lock
- * @returns {Promise<{added:number, updated:number, blocked:number}>}
+ * @returns {Promise<{added:number, addedNames:string[], unchecked:number, uncheckedNames:string[], updated:number, blocked:number}>}
  */
 async function recreateDueTasks(activeCycleId, templates, taskList, now, extraEligibility) {
     return withRecurringSpawnLock(() => {
         const fresh = readRoutineAfterOtherTabs(activeCycleId);
-        if (fresh === null) return { added: 0, addedNames: [], updated: 0, blocked: 0 };
+        if (fresh === null) return { added: 0, addedNames: [], unchecked: 0, uncheckedNames: [], introHints: [], updated: 0, blocked: 0 };
         return spawnDueTasks(
             activeCycleId,
             fresh ? (fresh.recurringTemplates || {}) : templates,
@@ -437,6 +456,21 @@ async function spawnDueTasks(activeCycleId, templates, taskList, now, extraEligi
     const nowMs = now.getTime();
     const tasksToAdd = [];
     const templateUpdates = {};
+    // Still in the list when it fell due (uncheckWhenDue on): unchecked when
+    // checked, and either way its occurrence is taken — counted and the next
+    // one scheduled — so a task left unchecked is not unchecked the moment it
+    // is checked off later (its occurrence would still read as due).
+    const tasksToUncheck = [];
+    const occurrencesTakenInPlace = [];
+
+    // The gates every due occurrence passes, in or out of the list. The watch's
+    // pattern re-validation (extraEligibility) also refuses a task that is in
+    // the list, so for one that is, it is asked about the list without it.
+    const isDue = (template, tasksForEligibility) => template.paused !== true          // paused by the user (panel)
+        && template.nextScheduledOccurrence != null                                     // finished / exhausted
+        && !isCountExhausted(template)                                                  // count limit reached
+        && nowMs >= template.nextScheduledOccurrence                                    // due
+        && (!extraEligibility || extraEligibility(template, tasksForEligibility));       // watch: pattern re-validation
 
     Object.values(templates).forEach(template => {
         // Per-template isolation: one template with poisoned settings (bad
@@ -446,12 +480,19 @@ async function spawnDueTasks(activeCycleId, templates, taskList, now, extraEligi
         // The bad template is skipped (and stays due for a later retry after
         // repair); the rest of the fleet keeps spawning.
         try {
-            if (taskList.some(t => t.id === template.id)) return;        // already exists
-            if (template.paused === true) return;                        // paused by the user (panel)
-            if (template.nextScheduledOccurrence == null) return;        // finished / exhausted
-            if (isCountExhausted(template)) return;                      // count limit reached
-            if (nowMs < template.nextScheduledOccurrence) return;        // not due yet
-            if (extraEligibility && !extraEligibility(template, taskList)) return; // watch: pattern re-validation
+            const instance = taskList.find(t => t.id === template.id);
+            if (instance) {
+                // Already in the list. Until Dec 2026 that held the schedule:
+                // a checked task the cycle had not yet cleared (or a pinned
+                // one) stayed checked past every occurrence.
+                if (!unchecksWhenDue(template)) return;
+                if (!isDue(template, taskList.filter(t => t.id !== template.id))) return;
+                templateUpdates[template.id] = buildTemplateUpdate(template, nowMs, Deps.calculateNextOccurrence);
+                if (instance.completed === true) tasksToUncheck.push(instance);
+                else occurrencesTakenInPlace.push(instance);
+                return;
+            }
+            if (!isDue(template, taskList)) return;
 
             tasksToAdd.push(buildRecurringInstance(template));
             templateUpdates[template.id] = buildTemplateUpdate(template, nowMs, Deps.calculateNextOccurrence);
@@ -470,17 +511,45 @@ async function spawnDueTasks(activeCycleId, templates, taskList, now, extraEligi
     // due and retry on later ticks/catch-ups until space frees up — previously
     // they advanced anyway, silently losing the occurrence (and burning
     // finite-count templates toward exhaustion on tasks that never existed).
-    const addedIds = new Set(tasksToActuallyAdd.map(t => t.id));
+    const addedIds = new Set([...tasksToActuallyAdd, ...tasksToUncheck, ...occurrencesTakenInPlace].map(t => t.id));
     const committedUpdates = {};
     Object.entries(templateUpdates).forEach(([templateId, updatedTemplate]) => {
         if (addedIds.has(templateId)) committedUpdates[templateId] = updatedTemplate;
     });
 
-    if (tasksToActuallyAdd.length > 0) {
+    let uncheckedNames = [];
+    const introHints = [];
+    if (tasksToActuallyAdd.length > 0 || Object.keys(committedUpdates).length > 0) {
         assertInjected('updateAppState', Deps.updateAppState);
 
         await commitSystemUpdate(draft => {
             const cycle = getRoutine(draft, activeCycleId);
+            // Due again while still in the list: unchecked here, in the same
+            // system write (no Undo step: the schedule did it, not the user).
+            const unchecked = [];
+            let pinnedUnchecked = false;
+            tasksToUncheck.forEach(({ id }) => {
+                const task = cycle.tasks.find(t => t.id === id);
+                if (task && task.completed === true) {
+                    if (isRecurringPinned(cycle, id)) pinnedUnchecked = true;
+                    task.completed = false;
+                    unchecked.push(task.text);
+                }
+            });
+            uncheckedNames = unchecked;
+            // A returning user hears once, with the first notice that unchecks,
+            // that this is new — and, if they pinned recurring tasks to hold
+            // them, that a pin no longer does (recurringUncheckIntro). Marked
+            // said in this same write, so a second tab cannot say it again.
+            const intro = unchecked.length > 0 ? readUncheckIntro(draft.settings) : null;
+            if (intro?.introOwed) {
+                introHints.push('intro');
+                markUncheckIntroSaid(draft, 'introOwed');
+            }
+            if (intro?.pinOwed && pinnedUnchecked) {
+                introHints.push('pin');
+                markUncheckIntroSaid(draft, 'pinOwed');
+            }
             // Put each instance back where its template says it sat (recorded when
             // the previous instance was removed, or at activation/import). Ascending
             // order so earlier inserts shift later targets correctly; a template with
@@ -498,6 +567,29 @@ async function spawnDueTasks(activeCycleId, templates, taskList, now, extraEligi
             Object.entries(committedUpdates).forEach(([templateId, updatedTemplate]) => {
                 cycle.recurringTemplates[templateId] = updatedTemplate;
             });
+            // In this routine's History, in this same system write (no Undo
+            // step): a reset logs a recurring task leaving ("Recurring Tasks
+            // Removed"), and until Dec 2026 nothing logged it coming back, so
+            // History showed only half of what the schedule did. Names capped
+            // as the reset's are (LIMITS.HISTORY_EVENT_TASK_NAMES); the count
+            // is exact. Words snapshotted in the routine's theme.
+            const count = tasksToActuallyAdd.length;
+            if (count > 0) {
+                appendHistoryEvent(cycle, createHistoryEvent('recurring_tasks_returned', {
+                    count,
+                    taskNames: tasksToActuallyAdd.map(t => t.text).filter(Boolean).slice(0, LIMITS.HISTORY_EVENT_TASK_NAMES),
+                    _taskNoun: getLabel('noun.task', { count, routineId: activeCycleId }),
+                    _eventLabel: getLabel('history.recurringTasksReturned', { count, routineId: activeCycleId })
+                }));
+            }
+            if (unchecked.length > 0) {
+                appendHistoryEvent(cycle, createHistoryEvent('recurring_tasks_unchecked', {
+                    count: unchecked.length,
+                    taskNames: unchecked.filter(Boolean).slice(0, LIMITS.HISTORY_EVENT_TASK_NAMES),
+                    _taskNoun: getLabel('noun.task', { count: unchecked.length, routineId: activeCycleId }),
+                    _eventLabel: getLabel('history.recurringTasksUnchecked', { count: unchecked.length, routineId: activeCycleId })
+                }));
+            }
         }, true); // Immediate save
 
         // Refresh DOM on the next tick — or after app-ready, if this spawn ran during boot
@@ -521,9 +613,71 @@ async function spawnDueTasks(activeCycleId, templates, taskList, now, extraEligi
     return {
         added: tasksToActuallyAdd.length,
         addedNames: tasksToActuallyAdd.map(t => t.text),
+        unchecked: uncheckedNames.length,
+        uncheckedNames,
+        introHints,
         updated: Object.keys(committedUpdates).length,
         blocked: limitCheck.blocked
     };
+}
+
+/**
+ * The notice for recurring tasks the schedule brought back and/or unchecked
+ * (Dec 2026): catch-up names both, apart ("Added missed recurring task: A ·
+ * Recurring task unchecked as scheduled: B"); the live watch, which adds silently, only the
+ * unchecked ones. Named when few, counted when many (namedList).
+ * @param {{added: number, addedNames: string[], unchecked: number, uncheckedNames: string[]}} stats
+ * @param {{includeAdded: boolean}} options
+ * @returns {string|null} null when there is nothing to say
+ */
+function recurringScheduleNotice(stats, { includeAdded }) {
+    const parts = [];
+    if (includeAdded && stats.added > 0) {
+        const taskWord = getLabel('noun.task', { count: stats.added });
+        const names = namedList(stats.addedNames);
+        parts.push(names
+            ? getLabel('notify.recurringMissedAddedNamed', { vars: { taskWord, names } })
+            : getLabel('notify.recurringMissedAdded', { vars: { count: stats.added, taskWord } }));
+    }
+    if (stats.unchecked > 0) {
+        const taskWord = getLabel('noun.task', { count: stats.unchecked });
+        const names = namedList(stats.uncheckedNames);
+        parts.push(names
+            ? getLabel('notify.recurringUncheckedNamed', { vars: { names, taskWord } })
+            : getLabel('notify.recurringUnchecked', { vars: { count: stats.unchecked, taskWord } }));
+    }
+    if (!parts.length) return null;
+    return parts.length === 2 ? getLabel('notify.recurringScheduleBoth', { vars: { first: parts[0], second: parts[1] } }) : parts[0];
+}
+
+/**
+ * Show the schedule's notice, with the one-time explanations under it for a
+ * returning user (stats.introHints, set in the write that unchecked).
+ * @param {string} message
+ * @param {{introHints?: string[]}} stats
+ * @returns {void}
+ */
+function showRecurringScheduleNotice(message, stats) {
+    assertInjected('showNotification', Deps.showNotification);
+    // A catch-up at launch runs during boot, under the loading screen: wait
+    // for the app (as scheduleUiRefresh does), or the notice spends its time
+    // — the first one with a one-time line under it — behind the loader.
+    const appInit = Deps.appInit;
+    if (typeof appInit?.isAppReady === 'function' && !appInit.isAppReady() && typeof appInit.waitForApp === 'function') {
+        appInit.waitForApp().finally(() => showRecurringScheduleNoticeNow(message, stats));
+        return;
+    }
+    showRecurringScheduleNoticeNow(message, stats);
+}
+
+/** @see showRecurringScheduleNotice */
+function showRecurringScheduleNoticeNow(message, stats) {
+    const hints = [];
+    if ((stats.introHints || []).includes('intro')) hints.push({ message: getLabel('notify.recurringUncheckIntro', { vars: { moreOptions: getLabel('recurring.showAdvanced') } }), icon: 'info-circle' });
+    if ((stats.introHints || []).includes('pin')) hints.push({ message: getLabel('notify.recurringPinIntro'), icon: 'pause' });
+    Deps.showNotification(message, 'info',
+        hints.length ? UI_TIMEOUTS.RECURRING_UNCHECK_INTRO : UI_TIMEOUTS.RECURRING_SCHEDULE_NOTICE,
+        hints.length ? { icon: 'clock', hint: hints } : { icon: 'clock' });
 }
 
 /**
@@ -603,20 +757,10 @@ export async function catchUpMissedRecurringTasks() {
     // the recurrence pattern (no extraEligibility gate) and reports how many it added.
     const stats = await recreateDueTasks(activeCycleId, templates, taskList, now);
 
-    if (stats.added > 0) {
-        assertInjected('showNotification', Deps.showNotification);
-        const missedTaskWord = getLabel('noun.task', { count: stats.added });
-        // Named when few (Nov 2026): "Added 1 missed recurring task" never said which.
-        const names = namedList(stats.addedNames);
-        Deps.showNotification(
-            names
-                ? getLabel('notify.recurringMissedAddedNamed', { vars: { taskWord: missedTaskWord, names } })
-                : getLabel('notify.recurringMissedAdded', { vars: { count: stats.added, taskWord: missedTaskWord } }),
-            'info',
-            UI_TIMEOUTS.NOTIFICATION_LONG,
-            { icon: 'clock' }
-        );
-    }
+    // Named when few (Nov 2026): "Added 1 missed recurring task" never said which.
+    // Since Dec 2026 also the ones unchecked because they were due again.
+    const message = recurringScheduleNotice(stats, { includeAdded: true });
+    if (message) showRecurringScheduleNotice(message, stats);
 
     return stats;
 }
@@ -709,6 +853,10 @@ export async function watchRecurringTasks() {
             ? getLabel('accessibility.recurringTasksBack', { vars: { taskWord, names } })
             : getLabel('accessibility.recurringTasksBackCount', { vars: { count: stats.added, taskWord } }));
     }
+    // A task coming back is plain to see; one unchecking under the user's
+    // finger is not, so that one says so (a notification, which is spoken too).
+    const unchecked = recurringScheduleNotice(stats, { includeAdded: false });
+    if (unchecked) showRecurringScheduleNotice(unchecked, stats);
 }
 
 // ============================================================================
@@ -778,6 +926,13 @@ export async function setupRecurringWatcher() {
 
     if (!state) {
         return;
+    }
+
+    // Once, the first boot after Uncheck when due arrived (Dec 2026): what
+    // this user is owed hearing about it (recurringUncheckIntro). Before the
+    // catch-up below, which may be the first notice to say it.
+    if (readUncheckIntro(state.settings) === null && typeof Deps.updateAppState === 'function') {
+        await commitSystemUpdate(draft => ensureUncheckIntro(draft, computeUncheckIntro(draft)), true);
     }
 
     const activeCycleId = getActiveRoutineId(state);

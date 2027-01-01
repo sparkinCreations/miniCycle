@@ -27,8 +27,10 @@ import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, STORAGE_KEYS, UI_TIMEOUTS, MILESTO
 import { attachLongPressHint } from '../utils/longPressHint.js';
 import { createDIModule, optional } from '../core/diBase.js';
 import { getLabel } from '../labels/labelResolver.js';
-import { themeWordVars, inputBarToggleLabel, plusButtonHintHtml } from '../labels/themeWords.js';
+import { refreshBoundLabels } from '../labels/labelBinding.js';
+import { themeWordVars, inputBarToggleLabel, addTasksLabel, plusButtonHintHtml } from '../labels/themeWords.js';
 import { createIconElement } from '../utils/icons.js';
+import { setIconAndText } from '../utils/themeIcon.js';
 import { renderCompleteAllButton } from '../ui/completeAllButton.js';
 import { isClickOnNotification } from '../ui/modalUtils.js';
 import { announce } from '../utils/announce.js';
@@ -57,6 +59,9 @@ const di = createDIModule('ThemeManager', {
     updateHelpWindow: optional(null),
     refreshFocusActionButton: optional(null),
     refreshTaskPriorityColors: optional(null),
+    // "1 habit set to recurring" (recurringBoot): redrawn in the new theme's
+    // words, and put back as the empty routine's hint (reset just above it).
+    updateRecurringInfoLink: optional(null),
     applyCustomColors: optional(null),
     logHistoryEvent: optional(null),
     getBody: optional(() => document.body),
@@ -137,6 +142,9 @@ let _darkModeObserver = null;
 // Said once per visit: someone who keeps a theme for the day and dark mode for
 // the night switches every evening, and needs telling once, not nightly.
 let _hiddenLookNoticeShown = false;
+// The notice itself, while it may still be up: it says "Dark mode is on", so
+// switching dark mode off takes it down (see dismissHiddenLookNotice).
+let _hiddenLookNotice = null;
 
 function _setupDarkModeObserver() {
     if (_darkModeObserver) return;
@@ -201,6 +209,11 @@ function _refreshLiveLensLabels() {
         applyEmptyStateInk(body, { page: activeTheme.colorPreset.appBg || null, list: activeTheme.colorPreset.taskListBg || null });
         root.dataset.vocabTheme = themeId;
         root.dataset.vocabThemeName = activeTheme.name;
+        // Now that this is no longer the default look, Personalization takes
+        // its colours off <html> (applyCustomColors): a preset painted before
+        // the theme (at boot, or chosen in Classic) left the vars this theme
+        // does not set — the header buttons' ink among them — in the preset's.
+        _deps.applyCustomColors?.();
     } else {
         // Clear ALL vocab theme CSS vars before restoring Classic personalization.
         // applyCustomColors() only covers COLOR_MAP vars — celebration and priority
@@ -244,15 +257,12 @@ function _refreshLiveLensLabels() {
         appSubtitle.textContent = getLabel('nav.appSubtitle');
     }
 
-    // Quick-action "Add Task" / "Hide Task Input" button text
+    // Home View's "Add Tasks" items (the + menu's and the main menu's): they
+    // always add — the × on the bar hides it (modeManager).
     const addTaskText = _deps.getElementById(DOM_IDS.TOGGLE_TASK_INPUT_TEXT);
-    if (addTaskText) {
-        const taskInputContainer = _deps.querySelector(DOM_SELECTORS.TASK_INPUT);
-        const isTaskInputVisible = taskInputContainer && !taskInputContainer.classList.contains(DOM_CLASSES.HIDDEN);
-        addTaskText.textContent = inputBarToggleLabel(!!isTaskInputVisible);
-        const menuInputBar = _deps.getElementById(DOM_IDS.MENU_TOGGLE_INPUT_BAR_TEXT);
-        if (menuInputBar) menuInputBar.textContent = inputBarToggleLabel(!!isTaskInputVisible);
-    }
+    if (addTaskText) addTaskText.textContent = addTasksLabel();
+    const menuInputBar = _deps.getElementById(DOM_IDS.MENU_TOGGLE_INPUT_BAR_TEXT);
+    if (menuInputBar) menuInputBar.textContent = addTasksLabel();
 
     // Complete-all button text ("Complete Cycle" → "Complete Habits" etc.)
     const completeBtn = _deps.getElementById(DOM_IDS.COMPLETE_ALL);
@@ -300,6 +310,11 @@ function _refreshLiveLensLabels() {
             emptyHintFocusVisible.textContent = getLabel('empty.noTasksHintFocusVisible');
         }
     }
+
+    // With an empty list, the recurring summary ("1 habit set to recurring ·
+    // View recurring settings") is the hint reset just above: put it back.
+    // (The recurring line itself is a bound label, refreshed below.)
+    _deps.updateRecurringInfoLink?.();
 
     // Main menu — Tasks section button labels and titles.
     // Each button has an FA icon followed by a text node; we update only the
@@ -353,6 +368,10 @@ function _refreshLiveLensLabels() {
         });
     }
 
+    // Every bound label (labels/labelBinding.js), re-resolved in the theme now
+    // active. This is the generic sweep, and since Dec 2026 the one a new
+    // theme-worded label should rely on: draw it with bindLabel() instead of
+    // adding it to the list above.
     // Generic lens-label sweep for statically-injected modals.
     // The recurring panel, settings modal, and preferences modal are baked by
     // modalTemplates.js at import time (Phase 1→2) — BEFORE the vocab lens is
@@ -368,14 +387,7 @@ function _refreshLiveLensLabels() {
     // data-label-count passes a fixed number as {count}
     // (the milestone badges); it is markup, never state. A label may name the
     // theme's nouns ({taskWord}, {aTask}, …): getLabel fills those itself.
-    _deps.querySelectorAll('[data-label-key], [data-label-aria-key], [data-label-title-key], [data-label-placeholder-key]').forEach(el => {
-        const { labelKey, labelAriaKey, labelTitleKey, labelPlaceholderKey, labelCount } = el.dataset;
-        const opts = labelCount ? { vars: { count: labelCount } } : undefined;
-        if (labelKey) el.textContent = getLabel(labelKey, opts);
-        if (labelAriaKey) el.setAttribute('aria-label', getLabel(labelAriaKey, opts));
-        if (labelTitleKey) el.title = getLabel(labelTitleKey, opts);
-        if (labelPlaceholderKey) el.setAttribute('placeholder', getLabel(labelPlaceholderKey, opts));
-    });
+    refreshBoundLabels(_deps.getRootElement());
 
     // Focus-view pill tabs — the visible text is CSS `content: attr(data-tab-label)`
     // on the nav dots (focus-mode.css), so re-resolve the attribute (and the
@@ -653,6 +665,7 @@ export class ThemeManager {
             this.updateThemeColor();
 
             if (enabled) this.noticeHiddenLook();
+            else this.dismissHiddenLookNotice();
         } catch (error) {
             console.warn('⚠️ Dark mode toggle failed:', error.message);
         }
@@ -674,9 +687,23 @@ export class ThemeManager {
         const message = look.kind === 'theme'
             ? getLabel('notify.darkModeHidesTheme', { vars: { name: look.name } })
             : getLabel('notify.darkModeHidesColors');
-        _deps.showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
-            { actionButton: lightModeAction(_deps.getElementById) });
+        _hiddenLookNotice = _deps.showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT,
+            { actionButton: lightModeAction(_deps.getElementById) }) || null;
         return true;
+    }
+
+    /**
+     * Dark mode was just switched off: take down the notice that says it is on.
+     * It stayed up, still offering "Switch to light mode", until it timed out
+     * (Dec 2026 review). Closed through its own close button, so the
+     * notification system tidies up as it does for a user's close.
+     * @returns {void}
+     */
+    dismissHiddenLookNotice() {
+        const notice = _hiddenLookNotice;
+        _hiddenLookNotice = null;
+        if (!notice?.isConnected) return;
+        notice.querySelector(DOM_SELECTORS.CLOSE_BTN)?.click();
     }
     
     /**
@@ -777,7 +804,8 @@ export class ThemeManager {
 
                 const nameEl = document.createElement('span');
                 nameEl.className = 'vocab-theme-name';
-                nameEl.textContent = icon ? `${icon} ${def.name}` : def.name;
+                // The drawn badge where the theme has one (themeIcon.js), else its emoji.
+                setIconAndText(nameEl, def, def.name, { emoji: icon });
                 labelSpan.appendChild(nameEl);
 
                 option.appendChild(radio);
@@ -825,14 +853,14 @@ export class ThemeManager {
                 hint.className = 'vocab-theme-unlock-hint';
 
                 if (nextMilestone) {
-                    hint.textContent = getLabel('unlock.vocabThemeHintNext', {
+                    const text = getLabel('unlock.vocabThemeHintNext', {
                         vars: {
-                            emoji: nextMilestone.emoji,
                             name: nextMilestone.rewardLabel,
                             cycles: nextMilestone.cycles,
                             tasks: nextMilestone.tasks
                         }
                     });
+                    setIconAndText(hint, nextMilestone, text, { emoji: nextMilestone.emoji });
                 } else {
                     hint.textContent = getLabel('unlock.vocabThemeHint');
                 }
@@ -853,8 +881,12 @@ export class ThemeManager {
      *   2. Theme change — from renderVocabThemes() and routineSwitcher._selectTheme()
      *      so the page updates immediately without a reload.
      *
-     * If you add a new HTML element whose text should change with the active vocab
-     * theme, add its DOM update to _refreshLiveLensLabels() below.
+     * A new label whose text should change with the active vocab theme: draw
+     * it with bindLabel() (labels/labelBinding.js), or tag static markup with
+     * data-label-key / -aria-key / -title-key / -placeholder-key. Both are
+     * re-resolved here, so it needs no entry of its own. Add an entry to
+     * _refreshLiveLensLabels() only for what a binding cannot hold (Dec 2026);
+     * the theme-switch safety-net journey finds any label left out.
      */
     refreshThemeLabels() {
         _refreshLiveLensLabels();

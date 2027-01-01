@@ -15,14 +15,15 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, UI_TIMEOUTS, EVENTS, Z_INDEX, LAYOUT_CHANGES, ROUTINE_OPEN_VIEW } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, DOM_SELECTORS, UI_TIMEOUTS, EVENTS, Z_INDEX, LAYOUT_CHANGES, ROUTINE_OPEN_VIEW, LABEL_BINDING } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { bindLabel } from '../labels/labelBinding.js';
 import { getIcon, setIconText } from '../utils/icons.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine, getRoutineOpenView } from '../utils/cycleMode.js';
 import { isTextEntryTarget } from '../utils/keyboardNav.js';
 import { replayAnimationClass } from '../utils/motionPreference.js';
 import { animateDialogClose } from '../utils/dialogClose.js';
-import { themeWordVars, inputBarToggleLabel } from '../labels/themeWords.js';
+import { inputBarToggleLabel } from '../labels/themeWords.js';
 import { MODE_PICKER_ICONS } from '../routine/modePicker.js';
 
 // ============================================================================
@@ -44,6 +45,8 @@ const di = createDIModule('FocusMode', {
     showTaskView: optional(null),
     // Help window: one-line tip when the pointer rests on the exit button
     showFocusExitTip: optional(null),
+    // The Themes item shows once a theme beyond Classic is unlocked
+    vocabThemeManager: optional(null),
     getElementById: optional((id) => document.getElementById(id)),
     querySelector: optional((sel) => document.querySelector(sel)),
     getBody: optional(() => document.body),
@@ -103,6 +106,8 @@ export class FocusMode {
         this._menuOutsideClickHandler = null;
         this._modeItem = null;
         this._routinesItem = null;
+        this._inputBarItem = null;
+        this._themesItem = null;
         this._modeModal = null;
         this._modeHeading = null;   // its title, re-iconed for the current mode (_setModeModalTitle)
         this._modeModalOpen = false;
@@ -275,6 +280,9 @@ export class FocusMode {
             { action: 'create-routine',  group: 'routine', label: getLabel('focusMode.createRoutine') },
             { action: 'toggle-input-bar', group: 'view',    label: '' /* set in _refreshInputBarItemLabel */ },
             { action: 'toggle-dark-mode', group: 'view',    label: getLabel('focusMode.toggleDarkMode') },
+            // Shown once a theme beyond Classic is unlocked (_refreshThemesItem),
+            // as the routine switcher's own theme button is.
+            { action: 'themes',          group: 'view',    label: getLabel('focusMode.themes') },
             { action: 'uncheck-all',     group: 'bulk',    label: getLabel('focusMode.uncheckAll') },
             { action: 'delete-all',      group: 'bulk',    label: getLabel('focusMode.deleteAll'), destructive: true },
             { action: 'keyboard-shortcuts', group: 'leave', label: getLabel('focusMode.keyboardShortcuts') },
@@ -307,6 +315,7 @@ export class FocusMode {
             }
             if (action === 'switch-routines') this._routinesItem = item;
             if (action === 'toggle-input-bar') this._inputBarItem = item;
+            if (action === 'themes') this._themesItem = item;
             this._menu.appendChild(item);
         }
 
@@ -315,6 +324,7 @@ export class FocusMode {
         // the item was an empty button (accessibility audits flag it).
         this._refreshModeItemLabel();
         this._refreshInputBarItemLabel();
+        this._refreshThemesItem();
 
         // Build the mode-switch modal (hidden until opened)
         this._createModeModal();
@@ -436,17 +446,21 @@ export class FocusMode {
     }
 
     /**
-     * A Switch Mode description in the active theme's words (themeWordVars),
-     * naming the action button by its current one-line label when the mode
-     * has one.
+     * Draw a Switch Mode description in the active theme's words
+     * (themeWordVars), naming the action button by its one-line label when
+     * the mode has one. Bound (labels/labelBinding.js), the button's name as a
+     * label-valued var: a theme switch re-resolves both — until Dec 2026 it
+     * was re-worded only when the dialog opened.
+     * @param {HTMLElement} el
      * @param {string} descKey
      * @param {string} [buttonKey] - the button's label key (may hold a \n)
-     * @returns {string}
+     * @returns {void}
      */
-    _modeDescription(descKey, buttonKey) {
-        if (!buttonKey) return getLabel(descKey, { vars: themeWordVars() });
-        const button = getLabel(buttonKey).replace(/\s*\n\s*/g, ' ');
-        return getLabel(descKey, { vars: themeWordVars({ button }) });
+    _bindModeDescription(el, descKey, buttonKey) {
+        bindLabel(el, LABEL_BINDING.TEXT, descKey, {
+            themeWords: true,
+            labelVars: buttonKey ? { button: { key: buttonKey, oneLine: true } } : undefined
+        });
     }
 
     /**
@@ -520,7 +534,7 @@ export class FocusMode {
 
             const desc = document.createElement('div');
             desc.className = DOM_CLASSES.FOCUS_MODE_MODE_OPTION_DESC;
-            desc.textContent = this._modeDescription(descKey, buttonKey);
+            this._bindModeDescription(desc, descKey, buttonKey);
             this._modeDescs.push({ el: desc, descKey, buttonKey });
 
             text.appendChild(name);
@@ -704,7 +718,8 @@ export class FocusMode {
         // second press of "close that thing" — changed the view the user would
         // find next time. The first press arms and says how; a second within
         // UI_TIMEOUTS.FOCUS_EXIT_DOUBLE_ESCAPE leaves (VS Code's Zen Mode works
-        // the same way). Any Escape another layer consumes disarms.
+        // the same way). Any Escape another layer consumes disarms — except
+        // one that closes a notification, which arms and warns (see below).
         this._keyHandler = (e) => {
             if (e.key !== 'Escape') return;
             if (this._modeModalOpen) {
@@ -728,14 +743,15 @@ export class FocusMode {
                 return;
             }
             // A visible toast: modalManager's Escape dismisses toasts, so this
-            // press is about them. Counting it would make "Escape to close that
-            // popup" plus one more press leave the view. Our own hint is not a
-            // reason to wait — it is the thing telling the user to press again.
+            // press closes them and can never be the one that leaves — "Escape
+            // to close that popup" plus one unwarned press must not change the
+            // view. It still ARMS, and the hint says to press again: until Dec
+            // 2026 it disarmed instead, so with a notice showing (a new user's
+            // "You're in Focus View" stays until closed) leaving took three
+            // presses while the app asked for two (test report). Our own hint
+            // is not such a toast — it is the thing telling the user to press again.
             const toasts = Array.from(document.querySelectorAll(DOM_SELECTORS.NOTIFICATION));
-            if (toasts.some(toast => toast !== this._escapeHint)) {
-                this._escapeArmedAt = 0;
-                return;
-            }
+            const closesToast = toasts.some(toast => toast !== this._escapeHint);
             // Typing in a field: this Escape is about the field. It used to
             // leave the view mid-edit (add-task bar, routine title, search).
             // The field's own Escape runs first — the title rename cancels,
@@ -750,7 +766,7 @@ export class FocusMode {
                 return;
             }
             const now = Date.now();
-            if (this._escapeArmedAt && now - this._escapeArmedAt <= UI_TIMEOUTS.FOCUS_EXIT_DOUBLE_ESCAPE) {
+            if (!closesToast && this._escapeArmedAt && now - this._escapeArmedAt <= UI_TIMEOUTS.FOCUS_EXIT_DOUBLE_ESCAPE) {
                 this._escapeArmedAt = 0;
                 this.deactivate();
                 return;
@@ -803,7 +819,8 @@ export class FocusMode {
     _refreshInputBarItemLabel() {
         if (!this._inputBarItem) return;
         const isShown = this.deps.getBody().classList.contains(DOM_CLASSES.INPUT_BAR_VISIBLE);
-        this._inputBarItem.textContent = inputBarToggleLabel(isShown);
+        // Bound (labels/labelBinding.js): "Add Habits" follows a theme switch.
+        bindLabel(this._inputBarItem, LABEL_BINDING.TEXT, isShown ? 'nav.hideAddTaskBar' : 'nav.addTasks', { themeWords: true });
     }
 
     _refreshModeItemLabel() {
@@ -827,6 +844,19 @@ export class FocusMode {
     }
 
     /**
+     * The Themes item only once there is a theme to choose: Classic is always
+     * there, so one more unlocked theme is what makes the window worth opening
+     * (the routine switcher's theme button follows the same rule). Read on
+     * every menu open, so a theme unlocked in Focus View needs no event.
+     */
+    _refreshThemesItem() {
+        if (!this._themesItem) return;
+        const vtm = this.deps.vocabThemeManager;
+        const unlocked = vtm ? vtm.getUnlockedThemeIds() : [];
+        this._themesItem.hidden = !unlocked.some(id => id !== 'classic');
+    }
+
+    /**
      * Toggle the three-dots menu open/closed.
      */
     _toggleMenu() {
@@ -846,6 +876,7 @@ export class FocusMode {
         this._refreshModeItemLabel();
         this._refreshInputBarItemLabel();
         this._refreshRoutinesItemLabel();
+        this._refreshThemesItem();
         this._menu.hidden = false;
         this._menuBtn.setAttribute('aria-expanded', 'true');
         this._menuOpen = true;
@@ -878,7 +909,7 @@ export class FocusMode {
         // Re-word on every open: a vocab theme renames the button
         // ("Cycle" → "Complete Workout") after the dialog was built.
         for (const { el, descKey, buttonKey } of this._modeDescs || []) {
-            el.textContent = this._modeDescription(descKey, buttonKey);
+            this._bindModeDescription(el, descKey, buttonKey);
         }
 
         const currentMode = this._getCurrentMode();
@@ -1039,7 +1070,7 @@ export class FocusMode {
 
     /**
      * Run the action associated with a menu item, then close the menu.
-     * @param {'switch-mode'|'switch-routines'|'create-routine'|'toggle-input-bar'|'toggle-dark-mode'|'uncheck-all'|'delete-all'|'keyboard-shortcuts'|'settings'|'exit'} action
+     * @param {'switch-mode'|'switch-routines'|'create-routine'|'toggle-input-bar'|'toggle-dark-mode'|'themes'|'uncheck-all'|'delete-all'|'keyboard-shortcuts'|'settings'|'exit'} action
      */
     _handleMenuAction(action) {
         this._closeMenu();
@@ -1067,6 +1098,15 @@ export class FocusMode {
                 // mode is active (it lives in hidden chrome) but programmatic
                 // .click() bypasses inert so the toggle still fires.
                 const btn = this.deps.getElementById(DOM_IDS.QUICK_DARK_TOGGLE);
+                btn?.click();
+                break;
+            }
+            case 'themes': {
+                // The main menu's Themes button, same pattern as 'settings'
+                // below: a programmatic .click() runs it despite the menu being
+                // inert under Focus View, and the Themes window opens with
+                // showModal(), in the top layer above the focus chrome.
+                const btn = this.deps.getElementById(DOM_IDS.OPEN_THEMES_PANEL);
                 btn?.click();
                 break;
             }
@@ -1354,7 +1394,7 @@ export class FocusMode {
             AppState.update(s => {
                 if (!s.settings) s.settings = {};
                 s.settings.focusExitMovedNoticeSeen = true;
-            }, true);
+            }, true, { system: true });
         }
         if (!knewTheOldSpot) return false;
         this.deps.showNotification?.(getLabel('focusMode.exitMovedNotice'), 'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT);
@@ -1467,7 +1507,7 @@ export class FocusMode {
 
         this.deps.AppState?.update?.(state => {
             state.settings.focusModeActive = true;
-        });
+        }, false, { system: true });
 
         if (!silent) {
             this.deps.showNotification?.(getLabel('focusMode.activated'), 'info', UI_TIMEOUTS.NOTIFICATION_BRIEF);
@@ -1566,7 +1606,7 @@ export class FocusMode {
             if (state.settings.firstRunFocusExitPending) {
                 state.settings.firstRunFocusExitPending = false;
             }
-        });
+        }, false, { system: true });
 
         if (!firstRunFocusExit) {
             this.deps.showNotification?.(getLabel('focusMode.deactivated'), 'info', UI_TIMEOUTS.NOTIFICATION_BRIEF);
@@ -1711,6 +1751,9 @@ export class FocusMode {
         this._menuClickHandler = null;
         this._menuOutsideClickHandler = null;
         this._modeItem = null;
+        this._routinesItem = null;
+        this._inputBarItem = null;
+        this._themesItem = null;
         this._modeModal = null;
         this._modeHeading = null;
         this._modeModalOpen = false;

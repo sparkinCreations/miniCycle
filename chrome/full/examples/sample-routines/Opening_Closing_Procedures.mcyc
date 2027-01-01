@@ -49,7 +49,7 @@
     },
     {
       "id": "task-oc-004",
-      "text": "🧯 Verify fire exits clear, first aid stocked, PPE available",
+      "text": "🚨 Verify fire exits clear, first aid stocked, PPE available",
       "completed": false,
       "dueDate": null,
       "priority": "high",
@@ -139,7 +139,7 @@
     },
     {
       "id": "task-oc-010",
-      "text": "🧹 Clean & organize work areas and common spaces",
+      "text": "✨ Clean & organize work areas and common spaces",
       "completed": false,
       "dueDate": null,
       "priority": null,

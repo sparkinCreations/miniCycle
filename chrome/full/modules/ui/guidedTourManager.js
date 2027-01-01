@@ -640,11 +640,15 @@ export class GuidedTourManager {
             state.settings.quickActionsTipPinned = tipSeen;
             state.settings.quickActionsTipRecent = tipSeen;
             state.settings.quickActionsTipFrequent = tipSeen;
-            // The task bar's "shown / hidden" notification stops after a few
-            // presses (modeManager); switching prompts on brings it back for
-            // another few. Switching them off leaves the count alone.
-            if (enabled) state.settings.taskInputNoticeCount = 0;
-        }, true);
+            // The task bar's one-time "shown / hidden" notifications
+            // (modeManager, TASK_INPUT_NOTICE): switching prompts on brings
+            // them all back, the legacy count included so old data does not
+            // read them as seen. Switching prompts off leaves them alone.
+            if (enabled) {
+                state.settings.taskInputNoticesSeen = {};
+                state.settings.taskInputNoticeCount = 0;
+            }
+        }, true, { system: true });
 
         this._syncTourPromptButtons();
     }
@@ -707,8 +711,11 @@ export class GuidedTourManager {
             }
         };
 
-        const container = this._resolvePromptContainer(tour);
-        if (container) options.container = container;
+        const place = this._resolvePromptContainer(tour);
+        if (place) {
+            options.container = place.container;
+            if (place.after) options.after = place.after;
+        }
 
         this.deps.showNotification(message, 'info', UI_TIMEOUTS.NOTIFICATION_PERSISTENT, options);
     }
@@ -717,24 +724,32 @@ export class GuidedTourManager {
      * Resolve where a tour's prompt notification should render.
      *
      * showModal() makes the global notification container inert, so a tour
-     * anchored to a <dialog> renders inside that dialog instead. Returns null —
-     * meaning "use the global container" — for tours with no containerSelector
-     * (stats, menu) and for dialogs not currently in the DOM.
+     * anchored to a <dialog> renders inside that dialog instead. A tour that
+     * runs on the page can still put its prompt in an element of its own
+     * (`promptContainer`: the menu's goes under its header row). Returns null —
+     * meaning "use the global container" — for tours with neither (stats) and
+     * when the element is not in the DOM.
      *
      * @param {object} tour - a tour definition from `this._tours`
-     * @returns {HTMLElement|null}
+     * @returns {{container: HTMLElement, after?: HTMLElement}|null}
      */
     _resolvePromptContainer(tour) {
-        if (!tour.containerSelector) return null;
+        if (!tour.containerSelector) {
+            const own = tour.promptContainer;
+            const container = own?.selector ? this.deps.querySelector(own.selector) : null;
+            if (!container) return null;
+            const after = own.afterSelector ? container.querySelector(own.afterSelector) : null;
+            return after ? { container, after } : { container };
+        }
 
         const dialog = this.deps.querySelector(tour.containerSelector);
         if (!dialog) return null;
 
         for (const selector of (tour.promptContainerSelectors || [])) {
             const found = dialog.querySelector(selector);
-            if (found) return found;
+            if (found) return { container: found };
         }
-        return dialog;
+        return { container: dialog };
     }
 
     /**
@@ -857,7 +872,7 @@ export class GuidedTourManager {
         appState.update((state) => {
             if (!state.settings) state.settings = {};
             state.settings[key] = stepIndex;
-        }, true);
+        }, true, { system: true });
     }
 
     _markDone() {
@@ -870,7 +885,7 @@ export class GuidedTourManager {
         appState.update((state) => {
             if (!state.settings) state.settings = {};
             state.settings[key] = 'done';
-        }, true);
+        }, true, { system: true });
     }
 
     _prefersReducedMotion() {

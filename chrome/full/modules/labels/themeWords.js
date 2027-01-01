@@ -12,7 +12,7 @@
  * Pure leaf (labels only) so it can be imported statically.
  */
 import { getLabel, themeNounVars } from './labelResolver.js';
-import { DOM_CLASSES } from '../core/constants.js';
+import { DOM_CLASSES, DOM_IDS } from '../core/constants.js';
 
 /**
  * @param {Object} [overrides] - e.g. { button } for Focus View's own action label
@@ -49,11 +49,44 @@ export function clearOptionName(mode) {
 }
 
 /**
+ * The Complete Cycle confirmation's message (Auto Cycle's due-date check and
+ * Manual Cycle's Complete Cycle alike), so both say the same. When the reset
+ * will remove tasks set to Clear on Reset, the message says so first — the
+ * bigger loss; until Dec 2026 it named only the due dates being cleared.
+ * @param {Object} args
+ * @param {number} args.removed - tasks the reset removes (cycleMode.tasksRemovedOnReset)
+ * @param {number} args.unchecked - unchecked tasks to warn about (0 = no unchecked warning)
+ * @param {number} args.total - the routine's task count
+ * @param {boolean} args.hasDueDates
+ * @returns {string}
+ */
+export function cycleCompletionMessage({ removed = 0, unchecked = 0, total = 0, hasDueDates = false }) {
+    const vars = { ...themeWordVars(), count: unchecked, total };
+    const removal = removed > 0
+        ? getLabel('modal.cycleRemovesTasks', { count: removed, vars: { ...themeWordVars(), count: removed, clearOption: clearOptionName('cycle') } })
+        : null;
+    if (unchecked > 0) {
+        if (removal) {
+            return getLabel(hasDueDates ? 'modal.uncheckedCycleMessageDueRemoves' : 'modal.uncheckedCycleMessageRemoves', { vars: { ...vars, removal } });
+        }
+        return getLabel(hasDueDates ? 'modal.uncheckedCycleMessageDue' : 'modal.uncheckedCycleMessage', { vars });
+    }
+    return removal
+        ? getLabel('modal.resetTasksMessageRemoves', { vars: { ...vars, removal } })
+        : getLabel('modal.resetTasksMessage');
+}
+
+/**
  * What the input bar's toggle does next. The one name for it in all three menus
  * (+ Actions, ☰ and Focus View's ⋯), in the active theme's words.
  * @param {boolean} isVisible - whether the bar is showing now
  * @returns {string}
  */
+/** Home View's item for the bar: it always adds ("Add Habits"); the × hides it. */
+export function addTasksLabel() {
+    return getLabel('nav.addTasks', { vars: themeWordVars() });
+}
+
 export function inputBarToggleLabel(isVisible) {
     return getLabel(isVisible ? 'nav.hideAddTaskBar' : 'nav.addTasks', { vars: themeWordVars() });
 }
@@ -63,13 +96,18 @@ export function inputBarToggleLabel(isVisible) {
  * "Press the [+ Actions] button …". The word "Actions" sits in its own span,
  * hidden (CSS, task-list.css) whenever the header shows the + alone, so a
  * small screen reads "Press the [+] button …". Labels keep "the + button";
- * only the first "+" is wrapped. Safe for innerHTML: both labels are
+ * only the first "+" is wrapped. Safe for innerHTML: all three labels are
  * var-free static strings.
+ *
+ * The chip is a button that opens the + Actions menu itself (Dec 2026: it
+ * named the button but did nothing when pressed). Its name is the header
+ * button's, so it reads the same whether or not "Actions" is showing.
  *
  * @param {string} key - e.g. 'empty.noTasksHint', 'empty.firstStepHint'
  * @returns {string} HTML
  */
 export function plusButtonHintHtml(key) {
     const word = getLabel('nav.quickActionsShort');
-    return getLabel(key).replace('+', `<strong>+<span class="${DOM_CLASSES.HINT_ACTIONS_WORD}"> ${word}</span></strong>`);
+    const name = getLabel('nav.quickActionsAria');
+    return getLabel(key).replace('+', `<button type="button" class="${DOM_CLASSES.EMPTY_HINT_PLUS_BTN}" aria-label="${name}" aria-controls="${DOM_IDS.QUICK_ACTIONS_MENU}">+<span class="${DOM_CLASSES.HINT_ACTIONS_WORD}"> ${word}</span></button>`);
 }

@@ -24,6 +24,7 @@
 
 import { createDIModule, required, optional } from '../core/diBase.js';
 import { DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS } from '../core/constants.js';
+import { scrollBehavior } from '../utils/motionPreference.js';
 import { priorityFields } from '../utils/priorityLevel.js';
 import { ICONS } from '../utils/icons.js';
 import { getLabel } from '../labels/labelResolver.js';
@@ -44,6 +45,7 @@ import { restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.j
 import { autoClearFields, getActiveRoutineId, getAutoClearMode, getRoutine, getRoutines } from '../utils/cycleMode.js';
 import { getRecurringPauseState } from './recurringTemplate.js';
 import { setTaskRecurringState } from '../task/taskUtils.js';
+import { enhanceTimeInputs } from '../ui/timeField.js';
 // Boot-time helpers — single source of truth for button-visibility + info-link so
 // recurringIntegration can run them at boot WITHOUT loading this 2k-line panel.
 import {
@@ -224,6 +226,11 @@ export class RecurringPanelManager {
             // needed. Hourly still uses a numeric minute input — keep its wrap.
             this.setupHourlyMinuteWrapping();
 
+            // ...which follow Settings → Display → Time Format: native under
+            // Automatic, Hour : Minute (AM/PM) boxes under 12- or 24-hour
+            // (ui/timeField.js). The form reads and sets them as before.
+            enhanceTimeInputs(this.deps.getElementById(DOM_IDS.RECURRING_PANEL));
+
             // Setup day/week/month grids
             this.setupWeeklyDayToggle();
             this.generateMonthlyDayGrid();
@@ -353,6 +360,7 @@ export class RecurringPanelManager {
         const result = _setupAdvancedToggle(this.deps);
         if (result?.resetAdvanced) {
             this._resetAdvanced = result.resetAdvanced;
+            this._showAdvanced = result.showAdvanced;
         }
     }
 
@@ -520,6 +528,9 @@ export class RecurringPanelManager {
         });
 
         this.state.selectedTaskId = null;
+        // Nothing chosen here may reach the next task's form (a box ticked
+        // and cancelled was saved onto another task until Dec 2026).
+        this.clearRecurringForm();
         this.setPanelMode('browsing');
     }
 
@@ -1352,14 +1363,18 @@ export class RecurringPanelManager {
      * @param {Object} settings - Recurring settings to populate
      */
     populateRecurringFormWithSettings(settings) {
-        _populateRecurringFormWithSettings(this.deps, settings);
+        _populateRecurringFormWithSettings(this.deps, settings, this.state);
+        // A limited duration and Uncheck when due switched off sit under More
+        // options, which every opener collapses: show it when the schedule uses
+        // one, so the form shows what Apply will save.
+        if (_scheduleUsesAdvancedOptions(settings)) this._showAdvanced?.();
     }
 
     /**
      * Clear/reset the recurring form
      */
     clearRecurringForm() {
-        _clearRecurringForm(this.deps);
+        _clearRecurringForm(this.deps, this.state);
     }
 
     // ============================================
@@ -1484,15 +1499,9 @@ export class RecurringPanelManager {
 
         // Get the task's current recurring settings from state
         if (!this.deps.AppState.isReady?.()) return;
-
         const state = this.deps.AppState.get();
-        const activeCycleId = getActiveRoutineId(state);
-        const currentCycle = getRoutine(state, activeCycleId);
-        if (!currentCycle) return;
-
-        const task = currentCycle.tasks.find(t => t.id === taskId);
-        const recurringSettings = task?.recurringSettings ||
-            currentCycle.recurringTemplates?.[taskId]?.recurringSettings;
+        if (!getRoutine(state, getActiveRoutineId(state))) return;
+        const recurringSettings = this._savedRecurringSettings(taskId);
 
         // Always collapse advanced settings when opening settings form
         this._resetAdvanced?.();
@@ -1511,10 +1520,24 @@ export class RecurringPanelManager {
             }
         }
 
-        // Populate form with task's current settings
-        if (recurringSettings) {
-            this.populateRecurringFormWithSettings(recurringSettings);
-        }
+        // Reset the whole form, then load the task's saved schedule into it
+        // (a task with none gets the defaults the panel draws).
+        this.populateRecurringFormWithSettings(recurringSettings);
+    }
+
+    /**
+     * A task's saved recurring settings: on the task, or its template once the
+     * task itself has been cleared from the list.
+     * @param {string} taskId
+     * @returns {Object|null}
+     */
+    _savedRecurringSettings(taskId) {
+        if (!this.deps.AppState.isReady?.()) return null;
+        const state = this.deps.AppState.get();
+        const routine = getRoutine(state, getActiveRoutineId(state));
+        if (!routine) return null;
+        const task = routine.tasks.find(t => t.id === taskId);
+        return task?.recurringSettings || routine.recurringTemplates?.[taskId]?.recurringSettings || null;
     }
 
     /**
@@ -1540,9 +1563,8 @@ export class RecurringPanelManager {
 
                 // Scroll the selected task into view within the list
                 requestAnimationFrame(() => {
-                    const body = this.deps.getBody?.() || document.body;
-                    const scrollBehavior = body.classList.contains(DOM_CLASSES.REDUCED_MOTION) ? 'auto' : 'smooth';
-                    itemToSelect.scrollIntoView({ behavior: scrollBehavior, block: 'center' });
+                    // Both "less motion" sources (it read the app's class only, not the device's).
+                    itemToSelect.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
                 });
 
                 // Show task preview
@@ -1567,8 +1589,11 @@ export class RecurringPanelManager {
             // Always collapse advanced settings when opening settings form
             this._resetAdvanced?.();
 
-            // Enter editing mode with the preselected task
+            // Enter editing mode with the preselected task, its own schedule
+            // in the form (until Dec 2026 this path loaded none, so the form
+            // kept whatever the last task left in it).
             this.setPanelMode('editing');
+            this.populateRecurringFormWithSettings(this._savedRecurringSettings(taskIdToPreselect));
 
         } catch (error) {
             console.error('❌ Error opening settings panel:', error);
@@ -1594,6 +1619,7 @@ let _updateRecurCountVisibility = null;
 let _buildRecurringSettingsFromPanelForm = null;
 let _populateRecurringFormWithSettings = null;
 let _clearRecurringForm = null;
+let _scheduleUsesAdvancedOptions = () => false;
 // Events module functions
 let _initEventDelegation = null;
 let _applyRecurringSearch = null;
@@ -1641,6 +1667,7 @@ export async function loadPanelSubModules(version) {
     _buildRecurringSettingsFromPanelForm = formModule.buildRecurringSettingsFromPanel;
     _populateRecurringFormWithSettings = formModule.populateRecurringFormWithSettings;
     _clearRecurringForm = formModule.clearRecurringForm;
+    _scheduleUsesAdvancedOptions = formModule.scheduleUsesAdvancedOptions;
 
     // Events module
     _initEventDelegation = eventsModule.initEventDelegation;

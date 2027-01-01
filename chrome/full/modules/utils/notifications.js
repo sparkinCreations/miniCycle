@@ -35,7 +35,7 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, COLORS, DEFAULT_PRIORITY_SWATCHES, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, BREAKPOINTS, EVENTS } from '../core/constants.js';
+import { UI_TIMEOUTS, COLORS, DEFAULT_PRIORITY_SWATCHES, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, BREAKPOINTS, EVENTS, LIMITS, STORAGE_KEYS, NOTICE_REPLAY_ACTIONS, SETTINGS_SECTIONS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getLevelForColor } from './priorityLevel.js';
 import { reshowPopover } from './popoverUtils.js';
@@ -78,7 +78,13 @@ const di = createDIModule('Notifications', {
   updateRecurringPanel: optional(null),
   openRecurringSettingsPanelForTask: optional(null),
   safeAddEventListener: optional(null),
-  vocabThemeManager: optional(null)
+  vocabThemeManager: optional(null),
+  // The button of a notification that came back after a reload
+  // (NOTICE_REPLAY_ACTIONS.OPEN_SETTINGS). Settings loads after this module, so
+  // featureBoot hands over a wrapper that reads it when the button is pressed.
+  openSettingsModal: optional(null),
+  // …and NOTICE_REPLAY_ACTIONS.OPEN_REMINDERS (reminders.js, a later phase).
+  openRemindersModal: optional(null)
 });
 
 // Late-binding deps via Proxy
@@ -198,6 +204,23 @@ function dialogTitleIcon(name) {
 }
 
 /**
+ * A notice's replayAction, checked against what can actually be done after a
+ * reload (NOTICE_REPLAY_ACTIONS), or null. Read from sessionStorage too, so
+ * nothing but a known action and a known Settings section gets through.
+ * @param {*} action
+ * @returns {{type: string, section?: string}|null}
+ */
+function validReplayAction(action) {
+  if (!action || typeof action !== 'object') return null;
+  if (action.type === NOTICE_REPLAY_ACTIONS.OPEN_SETTINGS
+      && Object.values(SETTINGS_SECTIONS).includes(action.section)) {
+    return { type: action.type, section: action.section };
+  }
+  if (action.type === NOTICE_REPLAY_ACTIONS.OPEN_REMINDERS) return { type: action.type };
+  return null;
+}
+
+/**
  * 🔔 Main MiniCycle Notifications Class
  */
 // Store instance reference for late dep updates
@@ -217,6 +240,11 @@ export class MiniCycleNotifications {
     this._activeListeners = new WeakMap(); // Track cleanup functions per notification
     this._heldForBrowse = [];              // shown once Browse Routines closes (see show())
     this._browseClosedHandler = null;
+    // What each notification on screen needs to be shown again after a
+    // reload (see _replayRecordFor); saved on pagehide.
+    this._replayRecords = new WeakMap();
+    this._pagehideHandler = () => this._saveInterruptedNotices();
+    window.addEventListener('pagehide', this._pagehideHandler);
 
     // Store instance reference for late dep updates
     _notificationsInstance = this;
@@ -229,6 +257,10 @@ export class MiniCycleNotifications {
       this._browseClosedHandler = null;
     }
     this._heldForBrowse = [];
+    if (this._pagehideHandler) {
+      window.removeEventListener('pagehide', this._pagehideHandler);
+      this._pagehideHandler = null;
+    }
   }
 
   /**
@@ -569,21 +601,31 @@ export class MiniCycleNotifications {
         }
       }
 
-      // In-dialog: insert after title element if present, else prepend; global: append at bottom
+      // In-dialog: insert after `options.after`, else after the title, else
+      // prepend; global: append at bottom.
       if (options?.container) {
-        // Find the modal's title — h2 for most modals, div title for routine switcher.
-        // Must be a direct child of notificationContainer for insertBefore to work.
+        // The modal's title: h2 for most modals, a div for the routine switcher.
+        // It is often inside a header row, not a direct child — History's sits
+        // beside Clear All — so the notification goes after the container's
+        // child that HOLDS the title. Until Dec 2026 only a direct-child title
+        // counted, and the rest prepended the prompt into the corner logo's
+        // spot, which covered its first letters (editorial review).
         const title = notificationContainer.querySelector('h2')
           || notificationContainer.querySelector(DOM_SELECTORS.MINI_CYCLE_SWITCH_TITLE);
-        if (title && title.parentNode === notificationContainer && title.nextSibling) {
-          notificationContainer.insertBefore(notification, title.nextSibling);
-        } else if (title && title.parentNode === notificationContainer) {
-          notificationContainer.appendChild(notification);
+        const childHolding = (el) => {
+          let node = el;
+          while (node && node.parentNode !== notificationContainer) node = node.parentNode;
+          return node;
+        };
+        const anchor = (options.after && childHolding(options.after)) || (title && childHolding(title));
+        if (anchor) {
+          notificationContainer.insertBefore(notification, anchor.nextSibling);
         } else {
           notificationContainer.insertBefore(notification, notificationContainer.firstChild);
         }
       } else {
         notificationContainer.appendChild(notification);
+        this._rememberForReplay(notification, message, type, options);
       }
       this._speak(notification, notificationContainer);
 
@@ -614,6 +656,154 @@ export class MiniCycleNotifications {
 
     } catch (err) {
       console.error("❌ Notification show failed:", err);
+    }
+  }
+
+  // ==========================================================================
+  // NOTIFICATIONS A RELOAD CUT OFF (Dec 2026, the owner's call)
+  // ==========================================================================
+  // An update reloads the app a few seconds after it opens (boot-sw.js), and a
+  // notification on screen then vanished before it could be read — a one-time
+  // tip for good. Whatever is on screen when the page goes away is saved
+  // (pagehide) and shown again for UI_TIMEOUTS.NOTICE_REPLAY once the app is
+  // back up. Only what a notice can carry as data is saved: a button's onClick
+  // cannot be, so a notice with a button comes back only when it names what
+  // the button does (options.replayAction, a NOTICE_REPLAY_ACTIONS type) —
+  // an Undo coming back after the reload would undo the wrong thing.
+
+  /**
+   * What a notification needs to be shown again after a reload, or null when
+   * it must not be: drawn inside a dialog (gone after the reload), opted out
+   * (options.replay === false), or carrying a button with no replayAction.
+   * @param {string} message
+   * @param {string} type
+   * @param {Object} options - show()'s options
+   * @returns {Object|null}
+   * @private
+   */
+  _replayRecordFor(message, type, options) {
+    if (options?.container || options?.replay === false) return null;
+    const replayAction = validReplayAction(options?.replayAction);
+    const buttonLabel = typeof options?.actionButton?.label === 'string' ? options.actionButton.label : '';
+    if (options?.actionButton && !(replayAction && buttonLabel)) return null;
+    const hints = (Array.isArray(options?.hint) ? options.hint : [options?.hint])
+      .filter(h => typeof h?.message === 'string' && h.message.trim())
+      .map(h => ({
+        message: h.message,
+        icon: typeof h.icon === 'string' ? h.icon : undefined,
+        iconLabel: typeof h.iconLabel === 'string' ? h.iconLabel : undefined
+      }));
+    return {
+      message,
+      type,
+      className: typeof options?.className === 'string' ? options.className : undefined,
+      icon: typeof options?.icon === 'string' || options?.icon === false ? options.icon : undefined,
+      hint: hints.length ? hints : undefined,
+      replayAction: replayAction ? { ...replayAction, label: buttonLabel } : undefined
+    };
+  }
+
+  /**
+   * Keep what a notification just put on screen needs to come back after a
+   * reload, or mark it as one that must not.
+   * @param {HTMLElement} notification
+   * @param {string} message
+   * @param {string} type
+   * @param {Object} options - show()'s options
+   * @returns {void}
+   * @private
+   */
+  _rememberForReplay(notification, message, type, options) {
+    const record = this._replayRecordFor(message, type, options);
+    if (record) this._replayRecords.set(notification, record);
+    // Marked for boot-sw.js: an update reload waits for notices to go, but
+    // not for these — a notice that must not come back after a reload is one
+    // about that reload ("the app will refresh in a moment").
+    if (options?.replay === false) notification.dataset.noReplay = 'true';
+  }
+
+  /**
+   * pagehide: save the notifications still on screen, newest last, for the
+   * page that loads next in this tab. Nothing on screen clears the entry, so
+   * an old one can never outlive the visit that left it.
+   * @returns {void}
+   * @private
+   */
+  _saveInterruptedNotices() {
+    try {
+      const container = document.getElementById(DOM_IDS.NOTIFICATION_CONTAINER);
+      const notices = container
+        ? [...container.querySelectorAll(DOM_SELECTORS.NOTIFICATION)]
+            .filter(n => n.classList.contains(DOM_CLASSES.SHOW))
+            .map(n => this._replayRecords.get(n))
+            .filter(Boolean)
+            .slice(-LIMITS.NOTICE_REPLAY_MAX)
+        : [];
+      if (notices.length) {
+        sessionStorage.setItem(STORAGE_KEYS.NOTICE_REPLAY_SESSION, JSON.stringify({ savedAt: Date.now(), notices }));
+      } else {
+        sessionStorage.removeItem(STORAGE_KEYS.NOTICE_REPLAY_SESSION);
+      }
+    } catch {
+      // sessionStorage blocked or full: the notices are simply not shown again.
+    }
+  }
+
+  /**
+   * Once per page load, at boot: show again what the last page in this tab
+   * still had on screen when it went away, then drop it. Waits for the app to
+   * be up (a notice behind the loader would be lost a second time), and shows
+   * nothing on the first-run choice screen: the page that left them was
+   * factory-reset, and they were about data that is gone.
+   * @returns {Promise<number>} How many came back
+   */
+  async replayInterruptedNotices() {
+    let saved = null;
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEYS.NOTICE_REPLAY_SESSION);
+      sessionStorage.removeItem(STORAGE_KEYS.NOTICE_REPLAY_SESSION);
+      saved = raw ? JSON.parse(raw) : null;
+    } catch {
+      return 0;   // sessionStorage blocked, or the entry unreadable
+    }
+    const age = Date.now() - Number(saved?.savedAt);
+    if (!Array.isArray(saved?.notices) || !(age >= 0 && age <= UI_TIMEOUTS.NOTICE_REPLAY_WINDOW)) return 0;
+    const appInit = _deps.appInit;
+    if (appInit && typeof appInit.waitForApp === 'function' && !(await appInit.waitForApp())) return 0;
+    if (document.documentElement.classList.contains(DOM_CLASSES.MC_FIRST_RUN)) return 0;
+
+    let shown = 0;
+    saved.notices.slice(-LIMITS.NOTICE_REPLAY_MAX).forEach((notice) => {
+      if (typeof notice?.message !== 'string' || !notice.message) return;
+      const options = {};
+      if (typeof notice.className === 'string') options.className = notice.className;
+      if (typeof notice.icon === 'string' || notice.icon === false) options.icon = notice.icon;
+      if (Array.isArray(notice.hint)) options.hint = notice.hint;
+      const action = validReplayAction(notice.replayAction);
+      if (action && typeof notice.replayAction.label === 'string' && notice.replayAction.label) {
+        options.replayAction = action;
+        options.actionButton = { label: notice.replayAction.label, onClick: () => this._runReplayAction(action) };
+      }
+      // show() drops a notice whose text is already on screen, so one the
+      // reloaded app shows by itself at boot does not appear twice.
+      if (this.show(notice.message, typeof notice.type === 'string' ? notice.type : 'default', UI_TIMEOUTS.NOTICE_REPLAY, options)) shown++;
+    });
+    return shown;
+  }
+
+  /**
+   * The button of a notice that came back after a reload.
+   * @param {{type: string, section?: string}} action - from validReplayAction
+   * @returns {void}
+   * @private
+   */
+  _runReplayAction(action) {
+    if (action.type === NOTICE_REPLAY_ACTIONS.OPEN_SETTINGS) {
+      const open = _deps.openSettingsModal;
+      if (typeof open === 'function') open({ section: action.section });
+    } else if (action.type === NOTICE_REPLAY_ACTIONS.OPEN_REMINDERS) {
+      const open = _deps.openRemindersModal;
+      if (typeof open === 'function') open();
     }
   }
 
@@ -1428,10 +1618,15 @@ async setDefaultPosition(notificationContainer) {
    * (settings.dismissedEducationalTips), so whoever closed that tip starts
    * collapsed.
    */
-  createRecurringNotificationWithTip(assignedTaskId, frequency, pattern, taskText = '') {
+  createRecurringNotificationWithTip(assignedTaskId, frequency, pattern, taskText = '', { uncheckIntro = false } = {}) {
     const tipId = 'recurring-cycle-explanation';
-    const tipText = getLabel('notify.recurringTipExplanation');
-    const firstTime = !this.educationalTips.isTipDismissed(tipId);
+    // A returning user's first recurring task after Uncheck when due arrived
+    // (Dec 2026, recurringUncheckIntro): the note opens, saying it is new and
+    // where to turn it off.
+    const tipText = uncheckIntro
+      ? getLabel('notify.recurringTipWithUncheckIntro', { vars: { explanation: getLabel('notify.recurringTipExplanation'), intro: getLabel('notify.recurringUncheckIntroOff', { vars: { moreOptions: getLabel('recurring.showAdvanced') } }) } })
+      : getLabel('notify.recurringTipExplanation');
+    const firstTime = uncheckIntro || !this.educationalTips.isTipDismissed(tipId);
     if (firstTime) this.educationalTips.dismissTip(tipId);
     const infoLabel = getLabel('notify.recurringInfoAria');
 
@@ -1801,7 +1996,7 @@ async setDefaultPosition(notificationContainer) {
     const giveFocusBack = () => {
       if (typeof returnFocus === 'function') { returnFocus(); return; }
       const target = returnFocusTo?.isConnected ? returnFocusTo
-        : (taskId ? document.querySelector(DATA_SELECTORS.elementByTaskId(taskId))?.querySelector(DOM_SELECTORS.PRIORITY_BTN) : null);
+        : (taskId ? document.querySelector(DATA_SELECTORS.taskById(taskId))?.querySelector(DOM_SELECTORS.PRIORITY_BTN) : null);
       target?.focus();
     };
     const dismissNow = () => {
@@ -1869,7 +2064,7 @@ async setDefaultPosition(notificationContainer) {
 
       // Apply color to the specific task's DOM element immediately (visual-only)
       if (taskId) {
-        const taskEl = document.querySelector(DATA_SELECTORS.elementByTaskId(taskId));
+        const taskEl = document.querySelector(DATA_SELECTORS.taskById(taskId));
         if (taskEl) taskEl.style.setProperty('--task-priority-color', color);
       }
 

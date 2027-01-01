@@ -1538,6 +1538,8 @@ function buildModuleDependencies(manifest, deps, coreResult) {
         updateStatsPanel: (...args) => deps.ui?.updateStatsPanel?.(...args),
         exportMiniCycleData: (...args) => deps.ui?.exportMiniCycleData?.(...args),
         shareCurrentRoutine: (...args) => deps.ui?.shareCurrentRoutine?.(...args),
+        // Provided by settingsManager — opens Settings on a section (the Plugins window's Settings button)
+        openSettingsModal: (...args) => deps.ui?.openSettingsModal?.(...args),
         startGuidedTour: (...args) => deps.ui?.startGuidedTour?.(...args),
         markTourWelcomeShown: (...args) => deps.ui?.markTourWelcomeShown?.(...args),
         // Provided by taskUI module (api: 'ui' — registered under deps.ui, not deps.task)
@@ -1662,6 +1664,9 @@ function buildModuleDependencies(manifest, deps, coreResult) {
         getHistory: (...args) => deps.features?.historyManager?.getHistory?.(...args),
         clearHistory: (...args) => deps.features?.historyManager?.clearHistory?.(...args),
         openHistoryModal: (...args) => deps.features?.historyManager?.openModal?.(...args),
+        // The Reminders window (reminders.js): the Task Timer's System
+        // Notifications tip has a button to it (host.notify opensReminders).
+        openRemindersModal: (...args) => deps.features?.reminderManager?.openRemindersModal?.(...args),
         refreshHistoryIfOpen: (...args) => deps.features?.historyManager?.refreshIfOpen?.(...args),
 
         // Cleared tasks manager (from deps.features) - use Proxy for lazy resolution
@@ -1706,6 +1711,7 @@ function buildModuleDependencies(manifest, deps, coreResult) {
         checkBackupReminderOnBoot: (...args) => deps.features?.checkBackupReminderOnBoot?.(...args),
         checkBackupReminderOnCycleComplete: (...args) => deps.features?.checkBackupReminderOnCycleComplete?.(...args),
         playSound: (...args) => deps.features?.playSound?.(...args),
+        prepareSound: (...args) => deps.features?.prepareSound?.(...args),
         checkBackupReminderOnTaskClear: (...args) => deps.features?.checkBackupReminderOnTaskClear?.(...args),
 
         // Backup file download (from deps.ui via settingsManager)

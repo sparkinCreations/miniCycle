@@ -29,6 +29,7 @@
  * @property {number} [schemaVersion=2] - Per-task shape version (the code writes the number `2`; routineLoader repairs missing/invalid stamps to `2`). Distinct from the document's `schemaVersion` string `"2.5"`.
  * @property {string} [createdAt] - ISO timestamp of creation
  * @property {string|null} [completedAt=null] - ISO timestamp of completion or null
+ * @property {Object<string, *>} [plugins] - Plugins' per-task values, each plugin its own key (utils/pluginData.js normalizeTaskPlugins; Task Timer: { countdownOn, countdownSeconds }); travels with the task (templates, .mcyc, duplicates); absent = none
  * @property {Object.<string, boolean>} [autoClear] - Clear on Reset / Marked for Clearing per mode: `{ cycle, todo, ...any later mode }`. One OPEN map; there is no derived mirror (utils/cycleMode.js)
  * @example
  * const task = {
@@ -61,6 +62,7 @@
  * @property {string|null} untilDate - Last day to recur, "YYYY-MM-DD" (inclusive)
  * @property {TimeSettings|null} time - Time of day (not used by hourly)
  * @property {boolean} useSpecificTime - Whether `time` is set (the recurring panel shows the time only when true)
+ * @property {boolean} [uncheckWhenDue=true] - When the next time comes and the task is still in the list, uncheck it (recurringWatcher, Dec 2026). Absent reads as true; false keeps the old behaviour (an instance in the list holds the schedule)
  * @property {{enabled: boolean, dates: string[]}} specificDates - Fixed dates; checked before frequency
  * @property {HourlySettings} hourly
  * @property {WeeklySettings} weekly
@@ -249,13 +251,20 @@
  * @property {boolean} [darkMode=false] - Dark mode enabled
  * @property {boolean} [autoSave=true] - Auto-save enabled
  * @property {boolean} [showThreeDots=false] - Show three dots menu globally
+ * @property {boolean} [threeDotsAtStart] - showThreeDots as the document was first made; Default in Customize Task Buttons returns to it. Absent in documents made before Dec 2026: Default then asks the device (isTouchCapable)
  * @property {boolean} [showTaskInput=true] - Show task input bar
  * @property {'list'|'browse'} [routineOpenView] - What opening routines shows: the Open Routine list or Browse Routines; absent = list
+ * @property {'12h'|'24h'} [timeFormat] - Settings → Display → Time Format: how every time is shown and typed (utils/timeFormat.js); absent = Automatic, the device's own clock
  * @property {boolean} [singleKeyShortcuts] - Opt-in single-key shortcuts (M, S, [, ], ?) besides the Alt+Shift ones; absent = off
  * @property {number} [customizerOpenCount] - Times the customizer was opened from a task's +/- button; the Help window's customizer tip stops at LIMITS.HELP_CUSTOMIZER_TIP_RETIRE_USES, and counting stops there too
  * @property {Object<string, number>} [helpTipShows] - Rotating Help-window tips: times each (by id) has been shown; a tip stops at LIMITS.HELP_ROTATING_TIP_MAX_SHOWS
+ * @property {boolean} [newRoutineInputBarHome] - A routine created in Home View starts with its Add Task bar open (Settings → Behavior); absent = on
+ * @property {boolean} [newRoutineInputBarFocus] - ...and one created in Focus View; absent = on
+ * @property {boolean} [modeSwitched] - The user has switched a routine's mode at least once (modeManager), or created one in Manual Cycle or To-Do; Create New Routine then offers the mode. Absent = not yet
+ * @property {boolean} [taskTabIntroduced] - The Help window has said once that Focus View's Task tab exists (or the user opened it first); absent = not yet
  * @property {boolean} [helpTipsEnabled] - false turns the rotating Help-window tips off. NOT FOR PUBLIC USE YET: nothing sets it and there is no switch for it (Dec 2026)
- * @property {number} [taskInputNoticeCount] - Times the task bar's "shown / hidden" notification has appeared; it stops at LIMITS.TASK_INPUT_NOTICE_SHOWS, and turning Tour Prompts on sets it back to 0
+ * @property {Object<string, boolean>} [taskInputNoticesSeen] - The task bar's one-time notifications already shown, keyed by TASK_INPUT_NOTICE (shown / hiddenHome / hiddenFocus); turning Tour Prompts on clears it (Dec 2026)
+ * @property {number} [taskInputNoticeCount] - LEGACY (before Dec 2026): one count for every task bar notification. At or past LIMITS.TASK_INPUT_NOTICE_SHOWS, with no taskInputNoticesSeen, every notice reads as seen; turning Tour Prompts on sets it to 0
  * @property {boolean} [confirmUncheckedCycle] - Manual Cycle: Complete Cycle asks first when tasks are unchecked (on for data created since Nov 2026; older data without the field reads as off)
  * @property {boolean} [soundEffects] - Sounds when a cycle resets and when To-Do clears (features/soundEffects; on for data created since Nov 2026; older data without the field reads as off)
  * @property {'recent'|'alpha'} [routineBrowserSort='recent'] - Browse Routines' order
@@ -287,6 +296,9 @@
  * @property {string|null} activeRoutineId - Currently active routine id
  * @property {'auto-cycle'|'manual-cycle'|'todo-mode'} [currentMode='auto-cycle'] - Current app mode
  * @property {Object.<string, boolean>} [overdueTaskStates={}] - Overdue task tracking
+ * @property {Object.<string, {query: string, filter: string, sort: string, direction: 'asc'|'desc', open: boolean}>} [routineViews]
+ *   - Each routine's search, filter and sort, keyed by routine id (ui/taskSearch.js). Only
+ *   routines with something on are listed; absent means none. A system write (no Undo step).
  */
 
 /**

@@ -8,7 +8,7 @@
 
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon } from '../utils/icons.js';
-import { DOM_IDS, DOM_CLASSES, ROUTINE_OPEN_VIEW } from '../core/constants.js';
+import { DOM_IDS, DOM_CLASSES, ROUTINE_OPEN_VIEW, SETTINGS_SECTIONS, TIME_FORMAT, RECUR_SPECIFIC_DATES_CHOICE } from '../core/constants.js';
 
 /** @type {string} HTML template for the recurring tasks panel modal */
 export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
@@ -18,7 +18,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
     <div class="recurring-panel-body">
     <div class="recurring-panel-left">
     <div id="recurring-toggle-actions" class="hidden">
-      <button id="toggle-check-all" class="toggle-check-btn">${getLabel('recurring.checkAll')}</button>
+      <button id="toggle-check-all" class="btn btn-secondary btn-sm btn-compact">${getLabel('recurring.checkAll')}</button>
     </div>
     <div class="recurring-scroll-area">
       <p class="recurring-panel-hint" data-label-key="recurring.panelHint">${getLabel('recurring.panelHint')}</p>
@@ -51,7 +51,11 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
     <div class="recurring-panel-right">
     <h3 class="recurring-settings-title hidden">${getLabel('recurring.settingsTitle')}</h3>
     <div id="recurring-settings-panel" class="hidden" aria-live="polite">
-      <label for="recur-specific-dates">
+      <!-- Specific dates is the last choice in Repeat (Dec 2026, the owner's
+           redesign). This checkbox stays as its record — the builder, the
+           loader and its handler read it — and is set by the Repeat choice;
+           it is never shown. -->
+      <label for="recur-specific-dates" hidden>
         <input type="checkbox" id="recur-specific-dates" name="recur-specific-dates" aria-describedby="specific-dates-desc">
         ${getLabel('recurring.specificDates')}
       </label>
@@ -59,11 +63,31 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
         ${getLabel('recurring.specificDatesDesc')}
       </div>
       
+      <div id="recur-frequency-container">
+        <label for="recur-frequency-btn">${getLabel('recurring.repeat')}</label>
+        <!-- Source of truth, hidden; the visible control is the menu button
+             below (modules/routine/modePicker.js), the same dropdown as the
+             mode selector and the routine filter. -->
+        <select id="recur-frequency" class="mode-selector-native" aria-hidden="true" tabindex="-1">
+          <option value="hourly">${getLabel('freq.hourly')}</option>
+          <option value="daily" selected>${getLabel('freq.daily')}</option>
+          <option value="weekly">${getLabel('freq.weekly')}</option>
+          <option value="biweekly">${getLabel('freq.biweekly')}</option>
+          <option value="monthly">${getLabel('freq.monthly')}</option>
+          <option value="yearly">${getLabel('freq.yearly')}</option>
+          <option value="${RECUR_SPECIFIC_DATES_CHOICE}">${getLabel('freq.specificDates')}</option>
+        </select>
+        <div class="mode-picker mode-picker--start">
+          <button type="button" id="recur-frequency-btn" class="recur-frequency-btn mode-picker-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="recur-frequency-menu">${getLabel('freq.daily')}</button>
+          <div id="recur-frequency-menu" class="quick-actions-menu mode-picker-menu" role="menu" aria-label="${getLabel('freq.frequency')}" hidden></div>
+        </div>
+      </div>
+      <!-- Time Picker Section — surfaced outside advanced options for discoverability -->
       <div id="specific-dates-panel" class="hidden">
         <div id="specific-date-list">
           <!-- First date picker inserted by JS -->
         </div>
-        <button id="add-specific-date" type="button" class="btn btn-secondary"><span class="plus-icon">+</span> ${getLabel('recurring.addAnotherDate')}</button>
+        <button id="add-specific-date" type="button" class="btn btn-secondary btn-sm recur-add-date-btn"><span class="plus-icon" aria-hidden="true">+</span> ${getLabel('recurring.addAnotherDate')}</button>
       </div>
       
       <div id="specific-date-time-options" class="hidden">
@@ -79,50 +103,159 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
           </div>
         </div>
       </div>
-      <label style="display: flex; align-items: center; margin: 10px 0;">
-        <input type="checkbox" id="recur-indefinitely" name="recur-indefinitely" style="margin-right: 8px;" checked>
-        ${getLabel('recurring.indefinitely')}
-      </label>
+      <!-- Dynamic Frequency Options (advanced — days, months, patterns only; time moved above) -->
+      <div id="frequency-dynamic-options">
 
-      <div id="recur-limited-container" class="hidden" style="margin-left: 24px;" role="group" aria-label="${getLabel('recurring.ariaDurationType')}">
-        <label style="display: block; margin: 6px 0;">
-          <input type="radio" name="recur-duration-type" id="recur-count-radio" value="count" checked>
-          ${getLabel('recurring.specificCount')}
-        </label>
-        <div id="recur-count-container" class="hidden" style="margin-left: 24px;">
-          <label for="recur-count-input" style="display: block; margin: 8px 0;">${getLabel('recurring.occurrences')}</label>
-          <input type="number" id="recur-count-input" name="recur-count-input" min="1" value="1" style="width: 80px; padding: 4px;">
+        <!-- Hourly options (empty — minute picker moved to time-picker-section) -->
+        <div id="hourly-options" class="frequency-options hidden">
         </div>
 
-        <label style="display: block; margin: 6px 0;">
-          <input type="radio" name="recur-duration-type" id="recur-until-radio" value="until">
-          ${getLabel('recurring.untilDate')}
-        </label>
-        <div id="recur-until-container" class="hidden" style="margin-left: 24px;">
-          <label for="recur-until-date" style="display: block; margin: 8px 0;">${getLabel('recurring.endDate')}</label>
-          <input type="date" id="recur-until-date" name="recur-until-date" style="padding: 4px;">
+        <!-- Daily options (empty — time picker moved to time-picker-section) -->
+        <div id="daily-options" class="frequency-options">
+        </div>
+
+        <!-- Weekly options (days only — time moved) -->
+        <div id="weekly-options" class="frequency-options hidden">
+          <label hidden><input type="checkbox" id="weekly-specific-days" name="weekly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfWeek')}</label>
+          <div id="weekly-day-container">
+            <p class="section-label">${getLabel('recurring.selectDays')}</p>
+            <div class="weekly-days" role="group" aria-label="${getLabel('recurring.ariaSelectDays')}">
+              <div class="weekly-day-box" data-day="Sun" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
+              <div class="weekly-day-box" data-day="Mon" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
+              <div class="weekly-day-box" data-day="Tue" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
+              <div class="weekly-day-box" data-day="Wed" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
+              <div class="weekly-day-box" data-day="Thu" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
+              <div class="weekly-day-box" data-day="Fri" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
+              <div class="weekly-day-box" data-day="Sat" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
+            </div>
+          </div>
+          <p class="recur-picker-hint">${getLabel('recurring.hintNoWeekday')}</p>
+        </div>
+
+        <!-- Biweekly options (days only — time moved) -->
+        <div id="biweekly-options" class="frequency-options hidden">
+          <label hidden><input type="checkbox" id="biweekly-specific-days" name="biweekly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfWeek')}</label>
+          <div id="biweekly-day-container">
+            <p class="section-label">${getLabel('recurring.week1')}</p>
+            <div class="biweekly-days" role="group" aria-label="${getLabel('recurring.ariaWeek1Days')}">
+              <div class="biweekly-day-box" data-day="Sun" data-week="1" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
+              <div class="biweekly-day-box" data-day="Mon" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
+              <div class="biweekly-day-box" data-day="Tue" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
+              <div class="biweekly-day-box" data-day="Wed" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
+              <div class="biweekly-day-box" data-day="Thu" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
+              <div class="biweekly-day-box" data-day="Fri" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
+              <div class="biweekly-day-box" data-day="Sat" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
+            </div>
+            <p class="section-label" style="margin-top: 16px;">${getLabel('recurring.week2')}</p>
+            <div class="biweekly-days" role="group" aria-label="${getLabel('recurring.ariaWeek2Days')}">
+              <div class="biweekly-day-box" data-day="Sun" data-week="2" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
+              <div class="biweekly-day-box" data-day="Mon" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
+              <div class="biweekly-day-box" data-day="Tue" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
+              <div class="biweekly-day-box" data-day="Wed" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
+              <div class="biweekly-day-box" data-day="Thu" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
+              <div class="biweekly-day-box" data-day="Fri" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
+              <div class="biweekly-day-box" data-day="Sat" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
+            </div>
+          </div>
+          <p class="recur-picker-hint">${getLabel('recurring.hintNoWeekdayBiweekly')}</p>
+        </div>
+
+        <!-- Monthly options (days/patterns only — time moved) -->
+        <div id="monthly-options" class="frequency-options hidden">
+          <div class="recur-choice" role="radiogroup" aria-labelledby="monthly-repeat-on">
+            <p id="monthly-repeat-on" class="section-label">${getLabel('recurring.monthlyRepeatOn')}</p>
+            <label><input type="radio" id="monthly-specific-days" name="monthly-mode" checked> ${getLabel('recurring.monthlyOnDays')}</label>
+            <label><input type="radio" id="monthly-week-of-month" name="monthly-mode"> ${getLabel('recurring.monthlyOnPattern')}</label>
+          </div>
+          <div id="monthly-day-container">
+            <p class="section-label">${getLabel('recurring.selectDays1to31')}</p>
+            <div class="monthly-days" role="group" aria-label="${getLabel('recurring.ariaSelectDaysOfMonth')}">
+              <!-- Dynamically filled with JS (1 to 31) -->
+            </div>
+            <label style="margin-top: 10px;">
+              <input type="checkbox" id="monthly-last-day" name="monthly-last-day"> ${getLabel('recurring.lastDayOfMonth')}
+            </label>
+          </div>
+          <p class="recur-picker-hint">${getLabel('recurring.hintNoMonthDay')}</p>
+
+          <div id="monthly-week-container" class="hidden">
+            <p class="section-label">${getLabel('recurring.selectPattern')}</p>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
+              <select id="monthly-week-ordinal" style="flex: 1; min-width: 100px;">
+                <option value="1">${getLabel('recurring.ordinal1st')}</option>
+                <option value="2">${getLabel('recurring.ordinal2nd')}</option>
+                <option value="3">${getLabel('recurring.ordinal3rd')}</option>
+                <option value="4">${getLabel('recurring.ordinal4th')}</option>
+                <option value="last">${getLabel('recurring.ordinalLast')}</option>
+              </select>
+              <select id="monthly-week-day" style="flex: 1; min-width: 100px;">
+                <option value="Sun">${getLabel('recurring.daySunday')}</option>
+                <option value="Mon">${getLabel('recurring.dayMonday')}</option>
+                <option value="Tue">${getLabel('recurring.dayTuesday')}</option>
+                <option value="Wed">${getLabel('recurring.dayWednesday')}</option>
+                <option value="Thu">${getLabel('recurring.dayThursday')}</option>
+                <option value="Fri">${getLabel('recurring.dayFriday')}</option>
+                <option value="Sat">${getLabel('recurring.daySaturday')}</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div id="recur-frequency-container">
-        <label for="recur-frequency-btn">${getLabel('recurring.repeat')}</label>
-        <!-- Source of truth, hidden; the visible control is the menu button
-             below (modules/routine/modePicker.js), the same dropdown as the
-             mode selector and the routine filter. -->
-        <select id="recur-frequency" class="mode-selector-native" aria-hidden="true" tabindex="-1">
-          <option value="hourly">${getLabel('freq.hourly')}</option>
-          <option value="daily" selected>${getLabel('freq.daily')}</option>
-          <option value="weekly">${getLabel('freq.weekly')}</option>
-          <option value="biweekly">${getLabel('freq.biweekly')}</option>
-          <option value="monthly">${getLabel('freq.monthly')}</option>
-          <option value="yearly">${getLabel('freq.yearly')}</option>
-        </select>
-        <div class="mode-picker mode-picker--start">
-          <button type="button" id="recur-frequency-btn" class="recur-frequency-btn mode-picker-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="recur-frequency-menu">${getLabel('freq.daily')}</button>
-          <div id="recur-frequency-menu" class="quick-actions-menu mode-picker-menu" role="menu" aria-label="${getLabel('freq.frequency')}" hidden></div>
+      <!-- Yearly options (months/days only — time moved) -->
+      <div id="yearly-options" class="frequency-options hidden" aria-labelledby="yearly-options-heading">
+        <h4 id="yearly-options-heading" class="visually-hidden">${getLabel('recurring.ariaYearlyOptions')}</h4>
+
+        <label hidden>
+          <input type="checkbox" id="yearly-specific-months" name="yearly-specific-months" aria-describedby="yearly-month-container">
+          ${getLabel('recurring.chooseSpecificMonths')}
+        </label>
+
+        <div id="yearly-month-container" aria-live="polite">
+          <p class="section-label">${getLabel('recurring.selectMonths')}</p>
+          <div class="yearly-months" aria-label="${getLabel('recurring.ariaYearlyMonthOptions')}" role="group">
+            <!-- These will be dynamically generated -->
+          </div>
+        </div>
+          <p class="recur-picker-hint">${getLabel('recurring.hintNoMonth')}</p>
+
+        <label id="yearly-specific-days-label" class="hidden">
+          <input type="checkbox" id="yearly-specific-days" name="yearly-specific-days" aria-describedby="yearly-day-container">
+          ${getLabel('recurring.chooseSpecificDaysOfMonth')}
+        </label>
+
+        <label id="yearly-apply-all-label" class="apply-all-label hidden">
+          <input type="checkbox" id="yearly-apply-days-to-all" name="yearly-apply-days-to-all" aria-describedby="yearly-apply-description">
+          ${getLabel('recurring.applyDaysToAllMonths')}
+        </label>
+        <p id="yearly-apply-description" class="visually-hidden">${getLabel('recurring.applyDaysToAllMonthsDesc')}</p>
+
+        <div id="yearly-day-container" class="hidden" aria-live="polite">
+          <p class="section-label">${getLabel('recurring.selectMonthForDays')}</p>
+
+          <select id="yearly-month-select" aria-label="${getLabel('recurring.ariaMonthForDays')}">
+            <option value="1">${getLabel('recurring.monthJanuary')}</option>
+            <option value="2">${getLabel('recurring.monthFebruary')}</option>
+            <option value="3">${getLabel('recurring.monthMarch')}</option>
+            <option value="4">${getLabel('recurring.monthApril')}</option>
+            <option value="5">${getLabel('recurring.monthMay')}</option>
+            <option value="6">${getLabel('recurring.monthJune')}</option>
+            <option value="7">${getLabel('recurring.monthJuly')}</option>
+            <option value="8">${getLabel('recurring.monthAugust')}</option>
+            <option value="9">${getLabel('recurring.monthSeptember')}</option>
+            <option value="10">${getLabel('recurring.monthOctober')}</option>
+            <option value="11">${getLabel('recurring.monthNovember')}</option>
+            <option value="12">${getLabel('recurring.monthDecember')}</option>
+          </select>
+
+          <p id="yearly-days-for-month-label" class="section-label"></p>
+
+          <div class="yearly-days" aria-label="${getLabel('recurring.ariaSpecificDaysOfMonth')}" role="group">
+            <!-- Dynamically filled -->
+          </div>
         </div>
       </div>
-      <!-- Time Picker Section — surfaced outside advanced options for discoverability -->
+
       <div id="time-picker-section">
         <!-- Daily time (default visible since daily is default frequency) -->
         <div id="daily-time-section" class="frequency-time-section">
@@ -195,154 +328,47 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
         </div>
       </div>
 
-      <button id="toggle-advanced-settings" type="button" class="btn btn-secondary toggle-advanced-btn">
+      <button id="toggle-advanced-settings" type="button" class="recur-more-toggle" aria-expanded="false" aria-controls="recur-more-options">
         ${getLabel('recurring.showAdvanced')}
       </button>
 
-      <!-- Dynamic Frequency Options (advanced — days, months, patterns only; time moved above) -->
-      <div id="frequency-dynamic-options">
+      <!-- More options (Dec 2026, was "Show Advanced Options"): what most
+           schedules never change. The frequency's own days / months show
+           without it. -->
+      <div id="recur-more-options" class="recur-more-options">
+      <label>
+        <input type="checkbox" id="recur-indefinitely" name="recur-indefinitely" checked>
+        ${getLabel('recurring.indefinitely')}
+      </label>
 
-        <!-- Hourly options (empty — minute picker moved to time-picker-section) -->
-        <div id="hourly-options" class="frequency-options hidden">
+      <div id="recur-limited-container" class="hidden" style="margin-left: 24px;" role="group" aria-label="${getLabel('recurring.ariaDurationType')}">
+        <label style="display: block; margin: 6px 0;">
+          <input type="radio" name="recur-duration-type" id="recur-count-radio" value="count" checked>
+          ${getLabel('recurring.specificCount')}
+        </label>
+        <div id="recur-count-container" class="hidden" style="margin-left: 24px;">
+          <label for="recur-count-input" style="display: block; margin: 8px 0;">${getLabel('recurring.occurrences')}</label>
+          <input type="number" id="recur-count-input" name="recur-count-input" min="1" value="1" style="width: 80px; padding: 4px;">
         </div>
 
-        <!-- Daily options (empty — time picker moved to time-picker-section) -->
-        <div id="daily-options" class="frequency-options">
-        </div>
-
-        <!-- Weekly options (days only — time moved) -->
-        <div id="weekly-options" class="frequency-options hidden">
-          <label><input type="checkbox" id="weekly-specific-days" name="weekly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfWeek')}</label>
-          <div id="weekly-day-container" class="hidden">
-            <p class="section-label">${getLabel('recurring.selectDays')}</p>
-            <div class="weekly-days" role="group" aria-label="${getLabel('recurring.ariaSelectDays')}">
-              <div class="weekly-day-box" data-day="Sun" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
-              <div class="weekly-day-box" data-day="Mon" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
-              <div class="weekly-day-box" data-day="Tue" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
-              <div class="weekly-day-box" data-day="Wed" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
-              <div class="weekly-day-box" data-day="Thu" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
-              <div class="weekly-day-box" data-day="Fri" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
-              <div class="weekly-day-box" data-day="Sat" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Biweekly options (days only — time moved) -->
-        <div id="biweekly-options" class="frequency-options hidden">
-          <label><input type="checkbox" id="biweekly-specific-days" name="biweekly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfWeek')}</label>
-          <div id="biweekly-day-container" class="hidden">
-            <p class="section-label">${getLabel('recurring.week1')}</p>
-            <div class="biweekly-days" role="group" aria-label="${getLabel('recurring.ariaWeek1Days')}">
-              <div class="biweekly-day-box" data-day="Sun" data-week="1" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
-              <div class="biweekly-day-box" data-day="Mon" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
-              <div class="biweekly-day-box" data-day="Tue" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
-              <div class="biweekly-day-box" data-day="Wed" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
-              <div class="biweekly-day-box" data-day="Thu" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
-              <div class="biweekly-day-box" data-day="Fri" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
-              <div class="biweekly-day-box" data-day="Sat" data-week="1" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
-            </div>
-            <p class="section-label" style="margin-top: 16px;">${getLabel('recurring.week2')}</p>
-            <div class="biweekly-days" role="group" aria-label="${getLabel('recurring.ariaWeek2Days')}">
-              <div class="biweekly-day-box" data-day="Sun" data-week="2" role="checkbox" tabindex="0" aria-checked="false">${getLabel('recurring.daySun')}</div>
-              <div class="biweekly-day-box" data-day="Mon" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayMon')}</div>
-              <div class="biweekly-day-box" data-day="Tue" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayTue')}</div>
-              <div class="biweekly-day-box" data-day="Wed" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayWed')}</div>
-              <div class="biweekly-day-box" data-day="Thu" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayThu')}</div>
-              <div class="biweekly-day-box" data-day="Fri" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.dayFri')}</div>
-              <div class="biweekly-day-box" data-day="Sat" data-week="2" role="checkbox" tabindex="-1" aria-checked="false">${getLabel('recurring.daySat')}</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Monthly options (days/patterns only — time moved) -->
-        <div id="monthly-options" class="frequency-options hidden">
-          <label><input type="checkbox" id="monthly-specific-days" name="monthly-specific-days"> ${getLabel('recurring.chooseSpecificDaysOfMonth')}</label>
-          <div id="monthly-day-container" class="hidden">
-            <p class="section-label">${getLabel('recurring.selectDays1to31')}</p>
-            <div class="monthly-days" role="group" aria-label="${getLabel('recurring.ariaSelectDaysOfMonth')}">
-              <!-- Dynamically filled with JS (1 to 31) -->
-            </div>
-            <label style="margin-top: 10px;">
-              <input type="checkbox" id="monthly-last-day" name="monthly-last-day"> ${getLabel('recurring.lastDayOfMonth')}
-            </label>
-          </div>
-
-          <label><input type="checkbox" id="monthly-week-of-month" name="monthly-week-of-month"> ${getLabel('recurring.useWeekOfMonthPattern')}</label>
-          <div id="monthly-week-container" class="hidden">
-            <p class="section-label">${getLabel('recurring.selectPattern')}</p>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
-              <select id="monthly-week-ordinal" style="flex: 1; min-width: 100px;">
-                <option value="1">${getLabel('recurring.ordinal1st')}</option>
-                <option value="2">${getLabel('recurring.ordinal2nd')}</option>
-                <option value="3">${getLabel('recurring.ordinal3rd')}</option>
-                <option value="4">${getLabel('recurring.ordinal4th')}</option>
-                <option value="last">${getLabel('recurring.ordinalLast')}</option>
-              </select>
-              <select id="monthly-week-day" style="flex: 1; min-width: 100px;">
-                <option value="Sun">${getLabel('recurring.daySunday')}</option>
-                <option value="Mon">${getLabel('recurring.dayMonday')}</option>
-                <option value="Tue">${getLabel('recurring.dayTuesday')}</option>
-                <option value="Wed">${getLabel('recurring.dayWednesday')}</option>
-                <option value="Thu">${getLabel('recurring.dayThursday')}</option>
-                <option value="Fri">${getLabel('recurring.dayFriday')}</option>
-                <option value="Sat">${getLabel('recurring.daySaturday')}</option>
-              </select>
-            </div>
-          </div>
+        <label style="display: block; margin: 6px 0;">
+          <input type="radio" name="recur-duration-type" id="recur-until-radio" value="until">
+          ${getLabel('recurring.untilDate')}
+        </label>
+        <div id="recur-until-container" class="hidden" style="margin-left: 24px;">
+          <label for="recur-until-date" style="display: block; margin: 8px 0;">${getLabel('recurring.endDate')}</label>
+          <input type="date" id="recur-until-date" name="recur-until-date" style="padding: 4px;">
         </div>
       </div>
 
-      <!-- Yearly options (months/days only — time moved) -->
-      <div id="yearly-options" class="frequency-options hidden" aria-labelledby="yearly-options-heading">
-        <h4 id="yearly-options-heading" class="visually-hidden">${getLabel('recurring.ariaYearlyOptions')}</h4>
-
+      <!-- Advanced (Dec 2026): a recurring task still in the list when its next
+           time comes is unchecked (recurringSettings.uncheckWhenDue). On unless
+           turned off; Set as Default below carries the choice to new ones. -->
+      <div id="recur-uncheck-when-due-container">
         <label>
-          <input type="checkbox" id="yearly-specific-months" name="yearly-specific-months" aria-describedby="yearly-month-container">
-          ${getLabel('recurring.chooseSpecificMonths')}
+          <input type="checkbox" id="recur-uncheck-when-due" name="recur-uncheck-when-due" checked>
+          <span data-label-key="recurring.uncheckWhenDue">${getLabel('recurring.uncheckWhenDue')}</span>
         </label>
-
-        <div id="yearly-month-container" class="hidden" aria-live="polite">
-          <p class="section-label">${getLabel('recurring.selectMonths')}</p>
-          <div class="yearly-months" aria-label="${getLabel('recurring.ariaYearlyMonthOptions')}" role="group">
-            <!-- These will be dynamically generated -->
-          </div>
-        </div>
-
-        <label id="yearly-specific-days-label" class="hidden">
-          <input type="checkbox" id="yearly-specific-days" name="yearly-specific-days" aria-describedby="yearly-day-container">
-          ${getLabel('recurring.chooseSpecificDaysOfMonth')}
-        </label>
-
-        <label id="yearly-apply-all-label" class="apply-all-label hidden">
-          <input type="checkbox" id="yearly-apply-days-to-all" name="yearly-apply-days-to-all" aria-describedby="yearly-apply-description">
-          ${getLabel('recurring.applyDaysToAllMonths')}
-        </label>
-        <p id="yearly-apply-description" class="visually-hidden">${getLabel('recurring.applyDaysToAllMonthsDesc')}</p>
-
-        <div id="yearly-day-container" class="hidden" aria-live="polite">
-          <p class="section-label">${getLabel('recurring.selectMonthForDays')}</p>
-
-          <select id="yearly-month-select" aria-label="${getLabel('recurring.ariaMonthForDays')}">
-            <option value="1">${getLabel('recurring.monthJanuary')}</option>
-            <option value="2">${getLabel('recurring.monthFebruary')}</option>
-            <option value="3">${getLabel('recurring.monthMarch')}</option>
-            <option value="4">${getLabel('recurring.monthApril')}</option>
-            <option value="5">${getLabel('recurring.monthMay')}</option>
-            <option value="6">${getLabel('recurring.monthJune')}</option>
-            <option value="7">${getLabel('recurring.monthJuly')}</option>
-            <option value="8">${getLabel('recurring.monthAugust')}</option>
-            <option value="9">${getLabel('recurring.monthSeptember')}</option>
-            <option value="10">${getLabel('recurring.monthOctober')}</option>
-            <option value="11">${getLabel('recurring.monthNovember')}</option>
-            <option value="12">${getLabel('recurring.monthDecember')}</option>
-          </select>
-
-          <p id="yearly-days-for-month-label" class="section-label"></p>
-
-          <div class="yearly-days" aria-label="${getLabel('recurring.ariaSpecificDaysOfMonth')}" role="group">
-            <!-- Dynamically filled -->
-          </div>
-        </div>
       </div>
 
       <div id="set-default-recurring-container">
@@ -351,6 +377,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
           ${getLabel('recurring.setAsDefault')}
         </label>
       </div>
+    </div>
 
       <!-- Recurring Summary Preview -->
     <div id="recurring-summary" class="recurring-summary hidden" aria-live="polite">
@@ -366,7 +393,7 @@ export const RECURRING_PANEL_HTML = `<!-- Recurring Panel Modal w/ Overlay -->
       </div>
       <!-- Add Task Section -->
       <div id="add-recurring-task-section">
-        <button id="add-recurring-task-btn" class="add-recurring-task-btn" title="${getLabel('recurring.addTaskTitle')}" data-label-key="recurring.addToRecurring" data-label-title-key="recurring.addTaskTitle">
+        <button id="add-recurring-task-btn" class="btn btn-secondary add-recurring-task-btn" title="${getLabel('recurring.addTaskTitle')}" data-label-key="recurring.addToRecurring" data-label-title-key="recurring.addTaskTitle">
           ${getLabel('recurring.addToRecurring')}
         </button>
         <div id="available-tasks-list" class="available-tasks-list hidden">
@@ -870,13 +897,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 <div class="settings-scroll-area">
 
                 <!-- Display Section -->
-                <div class="settings-section collapsible collapsed" data-section="display">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="display" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleDisplay')}" aria-controls="settings-section-display">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.DISPLAY}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.DISPLAY}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleDisplay')}" aria-controls="settings-section-${SETTINGS_SECTIONS.DISPLAY}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('desktop')}</span>
                         <span>${getLabel('settings.display')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-display">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.DISPLAY}">
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-completed-dropdown" name="toggle-completed-dropdown" aria-describedby="toggle-completed-dropdown-desc">
@@ -912,18 +939,30 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.oneSectionAtATime')}</span><span class="settings-desc" id="settings-toggle-one-section-desc">${getLabel('settings.oneSectionAtATimeDesc')}</span></span>
                         </label>
-                        <button id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('plus-minus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
+                        <div class="settings-option settings-option-vertical settings-option-described">
+                            <label for="${DOM_IDS.TIME_FORMAT_SELECT}">${getLabel('settings.timeFormat')}</label>
+                            <span class="settings-select-wrap">
+                                <select id="${DOM_IDS.TIME_FORMAT_SELECT}" class="settings-select" aria-describedby="${DOM_IDS.TIME_FORMAT_SELECT}-desc">
+                                    <option value="${TIME_FORMAT.AUTO}" selected>${getLabel('settings.timeFormatAuto')}</option>
+                                    <option value="${TIME_FORMAT.H12}">${getLabel('settings.timeFormat12')}</option>
+                                    <option value="${TIME_FORMAT.H24}">${getLabel('settings.timeFormat24')}</option>
+                                </select>
+                            </span>
+                            <span class="settings-desc" id="${DOM_IDS.TIME_FORMAT_SELECT}-desc">${getLabel('settings.timeFormatDesc')}</span>
+                        </div>
+                        <button aria-describedby="open-task-options-customizer-desc" id="open-task-options-customizer" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('plus-minus')}</span> ${getLabel('settings.addRemoveTaskButtons')}</button>
+                        <p class="settings-desc settings-btn-desc" id="open-task-options-customizer-desc">${getLabel('settings.addRemoveTaskButtonsDesc')}</p>
                     </div>
                 </div>
 
                 <!-- Accessibility Section -->
-                <div class="settings-section collapsible collapsed" data-section="accessibility">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="accessibility" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleAccessibility')}" aria-controls="settings-section-accessibility">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.ACCESSIBILITY}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.ACCESSIBILITY}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleAccessibility')}" aria-controls="settings-section-${SETTINGS_SECTIONS.ACCESSIBILITY}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('universal-access')}</span>
                         <span data-label-key="settings.accessibility">${getLabel('settings.accessibility')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">&#9660;</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-accessibility">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.ACCESSIBILITY}">
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-move-arrows" name="toggle-move-arrows" aria-describedby="toggle-move-arrows-desc">
@@ -954,24 +993,28 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                         </label>
                         <div class="settings-option settings-option-vertical">
                             <label for="font-size-select" data-label-key="settings.fontSize">${getLabel('settings.fontSize')}</label>
-                            <select id="font-size-select" class="settings-select">
-                                <option value="14" data-label-key="settings.fontSizeSmall">${getLabel('settings.fontSizeSmall')}</option>
-                                <option value="16" selected data-label-key="settings.fontSizeDefault">${getLabel('settings.fontSizeDefault')}</option>
-                                <option value="18" data-label-key="settings.fontSizeLarge">${getLabel('settings.fontSizeLarge')}</option>
-                                <option value="20" data-label-key="settings.fontSizeExtraLarge">${getLabel('settings.fontSizeExtraLarge')}</option>
-                            </select>
+                            <span class="settings-select-wrap">
+                                <select id="font-size-select" class="settings-select" aria-describedby="font-size-select-desc">
+                                    <option value="14" data-label-key="settings.fontSizeSmall">${getLabel('settings.fontSizeSmall')}</option>
+                                    <option value="16" selected data-label-key="settings.fontSizeDefault">${getLabel('settings.fontSizeDefault')}</option>
+                                    <option value="18" data-label-key="settings.fontSizeLarge">${getLabel('settings.fontSizeLarge')}</option>
+                                    <option value="20" data-label-key="settings.fontSizeExtraLarge">${getLabel('settings.fontSizeExtraLarge')}</option>
+                                </select>
+                            </span>
+                            <span class="settings-desc" id="font-size-select-desc">${getLabel('settings.fontSizeDesc')}</span>
                         </div>
                     </div>
                 </div>
 
                 <!-- Behavior Section -->
-                <div class="settings-section collapsible collapsed" data-section="behavior">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="behavior" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleBehavior')}" aria-controls="settings-section-behavior">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.BEHAVIOR}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.BEHAVIOR}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleBehavior')}" aria-controls="settings-section-${SETTINGS_SECTIONS.BEHAVIOR}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('toggle-on')}</span>
                         <span>${getLabel('settings.behavior')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-behavior">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.BEHAVIOR}">
+                        <h3 class="settings-group-heading">${getLabel('settings.groupRoutines')}</h3>
                         <fieldset id="${DOM_IDS.ROUTINE_OPEN_VIEW_GROUP}" class="settings-option settings-option-vertical settings-option-described settings-radio-group" aria-describedby="routine-open-view-desc">
                             <legend>${getLabel('settings.routineOpenView')}</legend>
                             <div class="settings-radio-row">
@@ -980,6 +1023,27 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </div>
                             <span class="settings-desc" id="routine-open-view-desc">${getLabel('settings.routineOpenViewDesc')}</span>
                         </fieldset>
+                        <fieldset class="settings-option settings-option-vertical settings-option-described settings-radio-group" aria-describedby="new-routine-bar-desc">
+                            <legend>${getLabel('settings.newRoutineBar')}</legend>
+                            <div class="settings-switch-row">
+                                <label class="settings-option settings-switch-option">
+                                    <span class="toggle-switch">
+                                        <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_HOME}" checked aria-describedby="new-routine-bar-desc">
+                                        <span class="toggle-slider"></span>
+                                    </span>
+                                    <span>${getLabel('homeView.name')}</span>
+                                </label>
+                                <label class="settings-option settings-switch-option">
+                                    <span class="toggle-switch">
+                                        <input type="checkbox" id="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}" name="${DOM_IDS.TOGGLE_NEW_ROUTINE_BAR_FOCUS}" checked aria-describedby="new-routine-bar-desc">
+                                        <span class="toggle-slider"></span>
+                                    </span>
+                                    <span>${getLabel('focusMode.enter')}</span>
+                                </label>
+                            </div>
+                            <span class="settings-desc" id="new-routine-bar-desc">${getLabel('settings.newRoutineBarDesc')}</span>
+                        </fieldset>
+                        <h3 class="settings-group-heading">${getLabel('settings.groupTaskList')}</h3>
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-scroll-to-new-task" name="toggle-scroll-to-new-task" checked aria-describedby="toggle-scroll-to-new-task-desc">
@@ -1001,19 +1065,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.confirmUncheckedCycle')}</span><span class="settings-desc" id="${DOM_IDS.TOGGLE_CONFIRM_UNCHECKED_CYCLE}-desc">${getLabel('settings.confirmUncheckedCycleDesc')}</span></span>
                         </label>
+                        <h3 class="settings-group-heading">${getLabel('settings.groupSoundsMessages')}</h3>
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="${DOM_IDS.TOGGLE_SOUND_EFFECTS}" name="${DOM_IDS.TOGGLE_SOUND_EFFECTS}" aria-describedby="${DOM_IDS.TOGGLE_SOUND_EFFECTS}-desc">
                                 <span class="toggle-slider"></span>
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.soundEffects')}</span><span class="settings-desc" id="${DOM_IDS.TOGGLE_SOUND_EFFECTS}-desc">${getLabel('settings.soundEffectsDesc')}</span></span>
-                        </label>
-                        <label class="settings-option ${DOM_CLASSES.KEYBOARD_ONLY}">
-                            <span class="toggle-switch">
-                                <input type="checkbox" id="${DOM_IDS.TOGGLE_SINGLE_KEY_SHORTCUTS}" name="${DOM_IDS.TOGGLE_SINGLE_KEY_SHORTCUTS}" aria-describedby="toggle-single-key-shortcuts-desc">
-                                <span class="toggle-slider"></span>
-                            </span>
-                            <span class="settings-option-text"><span>${getLabel('settings.singleKeyShortcuts')}</span><span class="settings-desc" id="toggle-single-key-shortcuts-desc">${getLabel('settings.singleKeyShortcutsDesc')}</span></span>
                         </label>
                         <label class="settings-option">
                             <span class="toggle-switch">
@@ -1022,21 +1080,46 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.enableNotifications')}</span><span class="settings-desc" id="toggle-notifications-desc">${getLabel('settings.enableNotificationsDesc')}</span></span>
                         </label>
+                        <h3 class="settings-group-heading ${DOM_CLASSES.KEYBOARD_ONLY}">${getLabel('settings.groupKeyboard')}</h3>
+                        <label class="settings-option ${DOM_CLASSES.KEYBOARD_ONLY}">
+                            <span class="toggle-switch">
+                                <input type="checkbox" id="${DOM_IDS.TOGGLE_SINGLE_KEY_SHORTCUTS}" name="${DOM_IDS.TOGGLE_SINGLE_KEY_SHORTCUTS}" aria-describedby="toggle-single-key-shortcuts-desc">
+                                <span class="toggle-slider"></span>
+                            </span>
+                            <span class="settings-option-text"><span>${getLabel('settings.singleKeyShortcuts')}</span><span class="settings-desc" id="toggle-single-key-shortcuts-desc">${getLabel('settings.singleKeyShortcutsDesc')}</span></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Plugins Section: the added plugins' settings (PLUGIN_SETTING_PLACES.SETTINGS), drawn on each open by
+                     settingsUIManager. Its own section since Dec 2026 (the owner's call: inside Behavior they made it long);
+                     the whole section is hidden while no plugin is added. -->
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.PLUGINS}" id="${DOM_IDS.SETTINGS_PLUGIN_GROUP}" hidden>
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.PLUGINS}" aria-expanded="false" aria-label="${getLabel('settings.ariaTogglePlugins')}" aria-controls="settings-section-${SETTINGS_SECTIONS.PLUGINS}">
+                        <span class="settings-section-icon" aria-hidden="true">${getIcon('puzzle-piece')}</span>
+                        <span>${getLabel('settings.plugins')}</span>
+                        <span class="settings-section-toggle" aria-hidden="true">▼</span>
+                    </div>
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.PLUGINS}">
+                        <div id="${DOM_IDS.SETTINGS_PLUGIN_SETTINGS}"></div>
                     </div>
                 </div>
 
                 <!-- Data Management Section -->
-                <div class="settings-section collapsible collapsed" data-section="data">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="data" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleData')}" aria-controls="settings-section-data">
+                <div class="settings-section collapsible collapsed" ${SETTINGS_SECTIONS.DATA}-section="${SETTINGS_SECTIONS.DATA}">
+                    <div class="settings-section-header" role="button" tabindex="0" ${SETTINGS_SECTIONS.DATA}-toggle="${SETTINGS_SECTIONS.DATA}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleData')}" aria-controls="settings-section-${SETTINGS_SECTIONS.DATA}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('save')}</span>
                         <span>${getLabel('settings.dataManagement')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-data">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.DATA}">
                         <p id="${DOM_IDS.STORAGE_STATUS}" class="settings-note" hidden></p>
-                        <button id="backup-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('download')}</span> <span data-label-key="settings.backupAll">${getLabel('settings.backupAll')}</span></button>
-                        <button id="restore-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('upload')}</span> <span data-label-key="settings.restoreAll">${getLabel('settings.restoreAll')}</span></button>
-                        <button id="${DOM_IDS.AUTO_BACKUPS_TOGGLE}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-expanded="false" aria-controls="${DOM_IDS.AUTO_BACKUPS}"><span class="icon" aria-hidden="true">${getIcon('clock')}</span> <span class="${DOM_CLASSES.AUTO_BACKUPS_TOGGLE_LABEL}">${getLabel('settings.autoBackupsShow')}</span></button>
+                        <button aria-describedby="backup-mini-cycles-desc" id="backup-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('download')}</span> <span data-label-key="settings.backupAll">${getLabel('settings.backupAll')}</span></button>
+                        <p class="settings-desc settings-btn-desc" id="backup-mini-cycles-desc">${getLabel('settings.backupAllDesc')}</p>
+                        <button aria-describedby="restore-mini-cycles-desc" id="restore-mini-cycles" class="btn btn-primary settings-btn settings-btn-primary"><span class="icon" aria-hidden="true">${getIcon('upload')}</span> <span data-label-key="settings.restoreAll">${getLabel('settings.restoreAll')}</span></button>
+                        <p class="settings-desc settings-btn-desc" id="restore-mini-cycles-desc">${getLabel('settings.restoreAllDesc')}</p>
+                        <button aria-describedby="auto-backups-toggle-desc" id="${DOM_IDS.AUTO_BACKUPS_TOGGLE}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-expanded="false" aria-controls="${DOM_IDS.AUTO_BACKUPS}"><span class="icon" aria-hidden="true">${getIcon('clock')}</span> <span class="${DOM_CLASSES.AUTO_BACKUPS_TOGGLE_LABEL}">${getLabel('settings.autoBackupsShow')}</span></button>
+                        <p class="settings-desc settings-btn-desc" id="auto-backups-toggle-desc">${getLabel('settings.autoBackupsDesc')}</p>
                         <div id="${DOM_IDS.AUTO_BACKUPS}" class="settings-subsection" hidden>
                             <p class="settings-note">${getLabel('settings.autoBackupsNote')}</p>
                             <p id="${DOM_IDS.AUTO_BACKUPS_FOLDER_NOTE}" class="settings-note" hidden></p>
@@ -1053,13 +1136,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 </div>
 
                 <!-- Reset Options Section -->
-                <div class="settings-section collapsible collapsed" data-section="reset">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="reset" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleReset')}" aria-controls="settings-section-reset">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.RESET}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.RESET}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleReset')}" aria-controls="settings-section-${SETTINGS_SECTIONS.RESET}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('redo')}</span>
                         <span>${getLabel('settings.resetOptions')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-reset">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.RESET}">
                         <button id="${DOM_IDS.RESET_ONBOARDING}" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="reset-onboarding-desc"><span class="icon" aria-hidden="true">${getIcon('door-ajar')}</span> ${getLabel('settings.resetOnboarding')}</button>
                         <p class="settings-desc settings-btn-desc" id="reset-onboarding-desc">${getLabel('settings.resetOnboardingDesc')}</p>
                         <button id="retake-guided-tour" class="btn btn-secondary settings-btn settings-btn-ghost" aria-describedby="retake-guided-tour-desc"><span class="icon" aria-hidden="true">${getIcon('route')}</span> <span class="${DOM_CLASSES.TOUR_PROMPTS_BTN_LABEL}">${getLabel('tour.retakeTour')}</span></button>
@@ -1079,13 +1162,13 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                 </div>
 
                 <!-- Advanced Section -->
-                <div class="settings-section collapsible collapsed" data-section="advanced">
-                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="advanced" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleAdvanced')}" aria-controls="settings-section-advanced">
+                <div class="settings-section collapsible collapsed" data-section="${SETTINGS_SECTIONS.ADVANCED}">
+                    <div class="settings-section-header" role="button" tabindex="0" data-toggle="${SETTINGS_SECTIONS.ADVANCED}" aria-expanded="false" aria-label="${getLabel('settings.ariaToggleAdvanced')}" aria-controls="settings-section-${SETTINGS_SECTIONS.ADVANCED}">
                         <span class="settings-section-icon" aria-hidden="true">${getIcon('flask')}</span>
                         <span>${getLabel('settings.advanced')}</span>
                         <span class="settings-section-toggle" aria-hidden="true">▼</span>
                     </div>
-                    <div class="settings-section-content" id="settings-section-advanced">
+                    <div class="settings-section-content" id="settings-section-${SETTINGS_SECTIONS.ADVANCED}">
                         <label class="settings-option">
                             <span class="toggle-switch">
                                 <input type="checkbox" id="toggle-debug-mode" name="toggle-debug-mode" aria-describedby="toggle-debug-mode-desc">
@@ -1093,10 +1176,14 @@ export const SETTINGS_MODAL_HTML = `            <!-- Settings Modal -->
                             </span>
                             <span class="settings-option-text"><span>${getLabel('settings.debugMode')}</span><span class="settings-desc" id="toggle-debug-mode-desc">${getLabel('settings.debugModeDesc')}</span></span>
                         </label>
-                        <button id="open-testing-modal" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('bug')}</span> ${getLabel('settings.diagnostics')}</button>
-                        <button id="${DOM_IDS.CHECK_FOR_UPDATES}" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('sync-alt')}</span> ${getLabel('settings.checkUpdates')}</button>
-                        <button id="try-lite-version" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('mobile-alt')}</span> ${getLabel('settings.tryLite')}</button>
-                        <button id="factory-reset" class="btn btn-danger settings-btn factory-reset-btn"><span class="icon" aria-hidden="true">${getIcon('exclamation-triangle')}</span> ${getLabel('settings.factoryReset')}</button>
+                        <button aria-describedby="open-testing-modal-desc" id="open-testing-modal" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('bug')}</span> ${getLabel('settings.diagnostics')}</button>
+                        <p class="settings-desc settings-btn-desc" id="open-testing-modal-desc">${getLabel('settings.diagnosticsDesc')}</p>
+                        <button aria-describedby="check-for-updates-desc" id="${DOM_IDS.CHECK_FOR_UPDATES}" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('sync-alt')}</span> ${getLabel('settings.checkUpdates')}</button>
+                        <p class="settings-desc settings-btn-desc" id="check-for-updates-desc">${getLabel('settings.checkUpdatesDesc')}</p>
+                        <button aria-describedby="try-lite-version-desc" id="try-lite-version" class="btn btn-secondary settings-btn"><span class="icon" aria-hidden="true">${getIcon('mobile-alt')}</span> ${getLabel('settings.tryLite')}</button>
+                        <p class="settings-desc settings-btn-desc" id="try-lite-version-desc">${getLabel('settings.tryLiteDesc')}</p>
+                        <button aria-describedby="factory-reset-desc" id="factory-reset" class="btn btn-danger settings-btn factory-reset-btn"><span class="icon" aria-hidden="true">${getIcon('exclamation-triangle')}</span> ${getLabel('settings.factoryReset')}</button>
+                        <p class="settings-desc settings-btn-desc" id="factory-reset-desc">${getLabel('settings.factoryResetDesc')}</p>
                     </div>
                 </div>
 

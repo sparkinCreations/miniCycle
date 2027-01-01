@@ -30,10 +30,11 @@
 
 import { createDIModule, required, optional } from '../core/diBase.js';
 import { applyTaskStatusLabel, setTaskRecurringState } from './taskUtils.js';
-import { DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS, DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES } from '../core/constants.js';
+import { DEFAULT_DELETE_WHEN_COMPLETE_SETTINGS, DOM_IDS, DOM_SELECTORS, DATA_SELECTORS, DOM_CLASSES, LABEL_BINDING } from '../core/constants.js';
 import { ICONS } from '../utils/icons.js';
 import { createDueDateChip, renderDueDateChip } from '../utils/dueDateUtils.js';
 import { getLabel } from '../labels/labelResolver.js';
+import { bindLabel } from '../labels/labelBinding.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine, getTaskResetIndicator, resolveAutoClear } from '../utils/cycleMode.js';
 
 // ============================================================================
@@ -844,7 +845,9 @@ export class TaskDOMManager {
         checkbox.setAttribute("id", `checkbox-${assignedTaskId}`);
         checkbox.setAttribute("name", `task-complete-${assignedTaskId}`);
         checkbox.checked = completed;
-        checkbox.setAttribute("aria-label", getLabel('action.markTaskComplete', { vars: { name: taskTextTrimmed } }));
+        // Bound (labels/labelBinding.js): it names the theme's noun, so a theme
+        // switch re-resolves it without redrawing the row.
+        bindLabel(checkbox, LABEL_BINDING.ARIA, 'action.markTaskComplete', { vars: { name: taskTextTrimmed } });
         // NO aria-checked. This is a NATIVE <input type="checkbox">, which already
         // exposes its state from the `checked` property — and aria-checked
         // OVERRIDES that implicit state rather than supplementing it. So the
@@ -892,7 +895,7 @@ export class TaskDOMManager {
             // used to fire here too when in To-Do mode, which made every
             // checkbox tick read as "your list was just cleared".
             if (checkbox.checked && typeof this.deps.triggerLogoBackground === 'function') {
-                this.deps.triggerLogoBackground('green', 300);
+                this.deps.triggerLogoBackground();
             }
 
             // ✅ Update undo/redo button states

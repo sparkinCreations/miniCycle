@@ -12,6 +12,7 @@ import {
     safeAddEventListenerById
 } from './testing-modal-core.js';
 import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, Z_INDEX } from '../core/constants.js';
+import { prefersReducedMotion } from '../utils/motionPreference.js';
 import { getLocalStorageEntryBytes, formatBytes } from '../utils/storageUtils.js';
 import { getLabel } from '../labels/labelResolver.js';
 
@@ -116,8 +117,7 @@ export function openStorageViewer() {
                 if (!isVisible) {
                     valueContainer.style.opacity = "0";
                     valueContainer.style.maxHeight = "0";
-                    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-                    const expandDuration = reducedMotion ? '0ms' : '0.3s';
+                    const expandDuration = prefersReducedMotion() ? '0ms' : '0.3s';
                     setTimeout(() => {
                         valueContainer.style.opacity = "1";
                         valueContainer.style.maxHeight = "none";

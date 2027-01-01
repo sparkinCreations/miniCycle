@@ -153,3 +153,136 @@ input[type="checkbox"] {
     font-size: var(--font-size-sm);
 }
 
+
+/* =============================================================================
+   NUMBER COMBO BOX + TIME FIELD (Dec 2026)
+   A number you type or pick from a list (ui/numberCombo.js); Time Format's
+   Hour : Minute (AM/PM) boxes are made of them (ui/timeField.js). The input
+   tokens carry dark mode and the themes; the list is the input's own surface.
+   ============================================================================= */
+
+/* The native time box while the boxes stand in for it, and the boxes under
+   Automatic. [hidden] alone loses to any class that sets display. */
+input[type="time"][hidden],
+.time-field[hidden] {
+    display: none;
+}
+
+.time-field {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    max-width: 100%;
+}
+
+.time-field-separator {
+    font-weight: 600;
+}
+
+.number-combo {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.number-combo-input {
+    width: 4.2em;
+    min-height: 40px;
+    padding: var(--space-2) calc(var(--space-2) + 26px) var(--space-2) var(--space-2-5);
+    border: 1px solid var(--theme-input-border);
+    border-radius: var(--radius-sm);
+    background: var(--theme-input-bg);
+    color: var(--theme-input-text);
+    font-size: var(--font-size-base);
+    font-variant-numeric: tabular-nums;
+    box-sizing: border-box;
+}
+
+.number-combo-toggle {
+    position: absolute;
+    right: var(--space-1);
+    top: 50%;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--theme-input-text);
+    cursor: pointer;
+}
+
+.number-combo-toggle .icon {
+    width: 0.8em;
+    height: 0.8em;
+}
+
+.number-combo-toggle:hover:not(:disabled) {
+    background: var(--color-black-a8);
+}
+
+.number-combo-input:disabled,
+.number-combo-toggle:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.number-combo-list {
+    position: absolute;
+    left: 0;
+    top: calc(100% + var(--space-1));
+    z-index: var(--z-elevated);
+    min-width: 100%;
+    /* Five and a half rows: the cut row says there are more below. At 220px
+       the Edit timer's Hours list ended exactly after "4", and a phone shows
+       no scrollbar until you scroll, so it read as a list of 0-4 (Dec 2026,
+       on an iPhone). A row is .number-combo-option's line plus its padding,
+       in the list's own em, so it holds at every Font Size. */
+    --number-combo-row: calc(1.5em + 2 * var(--space-2));
+    max-height: calc(var(--number-combo-row) * 5.5 + 2 * var(--space-1));
+    overflow-y: auto;
+    /* A flick past the last row stays in the list, not the dialog under it;
+       a vertical swipe is the list's own scroll (a tap picks: numberCombo.js). */
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: var(--theme-input-border) transparent;
+    margin: 0;
+    padding: var(--space-1);
+    list-style: none;
+    border: 1px solid var(--theme-input-border);
+    border-radius: var(--radius-md);
+    background: var(--theme-input-bg);
+    color: var(--theme-input-text);
+    box-shadow: var(--shadow-dropdown);
+    box-sizing: border-box;
+}
+
+.number-combo-list.number-combo-list--up {
+    top: auto;
+    bottom: calc(100% + var(--space-1));
+}
+
+.number-combo-option {
+    padding: var(--space-2) var(--space-3);
+    line-height: 1.5;   /* the row .number-combo-list's height counts in */
+    border-radius: var(--radius-sm);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.number-combo-option[aria-selected="true"] {
+    font-weight: 700;
+}
+
+.number-combo-option.active,
+.number-combo-option:hover {
+    background: var(--theme-button-primary-bg, var(--color-primary));
+    color: var(--theme-button-primary-text);
+}

@@ -40,13 +40,14 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, INTERVALS, LIMITS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, BREAKPOINTS } from '../core/constants.js';
+import { UI_TIMEOUTS, INTERVALS, LIMITS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, BREAKPOINTS, MEDIA_QUERIES, EVENTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { getIcon as getSvgIcon } from '../utils/icons.js';
 import { runsAsInstalledApp } from '../utils/userManualLink.js';
-import { getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
+import { getActiveRoutineId, getRoutine, getCycleMode } from '../utils/cycleMode.js';
 import { themeWordVars } from '../labels/themeWords.js';
 import { announce } from '../utils/announce.js';
+import { appShortcutText, undoShortcutText } from '../utils/keyboardNav.js';
 import { getHelpLine, setHelpLineListener, isHelpWindowOn } from './helpLineRegistry.js';
 
 // Vertical chrome above/below the task view — MUST match task-list.css
@@ -84,7 +85,7 @@ const YIELDS_TO_NEW_PLUGIN_LINE = Object.freeze(['tip', 'rotating-tip', 'mode'])
 
 const MESSAGE_RANK = Object.freeze({
     celebration: 0,   // "Cycle Complete!", "3 tasks cleared!"
-    welcome: 1,       // "Welcome to miniCycle!"
+    welcome: 1,       // "Welcome to miniCycle!" ("Welcome back to miniCycle!" for a returning user)
     followUp: 2,      // "Recurring tasks removed", right after a celebration
     mode: 3,          // a mode's description
     tip: 4,           // about what the user just touched (customizer, Focus View exit)
@@ -102,13 +103,89 @@ const LABEL_ROTATING_TIPS = Object.freeze([
         onTap: (manager) => manager.recallLastMessage(),   // "tap here" does what it says
         recallable: false                                  // or it would become "the last message"
     },
-    { id: 'drag-notifications', labelKey: 'help.tipDragNotifications' }
+    { id: 'drag-notifications', labelKey: 'help.tipDragNotifications' },
+    // How to open a task's buttons depends on the device and on Settings:
+    // the three dots when they are on, else hover with a mouse, else a long
+    // press (the same three ways the Task Timer's introduction names).
+    { id: 'task-buttons', view: 'home', labelKey: () => taskButtonsTipKey() },
+    // Press and hold shows an icon's name on a touch screen only.
+    { id: 'icon-names', labelKey: 'help.tipIconNames', when: () => !hasHoverPointer() },
+    // The search button only exists once the routine has enough tasks.
+    {
+        id: 'search',
+        view: 'home',
+        action: 'search',
+        labelKey: 'help.tipSearch',
+        when: (manager, state) => activeTaskCount(state) >= LIMITS.TASK_SEARCH_MIN_TASKS
+    },
+    // Not once the Task Timer has been added (requestedEnabled, pluginController).
+    {
+        id: 'task-timer',
+        labelKey: 'help.tipTaskTimer',
+        when: (manager, state) => state?.plugins?.taskTimer?.requestedEnabled !== true
+    },
+    // Keyboard shortcuts, where there is a mouse (and so most likely a keyboard).
+    {
+        id: 'focus-shortcut',
+        view: 'home',
+        labelKey: 'help.tipFocusShortcut',
+        vars: () => ({ focusKeys: appShortcutText('F') }),
+        when: () => hasHoverPointer()
+    },
+    {
+        id: 'undo-shortcuts',
+        labelKey: 'help.tipUndoShortcuts',
+        vars: () => ({ undoKeys: undoShortcutText('undo'), redoKeys: undoShortcutText('redo'), steps: LIMITS.UNDO_STACK }),
+        when: () => hasHoverPointer()
+    },
+    // Focus View's own tips. The Help window shows on its Routine tab.
+    { id: 'focus-move', view: 'focus', labelKey: 'help.tipFocusMove' },
+    { id: 'focus-leave', view: 'focus', labelKey: 'help.tipFocusLeave' },
+    { id: 'focus-menu', view: 'focus', labelKey: 'help.tipFocusMenu' },
+    { id: 'focus-task-tab', view: 'focus', labelKey: 'help.tipFocusTaskTab', onTap: () => openTaskTab() }
 ]);
+
+/** Open Focus View's Task tab, as a tap on its tab in the switcher does. */
+function openTaskTab() {
+    document.querySelector(DOM_SELECTORS.FOCUS_TASK_DOT)?.click();
+}
+
+/** The ids of the tips kept here, so the tips file cannot reuse one (tests). */
+export const LABEL_ROTATING_TIP_IDS = Object.freeze(LABEL_ROTATING_TIPS.map((tip) => tip.id));
+
+/** A mouse or trackpad that can hover (task buttons show on hover then). */
+function hasHoverPointer() {
+    return typeof window.matchMedia === 'function' && window.matchMedia(MEDIA_QUERIES.HOVER_POINTER).matches;
+}
+
+/**
+ * The label for "how to open a task's buttons" on this device.
+ * @returns {string}
+ */
+function taskButtonsTipKey() {
+    const settings = _deps.AppState?.get?.()?.settings || {};
+    if (settings.showThreeDots === true) return 'help.tipTaskButtonsThreeDots';
+    return hasHoverPointer() ? 'help.tipTaskButtonsHover' : 'help.tipTaskButtonsLongPress';
+}
+
+/**
+ * How many tasks the open routine has (from state, never the DOM).
+ * @param {Object|null} state
+ * @returns {number}
+ */
+function activeTaskCount(state) {
+    if (!state) return 0;
+    const routine = getRoutine(state, getActiveRoutineId(state));
+    return Array.isArray(routine?.tasks) ? routine.tasks.length : 0;
+}
 
 // Same file the loading screen and the Tips archive read (features/tipArchive.js
 // explains why it is root-absolute and outside the label system). Its
 // "helpWindow" list names the inApp lines this window also shows.
 const TIPS_URL = '/modules/labels/loading-tips.json';
+
+// The Task tab's one-time introduction (_maybeIntroduceTaskTab).
+const TASK_TAB_NOTICE_KEY = 'notice:task-tab';
 let rotatingTipPool = null;      // [{ id, tip, action? }] once loaded; [] if the file could not be read
 let rotatingTipPoolLoading = null;
 
@@ -210,6 +287,7 @@ export class HelpWindowManager {
         this._rotatingTipInterval = null;
         this._rotatingTipStart = Math.floor(Math.random() * 100);   // where this visit starts in the pool
         this._unsavedTipShows = {};   // showings not yet written to settings.helpTipShows
+        this._taskTabIntroState = null;   // null | 'queued' | 'found' (not saved yet) | 'saved'
 
         this.init();
     }
@@ -283,14 +361,18 @@ export class HelpWindowManager {
         // UI_TIMEOUTS.HELP_WELCOME; the status line is drawn when it ends.
         // (Until Dec 2026 its 3s ran from boot, behind the loading screen, and
         // the first task to draw replaced it: measured 0.06-0.13s on screen.)
-        this.currentMessage = getLabel('help.welcome');
+        // A returning user is greeted "Welcome back": the app opened on saved
+        // data, which a first run has not got yet (AppState is ready only once
+        // the first-run screen saves a routine). The owner's call, Dec 2026.
+        const welcomeKey = _deps.AppState?.isReady?.() === true ? 'help.welcomeBack' : 'help.welcome';
+        this.currentMessage = getLabel(welcomeKey);
         const welcomed = this._enqueue({
             kind: 'welcome',
             key: 'welcome',
             rank: MESSAGE_RANK.welcome,
             durationMs: UI_TIMEOUTS.HELP_WELCOME,
             sticky: true,
-            render: () => `<p>${escapeHtml(getLabel('help.welcome'))}</p>`
+            render: () => `<p>${escapeHtml(getLabel(welcomeKey))}</p>`
         });
         if (!welcomed) this._restoreConstantMessage();   // the window is switched off: keep its status line current underneath
 
@@ -525,10 +607,29 @@ export class HelpWindowManager {
         this._inputHandler = () => {
             this._lastInputAt = Date.now();
             this._saveRotatingTipShows();
+            this._saveTaskTabIntroduced();
         };
         document.addEventListener('pointerdown', this._inputHandler, true);
         document.addEventListener('keydown', this._inputHandler, true);
-        this._rotatingTipInterval = setInterval(() => this._maybeShowRotatingTip(), INTERVALS.HELP_ROTATING_TIP_CHECK);
+        this._rotatingTipInterval = setInterval(() => {
+            this._maybeIntroduceTaskTab();
+            this._maybeShowRotatingTip();
+        }, INTERVALS.HELP_ROTATING_TIP_CHECK);
+
+        // The Task tab's one-time introduction: offered when Focus View opens
+        // or the view changes, and settled when the user opens the tab.
+        this._carouselHandler = (e) => {
+            if (e.detail?.id === DOM_IDS.FOCUS_TASK_PANEL) this._taskTabFound();
+            else this._maybeIntroduceTaskTab();
+        };
+        this._focusOnHandler = () => this._maybeIntroduceTaskTab();
+        document.addEventListener(EVENTS.PANEL_CAROUSEL_CHANGED, this._carouselHandler);
+        document.addEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._focusOnHandler);
+        // The status line names the button to press, which differs between the
+        // views (_allCompleteNextStep): redraw it when the view changes.
+        this._viewChangeHandler = () => this.updateConstantMessage();
+        document.addEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._viewChangeHandler);
+        document.addEventListener(EVENTS.FOCUS_MODE_DEACTIVATED, this._viewChangeHandler);
     }
 
     // ── the status line ──────────────────────────────────────────────────────
@@ -625,11 +726,11 @@ export class HelpWindowManager {
      * What the status line reports, read from state (never from the page: the
      * page holds only what is drawn right now). Before state is ready every
      * figure is zero.
-     * @returns {{total: number, completed: number, cycleCount: number, cleared: number, isToDo: boolean, size: string}}
+     * @returns {{total: number, completed: number, cycleCount: number, cleared: number, isToDo: boolean, mode: string, size: string}}
      * @private
      */
     _statusFacts() {
-        const facts = { total: 0, completed: 0, cycleCount: 0, cleared: 0, isToDo: false, size: '' };
+        const facts = { total: 0, completed: 0, cycleCount: 0, cleared: 0, isToDo: false, mode: 'auto', size: '' };
         const routine = this._openRoutine();
         if (!routine) return facts;
 
@@ -637,6 +738,7 @@ export class HelpWindowManager {
         facts.cycleCount = routine.cycleCount || 0;
         facts.cleared = routine.clearedTasks?.totalCleared || 0;
         facts.isToDo = routine.deleteCheckedTasks === true;
+        facts.mode = getCycleMode(routine);
         // Routine size = routine data only (~ indicates estimate).
         // Undo cache deliberately excluded — it's a separate transient
         // store, and including it made this figure disagree with the
@@ -680,6 +782,26 @@ export class HelpWindowManager {
     }
 
     /**
+     * What to press when every task is checked, naming the button on screen:
+     * Home View's Complete Cycle / Clear Completed Tasks, or in Focus View its
+     * round button by its caption (one line, as its Switch Mode dialog does —
+     * focusMode._bindModeDescription). null in Auto Cycle, which resets itself.
+     * @param {string} mode - getCycleMode()
+     * @returns {string|null}
+     * @private
+     */
+    _allCompleteNextStep(mode) {
+        if (mode !== 'manual' && mode !== 'todo') return null;
+        const isToDo = mode === 'todo';
+        const inFocusView = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
+        const buttonKey = inFocusView
+            ? (isToDo ? 'focusMode.clearActionLabel' : 'focusMode.cycleActionLabel')
+            : (isToDo ? 'action.clearCompletedTasks' : 'action.completeCycle');
+        const button = getLabel(buttonKey).replace(/\s*\n\s*/g, ' ');
+        return getLabel(isToDo ? 'help.allCompleteNextTodo' : 'help.allCompleteNextCycle', { vars: themeWordVars({ button }) });
+    }
+
+    /**
      * Build the parts of the current status message.
      * Returns a structured object so the renderer can wrap the leading
      * icon and the storage-size suffix in their own spans (used by
@@ -687,7 +809,7 @@ export class HelpWindowManager {
      * @returns {{icon: string, body: string, cta: string, ctaIcon?: string, size: string}}
      */
     getCurrentStatusMessage() {
-        const { total: totalTasks, completed: completedTasks, cycleCount, cleared: clearedTasksCount, isToDo: isToDoMode, size: routineSize } = this._statusFacts();
+        const { total: totalTasks, completed: completedTasks, cycleCount, cleared: clearedTasksCount, isToDo: isToDoMode, mode, size: routineSize } = this._statusFacts();
         const remaining = totalTasks - completedTasks;
 
         // Mode-aware progress text: show cleared tasks in To-Do mode, cycles in other modes
@@ -713,7 +835,18 @@ export class HelpWindowManager {
         }
 
         if (remaining === 0 && totalTasks > 0) {
-            return { icon: 'trophy', body: getLabel('help.allComplete', { vars: themeWordVars() }), cta: progressText, ctaIcon: progressIcon, size: routineSize };
+            // Manual Cycle and To-Do wait for a press: say which, in place of
+            // the progress count (Dec 2026 review: "All tasks complete! • 3
+            // cycles completed" left the next step to be found). Auto Cycle
+            // resets by itself and keeps the count.
+            const nextStep = this._allCompleteNextStep(mode);
+            return {
+                icon: 'trophy',
+                body: getLabel('help.allComplete', { vars: themeWordVars() }),
+                cta: nextStep || progressText,
+                ctaIcon: nextStep ? (mode === 'todo' ? 'broom' : 'mode-auto') : progressIcon,
+                size: routineSize
+            };
         }
 
         const remainingText = getLabel('help.tasksRemaining', { vars: { remaining, taskWord: getLabel('noun.task', { count: remaining }) } });
@@ -1273,7 +1406,7 @@ export class HelpWindowManager {
         appState.update((state) => {
             if (!state.settings) return;
             state.settings.customizerOpenCount = (state.settings.customizerOpenCount || 0) + 1;
-        });
+        }, false, { system: true });
     }
 
     /**
@@ -1333,12 +1466,13 @@ export class HelpWindowManager {
     /**
      * The shape shared by one-line tips: an optional icon, the label's text.
      * @param {string} labelKey - getLabel() key of the tip text
-     * @param {{icon?: string|null, text?: string|null}} [opts] - an ICONS name
-     *   in front of the text; plain text to show instead of a label (escaped)
+     * @param {{icon?: string|null, text?: string|null, vars?: Object|null}} [opts] - an ICONS name
+     *   in front of the text; plain text to show instead of a label (escaped);
+     *   more label vars (app text and numbers only, never user text)
      * @returns {HelpMessage}
      * @private
      */
-    _tipMessage(labelKey, { icon = null, text = null } = {}) {
+    _tipMessage(labelKey, { icon = null, text = null, vars = null } = {}) {
         return {
             kind: 'tip',
             key: `tip:${labelKey || text}`,
@@ -1352,7 +1486,8 @@ export class HelpWindowManager {
             render: () => {
                 // Tips may name the theme's words; those vars are label / theme
                 // text, never user text. Text from the tips file is escaped.
-                const tipText = text !== null ? escapeHtml(text) : getLabel(labelKey, { vars: themeWordVars() });
+                // `vars` are key names and numbers from the app, never user text.
+                const tipText = text !== null ? escapeHtml(text) : getLabel(labelKey, { vars: themeWordVars(vars || {}) });
                 const iconSvg = icon ? getSvgIcon(icon) : '';
                 const iconHtml = iconSvg ? `<span class="icon help-window-icon" aria-hidden="true">${iconSvg}</span> ` : '';
                 return `
@@ -1482,7 +1617,10 @@ export class HelpWindowManager {
         const shown = (id) => count(saved, id) + count(unsaved, id);
         const inFocusView = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
 
-        const all = LABEL_ROTATING_TIPS.filter((tip) => !tip.when || tip.when(this))
+        // A tip with a `view` shows only there; one with none, in both views.
+        const state = _deps.AppState?.get?.() || null;
+        const view = inFocusView ? 'focus' : 'home';
+        const all = LABEL_ROTATING_TIPS.filter((tip) => (!tip.view || tip.view === view) && (!tip.when || tip.when(this, state)))
             .concat(inFocusView ? [] : (rotatingTipPool || []));
         const open = all.filter((tip) => shown(tip.id) < LIMITS.HELP_ROTATING_TIP_MAX_SHOWS &&
             !(tip.action && count(uses, tip.action) >= LIMITS.HELP_ROTATING_TIP_RETIRE_USES));
@@ -1516,7 +1654,13 @@ export class HelpWindowManager {
         if (!tip) return false;
 
         this._lastRotatingTipAt = now;
-        const message = this._tipMessage(tip.labelKey || null, { icon: 'lightbulb', text: tip.labelKey ? null : tip.tip });
+        // A label tip may pick its label for this device, and fill in keys.
+        const labelKey = typeof tip.labelKey === 'function' ? tip.labelKey(this) : (tip.labelKey || null);
+        const message = this._tipMessage(labelKey, {
+            icon: 'lightbulb',
+            text: labelKey ? null : tip.tip,
+            vars: typeof tip.vars === 'function' ? tip.vars() : null
+        });
         return this._enqueue(Object.assign(message, {
             kind: 'rotating-tip',
             key: `rotating:${tip.id}`,
@@ -1569,7 +1713,79 @@ export class HelpWindowManager {
                 shows[id] = before + unsaved[id];
             });
             state.settings.helpTipShows = shows;
-        });
+        }, false, { system: true });
+    }
+
+    // ── the Task tab's introduction ──────────────────────────────────────────
+
+    /**
+     * Say once that Focus View's Task tab exists. Nothing pointed at it: it
+     * appears only after the first-run introduction, whose slides cannot name
+     * a tab that is not there yet (Dec 2026). Offered the first time the tab
+     * is there (Focus View, the introduction over) and never again once seen,
+     * or once the user has opened the tab themselves. A tap opens the tab.
+     * @returns {boolean} true if it was queued
+     * @private
+     */
+    _maybeIntroduceTaskTab() {
+        if (this._taskTabIntroState) return false;   // queued, or settled this visit
+        const appState = _deps.AppState;
+        if (!appState || typeof appState.isReady !== 'function' || !appState.isReady()) return false;
+        if (appState.get()?.settings?.taskTabIntroduced === true) return false;
+        const body = document.body.classList;
+        if (!body.contains(DOM_CLASSES.FOCUS_MODE)) return false;
+        if (body.contains(DOM_CLASSES.FIRST_RUN_WELCOME_ACTIVE) || body.contains(DOM_CLASSES.ONBOARDING_ACTIVE)) return false;
+        // The first run's Focus View notice is still up: one thing talking at a
+        // time (Dec 2026, the owner's call). Not settled — the periodic check
+        // offers it again once the notice has gone.
+        if (document.querySelector(DOM_SELECTORS.FOCUS_FIRST_RUN_NOTICE)) return false;
+        if (!document.querySelector(DOM_SELECTORS.FOCUS_TASK_DOT)) return false;
+
+        this._taskTabIntroState = 'queued';
+        return this._enqueue(Object.assign(this._tipMessage('help.noticeTaskTab', { icon: 'lightbulb' }), {
+            kind: 'notice',
+            key: TASK_TAB_NOTICE_KEY,
+            rank: MESSAGE_RANK.notice,
+            durationMs: UI_TIMEOUTS.HELP_NOTICE,
+            maxWaitMs: 0,              // waits as long as it takes to be seen
+            waits: true,
+            replacesSameRank: false,
+            requeue: true,
+            routineBound: false,
+            toastFallback: () => getLabel('help.noticeTaskTab', { vars: themeWordVars() }),
+            onSeen: () => this._taskTabFound(),
+            onTap: () => { this.dismissMessage(); openTaskTab(); }
+        }));
+    }
+
+    /**
+     * The Task tab no longer needs introducing: the notice was seen, or the
+     * user opened the tab. Drops a notice still waiting. The flag is saved on
+     * the user's next tap or key press, not now: this can happen while the app
+     * sits idle, and an idle app must not save (see _recordRotatingTipShown).
+     * @returns {void}
+     * @private
+     */
+    _taskTabFound() {
+        if (this._taskTabIntroState === 'found' || this._taskTabIntroState === 'saved') return;
+        const wasQueued = this._taskTabIntroState === 'queued';
+        this._taskTabIntroState = 'found';
+        if (!wasQueued) return;
+        this._queue = this._queue.filter((message) => message.key !== TASK_TAB_NOTICE_KEY);
+        if (this._active?.key === TASK_TAB_NOTICE_KEY && this._active.seen !== true) this.dismissMessage();
+    }
+
+    /** Write settings.taskTabIntroduced once it has been found (system write). @private */
+    _saveTaskTabIntroduced() {
+        if (this._taskTabIntroState !== 'found') return;
+        const appState = _deps.AppState;
+        if (!appState || typeof appState.update !== 'function' ||
+            typeof appState.isReady !== 'function' || !appState.isReady()) return;
+        this._taskTabIntroState = 'saved';
+        if (appState.get()?.settings?.taskTabIntroduced === true) return;
+        appState.update((state) => {
+            if (state.settings) state.settings.taskTabIntroduced = true;
+        }, false, { system: true });
     }
 
     // ── teardown ─────────────────────────────────────────────────────────────
@@ -1626,6 +1842,19 @@ export class HelpWindowManager {
             document.removeEventListener('pointerdown', this._inputHandler, true);
             document.removeEventListener('keydown', this._inputHandler, true);
             this._inputHandler = null;
+        }
+        if (this._carouselHandler) {
+            document.removeEventListener(EVENTS.PANEL_CAROUSEL_CHANGED, this._carouselHandler);
+            this._carouselHandler = null;
+        }
+        if (this._viewChangeHandler) {
+            document.removeEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._viewChangeHandler);
+            document.removeEventListener(EVENTS.FOCUS_MODE_DEACTIVATED, this._viewChangeHandler);
+            this._viewChangeHandler = null;
+        }
+        if (this._focusOnHandler) {
+            document.removeEventListener(EVENTS.FOCUS_MODE_ACTIVATED, this._focusOnHandler);
+            this._focusOnHandler = null;
         }
         if (this._activateHandler) {
             this.helpWindow?.removeEventListener('click', this._activateHandler);

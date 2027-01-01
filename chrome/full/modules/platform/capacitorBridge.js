@@ -434,6 +434,54 @@ export async function scheduleNativeDueDateNotifications({ items, maxCount }) {
     }
 }
 
+// A plugin's one scheduled notice (Task Timer: "Time's up" at the moment a
+// countdown reaches zero), kept apart from the reminder series and the
+// due-day notices so replacing one never touches the others.
+const PLUGIN_NOTICE_ID = 300001; // reserved id for the plugin notice
+
+/**
+ * Cancel the pending plugin notice.
+ * @returns {Promise<boolean>} true if handled natively; false off-native.
+ */
+export async function cancelNativePluginNotice() {
+    const LocalNotifications = getPlugin('LocalNotifications');
+    if (!LocalNotifications) return false;
+    try {
+        await LocalNotifications.cancel({ notifications: [{ id: PLUGIN_NOTICE_ID }] });
+        return true;
+    } catch (e) {
+        console.warn('[capacitorBridge] cancel plugin notice failed:', e);
+        return false;
+    }
+}
+
+/**
+ * Replace the pending plugin notice with one at `at`. Nothing is scheduled
+ * without the notification permission, or for a moment already past.
+ * @param {Object} opts
+ * @param {number} opts.at - epoch ms
+ * @param {string} opts.title
+ * @param {string} opts.body
+ * @returns {Promise<boolean>} true if scheduled natively; false otherwise.
+ */
+export async function scheduleNativePluginNotice({ at, title, body }) {
+    const LocalNotifications = getPlugin('LocalNotifications');
+    if (!LocalNotifications) return false;
+    try {
+        const perm = await checkNotificationPermission();
+        if (perm !== 'granted') return false;
+        await cancelNativePluginNotice();
+        if (!(at > Date.now())) return true;
+        await LocalNotifications.schedule({ notifications: [{
+            id: PLUGIN_NOTICE_ID, title, body, schedule: { at: new Date(at), allowWhileIdle: true }
+        }] });
+        return true;
+    } catch (e) {
+        console.warn('[capacitorBridge] schedule plugin notice failed:', e);
+        return false;
+    }
+}
+
 // ── 3. file share / export (.mcyc) ────────────────────────────────────────────
 
 /**

@@ -17,7 +17,8 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, FREQUENCY_MS, LIMITS, DEFAULT_REMINDERS, SYSTEM_NOTIFICATIONS } from '../core/constants.js';
+import { UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, DATA_SELECTORS, FREQUENCY_MS, LIMITS, DEFAULT_REMINDERS, SYSTEM_NOTIFICATIONS } from '../core/constants.js';
+import { DEFAULT_TASK_OPTION_BUTTONS } from '../utils/globalUtils.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { isClickOnNotification, restoreFocusAfterClose, installDialogTabWrap } from '../ui/modalUtils.js';
 import { isDesktopApp } from '../platform/desktopBridge.js';
@@ -33,6 +34,7 @@ import {
 import { postSystemNotification } from '../utils/systemNotifications.js';
 import { getActiveRoutine, getActiveRoutineId, getRoutine } from '../utils/cycleMode.js';
 import { syncTemplateFromTask } from '../recurring/recurringTemplate.js';
+import { formatTimeOfDay } from '../utils/timeFormat.js';
 import {
     isNativeApp,
     requestNotificationPermission,
@@ -40,6 +42,13 @@ import {
     scheduleNativeReminderSeries,
     cancelNativeReminderSeries
 } from '../platform/capacitorBridge.js';
+
+/** A stored reminder unit (FREQUENCY_MS key) → its counted word's label key. */
+const FREQUENCY_UNIT_LABEL_KEYS = Object.freeze({
+    minutes: 'reminders.nextMinuteUnit',
+    hours: 'reminders.nextHourUnit',
+    days: 'reminders.nextDayUnit'
+});
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP (using diBase.js)
@@ -58,7 +67,11 @@ const di = createDIModule('Reminders', {
     showConfirmationModal: optional(null),
     hideMainMenu: optional(null),
     trackAction: optional(null),
-    showRemindersTourNotification: optional(null)
+    showRemindersTourNotification: optional(null),
+    // Accessor for the plugin controller (other/pluginController.js), a later
+    // phase: read only when the modal opens, for the line under the
+    // notifications switch naming an added plugin's notices (Task Timer).
+    pluginController: optional(null)
 });
 
 // Late-binding deps via Proxy
@@ -126,6 +139,8 @@ export class MiniCycleReminders {
             hideMainMenu: _deps.hideMainMenu,
             trackAction: _deps.trackAction,
             showRemindersTourNotification: _deps.showRemindersTourNotification,
+            // An accessor (call it): the controller is a later phase.
+            pluginController: _deps.pluginController,
             ...this._constructorDeps
         };
     }
@@ -298,8 +313,8 @@ export class MiniCycleReminders {
             return getLabel('reminders.nextIn', { vars: { count, unit: getLabel('reminders.nextHourUnit', { count }) } });
         }
         const next = new Date(nextTime);
-        // The device's own 12/24-hour clock, like every other time in the app.
-        const time = next.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        // The Time Format setting's clock, like every other time in the app.
+        const time = formatTimeOfDay(next);
         const tomorrow = new Date(now);
         tomorrow.setDate(tomorrow.getDate() + 1);
         if (next.toDateString() === tomorrow.toDateString()) {
@@ -401,29 +416,8 @@ export class MiniCycleReminders {
         // Fix #30: autoSaveReminders is async, must await to get actual boolean
         const globalReminderState = await this.autoSaveReminders();
 
-        // ✅ Sync with customizer modal if it's open
-        const customizerModal = document.getElementById(DOM_IDS.TASK_OPTIONS_CUSTOMIZER_MODAL);
-        if (customizerModal) {
-            const remindersCheckbox = customizerModal.querySelector('[data-option="reminders"]');
-            if (remindersCheckbox) {
-                remindersCheckbox.checked = isEnabled;
-            }
-        }
-
-        // ✅ Update cycle's taskOptionButtons.reminders setting
-        const AppState = typeof this.deps.AppState === 'function' ? this.deps.AppState() : this.deps.AppState;
-        if (AppState?.update && AppState?.get) {
-            const state = AppState.get();
-            const activeCycleId = getActiveRoutineId(state);
-            if (activeCycleId && getRoutine(state, activeCycleId)) {
-                AppState.update(s => {
-                    if (!getRoutine(s, activeCycleId).taskOptionButtons) {
-                        getRoutine(s, activeCycleId).taskOptionButtons = {};
-                    }
-                    getRoutine(s, activeCycleId).taskOptionButtons.reminders = isEnabled;
-                });
-            }
-        }
+        // The bell button follows the switch, on the open routine's tasks.
+        await this.setTaskOptionButton('reminders', isEnabled);
 
         // Update the 🔔 task buttons
         this.updateReminderButtons();
@@ -434,19 +428,71 @@ export class MiniCycleReminders {
             refreshTaskListUI();
         }
 
-        // Start or stop reminders
+        // Start or stop reminders. The notices say what changed on the tasks
+        // and that due dates do not depend on it (notify.reminderEnabled).
         if (globalReminderState) {
             if (!wasEnabled) {
-                this.deps.showNotification(getLabel('notify.reminderEnabled'), "success", UI_TIMEOUTS.NOTIFICATION_MEDIUM, { icon: 'bell' });
+                this.deps.showNotification(getLabel('notify.reminderEnabled'), "success", UI_TIMEOUTS.NOTIFICATION_EXTENDED, { icon: 'bell' });
             }
             setTimeout(() => this.startReminders(), UI_TIMEOUTS.ANIMATION_SHORT);
         } else {
             if (wasEnabled) {
-                this.deps.showNotification(getLabel('notify.reminderDisabled'), "error", UI_TIMEOUTS.NOTIFICATION_MEDIUM, { icon: 'bell' });
+                this.deps.showNotification(getLabel('notify.reminderDisabled'), "info", UI_TIMEOUTS.NOTIFICATION_EXTENDED, { icon: 'bell' });
             }
             this.stopReminders();
         }
 
+    }
+
+    /**
+     * Show or hide one built-in button on the open routine's tasks
+     * (routine.taskOptionButtons), keep the customizer's checkbox in step if it
+     * is open, and redraw the list. A routine that never customised its
+     * buttons starts from DEFAULT_TASK_OPTION_BUTTONS: the customizer reads the
+     * object whole, so one holding only this key showed the others unchecked.
+     * @param {string} key - e.g. 'reminders', 'dueDate'
+     * @param {boolean} visible
+     * @returns {Promise<boolean>} True when the button's visibility changed
+     */
+    async setTaskOptionButton(key, visible) {
+        const AppState = typeof this.deps.AppState === 'function' ? this.deps.AppState() : this.deps.AppState;
+        const state = AppState?.get?.();
+        const routineId = state ? getActiveRoutineId(state) : null;
+        const routine = routineId ? getRoutine(state, routineId) : null;
+        if (!routine) return false;
+        const current = routine.taskOptionButtons || DEFAULT_TASK_OPTION_BUTTONS;
+        const changed = (current[key] === true) !== visible;
+        if (changed) {
+            await AppState.update(s => {
+                const r = getRoutine(s, routineId);
+                if (!r) return;
+                r.taskOptionButtons = { ...DEFAULT_TASK_OPTION_BUTTONS, ...(r.taskOptionButtons || {}), [key]: visible };
+            }, true);
+        }
+        const customizer = this.deps.getElementById(DOM_IDS.TASK_OPTIONS_CUSTOMIZER_MODAL);
+        const checkbox = customizer?.querySelector(DATA_SELECTORS.taskOptionCheckbox(key));
+        if (checkbox) checkbox.checked = visible;
+        if (changed) this.deps.refreshTaskListUI?.();
+        return changed;
+    }
+
+    /**
+     * Enable Due Date Notifications was switched. On: the due-date button is
+     * put on the open routine's tasks too, so the switch is never a dead end
+     * (dates are set with that button). Off: the button and the dates stay;
+     * due dates are useful without notices (overdue marks, sort, filter).
+     * Either way a notice says what changed, and that reminders are not
+     * needed (Dec 2026).
+     * @param {boolean} isOn
+     * @returns {Promise<void>}
+     */
+    async handleDueDateNoticesToggle(isOn) {
+        const saved = await this.updateReminderSettings({ dueDatesReminders: isOn });
+        if (!saved) return;
+        const buttonAdded = isOn && await this.setTaskOptionButton('dueDate', true);
+        const key = !isOn ? 'notify.dueDateNoticesOff'
+            : buttonAdded ? 'notify.dueDateNoticesOnButtonAdded' : 'notify.dueDateNoticesOn';
+        this.deps.showNotification?.(getLabel(key), isOn ? 'success' : 'info', UI_TIMEOUTS.NOTIFICATION_EXTENDED, { icon: 'calendar-alt' });
     }
 
     /**
@@ -625,6 +671,37 @@ export class MiniCycleReminders {
     /**
      * Load reminder settings from storage and update UI
      */
+    /**
+     * The line under the notifications switch that says what else it covers:
+     * an added plugin that posts system notifications (its catalog
+     * systemNoticeNoteKey — Task Timer's Timer at 0:00), which follow this
+     * switch (basicPluginSystem.scheduleSystemNotice). Hidden while none is
+     * added. Called when the modal opens.
+     */
+    syncPluginNoticeNote() {
+        const note = this.deps.getElementById(DOM_IDS.REMINDERS_TIMER_NOTE);
+        if (!note) return;
+        const controller = this.deps.pluginController?.();
+        const routineId = getActiveRoutineId(this._state());
+        const keys = controller
+            ? controller.listPlugins(routineId).filter(p => p.added && p.systemNoticeNoteKey).map(p => p.systemNoticeNoteKey)
+            : [];
+        note.textContent = keys.map(key => getLabel(key)).join(' ');
+        note.hidden = keys.length === 0;
+    }
+
+    /**
+     * The line under the due-date switch: turning it on also adds the
+     * due-date button to the routine's tasks (Dec 2026 — "Enable Due Date
+     * Notifications" reads as a notification setting only). Set when the
+     * modal opens, not once at setup, so the theme's word for tasks follows
+     * the routine that is open now.
+     */
+    syncDueDatesButtonNote() {
+        const note = this.deps.getElementById(DOM_IDS.DUE_DATES_BUTTON_NOTE);
+        if (note) note.textContent = getLabel('reminders.dueDatesButtonNote');
+    }
+
     async loadRemindersSettings() {
 
         // Wait for core systems (DI-pure)
@@ -701,6 +778,8 @@ export class MiniCycleReminders {
             // Show/hide reminder buttons on load
             this.updateReminderButtons();
             this.renderNextReminderSummary();
+            this.syncPluginNoticeNote();
+            this.syncDueDatesButtonNote();
 
         } finally {
             // `toggle` on <details> is queued as a task, so it lands AFTER this
@@ -1162,10 +1241,15 @@ export class MiniCycleReminders {
                 let notificationType;
                 let actionLabel;
                 if (remindersGloballyEnabled) {
-                    const freq = reminderSettings.frequencyValue || 0;
-                    const unit = reminderSettings.frequencyUnit || 'hours';
+                    const freq = Number(reminderSettings.frequencyValue) || 0;
+                    // The unit as a word for that number ("1 minute", "2 minutes"):
+                    // the stored key is always plural, and was written as is
+                    // ("Every 1 minutes") until Dec 2026.
+                    const unitKey = Object.prototype.hasOwnProperty.call(FREQUENCY_UNIT_LABEL_KEYS, reminderSettings.frequencyUnit)
+                        ? FREQUENCY_UNIT_LABEL_KEYS[reminderSettings.frequencyUnit]
+                        : FREQUENCY_UNIT_LABEL_KEYS.hours;
                     const settingsText = freq > 0
-                        ? getLabel('notify.reminderEveryFrequency', { vars: { freq, unit } })
+                        ? getLabel('notify.reminderEveryFrequency', { vars: { freq, unit: getLabel(unitKey, { count: freq }) } })
                         : getLabel('notify.reminderCustomSettings');
                     const messageKey = autoEnabled ? 'notify.reminderAutoEnabled' : 'notify.reminderEnabledWithSettings';
                     message = getLabel(messageKey, { vars: { settings: settingsText } });
@@ -1312,7 +1396,7 @@ export class MiniCycleReminders {
         if (dueDatesReminders) {
             replaceStoredEventListener(dueDatesReminders, "change", "__miniCycleRemindersDueDatesChangeHandler", async () => {
                 if (this._hydratingSettings) return;
-                await this.updateReminderSettings({ dueDatesReminders: dueDatesReminders.checked });
+                await this.handleDueDateNoticesToggle(dueDatesReminders.checked);
             });
         }
 
@@ -1595,9 +1679,8 @@ export class MiniCycleReminders {
         if (bellNote) bellNote.textContent = getLabel('reminders.bellNote');
         // "Browser" vs "System" notifications is a platform variant of the label;
         // the HTML carries the web wording as its fallback.
-        const browserLabel = this.deps.getElementById(DOM_IDS.BROWSER_NOTIFICATIONS)?.closest('label');
-        const labelText = browserLabel && [...browserLabel.childNodes].reverse().find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
-        if (labelText) labelText.textContent = ` ${getLabel('reminders.browserNotifications')}\n`;
+        const browserName = this.deps.getElementById(DOM_IDS.BROWSER_NOTIFICATIONS_NAME);
+        if (browserName) browserName.textContent = getLabel('reminders.browserNotifications');
         const privacyText = this.deps.getElementById(DOM_IDS.PRIVACY_NOTICE_TEXT);
         if (privacyText) privacyText.textContent = getLabel('reminders.privacyNotice');
         const dueNote = this.deps.getElementById(DOM_IDS.DUE_DATES_NOTE);

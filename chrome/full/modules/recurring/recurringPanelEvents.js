@@ -221,7 +221,10 @@ export function setupYearlyDayDelegation(deps, state, callbacks) {
         const isNowSelected = dayBox.classList.contains(DOM_CLASSES.SELECTED);
 
         // Get current state
-        const applyToAll = deps.getElementById(DOM_IDS.YEARLY_APPLY_ALL)?.checked || false;
+        // The real checkbox (yearly-apply-days-to-all). Until Dec 2026 this read
+        // an id no element has, so with "apply to all months" ticked a day was
+        // filed under one month while the builder saved the empty shared list.
+        const applyToAll = deps.getElementById(DOM_IDS.YEARLY_APPLY_DAYS_TO_ALL)?.checked || false;
         const monthNumber = parseInt(deps.getElementById(DOM_IDS.YEARLY_MONTH_SELECT)?.value);
         const activeMonths = callbacks.getSelectedYearlyMonths();
 

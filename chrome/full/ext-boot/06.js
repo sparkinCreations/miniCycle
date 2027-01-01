@@ -49,7 +49,19 @@
       // Silently fail - accessibility settings will be applied later by JS
     }
 
-    // 3. Custom app background — only set when a custom color is saved, so the
+    // 3. Time Format — so the first render writes times the way the user chose
+    //    (utils/timeFormat.js reads data-time-format). Absent or unknown means
+    //    Automatic: the device's own clock. Values are TIME_FORMAT in constants.js.
+    try {
+      var timeFormat = settings && settings.timeFormat;
+      if (timeFormat === '12h' || timeFormat === '24h') {
+        root.setAttribute('data-time-format', timeFormat);
+      }
+    } catch (e) {
+      // Silently fail - settingsUIManager applies it once the app has loaded
+    }
+
+    // 4. Custom app background — only set when a custom color is saved, so the
     //    default gradient survives.
     try {
       var customAppBg = settings && settings.customColors && settings.customColors.appBg;

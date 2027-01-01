@@ -540,10 +540,30 @@
      than its neighbours (Plugins rows in Customize Task Buttons, Dec 2026). */
   --btn-touch-target: 44px;
   --btn-compact-height: 32px;
+  /* The on/off switch (.toggle-switch, settings.css) and the indent that lines
+     a note up with the name beside it: the switch, then the row's gap. A note
+     that is not inside the row (the Reminders window's) uses the indent. */
+  --toggle-switch-width: 44px;
+  --toggle-row-indent: calc(var(--toggle-switch-width) + var(--space-3));
+  /* The switch is iPhone-style (the owner's call, Dec 2026): a white knob in
+     both states; off is a filled grey track, on the action colour. The off
+     track must stand out from the window it sits on (WCAG 1.4.11, 3:1): until
+     Dec 2026 it was a pale grey, 1.17:1 on the light glass and 2.13:1 in dark
+     mode. Both are translucent so they keep 3:1 on whatever modal colour a
+     theme sets; dark-mode.css has the dark values. --toggle-edge outlines the
+     ON track, whose blue alone read 2.79:1 on the light glass. */
+  --toggle-off-track: var(--color-black-a55);
+  --toggle-edge: var(--color-black-a55);
   /* A round icon-only button drawn smaller than the touch target (.btn-icon
      sized with --btn-icon-size); the tap area stays --btn-touch-target. The
      Task panel's play / pause beside the time (Dec 2026). */
   --btn-icon-size-small: 36px;
+  /* A control on a task ROW's notes line, under the task's name (Task
+     Timer's play / pause and Edit timer): drawn about the height of the
+     line's text, so the line does not outweigh the name above it (the
+     owner's call, Dec 2026: 36px and 32px read too big). The tap area stays
+     --btn-touch-target. */
+  --btn-row-control-size: 28px;
 
   /* A task row's checkbox (task-list.css) and where the task's text starts
      after it: the lines under the text (the due date, plugin notes) are set in
@@ -555,6 +575,9 @@
   --task-checkbox-margin-left: var(--space-1);
   --task-checkbox-margin-right: var(--space-2-5);
   --task-content-gap: var(--space-2-5);
+  /* The ⋯ button's column at a task's right edge (task-options.css), which
+     the notes line under the name keeps clear of (task-list.css). */
+  --task-three-dots-width: 44px;
   --task-text-indent: calc(var(--task-checkbox-margin-left) + var(--task-checkbox-size) + var(--task-checkbox-margin-right) + var(--task-content-gap));
 
   /* ═══════════════════════════════════════════════════════════════════════════
@@ -571,6 +594,18 @@
   --font-size-xl: calc(var(--font-size-base) + 4px);
   --font-size-2xl: calc(var(--font-size-base) + 8px);
   --font-size-3xl: calc(var(--font-size-base) + 14px);
+
+  /* What sits in a task's option tabs (the half-circle buttons). Fixed, NOT
+     --font-size-*: the 32px / 40px tabs do not grow with Font Size, so what
+     is in them must not either (Dec 2026: the Task Timer's icons and the +/-
+     spilled out of theirs). */
+  --task-option-icon: 14px;               /* every option's icon, and the +/- */
+  --task-option-mark-icon: 13px;          /* a two-icon tab's first: the Task Timer's clock / hourglass */
+  --task-option-mark-action-icon: 10px;   /* …and its second: play / pause */
+  /* The Focus View Task panel's plugin buttons, 28px tall (--btn-row-control-size): */
+  --focus-task-mark-icon: 16px;           /* the Stopwatch pill's clock */
+  --focus-task-mark-action-icon: 12px;    /* …and its play */
+  --focus-task-round-icon: 16px;          /* a lone icon in its circle (Add timer's hourglass), with room around it */
 
   --font-weight-normal: 400;
   --font-weight-medium: 500;
@@ -610,6 +645,13 @@
   /* Complete Cycle / Clear button glyph on press (Nov 2026) */
   --anim-action-spin: 600ms;     /* cycle arrows: one turn */
   --anim-action-sweep: 750ms;    /* 🧹 broom: two strokes, settling */
+
+  /* Cycle complete (Dec 2026): the green check badge's bounce, and Focus View's
+     Task card glowing green while it shows the finished cycle's summary. Both
+     0 under reduced motion: the badge then shows still, the card keeps a still
+     green edge (focus-task-panel.css). */
+  --anim-celebration-bounce: 1.5s;
+  --anim-card-glow: 1400ms;
 
   /* Badge loop-animation durations (slower, used while hovering / tap-holding) */
   --anim-badge-flicker-loop: 1200ms;
@@ -1279,6 +1321,8 @@
     --anim-badge-sweep: 0ms;
     --anim-action-spin: 0ms;
     --anim-action-sweep: 0ms;
+    --anim-celebration-bounce: 0ms;
+    --anim-card-glow: 0ms;
     --anim-badge-shine: 0ms;
     --anim-badge-flicker-loop: 0ms;
     --anim-badge-flex-loop: 0ms;
@@ -1308,6 +1352,8 @@ html.reduced-motion {
     --anim-badge-sweep: 0ms;
     --anim-action-spin: 0ms;
     --anim-action-sweep: 0ms;
+    --anim-celebration-bounce: 0ms;
+    --anim-card-glow: 0ms;
     --anim-badge-shine: 0ms;
     --anim-badge-flicker-loop: 0ms;
     --anim-badge-flex-loop: 0ms;

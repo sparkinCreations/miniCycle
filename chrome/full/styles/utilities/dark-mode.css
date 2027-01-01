@@ -13,6 +13,8 @@
 
 html.dark-mode,
 body.dark-mode {
+    --toggle-off-track: var(--color-white-a45);  /* the off switch's track (variables.css) */
+    --toggle-edge: var(--color-white-a60);       /* the on switch's outline */
     --footer-text-contrast: #ffffff;
     /* The side panels (Help, Recently Used) are dark here: their default text is white. */
     --help-window-text: var(--panel-text-default);
@@ -40,6 +42,17 @@ body.dark-mode {
     /* Panel overrides (help window + quick actions) */
     --pref-panel-bg: rgba(61, 61, 64, 0.85);
     --pref-panel-border: rgba(255, 255, 255, 0.2);
+}
+
+/* Date and time boxes: the browser draws their calendar / clock icon and
+   their pop-up itself, black unless told the box is dark — a black icon on
+   the dark field (the owner's catch, Dec 2026). Only these, not every
+   control: color-scheme on the body would also restyle checkboxes and
+   scrollbars. */
+body.dark-mode input[type="date"],
+body.dark-mode input[type="time"],
+body.dark-mode input[type="datetime-local"] {
+    color-scheme: dark;
 }
 
 /* =============================================================================
@@ -704,6 +717,29 @@ body.dark-mode .onboarding-content h2 {
     color: var(--dark-onboarding-heading);
 }
 
+body.dark-mode .onboarding-content {
+    --onboarding-muted-text: var(--theme-text-muted);
+}
+
+/* Step 3's tour picture draws the real info notification, so it takes the
+   same dark fill (.notification.info above). */
+body.dark-mode .tour-anim-bar {
+    fill: var(--dark-info-bg);
+}
+
+/* The step 2 demo cards (the animation and "Try it yourself!") are small task
+   lists (onboarding.css): their edges and row lines follow dark task rows
+   too, not the light --theme-border. */
+body.dark-mode .onboarding-cycle-animation,
+body.dark-mode .cycle-demo,
+body.dark-mode .cycle-demo-task:not(:last-of-type) {
+    border-color: var(--theme-task-border);
+}
+
+body.dark-mode .cycle-anim-divider {
+    stroke: var(--theme-task-border);
+}
+
 /* =============================================================================
    DARK MODE RECURRING
    ============================================================================= */
@@ -786,7 +822,6 @@ body.dark-mode .undo-redo-btn:hover {
 body.dark-mode .recurring-task-item,
 body.dark-mode #recurring-summary-preview,
 body.dark-mode .summary-label,
-body.dark-mode #recurring-settings-panel,
 body.dark-mode .weekly-day-box,
 body.dark-mode .biweekly-day-box,
 body.dark-mode .monthly-day-box,
@@ -832,23 +867,15 @@ body.dark-mode .next-occurrence-text {
 }
 
 /* Add Task to Recurring button + panel section */
-body.dark-mode .add-recurring-task-btn {
-    background: var(--color-white-a8);
-    border-color: var(--overlay-white-light);
-    color: var(--dark-text-light);
-}
-
-body.dark-mode .add-recurring-task-btn:hover {
-    background: var(--color-white-a14);
-    border-color: var(--color-white-a30);
-}
 
 body.dark-mode .available-tasks-list {
     background: var(--dark-surface-secondary);
     border-color: var(--dark-button-hover-bg);
 }
 
-body.dark-mode .recurring-remove-btn {
+/* Pause beside it too: it stayed black on the dark row until Dec 2026. */
+body.dark-mode .recurring-remove-btn,
+body.dark-mode .recurring-pause-btn {
     color: var(--dark-text-light);
 }
 
@@ -857,20 +884,28 @@ body.dark-mode .recurring-task-item.selected .recurring-task-text {
 }
 
 /* Not the generic dark .selected: its light green under this row's white
-   text read 2.1:1 (Dec 2026). A green tint, as the Add Task list uses. */
+   text read 2.1:1 (Dec 2026). A blue tint, as the chosen backup has (and the
+   light row's pale blue): green means done. */
 body.dark-mode .recurring-task-item.selected {
-    background-color: var(--color-green-4caf50-a15);
-    border-color: var(--color-success);
+    background-color: var(--color-blue-007bff-a10);
+    border-color: var(--color-accent);
 }
 
-body.dark-mode .toggle-check-btn {
+/* The settings form's window: a lighter panel on the dark glass, clear edge. */
+body.dark-mode #recurring-settings-panel {
     background: var(--color-white-a8);
-    color: var(--dark-text-light);
-    border-color: var(--overlay-white-light);
+    border-color: var(--color-white-a14);
 }
 
-body.dark-mode .toggle-check-btn:hover {
-    background: var(--color-white-a14);
+/* A chosen day keeps the action colour, not the generic dark .selected. */
+body.dark-mode .weekly-day-box.selected,
+body.dark-mode .biweekly-day-box.selected,
+body.dark-mode .monthly-day-box.selected,
+body.dark-mode .yearly-day-box.selected,
+body.dark-mode .yearly-month-box.selected {
+    background-color: var(--btn-primary-bg);
+    border-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
 }
 
 body.dark-mode .available-tasks-header {
@@ -1476,12 +1511,6 @@ body.dark-mode .theme-radio-option input[type="radio"] {
     border-color: var(--dark-border-subtle);
 }
 
-/* Dark mode checkbox */
-body.dark-mode #dark-mode-section .custom-checkbox .checkmark {
-    background: var(--dark-surface-primary);
-    border-color: var(--dark-border-subtle);
-}
-
 /* Vocab theme heading and unlock hint */
 body.dark-mode .vocab-theme-heading {
     color: var(--dark-text-dim);
@@ -1543,23 +1572,6 @@ body.dark-mode .miniCycle-sample-option {
 
 body.dark-mode .miniCycle-sample-option label {
     color: var(--theme-border);
-}
-
-body.dark-mode .load-sample-btn,
-body.dark-mode .sample-back-btn {
-    border-color: var(--overlay-white-light);
-    background: var(--color-white-a8);
-    color: var(--color-white-a70);
-}
-
-body.dark-mode .load-sample-btn:hover {
-    background: var(--color-white-a15);
-    border-color: var(--color-white-a30);
-    color: var(--color-white-a90);
-}
-
-body.dark-mode .sample-back-btn:hover {
-    background: var(--color-white-a15);
 }
 
 body.dark-mode .sample-list-title {

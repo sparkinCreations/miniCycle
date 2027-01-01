@@ -20,6 +20,7 @@ import { parseDateAsLocal } from '../recurring/recurringDateUtils.js';
 import { autoClearFields, getActiveRoutineId, getAutoClearSettings, getRoutine } from '../utils/cycleMode.js';
 import { landOnTasks } from '../utils/landOnTasks.js';
 import { hasPriority, priorityFields, getPriorityLevel, getLevelColor } from '../utils/priorityLevel.js';
+import { formatTimeOfDay } from '../utils/timeFormat.js';
 
 // ============================================================================
 // CONSTANTS
@@ -683,7 +684,7 @@ export class ClearedTasksManager {
         const isSelected = this.selectedTasks.has(entry.id);
         const date = new Date(entry.clearedAt);
         const dateStr = date.toLocaleDateString([], { month: 'short', day: 'numeric' });
-        const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const timeStr = formatTimeOfDay(date, { hour: '2-digit', minute: '2-digit' });
 
         return `
             <div class="cleared-entry ${isSelected ? 'selected' : ''}"

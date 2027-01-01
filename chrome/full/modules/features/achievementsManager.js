@@ -9,13 +9,15 @@
  */
 
 import { createDIModule, required, optional } from '../core/diBase.js';
-import { UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION } from '../core/constants.js';
+import { UI_TIMEOUTS, DOM_IDS, DOM_SELECTORS, DOM_CLASSES, APP_VERSION, LABEL_BINDING } from '../core/constants.js';
 import { prefersReducedMotion } from '../utils/motionPreference.js';
 
 // Coin-flip easter egg: one haptic tick per half rotation of the spun coin
 const HAPTIC_ROTATION_STEP_DEG = 180;
 import { getLabel } from '../labels/labelResolver.js';
+import { bindLabel } from '../labels/labelBinding.js';
 import { getIcon } from '../utils/icons.js';
+import { themeIconHtml, themeNotice } from '../utils/themeIcon.js';
 import { handleHorizontalArrowNav } from '../utils/keyboardNav.js';
 import { isClickOnNotification } from '../ui/modalUtils.js';
 
@@ -200,12 +202,13 @@ export class AchievementsManager {
                 if (wasNew) {
                     const def = this.deps.vocabThemeManager?.getThemeDefinition?.(milestone.reward);
                     const themeName = def?.name ?? milestone.name;
-                    const icon = def?.icons?.celebrate ?? '🎨';
+                    const notice = themeNotice(def, getLabel('notify.themeUnlocked', { vars: { name: themeName } }), def?.icons?.celebrate ?? '🎨');
                     this.deps.showNotification(
-                        `${icon} ${getLabel('notify.themeUnlocked', { vars: { name: themeName } })}`,
+                        notice.message,
                         'success',
                         6000,
                         {
+                            icon: notice.icon,
                             actionButton: {
                                 label: getLabel('action.openThemesModal'),
                                 onClick: () => this.deps.getElementById(DOM_IDS.OPEN_THEMES_PANEL)?.click()
@@ -477,7 +480,7 @@ export class AchievementsManager {
 
         return `
             <div class="achievement-card">
-                <span class="achievement-card-emoji">${milestone.emoji || '🏆'}</span>
+                <span class="achievement-card-emoji">${themeIconHtml(milestone, { emoji: milestone.emoji || '🏆' })}</span>
                 <div class="achievement-card-content">
                     <div class="achievement-card-name">${milestone.name}</div>
                     <div class="achievement-card-description">${getLabel('achievement.description', { vars: { cycles: milestone.cycleThreshold, tasks: milestone.taskThreshold } })}</div>
@@ -504,7 +507,7 @@ export class AchievementsManager {
 
         return `
             <div class="achievement-card achievement-card--upcoming">
-                <span class="achievement-card-emoji">${milestone.emoji || '🏆'}</span>
+                <span class="achievement-card-emoji">${themeIconHtml(milestone, { emoji: milestone.emoji || '🏆' })}</span>
                 <div class="achievement-card-content">
                     <div class="achievement-card-name">${milestone.name}</div>
                     <div class="achievement-card-description">${getLabel('achievement.description', { vars: { cycles: milestone.cycleThreshold, tasks: milestone.taskThreshold } })}</div>
@@ -550,11 +553,18 @@ export class AchievementsManager {
             const tierConfig = MILESTONES.find(t => t.cycleThreshold === milestone);
 
             if (tierConfig) {
-                let tooltip = getLabel('achievement.badgeTooltip', { vars: { name: tierConfig.name, cycles: tierConfig.cycleThreshold, tasks: tierConfig.taskThreshold } });
+                // Bound (labels/labelBinding.js): the theme renames its nouns
+                // ("5 check-ins OR 5 cleared habits"), so a theme switch
+                // re-resolves it. {cycles} / {tasks} are the thresholds here.
+                const counts = { name: tierConfig.name, cycles: tierConfig.cycleThreshold, tasks: tierConfig.taskThreshold };
                 if (tierConfig.rewardLabel) {
-                    tooltip += ` - ${getLabel('achievement.badgeUnlocks', { vars: { reward: tierConfig.rewardLabel } })}`;
+                    bindLabel(badge, LABEL_BINDING.TITLE, 'achievement.badgeTooltipWithReward', { labelVars: {
+                        tooltip: { key: 'achievement.badgeTooltip', vars: counts },
+                        unlocks: { key: 'achievement.badgeUnlocks', vars: { reward: tierConfig.rewardLabel } }
+                    } });
+                } else {
+                    bindLabel(badge, LABEL_BINDING.TITLE, 'achievement.badgeTooltip', { vars: counts });
                 }
-                badge.title = tooltip;
 
                 // Store handler reference for safeAddEventListener
                 badge._badgeClickHandler = () => {
@@ -605,7 +615,7 @@ export class AchievementsManager {
                 badgesEl.parentElement.insertBefore(hint, badgesEl.nextSibling);
                 this.deps.AppState.update(s => {
                     s.settings.badgeHintShown = true;
-                });
+                }, false, { system: true });
             }
         }
 
@@ -734,7 +744,7 @@ export class AchievementsManager {
             <div class="badge-detail-popup" ${rewardAttr ? `data-reward="${rewardAttr}"` : ''}>
                 <div id="badge-spin-area" class="badge-spin-area ${isUnlocked ? 'interactive' : ''}">
                     <div id="badge-coin" class="badge-coin ${isUnlocked ? '' : 'badge-coin--locked'}" data-milestone="${milestone}" ${rewardAttr ? `data-reward="${rewardAttr}"` : ''}>
-                        <span class="badge-coin-emoji">${tierConfig.emoji}</span>
+                        <span class="badge-coin-emoji">${themeIconHtml(tierConfig, { emoji: tierConfig.emoji })}</span>
                     </div>
                     ${dragHintHtml}
                 </div>
@@ -1127,6 +1137,7 @@ export async function initAchievementsManager(deps = {}) {
             id: tier.id,
             name: tier.name,
             emoji: tier.emoji,
+            icon: tier.icon,
             description: `Complete ${tier.cycles} cycles or ${tier.tasks} cleared tasks`,
             cycleThreshold: tier.cycles,
             taskThreshold: tier.tasks,

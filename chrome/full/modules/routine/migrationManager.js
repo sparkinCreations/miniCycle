@@ -100,6 +100,17 @@ export function createInitialSchemaData() {
         return false;
     }
 
+    // Mirrors isTouchCapable() in deviceDetection.js — deliberately NOT
+    // isTouchDevice(). That one returns false as soon as a fine pointer
+    // exists, so a touchscreen laptop was treated as mouse-only and started
+    // with no three-dots menu. In laptop mode the CSS hover rule still
+    // reveals options, but folded into tablet mode there is no trackpad to
+    // hover with and the only remaining path is a 500ms long-press nothing
+    // advertises. `any-pointer: coarse` is true whenever a touch pointer is
+    // available, primary or not, which is the question that matters here.
+    const threeDotsAtStart = (window.matchMedia?.('(any-pointer: coarse)')?.matches ?? false)
+        || ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
+
     const initialData = {
         schemaVersion: SCHEMA.CURRENT,
         metadata: {
@@ -116,16 +127,11 @@ export function createInitialSchemaData() {
             darkMode: false,
             alwaysShowRecurring: false,
             autoSave: true,
-            // Mirrors isTouchCapable() in deviceDetection.js — deliberately NOT
-            // isTouchDevice(). That one returns false as soon as a fine pointer
-            // exists, so a touchscreen laptop was treated as mouse-only and started
-            // with no three-dots menu. In laptop mode the CSS hover rule still
-            // reveals options, but folded into tablet mode there is no trackpad to
-            // hover with and the only remaining path is a 500ms long-press nothing
-            // advertises. `any-pointer: coarse` is true whenever a touch pointer is
-            // available, primary or not, which is the question that matters here.
-            showThreeDots: (window.matchMedia?.('(any-pointer: coarse)')?.matches ?? false)
-                || ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0,
+            showThreeDots: threeDotsAtStart,
+            // How three dots started, kept so Default in Customize Task Buttons
+            // returns to it on any device this document is restored to — not to
+            // whatever the device it is on now would pick (the user's call, Dec 2026).
+            threeDotsAtStart,
             // Opening routines shows Browse Routines (one at a time, swipe
             // through) when touch is the PRIMARY input — `pointer`, not
             // `any-pointer`: a touchscreen laptop is still driven by its

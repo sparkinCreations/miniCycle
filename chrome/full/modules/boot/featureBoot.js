@@ -55,8 +55,8 @@ function getHtmlEventBridge() {
  */
 function syncHtmlEventBridge(deps) {
   const bridge = getHtmlEventBridge();
-  bridge.showNotification = (message, type, duration) =>
-    deps.utils.showNotification?.(message, type, duration);
+  bridge.showNotification = (message, type, duration, options) =>
+    deps.utils.showNotification?.(message, type, duration, options);
   bridge.showConfirmationModal = (options) =>
     deps.utils.showConfirmationModal?.(options);
   bridge.showStatsPanel = () => deps.ui.showStatsPanel?.();
@@ -80,8 +80,10 @@ function ensureHtmlEventListeners(closeStorageViewerButtonId) {
   const bridge = getHtmlEventBridge();
 
   document.addEventListener('app:showNotification', (e) => {
-    const { message, type, duration } = e.detail || {};
-    bridge.showNotification?.(message, type, duration);
+    const { message, type, duration, replay } = e.detail || {};
+    // replay: false — boot-sw.js's "the app will refresh" notices are about the
+    // reload itself, so they must not come back after it.
+    bridge.showNotification?.(message, type, duration, replay === false ? { replay: false } : undefined);
   });
 
   document.addEventListener('app:showConfirmationModal', (e) => {
@@ -150,10 +152,16 @@ export async function bootEarlyDeps(deps, coreResult) {
       generateHashId: (...args) => deps.utils.generateHashId?.(...args),
       GlobalUtils: GlobalUtils,
       escapeHtml: (...args) => deps.utils.escapeHtml?.(...args),
-      safeAddEventListener: GlobalUtils.safeAddEventListener
+      safeAddEventListener: GlobalUtils.safeAddEventListener,
+      // Settings (settingsManager, api 'ui') loads later in this phase; it is
+      // read when a notice that came back after a reload has its button pressed.
+      openSettingsModal: (options) => deps.ui?.openSettingsModal?.(options),
+      openRemindersModal: () => deps.features?.reminderManager?.openRemindersModal?.()
     });
 
     notifications = new notificationsMod.MiniCycleNotifications();
+    // What a reload cut off comes back once the app is up (it waits for that).
+    notifications.replayInterruptedNotices();
 
     // Store in deps container
     deps.utils.notifications = notifications;

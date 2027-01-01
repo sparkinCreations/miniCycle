@@ -27,9 +27,21 @@
  *                  from their first day and is not told it is new. Never a
  *                  date still to come: until it passed, everyone would count
  *                  as returning, a brand-new user included.
- *   settings       optional on/off settings the user can change, once the
- *                  plugin is added: [{ id, labelKey, descriptionKey, default,
- *                  place }]. `place` is one of PLUGIN_SETTING_PLACES: where in
+ *   defaultButton  true: once the plugin is added, its task button is one of a
+ *                  routine's default task buttons — a routine created, imported
+ *                  or duplicated afterwards shows it, and Default in Customize
+ *                  Task Buttons turns it back on. Removing the plugin ends that
+ *                  (pluginController.js). Without it the button shows only
+ *                  where the user turns it on.
+ *   settings       optional settings the user can change, once the plugin is
+ *                  added: [{ id, labelKey, descriptionKey, default, place }],
+ *                  each a switch, or with `type: 'length'`, `min`, `max` and
+ *                  `hintKey` a length in seconds, set in the Edit timer window
+ *                  (PLUGIN_SETTING_TYPES). Optional `groupKey` (and `groupIcon`,
+ *                  an ICONS name): settings that share one are drawn under a
+ *                  small heading of that name, so a plugin with two parts says
+ *                  which a setting is for (Task Timer's Timer and Stopwatch).
+ *                  Settings of one group sit next to each other in the list. `place` is one of PLUGIN_SETTING_PLACES: where in
  *                  the app the switch is offered, beside the app's own switches
  *                  of the same kind. Not in Customize Task Buttons: that window
  *                  chooses which buttons a task has, and a plugin's settings are
@@ -47,26 +59,49 @@
  * @module other/pluginCatalog
  */
 
+import { LIMITS } from '../core/constants.js';
+
 /**
- * Where a plugin setting's switch is offered. One value so far; a setting that
- * changes how the app behaves rather than what shows on screen would get a
- * Settings place here, with the window that draws it.
+ * Where a plugin setting's switch is offered: with the app's own switches of
+ * its kind. What shows on screen in Personalization → Layout; what the plugin
+ * does in Settings → Behavior (Dec 2026, Task Timer's Start the Next Task
+ * Automatically). The Plugins window opens each place from the plugin's card.
  */
 export const PLUGIN_SETTING_PLACES = Object.freeze({
-    LAYOUT: 'layout'    // Personalization → Layout, under Show Help Window (preferencesManager.js)
+    LAYOUT: 'layout',       // Personalization → Layout, under Show Help Window (preferencesManager.js): what shows
+    SETTINGS: 'settings'    // Settings → Plugins (settingsUIManager.js): what the plugin does
+});
+
+/**
+ * What a plugin setting holds. A switch (the default: no `type`), or a length
+ * in whole seconds within `min`..`max`, drawn as the length and a Set button
+ * that opens the Edit timer window (Dec 2026, Task Timer's Default Timer
+ * Length). A length is offered only in Settings.
+ */
+export const PLUGIN_SETTING_TYPES = Object.freeze({
+    TOGGLE: 'toggle',
+    LENGTH: 'length'
 });
 
 export const FIRST_PARTY_PLUGINS = Object.freeze([
     Object.freeze({
         id: 'taskTimer',
         moduleName: 'taskTimerPlugin',
-        version: '1.0.0',
+        // 1.1.0 (Dec 2026): two buttons, the Stopwatch and the Timer. Data
+        // stamped with an older version belongs to someone told once (taskTimerPlugin).
+        version: '1.1.0',
         dataVersion: 1,             // TIMER_DATA_VERSION in taskTimerModel.js; a test keeps the two equal
         icon: 'clock',
         nameKey: 'plugin.taskTimerName',
         descriptionKey: 'plugin.taskTimerDescription',
         // Announced to people who were using miniCycle before 20 Dec 2026.
         announce: Object.freeze({ since: Date.UTC(2026, 11, 20) }),
+        // Once added, a default task button (the user's call, Dec 2026).
+        defaultButton: true,
+        // It posts system notifications (the Timer's "Time's up"), so the
+        // Reminders window says so under System Notifications, the switch
+        // they follow (basicPluginSystem.scheduleSystemNotice).
+        systemNoticeNoteKey: 'reminders.timerNote',
         settings: Object.freeze([
             // Off: the cycle time shows in the Help window (when that is on).
             // On: in a strip under the task list, and the Help window is left alone.
@@ -77,6 +112,48 @@ export const FIRST_PARTY_PLUGINS = Object.freeze([
                 default: false,
                 // What shows on screen, like Show Help Window beside it.
                 place: PLUGIN_SETTING_PLACES.LAYOUT
+            }),
+            // What a Timer starts at when the hourglass gives a task one: the
+            // task keeps it after (taskTimerModel withCountdownShown).
+            Object.freeze({
+                id: 'countdownDefault',
+                type: PLUGIN_SETTING_TYPES.LENGTH,
+                labelKey: 'plugin.taskTimerDefaultLength',
+                descriptionKey: 'plugin.taskTimerDefaultLengthDescription',
+                default: LIMITS.TASK_TIMER_COUNTDOWN_DEFAULT_S,
+                min: 1,
+                max: LIMITS.TASK_TIMER_COUNTDOWN_MAX_S,
+                // The line under the boxes in the Edit timer window it opens.
+                hintKey: 'plugin.taskTimerDefaultLengthHint',
+                place: PLUGIN_SETTING_PLACES.SETTINGS,
+                groupKey: 'plugin.taskTimerGroupTimer',
+                groupIcon: 'hourglass'
+            }),
+            // On (the default): Timer ▶ starts the task's Stopwatch too, and
+            // the Timer's pause (or Reset) pauses it; the Stopwatch's pause
+            // leaves the Timer counting. Off: the two run separately
+            // (taskTimerPlugin.js toggleCountdown).
+            Object.freeze({
+                id: 'timerStartsStopwatch',
+                labelKey: 'plugin.taskTimerLinkStopwatch',
+                descriptionKey: 'plugin.taskTimerLinkStopwatchDescription',
+                default: true,
+                place: PLUGIN_SETTING_PLACES.SETTINGS,
+                groupKey: 'plugin.taskTimerGroupTimer',
+                groupIcon: 'hourglass'
+            }),
+            // On: checking off the task being timed starts the next one: its
+            // Stopwatch, and its Timer if it has one; a Timer moving on alone
+            // skips to the next task that has a Timer (taskTimerPlugin.js
+            // nextTaskFor, taskTimerModel taskCompleted). Off: both stop with it.
+            Object.freeze({
+                id: 'startNextTask',
+                labelKey: 'plugin.taskTimerStartNext',
+                descriptionKey: 'plugin.taskTimerStartNextDescription',
+                default: false,
+                // What the timer does, so with the app's own behaviour switches.
+                place: PLUGIN_SETTING_PLACES.SETTINGS,
+                groupKey: 'plugin.taskTimerGroupBoth'
             })
         ])
     }),
@@ -143,10 +220,24 @@ export function getCatalogEntry(id, options) {
     return listAvailablePlugins(options).find(entry => entry.id === id) || null;
 }
 
+/** A setting's kind (PLUGIN_SETTING_TYPES): a switch unless it says it is a length. */
+export function pluginSettingType(setting) {
+    return setting && setting.type === PLUGIN_SETTING_TYPES.LENGTH ? PLUGIN_SETTING_TYPES.LENGTH : PLUGIN_SETTING_TYPES.TOGGLE;
+}
+
+/**
+ * True when `value` is one the setting can hold: on or off for a switch, a
+ * whole number of seconds in its range for a length.
+ */
+export function isPluginSettingValue(setting, value) {
+    if (pluginSettingType(setting) === PLUGIN_SETTING_TYPES.TOGGLE) return typeof value === 'boolean';
+    return Number.isInteger(value) && value >= setting.min && value <= setting.max;
+}
+
 /**
  * The settings a catalog entry offers (never undefined).
  * @param {Object|null} entry
- * @returns {ReadonlyArray<{id: string, labelKey: string, descriptionKey: string, default: boolean}>}
+ * @returns {ReadonlyArray<{id: string, labelKey: string, descriptionKey: string, default: (boolean|number), type?: string, min?: number, max?: number}>}
  */
 export function getPluginSettingDefinitions(entry) {
     return entry && Array.isArray(entry.settings) ? entry.settings : [];

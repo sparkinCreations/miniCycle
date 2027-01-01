@@ -15,12 +15,12 @@
  */
 
 import { createDIModule, optional } from '../core/diBase.js';
-import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, EVENTS, LIMITS } from '../core/constants.js';
+import { DOM_IDS, DOM_SELECTORS, DOM_CLASSES, UI_TIMEOUTS, EVENTS, LIMITS, TASK_INPUT_NOTICE } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { createIconElement } from '../utils/icons.js';
 import { ModePicker, MODE_PICKER_ICONS } from './modePicker.js';
-import { themeWordVars, inputBarToggleLabel } from '../labels/themeWords.js';
-import { getActiveRoutine, getActiveRoutineId, getRoutine, getRoutines, syncTaskAutoClear } from '../utils/cycleMode.js';
+import { themeWordVars, addTasksLabel } from '../labels/themeWords.js';
+import { getActiveRoutine, getActiveRoutineId, getRoutine, getRoutines, syncTaskAutoClear, getCycleMode, offersRoutineMode } from '../utils/cycleMode.js';
 
 const MODE_LABEL_KEYS = Object.freeze({ 'auto-cycle': 'mode.auto', 'manual-cycle': 'mode.manual', 'todo-mode': 'mode.todo' });
 // The mode menu's item tooltips: each mode's one-line explanation (the help window's).
@@ -72,6 +72,33 @@ export function setModeManagerDependencies(dependencies) {
 /**
  * Manages app mode switching (cycle/todo) and mode-specific UI behavior
  */
+/**
+ * Which one-time task bar notification a show or hide is (TASK_INPUT_NOTICE):
+ * showing it is one, wherever it happens (Home and Focus say the same words);
+ * hiding it is one per view, because what brings the bar back differs.
+ * @param {boolean} visible - the bar is being shown
+ * @param {boolean} inFocusMode
+ * @returns {string} a TASK_INPUT_NOTICE value
+ */
+export function taskInputNoticeKey(visible, inFocusMode) {
+    if (visible) return TASK_INPUT_NOTICE.SHOWN;
+    return inFocusMode ? TASK_INPUT_NOTICE.HIDDEN_FOCUS : TASK_INPUT_NOTICE.HIDDEN_HOME;
+}
+
+/**
+ * Whether that notification has already been shown. Data from before Dec 2026
+ * kept one shared count instead: at or past LIMITS.TASK_INPUT_NOTICE_SHOWS, and
+ * with no per-notice record yet, every notice reads as seen.
+ * @param {Object} [settings] - state.settings
+ * @param {string} key - a TASK_INPUT_NOTICE value
+ * @returns {boolean}
+ */
+export function hasSeenTaskInputNotice(settings, key) {
+    const seen = settings?.taskInputNoticesSeen;
+    if (seen && typeof seen === 'object') return Object.prototype.hasOwnProperty.call(seen, key) && seen[key] === true;
+    return (Number(settings?.taskInputNoticeCount) || 0) >= LIMITS.TASK_INPUT_NOTICE_SHOWS;
+}
+
 export class ModeManager {
     constructor(_dependencies = {}) {
         // Dependencies arg accepted for API parity but ignored — instance reads
@@ -521,9 +548,19 @@ export class ModeManager {
         AppState.update(state => {
             const cycle = getRoutine(state, activeCycle);
             if (cycle) {
+                const before = getCycleMode(cycle);
                 cycle.autoReset = toggleAutoReset.checked;
                 cycle.deleteCheckedTasks = deleteCheckedTasks.checked;
                 this.syncTasksToMode(cycle, deleteCheckedTasks.checked ? 'todo' : 'cycle');
+                // The user has switched a mode (Home View's menu and Focus
+                // View's picker both come through here): from now on Create
+                // New Routine offers the mode (routineManager, Dec 2026). In
+                // the switch's own write, so it adds no Undo step, and Undo
+                // (which restores routine fields) leaves it.
+                if (getCycleMode(cycle) !== before) {
+                    if (!state.settings) state.settings = {};
+                    state.settings.modeSwitched = true;
+                }
             }
         }, true); // immediate save
 
@@ -654,7 +691,9 @@ export class ModeManager {
                 button: pickerBtn,
                 menu: pickerMenu,
                 getModeLabel: (mode) => this.getModeLabel(mode),
-                getItemTitle: (mode) => getLabel(MODE_HELP_KEYS[mode] || MODE_HELP_KEYS['auto-cycle'], { vars: themeWordVars() }),
+                // The label, not its text: the picker binds it, so a theme
+                // switch re-resolves the tooltip (labels/labelBinding.js).
+                getItemTitleLabel: (mode) => ({ key: MODE_HELP_KEYS[mode] || MODE_HELP_KEYS['auto-cycle'], themeWords: true }),
                 // The page dims and blurs behind it, as behind the + menu beside it.
                 onOpenChange: (open) => document.body.classList.toggle(DOM_CLASSES.MODE_PICKER_OPEN, open)
             });
@@ -724,7 +763,11 @@ export class ModeManager {
         const safeAdd = this.deps.safeAddEventListener;
 
         modeSelector._changeHandler = async (e) => {
+            // Whether this switch is the one that makes Create New Routine
+            // offer the mode (offersRoutineMode): judged before and after it.
+            const offeredBefore = offersRoutineMode(this.deps.AppState?.get?.());
             await syncTogglesFromMode(e.target.value);
+            const offerJustOpened = !offeredBefore && offersRoutineMode(this.deps.AppState?.get?.());
             this.updateCycleModeDescription();
 
             if (this.deps.checkCompleteAllButton) {
@@ -749,7 +792,15 @@ export class ModeManager {
             }
 
             if (this.deps.showNotification) {
-                this.deps.showNotification(this._modeSwitchedMessage(e.target.value), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
+                // The first switch says, once, that new routines can now start
+                // in any mode: a line under the usual notice, not a second one.
+                if (offerJustOpened) {
+                    this.deps.showNotification(this._modeSwitchedMessage(e.target.value), 'success', UI_TIMEOUTS.NOTIFICATION_EXTENDED, {
+                        hint: { message: getLabel('notify.modeChoiceOffered'), icon: 'sparkles' }
+                    });
+                } else {
+                    this.deps.showNotification(this._modeSwitchedMessage(e.target.value), 'success', UI_TIMEOUTS.NOTIFICATION_SHORT);
+                }
             }
 
         };
@@ -901,7 +952,7 @@ export class ModeManager {
             if (AppState?.isReady?.()) {
                 await AppState.update(state => {
                     state.settings.modeDescriptionCollapsed = newCollapsed;
-                });
+                }, false, { system: true });
             }
         });
 
@@ -1019,7 +1070,7 @@ export class ModeManager {
         AppState.update(state => {
             if (!state.settings) state.settings = {};
             state.settings.addTaskDiscovered = true;
-        }, true);
+        }, true, { system: true });
         return true;
     }
 
@@ -1122,6 +1173,23 @@ export class ModeManager {
         // Expose closer for inline-action handlers below (toggle-task-input, create-routine)
         this._closeQuickActionsMenu = () => setQuickActionsVisible(false);
 
+        // The empty state's "+ Actions" chip opens this menu, as the hint says
+        // (plusButtonHintHtml rebuilds the chip, so listen on the empty state).
+        // Stopped here so the outside-click handler above does not close it
+        // again. A keyboard press (detail 0) moves focus into the menu.
+        const emptyState = this.deps.getElementById(DOM_IDS.EMPTY_STATE);
+        if (emptyState) {
+            this.deps.safeAddEventListener(emptyState, 'click', (e) => {
+                const chip = e.target.closest?.(`.${DOM_CLASSES.EMPTY_HINT_PLUS_BTN}`);
+                if (!chip) return;
+                e.stopPropagation();
+                setQuickActionsVisible(true);
+                this.dismissFirstTimeShimmer();
+                // Its first item, the one the hint names (open the task bar).
+                if (e.detail === 0) this.deps.getElementById(DOM_IDS.TOGGLE_TASK_INPUT_BTN)?.focus();
+            });
+        }
+
         // Toggle task input visibility
         if (toggleTaskInputBtn && taskInput) {
             const toggleText = this.deps.getElementById(DOM_IDS.TOGGLE_TASK_INPUT_TEXT);
@@ -1129,9 +1197,11 @@ export class ModeManager {
             // Update button text and visibility based on state
             // Use CSS class toggle (visibility:hidden) instead of display:none to prevent CLS
             this._updateTaskInputVisibility = (isVisible) => {
-                if (toggleText) toggleText.textContent = inputBarToggleLabel(isVisible);
+                // Home View's items always add (the × hides the bar there);
+                // Focus View's ⋯ item names the switch itself (focusMode).
+                if (toggleText) toggleText.textContent = addTasksLabel();
                 const menuText = this.deps.getElementById(DOM_IDS.MENU_TOGGLE_INPUT_BAR_TEXT);
-                if (menuText) menuText.textContent = inputBarToggleLabel(isVisible);
+                if (menuText) menuText.textContent = addTasksLabel();
                 // Remove inline display style if present (from initial HTML)
                 if (taskInput.style.display) {
                     taskInput.style.display = '';
@@ -1158,10 +1228,29 @@ export class ModeManager {
             const initialVisible = this._shouldShowTaskInput(activeCycle);
             this._updateTaskInputVisibility(initialVisible);
 
+            // Every way in presses this button: the + menu's item, the main
+            // menu's, Quick Actions, Alt+Shift+I and Focus View's ⋯ menu. In
+            // Home View it ADDS — shows the bar if it is hidden and puts the
+            // cursor in it — and only the × hides the bar; Focus View, which
+            // has no + button, keeps it a switch (the user's call, Dec 2026).
             this.deps.safeAddEventListener(toggleTaskInputBtn, 'click', async () => {
                 const currentVisible = !taskInput.classList.contains(DOM_CLASSES.HIDDEN);
-                const newVisible = !currentVisible;
+                const inFocusMode = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
+                const newVisible = inFocusMode ? !currentVisible : true;
+                if (newVisible === currentVisible) {
+                    // Home View with the bar already up: just go to it.
+                    this._closeQuickActionsMenu?.();
+                    this._switchToRoutineViewIfElsewhere();
+                    this._focusTaskTextInput();
+                    return;
+                }
+                await this._setTaskInputShown(newVisible);
+            });
 
+            // Shows or hides the bar and saves it on the routine — the one path
+            // for the button above and the × below, so the saved setting and
+            // the teaching notice cannot drift between them.
+            this._setTaskInputShown = async (newVisible) => {
                 // Update UI immediately
                 this._updateTaskInputVisibility(newVisible);
                 this._closeQuickActionsMenu?.();
@@ -1171,26 +1260,16 @@ export class ModeManager {
                 // call, Nov 2026). Hiding it leaves the user where they are.
                 if (newVisible) this._switchToRoutineViewIfElsewhere();
 
-                // Focus the text input when showing the input bar — in the
-                // tap itself: iOS opens the keyboard only for a focus() made
-                // inside the user's gesture, and the frame-later focus left the
-                // bar shown but not focused there (Nov 2026 QA report). The
-                // frame-later try stays as a fallback for a bar still hidden.
-                if (newVisible) {
-                    const textInput = this.deps.getElementById(DOM_IDS.TASK_INPUT);
-                    textInput?.focus();
-                    if (textInput && document.activeElement !== textInput) {
-                        requestAnimationFrame(() => textInput.focus());
-                    }
-                }
+                // Cursor in the bar, before any await (see _focusTaskTextInput).
+                if (newVisible) this._focusTaskTextInput();
 
                 // The "Task input shown / hidden" notification is a teaching
-                // message: it shows for the first few presses, then goes quiet
-                // once the user knows the button (LIMITS.TASK_INPUT_NOTICE_SHOWS,
-                // one count for all four variants). Turning Tour Prompts on
-                // starts the count again (guidedTourManager.enableTourPrompts).
-                const noticeCount = Number(this.deps.AppState?.get?.()?.settings?.taskInputNoticeCount) || 0;
-                const showNotice = noticeCount < LIMITS.TASK_INPUT_NOTICE_SHOWS;
+                // message, each kind shown once (TASK_INPUT_NOTICE; the owner's
+                // call, Dec 2026). Turning Tour Prompts on brings them back
+                // (guidedTourManager.enableTourPrompts).
+                const inFocusMode = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
+                const noticeKey = taskInputNoticeKey(newVisible, inFocusMode);
+                const showNotice = !hasSeenTaskInputNotice(this.deps.AppState?.get?.()?.settings, noticeKey);
 
                 // Persist to active routine (per-routine setting)
                 if (this.deps.AppState) {
@@ -1201,7 +1280,8 @@ export class ModeManager {
                         }
                         if (showNotice) {
                             if (!state.settings) state.settings = {};
-                            state.settings.taskInputNoticeCount = noticeCount + 1;
+                            state.settings.taskInputNoticesSeen = Object.assign(
+                                {}, state.settings.taskInputNoticesSeen, { [noticeKey]: true });
                         }
                     });
                 }
@@ -1209,7 +1289,6 @@ export class ModeManager {
                 if (showNotice && this.deps.showNotification) {
                     // Focus mode hides the + button, so its variant of the
                     // notification points to the ⋯ menu instead.
-                    const inFocusMode = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
                     const labelKey = newVisible
                         ? (inFocusMode ? 'notify.taskInputShownFocus' : 'notify.taskInputShown')
                         : (inFocusMode ? 'notify.taskInputHiddenFocus' : 'notify.taskInputHidden');
@@ -1219,7 +1298,23 @@ export class ModeManager {
                         UI_TIMEOUTS.NOTIFICATION_EXTENDED
                     );
                 }
-            });
+            };
+
+            // The × inside the bar hides it (Dec 2026) — in Home View the only
+            // way to. It does not press the button above (that one adds in
+            // Home View, and its Quick Actions count is for the menus' item).
+            // Focus then moves to the button that brings the bar back: the ×
+            // is hidden with the bar, and focus left on it drops to the page.
+            const hideBtn = this.deps.getElementById(DOM_IDS.HIDE_TASK_INPUT_BTN);
+            if (hideBtn) {
+                this.deps.safeAddEventListener(hideBtn, 'click', () => {
+                    if (taskInput.classList.contains(DOM_CLASSES.HIDDEN)) return;
+                    this._setTaskInputShown(false);
+                    const inFocusMode = document.body.classList.contains(DOM_CLASSES.FOCUS_MODE);
+                    const reopenId = inFocusMode ? DOM_IDS.FOCUS_MODE_MENU_BTN : DOM_IDS.QUICK_ACTIONS_BTN;
+                    this.deps.getElementById(reopenId)?.focus();
+                });
+            }
         }
 
         // Create new routine
@@ -1239,6 +1334,21 @@ export class ModeManager {
             });
         }
 
+    }
+
+    /**
+     * Put the cursor in the add-task bar — in the tap itself: iOS opens the
+     * keyboard only for a focus() made inside the user's gesture, and the
+     * frame-later focus left the bar shown but not focused there (Nov 2026 QA
+     * report). The frame-later try stays as a fallback for a bar still hidden.
+     * @private
+     */
+    _focusTaskTextInput() {
+        const textInput = this.deps.getElementById(DOM_IDS.TASK_INPUT);
+        textInput?.focus();
+        if (textInput && document.activeElement !== textInput) {
+            requestAnimationFrame(() => textInput.focus());
+        }
     }
 
     /**

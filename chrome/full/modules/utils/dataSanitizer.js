@@ -16,6 +16,7 @@
 import { createDIModule, required } from '../core/diBase.js';
 import { isSupportedStoredVersion } from '../utils/schemaVersion.js';
 import { getRoutines } from '../utils/cycleMode.js';
+import { normalizeTaskPlugins } from './pluginData.js';
 
 // ============================================================================
 // DEPENDENCY INJECTION SETUP
@@ -106,6 +107,12 @@ function sanitizeTask(task) {
     }
     if (task.recurringTemplate?.text) {
         task.recurringTemplate.text = sanitizeText(task.recurringTemplate.text, 500);
+    }
+    // Plugins' per-task values (utils/pluginData.js): kept only when valid.
+    if (task.plugins !== undefined) {
+        const plugins = normalizeTaskPlugins(task.plugins);
+        if (plugins) task.plugins = plugins;
+        else delete task.plugins;
     }
 }
 

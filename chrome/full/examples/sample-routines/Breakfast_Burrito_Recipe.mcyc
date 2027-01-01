@@ -4,7 +4,7 @@
   "tasks": [
     {
       "id": "task-1759571573884-775",
-      "text": "🧼 Wash hands & prep station",
+      "text": "💧 Wash hands & prep station",
       "completed": false,
       "dueDate": null,
       "priority": null,
@@ -49,7 +49,7 @@
     },
     {
       "id": "task-1759571573884-221",
-      "text": "🧴 Warm a little oil in skillet on medium",
+      "text": "♨️ Warm a little oil in skillet on medium",
       "completed": false,
       "dueDate": null,
       "priority": null,
@@ -79,7 +79,7 @@
     },
     {
       "id": "task-1759571573884-125",
-      "text": "🧅 Sauté onion & pepper 3–4 min until soft",
+      "text": "🌶️ Sauté onion & pepper 3–4 min until soft",
       "completed": false,
       "dueDate": null,
       "priority": null,

@@ -15,6 +15,7 @@ import {
     DATA_SELECTORS, DOM_CLASSES, UI_TIMEOUTS } from '../core/constants.js';
 import { getLabel } from '../labels/labelResolver.js';
 import { buildRecurringTemplate, withoutBiweeklyStart } from './recurringTemplate.js';
+import { ensureUncheckIntro, markUncheckIntroSaid, readUncheckIntro } from './recurringUncheckIntro.js';
 import { autoClearFields, getActiveRoutineId, getAutoClear, getRoutine, setAutoClearSettings } from '../utils/cycleMode.js';
 import { priorityFields } from '../utils/priorityLevel.js';
 import { applyTaskStatusLabel, setTaskRecurringState } from '../task/taskUtils.js';
@@ -105,6 +106,7 @@ export function activateTaskRecurringState(cycle, taskId, normalizedSettings, ca
         dueDate: task?.dueDate || null,
         dueTime: task?.dueTime || null,
         remindersEnabled: task?.remindersEnabled || false,
+        plugins: task?.plugins || cycle.recurringTemplates[taskId]?.plugins || null,
         nextScheduledOccurrence: calculateNextOccurrenceFn(normalizedSettings, Date.now())
     });
 }
@@ -148,7 +150,12 @@ export async function handleRecurringTaskActivation(task, taskContext, button = 
     assertInjected('querySelector', Deps.querySelector);
     assertInjected('normalizeRecurringSettings', Deps.normalizeRecurringSettings);
     assertInjected('calculateNextOccurrence', Deps.calculateNextOccurrence);
-    const taskItem = Deps.querySelector(DATA_SELECTORS.elementByTaskId(assignedTaskId));
+    // The task ROW. The Focus View task card carries the same data-task-id and
+    // comes first in the document, so the bare [data-task-id] lookup this used
+    // until Dec 2026 marked the card: the task the card showed (the first, on a
+    // fresh session) stayed unmarked until a reload. Same for the other lookups
+    // below and in dragDropManager / notifications.
+    const taskItem = Deps.querySelector(DATA_SELECTORS.taskById(assignedTaskId));
 
     const defaultSettings = settings.defaultRecurringSettings || {
         frequency: "daily",
@@ -169,6 +176,11 @@ export async function handleRecurringTaskActivation(task, taskContext, button = 
             : withoutBiweeklyStart(defaultSettings)
     ));
 
+    // A returning user hears once that recurring tasks still in the list are
+    // now unchecked when due (recurringUncheckIntro): here, if the schedule has
+    // not said it first. Read before the write, which marks it said.
+    const uncheckIntro = readUncheckIntro(Deps.AppState?.get?.()?.settings)?.introOwed === true;
+
     // Commit state FIRST (single source of truth), then sync DOM
     assertInjected('updateAppState', Deps.updateAppState);
     await Deps.updateAppState(draft => {
@@ -179,6 +191,11 @@ export async function handleRecurringTaskActivation(task, taskContext, button = 
             console.warn('⚠️ No active cycle found in AppState for template creation');
             return;
         }
+
+        // Someone making their first recurring task before the boot-time
+        // check could run (a first session) meets the feature new: owes nothing.
+        ensureUncheckIntro(draft, { introOwed: false, pinOwed: false });
+        if (uncheckIntro) markUncheckIntroSaid(draft, 'introOwed');
 
         activateTaskRecurringState(
             currentCycleInState,
@@ -210,7 +227,7 @@ export async function handleRecurringTaskActivation(task, taskContext, button = 
     const pattern = normalizedSettings?.indefinitely ? getLabel('recurring.patternIndefinitely') : getLabel('recurring.patternLimited');
 
     if (Deps.notifications?.createRecurringNotificationWithTip) {
-        const notificationContent = Deps.notifications.createRecurringNotificationWithTip(assignedTaskId, frequency, pattern, task.text);
+        const notificationContent = Deps.notifications.createRecurringNotificationWithTip(assignedTaskId, frequency, pattern, task.text, { uncheckIntro });
 
         if (Deps.showNotificationWithTip) {
             // ✅ Pass trusted: true because createRecurringNotificationWithTip already escapes user content (task.text)
@@ -271,7 +288,7 @@ export async function handleRecurringTaskDeactivation(task, taskContext, assigne
         return;
     }
 
-    const taskItem = Deps.querySelector(DATA_SELECTORS.elementByTaskId(assignedTaskId));
+    const taskItem = Deps.querySelector(DATA_SELECTORS.taskById(assignedTaskId));
 
     // Get current mode
     const currentCycle = getRoutine(state, activeCycleId);
@@ -381,7 +398,7 @@ export async function applyRecurringToTask(taskId, newSettings) {
 
     // Update DOM
     assertInjected('querySelector', Deps.querySelector);
-    const taskElement = Deps.querySelector(DATA_SELECTORS.elementByTaskId(taskId));
+    const taskElement = Deps.querySelector(DATA_SELECTORS.taskById(taskId));
     if (taskElement) {
         setTaskRecurringState(taskElement, true);
         taskElement.setAttribute(DATA_SELECTORS.ATTR_RECURRING_SETTINGS, JSON.stringify(updatedTask?.recurringSettings || task.recurringSettings));

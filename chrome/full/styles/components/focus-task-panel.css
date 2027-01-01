@@ -178,26 +178,106 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
    the circle is drawn a little smaller than the tap area (the icon keeps its
    size), so the time leads. */
 .focus-task-plugin-item {
-    display: inline-flex;
+    display: inline-grid;
+    grid-auto-flow: column;
     align-items: center;
-    gap: var(--space-2);
+    column-gap: var(--space-2);
+    /* A labelled plugin button ("Start stopwatch", "Add timer", a .btn-compact)
+       as tall as the rows' controls (Dec 2026, the owner's call). */
+    --btn-compact-height: var(--btn-row-control-size);
 }
 
+/* The slot adds no box of its own (display: contents): its note lines up in
+   the item as if it were the item's own child, which lets the Timer's Set
+   button be ordered after the play / pause button (below). Empty, it draws
+   nothing. */
 .focus-task-plugin-note {
-    display: inline-flex;
-    align-items: center;
-}
-
-.focus-task-plugin-note:empty {
-    display: none;
+    display: contents;
 }
 
 .focus-task-plugin-note .task-note {
     font-size: var(--font-size-2xl);
 }
 
+/* Two buttons with times (the Stopwatch and the Timer): one line, so the
+   times are a size smaller and the items sit closer. Lined up on their first
+   line: the Timer's item has Set / Reset on a second one. */
+.focus-task-plugin-actions--several {
+    align-items: flex-start;
+    column-gap: var(--space-4);
+}
+
+.focus-task-plugin-actions--several .focus-task-plugin-note .task-note {
+    font-size: var(--font-size-xl);
+}
+
+.focus-task-plugin-actions--several .focus-task-plugin-item {
+    column-gap: var(--space-1);
+}
+
+/* The play / pause buttons (the Stopwatch's and the Timer's) at the task
+   rows' size, --btn-row-control-size (Dec 2026, the owner's call: the
+   panel's 36px read too large beside the rows' 28px). The tap area stays
+   --btn-touch-target. */
 .focus-task-plugin-item .btn-icon {
-    --btn-icon-size: var(--btn-icon-size-small);
+    --btn-icon-size: var(--btn-row-control-size);
+}
+
+/* A button drawn as its icons (def.panelIconOnly) with a mark: Task Timer's
+   Stopwatch, a clock then a smaller play, as a pill (the two-icon standard,
+   task-options.css). Beside its time it is the
+   round pause alone (.btn-icon), so the mark goes. The icons are a size up
+   from a row tab's (--focus-task-mark-icon / --focus-task-mark-action-icon). */
+.focus-task-plugin-btn.plugin-task-btn--marked:not(.btn-icon) {
+    gap: var(--space-0-5);
+}
+
+.focus-task-plugin-btn.plugin-task-btn--marked:not(.btn-icon) .icon {
+    width: auto;
+    height: auto;
+    margin-right: 0;
+}
+
+.focus-task-plugin-btn.plugin-task-btn--marked .plugin-task-btn-mark svg {
+    width: var(--focus-task-mark-icon);
+    height: var(--focus-task-mark-icon);
+}
+
+.focus-task-plugin-btn.plugin-task-btn--marked:not(.btn-icon) .icon:not(.plugin-task-btn-mark) svg {
+    width: var(--focus-task-mark-action-icon);
+    height: var(--focus-task-mark-action-icon);
+}
+
+/* A lone icon in its circle (Add timer's hourglass): drawn smaller than the
+   circle's usual icon, so it has room around it (Dec 2026, the owner's call:
+   the hourglass all but touched the edge). */
+.focus-task-plugin-btn.btn-icon:not(.plugin-task-btn--marked) .icon {
+    width: var(--focus-task-round-icon);
+    height: var(--focus-task-round-icon);
+}
+
+.focus-task-plugin-btn.btn-icon .plugin-task-btn-mark {
+    display: none;
+}
+
+/* The Timer's item: "⌛ 21:48 ⏸", and under it, centred, Reset once started — so
+   the line of times stays centred under the task, and Reset sits with the
+   countdown it resets. The note steps out of the layout like its slot
+   (display: contents; plain spans, so nothing is lost to assistive tech), so
+   its icon, time and button are the item's grid cells: the first line is
+   placed in order (icon, time, then the play / pause button), and the button
+   takes the second line across all three. */
+.focus-task-plugin-note .task-timer-countdown {
+    display: contents;
+}
+
+.focus-task-plugin-note .task-timer-countdown-btn {
+    /* As tall as the rows' Reset. */
+    --btn-compact-height: var(--btn-row-control-size);
+    grid-row: 2;
+    grid-column: 1 / span 3;
+    justify-self: center;
+    margin: var(--space-1) 0 0;
 }
 
 /* A plugin's routine footer (the Timer Strip) at the bottom of this card while
@@ -306,6 +386,99 @@ body.dark-mode .focus-task-card.focus-task-empty .focus-task-alldone-hint {
 .focus-task-alldone-hint {
     font-size: var(--font-size-sm);
     opacity: 0.7;
+}
+
+/* The green check over "Cycle complete!": the Home View badge in small, on
+   the same green, with the same mark (themeIcon.cycleCompleteMarkHtml). It
+   pops in once; under reduced motion it is simply there. */
+.focus-task-celebration-mark {
+    align-self: center;
+    /* In em of its own token size, so it follows the Font Size setting. */
+    font-size: var(--font-size-3xl);
+    width: 2.1em;
+    height: 2.1em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--pref-celebration-bg, var(--color-green-4caf4f-a97));
+    color: var(--color-black);
+    box-shadow: 0 4px 16px var(--pref-celebration-shadow, var(--shadow-celebration));
+    line-height: 1;
+    animation: focusMarkPop var(--animation-pop) ease-out;
+}
+
+.focus-task-celebration-mark svg {
+    width: 62%;
+    height: 62%;
+}
+
+/* A To-Do clear: the clear badge's broom on the clear badge's blue
+   (buttons.css .mini-cycle-clear-animation), as Home View shows a clear. */
+.focus-task-celebration-mark.focus-task-celebration--clear {
+    background: var(--color-blue-3b82f6-a90p9);
+    border-radius: var(--radius-md);
+    box-shadow: 0 4px 10px var(--overlay-backdrop);
+}
+
+.focus-task-celebration-mark.focus-task-celebration--clear svg {
+    width: 70%;
+    height: 70%;
+}
+
+/* The finished cycle's summary under "Cycle complete!" (focusTaskPanel): the
+   cycle's number, the tasks done, the tasks cleared. */
+.focus-task-celebration-summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1) var(--space-3);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+}
+
+.focus-task-celebration-summary.hidden {
+    display: none;
+}
+
+/* A dot between the parts, kept out of what a screen reader says. */
+.focus-task-celebration-summary span + span::before {
+    content: "·";
+    content: "·" / "";
+    margin-inline-end: var(--space-3);
+    opacity: 0.6;
+}
+
+/* The card glows green while it celebrates, in place of the green check badge.
+   The glow ends as a green edge, so under reduced motion (the token is 0) the
+   card shows that edge from the start. The celebration colour, as the check
+   above it and the Home View badge: Personalization's Celebration Color or a
+   theme preset's (--pref-celebration-bg), else the success green. */
+.focus-task-card.focus-task-card--celebrating {
+    --focus-card-glow-color: var(--pref-celebration-bg, var(--theme-color-success-light, var(--color-success-light)));
+    box-shadow: 0 0 0 3px var(--focus-card-glow-color), 0 0 18px 2px var(--focus-card-glow-color);
+    animation: focusCardGlow var(--anim-card-glow) ease-out;
+    cursor: pointer;
+}
+
+/* While it celebrates, the card speaks in one style: a plugin's strip
+   (the Timer Strip's "Last timed cycle took …") says its part in the summary
+   line instead (routineFooterRegistry celebrationLine), and comes back with
+   the task. */
+.focus-task-card.focus-task-card--celebrating > .routine-footer-slot {
+    display: none;
+}
+
+/* A To-Do clear glows in the clear badge's blue. */
+.focus-task-card.focus-task-card--celebrating.focus-task-celebration--clear {
+    --focus-card-glow-color: var(--color-blue-3b82f6-a90p9);
+}
+
+/* The finished card's Complete Cycle / Clear Completed Tasks button
+   (focusTaskPanel._renderAllDoneAction): placed under "All tasks complete!";
+   .btn.btn-primary draws it, buttons.css sizes its glyph as on Home View. */
+.focus-task-alldone .focus-task-alldone-action {
+    margin-top: var(--space-4);
 }
 
 /* When the card is in all-done or celebration state, the task-facing controls

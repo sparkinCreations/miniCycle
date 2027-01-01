@@ -24,7 +24,7 @@ chrome.runtime.onInstalled.addListener(() => {
 // contract with extensionBridge.js; the build wrote them in from
 // EXTENSION_NOTIFICATIONS in web/modules/core/constants.js, which is where to
 // change them.
-const NOTIFY_KINDS = ["reminder","dueDate"];
+const NOTIFY_KINDS = ["reminder","dueDate","plugin"];
 const NOTIFY_ALARM_PREFIX = "minicycle:";
 const NOTIFY_KEY = "minicycleNotify:";
 const NOTIFY_ICON = 'icons/icon-192.png';
