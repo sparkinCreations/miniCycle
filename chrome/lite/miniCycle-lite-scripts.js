@@ -299,7 +299,7 @@ function safeRemoveItem(key) {
 
 
 var currentVersion = '2.118'; 
-var editionLabel = "Chrome Edition v1.4";
+var editionLabel = "Chrome Edition v1.7";
 
 // ✅ ADD version display function
 function showVersionInfo() {
