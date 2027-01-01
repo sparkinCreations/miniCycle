@@ -1777,6 +1777,9 @@ test('changing view: the incoming view animates in from its own side and settles
     assert(!start.sideways, 'no sideways scroll while it slides');
     await page.locator('.dot[data-view="tasks"]').click();
     assertEqual(await playing('#task-view'), { name: 'liteViewFromLeft', seconds: 0.32 }, 'Tasks comes in from the left');
+    // In a window wider than the app, the list must not be drawn across the page's left margin as it comes.
+    assertEqual(await page.evaluate(() => getComputedStyle(document.getElementById('app-container')).overflowX), 'hidden',
+        'the box around Tasks clips the slide to the app column');
     await page.waitForTimeout(450);
     const settled = await page.evaluate(() => {
         const view = document.getElementById('task-view');

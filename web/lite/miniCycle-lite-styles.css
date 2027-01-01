@@ -734,6 +734,14 @@ body.stats-view .lite-top {
   overflow-x: hidden;
 }
 
+/* Tasks slides as a whole, so the box around it does the clipping: in a window
+   wider than the app, the list used to come in across the page's left margin.
+   The box runs from the top of the page to below the dock, so it cuts nothing
+   else off. */
+#app-container {
+  overflow-x: hidden;
+}
+
 #stats-panel.show > * {
   -webkit-animation: liteViewFromRight 0.32s ease-out;
   animation: liteViewFromRight 0.32s ease-out;
