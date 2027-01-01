@@ -38,7 +38,7 @@
 //   • Multiple cycles, Recurring tasks, Due dates, Reminders
 //   • Theme unlocks, Gamification, Import/export, Advanced settings
 //
-// Last meaningful update: v2.117 (intentionally static thereafter)
+// Last meaningful update: v2.118 (intentionally static thereafter)
 // © 2026 sparkinCreations - https://sparkincreations.com
 // ================================================================================
 
@@ -298,7 +298,7 @@ function safeRemoveItem(key) {
 
 
 
-var currentVersion = '2.117'; 
+var currentVersion = '2.118'; 
 var editionLabel = "Chrome Edition v1.4";
 
 // ✅ ADD version display function
