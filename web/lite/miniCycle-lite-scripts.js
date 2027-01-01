@@ -2018,10 +2018,10 @@ function updateStats() {
 
   var stats = calculateTaskStats();
 
-  // ✅ Update basic stats
-  updateStatElement('total-tasks', stats.total);
-  updateStatElement('completed-tasks', stats.completed);
-  updateStatElement('completion-rate', stats.completionRate + '%');
+  // (The Stats page no longer has rows for total, completed and completion
+  // rate: the routine block shows "2 of 4 tasks complete" instead. Filling
+  // them in here warned three times on every update, and Chrome lists an
+  // extension's warnings on its Errors page.)
 
   // ✅ Update tasks cleared in To-Do mode
   updateStatElement('todo-deleted-tasks', getToDoDeletedTasks());

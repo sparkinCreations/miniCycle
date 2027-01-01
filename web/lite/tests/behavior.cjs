@@ -2347,6 +2347,41 @@ test('tooltips: every button that shows no word has one, on the web and in the C
     }
 });
 
+// Chrome lists whatever an extension writes to the console, warnings included,
+// on its Errors page (Jan 2027: three "Stat element not found" warnings on
+// every update, for rows the Stats redesign had removed). Ordinary use writes
+// nothing there.
+test('console: ordinary use logs no warnings or errors, on the web and in the Chrome Edition popup', async ({ open }) => {
+    const places = [
+        { where: 'web, phone', opts: { viewport: { width: 375, height: 812 } } },
+        { where: 'Chrome Edition popup', opts: { chrome: true, viewport: { width: 400, height: 600 } } },
+    ];
+    for (const { where, opts } of places) {
+        const { page } = await open(Object.assign({ mode: 'manual-cycle' }, opts));
+        const logged = [];
+        // These tests block the service worker, and the page says so twice: that is the harness, not the page.
+        const fromHarness = /Service Worker registration blocked|SW registration failed/;
+        page.on('console', (msg) => {
+            if ((msg.type() === 'warning' || msg.type() === 'error') && !fromHarness.test(msg.text())) logged.push(msg.type() + ': ' + msg.text());
+        });
+        await page.reload();   // so that what the page says while it starts is heard too
+        await waitForReady(page);
+        await checkTask(page, 0);
+        await page.locator('.dot[data-view="stats"]').click();
+        await page.waitForTimeout(400);
+        await page.locator('.dot[data-view="tasks"]').click();
+        await page.waitForTimeout(400);
+        await page.locator('#completeAll').click();   // checks the rest
+        await page.locator('#completeAll').click();   // Start New Cycle
+        await page.waitForTimeout(500);
+        await page.locator('#focus-toggle').click();
+        await page.locator('#focus-toggle').click();
+        await page.locator('#undo-btn').click();
+        await page.waitForTimeout(300);
+        assertEqual(logged, [], `${where}: console warnings and errors`);
+    }
+});
+
 // ─── Chrome Edition popup ───────────────────────────────────────────────
 
 // The popup is generated from web/lite/ (web/scripts/build-chrome-lite.cjs).
