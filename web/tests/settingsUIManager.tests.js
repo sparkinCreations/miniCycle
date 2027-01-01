@@ -427,13 +427,14 @@ export async function runSettingsUIManagerTests(resultsDiv) {
         const root = document.documentElement;
         const before = root.dataset.timeFormat;
         const listeners = [];
+        let strayUnsubscribes = 0;   // the real unsubscribe() warns when nothing is there to remove
         const state = { settings: { timeFormat: '24h' } };
         const AppState = Object.assign(() => AppState, {
             isReady: () => true,
             get: () => state,
             update: async (fn) => { const old = structuredClone(state); fn(state); listeners.forEach(cb => cb(state, old)); },
             subscribe: (key, cb) => listeners.push(cb),
-            unsubscribe: (key, cb) => { const i = listeners.indexOf(cb); if (i >= 0) listeners.splice(i, 1); }
+            unsubscribe: (key, cb) => { const i = listeners.indexOf(cb); if (i >= 0) listeners.splice(i, 1); else strayUnsubscribes++; }
         });
         let refreshed = 0;
         try {
@@ -462,6 +463,17 @@ export async function runSettingsUIManagerTests(resultsDiv) {
             mod.setupTimeFormatSelect();   // a second Settings open adds no second watch
             if (select.value !== '24h') throw new Error('a second open shows a stale choice');
             if (listeners.length !== 1) throw new Error(`${listeners.length} watches`);
+
+            // A reset brings the setup back with the same AppState: still one watch.
+            mod._resetForTesting();
+            mod.setSettingsUIManagerDependencies({
+                AppState, showNotification: () => {}, refreshTaskListUI: () => { refreshed++; },
+                safeAddEventListener: (el, ev, fn) => el.addEventListener(ev, fn)
+            });
+            mod.setupTimeFormatSelect();
+            if (listeners.length !== 1) throw new Error(`${listeners.length} watches after a reset`);
+            // Jan 2027: the setup unsubscribed before it had ever subscribed, and AppState warned on every boot.
+            if (strayUnsubscribes !== 0) throw new Error(`unsubscribed ${strayUnsubscribes} time(s) with nothing to remove`);
         } finally {
             host.remove();
             if (before === undefined) delete root.dataset.timeFormat; else root.dataset.timeFormat = before;

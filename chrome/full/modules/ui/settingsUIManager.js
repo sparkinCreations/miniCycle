@@ -1973,6 +1973,9 @@ export function setupRoutineOpenViewRadios() {
 /** AppState subscription key: the applied Time Format follows the stored one. */
 const TIME_FORMAT_SUBSCRIBER_KEY = 'settingsUIManager.timeFormat';
 
+/** The AppState that followStoredTimeFormat is subscribed to, so it is added once per AppState. */
+let _timeFormatFollows = null;
+
 /**
  * A stored Time Format that changed under the page — a restore, an import,
  * another tab's save — is applied here too, and the task list's times redrawn.
@@ -2004,9 +2007,15 @@ export function setupTimeFormatSelect() {
         return;
     }
     _initialized.timeFormatSelect = true;
-    // Off first: subscribe() appends, and a test reset can bring this back here.
-    _deps.AppState().unsubscribe(TIME_FORMAT_SUBSCRIBER_KEY, followStoredTimeFormat);
-    _deps.AppState().subscribe(TIME_FORMAT_SUBSCRIBER_KEY, followStoredTimeFormat);
+    // subscribe() appends, and a test reset can bring this back here: once per
+    // AppState. (Until Jan 2027 this unsubscribed first to be safe, and
+    // unsubscribe() warns about a key it has never seen: one warning on every
+    // boot, which Chrome lists on the extension's Errors page.)
+    const watched = _deps.AppState();
+    if (_timeFormatFollows !== watched) {
+        watched.subscribe(TIME_FORMAT_SUBSCRIBER_KEY, followStoredTimeFormat);
+        _timeFormatFollows = watched;
+    }
 
     select._changeHandler = async () => {
         const format = isTimeFormat(select.value) ? select.value : TIME_FORMAT.AUTO;
