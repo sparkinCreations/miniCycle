@@ -7482,7 +7482,9 @@ async function journeyTimeFormatEverywhere(browser, baseURL) {
         await page.keyboard.press('Escape');
         await page.waitForTimeout(200);
         record('Escape closes the list, not the dialog', (await look()).pickerOpen, JSON.stringify(await look()));
-        await page.keyboard.press('Control+A');
+        // Select all is Cmd+A on a Mac (Control+A there only moves the caret to the start, so "20"
+        // landed before the "18" and the list picked 23); ControlOrMeta is Control everywhere else.
+        await page.keyboard.press('ControlOrMeta+A');
         await page.keyboard.type('20');
         await page.keyboard.press('Enter');
         await page.waitForTimeout(200);
