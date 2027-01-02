@@ -141,27 +141,32 @@ it changes, and change it HERE first. The short summary is NOT pasted — it is 
 
 Lite is ONE checklist — say "your routine", never imply multiple saved lists
 (that is the full version's job, pointed to at the end). Button names must match
-the Lite UI: Manual Cycle's button is "Start New Cycle".
+the Lite UI: Manual Cycle's button is "Start New Cycle", the third mode is "To-Do"
+(not "To-Do Mode"), and the square icon is "full screen" (not "Focus Mode").
+Stats shows cycles, cleared tasks, progress and badges; it has no completion rate.
+Last checked against Chrome Edition v1.7 (Lite 2.118), 2027-01-01.
 
 ---
 
 miniCycle Lite is a quick, reusable checklist for routines and repeatable tasks. Keep one checklist in your Chrome toolbar and use it for a morning routine, workout, opening procedure, or any process you repeat.
 
-In Auto Cycle and Manual Cycle modes, completed tasks stay on your checklist and reset for the next run. Auto Cycle resets when you finish every task. Manual Cycle resets when you press Start New Cycle. Prefer a one-off list? Switch to To-Do Mode and clear completed tasks when you're done.
+In Auto Cycle and Manual Cycle modes, completed tasks stay on your checklist and reset for the next run. Auto Cycle resets when you finish every task. Manual Cycle resets when you press Start New Cycle. Prefer a one-off list? Switch to To-Do and clear completed tasks when you're done.
 
 WHAT MAKES IT DIFFERENT
 
 • One checklist, ready to use again and again.
 • Three modes for recurring routines or one-off tasks.
-• Your cycle count and progress help you see each completed run.
+• Your cycle count and badges show every completed run.
 
 FEATURES
 
-• Add, reorder, complete, and clear tasks.
+• Add, edit, reorder, complete, and clear tasks.
+• Name your checklist and flag tasks as high priority.
 • Undo and redo task changes.
-• View your cycle count, completion rate, and progress in the Stats panel.
-• Use Focus Mode to expand the checklist and hide app controls.
+• See your cycle count, cleared tasks, progress, and earned badges in Stats.
+• Go full screen to give a long list the whole popup.
 • Switch to dark mode.
+• Turn on optional sounds.
 • Get quick help or send feedback from the extension.
 
 PRIVACY
@@ -170,6 +175,6 @@ Your checklist and progress stay in the extension's local storage on your device
 
 LIGHTWEIGHT BY DESIGN
 
-miniCycle Lite keeps repeatable checklists simple and close at hand. Want multiple saved routines, recurring schedules, reminders, priorities, more personalization, or .mcyc import and export? Explore the full version at https://minicycleapp.com
+miniCycle Lite keeps repeatable checklists simple and close at hand. Want multiple saved routines, recurring schedules, reminders, priority levels, themes, or .mcyc import and export? Explore the full version at https://minicycle.app
 
 Made by sparkinCreations.
