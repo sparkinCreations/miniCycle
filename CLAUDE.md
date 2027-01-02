@@ -92,7 +92,13 @@ run means nothing ships). **Site-only pushes skip the app suites** (Dec 2026): w
 changed since the last deployed commit is under `web/pages/`, `web/blog/`, or is `web/blog.html`,
 `web/sitemap.xml`, `web/robots.txt`, `web/netlify.toml` or `web/_redirects`, only the `site` job
 (`npm run test:site` + the header validators) gates the deploy — minutes, not ~30. The list is
-`SITE_ONLY_PATHS` in `web/scripts/classify-push.cjs`; `web/legal/` is NOT on it. Netlify's own builds are off (`ignore = "exit 0"`) because the free
+`SITE_ONLY_PATHS` in `web/scripts/classify-push.cjs`; `web/legal/` is NOT on it. **Lite pushes
+skip them too** (Jan 2027): when every changed file is under `web/lite/` or `chrome/lite/`, or is
+`web/manifest-lite.json`, `chrome/lite.zip` or `web/docs/PROJECT_STATS.md` (`LITE_PATHS`), the
+`site` job also runs `test:lite -- --no-visual` and `test:sw` and that is the whole gate.
+`web/service-worker.js` is NOT on it: a Lite change that edits it runs the full suite. Store
+pictures and listing text (`chrome/promo/`, `chrome/STORE_LISTING.md`) run the site checks only.
+Netlify's own builds are off (`ignore = "exit 0"`) because the free
 plan's build minutes ran out. Build settings still live in
 the **repo-root `netlify.toml`** (do not delete it — `web/netlify.toml`
 is headers/redirects only, and its [build] block is NOT read). Since v2.301 JS and CSS entries are

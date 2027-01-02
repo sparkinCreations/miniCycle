@@ -8,13 +8,16 @@ on:
   workflow_dispatch: # Allows manual triggering from GitHub UI
 
 jobs:
-  # Site-only or full suite? (Dec 2026)
+  # Site-only or full suite? (Dec 2026; Lite pushes Jan 2027)
   #
   # A push that only changes the website (web/pages/, the blog, the sitemap,
   # robots.txt, header and redirect rules) skips the app suites below and
   # deploys after the `site` job alone: minutes, not the ~30 the full suite
-  # takes. The list of site-only paths and the rule live in
-  # web/scripts/classify-push.cjs. Read its header before changing either.
+  # takes. So does a push that only changes miniCycle Lite or its Chrome
+  # Edition (web/lite/, chrome/lite/): the `site` job then also runs the two
+  # suites that read Lite, test:lite and test:sw. The path lists and the rule
+  # live in web/scripts/classify-push.cjs. Read its header before changing
+  # either.
   #
   # The comparison is against the last commit that passed and deployed, NOT
   # against the previous push. The deploy publishes the whole tree, so if an
@@ -31,7 +34,8 @@ jobs:
       contents: read
       actions: read   # to find the last green run
     outputs:
-      site_only: ${{ steps.classify.outputs.site_only }}
+      skip_app: ${{ steps.classify.outputs.skip_app }}   # app suites skipped
+      lite: ${{ steps.classify.outputs.lite }}           # site job also runs the Lite checks
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -47,7 +51,8 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           if [ "$EVENT_NAME" != "push" ] || [ "$REF" != "refs/heads/main" ]; then
-            echo "site_only=false" >> "$GITHUB_OUTPUT"
+            echo "skip_app=false" >> "$GITHUB_OUTPUT"
+            echo "lite=false" >> "$GITHUB_OUTPUT"
             echo "Not a push to main: full suite."
             exit 0
           fi
@@ -65,7 +70,7 @@ jobs:
   lint:
     name: Lint (ESLint)
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.site_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.skip_app != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -156,7 +161,7 @@ jobs:
 
   test:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.site_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.skip_app != 'true' }}
     runs-on: ubuntu-24.04  # Playwright cannot install on ubuntu-latest (26.04) yet
 
     strategy:
@@ -247,7 +252,7 @@ jobs:
   # rest of that build's run is green.
   test-a11y:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.site_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.skip_app != 'true' }}
     runs-on: ubuntu-24.04  # same Playwright limit as the test job
     steps:
     - name: Checkout code
@@ -282,7 +287,7 @@ jobs:
 
   test-webkit:
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.site_only != 'true' }}
+    if: ${{ !cancelled() && needs.changes.outputs.skip_app != 'true' }}
     runs-on: ubuntu-24.04  # same Playwright limit as the test job
     continue-on-error: true
     steps:
@@ -323,10 +328,17 @@ jobs:
 
   # The website's own checks (web/tests/automated/run-site-tests.cjs). Runs on
   # EVERY push, and the deploy needs it either way: the site ships with every
-  # deploy, so it is checked before every deploy. On a site-only push it is the
-  # only gate, and it then also runs the header checks the skipped lint job
-  # would have run, plus validate:csp: a site-only push can edit
-  # web/netlify.toml, which carries the app's Content-Security-Policy.
+  # deploy, so it is checked before every deploy. On a push that skips the app
+  # suites it is the only gate, and it then also runs the header checks the
+  # skipped lint job would have run, plus validate:csp: a site-only push can
+  # edit web/netlify.toml, which carries the app's Content-Security-Policy, and
+  # a Lite push can edit the Lite page's inline scripts.
+  #
+  # On a Lite push it also runs the two suites that read Lite's files, which
+  # the skipped test job would have run: test:lite (Lite and the Chrome
+  # Edition) and test:sw (the service worker precaches Lite's files by name
+  # and serves Lite offline; its drift guard fails when the Lite page links a
+  # file that LITE_SHELL in service-worker.js does not list).
   site:
     name: Site checks
     needs: changes
@@ -355,27 +367,39 @@ jobs:
       working-directory: ./web
       run: npm run test:site
 
-    - name: Cache headers (site-only push)
-      if: needs.changes.outputs.site_only == 'true'
+    - name: Cache headers (push that skips the app suites)
+      if: needs.changes.outputs.skip_app == 'true'
       working-directory: ./web
       run: npm run validate:cache
 
-    - name: CSP hash sync self-test (site-only push)
-      if: needs.changes.outputs.site_only == 'true'
+    - name: CSP hash sync self-test (push that skips the app suites)
+      if: needs.changes.outputs.skip_app == 'true'
       working-directory: ./web
       run: npm run test:csp-sync
 
-    - name: CSP allows every inline script (site-only push)
-      if: needs.changes.outputs.site_only == 'true'
+    - name: CSP allows every inline script (push that skips the app suites)
+      if: needs.changes.outputs.skip_app == 'true'
       working-directory: ./web
       run: npm run validate:csp
+
+    # Behavior only, as in the test job: the visual baselines are font-dependent.
+    - name: Lite tests (Lite push)
+      if: needs.changes.outputs.lite == 'true'
+      working-directory: ./web
+      run: npm run test:lite -- --no-visual
+
+    - name: Service-worker offline tests (Lite push)
+      if: needs.changes.outputs.lite == 'true'
+      working-directory: ./web
+      run: npm run test:sw
 
   # Production deploy. Netlify's own builds are switched off (ignore = "exit 0" in
   # the repo-root netlify.toml) because the free plan's build minutes ran out in
   # Nov 2026. This job builds web/dist here and uploads the finished files, which
   # uses no Netlify build minutes. It runs only after the blocking checks pass:
   # the site checks always, and then either the app suites (lint, test,
-  # test-a11y) or, on a site-only push, the `changes` verdict that skipped them.
+  # test-a11y) or, on a site-only or Lite push, the `changes` verdict that
+  # skipped them.
   # `!cancelled()` is there because a skipped job would otherwise skip this one.
   # Since Dec 2 2026 Netlify's builds are also set to Stopped in the Netlify UI
   # (Project configuration → Build & deploy): the ignore command let one Git
@@ -387,7 +411,7 @@ jobs:
       ${{ !cancelled()
           && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
           && needs.site.result == 'success'
-          && ( ( needs.changes.result == 'success' && needs.changes.outputs.site_only == 'true' )
+          && ( ( needs.changes.result == 'success' && needs.changes.outputs.skip_app == 'true' )
                || ( needs.lint.result == 'success' && needs.test.result == 'success'
                     && needs.test-a11y.result == 'success' ) ) }}
     runs-on: ubuntu-24.04

@@ -67,11 +67,12 @@ minutes, so GitHub Actions now does the building. MasterMath runs the same setup
 
 1. A push to `main` starts `.github/workflows/test.yml`. App code still goes through
    `update-version.sh` ([The release rule](#the-release-rule-unchanged) has not changed).
-2. The `changes` job decides whether the push is site-only (see
-   [Site-only pushes](#site-only-pushes) below). The `site` job runs either way.
+2. The `changes` job decides whether the push may skip the app suites (see
+   [Site-only pushes](#site-only-pushes) and [Lite pushes](#lite-pushes) below). The
+   `site` job runs either way.
 3. On a full push the `deploy` job waits for `site`, `lint`, `test` and `test-a11y`.
-   `test-webkit` is informational and does not hold it up. On a site-only push it
-   waits for `site` alone. If a required job fails, nothing deploys.
+   `test-webkit` is informational and does not hold it up. On a site-only or Lite push
+   it waits for `site` alone. If a required job fails, nothing deploys.
 4. The job runs `npm ci` and `node scripts/build-web.cjs`, then uploads `web/dist` with
    `netlify-cli deploy --no-build --prod`.
 5. The service worker on each visitor's device then finds the new version on the server.
@@ -94,8 +95,9 @@ on this list (`SITE_ONLY_PATHS` in `web/scripts/classify-push.cjs`):
 | `web/sitemap.xml`, `web/robots.txt` | What search engines are told |
 | `web/netlify.toml`, `web/_redirects` | Header and redirect rules |
 
-Anything else runs the full suite. That includes `web/legal/` (the apps bundle those
-pages and the app suite reads the user manual), `web/assets/`, `web/docs/` and
+Anything else runs the full suite, unless it is on the Lite or not-shipped lists
+([Lite pushes](#lite-pushes)). The full suite includes `web/legal/` (the apps bundle
+those pages and the app suite reads the user manual), `web/assets/`, `web/docs/` and
 `web/CHANGELOG.md`.
 
 **What a site-only push is checked by.** The `site` job runs `npm run test:site`
@@ -117,6 +119,40 @@ running, or after one failed, runs the full suite too.
 manual run, no earlier green run, a force push, an error in the script. The run's
 summary page says which path it took and why. To check a change before pushing:
 `node scripts/classify-push.cjs --base <sha of the last green commit>` from `web/`.
+
+### Lite pushes
+
+Since Jan 2027 a push that only changes miniCycle Lite or its Chrome Edition skips the
+app suites as well. Lite has its own releases (`update-version.sh --lite-only`), and on
+2027-01-01 each of seven Lite and Chrome Edition pushes waited about 53 minutes for app
+suites that never open a Lite file. Two more lists in `web/scripts/classify-push.cjs`
+decide it:
+
+| List | Path | What it is |
+|------|------|------------|
+| `LITE_PATHS` | `web/lite/` | Lite, its tests, and the old-version copy |
+| `LITE_PATHS` | `web/manifest-lite.json` | Lite's web app manifest |
+| `LITE_PATHS` | `chrome/lite/`, `chrome/lite.zip` | The Chrome Edition and its upload |
+| `LITE_PATHS` | `web/docs/PROJECT_STATS.md` | A Lite release rewrites its Lite row |
+| `UNSHIPPED_PATHS` | `chrome/promo/`, `chrome/STORE_LISTING.md` | Store pictures and listing text: in no build, read by no test |
+
+A push skips the app suites when every changed file is on one of the three lists. A
+push made only of `UNSHIPPED_PATHS` files runs the site checks and nothing more.
+
+**What a Lite push is checked by.** When any changed file is on `LITE_PATHS`, the `site`
+job runs everything a site-only push runs, then the two suites that read Lite:
+
+- `npm run test:lite -- --no-visual`: Lite and the Chrome Edition, driven through their
+  real controls.
+- `npm run test:sw`: the service worker precaches Lite's files by name (`LITE_SHELL`)
+  and serves Lite offline. Its drift guard fails when the Lite page links a file that
+  `LITE_SHELL` does not list.
+
+**What still gets the full suite.** `web/service-worker.js` is the app's as well, so a
+Lite change that edits it (a new file in `LITE_SHELL`, say) runs everything. So does a
+Lite change pushed together with any app file, and one pushed after an app push that
+has not gone green, for the reason given above. `web/assets/` is shared with the app,
+and `chrome/full/` is the full app's extension; neither is on the lists.
 
 `npm run test:site` also runs on every full push, and the deploy needs it there too.
 

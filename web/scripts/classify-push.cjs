@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * classify-push.cjs — is this push a site-only change?
+ * classify-push.cjs — may this push skip the app suites?
  *
  * WHY (Dec 2026): every push to main waited ~30 minutes for the whole app suite
  * before it deployed, including a one-line edit to the product page that no app
@@ -8,9 +8,18 @@
  * site-only push skips the app suites: it runs the site checks (npm run
  * test:site and the header validators) and deploys.
  *
- * THE RULE: a push is site-only when EVERY file that changed since the last
- * commit that passed and deployed is on the list below. One file off the list,
- * and the full suite runs.
+ * LITE PUSHES (Jan 2027): miniCycle Lite and its Chrome Edition have their own
+ * releases, and each one waited ~53 minutes for app suites that never open a
+ * Lite file (seven pushes on 2027-01-01, two of them a one-line manifest edit).
+ * A push that touches only Lite skips the app suites too, and the site job then
+ * also runs the two suites that DO read Lite: npm run test:lite (Lite and the
+ * Chrome Edition) and npm run test:sw (the service worker precaches Lite's
+ * files by name and serves Lite offline; its drift guard fails when the Lite
+ * page links a file that LITE_SHELL does not list).
+ *
+ * THE RULE: a push skips the app suites when EVERY file that changed since the
+ * last commit that passed and deployed is on one of the three lists below. One
+ * file off them, and the full suite runs.
  *
  * WHY "SINCE THE LAST COMMIT THAT DEPLOYED" and not "in this push": the deploy
  * job publishes the whole tree, app included. If an app push went red (so
@@ -18,13 +27,15 @@
  * push would publish the first one's untested app code. Comparing against the
  * last green commit keeps that code behind the full suite until it passes.
  *
- * EVERY DOUBT ANSWERS "NOT SITE-ONLY": no base commit, a base that is not an
+ * EVERY DOUBT ANSWERS "FULL SUITE": no base commit, a base that is not an
  * ancestor of this commit (a force push), an empty diff, a git error. The cost
- * of a wrong "no" is 30 minutes. The cost of a wrong "yes" is untested code live.
+ * of a wrong "no" is the wait. The cost of a wrong "yes" is untested code live.
  *
  * Usage:
  *   node scripts/classify-push.cjs --base <sha>     # prints the verdict and why
- * In GitHub Actions it also writes `site_only=true|false` to $GITHUB_OUTPUT.
+ * In GitHub Actions it also writes two lines to $GITHUB_OUTPUT:
+ *   skip_app=true|false   the app suites (lint, test, test-a11y, test-webkit) are skipped
+ *   lite=true|false       the site job also runs test:lite and test:sw
  * Always exits 0: a failure to decide is a "no", never a failed job.
  */
 
@@ -55,25 +66,82 @@ const SITE_ONLY_PATHS = Object.freeze([
     'web/_redirects',
 ]);
 
+// miniCycle Lite and its Chrome Edition. Checked by test:lite (both) and
+// test:sw (Lite's offline shell), which a Lite push runs in the site job.
+//
+// Not here on purpose:
+//   web/service-worker.js   the app's too: LITE_SHELL lives in it, so a Lite
+//                           change that edits it gets the full suite
+//   web/assets/             shared with the app
+//   chrome/full/, chrome/full-*.zip   the full app's extension
+const LITE_PATHS = Object.freeze([
+    'web/lite/',
+    'web/manifest-lite.json',
+    'chrome/lite/',
+    'chrome/lite.zip',
+    // A Lite release rewrites its "Lite Version" row. No test reads this file;
+    // its own check, validate:docs, runs in performance.yml on every push.
+    'web/docs/PROJECT_STATS.md',
+]);
+
+// Kept in the repo, but not part of the site, an app or an extension, and read
+// by no test: the store pictures and the store listing text.
+const UNSHIPPED_PATHS = Object.freeze([
+    'chrome/promo/',
+    'chrome/STORE_LISTING.md',
+]);
+
+function onList(list, file) {
+    return list.some(entry => (entry.endsWith('/') ? file.startsWith(entry) : file === entry));
+}
+
 function isSiteOnlyPath(file) {
-    return SITE_ONLY_PATHS.some(entry => (entry.endsWith('/') ? file.startsWith(entry) : file === entry));
+    return onList(SITE_ONLY_PATHS, file);
+}
+
+/**
+ * @param {string} file - Repo-relative path
+ * @returns {'site'|'lite'|'unshipped'|'app'} 'app' is everything not listed
+ */
+function kindOf(file) {
+    if (onList(SITE_ONLY_PATHS, file)) return 'site';
+    if (onList(LITE_PATHS, file)) return 'lite';
+    if (onList(UNSHIPPED_PATHS, file)) return 'unshipped';
+    return 'app';
 }
 
 /**
  * @param {string[]} files - Repo-relative paths changed since the last deployed commit
- * @returns {{ siteOnly: boolean, reason: string }}
+ * @returns {{ skipApp: boolean, lite: boolean, reason: string }}
+ *   skipApp: the app suites may be skipped. lite: the site job must also run
+ *   the Lite checks (only ever true with skipApp: the full suite runs them itself).
  */
 function classify(files) {
     const changed = (files || []).filter(Boolean);
     if (changed.length === 0) {
-        return { siteOnly: false, reason: 'no changed files (a re-run, or nothing to compare)' };
+        return { skipApp: false, lite: false, reason: 'no changed files (a re-run, or nothing to compare)' };
     }
-    const other = changed.filter(file => !isSiteOnlyPath(file));
+    const other = changed.filter(file => kindOf(file) === 'app');
     if (other.length > 0) {
         const shown = other.slice(0, 5).join(', ') + (other.length > 5 ? `, and ${other.length - 5} more` : '');
-        return { siteOnly: false, reason: `${other.length} file(s) outside the site-only list: ${shown}` };
+        return { skipApp: false, lite: false, reason: `${other.length} file(s) outside the site-only, Lite and unshipped lists: ${shown}` };
     }
-    return { siteOnly: true, reason: `all ${changed.length} changed file(s) are site-only` };
+    const count = (kind) => changed.filter(file => kindOf(file) === kind).length;
+    const parts = [['site', 'site-only'], ['lite', 'Lite'], ['unshipped', 'not shipped']]
+        .filter(([kind]) => count(kind) > 0)
+        .map(([kind, word]) => `${count(kind)} ${word}`);
+    return {
+        skipApp: true,
+        lite: count('lite') > 0,
+        reason: `all ${changed.length} changed file(s) skip the app suites (${parts.join(', ')})`,
+    };
+}
+
+function verdictTitle(verdict) {
+    if (!verdict.skipApp) return 'Full suite';
+    return verdict.lite
+        ? 'Lite push: app suites skipped, Lite tests and the service-worker test run with the site checks'
+        : 'Site-only push: app suites skipped';
 }
 
 function git(args) {
@@ -109,18 +177,19 @@ function main() {
     const base = baseAt !== -1 ? (args[baseAt + 1] || '') : '';
 
     const diff = changedSince(base);
-    const verdict = diff.error ? { siteOnly: false, reason: diff.error } : classify(diff.files);
+    const verdict = diff.error ? { skipApp: false, lite: false, reason: diff.error } : classify(diff.files);
 
-    console.log(`site_only=${verdict.siteOnly}`);
+    console.log(`skip_app=${verdict.skipApp}`);
+    console.log(`lite=${verdict.lite}`);
     console.log(`reason: ${verdict.reason}`);
-    if (diff.files) diff.files.forEach(file => console.log(`  ${isSiteOnlyPath(file) ? 'site' : 'APP '} ${file}`));
+    const tags = { site: 'site', lite: 'lite', unshipped: 'none', app: 'APP ' };
+    if (diff.files) diff.files.forEach(file => console.log(`  ${tags[kindOf(file)]} ${file}`));
 
     if (process.env.GITHUB_OUTPUT) {
-        fs.appendFileSync(process.env.GITHUB_OUTPUT, `site_only=${verdict.siteOnly}\n`);
+        fs.appendFileSync(process.env.GITHUB_OUTPUT, `skip_app=${verdict.skipApp}\nlite=${verdict.lite}\n`);
     }
     if (process.env.GITHUB_STEP_SUMMARY) {
-        fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            `**${verdict.siteOnly ? 'Site-only push: app suites skipped' : 'Full suite'}** (${verdict.reason})\n`);
+        fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `**${verdictTitle(verdict)}** (${verdict.reason})\n`);
     }
 }
 
@@ -128,10 +197,11 @@ if (require.main === module) {
     try {
         main();
     } catch (e) {
-        console.log('site_only=false');
+        console.log('skip_app=false');
+        console.log('lite=false');
         console.log(`reason: classifier error: ${e.message}`);
-        if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'site_only=false\n');
+        if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'skip_app=false\nlite=false\n');
     }
 }
 
-module.exports = { SITE_ONLY_PATHS, isSiteOnlyPath, classify, changedSince };
+module.exports = { SITE_ONLY_PATHS, LITE_PATHS, UNSHIPPED_PATHS, isSiteOnlyPath, kindOf, classify, changedSince };

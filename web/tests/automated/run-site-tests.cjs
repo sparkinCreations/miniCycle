@@ -5,6 +5,8 @@
  * WHY (Dec 2026): a push that only changes the website (the product page, the
  * other pages under pages/, the blog, the sitemap, robots.txt, header and
  * redirect rules) skips the app suites and deploys after these checks instead.
+ * A push that only changes miniCycle Lite skips them too (Jan 2027), and the
+ * site job then adds the Lite tests and the service-worker test.
  * See scripts/classify-push.cjs for what counts as site-only, and the `changes`
  * and `site` jobs in .github/workflows/test.yml for how it is used. The same
  * checks also run on every app push, so the site is never deployed unchecked.
@@ -39,7 +41,7 @@ const fs = require('fs');
 const path = require('path');
 const { startStaticServer } = require('./_static-server.cjs');
 const { STATIC_PAGES, STATIC_WIDTHS, measureHorizontalOverflow } = require('./_static-pages.cjs');
-const { classify, isSiteOnlyPath, SITE_ONLY_PATHS } = require('../../scripts/classify-push.cjs');
+const { classify, isSiteOnlyPath, kindOf, SITE_ONLY_PATHS, LITE_PATHS, UNSHIPPED_PATHS } = require('../../scripts/classify-push.cjs');
 
 const colors = {
     reset: '\x1b[0m', red: '\x1b[31m', green: '\x1b[32m', blue: '\x1b[34m',
@@ -109,7 +111,9 @@ function fileForPath(sitePath, redirects) {
 function testChangeDetector() {
     heading('Change detector (scripts/classify-push.cjs)');
     const group = 'change detector';
-    const siteOnly = (files) => classify(files).siteOnly;
+    // "Site-only" here means: skips the app suites and asks for no Lite checks.
+    const siteOnly = (files) => { const v = classify(files); return v.skipApp && !v.lite; };
+    const verdict = (files) => { const v = classify(files); return `${v.skipApp ? 'skip' : 'full'}${v.lite ? '+lite' : ''}`; };
 
     check(group, 'a product page edit is site-only',
         siteOnly(['web/pages/product.html', 'web/pages/product.js']) === true, 'classified as needing the full suite');
@@ -135,8 +139,56 @@ function testChangeDetector() {
         'a look-alike path matched');
     check(group, 'the root netlify.toml (build settings) is not on the list',
         isSiteOnlyPath('netlify.toml') === false, 'matched');
-    const missing = SITE_ONLY_PATHS.filter(entry => !fs.existsSync(path.join(WEB_ROOT, '..', entry)));
+
+    // Lite pushes (Jan 2027). A Lite push skips the app suites and the site job
+    // runs test:lite and test:sw in their place, so "skip" without "+lite" on a
+    // Lite file would publish a Lite change nothing tested.
+    const liteRelease = ['chrome/lite.zip', 'chrome/lite/miniCycle-lite-scripts.js', 'chrome/lite/miniCycle-lite-styles.css',
+        'chrome/lite/miniCycle-lite.html', 'web/docs/PROJECT_STATS.md', 'web/lite/miniCycle-lite-scripts.js',
+        'web/lite/miniCycle-lite-styles.css', 'web/lite/miniCycle-lite.html', 'web/manifest-lite.json'];
+    check(group, 'a Lite release (the files Lite 2.118 changed) skips the app suites and runs the Lite checks',
+        verdict(liteRelease) === 'skip+lite', `classified ${verdict(liteRelease)}`);
+    check(group, 'a Lite fix with its test skips the app suites and runs the Lite checks',
+        verdict(['web/lite/miniCycle-lite-styles.css', 'web/lite/tests/behavior.cjs']) === 'skip+lite', 'classified otherwise');
+    check(group, 'a Chrome Edition change alone (its manifest, its zip) runs the Lite checks',
+        verdict(['chrome/lite/manifest.json', 'chrome/lite.zip']) === 'skip+lite', 'classified otherwise');
+    check(group, 'a Lite change with a site change (a page and its header rule) runs the Lite checks',
+        verdict(['web/lite/old-version.html', 'web/netlify.toml', 'web/_redirects']) === 'skip+lite', 'classified otherwise');
+    check(group, 'store pictures and listing text skip the app suites, with no Lite checks',
+        verdict(['chrome/promo/minicycle-lite-screenshot-1-routine-1280x800.png', 'chrome/STORE_LISTING.md']) === 'skip',
+        'classified otherwise');
+    check(group, 'a Lite change that also edits the service worker runs the full suite',
+        verdict(['web/lite/miniCycle-lite.html', 'web/service-worker.js']) === 'full', 'the app suites were skipped');
+    check(group, 'a Lite change with any app file runs the full suite',
+        verdict(['web/lite/miniCycle-lite-scripts.js', 'web/modules/utils/liteVersion.js']) === 'full'
+        && verdict(['chrome/lite/manifest.json', 'web/version.js']) === 'full', 'the app suites were skipped');
+    check(group, 'the full app\'s extension and the shared assets are not Lite',
+        kindOf('chrome/full/manifest.json') === 'app' && kindOf('chrome/full-2.763.zip') === 'app'
+        && kindOf('web/assets/images/logo/logo.png') === 'app' && kindOf('web/manifest.json') === 'app', 'matched a Lite or unshipped path');
+    check(group, 'a name that only starts like a Lite path is not on the list',
+        kindOf('chrome/lite 2.zip') === 'app' && kindOf('chrome/lite.zip.bak') === 'app' && kindOf('web/lite-old/x.html') === 'app'
+        && kindOf('web/manifest-lite.json.bak') === 'app' && kindOf('web/docs/PROJECT_STATS.md.orig') === 'app'
+        && kindOf('chrome/STORE_LISTING.md.bak') === 'app' && kindOf('chrome/promotion/x.png') === 'app', 'a look-alike path matched');
+    check(group, 'no path is on two lists',
+        SITE_ONLY_PATHS.concat(LITE_PATHS, UNSHIPPED_PATHS).every((entry, i, all) => all.indexOf(entry) === i), 'a path is listed twice');
+
+    const missing = SITE_ONLY_PATHS.concat(LITE_PATHS, UNSHIPPED_PATHS).filter(entry => !fs.existsSync(path.join(WEB_ROOT, '..', entry)));
     check(group, 'every listed path exists in the repo', missing.length === 0, `not found: ${missing.join(', ')}`);
+
+    // The workflow reads the two outputs by name. A name that drifts leaves the
+    // condition comparing an empty string, which quietly means "full suite" for
+    // skip_app and "no Lite checks" for lite.
+    const workflow = fs.readFileSync(path.join(WEB_ROOT, '..', '.github', 'workflows', 'test.yml'), 'utf8');
+    const script = fs.readFileSync(path.join(WEB_ROOT, 'scripts', 'classify-push.cjs'), 'utf8');
+    const read = (workflow.match(/needs\.changes\.outputs\.([a-z_]+)/g) || []).map(m => m.split('.').pop());
+    const unknown = read.filter((name, i) => read.indexOf(name) === i).filter(name => script.indexOf(`${name}=\${`) === -1);
+    check(group, 'every output the workflow reads is one the detector writes',
+        read.indexOf('skip_app') !== -1 && read.indexOf('lite') !== -1 && unknown.length === 0,
+        `read: ${read.join(', ')}; not written: ${unknown.join(', ')}`);
+    check(group, 'the workflow runs the Lite tests and the service-worker test on a Lite push',
+        /if: needs\.changes\.outputs\.lite == 'true'\s+working-directory: \.\/web\s+run: npm run test:lite -- --no-visual/.test(workflow)
+        && /if: needs\.changes\.outputs\.lite == 'true'\s+working-directory: \.\/web\s+run: npm run test:sw/.test(workflow),
+        'a Lite step is missing from the site job, or not tied to the lite output');
 }
 
 // ── Search: sitemap, canonical tags, robots, noindex ────────────────────────

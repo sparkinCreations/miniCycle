@@ -104,8 +104,8 @@ Push / pull request
 ┌──────────────────────────────────────────────────────────────────┐
 │ test.yml                                                         │
 │                                                                  │
-│  changes      site-only push, or full suite?                     │
-│               (scripts/classify-push.cjs; site-only skips        │
+│  changes      site-only or Lite push, or full suite?             │
+│               (scripts/classify-push.cjs; both skip              │
 │               lint, test, test-a11y and test-webkit)             │
 │                                                                  │
 │  lint         ESLint, the validate:* gates, test:changelog,      │
@@ -120,13 +120,15 @@ Push / pull request
 │                                                                  │
 │  test-webkit  test:webkit (continue-on-error: non-blocking)      │
 │                                                                  │
-│  site         test:site on every push; on a site-only push also  │
-│               validate:cache, test:csp-sync, validate:csp        │
+│  site         test:site on every push; on a site-only or Lite    │
+│               push also validate:cache, test:csp-sync,           │
+│               validate:csp; on a Lite push also                  │
+│               test:lite -- --no-visual and test:sw               │
 │                                                                  │
 │  deploy       main only, not on pull requests; needs site, and   │
 │               lint, test and test-a11y unless the push is        │
-│               site-only; builds web/dist and publishes it        │
-│               with netlify-cli                                   │
+│               site-only or Lite; builds web/dist and             │
+│               publishes it with netlify-cli                      │
 └──────────────────────────────────────────────────────────────────┘
 ┌──────────────────────────────────────────────────────────────────┐
 │ performance.yml                                                  │
@@ -583,7 +585,7 @@ Push or pull request
                    performance.yml: upload artifacts
                           ↓
                         deploy (main only), after site, lint, test and test-a11y pass
-                        (a site-only push needs site alone)
+                        (a site-only or Lite push needs site alone)
 
 Each job is reported as its own status check
 ```

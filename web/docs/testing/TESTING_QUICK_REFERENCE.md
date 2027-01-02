@@ -815,13 +815,13 @@ steps; its jobs are:
 
 | Job | What it runs | Blocking? |
 |-----|--------------|-----------|
-| `changes` | `scripts/classify-push.cjs`: is every file changed since the last deployed commit site-only? If so, `lint`, `test`, `test-a11y` and `test-webkit` are skipped | Decides the path |
-| `site` | `npm run test:site`; on a site-only push also `validate:cache`, `test:csp-sync` and `validate:csp` | Yes |
+| `changes` | `scripts/classify-push.cjs`: is every file changed since the last deployed commit on the site-only, Lite or not-shipped lists? If so, `lint`, `test`, `test-a11y` and `test-webkit` are skipped | Decides the path |
+| `site` | `npm run test:site`; on a site-only or Lite push also `validate:cache`, `test:csp-sync` and `validate:csp`; on a Lite push also `npm run test:lite -- --no-visual` and `npm run test:sw` | Yes |
 | `lint` | ESLint, the `validate:*` gates, and three script tests (`test:changelog`, `test:csp-sync`, `test:restore`) | Yes |
 | `test` | On Node.js 18.x and 20.x: installs Playwright Chromium, starts `python3 -m http.server 8080`, then `npm test`, `npm run test:layout`, `npm run test:sw`, `npm run test:meta`, `npm run test:journey`, `npm run test:lite -- --no-visual` | Yes |
 | `test-a11y` | `npm run test:a11y` and `CONTRAST_GATE=1 npm run test:contrast` | Yes |
 | `test-webkit` | `npm run test:webkit` (the module suite on WebKit) | No (`continue-on-error: true`) |
-| `deploy` | Builds and uploads the site; only on `main`, after `site`, `lint`, `test` and `test-a11y` pass (a site-only push needs `site` alone) | — |
+| `deploy` | Builds and uploads the site; only on `main`, after `site`, `lint`, `test` and `test-a11y` pass (a site-only or Lite push needs `site` alone) | — |
 
 ### Features:
 - ✅ Runs on every push to `main` or `develop`
