@@ -37,6 +37,11 @@ rewritten the same day for the 2.723 upload and covers 2.701 - 2.723 (Task Timer
 and the Plugins window are the lead; FEATURES gained the Task Timer line). Record each
 build here as it goes live — the block's boundary is the last PUBLISHED build, not
 the last release, and that is the one fact this file cannot derive on its own.
+On 2027-01-01 the store page showed "Chrome Edition v2.723", updated December 21,
+2026, with the 2.723 block: 2.723 is the last PUBLISHED build. The WHAT'S NEW
+block was rewritten that day for the 2.763 upload and covers 2.724 - 2.763 (the
+Timer countdown leads; Lite's redesign is not in it — Lite has its own listing
+below). The FEATURES Task Timer line now names the Stopwatch and the Timer.
 
 The 2.647 listing went live carrying the automatic-backups bullet in its wrong
 form ("a backup file is kept on your device", true only of the iPhone, Android and
@@ -78,7 +83,7 @@ FEATURES
 • Three modes — Auto Cycle, Manual Cycle, and To-Do Mode.
 • Focus View — a distraction-reduced workspace for running your routine.
 • Stats, history, and achievements that show your progress over time.
-• Task Timer — an optional plugin that times each task and each cycle, and keeps your times in History.
+• Task Timer — an optional plugin with a Stopwatch and a countdown Timer for each task; your times are kept in History.
 • Vocabulary themes that adapt the app for habits, fitness, studying, cleaning, and more.
 • Dark mode, high contrast, reduced motion, and adjustable font sizes.
 • Keyboard shortcuts — move between routines, open the menu or Settings, and reorder tasks from the keyboard.
@@ -100,14 +105,14 @@ PRIVATE BY DESIGN
 
 Privacy focused so your information remains under your control.
 
-WHAT'S NEW (December 2026)
+WHAT'S NEW (January 2027)
 
-• Task Timer, a new optional plugin — press play among a task's buttons to time it. See how long each task and each cycle took, with every finished cycle kept in History under Times. Add it from the main menu: Rewards & Extras, then Plugins.
-• Plugins — optional features that stay off until you add them. Choose which routines show each one, and remove it any time: its data is kept if you add it again.
-• Clearer importing — when a routine with the same name already exists, choose Keep both or Replace, and Import and Restore say what went wrong in plain words.
-• Clearer numbers and controls — Stats in To-Do Mode reads "6 of 10 tasks completed" and "4 tasks cleared", Quick Actions has named tabs (Pinned · Recent · Frequent), and the Complete / Clear button's tooltip follows the mode.
-• Easier to read — History, badges, Focus View and the main menu stay readable in every theme and in High Contrast, and miniCycle says when dark mode is hiding a theme or custom colors.
-• More dependable — undoing a cycle brings its times back, the search filter keeps up as you check tasks off, and a factory reset finishes cleanly with the app open in other tabs.
+• Task Timer adds a Timer — alongside the Stopwatch, give any task a countdown. Press the hourglass among a task's buttons; at 0:00 miniCycle plays a sound and shows a notice. Set a Default Timer Length in Settings, and see how each Timer went in History.
+• Timing that fits you — turn on Start the Next Task Automatically and checking off the task being timed starts the next one. Choose a Time Format (Automatic, 12-hour or 24-hour) for every time miniCycle shows, and a routine's recorded times now travel in its .mcyc file.
+• Recurring tasks — a recurring task still on your list is unchecked when it is due again, and the recurring settings form now opens with Repeat and its days, with the rest under More options.
+• Focus View and badges — the Task card sums up a finished cycle, and the milestone badges are now drawn: a flame, a flexed arm, books, a broom and a crown.
+• Search — each routine keeps its own search, filter and sort, and the list says "No tasks match" when a search hides every task.
+• More dependable and easier to read — two tabs saving at the same moment no longer lose a change, Redo survives a reload, and text stays readable under color presets, dark mode and the unlockable themes.
 
 Full changelog: https://minicycle.app/#changelog
 
